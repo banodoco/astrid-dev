@@ -116,13 +116,13 @@ jobs:
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid full discovery: {loader.errors}")
           shard = os.environ["SHARD"]
-          # Deterministic duration-weighted assignment (scripts/ci_shards.py):
-          # every discovered ID runs exactly once; unweighted IDs get the default.
+          # Deterministic duration-weighted assignment by test class (scripts/ci_shards.py):
+          # every discovered ID runs exactly once; unweighted units get the default.
           if shard == "serial":
               selected = tests
           else:
-              from ci_shards import assign, load_weights
-              mine = set(assign(ids, *load_weights())[shard])
+              from ci_shards import assign, load_model
+              mine = set(assign(ids, load_model())[shard])
               selected = [test for test in tests if test.id() in mine]
           expected = [test.id() for test in selected]
 
@@ -231,7 +231,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, "scripts")
           from run_tests_parallel import _ids
-          from ci_shards import assign, load_weights
+          from ci_shards import assign, load_model
 
           def git(*args):
               return subprocess.check_output(["git", *args], text=True).strip()
@@ -244,7 +244,7 @@ jobs:
           ids = [test.id() for test in _ids(loader.discover("scripts", pattern="test_*.py"))]
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid aggregate discovery: {loader.errors}")
-          partitions = assign(ids, *load_weights())
+          partitions = assign(ids, load_model())
           serial = os.environ["SERIAL_PROOF"] == "true"
           expected = dict(partitions)
           if serial:
