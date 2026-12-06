@@ -2934,6 +2934,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual([item["deliver"] is not None for item in found.values()], [True] * 6)
         self.assertEqual({item["state"] for item in found.values()}, {"blocked"})
 
+    def test_task_ready_held_goes_stale_after_sixty_minutes(self):
+        from otto_dev import _DEV_STALE_MINUTES
+
+        self.assertEqual(_DEV_STALE_MINUTES, 60)
+        # The ACK follows its RESERVATION by a minute, so these last posts are 59 and 61 minutes old.
+        self.reserve("A-1", "h-a1", minutes_ago=60)
+        self.reserve("A-2", "h-a2", minutes_ago=62)
+        found = {card: item["state"] for card, item in self.states().items()}
+        self.assertEqual(found, {"A-1": "active", "A-2": "stale"})
+
     def test_task_ready_held_a_recent_push_keeps_a_quiet_chat_active(self):
         from datetime import timedelta
         from otto_dev import _dev_board_posts, _dev_holder_states

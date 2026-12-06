@@ -2116,7 +2116,7 @@ def _dev_task_ready_lines(workspace, args):
     return lines
 
 
-_DEV_STALE_MINUTES = 120
+_DEV_STALE_MINUTES = 60
 _DEV_OPEN_STATES = {"unstarted", "active", "blocked", "stale", "nudged", "resume admitted"}
 _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
@@ -2146,7 +2146,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator counts. States: unstarted (no ACK with a chat), active, blocked, stale
-    (no holder post and no push to its task branch for 120 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
+    (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
