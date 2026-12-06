@@ -678,6 +678,17 @@ def _markdown_links(context):
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
     mandatory += _markdown_paths(root, root / SKILLS_OUTPUT)
+    # Only the repository's own files: a virtualenv or other untracked folder
+    # inside a checkout (.venv/…/site-packages) carries third-party Markdown.
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+                                capture_output=True, check=True).stdout
+        tracked = {Path(raw.decode("utf-8", "surrogateescape")) for raw in listed.split(b"\0") if raw}
+    except (OSError, subprocess.CalledProcessError):
+        tracked = None  # Outside git: keep every path.
+    if tracked:
+        mandatory = [path for path in mandatory
+                     if (path.relative_to(root) if path.is_absolute() else path) in tracked]
     for path in sorted(set(mandatory)):
         errors.extend(local_links(root, path))
 
