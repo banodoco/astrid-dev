@@ -33,10 +33,23 @@ Every Ready card in the lane's deployer rows is either started or waiting for an
    - Open the chat from its start record and check that the reply isn't already there.
    - Paste it, then post `ACK` replying to the RESUME.
    - A RESUME to a chat that had stopped uses an opening.
-4. **Silence.** First ask whose move it is.
+4. **Accept proofs.** For each new READY-PROOF, check all of these:
+   - it comes from the card's recorded holder and names the repository, task branch, a full SHA and its focused-proof run, with `claims left: none`;
+   - the SHA is the task branch tip;
+   - the run is a successful Actions run on that SHA (`gh api repos/<owner>/<repo>/actions/runs/<id> --jq '.head_sha, .conclusion'`);
+   - the plan branch head is inside the SHA (`gh api repos/<owner>/<repo>/compare/<plan head>...<sha> --jq .behind_by` gives 0);
+   - the card has no review stop of its own.
+
+   If every check holds, fast-forward and close as [close a task](../../shared/workstreams/close-task.md) says:
+   - `git push origin <sha>:refs/heads/<plan branch>`;
+   - then `python3 scripts/astrid_dev.py task close <plan> <card> --merge <sha> --run <run url> --ready-proof <post url> --claims-left none --session <your name>`;
+   - publish the progress change the usual way. The command posts MERGED.
+
+   If only the plan head check fails, the plan branch moved. Send the chat "Merge `origin/<plan branch>` at `<head>` into your branch, push, re-prove, then post READY-PROOF again"; that uses an opening. Anything else goes to the orchestrator, naming the check that failed. If the push or the command refuses, post TOOL-FAULT.
+5. **Silence.** First ask whose move it is.
    - **The chat's move:** its last post is a start or a STATUS, and it has had no post and no push to its task branch for 2 hours. Post one `MESSAGE` to the holder (the nudge), and send the chat "Post STATUS, READY-PROOF or BLOCKED now". At the next tick, if it is still silent, post `FLAG` to the orchestrator, who decides whether to release it.
-   - **The orchestrator's move:** the chat's last post is READY-PROOF or BLOCKED and no RESUME has come. Send the chat nothing; it is waiting correctly. After 60 minutes, post `FLAG` to the orchestrator naming the card and the post it has not answered, and list it under overdue in your STATUS.
-5. **Start up to 2 cards.** Only plain READY cards from the brief's deployer rows, and only while openings remain. Never start a card that already has a chat: one in your open-writer list, adopted from a handover, or with a start record on its plan board, even if `task ready` says READY (a claim may not have reached `main` yet). Name it for the orchestrator instead. Anything marked "check by hand", CHECK, or naming two repositories goes to the orchestrator in your STATUS instead. For each card:
+   - **The orchestrator's move:** the chat's last post is BLOCKED, or a READY-PROOF you routed to the orchestrator, and no RESUME has come. Send the chat nothing; it is waiting correctly. After 60 minutes, post `FLAG` to the orchestrator naming the card and the post it has not answered, and list it under overdue in your STATUS.
+6. **Start up to 2 cards.** Only plain READY cards from the brief's deployer rows, and only while openings remain. Never start a card that already has a chat: one in your open-writer list, adopted from a handover, or with a start record on its plan board, even if `task ready` says READY (a claim may not have reached `main` yet). Name it for the orchestrator instead. Anything marked "check by hand", CHECK, or naming two repositories goes to the orchestrator in your STATUS instead. For each card:
    - Claim it: `python3 scripts/astrid_dev.py task claim <plan> <card> --session <your name> --holder <lane>-<card>-<n>`. Publish the progress change the usual way.
    - Open a new chat in the card's route mode. Paste the [task start message](../../roles/manager/chatgpt-chats.md#task-start-message), filled from the row, with:
      - `created by` your name;
@@ -46,7 +59,7 @@ Every Ready card in the lane's deployer rows is either started or waiting for an
      If the card already has a task branch, say "continue `task/<PP>/<card>` at `<head>`" and link the open findings.
    - Post `ACK` replying to the RESERVATION, with the conversation link and base SHA. This is the start record.
    - If the chat could not be opened, do not retry blindly. Name the card in your STATUS, and the orchestrator releases or re-starts it.
-6. **STATUS** (only when something changed, or hourly) on the deployer board the brief names, with:
+7. **STATUS** (only when something changed, or hourly) on the deployer board the brief names, with:
    - open writers, each with holder, card, state and minutes since its last post;
    - starts and deliveries this tick;
    - items for the orchestrator;
