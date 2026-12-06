@@ -670,6 +670,84 @@ class Spare(unittest.TestCase):
         self.assertEqual(receipt["consumer"]["proof"], "not-run")
         self.assertTrue(any("registry metadata unavailable" in reason for reason in receipt["fallback_reasons"]))
 
+    def test_f1_incomplete_dependency_edge_is_flagged_by_full_control(self):
+        """F1: a VALID registry that omits a real dependency edge is caught.
+
+        The hidden module reads layouts/project/a.md but its group lists only
+        its own file, so the registry validates and a template edit would skip
+        it. The shadow parity check must refuse because the full control fails
+        in a module the affected selection would have skipped.
+        """
+        self.prepare()
+        hidden = "scripts/test_ci5_hidden.py"
+        self.write(hidden, """import unittest
+from pathlib import Path
+class Hidden(unittest.TestCase):
+    def test_hidden(self):
+        self.assertNotIn("BROKEN", Path("layouts/project/a.md").read_text())
+""")
+        self.policy["groups"]["hidden"] = {"inputs": [hidden]}  # omits layouts/**
+        self.write(selection.DECLARATION, json.dumps(self.policy))
+        self.base = self.commit()
+        key = "test_ci5_hidden.Hidden.test_hidden"
+
+        # Control: a harmless template edit passes parity with hidden skipped.
+        candidate, event = self.pair("f1-control", {"layouts/project/a.md": "# Fine\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "affected", receipt["fallback_reasons"])
+        census, full, affected, identity = self.execute_pair("f1-control", candidate, receipt)
+        _require_scratch_parity(census, full, affected, **identity)
+
+        candidate, event = self.pair("f1-hidden", {"layouts/project/a.md": "# BROKEN\n"})
+        receipt = self.report(candidate, event)
+        self.assertEqual(receipt["mode"], "affected", receipt["fallback_reasons"])
+        would_skip = set(receipt["module_group_family_union"]) - set(receipt["selected_modules"])
+        self.assertIn(hidden, would_skip)
+        census, full, affected, identity = self.execute_pair("f1-hidden", candidate, receipt)
+        self.assertEqual(full["exit"], 1)
+        self.assertEqual(full["verdicts"][key], [["fail", key, ""]])
+        self.assertNotIn(key, affected["started"])
+        self.assertEqual(affected["exit"], 0)  # the selection alone would look green
+        with self.assertRaises(ValueError):
+            _require_scratch_parity(census, full, affected, **identity)
+
+    def test_f2_selector_and_registry_edits_cannot_exempt_tests(self):
+        """F2: editing the registry or selector forces mode=full, never an exemption.
+
+        The candidate both breaks a note and tries to drop that note's test
+        module (or its whole group) from the registry, or edits the selector.
+        Policy inputs must force the full inventory, not a candidate-defined skip.
+        """
+        live = json.loads((Path(__file__).resolve().parent / "ci_selection_groups.json").read_text())
+        self.assertIn("scripts/ci_selection_groups.json", live["policy_inputs"])
+        self.assertIn("scripts/ci_selection.py", live["policy_inputs"])
+        self.prepare()
+        selector = "scripts/ci_selection.py"
+        self.write(selector, "# trusted selector\n")
+        self.policy["policy_inputs"].append(selector)
+        self.write(selection.DECLARATION, json.dumps(self.policy))
+        self.base = self.commit()
+        notes_module = "scripts/test_ci5_notes.py"
+        broken = {"notes/a.md": "# Notes\n\n## Step\n\nBROKEN\n"}
+
+        def edited(mutate):
+            policy = json.loads(json.dumps(self.policy))
+            mutate(policy)
+            return {selection.DECLARATION: json.dumps(policy), **broken}
+
+        scenarios = {
+            "drop-module": edited(lambda p: p["groups"]["notes"]["inputs"].remove(notes_module)),
+            "drop-group": edited(lambda p: p["groups"].pop("notes")),
+            "selector": {selector: "# selector now exempts everything\n", **broken},
+        }
+        for label, changes in scenarios.items():
+            with self.subTest(scenario=label):
+                candidate, event = self.pair(f"f2-{label}", changes)
+                receipt = self.report(candidate, event)
+                self.assertEqual(receipt["mode"], "full", receipt["fallback_reasons"])
+                self.assertIn(notes_module, receipt["selected_modules"])
+                self.assertTrue(receipt["fallback_reasons"])
+
     def test_actual_fixture_export_and_consumer_input_binding(self):
         # Exercise the real _consumer export/worktree/identity/comparator path
         # with small fixture repositories. Only the installed dependency and
