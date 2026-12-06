@@ -213,6 +213,10 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual([f.subject for f in found], ["38-RS"])
         posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(2, 40, "MERGED 38-RS on plan-38")]
         self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        # A review-fix row such as R16-31-R1.10 is its own row, not the review stop 31-R1.
+        posts = [c(2, 40, "MERGED R16-31-R1.10 e18a8412"), c(2, 30, "MERGED R16-31-R1.3 a9b97bc9")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        self.assertEqual(bh.UNIT.findall("MERGED R16-31-R1.10 and 38-RS"), ["R1.10", "38-RS"])
 
 
 class SilenceTest(unittest.TestCase):
@@ -235,6 +239,16 @@ class SilenceTest(unittest.TestCase):
                  c(5, 120, "STATUS c-manager to: x"), c(6, 30, "STATUS c-manager to: x")]
         found = bh.silence(ctx(posts))
         self.assertEqual(sorted(f.subject for f in found), ["a-manager", "b-manager"])
+
+
+    def test_bare_role_and_signed_posts_name_their_session(self):
+        # A manager posting "from: manager" with its from_session, or a post whose header does not parse but
+        # is signed, keeps its own session's posting record: no false silence between them.
+        withsession = "run: r\nmessage_id: m{n}\nfrom: manager\nfrom_session: a-manager\nto: all\nto_session: all\ntype: STATUS\nreply_to: none\n\nok"
+        posts = [c(1, 600, "STATUS a-manager to: x")]
+        posts += [c(10 + h, h * 60, withsession.format(n=h)) for h in range(2, 10)]
+        posts += [c(30, 90, "progress only\nSigned: a-manager"), c(31, 30, "STATUS a-manager to: x")]
+        self.assertEqual(bh.silence(ctx(posts)), [])
 
 
 class NoOutputTest(unittest.TestCase):
