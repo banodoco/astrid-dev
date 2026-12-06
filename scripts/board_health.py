@@ -21,7 +21,8 @@ from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
 
-ASKS = {"REQUEST", "BLOCKED"}
+ASKS = {"REQUEST", "BLOCKED", "READY-PROOF"}
+PROOF_ANSWERS = {"RESUME", "MERGED", "RULING"}  # what answers a READY-PROOF: never a FLAG or STATUS
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")
 FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
@@ -113,9 +114,64 @@ def parse(comment: dict, board: int) -> Post:
                 sender, to, kind, reply_to, message_id, body, malformed)
 
 
-def _answered(ask: Post, later: list[Post]) -> Post | None:
+def _release_briefs(root: Path, release: str) -> list[Path]:
+    """The briefs a release record links (a lane may live under an earlier release's folder, such as
+    releases/16/briefs/h3.md for Release 17) plus any brief in the release's own briefs folder."""
+    releases = root / "releases"
+    paths = set()
+    record = releases / f"{release}.md"
+    if record.is_file():
+        for target in re.findall(r"\]\(([^)\s#]*briefs/[^)\s#]+\.md)\)", record.read_text(encoding="utf-8")):
+            paths.add((releases / target).resolve())
+    folder = releases / release / "briefs"
+    if folder.is_dir():
+        paths |= {path.resolve() for path in folder.glob("*.md")}
+    return sorted(path for path in paths if path.is_file())
+
+
+def _brief_lines(root: Path, release: str, label: str) -> list[str]:
+    """The text after `- **<label>:**` on each lane brief line of a release's briefs."""
+    prefix = f"- **{label}:**"
+    out = []
+    for path in _release_briefs(root, release):
+        out += [line[len(prefix):] for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    return out
+
+
+def stopped_managers(root: Path, release: str) -> set[str]:
+    """Plan managers a lane brief's `**Stopped plan managers:**` line records as stopped (their threads kept, paused)."""
+    names: set[str] = set()
+    for text in _brief_lines(root, release, "Stopped plan managers"):
+        names.update(re.findall(NAME, re.split(r"\s(?:hand over|stop on|stopped)\b", text)[0]))
+    return names
+
+
+def deployers(root: Path, release: str) -> set[str]:
+    """Each lane brief's `**Deployer:**` session, the first backticked name on its line."""
+    out = set()
+    for text in _brief_lines(root, release, "Deployer"):
+        hit = re.search(r"`(" + NAME + r")`", text)
+        if hit:
+            out.add(hit[1])
+    return out
+
+
+def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
+    """Whether a post answers a READY-PROOF: a RESUME, MERGED or RULING from the orchestrator, a manager or the
+    Lead; a brief's deployer counts for MERGED only."""
+    if post.type not in PROOF_ANSWERS:
+        return False
+    name = _duty_name(post)
+    if name in deployer_names:
+        return post.type == "MERGED"
+    return bool(re.search(r"(?:^|-)(?:lead|orchestrator|manager)$", name))
+
+
+def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset()) -> Post | None:
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
     for post in later:
+        if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
+            continue
         if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
             return post
     return None
@@ -144,25 +200,28 @@ def quiet(ctx: Context) -> list[Finding]:
         name = _duty_name(p)
         if HOURLY.search(name):
             last[name] = p
+    stopped = stopped_managers(ctx.root, ctx.release)
     out = []
     for name, p in sorted(last.items()):
         age = (ctx.now - p.at).total_seconds() / 3600
-        if 2 < age <= 12:
+        if 2 < age <= 12 and name not in stopped:
             out.append(Finding("quiet", name, f"last post {age:.1f} h ago on #{p.board}", [str(p.id)]))
     return out
 
 
 def unanswered(ctx: Context) -> list[Finding]:
     """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post replies to
-    or cites by id. A lane may answer in its mailbox: check there before chasing."""
+    or cites by id. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
+    (a brief's deployer, MERGED only). A lane may answer in its mailbox: check there before chasing."""
     out = []
+    deployer_names = deployers(ctx.root, ctx.release)
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
         age = (ctx.now - ask.at).total_seconds() / 60
         if age < 60 or age > 12 * 60:
             continue
-        if not _answered(ask, ctx.posts[i + 1:]):
+        if not _answered(ask, ctx.posts[i + 1:], deployer_names):
             to = ask.to or "?"
             lead = " (the Lead)" if to in ctx.lead_names else ""
             out.append(Finding("unanswered", f"{ask.sender} -> {to}{lead}", f"{ask.type} open {age:.0f} min on #{ask.board}",
