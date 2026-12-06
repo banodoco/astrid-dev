@@ -14,7 +14,7 @@
 
 **Proof and limits:** Stage 1: the Minkhole opening as a Python element, rendered and compared with v40. Stage 3: alpha fixtures and Chrome and Safari playback. Not yet proven: Safari HEVC-alpha playback; mixed-window gap rules (`support.py:565-591`); the proxy hook point. Pack-contributed adapters (stage 4) and their isolation are not proven by this plan.
 
-**Review rounds:** Pending — proposed by the [sense check](./evidence/sense-check.md) (finding 2): RS1, at most 1 round, on the integrated stage 1 contract (astrid-agent#745) inside `release/17/main` before the Release 17 candidate; R, at most 1 round, after the Release 18 stages. Total at most 2. Next: the Release 17 Lead agrees or amends these on [#2696](https://github.com/banodoco/astrid-dev/issues/2696).
+**Review rounds:** Pending — proposed by the [sense check](./evidence/sense-check.md) (finding 2): RS1, at most 1 round, on the integrated stage 1 contract (astrid-agent#745) inside `release/17/main` before the Release 17 candidate; R, at most 1 round, after the Release 18 stages. Total at most 2. Next: the Release 17 Lead agrees or amends these ([request on #2696](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7456249184)).
 
 **Run start:** Pending — No run is authorized by this record. Stage 1 start is the owner's ruling D1 (5 Dec 2026). The Run start line is written when a manager is recorded, with the owner's go, authority and limits.
 
@@ -37,11 +37,9 @@ Release membership is one way: a plan's line under the brief's `## Included plan
 
 **Placed, 6 Dec 2026.** After the bring-in REQUEST ([Lead board](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7449916569)), the Release 17 Lead (`release-17-lead`, session `session_011EzfVzwqZJRctZ5jAQnQc9`) placed Plan 125 stage 1 in Release 17 and asked for its Included line in this pull request; the stage 1 pull request into `release/17/main` follows banodoco/astrid-agent#741. The line below is now in `releases/17.md`; the owner approves it by approving this pull request.
 
-Before placement this session did not edit `releases/17.md`. The Release 17 Included plans line that is needed, and who makes it:
+The Included plans line now in `releases/17.md`, added by [astrid-dev#3028](https://github.com/banodoco/astrid-dev/pull/3028):
 
-- **Change:** add this line under `## Included plans` in `releases/17.md`, in the cut-line order the Lead chooses:
-
-  `- Plan 125 linked to ../plans/125-element-runtime-adapters/plan.md, then: — (owner, 5 Dec 2026) Element runtime adapters: elements drawn by renderers outside the browser (Python first, then pack-contributed adapters such as Blender) render through the FFmpeg element windows with transparency, and the editor previews them with automatically rendered proxies.`
+- **Line:** `- Plan 125 linked to ../plans/125-element-runtime-adapters/plan.md, then: — (stage 1 only; owner, 5 Dec 2026; placed by the Lead 6 Dec 2026, later stages to Release 18; stage 1 commits on release/17/element-runtime-adapters ce50e5cc8 land through release/17/plan-125) Element runtime adapters, stage 1: elements drawn by a Python renderer render through the FFmpeg element windows in the final render. Editor preview proxies, transparency work and pack-contributed adapters (stages 2 to 4) are in Release 18.`
 
 - **Who:** the Release 17 Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) prepares the pull request with `Owner decision needed: accept Release 17 Included plans for Plan 125`; the owner approves it.
 - **Then:** set `Status` in `plan.md` from `queued` to `active` (one line, six-line header), and run `plan claim` by the Lead, once the line has landed on `main`.
@@ -52,13 +50,13 @@ Until then `active` is refused by the checks (`active_plan_errors`: a plan with 
 
 - Plan branch: astrid-agent `release/17/element-runtime-adapters` (stage 1). The local astrid-agent checkout carries this branch with the element pass commits (`d819e8d65`, `edc7235af`, `74057bee3`); no remote check was run for this record.
 - Base for stage 1: astrid-agent `release/17/plan-125`, cut from `release/17/main` at `3280b4d652d3842ea8ba9bd2c7548d06dbfa2a46`, with `release/17/element-runtime-adapters` merged in; it lands by [astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745).
-- Host contract: the Python element adapter contract v1 is written in the shared adapter-contract note (`adapter-contract.md`, 5 Dec 2026). Summary: `runtime: {adapter: python, entry: <pack-relative path>, function: <callable>, mode: sequence}`; `render(params, *, width, height, fps, frames, assets, media)` yields exactly `frames` RGBA frames; the host runs the entry in a subprocess and pipes RGBA to ffmpeg for ProRes 4444 (`yuva444p10le`, `.mov`); a non-zero exit, a wrong frame count or a wrong frame size fails the render.
+- Host contract: the Python element adapter contract v1 as implemented at astrid-agent `d008045f7` ([astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745)), first drafted in a scratch note (`adapter-contract.md`, 5 Dec 2026, not in any repository). It also has `mode: frame` and a per-window timeout, which the summary below does not cover. Summary: `runtime: {adapter: python, entry: <pack-relative path>, function: <callable>, mode: sequence}`; `render(params, *, width, height, fps, frames, assets, media)` yields exactly `frames` RGBA frames; the host runs the entry in a subprocess and pipes RGBA to ffmpeg for ProRes 4444 (`yuva444p10le`, `.mov`); a non-zero exit, a wrong frame count or a wrong frame size fails the render.
 - Minkhole proof: the opening wrapped as a Python element in astrid-marketing `resources/video` (pack revision to be pinned at dispatch).
 
 ## References
 
-- Source design note: `renderer-adapters-design.md` (scratchpad, 5 Dec 2026).
-- Host adapter contract: `adapter-contract.md` (scratchpad, 5 Dec 2026).
+- Source design note: `renderer-adapters-design.md` (scratch note, 5 Dec 2026, not in any repository; the stage 1 code at `d008045f7` is the authoritative source).
+- Host adapter contract: `adapter-contract.md` (scratch note, 5 Dec 2026, not in any repository; superseded by the code at `d008045f7`).
 - Plans: [11](../11-threejs-pack/plan.md), [69](../69-project-elements/plan.md), [78](../78-live-custom-element-editing/plan.md), [87](../87-render-works/plan.md) (decision RN-5b), [32](../32-generation-placement-targets/plan.md), [25](../25-cloud-assist-v1/plan.md), [06](../06-packs/plan.md).
 - astrid-agent: `docs/design/ephemeral-derived-artifact-lifecycle-plan.md`; `docs/contracts/render-backend-v1.md`.
 - Gap: [LS-004](../../vision/gaps/LS-004-cross-modal-foundations.md).
