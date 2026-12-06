@@ -24,6 +24,9 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Run start:** **Go:** Owner, 6 Dec 2026, in the [Release 17 Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): "I think we should just deploy haikus and sonnets to build out this task. The kind of the plan 127 stuff." **Covers:** DP-1 to DP-6 and R. **Plan SHA:** `33bf11ac3c96f6d16c6ee6812b19f19a01bcad10`. **Accountable:** Claude session `release-17-lead` (`session_011EzfVzwqZJRctZ5jAQnQc9`), manager and run owner; route X, since DP-1 to DP-3 change shared guards. **Workers:** Claude cloud sessions, Sonnet for DP-1, DP-2, DP-3 and DP-6, Haiku for DP-4 and DP-5, one card each. **Release and landing:** astrid-dev: `release/17/plan-127` into main; task branches `task/127/<id>`. **May do alone:** claim, judge, merge task branches into the plan branch, close cards, and open the plan PR. **Needs the owner:** nothing beyond this go. **Advisor:** none. **Check-ins:** Hourly, 60 min, within the Lead's own check-ins; additions: none; until plan complete.
 
+**Readiness:** 2026-12-06 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:52e95e5c6915587896c30447e90bf2112c6d78312d758d6b506c4e1bb4d93b55
+- **Board:** https://github.com/banodoco/astrid-dev/issues/3176
+
 ## Owner decisions
 
 Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
