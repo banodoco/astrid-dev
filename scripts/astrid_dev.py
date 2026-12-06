@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # effects, dry-run handling and receipt rendering.
 _TRANSITION_COMMANDS = {
     "plan": {action: f"plan-{action}" for action in ("new", "ready", "claim", "complete", "move")},
-    "task": {action: f"task-{action}" for action in ("claim", "close")},
+    "task": {action: f"task-{action}" for action in ("claim", "close", "accept")},
     "review": {action: f"review-{action}" for action in ("start", "verdict")},
     "manager": {"launch": "plan-claim"},
 }
