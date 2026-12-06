@@ -654,6 +654,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                      "agent/roles/manager/review.md#steps"),
                     "review-verdict": "agent/roles/manager/review.md#the-reviewer-brief",
                     "submit": "agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox",
+                    "task-release": "agent/roles/deployer.md#responsibilities",
                     "plan-complete": "agent/shared/workstreams/land.md#record-plan-completion",
                     "plan-move": "agent/shared/workstreams/move-to-release.md#steps",
                 }
@@ -1745,6 +1746,67 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
                                 "RESERVATION D-1 holder: worker-a\n"
                                 f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-a -->")
+
+    def test_release_returns_a_held_card_to_ready_with_its_head_posted(self):
+        from types import SimpleNamespace
+        from otto_dev import _dev_parse_message, _dev_rows, _dev_task_ready_lines
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        branch = f"task/{int(self.plan)}/D-1"
+        self.git("update-ref", f"refs/remotes/origin/{branch}", head)
+        release = (*card, "--session", self.DEPLOYER, "--reason", "dead chat")
+        self.refused("held by", "task-release", *release, "--expected-holder", "worker-other")
+        before = self.snapshot()
+        dry = self.invoke("task-release", *release, "--expected-holder", self.WORKER, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(self.snapshot(), before)
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        self.assertTrue(result.checked, result.render())
+        # The task branch is kept: nothing moved it, and its head is on the board.
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{branch}"), head)
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress, "[ ]")
+        comments = self.state()["comments"][str(self.board)]
+        reservation = next(item["body"] for item in comments
+                           if f"RESERVATION D-1 holder: {self.WORKER}" in item["body"])
+        posted = comments[-1]["body"]
+        message = _dev_parse_message(self.workspace, posted)
+        self.assertEqual(message.message_type, "RELEASE")
+        self.assertEqual(message.from_session, self.DEPLOYER)
+        self.assertEqual(message.reply_to, _dev_parse_message(self.workspace, reservation).message_id)
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: dead chat\n"
+                      f"branch: {branch}\nhead: {head}\n", posted)
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
+        # A second release has nothing left to clear, and a new holder may claim the card.
+        self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        self.assertTrue(claim.ok, claim.render())
+
+    def test_release_refuses_an_unlisted_session_a_closed_card_and_a_multiline_reason(self):
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        tail = ("--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.refused_role("not recorded for role", "task-release", *card,
+                          "--session", self.WORKER, *tail)
+        self.refused("one line", "task-release", *card, "--session", self.DEPLOYER,
+                     "--expected-holder", self.WORKER, "--reason", "dead\nchat")
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace(f"[ ] holder: {self.WORKER}", "[x] merged " + "a" * 40),
+                              encoding="utf-8")
+        try:
+            self.refused("release an open non-review", "task-release", *card,
+                         "--session", self.DEPLOYER, *tail)
+        finally:
+            self.tasks.write_text(original, encoding="utf-8")
+        # The orchestrator may release too: the lane's named authority over this plan.
+        released = self.invoke("task-release", *card, "--session", self.ORCHESTRATOR, *tail)
+        self.assertTrue(released.ok, released.render())
 
     def test_health_and_closer_names_treat_a_deployer_session_as_a_duty_holder(self):
         import board_health

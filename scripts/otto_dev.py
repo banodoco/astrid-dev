@@ -1631,7 +1631,7 @@ def _dev_parse_message(workspace, body):
 
 
 def _dev_message(workspace, *, run, actor, role, kind, body, marker, to="all",
-                 to_session="all"):
+                 to_session="all", reply_to=None):
     from uuid import uuid5, NAMESPACE_URL
     from otto.boards import BoardMessage, format_message
 
@@ -1639,7 +1639,7 @@ def _dev_message(workspace, *, run, actor, role, kind, body, marker, to="all",
     message_id = str(uuid5(NAMESPACE_URL, f"{run}:{marker}"))
     return format_message(BoardMessage(
         run=run, message_id=message_id, from_role=role, to_role=to,
-        message_type=kind, reply_to=None, body=body,
+        message_type=kind, reply_to=reply_to, body=body,
         from_session=actor, to_session=to_session),
         extra_types=workspace.config.board_type_extensions)
 
@@ -1648,10 +1648,11 @@ def _dev_board_run(workspace, board):
     return _dev_parse_message(workspace, board.get("body") or "").run
 
 
-def _dev_post(workspace, ctx, board, args, kind, body, marker, role="manager", replace=None):
+def _dev_post(workspace, ctx, board, args, kind, body, marker, role="manager", replace=None,
+              reply_to=None):
     document = _dev_message(
         workspace, run=_dev_board_run(workspace, board), actor=args.session,
-        role=role, kind=kind, body=body, marker=marker)
+        role=role, kind=kind, body=body, marker=marker, reply_to=reply_to)
     return _dev_comment(ctx, board, document, marker, replace=replace)
 
 
@@ -1991,14 +1992,19 @@ def _dev_claim_problems(ctx, row, holder):
     held = _DEV_HOLDER.search(row.progress)
     if held and held[1] != holder:
         return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
-    # A bare "Release N" Progress only places the row in a release: it is open.
-    if (not held and row.progress not in {"[ ]", "", "[ ] blocking"}
-            and not re.fullmatch(r"Release \d+", row.progress)
-            and not _DEV_CARRIED_OPEN.fullmatch(row.progress)
-            and not _DEV_CARRIED_NOTE.fullmatch(row.progress)
-            and not _DEV_OPEN_NOTE.fullmatch(row.progress)):
+    if not held and not _dev_unclaimed_progress(row.progress):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
+
+
+def _dev_unclaimed_progress(progress):
+    """Whether a Progress cell with no holder is one a claim accepts as open."""
+    # A bare "Release N" Progress only places the row in a release: it is open.
+    return (progress in {"[ ]", "", "[ ] blocking"}
+            or re.fullmatch(r"Release \d+", progress) is not None
+            or _DEV_CARRIED_OPEN.fullmatch(progress) is not None
+            or _DEV_CARRIED_NOTE.fullmatch(progress) is not None
+            or _DEV_OPEN_NOTE.fullmatch(progress) is not None)
 
 
 def _dev_task_claim_guard(workspace, args):
@@ -2158,6 +2164,99 @@ def _dev_task_claim_effects(workspace, args):
         return (record,)
     return (record, _dev_post(workspace, ctx, board, args, "STATUS",
                              f"RESERVATION {row.task_id} holder: {args.holder}", marker))
+
+
+def _dev_release_role(workspace, ctx, session):
+    """The first of the deployer, orchestrator and manager roles the session holds on this plan,
+    or None. That role names the RELEASE post's sender."""
+    for role in ("deployer", "orchestrator", "manager"):
+        if session in _dev_role_ids(workspace, ctx, role):
+            return role
+    return None
+
+
+def _dev_released_progress(progress, holder):
+    """The Progress cell a release writes: the holder clause removed, so `[ ] holder: w` reads
+    `[ ]` and `[ ] blocking; holder: w` reads `[ ] blocking`."""
+    released = re.sub(rf"(?:\s*;\s*|(?<=\])\s+)holder:\s*{re.escape(holder)}(?=[\s;]|$)", "",
+                      progress, count=1)
+    if not _dev_unclaimed_progress(released):
+        raise ValueError(f"{progress!r} has no unclaimed form once {holder} is released")
+    return released
+
+
+def _dev_reservation_message_id(workspace, ctx, board, card, holder):
+    """The message ID of the one RESERVATION post holding `card` for `holder`: the RELEASE's reply."""
+    marker = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
+    posts = [item for item in _dev_comments(ctx, board)
+             if marker in (item.get("body") or "").splitlines()]
+    if len(posts) != 1:
+        raise ValueError(f"{card}: expected exactly one RESERVATION post for {holder} on the plan board")
+    return _dev_parse_message(workspace, posts[0].get("body") or "").message_id
+
+
+def _dev_task_release_role_guard(workspace, args):
+    _dev_token(args.session, "session")
+    ctx = _dev_context(workspace, args)
+    if _dev_release_role(workspace, ctx, args.session) is None:
+        raise ValueError(f"session {args.session!r} is not recorded for role deployer, orchestrator or "
+                         "manager in the lane Roles or Run start / Release lead record "
+                         "(start-session, Check the brief first)")
+    return []
+
+
+def _dev_task_release_guard(workspace, args):
+    ctx = _dev_context(workspace, args)
+    if ctx.fields["Status"] != "active":
+        return ["task release requires an active authorized plan (start-session)"]
+    _dev_token(args.expected_holder, "expected holder")
+    row = _dev_task_row(ctx, args.card)
+    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+        return [f"{row.task_id}: release an open non-review task card"]
+    held = _DEV_HOLDER.search(row.progress)
+    if not held:
+        return [f"{row.task_id}: no holder is recorded; nothing to release"]
+    if held[1] != args.expected_holder:
+        return [f"{row.task_id}: held by {held[1]}, not {args.expected_holder}; name the recorded holder"]
+    if not args.reason.strip() or re.search(r"[\r\n]", args.reason):
+        return [f"{row.task_id}: release needs --reason on one line"]
+    _dev_released_progress(row.progress, args.expected_holder)
+    board = _dev_board(ctx)
+    if _dev_open_reservation(ctx, board, row.task_id) != args.expected_holder:
+        return [f"{row.task_id}: the plan board has no open RESERVATION by {args.expected_holder} to release"]
+    _dev_reservation_message_id(workspace, ctx, board, row.task_id, args.expected_holder)
+    return []
+
+
+def _dev_task_release_effects(workspace, args):
+    from otto.effects import record_from_template
+
+    ctx = _dev_context(workspace, args)
+    row = _dev_task_row(ctx, args.card)
+    board = _dev_board(ctx)
+    holder = args.expected_holder
+    released = _dev_released_progress(row.progress, holder)
+    # The branch is only read: its name and head go on the RELEASE, and no ref moves.
+    names, tips = _dev_task_branch_tips(ctx, row, ctx.repository)
+    branch, head = tips[0] if tips else (names[0], "none")
+    record = record_from_template(workspace.root, ctx.path / "tasks.md",
+                                  _dev_progress_record(ctx.tasks, row, released), previous=ctx.tasks)
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{head} -->"
+    body = (f"RELEASE {row.task_id} holder: {holder}\n"
+            f"reason: {args.reason.strip()}\n"
+            f"branch: {branch}\nhead: {head}\n{marker}")
+    role = _dev_release_role(workspace, ctx, args.session)
+    sender = args.session if _dev_closer_mailbox(args.session, role) else role
+    reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
+    return (record, _dev_post(workspace, ctx, board, args, "RELEASE", body, marker,
+                              role=sender, reply_to=reply_to))
+
+
+def _dev_task_release_args(parser):
+    _dev_card_args(parser)
+    parser.add_argument("--expected-holder", required=True,
+                        help="the holder Progress names; a release clears only this one")
+    parser.add_argument("--reason", required=True, help="why the card goes back to READY; one line")
 
 
 def _dev_branch_pairs(ctx):
@@ -3631,6 +3730,12 @@ def _dev_transitions(settings):
      _dev_task_close_args, (("close-task", _dev_link_guard(
          _dev_task_close_guard, _dev_agent_rule(settings, "shared/workstreams/close-task.md#steps"),
          _dev_agent_rule(settings, "shared/workstreams/close-task.md#limits"))),), _dev_task_close_effects),
+    ("task-release", "Hand a held task card back to READY with a reason; its branch is kept",
+     _dev_task_release_args, (("recorded-role", _dev_link_guard(
+         _dev_task_release_role_guard, _dev_agent_rule(settings, "roles/deployer.md#authority"))),
+                              ("holder-and-reservation", _dev_link_guard(
+         _dev_task_release_guard, _dev_agent_rule(settings, "roles/deployer.md#responsibilities"))),),
+     _dev_task_release_effects),
     ("review-start", "Start one independent review round within its maximum",
      _dev_review_start_args, (("recorded-role", _dev_link_guard(
          _dev_role_guard("manager"), _dev_agent_rule(settings, "roles/manager/review.md#who"))),
