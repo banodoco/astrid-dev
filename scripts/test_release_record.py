@@ -486,6 +486,51 @@ class CheckoutTests(unittest.TestCase):
             self.assertEqual(self.cli(args + ["--served-url", "https://example.invalid/manifest"])[0], 0)
             get.assert_called_once_with("https://example.invalid/manifest", timeout=30)
 
+    def test_verify_tuple_representations_and_real_changes(self):
+        app, git, manifest, _, source, rendered = self.app_fixture()
+        expected = json.loads(rendered)
+        digest = expected["runtime"]["schema_digest"]
+        upper = "sha256:" + digest[7:].upper()
+        variants = (
+            dict(expected, required=dict(reversed(list(expected["required"].items())))),
+            dict(expected, lifecycle=dict(reversed(list(expected["lifecycle"].items())))),
+            dict(expected, runtime=dict(expected["runtime"], schema_digest=upper)),
+            dict(expected, required=dict(reversed(list(expected["required"].items()))),
+                 lifecycle=dict(reversed(list(expected["lifecycle"].items()))),
+                 runtime=dict(expected["runtime"], schema_digest=upper)),
+        )
+        args = self.app_verify_args(app, source)
+        served = ["--served-url", "https://example.invalid/manifest"]
+        for candidate in variants:
+            with self.subTest(candidate=candidate):
+                raw = json.dumps(candidate)
+                manifest.write_text(raw, encoding="utf-8")
+                git("commit", "-qam", "equivalent tuple")
+                with patch.object(rr, "urlopen", return_value=io.BytesIO(raw.encode())):
+                    self.assertEqual(self.cli(args + served)[0], 0)
+        changed = [
+            dict(expected, required=dict(expected["required"], reason=expected["required"]["reason"].upper())),
+            dict(expected, lifecycle=dict(expected["lifecycle"], sha="0" * 40)),
+            dict(expected, vibecomfy=dict(expected["vibecomfy"], sha="0" * 40)),
+            dict(expected, runtime=dict(expected["runtime"], schema_digest="sha256:" + "0" * 64)),
+            dict(expected, runtime=dict(expected["runtime"], schema_digest=upper + "\\n")),
+            dict(expected, runtime=dict(expected["runtime"], sha=expected["runtime"]["sha"].upper())),
+            *({key: value for key, value in expected.items() if key != name}
+              for name in ("vibecomfy", "lifecycle")),
+        ]
+        for candidate in changed:
+            with self.subTest(candidate=candidate):
+                raw = json.dumps(candidate)
+                manifest.write_text(raw, encoding="utf-8")
+                git("commit", "-qam", "changed tuple")
+                status, _, error = self.cli(args)
+                self.assertEqual(status, 1)
+                self.assertIn("App manifest differs from render", error)
+                with patch.object(rr, "urlopen", return_value=io.BytesIO(raw.encode())):
+                    status, _, error = self.cli(["verify", "16", "--source", source, *served])
+                self.assertEqual(status, 1)
+                self.assertIn("served manifest differs from render", error)
+
     def test_verify_refuses_hand_edited_app_copy(self):
         app, git, manifest, _, source, rendered = self.app_fixture()
         edited = json.loads(rendered)
