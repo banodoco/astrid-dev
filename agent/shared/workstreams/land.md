@@ -47,7 +47,7 @@ To stop a planning PR merging, add the `hold` label, or put `Owner decision need
 
 ### Record plan completion
 
-After the authorized plan PR has actually merged into its recorded landing branch in each repository, and every card and required review is closed, the accountable manager outside a lane or the lane orchestrator runs `plan complete` (see [workflow commands](../../../docs/workflow-transitions.md)). It records `Status: done`, links the merged PR evidence, refreshes the catalog, posts closing STATUS and closes the plan board. The Lead ensures this is done by the accountable role, not by a worker or reviewer. It does not merge PRs, run qualification or grant publication authority. A release-less dev-only project keeps its existing authorized completion record path; the shipped command requires release placement.
+After the authorized plan PR has actually merged into its recorded landing branch in each repository (a plan PR merged into `main` before that repository's `release/<N>/main` was cut also counts, when the release's recorded Cut at contains its merge commit), and every card and required review is closed, the accountable manager outside a lane or the lane orchestrator runs `plan complete` (see [workflow commands](../../../docs/workflow-transitions.md)). It records `Status: done`, links the merged PR evidence, refreshes the catalog, posts closing STATUS and closes the plan board. The Lead ensures this is done by the accountable role, not by a worker or reviewer. It does not merge PRs, run qualification or grant publication authority. A release-less dev-only project keeps its existing authorized completion record path; the shipped command requires release placement.
 
 ### Leave nothing behind
 

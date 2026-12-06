@@ -482,6 +482,47 @@ class DevFormatSourceTests(unittest.TestCase):
                                      r"\A(?:" + field["pattern"] + r")\Z")
 
 
+class DevCutContainsTests(unittest.TestCase):
+    """A plan PR merged into main before release/<N>/main was cut has landed."""
+
+    MERGE = "b" * 40
+    CUT = "c" * 40
+
+    def contains(self, cut, status="identical", merge=MERGE, repository="banodoco/vibecomfy"):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        page = ("# Release 17\n\n## Branches\n\n"
+                "| Repository | Branch | Role | Cut at | State |\n| --- | --- | --- | --- | --- |\n"
+                f"| VibeComfy | \x60release/17/main\x60 | release | {cut} | open |\n"
+                "| VibeComfy | \x60release/17/plan-68\x60 | plan 68 | not yet cut | open |\n")
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            return {"status": status}
+
+        ctx = SimpleNamespace(release=17, repository="banodoco/astrid-dev")
+        with mock.patch.object(release_carry, "open_pages", return_value={17: page}), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            found = otto_dev._dev_cut_contains(SimpleNamespace(root=Path(".")), ctx, repository, merge)
+        return found, calls
+
+    def test_recorded_cut_containing_the_merge_counts(self):
+        for status in ("identical", "ahead"):
+            found, calls = self.contains(self.CUT, status)
+            self.assertTrue(found)
+            self.assertEqual(calls, [f"/repos/banodoco/vibecomfy/compare/{self.MERGE}...{self.CUT}?per_page=1"])
+
+    def test_uncut_other_repository_or_unrelated_merge_does_not_count(self):
+        self.assertEqual(self.contains("not yet cut"), (False, []))
+        self.assertEqual(self.contains(self.CUT, repository="banodoco/astrid-agent"), (False, []))
+        self.assertEqual(self.contains(self.CUT, merge=None), (False, []))
+        for status in ("behind", "diverged"):
+            self.assertFalse(self.contains(self.CUT, status)[0])
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"
