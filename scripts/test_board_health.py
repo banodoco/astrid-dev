@@ -77,6 +77,14 @@ class SignalTest(unittest.TestCase):
                               c(3, 20 * 60, "STATUS r16-lead to: all")]))
         self.assertEqual([f.subject for f in found], ["r16-qualifier"])
 
+    def test_quiet_names_a_bare_role_by_its_from_session(self):
+        body = mailbox("manager", "orchestrator", "STATUS", "ok", "m-1").replace(
+            "\nto:", "\nfrom_session: r16-p31-manager\nto:", 1)
+        found = bh.quiet(ctx([c(1, 180, "STATUS r16-p31-manager to: orchestrator"), c(2, 20, body)]))
+        self.assertEqual(found, [])
+        found = bh.quiet(ctx([c(2, 180, body)]))
+        self.assertEqual([f.subject for f in found], ["r16-p31-manager"])
+
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
                 c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
@@ -97,6 +105,41 @@ class SignalTest(unittest.TestCase):
         found = bh.flags_line(ctx(posts, flags_since=NOW - timedelta(minutes=60)))
         self.assertEqual([(f.subject, f.refs) for f in found], [("a-manager", ["2"])])
         self.assertEqual(bh.flags_line(ctx(posts)), [])
+
+
+class MalformedHeaderTest(unittest.TestCase):
+    def test_one_finding_per_sender_with_count_and_reasons(self):
+        good = mailbox("h3-p66-manager", "h3-orchestrator", "STATUS", "fine", "m-1")
+        literal = "run: h3-lane\\nmessage_id: m-2\\nfrom: manager\\nfrom_session: r17-p87-manager-1\\nto: all\\n\\nhi"
+        no_reply = mailbox("manager", "all", "STATUS", "text\n\nSigned: r17-p87-manager-1", "m-3").replace("reply_to: none\n", "")
+        slot = mailbox("r17-p87-manager-1", "all", "STATUS", "x", "m-4").replace("type:", "slot: 11\ntype:")
+        unknown = mailbox("r17-audit", "all", "NOPE", "x", "m-5")
+        session = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-6").replace("from: r17-p90-manager-2\n",
+                                                                                       "from: r17-p90-manager-2\nfrom_session: s-1\n")
+        multi = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-7", reply_to="").replace("reply_to: \n", "reply_to:\nmore\n")
+        old = c(8, 60 * 5, mailbox("h3-a-manager", "all", "NOPE", "x", "m-8"))
+        legacy = c(9, 5, "STATUS h3-p66-manager to: all — fine")
+        posts = [c(1, 5, good), c(2, 6, literal), c(3, 5, no_reply), c(4, 4, slot), c(5, 5, unknown),
+                 c(6, 5, session), c(7, 4, multi), old, legacy]
+        found = bh.malformed_header(ctx(posts))
+        self.assertEqual([(f.subject, f.detail, f.refs) for f in found], [
+            ("r17-p87-manager-1", "3 on #1: extra field slot: x1; literal \\n x1; missing reply_to x1", ["2", "3"]),
+            ("r17-p90-manager-2", "2 on #1: missing to_session x1; non-header line in header x1", ["6", "7"]),
+            ("r17-audit", "1 on #1: undeclared type NOPE x1", ["5"]),
+        ])
+        self.assertEqual(bh.parse(c(1, 5, good), 1).malformed, "")
+        self.assertEqual(bh.parse(legacy, 1).malformed, "")
+
+    def test_listed_as_a_board_signal(self):
+        self.assertIn("malformed-header", bh.SIGNALS)
+        self.assertIn("malformed-header", bh.BOARD_SIGNALS)
+        text = bh.render(bh.malformed_header(ctx([c(1, 5, "from: manager\nhi")])))
+        self.assertTrue(text.startswith("malformed-header (1): Senders of posts in the window"))
+
+    def test_declared_dev_types_parse(self):
+        for kind in ("ANSWER", "CORRECTION", "FINDING", "FLAG", "RESPONSE", "MESSAGE", "PROGRESS", "ESCALATION", "RULING", "NOTE"):
+            with self.subTest(kind=kind):
+                self.assertEqual(bh.parse(c(1, 5, mailbox("r17-lead", "all", kind, "x", "m-1")), 1).type, kind)
 
 
 class ClosedLineTest(unittest.TestCase):
@@ -205,6 +248,10 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual([f.subject for f in found], ["38-RS"])
         posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(2, 40, "MERGED 38-RS on plan-38")]
         self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        # A review-fix row such as R16-31-R1.10 is its own row, not the review stop 31-R1.
+        posts = [c(2, 40, "MERGED R16-31-R1.10 e18a8412"), c(2, 30, "MERGED R16-31-R1.3 a9b97bc9")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        self.assertEqual(bh.UNIT.findall("MERGED R16-31-R1.10 and 38-RS"), ["R1.10", "38-RS"])
 
 
 class SilenceTest(unittest.TestCase):
@@ -227,6 +274,16 @@ class SilenceTest(unittest.TestCase):
                  c(5, 120, "STATUS c-manager to: x"), c(6, 30, "STATUS c-manager to: x")]
         found = bh.silence(ctx(posts))
         self.assertEqual(sorted(f.subject for f in found), ["a-manager", "b-manager"])
+
+
+    def test_bare_role_and_signed_posts_name_their_session(self):
+        # A manager posting "from: manager" with its from_session, or a post whose header does not parse but
+        # is signed, keeps its own session's posting record: no false silence between them.
+        withsession = "run: r\nmessage_id: m{n}\nfrom: manager\nfrom_session: a-manager\nto: all\nto_session: all\ntype: STATUS\nreply_to: none\n\nok"
+        posts = [c(1, 600, "STATUS a-manager to: x")]
+        posts += [c(10 + h, h * 60, withsession.format(n=h)) for h in range(2, 10)]
+        posts += [c(30, 90, "progress only\nSigned: a-manager"), c(31, 30, "STATUS a-manager to: x")]
+        self.assertEqual(bh.silence(ctx(posts)), [])
 
 
 class NoOutputTest(unittest.TestCase):

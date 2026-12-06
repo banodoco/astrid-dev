@@ -89,7 +89,8 @@ def _unique_project_numbers(context):
 def _release_documents(context):
     from check_docs import read, release_errors
     from otto.git import git_show
-    from release_record import FIRST_RELEASE, final_errors, final_version, change_errors
+    from release_record import (FIRST_RELEASE, final_errors, final_version,
+                                change_errors, finalized_number_errors)
     from release_status import validate_change
     root = context.root
     if not _catalog_ready(context):
@@ -136,6 +137,8 @@ def _release_documents(context):
                 after = current.read_bytes() if current.is_file() else None
                 errors.extend(f"{path}: {message}" for message in
                               change_errors(int(match.group(1)), before.stdout, after))
+    errors.extend(finalized_number_errors({int(Path(name).stem): body
+                                           for name, body in release_docs.items()}))
     return errors
 
 
@@ -675,6 +678,17 @@ def _markdown_links(context):
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
     mandatory += _markdown_paths(root, root / SKILLS_OUTPUT)
+    # Only the repository's own files: a virtualenv or other untracked folder
+    # inside a checkout (.venv/…/site-packages) carries third-party Markdown.
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+                                capture_output=True, check=True).stdout
+        tracked = {Path(raw.decode("utf-8", "surrogateescape")) for raw in listed.split(b"\0") if raw}
+    except (OSError, subprocess.CalledProcessError):
+        tracked = None  # Outside git: keep every path.
+    if tracked:
+        mandatory = [path for path in mandatory
+                     if (path.relative_to(root) if path.is_absolute() else path) in tracked]
     for path in sorted(set(mandatory)):
         errors.extend(local_links(root, path))
 

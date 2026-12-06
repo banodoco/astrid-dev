@@ -4,7 +4,7 @@
 **Releases:** 17
 **State:** running
 **Go:** Owner, 2 Dec 2026; setup changed 3 Dec, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): “a different orchestrator” in Codex that can create sessions; the Lead remains Lead. Start from current `release/16/main` and merge it forward.
-**Orchestrator:** Codex-app thread on the owner's computer, route X (Terra), signing `core-orchestrator`. At the owner's explicit request it creates each manager session itself with `create_thread` ([Codex app](../../../agent/shared/workstreams/codex-app.md#create-a-thread)): “set it up so that I can just send a message to the orchestrator, who will in turn create each of these sessions with the appropriate thing” (owner, 3 Dec 2026). It escalates to the Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) on [#2696, `board: release 17 lead`](https://github.com/banodoco/astrid-dev/issues/2696), and posts ready plan PRs there.
+**Orchestrator:** Claude Code cloud session, signing `core-orchestrator`; it moved from the Codex app on the owner's instruction (6 Dec 2026), and its session ID is in its first STATUS on [#2686](https://github.com/banodoco/astrid-dev/issues/2686). It cannot create Codex threads: for a new or replacement manager it posts the [manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message) on the board, and the owner pastes it into a new Codex thread. It escalates to the Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) on [#2696, `board: release 17 lead`](https://github.com/banodoco/astrid-dev/issues/2696), and posts ready plan PRs there.
 **Reviewer:** independent reviewer at each declared review row, within its limit.
 **Board:** [#2686, `board: lane core`](https://github.com/banodoco/astrid-dev/issues/2686), opened by the Lead and taken over by the orchestrator. [#2428](https://github.com/banodoco/astrid-dev/issues/2428) is superseded history.
 
@@ -21,10 +21,10 @@ Launch managers one at a time in the schedule below. Release 16 owned 38 and 94 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [09](../../../plans/09-install-and-update-confidence/plan.md) `r17-p09-manager` | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09` |
-| [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `release/17/plan-122` |
+| [122](../../../plans/122-release-17-friction-sweep/plan.md) `r17-p122-manager` | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
 | [121](../../../plans/121-timeline-commit-contract/plan.md) `r17-p121-manager` | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
-| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63` |
-| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | 94-J apply end needs the Plan 90 producer (Release 18); `release/17/plan-94` |
+| [63](../../../plans/63-dependable-saving/plan.md) `r17-p63-manager` | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63`; `banodoco/astrid-agent: release/17/plan-63`; CC-13 tests/fixtures only `banodoco/astrid-runtime: release/17/plan-63` from `def73d7c7042cda2d533c5a0756cdd20d897c5cc` |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) `r17-p94-manager` | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
 | [38](../../../plans/38-one-process-identity/plan.md) `r17-p38-manager` | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
@@ -51,7 +51,7 @@ Review budgets, as recorded in each plan’s inputs:
 
 ## How it runs
 
-**Option:** chatgpt. Managers and orchestrators run on Codex. Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
+**Option:** chatgpt. Managers run on Codex; the orchestrator is a Claude Code cloud session (owner, 6 Dec 2026). Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
 Managers prove and merge tasks to plan branches. The orchestrator accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
@@ -76,16 +76,16 @@ Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within
 
 Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 
-Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Use the [Chrome lease](../../../agent/shared/workstreams/codex-app.md#share-chrome) in your slot. Send and release promptly. Read replies at the next slot. If busy, post one line and retry next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
+Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
-| Manager | Minutes past the hour | Manager thread model | Board |
+| Manager | Minutes past the hour ([Manager slots](../../17.md#manager-slots)) | Manager thread model | Board |
 | --- | --- | --- | --- |
 | `r17-p09-manager` | :00 and :30 | Luna | [#2687](https://github.com/banodoco/astrid-dev/issues/2687) |
-| `r17-p122-manager` | :05 and :35 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
-| `r17-p121-manager` | :10 and :40 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
-| `r17-p63-manager` | :15 and :45 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
-| `r17-p38-manager` | :20 and :50 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
-| `r17-p94-manager` | :25 and :55 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
+| `r17-p122-manager` | :02 and :32 | Terra (high judgment) | [#2690](https://github.com/banodoco/astrid-dev/issues/2690) |
+| `r17-p121-manager` | :04 and :34 | Terra (high judgment) | [#2691](https://github.com/banodoco/astrid-dev/issues/2691) |
+| `r17-p63-manager` | :06 and :36 | Luna | [#2692](https://github.com/banodoco/astrid-dev/issues/2692) |
+| `r17-p38-manager` | :09 and :39 | Terra (high judgment) | [#2693](https://github.com/banodoco/astrid-dev/issues/2693) |
+| `r17-p94-manager` | :11 and :41 | Luna | [#2694](https://github.com/banodoco/astrid-dev/issues/2694) |
 
 ## Roles
 
@@ -145,12 +145,12 @@ High-stakes scope or completion changes, access, applicable real machines, crede
 
 ## Launch
 
-Create each Codex session in schedule order. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
+The orchestrator posts each new manager's launch message on the board in schedule order, and the owner pastes it into a new Codex thread. Record session IDs and bindings. Each manager posts STATUS and waits for GO. Stagger GO and require the Lead's handoff before GO for 38 and 94. [Manager launch message](../../../agent/roles/manager/chatgpt-chats.md#manager-launch-message)
 
 Standard three-part orchestrator launch line:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main; you are core-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead. First adopt the lane from the Codex orchestrator's handover on #2686 (agent/shared/workstreams/hand-over.md), set your check-ins as scheduled tasks, then post one STATUS with your session ID.
 ```
 
 ## Status

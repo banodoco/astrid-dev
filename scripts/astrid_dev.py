@@ -6,8 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from otto.checks import list_registry, run_registry
-from otto.ids import LocatedError
+try:
+    from otto.checks import list_registry, run_registry
+    from otto.ids import LocatedError
+except ModuleNotFoundError as exc:
+    if exc.name != "otto":
+        raise
+    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                     "bash env/otto-setup.sh") from None
 
 try:
     import checks
@@ -43,6 +49,25 @@ def _run_workflow_transition(root, name, arguments):
         return 1
     print(receipt.render(), end="")
     return int(not receipt.ok)
+
+
+def _run_task_ready(root, arguments):
+    """Read-only: list a plan's ready, held, waiting and to-check task cards."""
+    from types import SimpleNamespace
+    from otto.config import load_workspace
+    from otto_dev import _dev_task_ready_lines
+
+    if len(arguments) != 1 or arguments[0].startswith("-"):
+        print("usage: astrid_dev.py task ready <plan>", file=sys.stderr)
+        return 2
+    try:
+        workspace = load_workspace(Path(root), validate_registrations=False)
+        lines = _dev_task_ready_lines(workspace, SimpleNamespace(plan=arguments[0]))
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
 
 
 def main(argv=None, *, root=ROOT, registry=None):
@@ -102,6 +127,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     # Parse only the Dev command prefix, leaving the complete argument tail
     # (including flags before positionals and --help) to Otto's parser.
+    if argv[:2] == ["task", "ready"]:
+        return _run_task_ready(root, argv[2:])
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
