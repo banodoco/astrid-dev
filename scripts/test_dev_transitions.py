@@ -1823,6 +1823,34 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "--session", self.MANAGER, "--as", "manager")
         self.accepted("task-claim", *review_claim)
 
+    def test_review_start_treats_a_card_a_closed_stop_covered_as_order_only(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        # D-0 closed with an older prose record and no "merged <sha>".
+        original = self.tasks.read_text(encoding="utf-8")
+        rows = ("| D-0 Earlier demo | N | — | demo.py | python3 -m unittest test_demo | "
+                "[x] Landed on the plan branch in an earlier session. |\n"
+                "| RS1 Review stop (at most 1 round) | S | {stop} | read-only | "
+                "Inspect candidate and focused proof | [x] rounds used: 1 of 1. Accepted. |\n")
+        final = original.replace("| R Review rounds (at most 1 round) | S | all other tasks |",
+                                  "| R Review rounds (at most 1 round) | S | D-0, RS1, D-1 |")
+        self.assertNotEqual(final, original)
+        # No closed review stop covers D-0: it still needs a recorded merge.
+        self.tasks.write_text(final.replace("| R Review rounds", rows.format(stop="D-1")
+                                            + "| R Review rounds"), encoding="utf-8")
+        self.refused("D-0: covered card has no recorded merge", "review-start",
+                     *self.review_args(self.REVIEWER, merge))
+        # The closed RS1 covered D-0, so for R it is only an ordering dependency.
+        self.tasks.write_text(final.replace("| R Review rounds", rows.format(stop="D-0")
+                                            + "| R Review rounds"), encoding="utf-8")
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
+
     def test_accept_review_dependency_uses_verdict_not_merge(self):
         self.define()
         self.claim()

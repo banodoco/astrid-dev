@@ -2591,6 +2591,14 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 proof = None
         merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
+            # An earlier closed review stop that lists this card already
+            # reviewed it; for this round it is only an ordering dependency
+            # (Plan 90 R and WS-2). Any other unmerged card still refuses.
+            if any(stop.task_id != row.task_id and re.fullmatch(r"RS\d+[a-z]?", stop.task_id)
+                   and _dev_closed(stop, ctx)
+                   and any(dep.task_id == other.task_id for dep in _dev_dependencies(ctx, stop))
+                   for stop in ctx.rows):
+                continue
             raise ValueError(f"{other.task_id}: covered card has no recorded merge")
         found = [(repository, ranges[repository]) for repository in ranges
                  if _dev_ancestor(ranges[repository][2], merged[1], ranges[repository][1])
