@@ -30,7 +30,7 @@ Anything that needs a decision goes to the lane orchestrator on its plan board.
 
 - **Cap.** At most 6 open writers, at most 2 new starts per tick, and never more than the account's spare chats. An open writer is any held, unclosed card whose chat has not posted READY-PROOF: working, blocked, silent, or started but not yet confirmed. A RESUME that restarts a stopped chat needs an opening, and resumes go before new starts.
 - **Deployer board.** The lane brief names one deployer board. Post there: the first STATUS, every tick STATUS, and your own problems, addressed to the lane orchestrator. A problem is `TOOL-FAULT` for a tool refusal or wrong output, with its exact transcript, or `BLOCKED` for the browser, a sign-in or the account's chat limit. The Lead reads the board at each check-in. Card posts (RESERVATION, start records, RESUME delivery) stay on the plan boards.
-- **Tick.** Every 10 minutes. A tick with nothing to do posts nothing. Post a STATUS whenever something changed, and at least hourly.
+- **Tick.** Every 10 minutes while there is work; after 3 ticks in a row with nothing to do, hourly, and back to 10 minutes on the first tick with something to do ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence); owner, 6 Dec 2026). A tick with nothing to do posts nothing. Post a STATUS whenever something changed, and at least hourly.
 - **Traceability.** Every chat has a holder name, `<lane>-<card>-<n>`, recorded by `task claim`. Its start record on the plan board gives its conversation link and base SHA, so every card maps to one chat.
 
 Follow the workstream for how the lane starts its chats:
