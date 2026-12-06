@@ -223,6 +223,16 @@ class FinalRecordTests(unittest.TestCase):
         self.assertEqual(json.loads(no_floor), {k: v for k, v in expected.items() if k != "required"})
         self.assertEqual(json.loads(rr.render(16, record_with(required=zero), SOURCE)),
                          dict(expected, required=zero))
+        # Pin the complete rendered representations consumed by the App readers.
+        # The D3 fixture is shared byte-for-byte with the App; the variants change
+        # only the required field and must preserve every other rendered byte.
+        for floor, manifest in ((None, {k: v for k, v in expected.items() if k != "required"}),
+                                (zero, dict(expected, required=zero))):
+            with self.subTest(floor=floor):
+                expected_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False,
+                                             allow_nan=False) + "\n").encode("utf-8")
+                self.assertEqual(rr.render(16, record_with(required=floor), SOURCE).encode("utf-8"),
+                                 expected_bytes)
         self.assertEqual(rr.render(16, RECORD, SOURCE).encode(), EXPECTED)
         for required in ({"release": -1, "reason": "fix"}, {"release": 17, "reason": "fix"}, {"release": 15, "reason": ""},
                          {"release": 15, "reason": "  "}, {"release": True, "reason": "fix"},
@@ -230,6 +240,18 @@ class FinalRecordTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertTrue(any(e.startswith("required") for e in
                                     rr.final_errors(16, record_with(required=required))))
+                with self.assertRaisesRegex(ValueError, "required must be"):
+                    rr.render(16, record_with(required=required), SOURCE)
+        for required in ([], {}, {"reason": "fix"}, {"release": 15}):
+            with self.subTest(required=required):
+                with self.assertRaisesRegex(ValueError, "required must be"):
+                    rr.render(16, record_with(required=required), SOURCE)
+        # Omitted required is a legacy manifest spelling, not a valid Final record.
+        missing = record_with(required=None).replace('  "required": null,\n', '', 1)
+        self.assertNotEqual(missing, record_with(required=None))
+        self.assertIn("Final payload missing fields: required", rr.final_errors(16, missing))
+        with self.assertRaisesRegex(ValueError, "Final payload missing fields: required"):
+            rr.render(16, missing, SOURCE)
 
     def test_tuple_sources_are_required_and_valid_before_final(self):
         payload = rr._payload(release_brief(RECORD))
