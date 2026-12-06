@@ -399,6 +399,15 @@ class AnswerSignalTest(unittest.TestCase):
         self.assertEqual(bh.deployers(self.root, "16"), {"h3-deployer-manager"})
         self.assertEqual(bh.stopped_managers(self.root, "17"), set())
 
+    def test_stopped_and_deployer_lines_come_from_briefs_the_release_links(self):
+        (self.root / "releases" / "17.md").write_text(
+            "| H3 | 66 | [Release 16 H3 brief](16/briefs/h3.md) |\n", encoding="utf-8")
+        self.assertEqual(bh.stopped_managers(self.root, "17"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
+        self.assertEqual(bh.deployers(self.root, "17"), {"h3-deployer-manager"})
+        posts = [bh.parse(c(1, 180, "STATUS h3-p67-manager to: h3-orchestrator"), 1)]
+        self.assertEqual(bh.quiet(bh.Context("17", NOW, posts, self.root)), [])
+        self.assertEqual(bh.stopped_managers(self.root, "18"), set())
+
 
 if __name__ == "__main__":
     unittest.main()

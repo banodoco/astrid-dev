@@ -114,12 +114,26 @@ def parse(comment: dict, board: int) -> Post:
                 sender, to, kind, reply_to, message_id, body, malformed)
 
 
+def _release_briefs(root: Path, release: str) -> list[Path]:
+    """The briefs a release record links (a lane may live under an earlier release's folder, such as
+    releases/16/briefs/h3.md for Release 17) plus any brief in the release's own briefs folder."""
+    releases = root / "releases"
+    paths = set()
+    record = releases / f"{release}.md"
+    if record.is_file():
+        for target in re.findall(r"\]\(([^)\s#]*briefs/[^)\s#]+\.md)\)", record.read_text(encoding="utf-8")):
+            paths.add((releases / target).resolve())
+    folder = releases / release / "briefs"
+    if folder.is_dir():
+        paths |= {path.resolve() for path in folder.glob("*.md")}
+    return sorted(path for path in paths if path.is_file())
+
+
 def _brief_lines(root: Path, release: str, label: str) -> list[str]:
-    """The text after `- **<label>:**` on each lane brief line of a release, in every brief of that release."""
-    folder = root / "releases" / release / "briefs"
+    """The text after `- **<label>:**` on each lane brief line of a release's briefs."""
     prefix = f"- **{label}:**"
     out = []
-    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+    for path in _release_briefs(root, release):
         out += [line[len(prefix):] for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
     return out
 
