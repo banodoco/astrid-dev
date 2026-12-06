@@ -28,6 +28,7 @@ No card has two writers at any point.
 
 1. **Brief (the Lead, by PR).** In the lane brief's Roles:
    - name the deployer and its deployer rows;
+   - name its deployer board: a new issue titled `board: lane <lane> deployer` that takes its STATUS and its own problems;
    - give the orchestrator task-merge authority (the Roles text "merge tasks into their plan branch", which `task close --as orchestrator` checks);
    - mark each plan manager as stopping.
 

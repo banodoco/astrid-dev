@@ -46,11 +46,16 @@ Every Ready card in the lane's deployer rows is either started or waiting for an
      If the card already has a task branch, say "continue `task/<PP>/<card>` at `<head>`" and link the open findings.
    - Post `ACK` replying to the RESERVATION, with the conversation link and base SHA. This is the start record.
    - If the chat could not be opened, do not retry blindly. Name the card in your STATUS, and the orchestrator releases or re-starts it.
-6. **STATUS** (only when something changed, or hourly) on the lane board, with:
+6. **STATUS** (only when something changed, or hourly) on the deployer board the brief names, with:
    - open writers, each with holder, card, state and minutes since its last post;
    - starts and deliveries this tick;
    - items for the orchestrator;
    - the account's spare chats.
+
+**Problems.** When the deployer itself is stuck, post at once on the deployer board, to the lane orchestrator, and carry on with what still works:
+
+- `TOOL-FAULT` when a command refuses or gives wrong output, with the exact command and output. Do not edit records to get round it.
+- `BLOCKED` when the browser, a sign-in or the account's chat limit stops a start or a delivery, naming the cards affected.
 
 ## Completion
 
