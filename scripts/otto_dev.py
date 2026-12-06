@@ -1270,7 +1270,8 @@ def _dev_dependency_merge(ctx, row, board, run):
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
              r"(?:branch deleted|branch retained at [0-9a-f]{40})(?:, worktree removed)?")
-    if (merged.run != run or merged.from_role not in {"manager", "orchestrator"}
+    closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+    if (merged.run != run or not closer
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
             or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
@@ -2289,6 +2290,18 @@ def _dev_close_run(ctx, repository, merge, reference, warnings):
     return f"https://github.com/{repository}/actions/runs/{run_id}"
 
 
+def _dev_task_branch_tips(ctx, row, repository):
+    """The card's task branch names, and (name, tip) for each that exists."""
+    own = [f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"]
+    names = list(dict.fromkeys(own + sorted(_dev_task_branch_names(ctx, row) - set(own))))
+    return names, [(name, tip) for name in names if (tip := _dev_remote_tip(repository, name))]
+
+
+def _dev_task_branch_tip(ctx, row, repository):
+    tips = _dev_task_branch_tips(ctx, row, repository)[1]
+    return tips[0][1] if tips else None
+
+
 def _dev_close_task_commit(ctx, row, repository, merge, args):
     """The card's commit in the merge, as (sha, task branch or None).
 
@@ -2303,9 +2316,7 @@ def _dev_close_task_commit(ctx, row, repository, merge, args):
         if not _dev_dependency_ancestor(repository, task_sha, merge):
             raise ValueError(f"{row.task_id}: merge {merge} does not contain --task-sha {task_sha}")
         return task_sha, None
-    own = [f"task/{ctx.number}/{row.task_id}", f"task/{ctx.number:02d}/{row.task_id}"]
-    names = list(dict.fromkeys(own + sorted(_dev_task_branch_names(ctx, row) - set(own))))
-    tips = [(name, tip) for name in names if (tip := _dev_remote_tip(repository, name))]
+    names, tips = _dev_task_branch_tips(ctx, row, repository)
     for name, tip in tips:
         if _dev_dependency_ancestor(repository, tip, merge):
             return tip, name
@@ -2388,7 +2399,10 @@ def _dev_close_evidence(workspace, args, warnings=None):
     claims = _dev_one_line(getattr(args, "claims_left", None), "none stated")
     review = _dev_one_line(getattr(args, "review", None), "not recorded")
     ready = ready or "none"
-    branch_state = f"branch retained at {task}" if task_branch else "branch deleted"
+    # Report the branch as it is: --task-sha or a READY-PROOF SHA can name the
+    # commit while the card's task branch still exists.
+    kept = task if task_branch else _dev_task_branch_tip(ctx, row, repository)
+    branch_state = f"branch retained at {kept}" if kept else "branch deleted"
     # The closed line states only what close checked; cleanup is not checked.
     closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
               f"claims left: {claims}, {branch_state}")
@@ -2418,6 +2432,19 @@ def _dev_close_role(ctx, args):
     return role
 
 
+def _dev_close_sender(ctx, args):
+    """The MERGED post's `from`: the closer's mailbox name when --session is one
+    (`<name>-manager` or `<name>-orchestrator`), else the bare role."""
+    role = _dev_close_role(ctx, args)
+    session = getattr(args, "session", None) or ""
+    return session if _dev_closer_mailbox(session, role) else role
+
+
+def _dev_closer_mailbox(sender, role=None):
+    roles = (role,) if role else ("manager", "orchestrator")
+    return any(re.fullmatch(rf"[a-z0-9][a-z0-9-]*-{r}", sender or "") for r in roles)
+
+
 def _dev_task_close_guard(workspace, args):
     _dev_close_evidence(workspace, args)
     return []
@@ -2443,7 +2470,7 @@ def _dev_task_close_effects(workspace, args):
     return (
         record,
         _dev_post(workspace, ctx, board, args, "MERGED", f"{head}\nREADY-PROOF {ready}\n{marker}\n{closed}",
-                  marker, role=_dev_close_role(ctx, args), replace=head),
+                  marker, role=_dev_close_sender(ctx, args), replace=head),
     )
 
 

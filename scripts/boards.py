@@ -383,6 +383,10 @@ def run_inbox(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    import importlib.util
+    if importlib.util.find_spec("otto") is None:
+        raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                         "bash env/otto-setup.sh")
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("roster", help="Who is where on a release's boards")

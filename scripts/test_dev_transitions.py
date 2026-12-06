@@ -1052,6 +1052,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"[x] merged {merge}; READY-PROOF none; proof {receipt}; claims left: none stated",
                       self.tasks.read_text(encoding="utf-8"))
 
+    def test_close_signs_with_the_mailbox_and_reports_a_kept_branch(self):
+        head, merge, ready = self.closable(two_tasks=True)
+        receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
+        # --task-sha names the commit; the task branch still exists, so the
+        # record must not say it was deleted.
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", head)
+        self.accepted("task-close", self.plan, "D-1", "--merge", merge, "--run", receipt,
+                      "--ready-proof", ready, "--task-sha", head, "--session", "p9-demo-manager")
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn("from: p9-demo-manager\n", closed)
+        self.assertIn(f"branch retained at {head}", closed)
+        # A closure signed with a mailbox name still satisfies a dependent card.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                             "--holder", "worker-2", dry_run=True)
+        self.assertTrue(result.ok, result.render())
+
     def test_close_refuses_inactive_plans_review_rows_and_closed_cards(self):
         head, merge, ready = self.closable(two_tasks=True)
         receipt = self.append_receipt(f"PROOF {merge}: 1 passed")

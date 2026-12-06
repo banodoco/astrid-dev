@@ -6,8 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from otto.checks import list_registry, run_registry
-from otto.ids import LocatedError
+try:
+    from otto.checks import list_registry, run_registry
+    from otto.ids import LocatedError
+except ModuleNotFoundError as exc:
+    if exc.name != "otto":
+        raise
+    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                     "bash env/otto-setup.sh") from None
 
 try:
     import checks
