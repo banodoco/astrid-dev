@@ -116,9 +116,14 @@ jobs:
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid full discovery: {loader.errors}")
           shard = os.environ["SHARD"]
-          # Use the existing runner's deterministic round-robin ID assignment.
-          # The costly per-test transition fixtures are spread across runners.
-          selected = tests if shard == "serial" else tests[int(shard)::6]
+          # Deterministic duration-weighted assignment (scripts/ci_shards.py):
+          # every discovered ID runs exactly once; unweighted IDs get the default.
+          if shard == "serial":
+              selected = tests
+          else:
+              from ci_shards import assign, load_weights
+              mine = set(assign(ids, *load_weights())[shard])
+              selected = [test for test in tests if test.id() in mine]
           expected = [test.id() for test in selected]
 
           class ReceiptResult(unittest.TextTestResult):
@@ -226,6 +231,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, "scripts")
           from run_tests_parallel import _ids
+          from ci_shards import assign, load_weights
 
           def git(*args):
               return subprocess.check_output(["git", *args], text=True).strip()
@@ -238,7 +244,7 @@ jobs:
           ids = [test.id() for test in _ids(loader.discover("scripts", pattern="test_*.py"))]
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid aggregate discovery: {loader.errors}")
-          partitions = {str(i): ids[i::6] for i in range(6)}
+          partitions = assign(ids, *load_weights())
           serial = os.environ["SERIAL_PROOF"] == "true"
           expected = dict(partitions)
           if serial:
