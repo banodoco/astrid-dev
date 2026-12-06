@@ -1216,6 +1216,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
                 self.assertFalse([line for line in result
                                   if line.startswith(("CHECK", "READY D-1"))], result)
+        cells[-2] = " [ ] waiting on the R17 candidate's physical check; no-spend eligibility retained "
+        lines[row] = "|".join(cells) + "\n"
+        self.tasks.write_text("".join(lines), encoding="utf-8")
+        result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertIn("WAITING D-1 on the R17 candidate's physical check", result)
         cells[-2] = " Release 17 "
         lines[row] = "|".join(cells) + "\n"
         self.tasks.write_text("".join(lines), encoding="utf-8")
