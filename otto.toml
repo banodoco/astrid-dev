@@ -38,6 +38,7 @@ PROGRESS = "Report progress between status posts."
 ESCALATION = "Send a decision or impediment up a level."
 RULING = "Record a ruling by the responsible authority (as DECISION)."
 NOTE = "Record a note for the board's readers."
+HANDOVER = "Hand in-flight work to a replacement: each open item's head, continue ref, claims left and next step."
 
 [paths]
 agent = "agent"
