@@ -42,25 +42,32 @@ One review stop after the contract tasks (RS1) protects all three repositories f
 
 **Proof and limits:** See [plan.md completion](plan.md#completion). The supported context is the installed Release 17 candidate on Linux, macOS and Windows editor preview. Custom statuses are not readable by older builds.
 
-**Review rounds:** RS1 is one round after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. A final R of at most 1 round follows TS-19. Pending the owner's confirmation.
+**Review rounds:** RS1 is one round after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. A final R of at most 1 round follows TS-19. Both confirmed by the Release 17 Lead (6 Dec 2026).
 
-**Run start:** Pending — no run is authorized; the Release 17 Lead places it and the owner starts it.
+**Run start:** **Go:** Owner, 6 Dec 2026, asked for this project in the Retake session `session_011EzfW4BJ221kXBNRB4xQcG` and confirmed its Release 17 placement to the Lead directly; [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697) places it in Release 17 with the freeze moving if it is not done by Thu 10 Dec. **Covers:** TS-1 to TS-19, RS1 and R. **Plan SHA:** `c5c364c28ad6deda951b6fe8f7bd368fe6d16776`. **Accountable:** Claude session `retake-session` (`session_011EzfW4BJ221kXBNRB4xQcG`), manager and run owner on board [#2680](https://github.com/banodoco/astrid-dev/issues/2680), following the whole-project manager workstream; the manager route and permission mode are the ones the Lead's ruling and the owner's launch record. **Workers:** Claude workers by card route (N, X and S, as the run contract defines them), each in a session attached to the one repository the card changes; at most two new task chats per check-in. **Release and landing:** `release/17/plan-126` in astrid-runtime (cut from `release/17/main` `def73d7c`), astrid-agent (`93674807`) and astrid-app (`8187f39d`); cards merge into those branches, and plan PRs into `release/17/main` are gated by the Lead by id. **May do alone:** work on the three `release/17/plan-126` branches and open and merge task PRs into them; dispatch workers on each card's route; merge its own `tasks.md` progress PRs to `main` once checks pass; run RS1 and R as declared. **Needs the owner:** anything outside this plan's scope, publishing, and any spend. **Advisor:** None. **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
 
+**Rulings (Lead, 6 Dec 2026, [comment](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)):**
+
+- **No backward compatibility (owner rule).** `role` is replaced by `status`, not aliased. Old shapes (`role: source`, `role: output`) are refused, not read.
+- RS1 and R are at most 1 round each; both confirmed.
+
+**Readiness:** 2026-12-06 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:0a6c434a1cc4c630e60114272c72c97ea346f7ba104c342c3d233e1b8e780662
 ## Owner decisions
 
 - Ruling (owner, 6 Dec 2026): include in the current release, Release 17; everything is captured in this one project.
 - Ruling (owner, 6 Dec 2026): statuses are extendable, settable on a shot or an individual clip, each with a colour and a hover label; today's `source`/`output` role becomes a case of it; the editor shows all material.
-- **D1** — Rename today's `source` to `reference`. The word "source" also means original footage that is kept, which does render. Options: rename (recommended), or keep `source` as the not-rendering name. Default: rename, with `role: "source"` read as `reference`, from 9 Dec 2026.
-- **D2** — Export length counts only rendering clips. Options: rendering clips only (recommended), or all clips. Default: rendering only, from 9 Dec 2026.
-- **D3** — What plays in Everything mode where a non-rendering clip overlaps the output. Options: the top clip by track order, with per-lane solo (recommended); or always the output, with other lanes on hover. Default: top clip with solo, from 9 Dec 2026.
+- **D1–D3 are decided** at the recommended defaults ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)).
+- **D1** — Rename today's `source` to `reference`. The word "source" also means original footage that is kept, which does render. Options: rename (recommended), or keep `source` as the not-rendering name. Decided: rename, with no reading of `role: "source"` as `reference` (old `role` documents are refused; see the no-backward-compatibility ruling in Run start).
+- **D2** — Export length counts only rendering clips. Options: rendering clips only (recommended), or all clips. Decided: rendering only.
+- **D3** — What plays in Everything mode where a non-rendering clip overlaps the output. Options: the top clip by track order, with per-lane solo (recommended); or always the output, with other lanes on hover. Decided: top clip with solo.
 
 ## Source identities
 
 - astrid-runtime `release/17/main` `def73d7c7042cda2d533c5a0756cdd20d897c5cc`.
-- astrid-agent `release/17/main` `d4904ca609d2b57e4457b172f65a74ea771d478b`.
+- astrid-agent `release/17/main` `93674807`.
 - astrid-app `release/17/main` `8187f39d838edf2ab2785c23002d33f74c0b9123`.
 - The Retake docs and shot plan come from astrid-agent `release/17/retake-session` (astrid-agent#738); TS-16 to TS-18 build on it once it lands.
-- Integration destination: `release/17/plan-126` in each repository.
+- Integration destination: `release/17/plan-126` in each repository, cut from the `release/17/main` revisions above (astrid-runtime `def73d7c`, astrid-agent `93674807`, astrid-app `8187f39d`).
 
 ## References
 
