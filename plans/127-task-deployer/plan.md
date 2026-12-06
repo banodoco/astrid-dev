@@ -42,7 +42,7 @@ Claims, releases and closes go on one pending progress branch per lane, so the n
 
 **Quiet ticks.** A tick with nothing to do runs `deploy status`, which prints `idle`, and stops. The deployer posts a STATUS only when something changed, and at least hourly.
 
-**Who does what.** The deployer is a new role ([its page](../../agent/roles/deployer.md) comes with DP-4). The orchestrator stays one role, with a section for lanes with a deployer. Each check-in it does the following:
+**Who does what.** The deployer is a new role (its page, `agent/roles/deployer.md`, comes with DP-4). The orchestrator stays one role, with a section for lanes with a deployer. Each check-in it does the following:
 - takes proofs in, merging and closing them or sending them back;
 - answers blocks;
 - keeps each of its plans' queues full, by finding why a plan has no READY card and fixing its rows;
