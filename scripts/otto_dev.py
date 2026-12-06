@@ -1983,6 +1983,11 @@ def _dev_task_ready_lines(workspace, args):
             if holder:
                 add("HELD", f"{row.task_id} by {holder}")
                 continue
+            # A recorded wait ("[ ] waiting on X") is not a card to dispatch yet.
+            waiting = re.match(r"\[ \] waiting on ([^;]+)", row.progress)
+            if waiting:
+                add("WAITING", f"{row.task_id} on {waiting[1].strip()}")
+                continue
             try:
                 problems = _dev_claim_problems(ctx, row, None)
             except _DevWaiting as exc:
