@@ -523,6 +523,57 @@ class DevCutContainsTests(unittest.TestCase):
             self.assertFalse(self.contains(self.CUT, status)[0])
 
 
+class DevPlanMergedIntoReleaseTests(unittest.TestCase):
+    """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
+
+    REPOSITORY = "banodoco/astrid-agent"
+    TIP = "d" * 40
+    MERGE = "e" * 40
+    OTHER = "f" * 40
+    RELEASE_TIP = "a" * 40
+
+    def merged(self, parents, ancestor_status="ahead", release_tip=RELEASE_TIP):
+        import otto_dev
+        from unittest import mock
+
+        def api(method, path):
+            if "/compare/" in path:
+                return {"status": ancestor_status, "base_commit": {"sha": self.MERGE},
+                        "merge_base_commit": {"sha": self.MERGE}}
+            return {"sha": self.MERGE, "parents": [{"sha": sha} for sha in parents]}
+
+        ctx = SimpleNamespace(release=17)
+        with mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_remote_tip", return_value=release_tip) as tip:
+            found = otto_dev._dev_plan_merged_into_release(ctx, self.REPOSITORY, self.MERGE, self.TIP)
+        tip.assert_called_once_with(self.REPOSITORY, "release/17/main")
+        return found
+
+    def test_the_plan_tip_merged_into_the_release_branch_counts(self):
+        self.assertTrue(self.merged(["5" * 40, self.TIP]))
+
+    def test_a_commit_without_the_plan_tip_as_a_parent_does_not_count(self):
+        self.assertFalse(self.merged(["5" * 40, self.OTHER]))
+
+    def test_a_commit_off_the_release_branch_or_with_no_release_branch_does_not_count(self):
+        self.assertFalse(self.merged(["5" * 40, self.TIP], ancestor_status="diverged"))
+        self.assertFalse(self.merged(["5" * 40, self.TIP], release_tip=None))
+
+    def test_the_cut_lookup_is_shared_with_the_cut_check(self):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        page = ("# Release 17\n\n## Branches\n\n"
+                "| Repository | Branch | Role | Cut at | State |\n| --- | --- | --- | --- | --- |\n"
+                f"| astrid-agent | \x60release/17/main\x60 | release | {'c' * 40} | open |\n")
+        ctx = SimpleNamespace(release=17, repository="banodoco/astrid-dev")
+        with mock.patch.object(release_carry, "open_pages", return_value={17: page}):
+            workspace = SimpleNamespace(root=Path("."))
+            self.assertEqual(otto_dev._dev_release_cut(workspace, ctx, self.REPOSITORY), "c" * 40)
+            self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"

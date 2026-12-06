@@ -1269,6 +1269,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     # Older closed lines also carry "tree matches" and "worktree removed".
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
+             r"(?:plan tip [0-9a-f]{40} merged into release/\d+/main, )?"
              r"(?:branch deleted|branch retained at [0-9a-f]{40})(?:, worktree removed)?")
     closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
     if (merged.run != run or not closer
@@ -1282,7 +1283,10 @@ def _dev_dependency_merge(ctx, row, board, run):
     if not tip:
         raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
     if not _dev_dependency_ancestor(repository, merge, tip):
-        raise ValueError("dependency merge is not on the recorded plan branch")
+        landed = re.search(r"plan tip ([0-9a-f]{40}) merged into release/\d+/main", closed[0])
+        if not (landed and landed[1] == tip
+                and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
+            raise ValueError("dependency merge is not on the recorded plan branch")
     if _dev_close_run(ctx, repository, merge, proof, []) != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
 
@@ -2366,7 +2370,7 @@ def _dev_close_evidence(workspace, args, warnings=None):
 
     Refuses unless: the plan is active and the card is one open non-review row;
     the merge is a commit in the plan's recorded repository and on its recorded
-    plan branch; the card's task commit is in the merge; and --run ran on the
+    plan branch, or is that branch's tip merged into release/<N>/main; the card's task commit is in the merge; and --run ran on the
     merge or a descendant (Actions head_sha) or is an astrid-dev receipt naming it. Wording,
     reviews, cleanup flags and roles are not judged; see warnings instead.
     """
@@ -2392,9 +2396,14 @@ def _dev_close_evidence(workspace, args, warnings=None):
     tip = _dev_remote_tip(repository, branch)
     if not tip:
         raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
+    release_merge = None
     if not _dev_dependency_ancestor(repository, merge, tip):
-        raise ValueError(f"{row.task_id}: merge is not on the recorded plan branch {repository}:{branch} "
-                         f"(compare {merge[:12]}...{branch} is neither ahead nor identical)")
+        # The plan branch merged into its release branch is the same landing.
+        if not (_dev_release_cut(workspace, ctx, repository)
+                and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
+            raise ValueError(f"{row.task_id}: merge is not on the recorded plan branch {repository}:{branch} "
+                             f"(compare {merge[:12]}...{branch} is neither ahead nor identical)")
+        release_merge = f"plan tip {tip} merged into release/{ctx.release}/main, "
     task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args)
     proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
     args.session = _dev_close_session(workspace, ctx, args, warnings)
@@ -2408,7 +2417,7 @@ def _dev_close_evidence(workspace, args, warnings=None):
     branch_state = f"branch retained at {kept}" if kept else "branch deleted"
     # The closed line states only what close checked; cleanup is not checked.
     closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
-              f"claims left: {claims}, {branch_state}")
+              f"claims left: {claims}, {release_merge or ''}{branch_state}")
     progress = f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: {claims}"
     if _dev_is_38_continuation(ctx, row):
         # Claim and _dev_closed read a continuation's history before its close.
@@ -3083,19 +3092,17 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     return [(repository, head) for repository, _, head in ranges]
 
 
-def _dev_cut_contains(workspace, ctx, repository, merge):
-    """A plan PR merged into main before its release branch was cut has landed.
+def _dev_release_cut(workspace, ctx, repository):
+    """The recorded Cut at of release/<N>/main in `repository`, or None.
 
-    The release record's Cut at for release/<N>/main must contain the merge
-    commit; an uncut or unrecorded release branch never qualifies.
+    Read from the release record's Branches table; an uncut, unrecorded or
+    ambiguous release branch has none.
     """
     import release_carry
 
-    if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
-        return False
     text = release_carry.open_pages(workspace.root).get(ctx.release)
     if text is None:
-        return False
+        return None
     _, rows, _ = _dev_release_branch_rows(text)
     owner = ctx.repository.split("/")[0]
     cuts = [cells[3] for _, cells in rows
@@ -3103,9 +3110,38 @@ def _dev_cut_contains(workspace, ctx, repository, merge):
             and (ctx.repository if cells[0] == "astrid-dev"
                  else f"{owner}/{cells[0]}").casefold() == repository]
     if len(cuts) != 1 or not _DEV_SHA.fullmatch(cuts[0]):
+        return None
+    return cuts[0]
+
+
+def _dev_cut_contains(workspace, ctx, repository, merge):
+    """A plan PR merged into main before its release branch was cut has landed.
+
+    The release record's Cut at for release/<N>/main must contain the merge
+    commit; an uncut or unrecorded release branch never qualifies.
+    """
+    if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
         return False
-    comparison = _dev_api("GET", f"/repos/{repository}/compare/{merge}...{cuts[0]}?per_page=1")
+    cut = _dev_release_cut(workspace, ctx, repository)
+    if cut is None:
+        return False
+    comparison = _dev_api("GET", f"/repos/{repository}/compare/{merge}...{cut}?per_page=1")
     return isinstance(comparison, dict) and comparison.get("status") in {"ahead", "identical"}
+
+
+def _dev_plan_merged_into_release(ctx, repository, merge, plan_tip):
+    """`merge` is the plan branch merged into release/<N>/main.
+
+    It is on that release branch and has the recorded plan branch's tip as a
+    parent. Any other commit ahead of the plan branch does not qualify.
+    """
+    release_tip = _dev_remote_tip(repository, f"release/{ctx.release}/main")
+    if not release_tip or not _dev_dependency_ancestor(repository, merge, release_tip):
+        return False
+    commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
+    parents = commit.get("parents") if isinstance(commit, dict) else None
+    return isinstance(parents, list) and any(
+        isinstance(parent, dict) and parent.get("sha") == plan_tip for parent in parents)
 
 
 def _dev_complete_state(workspace, args):
