@@ -70,6 +70,8 @@ Consumes: element.yaml `runtime` and `sourceClosureSha256` (astrid-agent); the e
 
 Produces: the Python element adapter contract v1 (`runtime: {adapter: python, entry, function, mode: sequence}`), with the adapter id, contract version and element digest as its identity in the cache key; the proxy descriptor and quality setting for the editor; `type: element-adapter` pack entries in stage 4. The adapter contract draft is in [inputs](inputs.md#source-identities).
 
+What creators get in Release 17: Python elements render in the final render only. The element catalog reports their preview as `blocked` until stage 2's proxies (Release 18), a temporary gap in "preview equals export" that the owner acknowledges by approving the Included line. They run on Astrid's own Python with the standard library and the pack; pack Python requirements are not installed for them.
+
 Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`, merged into `release/17/plan-125` (cut from `release/17/main` at `3280b4d6`), which lands by [astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745). Stages 2 to 4 go to Release 18 by the Lead's placement.
 
 ## Completion
