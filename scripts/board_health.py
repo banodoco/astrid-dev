@@ -23,7 +23,7 @@ from workspace import ROOT, get_workspace
 
 ASKS = {"REQUEST", "BLOCKED"}
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
-HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
+HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")
 FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R

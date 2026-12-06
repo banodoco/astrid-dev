@@ -850,12 +850,22 @@ def _dev_accountable_record(ctx):
     return value
 
 
+def _dev_name_has_role(token, role):
+    """A session name carries its role (`h3-p70-manager`). A deployer is not a plan manager even
+    when its name ends in `manager`: `deployer` in the name decides."""
+    name = token.casefold()
+    if role is None:
+        return True
+    if role == "manager":
+        return "manager" in name and "deployer" not in name
+    return role in name
+
+
 def _dev_named_identities(value, role=None):
     """Use only names/session IDs actually written in the role declaration."""
     ids = set(re.findall(r"\bsession_[A-Za-z0-9]+\b", value))
     ids.update(token for token in re.findall(r"\x60([^\x60]+)\x60", value)
-               if _DEV_SESSION.fullmatch(token)
-               and (role is None or role in token.casefold()))
+               if _DEV_SESSION.fullmatch(token) and _dev_name_has_role(token, role))
     if role is None and not ids:
         first = value.strip().split(maxsplit=1)
         if first and _DEV_SESSION.fullmatch(first[0]) and first[0].casefold() not in {
@@ -870,6 +880,19 @@ def _dev_release_leads(workspace, release):
     return _dev_named_identities(record, "lead")
 
 
+def _dev_deployer(ctx):
+    """The lane brief's Deployer line (session and plans), or None for a lane without one."""
+    from records import lane_deployer
+
+    return lane_deployer(ctx.lane_text) if ctx.lane else None
+
+
+def _dev_deployer_plan(ctx):
+    """Whether this plan's cards are deployed by the lane's named deployer."""
+    deployer = _dev_deployer(ctx)
+    return deployer is not None and ctx.number in deployer["plans"]
+
+
 def _dev_role_ids(workspace, ctx, role):
     if role == "lead":
         return _dev_release_leads(workspace, ctx.release)
@@ -878,6 +901,9 @@ def _dev_role_ids(workspace, ctx, role):
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
         return _dev_named_identities(_dev_field(ctx.lane_text.split("\n## ", 1)[0], "Orchestrator") or "", role)
+    if role == "deployer":
+        deployer = _dev_deployer(ctx)
+        return {deployer["session"]} if deployer and ctx.number in deployer["plans"] else set()
     if role != "manager":
         return set()
     # Many lane Roles sections contain all managers on one line. Never
@@ -897,6 +923,9 @@ def _dev_role_ids(workspace, ctx, role):
             others = {int(n) for n in re.findall(r"\bPlan (\d+)\b", line, re.I)}
             if others == {ctx.number}:
                 names.update(candidates)
+    if _dev_deployer(ctx):
+        # In a lane with a deployer the orchestrator does the plan managers' judgement.
+        names.update(_dev_role_ids(workspace, ctx, "orchestrator"))
     return names
 
 
@@ -922,6 +951,12 @@ def _dev_role_guard(role):
 
 def _dev_accountable_role(ctx, args):
     return "orchestrator" if ctx.lane else "manager"
+
+
+def _dev_task_claim_role(ctx, args):
+    """A deployer's plans take cards only from the named deployer; any other plan keeps the
+    manager guard."""
+    return "deployer" if _dev_deployer_plan(ctx) else "manager"
 
 
 def _dev_claim_role(ctx, args):
@@ -1675,6 +1710,19 @@ def _dev_linked_comment(ctx, board, link):
     return matches[0]
 
 
+def _dev_claim_manager(ctx, args):
+    """The plan's recorded manager. A lane with a deployer lets its orchestrator activate a plan
+    with no manager; every other plan names one."""
+    if args.manager is None:
+        if not _dev_deployer(ctx):
+            raise ValueError("plan claim needs --manager, the plan's recorded manager session "
+                             "(only a lane with a Deployer line activates a plan without one)")
+        return None
+    manager = _dev_token(args.manager, "manager")
+    _dev_require_role(ctx.workspace, ctx, "manager", manager)
+    return manager
+
+
 def _dev_claim_ready(workspace, args):
     from checks import run_start_record_errors
 
@@ -1683,8 +1731,7 @@ def _dev_claim_ready(workspace, args):
                                      ctx.inputs, require_authorized=True)
     if errors:
         return errors
-    manager = _dev_token(args.manager, "manager")
-    _dev_require_role(workspace, ctx, "manager", manager)
+    manager = _dev_claim_manager(ctx, args)
     owner = args.session if ctx.lane else manager
     status = ctx.fields["Status"]
     if status == "active":
@@ -1739,7 +1786,7 @@ def _dev_board_reference(ctx):
                + r"/issues/([1-9]\d*)(?![\d#])")
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
-        dedicated = re.findall(rf"(?m)^[-*] \*\*Manager board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
+        dedicated = re.findall(rf"(?m)^[-*] \*\*(?:Manager|Plan) board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
         candidates = dedicated[:]
         for line in roles.splitlines():
             if not re.match(r"^[-*]\s+\*\*Managers?:\*\*", line):
@@ -1883,16 +1930,23 @@ def _dev_claim_effects(workspace, args):
     effects = []
     marker = f"<!-- otto:plan:{ctx.number}:board -->"
     budget = _dev_field(ctx.inputs, "Review rounds")
-    launch = (f"Manager {args.manager}: follow the astrid-dev-manager skill, "
-              f"{ctx.path.as_posix()}/inputs.md and tasks.md; "
-              f"Review rounds: {budget}. Start only on the owner's launch.")
+    if args.manager is None:
+        launch = (f"Plan {ctx.number} is activated by {args.session} with no plan manager: "
+                  f"{ctx.path.as_posix()}/inputs.md and tasks.md; Review rounds: {budget}. "
+                  "Its lane's deployer takes its cards.")
+        to_role, to_session = "orchestrator", args.session
+    else:
+        launch = (f"Manager {args.manager}: follow the astrid-dev-manager skill, "
+                  f"{ctx.path.as_posix()}/inputs.md and tasks.md; "
+                  f"Review rounds: {budget}. Start only on the owner's launch.")
+        to_role, to_session = "manager", args.manager
     created_number = [None]
     if board is None:
         effects.append(_dev_board_pending_effect(workspace, ctx))
         body = _dev_message(
             workspace, run=f"release-{ctx.release}-plan-{ctx.number}",
             actor=args.session, role=_dev_claim_role(ctx, args), kind="STATUS",
-            to="manager", to_session=args.manager, body=launch, marker=marker)
+            to=to_role, to_session=to_session, body=launch, marker=marker)
         create = create_issue(ctx.repository, title, body, marker)
 
         def apply_create():
@@ -1955,7 +2009,35 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    return _dev_claim_problems(ctx, row, args.holder)
+    return (_dev_claim_problems(ctx, row, args.holder)
+            + _dev_reservation_problems(ctx, row, args.holder))
+
+
+def _dev_open_reservation(ctx, board, card):
+    """The holder of the card's latest RESERVATION on the plan board that no later RELEASE or
+    MERGED post answers, or None. The board, not the checkout, is what two claims from fresh
+    checkouts share."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
+    answer = re.compile(rf"(?m)^(?:RELEASE|MERGED) {re.escape(card)}\b")
+    holder = None
+    for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        header = body.split("\n\n", 1)[0]
+        reservation = marker.search(body)
+        if reservation and re.search(r"(?m)^type: STATUS$", header):
+            holder = reservation[1]
+        elif holder and re.search(r"(?m)^type: (?:RELEASE|MERGED)$", header) and answer.search(body):
+            holder = None
+    return holder
+
+
+def _dev_reservation_problems(ctx, row, holder):
+    reserved = _dev_open_reservation(ctx, _dev_board(ctx), row.task_id)
+    # The same holder asking again is the retry of its own claim, not a second claimant.
+    if reserved and reserved != holder:
+        return [f"{row.task_id}: the plan board has a RESERVATION by {reserved} with no RELEASE or "
+                "MERGED reply; release it first, even though main does not show it yet"]
+    return []
 
 
 def _dev_task_ready_lines(workspace, args):
@@ -2444,7 +2526,7 @@ def _dev_close_sender(ctx, args):
 
 
 def _dev_closer_mailbox(sender, role=None):
-    roles = (role,) if role else ("manager", "orchestrator")
+    roles = (role,) if role else ("manager", "orchestrator", "deployer")
     return any(re.fullmatch(rf"[a-z0-9][a-z0-9-]*-{r}", sender or "") for r in roles)
 
 
@@ -2484,7 +2566,8 @@ def _dev_actor_args(parser):
 
 def _dev_claim_args(parser):
     _dev_actor_args(parser)
-    parser.add_argument("--manager", required=True, help="recorded manager session")
+    parser.add_argument("--manager", help="recorded manager session; a lane with a Deployer line "
+                                          "may omit it and the orchestrator activates the plan")
     parser.add_argument("--as", dest="as_role", choices=("orchestrator", "lead"),
                         help="must agree with the recorded lane or standalone role")
 
@@ -3538,7 +3621,7 @@ def _dev_transitions(settings):
          _dev_agent_rule(settings, "roles/manager/review.md#steps"))),), _dev_claim_effects),
     ("task-claim", "Reserve a task whose dependencies are merged",
      _dev_task_claim_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard("manager"), _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"))),
+         _dev_role_guard(_dev_task_claim_role), _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"))),
                             ("dependencies-and-holder", _dev_link_guard(
          _dev_task_claim_guard, _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"),
          _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"),

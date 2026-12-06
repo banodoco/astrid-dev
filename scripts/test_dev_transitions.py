@@ -1600,6 +1600,160 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
 
+    def refused_role(self, diagnostic, name, *argv):
+        """A role refusal in both modes that leaves every record and board unchanged."""
+        before = self.snapshot()
+        for dry_run in (True, False):
+            result = self.invoke(name, *argv, dry_run=dry_run)
+            self.assertFalse(result.ok, result.render())
+            self.assertIn(diagnostic, result.render())
+            self.assertEqual((result.changed, result.posted), ((), ()))
+            self.assertEqual(self.snapshot(), before)
+
+    ORCHESTRATOR = "dp-orchestrator"
+    DEPLOYER = "dp-deployer"
+
+    def lane(self, deployer=True, *, plans=None):
+        """Turn the scratch plan into a lane plan: a brief with an orchestrator and, optionally, a
+        deployer line, and a Run start that points at it."""
+        from test_lane_briefs import brief
+
+        text = brief("dp", releases="17", state="running", go="Given on 6 Dec 2026 by the owner",
+                     rows=((self.folder.name, "17"),), option="chatgpt")
+        text = text.replace(
+            "| astrid-dev `main` |", f"| {self.REPOSITORY}: {self.plan_branch} |")
+        text = text.replace("(../../../plans/66-alpha/tasks.md)",
+                            f"(../../../plans/{self.folder.name}/tasks.md)")
+        text = text.replace("**Orchestrator:** route X; session not yet started",
+                            f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`")
+        if deployer:
+            plans = self.plan if plans is None else plans
+            text = text.replace("## Standing rulings", (
+                f"- **Deployer:** `{self.DEPLOYER}`. Plans: {plans}.\n\n## Standing rulings"), 1)
+        briefs = self.releases / "17" / "briefs"
+        briefs.mkdir(parents=True, exist_ok=True)
+        (briefs / "dp.md").write_text(text, encoding="utf-8")
+        run_start = ("**Run start:** Lane [dp](../../releases/17/briefs/dp.md): the brief records the "
+                     "owner's go, authority and limits.\n")
+        inputs = self.inputs.read_text(encoding="utf-8")
+        start = inputs.index("**Run start:**")
+        end = inputs.index("## Owner decisions")
+        self.inputs.write_text(inputs[:start] + run_start + "\n" + inputs[end:], encoding="utf-8")
+        # Readiness is recorded against the plan's files as they now stand.
+        self.invoke("plan-ready", self.plan)
+
+    def lane_plan(self, deployer=True):
+        self.define()
+        self.lane(deployer)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+
+    def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
+        self.define()
+        self.lane()
+        self.refused_role("not recorded", "plan-claim", self.plan, "--session", self.WORKER)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.assertIn("**Owner:** " + self.ORCHESTRATOR + "\n",
+                      (self.folder / "plan.md").read_text(encoding="utf-8"))
+
+    def test_lane_without_a_deployer_line_still_needs_a_manager(self):
+        self.define()
+        self.lane(deployer=False)
+        self.refused("needs --manager", "plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+
+    def test_deployer_claims_only_its_plans_cards_and_cannot_start_a_review(self):
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.refused_role("not recorded for role deployer", "task-claim", *card,
+                     "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+        self.refused_role("not recorded for role deployer", "task-claim", *card,
+                     "--session", self.WORKER, "--holder", self.WORKER)
+        self.refused_role("not recorded for role deployer", "task-claim", *card,
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.refused_role("not recorded for role manager", "review-start",
+                     self.plan, "R", "--session", self.DEPLOYER, "--reviewer", self.REVIEWER,
+                     "--base", self.base, "--head", merge)
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
+
+    def test_deployer_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
+        self.define(two_tasks=True)
+        self.lane(plans="999")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
+                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                      "--holder", self.WORKER)
+
+    def test_lane_without_a_deployer_line_keeps_the_manager_guards(self):
+        self.define(two_tasks=True)
+        self.lane(deployer=False)
+        manager = f"dp-p{int(self.plan)}-manager"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", f"- **Manager:** Plan {int(self.plan)} `{manager}`.\n\n"
+            "## Standing rulings", 1), encoding="utf-8")
+        self.refused("needs --manager", "plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR, "--manager", manager)
+        self.board = self.state()["issues"][0]["number"]
+        self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
+                     "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+        self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
+                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", manager, "--holder", self.WORKER)
+
+    def test_a_deployer_named_session_on_a_manager_line_is_not_a_manager(self):
+        from otto_dev import _dev_named_identities
+
+        line = "- **Manager:** Plan 66 `h3-deployer-manager`, `h3-p66-manager`"
+        self.assertEqual(_dev_named_identities(line, "manager"), {"h3-p66-manager"})
+        self.assertEqual(_dev_named_identities(line, "deployer"), {"h3-deployer-manager"})
+
+    def test_two_overlapping_claims_give_one_winner_and_cite_the_board_reservation(self):
+        self.lane_plan()
+        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        # Both claimants start from the same checkout: the card is unclaimed in the record.
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", *card, "--holder", "worker-a")
+        # A fresh checkout does not yet show the first claim; the board does.
+        self.tasks.write_text(before, encoding="utf-8")
+        self.refused("RESERVATION by worker-a", "task-claim", *card, "--holder", "worker-b")
+        # Its own holder asking again is a retry, not a second claimant.
+        result = self.invoke("task-claim", *card, "--holder", "worker-a")
+        self.assertTrue(result.ok, result.render())
+
+    def test_a_release_or_merged_reply_frees_the_reservation(self):
+        self.lane_plan()
+        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", *card, "--holder", "worker-a")
+        for kind in ("RELEASE", "MERGED"):
+            self.tasks.write_text(before, encoding="utf-8")
+            self.refused("RESERVATION by worker-a", "task-claim", *card, "--holder", "worker-b")
+            self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: {kind}\n\n"
+                                f"{kind} D-1 reply to the reservation")
+            result = self.invoke("task-claim", *card, "--holder", "worker-b")
+            self.assertTrue(result.ok, result.render())
+            # Re-reserve as worker-a for the next round.
+            self.tasks.write_text(before, encoding="utf-8")
+            self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
+                                "RESERVATION D-1 holder: worker-a\n"
+                                f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-a -->")
+
+    def test_health_and_closer_names_treat_a_deployer_session_as_a_duty_holder(self):
+        import board_health
+        from otto_dev import _dev_closer_mailbox
+
+        self.assertTrue(board_health.HOURLY.search("h3-deployer"))
+        self.assertTrue(_dev_closer_mailbox("h3-deployer"))
+        self.assertFalse(_dev_closer_mailbox("h3-deployer", "manager"))
+
     def test_active_plan_claim_accepts_owner_named_in_prose(self):
         self.define()
         plan = self.folder / "plan.md"
