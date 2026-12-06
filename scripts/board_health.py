@@ -24,6 +24,7 @@ from workspace import ROOT, get_workspace
 ASKS = {"REQUEST", "BLOCKED"}
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
+FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
 UNIT = re.compile(r"\b(?:\d{2}-[A-Z]{1,3}\d*[a-z]?|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
@@ -126,8 +127,12 @@ def quiet(ctx: Context) -> list[Finding]:
     12 hours is taken as stood down; `boards.py roster` shows it)."""
     last: dict[str, Post] = {}
     for p in ctx.posts:
-        if HOURLY.search(p.sender):
-            last[p.sender] = p
+        # A post signed with a bare role ("from: manager") names its session in
+        # from_session; that name, not the role, is the one with the duty.
+        session = FROM_SESSION.search(p.body)
+        name = session[1] if session and HOURLY.search(session[1]) else p.sender
+        if HOURLY.search(name):
+            last[name] = p
     out = []
     for name, p in sorted(last.items()):
         age = (ctx.now - p.at).total_seconds() / 3600
