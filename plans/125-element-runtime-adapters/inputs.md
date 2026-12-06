@@ -41,7 +41,7 @@ The Included plans line now in `releases/17.md`, added by [astrid-dev#3028](http
 
 - **Line:** `- Plan 125 linked to ../plans/125-element-runtime-adapters/plan.md, then: — (stage 1 only; owner, 5 Dec 2026; placed by the Lead 6 Dec 2026, later stages to Release 18; stage 1 commits on release/17/element-runtime-adapters ce50e5cc8 land through release/17/plan-125) Element runtime adapters, stage 1: elements drawn by a Python renderer render through the FFmpeg element windows in the final render. Editor preview proxies, transparency work and pack-contributed adapters (stages 2 to 4) are in Release 18.`
 
-- **Who:** the Release 17 Lead (session `session_011EzfVzwqZJRctZ5jAQnQc9`, signing `release-17-lead`) prepares the pull request with `Owner decision needed: accept Release 17 Included plans for Plan 125`; the owner approves it.
+- **Who:** the requester's session (`session_011EzfVz1fxxQPePJoDyr17s`) prepared [astrid-dev#3028](https://github.com/banodoco/astrid-dev/pull/3028) with `Owner decision needed: accept Release 17 Included plans for Plan 125 (stage 1 only, decision D4)`, as the Release 17 Lead asked; the owner approves it.
 - **Then:** set `Status` in `plan.md` from `queued` to `active` (one line, six-line header), and run `plan claim` by the Lead, once the line has landed on `main`.
 
 Until then `active` is refused by the checks (`active_plan_errors`: a plan with status active must be listed by an unpublished release brief), so this plan is `queued`.
