@@ -14,7 +14,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 - `scripts/boards.py`: `post --as`, `inbox`. `scripts/board_health.py`: quiet and unanswered signals by sender.
 - Legacy dispatch packets (`releases/<N>/packets/<id>.md`, glossary) were a separate brief file per task. This plan does not bring them back: the row is the brief.
 
-**Approach:** Reuse the row as the queue and the brief, the holder field as "active", and board posts as the done and blocked signals. Add three read-mostly commands (`deploy status`, `deploy next`, `deploy release`) and one role page. Rejected: a separate queue file or per-card brief files, which would be state to keep in sync; and a deployer with judgement, which would duplicate the orchestrator.
+**Approach:** Reuse the row as the queue and the brief, the holder field as "active", and board posts as the done and blocked signals. Add two commands (`deploy status`, `deploy next`), one transition (`task release`), and one role page. Rejected: a separate queue file or per-card brief files, which would be state to keep in sync; and a deployer with judgement, which would duplicate the orchestrator.
 
 **Challenge:** Pending — the owner asked for an independent sense-check for loose ends and over-engineering. Next: Astra sense-check of this draft, recorded here with its report.
 
@@ -44,13 +44,13 @@ Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release
 Record plan rulings in the [ruling format](../../agent/shared/run-contract.md#coordination-boards-and-check-ins). Number each decision the owner must make (`D1`, `D2`, …) with the options, your recommendation, and the [default and the date it applies](../../agent/shared/workstreams/flags.md#raising-a-flag); when decided, rewrite it as a ruling-format bullet. If there are none, write `None` and keep the heading.
 
 - **D1 Where the pilot runs.**
-  - Options: (a) Release 17's H3 lane now, where Plan 68 is done and Plan 66 is idle, so retiring its managers is low-risk; (b) start of Release 18.
+  - Options: (a) Release 17's H3 lane now, where Plan 68 has no open card and Plan 66 has none ready, so retiring its managers is low-risk; (b) start of Release 18.
   - Recommendation: (a).
   - Default: (a), from Tue 8 Dec 2026 unless the owner says otherwise.
 - **D2 Caps.**
-  - Options: `max_active` 6, `per_lane` 3, `new_per_tick` 2, on a 10-minute tick (the owner's numbers); or no per-lane cap.
-  - Recommendation: 6, 3 and 2, so one lane cannot take every slot and starts are staggered.
-  - Default: 6, 3 and 2, from the first deployer run.
+  - Options: `max_active` 6 and `new_per_tick` 2 on a 10-minute tick (the owner's numbers); or add a per-lane cap once more than one lane uses the deployer.
+  - Recommendation: 6 and 2 for the one-lane pilot; decide a per-lane cap only when a second lane joins.
+  - Default: 6 and 2, from the first deployer run.
 
 ## Source identities
 

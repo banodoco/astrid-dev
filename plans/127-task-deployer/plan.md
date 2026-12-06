@@ -23,12 +23,12 @@ Today every active plan has its own manager session. It opens ChatGPT chats for 
 After this plan:
 
 - **Orchestrators** (one per lane, four or five plans each) do all the judgement. They keep task rows dispatchable, take READY-PROOF and BLOCKED from the plan boards, merge and close cards, reply to holders, start reviews and open plan PRs.
-- **One deployer** does only the mechanical part, on a tick every 10 minutes. It confirms starts, relays orchestrator replies into the right chats, nudges silent chats, and opens at most 2 new chats per tick, never above 6 open writers.
+- **One deployer**, a new role with no judgement, does only the mechanical part on a tick every 10 minutes. It confirms starts, relays orchestrator replies into the right chats, nudges silent chats, and opens at most 2 new chats per tick, never above 6 open writers.
 - **Worker chats** are unchanged: one card, READY-PROOF or BLOCKED, then stop.
 
-**The queue** is not a new list. It is the cards `task ready` reports as plain READY in the lane brief's deployer plans, in lane order, then `plans/priority.md` order, then row order. A card goes to the orchestrator instead when it says "check by hand", is CHECK, is a review row, or does not name exactly one repository, branch and proof. The orchestrator steers the queue with the row states that already exist. A card's start message is generated from its row, so nothing has to be kept in sync.
+**The queue** is not a new list. It is the cards `task ready` reports as plain READY among the deployer rows the lane brief names for each active plan, in lane order, then `plans/priority.md` order, then row order. The brief is where the owner's starts and holds already live. A card goes to the orchestrator instead when it says "check by hand", is CHECK, is a review row, or does not name exactly one repository, branch, base and proof. The orchestrator steers the queue with the row states that already exist. A card's start message is generated from its row, so nothing has to be kept in sync.
 
-**The slots.** Every held, unclosed card uses a slot until its chat stops: active, blocked (a blocked chat may keep working), stale, resume pending, and started-but-unconfirmed all count. Only a READY-PROOF frees a slot, because the worker contract says the chat stops there. A release with a reason also frees it. Replies to waiting chats go out before new starts. The cap is the lower of `max_active` and the free chats the account reports at that tick.
+**The slots.** Every held, unclosed card uses a slot until its chat stops: active, blocked (a blocked chat may keep working), stale and unconfirmed starts all count. A READY-PROOF frees the slot, because the worker contract says the chat stops there; a release frees it too. A reply that restarts a stopped chat needs a slot again, so the same gate admits resumes (first) and new starts. Openings are the lower of the cap and the spare chats the account shows at that tick.
 
 **What every post means.** All posts go on the plan board with the existing types.
 - `RESERVATION`: claim (posted by `task claim`).
@@ -38,9 +38,17 @@ After this plan:
 - `ACK` replying to the RESUME: delivered.
 - `MERGED`: closed.
 
-Any card's state can be read from these posts and its row, so a restarted deployer carries on.
+Claims, releases and closes go on one pending progress branch per lane, so the next tick reads them before they merge. Any card's state can be read from that branch and these posts, so a restarted deployer carries on.
 
-**Quiet ticks.** A tick with nothing to do runs one command and posts nothing. The deployer posts a STATUS only when something changed, and at least hourly.
+**Quiet ticks.** A tick with nothing to do runs `deploy status`, which prints `idle`, and stops. The deployer posts a STATUS only when something changed, and at least hourly.
+
+**Who does what.** The deployer is a new role ([its page](../../agent/roles/deployer.md) comes with DP-4). The orchestrator stays one role, with a section for lanes with a deployer. Each check-in it does the following:
+- takes proofs in, merging and closing them or sending them back;
+- answers blocks;
+- keeps each of its plans' queues full, by finding why a plan has no READY card and fixing its rows;
+- handles routed cards, reviews and plan PRs.
+
+It uses cheap helpers for mechanical reads. The manager role stays only for lanes without a deployer. The Lead watches orchestrators and the deployer through health signals and cards closed per lane.
 
 Out of scope: reviews themselves (still the RS and R rows), landing plan PRs into a release (the Lead), automatic chat creation without the browser, and any change to the worker's procedure.
 
@@ -50,15 +58,15 @@ The pieces exist. `task ready` gives READY/HELD/WAITING; `task claim --holder` r
 
 ## Sequence and readiness
 
-DP-1 (who may act, and `task release`), DP-2 (`deploy status` and `deploy reply`), DP-3 (`deploy next`), DP-4 (role pages, launch message and lane-brief lines), then the DP-5 pilot on the owner's go, then R. Critical path: DP-1 → DP-2 → DP-3 → DP-4 → DP-5 → R. See [tasks.md](tasks.md).
+DP-1 (who may act, and `task release`), DP-2 (`deploy status`), DP-3 (`deploy next`), DP-4 (role pages, launch message and lane-brief lines), then the DP-5 pilot on the owner's go, then R. Critical path: DP-1 → DP-2 → DP-3 → DP-4 → DP-5 → R. See [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 
 **Consumes:** `tasks.md` rows on `main` (task ids, Scope, Focused proof, Progress holders), lane briefs (plan branches, roles, priority), and the plan boards' posts.
 
 **Produces:**
-- `python3 scripts/astrid_dev.py deploy status|reply|next` and `task release`;
-- a `[deploy]` section in `otto.toml`: `max_active` 6, `per_lane` 3, `new_per_tick` 2;
+- `python3 scripts/astrid_dev.py deploy status|next` and `task release`;
+- a `[deploy]` section in `otto.toml`: `max_active` 6, `new_per_tick` 2;
 - a lane-brief line naming the deployer, its plans, and the orchestrator's merge and review authority;
 - `agent/roles/deployer.md` with its launch message.
 
