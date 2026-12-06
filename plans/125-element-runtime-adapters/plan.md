@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days; stage 2 about 3–4 days; stage 3 about 1–2 days; stage 4 about 2–3 days, all in Release 17).
+**Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
 **Waiting on:** Release 17 Included plans line (owner-approved pull request, see [inputs](inputs.md#release-17-membership)) and a recorded readiness check before `active`; stage 1 proceeds on the owner's 5 Dec 2026 start ruling.
 
@@ -70,7 +70,7 @@ Consumes: element.yaml `runtime` and `sourceClosureSha256` (astrid-agent); the e
 
 Produces: the Python element adapter contract v1 (`runtime: {adapter: python, entry, function, mode: sequence}`), with the adapter id, contract version and element digest as its identity in the cache key; the proxy descriptor and quality setting for the editor; `type: element-adapter` pack entries in stage 4. The adapter contract draft is in [inputs](inputs.md#source-identities).
 
-Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`. Stage 1 is not yet merged to any release branch, and the Release 17 `release/17/main` is not yet cut.
+Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`, merged into `release/17/plan-125` (cut from `release/17/main` at `3280b4d6`), which lands by [astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745). Stages 2 to 4 go to Release 18 by the Lead's placement.
 
 ## Completion
 

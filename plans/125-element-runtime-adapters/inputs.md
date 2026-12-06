@@ -4,9 +4,9 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — the owner directed "Let's put all of this in release 17" on 5 December 2026: the whole project, all four stages, is in Release 17, and stage 1 starts now (owner, 5 Dec 2026, source: owner's message relayed to the Lead; the Release 17 Included plans line is still to be recorded, see [Release 17 membership](#release-17-membership)). Stages 2 to 4 are in the same release by that ruling, so the design note's suggested split of stages 2 to 4 into Release 18 is superseded.
+**Scope decision:** Accepted — Plan 125 stage 1 is in Release 17. The owner asked for the plan directly ([D1](#owner-decisions), [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026), and the Release 17 Lead placed **stage 1 only**, with later stages going to Release 18 ([Lead placement, item 5](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7450117105), 6 Dec 2026). Stages 2 to 4 stay in this plan's scope and target Release 18, unless the owner widens the placement when approving the Included plans line.
 
-**Prior art:** The source design note (`renderer-adapters-design.md`, six read-only explorations of astrid-agent, astrid-runtime, astrid-app, poms_packs, VibeComfy and the astrid-dev plan record, 5 Dec 2026) found the existing `runtime.adapter` field, the element-window cache, the `render_window` hook in `resolve_element_clips`, the `/v1/tasks` route and the `refreshable-from-generation` origin. Its evidence is summarized in [Plan's existing work](plan.md#existing-work-and-decision). Line references are as the note gives them; the branch `release/17/element-runtime-adapters` in astrid-agent carries the element pass (`elements.py`) and `command.py`.
+**Prior art:** The source design note (`renderer-adapters-design.md`, six read-only explorations of astrid-agent, astrid-runtime, astrid-app, poms_packs, VibeComfy and the astrid-dev plan record, 5 Dec 2026) found the existing `runtime.adapter` field, the element-window cache, the `render_window` hook in `resolve_element_clips`, the `/v1/tasks` route and the `refreshable-from-generation` origin. Its evidence is summarized in [Plan's existing work](./plan.md#existing-work-and-decision). Line references are as the note gives them; the branch `release/17/element-runtime-adapters` in astrid-agent carries the element pass (`elements.py`) and `command.py`.
 
 **Approach:** Add one adapter dispatch inside the existing FFmpeg element pass, keyed like the element window cache, rather than a whole-timeline renderer. Preview proxies reuse the adapter at lower quality. Alternatives weighed in the note: whole-timeline renderers (rejected: two hard-coded ids in `generic_host.py` and `task_adapter.py`); a separate preview renderer (rejected: breaks preview equals export).
 
@@ -22,7 +22,7 @@
 
 ## Owner decisions
 
-- **D1 — Release (5 Dec 2026):** The owner directed "Let's put all of this in release 17": the whole project, all stages, is in Release 17, and stage 1 starts now. Source: [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026. Membership is recorded as described in [Release 17 membership](#release-17-membership).
+- **D1 — Release (5 Dec 2026):** The owner directed "Let's put all of this in release 17": the whole project, all stages, is in Release 17, and stage 1 starts now. Source: [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026. Membership is recorded as described in [Release 17 membership](#release-17-membership). On 6 Dec 2026 the Release 17 Lead placed stage 1 only and sent later stages to Release 18 ([Lead placement, item 5](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7450117105)); the owner can widen that when approving the Included plans line.
 
 - **D2 — Preview equals export (5 Dec 2026):** Lower-quality preview proxies count as "preview equals export". They use the same adapter and the same frames at a different quality, so the preview and final render share one compiled artifact identity (Plans 69 and 87, RN-5b). Source: [owner's direction in the planning session](https://claude.ai/code/session_011EzfVz1fxxQPePJoDyr17s), 5 Dec 2026.
 
@@ -49,7 +49,7 @@ Until then `active` is refused by the checks (`active_plan_errors`: a plan with 
 ## Source identities
 
 - Plan branch: astrid-agent `release/17/element-runtime-adapters` (stage 1). The local astrid-agent checkout carries this branch with the element pass commits (`d819e8d65`, `edc7235af`, `74057bee3`); no remote check was run for this record.
-- Base for stage 1: the Release 17 branch `release/17/main` is not yet cut; the base is pinned when it is.
+- Base for stage 1: astrid-agent `release/17/plan-125`, cut from `release/17/main` at `3280b4d652d3842ea8ba9bd2c7548d06dbfa2a46`, with `release/17/element-runtime-adapters` merged in; it lands by [astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745).
 - Host contract: the Python element adapter contract v1 is written in the shared adapter-contract note (`adapter-contract.md`, 5 Dec 2026). Summary: `runtime: {adapter: python, entry: <pack-relative path>, function: <callable>, mode: sequence}`; `render(params, *, width, height, fps, frames, assets, media)` yields exactly `frames` RGBA frames; the host runs the entry in a subprocess and pipes RGBA to ffmpeg for ProRes 4444 (`yuva444p10le`, `.mov`); a non-zero exit, a wrong frame count or a wrong frame size fails the render.
 - Minkhole proof: the opening wrapped as a Python element in astrid-marketing `resources/video` (pack revision to be pinned at dispatch).
 
