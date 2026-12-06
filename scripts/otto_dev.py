@@ -1733,7 +1733,10 @@ def _dev_review_limits_at_claim(workspace, args):
 
 def _dev_board_reference(ctx):
     """The documented board link, if the start record already has one."""
-    pattern = r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)"
+    # A comment link (a ruling, a decision) points into an issue but is not a
+    # board link; only bare issue links name a board.
+    pattern = (r"https://github\.com/" + re.escape(ctx.repository)
+               + r"/issues/([1-9]\d*)(?![\d#])")
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
         dedicated = re.findall(rf"(?m)^[-*] \*\*Manager board, Plan 0*{ctx.number}:\*\* (.+)$", roles)

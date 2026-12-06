@@ -753,6 +753,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                          after_comments)
         self.assertEqual(self.snapshot(), after)
 
+    def test_plan_claim_ignores_a_ruling_comment_link_in_run_start(self):
+        self.define()
+        text = self.inputs.read_text(encoding="utf-8")
+        ruling = (f" [Lead ruling](https://github.com/{self.REPOSITORY}/issues/5"
+                  "#issuecomment-7459686697).")
+        line = next(item for item in text.splitlines() if item.startswith("**Run start:**"))
+        self.inputs.write_text(text.replace(line, line + ruling), encoding="utf-8")
+        self.accepted("plan-ready", self.plan)
+        result = self.invoke("plan-claim", self.plan,
+                             "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(result.ok, result.render())
+        issue, = self.state()["issues"]
+        self.assertEqual(issue["title"], f"board: release 17 plan {self.plan}")
+
     def test_plan_claim_interrupted_record_refuses_retry_with_board_to_inspect(self):
         from unittest.mock import patch
         import otto.effects
