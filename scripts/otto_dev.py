@@ -2543,23 +2543,31 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         if _dev_is_38_continuation(ctx, other):
             run = _dev_board_run(workspace, board)
             _dev_dependency_merge(ctx, other, board, run)
+        # A READY-PROOF is optional since the close rewrite: when one parses,
+        # it adds its author; the merge in the reviewed range is what counts,
+        # and the commit trailers below name the authors either way.
         links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
                            other.progress)
-        if len(links) != 1:
-            raise ValueError(f"{other.task_id}: covered card has no linked READY-PROOF")
-        _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
-        authors.add(message.from_session)
-        repository = proof[1].casefold()
-        if repository not in ranges:
-            raise ValueError(f"{other.task_id}: no review range for covered repository {repository}")
-        base, head, root = ranges[repository]
-        if not _dev_ancestor(root, proof[3], head):
-            raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the reviewed tree")
+        proof = None
+        if len(links) == 1:
+            try:
+                _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
+                authors.add(message.from_session)
+            except ValueError:
+                proof = None
         merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
-        if (not merged or not _dev_ancestor(root, merged[1], head)
-                or not _dev_ancestor(root, proof[3], merged[1])
-                or _dev_ancestor(root, merged[1], base)):
+        if not merged:
+            raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+        found = [(repository, ranges[repository]) for repository in ranges
+                 if _dev_ancestor(ranges[repository][2], merged[1], ranges[repository][1])
+                 and not _dev_ancestor(ranges[repository][2], merged[1], ranges[repository][0])]
+        if proof is not None:
+            found = [item for item in found if item[0] == proof[1].casefold()]
+        if not found:
             raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range")
+        repository, (base, head, root) = found[0]
+        if proof is not None and not _dev_ancestor(root, proof[3], merged[1]):
+            raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the merge")
     for repository, (base, head, root) in ranges.items():
         result = _dev_git(root, "log", "--format=%B", f"{base}..{head}")
         if result.returncode:

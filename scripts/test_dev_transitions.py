@@ -2032,8 +2032,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace("READY-PROOF " + ready, "missing proof link"),
                               encoding="utf-8")
         try:
-            self.refused("D-1: covered card has no linked READY-PROOF", "review-start",
-                         *self.review_args(self.REVIEWER, second_merge))
+            # No READY-PROOF: the merge in range still counts and commit
+            # trailers still name the authors.
+            self.refused("wrote covered code", "review-start",
+                         *self.review_args("covered-trailer-author", second_merge))
         finally:
             self.tasks.write_text(original, encoding="utf-8")
         self.accepted("review-start", *self.review_args(self.REVIEWER, second_merge))
