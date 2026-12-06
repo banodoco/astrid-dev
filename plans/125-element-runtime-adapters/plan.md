@@ -4,13 +4,13 @@
 
 **Goal:** Elements can be drawn by renderers that do not run in the browser (Python first, then Blender and others contributed by packs), each through the FFmpeg path's cached element windows with transparency, and the editor previews them with automatically rendered proxies.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** dependable-orchestrator
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
-**Waiting on:** Release 17 Included plans line (owner-approved pull request, see [inputs](inputs.md#release-17-membership)) and a recorded readiness check before `active`; stage 1 proceeds on the owner's 5 Dec 2026 start ruling.
+**Waiting on:** RS1 review of stage 1 inside the Release 17 Agent train. Remaining stages carry to Release 18.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -33,7 +33,7 @@ Reuse what exists rather than rebuilding it:
 - Free-string clip types: `is_element_clip` treats an unknown type as an element (astrid-agent `astrid/packs/rendering/rendering/renderers/ffmpeg/support.py`), so no timeline schema change is needed.
 - Render tasks through `/v1/tasks`, which dedup identical specs, report progress and support cancel (astrid-runtime `store.py`, `service.py`).
 - Editor placeholders and `materialRefs` statuses for pending material (astrid-app `compositions/VisualClip.tsx`).
-- Pending design: `docs/design/ephemeral-derived-artifact-lifecycle-plan.md` in astrid-agent (not built; recipe, source digest, regeneration, rehydration). Timeline media entries already carry `origin: refreshable-from-generation` (astrid-agent `banodoco_schema.py`), but nothing refreshes them yet.
+- Design sketch: `docs/design/ephemeral-derived-artifact-lifecycle-plan.md` in astrid-agent (not built; recipe, source digest, regeneration, rehydration). Timeline media entries already carry `origin: refreshable-from-generation` (astrid-agent `banodoco_schema.py`), but nothing refreshes them yet.
 
 Prior plans this builds on:
 
