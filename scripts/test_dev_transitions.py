@@ -1207,7 +1207,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         cells = lines[row].rstrip("\n").split("|")
         for progress in ("[~] routed: inherited and nonblocking (https://github.com/o/r/issues/1)",
                          "moved to Plan 121 (owner, 2 Dec 2026)",
-                         "Deferred to Release 18; gate moved to Plan 75"):
+                         "Deferred to Release 18; gate moved to Plan 75",
+                         "Open"):
             with self.subTest(progress=progress):
                 cells[-2] = f" {progress} "
                 lines[row] = "|".join(cells) + "\n"
