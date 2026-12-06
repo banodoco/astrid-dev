@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** dependable-orchestrator
+**Owner:** dependable-orchestrator (`session_011EzfW2jPWJ1svQWtYPVEnJ`)
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
