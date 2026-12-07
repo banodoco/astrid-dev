@@ -20,6 +20,7 @@ ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use S
 READY-PROOF = "Present an exact task candidate with proof and remaining claims."
 RESUME = "Direct an authorized session to continue a bounded task."
 MERGED = "Record a merged unit and its closure evidence."
+RELEASE = "Hand a held card back to READY with its reason."
 ACCEPT = "Record an independent review acceptance."
 HOLD = "Record an independent review hold and its findings."
 REVIEW = "Report or hand off a review."
@@ -38,6 +39,7 @@ PROGRESS = "Report progress between status posts."
 ESCALATION = "Send a decision or impediment up a level."
 RULING = "Record a ruling by the responsible authority (as DECISION)."
 NOTE = "Record a note for the board's readers."
+HANDOVER = "Hand in-flight work to a replacement: each open item's head, continue ref, claims left and next step."
 
 [paths]
 agent = "agent"

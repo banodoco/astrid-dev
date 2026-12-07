@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** retake-session
+**Owner:** h3-orchestrator
 
 **Estimate:** About 6 to 8 engineering days across Runtime, Agent, App and the Retake docs; TS-14 (editor preview) and TS-18 (placement) carry most of the uncertainty.
 
