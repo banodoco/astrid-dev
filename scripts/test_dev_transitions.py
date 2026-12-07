@@ -4155,6 +4155,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
 
+    def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
+        # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
+        # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
+        reservation = self.reserve("A-1", "h-a1", chat=False, minutes_ago=30)
+        self.post("ACK", "h-a1", reply_to=reservation, minutes_ago=29,
+                  body="ACK A-1\nchat: https://chatgpt.com/c/own\nbase: def456\n\nStopping now.")
+        found = self.states()["A-1"]
+        self.assertEqual((found["chat"], found["base"], found["state"]),
+                         ("https://chatgpt.com/c/own", "def456", "active"))
+
     def test_task_flow_counts_and_medians_over_a_synthetic_board(self):
         from otto_dev import _dev_board_posts
         from task_flow import flow_stats
