@@ -1,16 +1,18 @@
 # Three.js as a pack
 
+> **Cancelled on 7 December 2026 by the owner.** [Plan 128](../128-pack-renderers-assembled/plan.md) supersedes it: three.js worlds become a window renderer on a pack-renderer contract, always assembled by FFmpeg, with `rendering.threejs` kept as an alias, and the app uses the shared renderer lookup instead of hard-coded routing. Moving the three.js code into its own pack waits for installed packs to run code (Plans 15 and 47) and is tracked as an issue. Nothing from this plan had started.
+
 **Project:** Three.js as a pack
 
 **Goal:** Ship Three.js as a default clip-type pack, preserving existing projects and output through the Remotion host.
 
-**Status:** queued
+**Status:** cancelled
 
 **Owner:** Unassigned
 
 **Target milestone:** 0.3
 
-**Estimate:** About 3–5 weeks.
+**Estimate:** None; cancelled.
 
 **Waiting on:** Step 0 must determine whether an installed pack can run a renderer. Reserve specific shared host functions with Plans 13 and 83 when touched under the shared-execution-host ruling; Plan 87 supplies the real-render regression gate.
 

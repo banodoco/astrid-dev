@@ -10,7 +10,7 @@
 
 **Estimate:** About 16–19 engineering days.
 
-**Waiting on:** Owner decisions D1 and D5 in [inputs](inputs.md#owner-decisions); the sense-check re-check; placement in Release 17 by the Lead.
+**Waiting on:** The sense-check re-check; placement in Release 17 by the Lead.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -53,7 +53,7 @@ Deferred:
 - Audio from window renderers (stems); GPU and remote renderers.
 - Cross-renderer transitions inside one window.
 - Stream-copy joining and segment caching: banodoco/astrid-dev#2294 stays an idea.
-- Moving three.js code into its own pack: D5.
+- Moving three.js code into its own pack: an issue tied to Plans 15 and 47 (D5).
 
 ## Existing work and decision
 
@@ -77,8 +77,8 @@ Evidence and alternatives: [inputs](inputs.md#planning-evidence).
 Cards are in [tasks.md](tasks.md). Planning authorizes no run.
 
 Overlaps:
-- **Plan 125.** Its stage 1 is merged (astrid-agent#745, `d4904ca60`); its RS1 stays its own. If the owner accepts D1, this plan takes over EA-4 (pack-contributed adapters), and EA-2 and EA-3 build on CR-4.
-- **Plan 11.** This plan supersedes its export route and app routing: worlds become a renderer on this contract, and the app uses the shared lookup. Moving the three.js code into its own pack is D5.
+- **Plan 125.** Its stage 1 is merged (astrid-agent#745, `d4904ca60`); its RS1 stays its own. This plan takes over EA-4 (D1) (pack-contributed adapters), and EA-2 and EA-3 build on CR-4.
+- **Plan 11.** This plan supersedes its export route and app routing: worlds become a renderer on this contract, and the app uses the shared lookup. Plan 11 is cancelled (D5); moving the three.js code into its own pack is an issue tied to Plans 15 and 47.
 - **Plans 13 and 83.** They edit `generic_host.py`. CR-3 changes only the renderer selection there, so release placement orders them.
 - **Plan 87.** Its real-render harness is reused for CR-7.
 

@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (worlds are a renderer, always assembled), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds, and asked that anything making a renderer like Blender hard to add be removed. D1 and D5 are open. Next: the owner decides D1 and D5, and a fresh session re-checks the third round of fixes.
+**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (worlds are a renderer, always assembled), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds, and asked that anything making a renderer like Blender hard to add be removed. The owner then accepted D1 and D5 as recommended. Next: a fresh session re-checks the third round of fixes, and the owner reviews the ten statements in the plan.
 
 **Prior art:**
 - **How a render chooses its engine** (astrid-agent release/17/main 84602b4d):
@@ -100,23 +100,12 @@ Next: a fresh session checks this third round, without reopening settled questio
 
 ## Owner decisions
 
-- **D1 — Relation to Plan 125.**
-  - Options:
-    - (a) This plan takes over Plan 125's EA-4 (pack-contributed adapters). EA-2 (preview proxies) and EA-3 (transparency in browsers) stay in Plan 125 and build on CR-4's clip render and copy. Plan 125 keeps its RS1 and final review.
-    - (b) Widen Plan 125 in place to cover all of this.
-    - (c) Keep both plans as they are and coordinate.
-  - Recommendation: (a). EA-4 is the same seam this plan generalises, and moving it once avoids two registrations. Automatic previews stay where they were already planned, so only one card changes owner.
-  - Default if not decided before the plan starts: (c), recorded on both plans.
+- **D1 — Relation to Plan 125.** *Decided by the owner on 7 Dec 2026:* this plan takes over Plan 125's EA-4 (pack-contributed adapters), as CR-1. EA-2 (preview proxies) and EA-3 (transparency in browsers) stay in Plan 125 and build on CR-2 and CR-4, with the [handoff note](evidence/2026-12-07-handoff-to-plan-125.md). Plan 125 keeps its RS1 and final review. Recorded on Plan 125's task table.
 - **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract and are always assembled, whether a film holds only worlds or mixes them (CR-3). `rendering.threejs` becomes an alias for assembly once the assembler has the review overlay and alpha output (CR-9). Titles in world films are drawn by FFmpeg, and the owner accepts their look from CR-3's frame grid.
 - **D3 — Overlapping audio.** *Decided by the owner on 7 Dec 2026:* the FFmpeg audio mix is part of this plan (CR-8), so mixed films can have music under narration.
 - **D4 — Placement.** *Decided by the owner on 7 Dec 2026:* Release 17. The Lead records the placement in the release file.
 
-- **D5 — Plan 11 (Three.js as a pack).**
-  - Options:
-    - (a) Close Plan 11 as superseded: this plan replaces its export route and app routing. File moving the three.js code into its own pack as an issue tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code.
-    - (b) Keep Plan 11, narrowed to the code move.
-  - Recommendation: (a). The move gives creators nothing until installed packs can run renderers, and one plan fewer is simpler.
-  - Default: (b), with its text left to its planner.
+- **D5 — Plan 11 (Three.js as a pack).** *Decided by the owner on 7 Dec 2026:* Plan 11 is cancelled as superseded: this plan replaces its export route and app routing. Moving the three.js code into its own pack is filed as an issue tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code. The Lead updates the Release 18 scope.
 
 ## Source identities
 
