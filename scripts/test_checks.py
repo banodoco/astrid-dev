@@ -532,7 +532,7 @@ class ProjectCatalogContractTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             # These plans were closed and removed from their former lane.
             if "**Run start:** Lane " not in text or path.parent.name in {
-                    "29-update-and-release", "87-render-works"}:
+                    "29-update-and-release", "87-render-works", "11-threejs-pack"}:
                 continue
             with self.subTest(path=path):
                 self.assertEqual(checks.run_start_record_errors(root, path.relative_to(root).as_posix(), text), [])
