@@ -1,41 +1,51 @@
-# Open creative document formats — architecture and design
+# Open timeline format
 
-**Project:** Open creative document formats — architecture and design
+**Project:** Open timeline format
 
-**Goal:** Contributors have an evidence-backed design for open, independently usable creative documents, starting with complex timelines and preserving reusable resources and alternatives.
+**Goal:** A creator, agent or independent developer can author, validate, inspect, edit and exchange complex timelines in an openly specified format without depending on Astrid or a particular programming language.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** TBD
+**Estimate:** TBD — phase the implementation after the design and compatibility investigation.
 
-**Waiting on:** independent scope challenge, exact source inventory and separate investigation run authorization; coordinate Plan 106.
+**Waiting on:** independent scope challenge, exact source and interchange inventory, agreed v0 boundary, implementation repository/authority and release placement where applicable.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
-**Vision gaps:** [LS-007 — Open creative documents](../../vision/gaps/LS-007-open-creative-documents.md) (primary) · [LS-004 — Cross-modal foundations](../../vision/gaps/LS-004-cross-modal-foundations.md) (supporting) · [LS-006 — Independent creative foundation](../../vision/gaps/LS-006-independent-creative-foundation.md) (supporting).
+**Vision gaps:** [LS-007 — Open creative documents](../../vision/gaps/LS-007-open-creative-documents.md) (primary) · [LS-006 — Independent creative foundation](../../vision/gaps/LS-006-independent-creative-foundation.md) (supporting).
 
-**Contributes to closure:** LS-007: reviewed design and discriminating witness specifications for E1–E3, not product closure evidence.
+**Contributes to closure:** LS-007: initial open timeline specification and independent timeline authoring/tool witnesses for E1 and E3; timeline-side resource and variant selection semantics toward E2. Cross-domain proof and full gap closure remain separate.
 
 ## Outcome and scope
 
-Deliver a compact architecture decision pack and worked complex-timeline examples. Investigate existing data and edit contracts, alternative interchange representations, nesting and timing, layering and effects, typed elements, independent resources and scoped variants, progressive inspection, and third-party tool interoperability. Use a sentence/word-level writing example only to challenge the shared abstraction. Preserve the [initial design notes](design-notes.md) as hypotheses and creator scenarios, not accepted implementation requirements.
+Make the timeline format a useful standalone open standard, with Astrid as a consumer rather than a required host. The owner narrowed Plan 129 on 2026-12-07 to timelines only. Retain the broader aspiration and historical [design notes](design-notes.md); no writing/image/3D editor or universal creative-document schema in this project.
 
-Out: product implementation, release changes, replacing Runtime persistence, building a writing/3D editor, adopting a syntax or language before review, executing arbitrary referenced code, or spending on generation. Do not duplicate Plan 106's general foundation audit or reopen active Release 17 scope.
+**Phase A — design and compatibility:** Inventory current TimelineConfig, Runtime shot composition and native commands, Agent show/code/sheet, media identity/variants, registered render elements and relevant interchange standards (including OpenTimelineIO). Compare reusing/extending existing formats with a dedicated human-readable serialization. Specify a small core, exact timing, recursive composition and placement, layers, effects, transitions, external resources, variants, extension mechanism, validation and progressive inspection. Define an explicit feature/support matrix and a representative complex timeline fixture. Review [standard and tooling brief](standard-and-tooling.md) and challenge choices before freezing a v0 scope.
+
+**Phase B — standalone format and tools:** Subject to separate implementation authorization, publish a versioned, open specification, machine-readable schema/grammar, examples, validator, canonical formatter, common semantic operations and conformance fixtures. A person can create or edit a text file directly, validate it without a running Astrid installation, and use language-neutral tools to inspect, query and make edits. Prove Python and TypeScript consumers using a common CLI/protocol or equivalent shared fixtures; no requirement to reimplement every operation in each language. Provide a bounded standalone rendering witness for core features, a versioned extension contract and an independently authored extension witness, with explicit behavior when an extension is unavailable. Investigate adapters for existing editorial interchange and document representational losses.
+
+**Phase C — Astrid integration:** Subject to separate scope/release approval, import/export the supported subset of real Astrid timelines without silent loss; share existing authoritative edit commands for integrated writes, and demonstrate human text editing, visual edits, agent tooling and render parity on the same creative data. Reuse Plan 100/102 rather than create a second canonical engine or storage owner. Sequence further capability profiles in follow-up plans instead of claiming universal renderer parity.
+
+Out: other creative document formats, generic cross-domain variant infrastructure beyond what timeline use proves necessary, a mandatory Runtime storage rewrite, new application/editor suite, arbitrary code execution by a parser, unsupported format conversion presented as lossless, product work before its authorization, or Release 17 scope changes.
 
 ## Existing work and decision
 
-Retain the shared TimelineConfig, Runtime composition/revision contracts, registered native operations, existing cut sheets and element contracts wherever evidence supports it. Compare expanding current views, a lossless textual interchange grammar over the existing typed model, and a conventional structured format with a faithful textual projection. Plan 100 already separates domains from shared resources; this project explores document-level semantics, portability and alternatives, not another runtime or operation authority. See [inputs](inputs.md#planning-evidence) and [design notes](design-notes.md).
+Astrid already has a shared schema, an immutable shot/occurrence contract, revision-bound native edit operations and several textual projections. Build on those semantics and test whether a standard can extend existing interchange rather than duplicate it. Plan 100 separates resource contracts from domain engines; Plan 102 owns authoritative timeline operations. Plan 129 owns the independently usable timeline format, tooling and conformance proposal, not Runtime transaction authority. Use the existing [design notes](design-notes.md) as hypotheses; the narrower [standard and tooling brief](standard-and-tooling.md) is the active design input. See [inputs](inputs.md#planning-evidence).
 
 ## Sequence and readiness
 
-Inventory and pin exact existing sources; establish discriminating fixtures; investigate document notation/composition and resources/variants in parallel; reconcile inspection, interoperability and the contrasting writing case; independently challenge and route the decision pack. See [tasks](tasks.md). This is a planning record only, no product or investigation run authorized. Review limits and exact checks are fixed before dispatch.
+Inventory and pin sources; derive core and complex fixture; design text/semantic model, resources and extensions in parallel; reconcile tooling, conformance and standards compatibility; independent challenge and v0 decision; only then scope/authorize standalone implementation and Astrid integration separately. [Tasks](tasks.md) distinguish design cards from contingent implementation outcomes. Record exact repository, routes, checks, effort and review stops before dispatch. No product run, release assignment or spend is authorized by this planning update.
 
 ## Interfaces and handoff
 
-Consume Plan 106 findings when available rather than repeat them, Plan 100's resource architecture, Plan 102's timeline engine direction, Plan 43's modality boundaries, Plan 126 status/plan changes, Plan 128 renderer boundaries, the current schema/Runtime/Agent/App source tuple and existing media/generation and 3D resource contracts. Record exact refs and evidence. Produce a source-backed design, alternatives, explicit shared-versus-domain boundary, worked fixtures and positive/negative witness specs; route shared-contract changes to Plan 100, timeline semantics to Plan 102 or a separately scoped plan, and future domain specifics to Plan 43. No changes to those plans' accepted scope without separate review.
+Consume exact TimelineConfig/Runtime/Agent/App revisions, Plan 106 findings when available, Plan 100 resource contracts, Plan 102 timeline semantics, Plan 126 statuses/shot plans and Plan 128 renderer boundaries. Produce the open spec, grammar/schema, portable fixtures and reference tools in an independently usable package/repository (location and license to agree); hand off shared semantics to Plan 100/102 and integration to existing owners. Plan 43 can later learn from the results but is not a dependency or deliverable. Version the interchange and extension contracts independently of Astrid releases; do not silently assign a new owner to existing product data.
 
 ## Completion
 
-A fresh reviewer can trace each proposal to real existing sources, explain what is retained or changed, and use concrete fixtures to distinguish approaches. Examples cover nested shots with cross-shot effects, independent resources reused by a timeline and non-timeline consumer, selection and reproducibility, and a writing fragment with overlapping or invalidated alternatives. Specify lossless round-trip, unknown extension, cycle, missing asset, conflict and permission cases. Deliver a clear recommendation, falsifiers, unresolved decisions and implementation routing with no duplicate state authority. No implementation or gap closure is claimed by this design project.
+- A small hand-written text document and a genuinely complex three-shot example validate, format and round-trip with the same authored semantics; stable IDs, units, nested timing, layer order, effects, resource references, alternatives and unknown extension data are preserved or explicitly refused.
+- Python and TypeScript consumers independently access the same documented operation/validation surface and conformance corpus. A third party edits a file without Astrid and obtains useful diagnostics for invalid syntax, references, timing, cycles and unsupported capabilities.
+- A standalone implementation renders a declared core subset; a separately authored extension exposes typed parameters and works through the documented capability boundary, with missing/unsupported extension reported accurately and safely.
+- For the separately authorized integration tranche, a real supported Astrid timeline survives import/export and text/visual/API edits with matching authoritative semantics and render evidence. Unsupported cases and lossy adapters are explicitly reported; old publications remain reproducible.
+- All claims specify capability profile, source versions, actual test evidence and limits. Design completion alone does not establish these implementation outcomes or close LS-007.

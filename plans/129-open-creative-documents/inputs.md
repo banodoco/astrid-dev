@@ -1,28 +1,30 @@
-# Inputs — Open creative document formats — architecture and design
+# Inputs — Open timeline format
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
 ## Planning evidence
 
-**Scope decision:** Owner requested creation and landing of the aspiration, gap and investigation project in the 2026-12-07 design conversation: “Cool, could you please create that? Oh then, and then push that to main please”. Conversation is not a public source URL; this is a record of the instruction, not authorization to run or implement the investigation. Detailed design remains open.
+**Scope decision:** Pending — The owner approved recording Plan 129 and explicitly narrowed its focus to an open timeline format on 2026-12-07; exact v0 semantics, implementation scope and review are not yet agreed. Next: independently challenge the scope and record the precise implementation decision with a linked approval before dispatch.
 
 **Prior art:** [TimelineConfig TS/Zod](https://github.com/banodoco/timeline-schema/blob/main/typescript/src/schemas.ts), [Runtime composition](https://github.com/banodoco/astrid-runtime/blob/main/contract/schemas/shot-composition.json), [Agent show](https://github.com/banodoco/astrid-agent/blob/main/astrid/packs/timeline/cli_show.py), [cut sheets](https://github.com/banodoco/astrid-agent/blob/main/astrid/sdk/timeline_sheet.py), [fixture](https://github.com/banodoco/astrid-agent/blob/main/tests/fixtures/timeline_editing/tiny.sheet), [native authoring limits](https://github.com/banodoco/astrid-agent/blob/main/docs/timeline-authoring-capabilities.md). Current main source inspection in the conversation showed one-level nesting and partial native sheet edit coverage. [Plan 100](../100-language-independent-foundation/architecture.md#creative-domains-one-resource-contract-separate-engines) already proposes shared resources with separate engines. [Plan 126](../126-timeline-statuses/plan.md) supplies status/shot-plan direction; [Plan 37](../37-generate-time-destination/plan.md) captures generation variants/destination. Further media/3D inventory is pending.
 
-**Approach:** Compare keeping current projections, adding complete structured interchange plus text views, and lossless text serialization; avoid a competing document store. Prefer established shared resource semantics and separate domain contracts; test alternatives with timeline and writing examples. [Design notes](design-notes.md) capture the discussion.
+**Approach:** Timeline-only. Compare existing interchange (including OpenTimelineIO), full textual serialization and structured interchange with a faithful text view. Aim for independent spec, direct text editing, validator/formatter, language-neutral operations, extension manifests, independent render and conformance witnesses; preserve existing authoritative Astrid editing. See [standard and tooling brief](standard-and-tooling.md).
 
-**Challenge:** Pending — independent critique required before scope is ready to run; assess whether this is better as a bounded Plan 106 contribution and whether LS-007 remains distinct. No independent review claimed.
+**Challenge:** Pending — independent critique required for interchange semantics, prior-art reuse, scope, variants and extension safety. Next: commission a source-backed simplification review at the design stop; no review claimed.
 
-**Proof and limits:** Design-only deliverable with pinned source evidence, example fixtures, semantic round-trip and independent tool witness designs; no live CLI run or product qualification was performed in this conversation.
+**Proof and limits:** Initial record is planning only. Define core and complex fixtures, exact validation/round-trip and independent-tool oracles, extension negative cases and render witness. Implementation phases require separate scope and evidence; no live CLI run or product qualification performed.
 
-**Review rounds:** Pending — recommend one independent scope challenge and one final decision-pack review; limits to be agreed before dispatch.
+**Review rounds:** Pending — recommend one design stop before v0 implementation and one conformance/integration review for each separately approved tranche. Next: agree limits and exact tests before dispatch.
 
-**Run start:** Pending — no run authorized. Next: review scope, pin sources and obtain separate Dev-only investigation authorization.
+**Run start:** Pending — no run authorized. Next: review scope, pin sources and obtain separate investigation authority; agree repository and release landing before any implementation.
 
 ## Owner decisions
 
-- D1 — 2026-12-07: owner requested recording the proposed vision, gap and investigation on main, not starting implementation. Writing is context and a contrasting design case, not a request to build a writing product.
+- D1 — 2026-12-07: owner requested recording the aspiration, gap and investigation on main, then narrowed the project to the open timeline format. Direct human text editing and validation, language-neutral tool interaction and extensibility are explicit goals. Writing and other domains remain vision context only; no implementation run or release is assigned.
 - D2 — Open: whether text is the primary interchange representation or a complete view of a structured format. Recommend testing both before choosing.
 - D3 — Open: how much common variant behavior belongs in shared contracts versus domain implementations. Recommend minimizing shared assumptions and proving resource and placement cases.
+
+- D4 — Open: minimum portable feature profile, existing interchange compatibility, implementation/package location, licensing and specification governance. Recommend an independent spec, no Astrid runtime dependency for standalone tools, and explicit capability profiles rather than renderer-specific mandatory features.
 
 ## Source identities
 

@@ -2,6 +2,8 @@
 
 Date: 2026-12-07. Derived from the creator/agent discussion. Illustrative notation, interfaces and architectural hypotheses, not a specification or implementation decision.
 
+**Scope update:** Plan 129 is now focused solely on the open timeline format. The [standard and tooling brief](standard-and-tooling.md) is the active design input; the cross-modal examples below are retained as historical vision context, not project tasks.
+
 ## Motivation and scope
 
 Creative documents should be open data formats, capable of rich edits with a person and agent, independently understandable in text, visualizable and programmatically inspectable/editable by tools. A timeline is one domain, not the universal container. Writing is a contrasting example: alternatives at passage, sentence and word level, contextual comparison and refinement with an agent. The owner explicitly said not to build that now. Shared media may be used in five timelines, a 3D asset, a generation workflow or a document outside any timeline. The abstraction should enable this without duplicating media or coercing words into clips.

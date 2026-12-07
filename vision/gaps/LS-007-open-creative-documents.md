@@ -22,18 +22,18 @@ Creators cannot yet rely on a rich timeline document being independently exchang
 
 ## Closure approach
 
-First investigate existing formats, native editing, resources, variants, and the proposed shared foundation. Establish what is missing and compare a full textual serialization, structured interchange with a faithful text view, and improvements to current projections. Use a contrasting writing example to challenge generalizations, not to mandate a writing editor. Agree an evidence-backed domain boundary and handoff before authorizing implementation. Preserve the existing authoritative storage and commit paths unless evidence and a separately approved migration justify change.
+First investigate existing formats, native editing, resources, variants, and the proposed shared foundation. Establish what is missing and compare a full textual serialization, structured interchange with a faithful text view, and improvements to current projections. Focus the first project on an independently usable timeline format, direct text editing, validation, generic tools and extensions. Other formats are outside its scope; broader resource interoperability remains part of the gap's closure evidence. Agree an evidence-backed domain boundary and handoff before authorizing implementation. Preserve the existing authoritative storage and commit paths unless evidence and a separately approved migration justify change.
 
 ## Route to closure
 
 | Step | Plan | Contributes (closure evidence it delivers) | Milestone |
 |---|---|---|---|
-| 1 | [Plan 129](../../plans/129-open-creative-documents/plan.md) | Design and discriminating witness specifications for E1–E3; no product closure evidence claimed | A: reviewed direction |
+| 1 | [Plan 129](../../plans/129-open-creative-documents/plan.md) | Open timeline specification and independent timeline authoring/tool witnesses toward E1 and E3; timeline-side resource semantics toward E2 | A: reviewed direction |
 | — | unplanned | E1: independent complex-document round trip and edits | B: portable documents |
 | — | unplanned | E2: shared resource selection and immutable publication | C: reusable alternatives |
 | — | unplanned | E3: contextual inspection and independent tool witness | D: interchangeable tools |
 
-Critical path: reviewed investigation and scope allocation to existing or new implementation plans, then demonstrated E1–E3. No release placement implied.
+Critical path: reviewed timeline format design, authorized standalone implementation and integration, then remaining resource/interoperability proof for E1–E3. No release placement implied.
 
 ## Sources and reassessment
 
