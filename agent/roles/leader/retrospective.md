@@ -96,7 +96,7 @@ The helpers are cheap (`N`) and read-only. Each one quotes times, comment ids an
    | Product | A `bug` or `observation`, for the next Lead's [triage](../../shared/workstreams/triage.md). |
    | Environment | A question for the owner in the report, naming the setting and who can change it. |
 
-   A small rule gap may be fixed at once through [improve](../../shared/workstreams/improve.md). Otherwise the issue is enough: the next Lead sweeps open `meta` issues at release open ([Lead responsibility 9](../leader.md#always-lead-responsibilities)).
+   A small rule gap may be fixed at once through [improve](../../shared/workstreams/improve.md). Otherwise the issue is enough: the next Lead sweeps open `meta` issues at release open ([Lead responsibility 10](../leader.md#always-lead-responsibilities)).
 7. **Report.** Write `releases/<N>/retrospective.md` with:
    - the governing thought;
    - the timeline and its waits;

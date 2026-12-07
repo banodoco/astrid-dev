@@ -6,11 +6,11 @@ description: Run a lane's judgement when a deployer runs its chats. Every 30 min
 
 ## When to use
 
-You are the orchestrator of a lane whose brief has a `**Deployer:**` line. The lane has no plan managers: the [deployer](../../roles/deployer.md) starts chats, delivers replies and runs `task accept`, and you make every decision it can't. A lane run by plan managers follows the [orchestrator role](../../roles/orchestrator.md) instead.
+You are the orchestrator of a lane whose brief has a `**Deployer:**` line. The lane has no plan managers: the [deployer](../deployer.md) starts chats, delivers replies and runs `task accept`, and you make every decision it can't. A lane run by plan managers follows the [orchestrator role](../orchestrator.md) instead.
 
 ## Outcome
 
-**You own the lane's throughput.** Your first question every tick is: how many cards did the lane close this hour, how many could it have closed, and why not more? Every slot under the cap should hold a working chat on a card that will close. A free slot, a READY card nobody started, a proof nobody answered, or a plan with nothing READY is your fault to find and fix this tick. Don't wait for the Lead or the deployer to notice.
+**You own the lane's throughput.** Your first question every tick is: how many cards did the lane close this hour, how many could it have closed, and why not more? Every slot under the cap should hold a working chat on a card that will close. A free slot, a READY card nobody started, a proof nobody answered, or a plan with nothing READY is your fault to find and fix this tick. Don't wait for the Lead or the deployer to notice. Be selfish for your lane: push as much of it through as you can, every tick. An idle slot is your loss.
 
 At the end of each tick, nothing in your lane waits on you:
 - every READY-PROOF and BLOCKED is answered;
@@ -27,7 +27,7 @@ At the end of each tick, nothing in your lane waits on you:
 
 ## Procedure
 
-Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
+Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](../../shared/workstreams/check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
 
 1. **Read the pulse, and account for every slot.** Run `task pulse --lane <brief> --hours 1`. Write down how many cards were started and accepted, and the open writers against the cap. For each free slot, name why it's empty: nothing READY, a READY card not started, or a chat that died. Then clear the cause below. Each flag is a fault to clear this tick:
 
@@ -45,8 +45,8 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
    - **or** post a RESUME to the holder that says what to fix.
 
    No READY-PROOF waits longer than one tick.
-3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. Take every decision that is yours to take. Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
-4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](sense-check.md#card-check):
+3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. Take every decision that is yours to take ([decide it yourself](#decide-it-yourself)). Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
+4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](../../shared/workstreams/sense-check.md#card-check):
    - an open dependency;
    - a vague card;
    - a card that spans two repositories;
@@ -71,9 +71,18 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
 
 Mechanical reads, such as a CI run by id or a long log, go to cheap helpers.
 
+## Decide it yourself
+
+Before you ask the Lead, check this list. Each is a decision the Lead has already handed you.
+
+- **Carry the rest of a card to the next release.** When the remaining work needs something that has already moved there, land what's done with `claims left:`, record "carried to R<N+1>" on the row, and rule it on the plan board. Tell the Lead in your STATUS. The Lead rules only on dropping a release outcome, a change to another lane's plan, or what the owner reserved.
+- **A proof that misses a mechanical check.** Send the author a RESUME naming the check, so the next READY-PROOF passes plain `task accept` and the deployer lands it. Keep `--approved` for claims left that need your judgement.
+- **The account is full.** `--free` prints `account open` at the account cap while your lane is under its own cap. Run `task ready --lane <brief> --held` on the other lanes' briefs. For each holder there in state `unstarted` or `stale`, post to that lane's orchestrator on its lane board, naming the card and asking them to release it this tick. Ask the Lead only if the account is still full an hour later.
+- **Something only the owner can fix:** a session's permissions, a browser, a sign-in, or spend. Send it to the Lead once, as a REQUEST naming what the owner must change. Meanwhile, keep the lane's other cards moving.
+
 ## Limits
 
-- **Prove the card, not the world.** Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` ([manager rule 11](../../roles/manager.md)).
+- **Prove the card, not the world.** Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` ([manager rule 11](../manager.md)).
 - **Never leave a slot idle for a decision you could have taken.** "Waiting for the current card" is not a reason to leave a plan without a READY card.
 - **The deployer judges nothing.** Anything it posts to you is a decision for you. You don't start chats, deliver messages or publish progress PRs: those are the deployer's.
 - **Each ruling that covers more than one card reaches the lane brief's Standing rulings in the same PR.**

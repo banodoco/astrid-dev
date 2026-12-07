@@ -38,7 +38,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a deployer
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and you take over their judgement. Follow [orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md): every 30 minutes at your slot, 5 minutes before your deployer's, read the lane's `task pulse`, then clear proofs, blocks, the queue, closes and silent chats, and post one STATUS. The rest of this page is for lanes run by plan managers.
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and you take over their judgement. Follow [orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md): every 30 minutes at your slot, 5 minutes before your deployer's, read the lane's `task pulse`, then clear proofs, blocks, the queue, closes and silent chats, and post one STATUS. The rest of this page is for lanes run by plan managers.
 
 ## Handoff
 
