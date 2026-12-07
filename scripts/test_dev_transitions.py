@@ -2121,6 +2121,53 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertIn(f"[x] merged {self.head};", self.tasks.read_text(encoding="utf-8"))
 
+    def test_accept_refuses_a_released_holder_that_progress_still_names(self):
+        self.accept_setup()
+        claimed = self.tasks.read_text(encoding="utf-8")
+        released = self.invoke("task-release", self.plan, "D-1", "--session", self.DEPLOYER,
+                               "--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.assertTrue(released.ok, released.render())
+        # A fresh checkout from before the release's progress PR merged still names the holder.
+        self.tasks.write_text(claimed, encoding="utf-8")
+        self.refused_accept(f"{self.WORKER} was released on the plan board")
+        self.assertNotIn(f"[x] merged {self.head}", self.tasks.read_text(encoding="utf-8"))
+
+    def test_accept_rerun_posts_a_merged_reply_that_failed_after_the_record(self):
+        from otto.boards import parse_message
+
+        self.accept_setup()
+        self.accepted("task-accept", *self.accept_args())
+        state = self.state()
+        comments = state["comments"][str(self.board)]
+        merged = comments.pop()
+        self.assertIn(f"MERGED D-1 {self.head}", merged["body"])
+        self.set_state(state)
+        # The rerun posts the same MERGED again, replying to the RESERVATION; a second rerun is a
+        # no-op (accepted() checks it).
+        self.accepted("task-accept", *self.accept_args())
+        extra = self.workspace.config.board_type_extensions
+        comments = self.state()["comments"][str(self.board)]
+        reservation = next(parse_message(c["body"], extra_types=extra) for c in comments
+                           if "RESERVATION D-1" in c["body"])
+        reposted = comments[-1]
+        self.assertEqual(reposted["body"], merged["body"])
+        self.assertEqual(parse_message(reposted["body"], extra_types=extra).reply_to, reservation.message_id)
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
+        from otto.boards import BoardMessage, format_message
+
+        self.accept_setup("Windows not run")
+        comment_id = self.ready.rsplit("-", 1)[1]
+        proof = self.board_message(int(comment_id))
+        ruling = self.append_receipt(format_message(BoardMessage(
+            run=proof.run, message_id="ruling-by-comment-id", from_role="orchestrator", to_role="deployer",
+            message_type="RULING", reply_to=comment_id, body="RULING D-1 accept",
+            from_session=self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            extra_types=self.workspace.config.board_type_extensions))
+        self.accepted("task-accept", *self.accept_args("--approved", ruling))
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_close_posts_its_merged_reply_to_the_reservation(self):
         from otto.boards import parse_message
 
@@ -3487,6 +3534,56 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         found = {item["card"]: item["state"]
                  for item in _dev_holder_states(posts, self.PLAN, {self.ORCH}, self.now, pushes)}
         self.assertEqual(found, {"A-1": "active", "A-2": "stale"})
+
+    def test_task_ready_held_a_holder_status_after_blocked_keeps_an_undelivered_resume(self):
+        self.reserve("A-1", "h-a1")
+        self.post("BLOCKED", "h-a1", body="BLOCKED need a ruling", minutes_ago=8)
+        resume = self.post("RESUME", self.ORCH, to="h-a1", body="use the hosted venue", minutes_ago=6)
+        self.post("STATUS", "h-a1", body="still waiting", minutes_ago=4)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["deliver"]), ("active", resume))
+        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 12:00", minutes_ago=2)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["deliver"]), ("active", None))
+
+    def test_task_ready_held_reads_acks_that_reply_by_message_id(self):
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        self.post("ACK", self.DEPLOYER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
+        self.assertEqual((self.states()["A-1"]["state"], self.states()["A-1"]["chat"]),
+                         ("active", "https://chatgpt.com/c/y"))
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF")
+        resume = self.post("RESUME", self.ORCH, to="h-a1", body="go")
+        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="admitted: 12:00")
+        self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
+        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="delivered: 12:01")
+        self.assertEqual(self.states()["A-1"]["state"], "active")
+
+    def test_task_ready_held_not_stale_with_a_push_in_a_recorded_code_repository(self):
+        from datetime import timedelta
+        from unittest import mock
+        import otto_dev
+
+        self.reserve("A-1", "h-a1", minutes_ago=200)
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=self.PLAN)
+        pushed = (self.now - timedelta(minutes=20)).isoformat().replace("+00:00", "Z")
+
+        def api(method, path):
+            if path.startswith("/repos/banodoco/astrid-agent/branches/task/66/A-1"):
+                return {"commit": {"commit": {"committer": {"date": pushed}}}}
+            if path.startswith("/repos/banodoco/vibecomfy/"):
+                raise RuntimeError("403")
+            raise ValueError("404 branch not found")
+
+        pairs = {"banodoco/vibecomfy": "release/17/plan-66", "banodoco/astrid-agent": "release/17/plan-66"}
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            push = otto_dev._dev_branch_push(ctx, "A-1")
+            self.assertIsNone(otto_dev._dev_branch_push(ctx, "A-9"))
+        self.assertEqual(push, self.now - timedelta(minutes=20))
+        found = otto_dev._dev_holder_states(otto_dev._dev_board_posts(self.comments), self.PLAN,
+                                            {self.ORCH}, self.now, {"A-1": push})
+        self.assertEqual([item["state"] for item in found], ["active"])
+        self.assertEqual(self.states()["A-1"]["state"], "stale")
 
     def admissions(self, cap, free, per_tick=2, candidates=("B-1", "B-2", "B-3")):
         from otto_dev import _dev_admissions
