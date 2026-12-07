@@ -2176,6 +2176,7 @@ def _dev_task_ready_lines(workspace, args):
 
 
 _DEV_STALE_MINUTES = 60
+_DEV_CHAT_LINK = re.compile(r"https://chatgpt\.com/c/[A-Za-z0-9-]+")
 _DEV_OPEN_STATES = {"unstarted", "active", "blocked", "stale", "nudged", "resume admitted"}
 _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
@@ -2210,7 +2211,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block but
-    keeps an undelivered RESUME pending. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat), active, blocked, stale
+    keeps an undelivered RESUME pending. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
@@ -2244,8 +2245,11 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
             elif (kind == "ACK" and post["reply_to"] in entry["reservation_ids"]
-                  and re.search(r"(?m)^chat:", body)):
-                entry["chat"] = (re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
+                  and (re.search(r"(?m)^chat:", body) or _DEV_CHAT_LINK.search(body))):
+                # A start ACK names its chat on a `chat:` line, or (as written before the line existed)
+                # as a ChatGPT link anywhere in the reply.
+                entry["chat"] = ((re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
+                                 or _DEV_CHAT_LINK.search(body)[0])
                 entry["base"] = (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
                 entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:

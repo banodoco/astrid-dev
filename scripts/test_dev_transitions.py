@@ -3516,6 +3516,19 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
 
+    def test_task_ready_held_reads_a_start_ack_that_names_its_chat_as_a_link(self):
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        self.post("ACK", self.DEPLOYER, reply_to=reservation,
+                  body="Started A-1 as h-a1: https://chatgpt.com/c/6b15ded1-c414. Bases: agent a1ddb142.")
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["chat"], found["base"]),
+                         ("active", "https://chatgpt.com/c/6b15ded1-c414", None))
+        # A link in an ACK to something else, or in another kind of post, starts nothing.
+        other = self.reserve("A-2", "h-a2", chat=False)
+        self.post("STATUS", self.DEPLOYER, reply_to=other, body="see https://chatgpt.com/c/zz")
+        self.post("ACK", self.DEPLOYER, reply_to="999", body="https://chatgpt.com/c/zz")
+        self.assertEqual(self.states()["A-2"]["state"], "unstarted")
+
     def test_task_ready_held_ignores_a_resume_from_anyone_but_the_orchestrator(self):
         self.reserve("A-1", "h-a1")
         self.post("READY-PROOF", "h-a1", body="READY-PROOF")
