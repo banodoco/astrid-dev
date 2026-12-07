@@ -2241,6 +2241,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(parse_message(reposted["body"], extra_types=extra).reply_to, reservation.message_id)
         self.assertEqual(self.plan_ref(), self.head)
 
+    def test_accept_with_a_ruling_keeps_long_claims_left_out_of_the_progress_cell(self):
+        # 94-L2: a ruling approved claims left of several hundred characters, and accept refused
+        # because the Progress cell would pass 600. The cell and MERGED post point at the READY-PROOF.
+        claims = "native Windows power-loss and physical install " * 12
+        self.accept_setup(claims.strip())
+        approved = self.ruling()
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines() if "| D-1 |" in line)
+        self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", row)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", merged)
+        self.assertIn(f"READY-PROOF {self.ready}", merged)
+
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message
 
