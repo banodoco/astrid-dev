@@ -1,6 +1,6 @@
 # Three.js as a pack
 
-> **Cancelled on 7 December 2026 by the owner.** [Plan 128](../128-pack-renderers-assembled/plan.md) supersedes it: three.js worlds become a window renderer on a pack-renderer contract, always assembled by FFmpeg, with `rendering.threejs` kept as an alias, and the app uses the shared renderer lookup instead of hard-coded routing. Moving the three.js code into its own pack waits for installed packs to run code (Plans 15 and 47) and is tracked as an issue. Nothing from this plan had started.
+> **Cancelled on 7 December 2026 by the owner.** [Plan 128](../128-pack-renderers-assembled/plan.md) supersedes it: three.js worlds become a window renderer on a pack-renderer contract, always assembled by FFmpeg, with `rendering.threejs` kept as an alias, and the app uses the shared renderer lookup instead of hard-coded routing. Moving the three.js code into its own pack waits for installed packs to run code (Plans 15 and 47) and is tracked in banodoco/astrid-dev#3319. Nothing from this plan had started.
 
 **Project:** Three.js as a pack
 

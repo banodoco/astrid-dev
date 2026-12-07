@@ -112,7 +112,7 @@ Next: a fresh session checks this fourth round, without reopening settled questi
 - **D3 — Overlapping audio.** *Decided by the owner on 7 Dec 2026:* the FFmpeg audio mix is part of this plan (CR-8), so mixed films can have music under narration.
 - **D4 — Placement.** *Decided by the owner on 7 Dec 2026:* Release 17. The Lead records the placement in the release file.
 
-- **D5 — Plan 11 (Three.js as a pack).** *Decided by the owner on 7 Dec 2026:* Plan 11 is cancelled as superseded: this plan replaces its export route and app routing. Moving the three.js code into its own pack is filed as an issue tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code. The Lead updates the Release 18 scope.
+- **D5 — Plan 11 (Three.js as a pack).** *Decided by the owner on 7 Dec 2026:* Plan 11 is cancelled as superseded: this plan replaces its export route and app routing. Moving the three.js code into its own pack is filed as banodoco/astrid-dev#3319, tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code. The Lead updates the Release 18 scope.
 
 ## Source identities
 

@@ -53,7 +53,7 @@ Deferred:
 - Audio from window renderers (stems); GPU and remote renderers.
 - Cross-renderer transitions inside one window.
 - Stream-copy joining and segment caching: banodoco/astrid-dev#2294 stays an idea.
-- Moving three.js code into its own pack: an issue tied to Plans 15 and 47 (D5).
+- Moving three.js code into its own pack: banodoco/astrid-dev#3319, tied to Plans 15 and 47 (D5).
 
 ## Existing work and decision
 
