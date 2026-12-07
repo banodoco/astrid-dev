@@ -773,6 +773,13 @@ _DEV_PR_LINK = re.compile(
 _DEV_REVIEW_STARTED = re.compile(
     r"reviewer: ([^\s;]+); repository: ([^\s;]+); "
     r"reviewed: ([0-9a-f]{40})\.\.\.([0-9a-f]{40})")
+# A carried review row whose round ran before review start existed records it by hand, with the
+# ACCEPT receipt it closes on (Plan 31's R16-31-R, #2696 7491755265):
+#   [ ] Round 1/1; original [HOLD](…), then … **ACCEPT for R1.1–R1.9** … [#2795/7422007837](<receipt>) …
+# review verdict closes it, the file being that receipt's own text, as:
+#   [x] Round 1/1; verdict: ACCEPT <receipt>
+_DEV_REVIEW_BY_HAND = re.compile(
+    rf"\[[ x]\] Round (\d+)/(\d+);[^|]*?\bACCEPT\b[^|]*?({_DEV_COMMENT_LINK.pattern})")
 
 
 def _dev_token(value, label):
@@ -1512,6 +1519,11 @@ def _dev_dependency_review(ctx, row, board, run):
                        if not progress.startswith("[x]") and not progress.startswith("declined: "))
         if still:
             raise ValueError(f"legacy over-limit review closed on open rows {', '.join(still)}")
+        return
+    by_hand = _dev_review_by_hand(ctx, row)
+    if by_hand:
+        if by_hand[0] != row.progress:
+            raise ValueError("a review round recorded by hand closes through review verdict")
         return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
@@ -3911,6 +3923,41 @@ def _dev_document_file(filename):
     return path.read_text(encoding="utf-8").rstrip("\n")
 
 
+def _dev_review_by_hand(ctx, row):
+    """A carried review row's hand-recorded round and its ACCEPT receipt (_DEV_REVIEW_BY_HAND), or
+    None for any other row. The receipt must exist and say ACCEPT."""
+    hand = _DEV_REVIEW_BY_HAND.match(row.progress)
+    if (not hand or not re.match(r"R\d+-\d+-", row.task_id) or not _DEV_REVIEW.fullmatch(row.task_id)
+            or _DEV_USED.search(row.progress)
+            or int(hand[1]) > int(hand[2]) or int(hand[2]) != _dev_maximum(row)):
+        return None
+    item, receipt = _dev_issue_comment(ctx, hand[3])
+    body = (item.get("body") or "").replace("\r\n", "\n").strip()
+    if not re.search(r"\bACCEPT\b", body):
+        raise ValueError(f"{row.task_id}: receipt {receipt} does not record an ACCEPT")
+    return f"[x] Round {hand[1]}/{hand[2]}; verdict: ACCEPT {receipt}", body
+
+
+def _dev_review_by_hand_state(workspace, args):
+    """Close a carried review row on the ACCEPT receipt its hand-written Progress links, or None."""
+    ctx = _dev_context(workspace, args)
+    card = getattr(args, "row", None) or getattr(args, "card", None)
+    row = _dev_task_row(ctx, card) if card else None
+    hand = _dev_review_by_hand(ctx, row) if row else None
+    if hand is None:
+        return None
+    progress, body = hand
+    if args.as_role != "manager":
+        raise ValueError(f"{card}: a round recorded by hand closes through the plan's manager")
+    _dev_require_role(workspace, ctx, "manager", args.session)
+    if _dev_document_file(args.file).strip() != body:
+        raise ValueError(f"{card}: the file must be the text of the ACCEPT receipt "
+                         f"{progress.rsplit(' ', 1)[1]} its Progress links")
+    if _dev_closed(row, ctx) and row.progress != progress:
+        raise ValueError(f"{card}: already closed ({row.progress[:120]})")
+    return ctx, row, progress
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -4031,6 +4078,8 @@ def _dev_marked_link(ctx, board, marker):
 
 
 def _dev_review_verdict_guard(workspace, args):
+    if _dev_review_by_hand_state(workspace, args):
+        return []
     state = _dev_review_verdict_state(workspace, args)
     # Validate row insertion even when the actual comment URL is not known
     # yet, so a bad finding cannot create a post before its record refuses.
@@ -4039,9 +4088,14 @@ def _dev_review_verdict_guard(workspace, args):
 
 
 def _dev_review_verdict_effects(workspace, args):
-    from otto.effects import record_from_template
+    from otto.effects import record_from_template, update_table_row
     from otto.transitions import Effect
 
+    hand = _dev_review_by_hand_state(workspace, args)
+    if hand:
+        ctx, row, progress = hand
+        return (update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
+                                 row.task_id, {"Progress": progress}, task_id=True),)
     state = _dev_review_verdict_state(workspace, args)
     ctx, row, _, _, board, document, _, _, _, marker = state
     target = ctx.path / "tasks.md"
