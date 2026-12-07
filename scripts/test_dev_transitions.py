@@ -593,6 +593,36 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
+class DevLaneBoardTitleTests(unittest.TestCase):
+    """A plan that joined a lane keeps the release board it started on, through its recorded link."""
+
+    def board(self, title, lane=True, recorded=3162):
+        import otto_dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", release=17, number=126,
+                              path=Path("plans/126-timeline-statuses"),
+                              lane={"lane": "h3"} if lane else None)
+        issue = {"number": 3162, "title": title, "state": "open"}
+        with mock.patch.object(otto_dev, "_dev_board_reference", return_value=recorded), \
+                mock.patch.object(otto_dev, "_dev_api", return_value=issue):
+            return otto_dev._dev_board(ctx)["number"]
+
+    def test_a_lane_plan_reads_its_lane_or_its_own_release_board(self):
+        self.assertEqual(self.board("board: lane h3 plan 126"), 3162)
+        self.assertEqual(self.board("board: release 17 plan 126"), 3162)
+
+    def test_another_plans_or_releases_board_is_still_refused(self):
+        for title in ("board: release 17 plan 125", "board: release 16 plan 126", "board: lane core plan 126"):
+            with self.assertRaisesRegex(ValueError, "does not resolve to the canonical board"):
+                self.board(title)
+
+    def test_a_plan_outside_a_lane_reads_only_its_release_board(self):
+        self.assertEqual(self.board("board: release 17 plan 126", lane=False), 3162)
+        with self.assertRaisesRegex(ValueError, "does not resolve to the canonical board"):
+            self.board("board: lane h3 plan 126", lane=False)
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"

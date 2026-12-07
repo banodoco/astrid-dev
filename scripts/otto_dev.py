@@ -1602,6 +1602,10 @@ def _dev_board_title(ctx):
 
 
 def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=None):
+    titles = {title} if title else {_dev_board_title(ctx)}
+    if not title and ctx.lane:
+        # A plan that joined a lane keeps the release board it was started on.
+        titles.add(f"board: release {ctx.release} plan {ctx.path.name.split(chr(45), 1)[0]}")
     title = title or _dev_board_title(ctx)
     endpoint = f"/repos/{ctx.repository}/issues"
     reference = number if number is not None else _dev_board_reference(ctx)
@@ -1610,7 +1614,7 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
         # A recorded link is the start record's own authority: number plus title.
         # Boards opened by hand before the tool carry no marker, so none is required.
         matches = ([issue] if isinstance(issue, dict)
-                   and "pull_request" not in issue and issue.get("title") == title else [])
+                   and "pull_request" not in issue and issue.get("title") in titles else [])
         if not matches:
             raise ValueError("recorded board link does not resolve to the canonical board")
     else:
