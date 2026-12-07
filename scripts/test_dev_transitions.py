@@ -1247,6 +1247,69 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
 
+    def push_nothing_card(self):
+        """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| D-1 Build demo |", "| D-1 Rehearse the demo; nothing is pushed |", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        return self.append_receipt("Accepted rehearsal receipt: the scratch Final rendered; nothing was pushed.")
+
+    def test_close_closes_a_card_that_pushes_nothing_on_its_accepted_receipt(self):
+        receipt = self.push_nothing_card()
+        result = self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                               "--claims-left", "no merge exists by design")
+        self.assertEqual(len(result.posted), 1)
+        progress = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[x] proof-only, nothing pushed; accepted receipt {receipt}; READY-PROOF none; "
+                      "claims left: no merge exists by design", progress)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn("MERGED D-1 proof-only", closed)
+        self.assertIn(f"closed: proof {receipt} (READY-PROOF none), review not recorded, "
+                      "claims left: no merge exists by design, no branch (nothing pushed)", closed)
+        # A rerun updates the same post and record instead of refusing or adding another.
+        again = self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                              "--claims-left", "no merge exists by design")
+        self.assertTrue(again.ok, again.render())
+
+    def test_close_without_a_merge_refuses_a_card_that_does_not_push_nothing(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        receipt = self.append_receipt("A receipt for a card that does push.")
+        self.refused("--merge is required; only a card whose row says it pushes nothing",
+                     "task-close", self.plan, "D-1", "--receipt", receipt)
+        self.refused("--merge is required; only a card whose row says it pushes nothing",
+                     "task-close", self.plan, "D-1")
+
+    def test_close_refuses_a_receipt_with_a_merge_and_a_missing_receipt(self):
+        receipt = self.push_nothing_card()
+        self.refused("--receipt is only for a card whose row says it pushes nothing; pass --merge",
+                     "task-close", self.plan, "D-1", "--merge", "a" * 40, "--run", receipt,
+                     "--receipt", receipt)
+        self.refused("pass --receipt", "task-close", self.plan, "D-1")
+        self.refused("is not a comment URL", "task-close", self.plan, "D-1", "--receipt", "not-a-link")
+
+    def test_a_card_depending_on_a_proof_only_card_counts_it_done(self):
+        self.define(two_tasks=True)
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| D-1 Build demo |", "| D-1 Rehearse the demo; nothing is pushed |", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        claim = ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.refused("unmerged dependencies D-1", *claim)
+        receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
+        self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
+        self.accepted(*claim)
+
+    def test_a_merge_still_needs_a_run(self):
+        head, merge, ready = self.closable()
+        self.refused("--run is required with --merge", "task-close", self.plan, "D-1", "--merge", merge,
+                     "--ready-proof", ready)
+
     def test_close_requires_the_task_commit_in_the_merge(self):
         head, merge, ready = self.closable(two_tasks=True)
         receipt = self.append_receipt(f"PROOF {merge}: 1 passed")
