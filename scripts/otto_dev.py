@@ -2547,9 +2547,13 @@ def _dev_release_role(workspace, ctx, session):
 
 def _dev_released_progress(progress, holder):
     """The Progress cell a release writes: the holder clause removed, so `[ ] holder: w` reads
-    `[ ]` and `[ ] blocking; holder: w` reads `[ ] blocking`."""
+    `[ ]`, `[ ] blocking; holder: w` reads `[ ] blocking` and `[ ] holder: w; note` reads
+    `[ ] — note`."""
     released = re.sub(rf"(?:\s*;\s*|(?<=\])\s+)holder:\s*{re.escape(holder)}(?=[\s;]|$)", "",
                       progress, count=1)
+    # Notes written after the holder (`[ ] holder: w; ruling …`) stay, as the dash form of an open
+    # note, which may name merges and READY-PROOFs: `[ ] — ruling …` (Plan 09 09-B1, #2696).
+    released = re.sub(r"^\[ \]\s*;\s*(?=\S)", "[ ] — ", released, count=1)
     if not _dev_unclaimed_progress(released):
         raise ValueError(f"{progress!r} has no unclaimed form once {holder} is released")
     return released
