@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (three.js as a renderer), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds. D1 is open. Next: the owner decides D1, and a fresh session re-checks the second round of fixes.
+**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (worlds are a renderer, always assembled), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds, and asked that anything making a renderer like Blender hard to add be removed. D1 and D5 are open. Next: the owner decides D1 and D5, and a fresh session re-checks the third round of fixes.
 
 **Prior art:**
 - **How a render chooses its engine** (astrid-agent release/17/main 84602b4d):
@@ -23,7 +23,7 @@
 
   Details: [findings](evidence/2026-12-07-00-findings-so-far.md), [app preview](evidence/2026-12-07-h1-app-preview.md), [prior plans](evidence/2026-12-07-h2-plans-prior-art.md), [audio](evidence/2026-12-07-h3-audio.md) (its absence claims cover the FFmpeg timeline mix only; `delivery_audio.py` uses `loudnorm`), [pack execution](evidence/2026-12-07-h4-pack-execution.md), [cache](evidence/2026-12-07-h5-cache-intermediates.md), [spike](evidence/2026-12-07-spike-threejs-element-window.md).
 
-**Approach:** Turn the element pass's closed adapter check into a pack-declared window-renderer registration, count owned clip types as supported in the existing routing, and add a single-clip render whose copy the editor shows. Alternatives considered:
+**Approach:** Turn the element pass's closed adapter check into a pack-declared window-renderer contract that is easy to write (raw frames in, the core does the rest), count owned clip types as supported in the existing routing, move worlds onto it so there is one render path, and add a single-clip render whose copy the editor shows. Alternatives considered:
 - **A new default-backend mechanism.** Rejected: FFmpeg is already the default for supported timelines (sense-check finding 1).
 - **Pack whole-film renderers.** Rejected: they cannot mix engines in one film.
 - **Restoring a segment planner (banodoco/astrid-dev#2294).** Rejected for now: a planner joins spans end to end and cannot by itself stack layers from different engines at the same moment. Its stream-copy and segment-cache ideas remain a later optimisation.
@@ -72,7 +72,20 @@ A fresh Codex session [re-checked](evidence/2026-12-07-sense-check-recheck.md) t
 - N4. *Adopted:* CR-2 now follows CR-1.
 - N5. *Adopted:* the cache, format and CLI references are corrected.
 
-The audio mix (CR-8) was added back after the re-check, by the owner's D3. Next: a fresh session checks this second round of fixes and CR-8, without reopening settled questions.
+The audio mix (CR-8) was added back after the re-check, by the owner's D3.
+
+A second fresh [re-check](evidence/2026-12-07-sense-check-recheck-2.md) at `874e9c74a`: **HOLD**. It resolved 1, 3, 5–18, 21–24 (20 and 25 non-blocking remainders) and held 2, 4 and 19 through N1–N5. The owner then asked to remove the remaining warts and anything that would make a Blender renderer hard to add. Outcomes:
+- N1 (world-only routing). *Resolved by D2:* worlds are always assembled; `rendering.threejs` is an alias; CR-9 moves the review overlay and alpha output into the assembler, which the whole-film three.js route had and FFmpeg refused (`ffmpeg/run.py:137`).
+- N2 (mix parity). *Adopted:* CR-8 specifies offsets, trims, silence, picture-set duration, the editor's gain rules (including gain above 1) and fade curves, no normalisation or limiter, and a per-clip gain, sync and duration comparison over the same picture.
+- N3 (native standalone text). *Declined, simplified:* `--clip` renders only renderer-owned clips; native clips are refused with a pointer to `timelines show --clip` and `timelines render --range`. The copy comes with a contact sheet, so the agent inspects the artifact itself.
+- N4 (browser proof). *Adopted:* CR-5 plays a real transparent copy in Chromium, Firefox and WebKit; Safari plays an H.264 copy over a checkerboard, written by CR-4.
+- N5 (example bypasses the real path). *Adopted:* the contribution is in the production v3 schema and validator (CR-1), and CR-6 proves the example through discovery, timeline save, export and the editor button, as a closing condition.
+- N6 (citations). *Adopted:* CR-2 cites successful settlement, CR-4 the MP4 check at 436, and the plan describes the three.js limitation as missing assembly, not a missing window helper.
+- 20 (EA-4 transfer). *Adopted:* the plan describes the transfer as conditional on D1.
+
+Further simplifications for renderer authors, from the planner: the entry streams raw RGBA frames or writes any video file FFmpeg reads, and the core makes the intermediate (CR-1); an optional `check` says whether the renderer can run here, before any work (CR-1, CR-3).
+
+Next: a fresh session checks this third round, without reopening settled questions.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
@@ -94,9 +107,16 @@ The audio mix (CR-8) was added back after the re-check, by the owner's D3. Next:
     - (c) Keep both plans as they are and coordinate.
   - Recommendation: (a). EA-4 is the same seam this plan generalises, and moving it once avoids two registrations. Automatic previews stay where they were already planned, so only one card changes owner.
   - Default if not decided before the plan starts: (c), recorded on both plans.
-- **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract (CR-3), and a world-only timeline keeps `rendering.threejs`. Plan 11 keeps the pack move, public capture host and alias; its text is left to its planner.
+- **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract and are always assembled, whether a film holds only worlds or mixes them (CR-3). `rendering.threejs` becomes an alias for assembly once the assembler has the review overlay and alpha output (CR-9). Titles in world films are drawn by FFmpeg, and the owner accepts their look from CR-3's frame grid.
 - **D3 — Overlapping audio.** *Decided by the owner on 7 Dec 2026:* the FFmpeg audio mix is part of this plan (CR-8), so mixed films can have music under narration.
 - **D4 — Placement.** *Decided by the owner on 7 Dec 2026:* Release 17. The Lead records the placement in the release file.
+
+- **D5 — Plan 11 (Three.js as a pack).**
+  - Options:
+    - (a) Close Plan 11 as superseded: this plan replaces its export route and app routing. File moving the three.js code into its own pack as an issue tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code.
+    - (b) Keep Plan 11, narrowed to the code move.
+  - Recommendation: (a). The move gives creators nothing until installed packs can run renderers, and one plan fewer is simpler.
+  - Default: (b), with its text left to its planner.
 
 ## Source identities
 
