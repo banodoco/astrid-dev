@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -101,6 +103,138 @@ class BoardsTest(unittest.TestCase):
         with mock.patch.object(boards, "api", side_effect=pages) as m:
             self.assertEqual(len(boards.comments(5)), 101)
         self.assertIn("page=2", m.call_args[0][0])
+
+
+IDENTITY = {"name": "r17-p87-manager-1", "session": "session_MGR1", "run": "r17", "board": 2696}
+
+
+class MailboxTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "identity.json"
+        patcher = mock.patch.dict("os.environ", {"ASTRID_BOARD_IDENTITY": str(self.path)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self.dir.cleanup)
+
+    def run_main(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = boards.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_identity_path_override_or_named_never_shared(self):
+        self.assertEqual(boards.identity_path(), self.path)
+        with mock.patch.dict("os.environ", {"ASTRID_BOARD_IDENTITY": ""}):
+            self.assertEqual(boards.identity_path("r17-p87-manager"),
+                             Path.home() / ".config" / "astrid" / "identities" / "r17-p87-manager.json")
+            with self.assertRaisesRegex(ValueError, "--as"):
+                boards.identity_path()
+            with self.assertRaisesRegex(ValueError, "full mailbox name"):
+                boards.identity_path("manager")
+
+    def test_two_sessions_on_one_home_keep_their_own_identity(self):
+        home = Path(self.dir.name) / "home"
+        with mock.patch.dict("os.environ", {"ASTRID_BOARD_IDENTITY": "", "HOME": str(home)}):
+            for name in ("h3-p116-manager", "r16-p31-manager"):
+                code, _, err = self.run_main("whoami", "--set", f"name={name}", f"session={name}", "run=r17", "board=2696")
+                self.assertEqual(code, 0, err)
+            # No --as: refused, rather than posting under whichever session wrote last.
+            code, _, err = self.run_main("post", "--to", "all", "--type", "STATUS", "--text", "x", "--dry-run")
+            self.assertEqual(code, 1)
+            self.assertIn("--as", err)
+            code, out, _ = self.run_main("post", "--as", "r16-p31-manager", "--to", "all", "--type", "STATUS",
+                                         "--text", "x", "--dry-run")
+            self.assertEqual(code, 0)
+            self.assertIn("from: r16-p31-manager\n", out)
+            self.assertIn("Signed: r16-p31-manager", out)
+
+    def test_whoami_sets_merges_and_prints(self):
+        self.assertEqual(self.run_main("whoami")[0], 1)
+        code, out, _ = self.run_main("whoami", "--set", "name=r17-p87-manager-1", "session=session_MGR1", "run=r17", "board=2696")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), IDENTITY)
+        boards.save_identity({**IDENTITY, "read": {"2696": 5}})
+        self.run_main("whoami", "--set", "board=3000")
+        self.assertEqual(boards.load_identity(), {**IDENTITY, "board": 3000, "read": {"2696": 5}})
+        for bad in ("name=manager", "board=x", "session=two words", "colour=red"):
+            with self.subTest(bad=bad):
+                code, _, err = self.run_main("whoami", "--set", bad)
+                self.assertEqual(code, 1)
+                self.assertTrue(err)
+
+    def test_compose_builds_a_header_health_reads_back(self):
+        import board_health
+        body = boards.compose(IDENTITY, to="release-17-lead", to_session="all", kind="REQUEST", reply_to="none",
+                              text="Please review #12.\n", message_id="m-1")
+        self.assertEqual(body, "run: r17\nmessage_id: m-1\nfrom: r17-p87-manager-1\nfrom_session: session_MGR1\n"
+                               "to: release-17-lead\nto_session: all\ntype: REQUEST\nreply_to: none\n\n"
+                               "Please review #12.\n\nSigned: r17-p87-manager-1")
+        post = board_health.parse({"id": 1, "created_at": "2026-12-06T00:00:00Z", "body": body}, 2696)
+        self.assertEqual((post.sender, post.to, post.type, post.message_id, post.malformed),
+                         ("r17-p87-manager-1", "release-17-lead", "REQUEST", "m-1", ""))
+        fresh = boards.compose(IDENTITY, to="all", to_session="all", kind="STATUS", reply_to="none", text="x")
+        self.assertRegex(boards.header_value(fresh, "message_id"), r"^[0-9a-f-]{36}$")
+
+    def test_post_refuses_what_would_not_parse_and_dry_run_posts_nothing(self):
+        boards.save_identity(IDENTITY)
+        with mock.patch.object(boards, "create_comment") as create:
+            for argv in (["--type", "NOPE", "--text", "x"], ["--type", "STATUS", "--text", "  "],
+                         ["--type", "STATUS", "--reply-to", "m-1\nto: x", "--text", "x"]):
+                with self.subTest(argv=argv):
+                    code, out, err = self.run_main("post", "--to", "all", *argv)
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertIn("refused", err)
+            code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--text", "hello", "--dry-run")
+            create.assert_not_called()
+        self.assertEqual(code, 0)
+        self.assertIn("from: r17-p87-manager-1\nfrom_session: session_MGR1\n", out)
+        self.assertTrue(out.rstrip().endswith("hello\n\nSigned: r17-p87-manager-1"))
+
+    def test_post_reads_a_file_and_calls_rest(self):
+        boards.save_identity(IDENTITY)
+        text = Path(self.dir.name) / "m.txt"
+        text.write_text("from file\n", encoding="utf-8")
+        done = mock.Mock(stdout=json.dumps({"id": 777}))
+        with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards.subprocess, "run", return_value=done) as run:
+            code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--file", str(text), "--board", "9")
+        self.assertEqual((code, out.strip()), (0, "777"))
+        argv, kwargs = run.call_args
+        self.assertEqual(argv[0][:4], ["gh", "api", "-X", "POST"])
+        self.assertEqual(argv[0][4:], ["repos/banodoco/astrid-dev/issues/9/comments", "--input", "-"])
+        self.assertIn("from file", json.loads(kwargs["input"])["body"])
+
+    def test_inbox_lists_mine_and_advances_unless_peek(self):
+        boards.save_identity(IDENTITY)
+        posts = [
+            {"id": 10, "created_at": "2026-12-06T01:00:00Z", "body": boards.compose(
+                {**IDENTITY, "name": "release-17-lead", "session": "session_LEAD"}, to="r17-p87-manager-1",
+                to_session="session_MGR1", kind="REQUEST", reply_to="m-0", text="Do the thing\nmore", message_id="m-10")},
+            {"id": 11, "created_at": "2026-12-06T02:00:00Z", "body": "STATUS r17-p90-manager-1 to: all — hello all"},
+            {"id": 12, "created_at": "2026-12-06T03:00:00Z", "body": "STATUS r17-p90-manager-1 to: release-17-lead — not mine"},
+        ]
+        with mock.patch.object(boards, "comments", return_value=posts):
+            code, out, _ = self.run_main("inbox", "--peek", "--json")
+            rows = json.loads(out)
+            self.assertEqual([(r["id"], r["from"], r["type"], r["reply_to"], r["first_line"]) for r in rows],
+                             [(10, "release-17-lead", "REQUEST", "m-0", "Do the thing"),
+                              (11, "r17-p90-manager-1", "STATUS", "-", "STATUS r17-p90-manager-1 to: all — hello all")])
+            self.assertNotIn("read", boards.load_identity())
+            self.assertEqual([r["id"] for r in json.loads(self.run_main("inbox", "--all", "--peek", "--json")[1])], [10, 11, 12])
+            self.assertEqual([r["id"] for r in json.loads(self.run_main("inbox", "--peek", "--json", "--since", "10")[1])], [11])
+            since = self.run_main("inbox", "--peek", "--json", "--since", "2026-12-06T01:30:00Z")[1]
+            self.assertEqual([r["id"] for r in json.loads(since)], [11])
+            code, out, _ = self.run_main("inbox")
+            self.assertEqual(code, 0)
+            self.assertIn("Do the thing", out)
+            self.assertEqual(boards.load_identity()["read"], {"2696": 12})
+            self.assertEqual(self.run_main("inbox")[1].strip(), "inbox: nothing new")
+
+    def test_inbox_needs_an_identity(self):
+        code, _, err = self.run_main("inbox")
+        self.assertEqual(code, 1)
+        self.assertIn("whoami --set", err)
 
 
 if __name__ == "__main__":

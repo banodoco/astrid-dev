@@ -10,7 +10,7 @@
 
 **Estimate:** 11–12: phase 1 (fast path, live on merge) 1, phase 2 (next App release) 1, phase 3 3–4, phase 4 (local-first) about 7
 
-**Waiting on:** release 12 published, then the owner's go to merge the Agent `main` group; the App group rides the next App release; the generation group waits on Plan 32 S2, T5d and T6d; phase 4 is part of release 13 (owner, 14 Nov) and lands with it
+**Waiting on:** Release 18 (owner, 5 Dec 2026: remaining work moves from Release 13); the generation group still waits on Plan 32 S2, T5d and T6d
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 

@@ -153,6 +153,7 @@ def _strategy(root: Path, version: str) -> str:
 
 ROLE_INDEX_TARGETS = (
     f"{AGENT_SOURCE_ROOT}/roles/leader.md",
+    f"{AGENT_SOURCE_ROOT}/roles/deployer.md",
     f"{AGENT_SOURCE_ROOT}/roles/manager.md",
     f"{AGENT_SOURCE_ROOT}/roles/orchestrator.md",
     f"{AGENT_SOURCE_ROOT}/roles/worker.md",
@@ -179,7 +180,7 @@ def _agent_index(root: Path, target: str, *, shared: bool = False) -> str:
 
 
 # A separately configured gaps root may lie outside the vision directory.
-VISION_SOURCES = (VISION + "/",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/",)) + (
+VISION_SOURCES = (VISION + "/**",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/**",)) + (
     f"{PROJECTS}/*/plan.md", f"{PROJECTS}/priority.md")
 
 VIEWS = (

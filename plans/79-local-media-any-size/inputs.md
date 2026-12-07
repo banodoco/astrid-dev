@@ -49,7 +49,9 @@
 
 **Review rounds:** One round at the end, because the change crosses three repositories and a flow every creator uses. Agreed by the owner on 21 November 2026 in the Release 15 Lead session: "Yeah, I agree with your recommendations".
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Plan 79's board is [#3240](https://github.com/banodoco/astrid-dev/issues/3240) ([Lead go](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7471971498)); lane STATUS stays on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
+
+**Plan board:** [board: lane dependable plan 79](https://github.com/banodoco/astrid-dev/issues/3240). It carries the canonical board header that `task ready` reads; the earlier hand-written [#3232](https://github.com/banodoco/astrid-dev/issues/3232) has no such header and is superseded. Use for Plan 79 task traffic, including LM-6 and review; lane-level STATUS stays on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
 
 ## Owner decisions
 
