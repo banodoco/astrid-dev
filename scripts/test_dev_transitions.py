@@ -346,6 +346,20 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
         raise SystemExit("Otto source evidence unavailable")
     print(json.dumps(source[path]))
     raise SystemExit(0)
+# What the session's token may do in a repository; state["no_push"] lists those it can't push to.
+no_push = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("no_push", [])
+if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent)", target.path):
+    name = target.path.removeprefix("/repos/")
+    print(json.dumps({"full_name": name, "permissions": {"push": name not in no_push}}))
+    raise SystemExit(0)
+if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.path
+        and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
+    raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
+# A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
+if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/)",
+                                  target.path):
+    target = target._replace(path=target.path.replace("/repos/banodoco/astrid-agent/",
+                                                      "/repos/banodoco/astrid-dev/", 1))
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -1241,6 +1255,69 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         other = self.append_receipt(f"PROOF {unrelated}: 1 passed")
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
+
+    def push_nothing_card(self):
+        """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| D-1 Build demo |", "| D-1 Rehearse the demo; nothing is pushed |", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        return self.append_receipt("Accepted rehearsal receipt: the scratch Final rendered; nothing was pushed.")
+
+    def test_close_closes_a_card_that_pushes_nothing_on_its_accepted_receipt(self):
+        receipt = self.push_nothing_card()
+        result = self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                               "--claims-left", "no merge exists by design")
+        self.assertEqual(len(result.posted), 1)
+        progress = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[x] proof-only, nothing pushed; accepted receipt {receipt}; READY-PROOF none; "
+                      "claims left: no merge exists by design", progress)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn("MERGED D-1 proof-only", closed)
+        self.assertIn(f"closed: proof {receipt} (READY-PROOF none), review not recorded, "
+                      "claims left: no merge exists by design, no branch (nothing pushed)", closed)
+        # A rerun updates the same post and record instead of refusing or adding another.
+        again = self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                              "--claims-left", "no merge exists by design")
+        self.assertTrue(again.ok, again.render())
+
+    def test_close_without_a_merge_refuses_a_card_that_does_not_push_nothing(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        receipt = self.append_receipt("A receipt for a card that does push.")
+        self.refused("--merge is required; only a card whose row says it pushes nothing",
+                     "task-close", self.plan, "D-1", "--receipt", receipt)
+        self.refused("--merge is required; only a card whose row says it pushes nothing",
+                     "task-close", self.plan, "D-1")
+
+    def test_close_refuses_a_receipt_with_a_merge_and_a_missing_receipt(self):
+        receipt = self.push_nothing_card()
+        self.refused("--receipt is only for a card whose row says it pushes nothing; pass --merge",
+                     "task-close", self.plan, "D-1", "--merge", "a" * 40, "--run", receipt,
+                     "--receipt", receipt)
+        self.refused("pass --receipt", "task-close", self.plan, "D-1")
+        self.refused("is not a comment URL", "task-close", self.plan, "D-1", "--receipt", "not-a-link")
+
+    def test_a_card_depending_on_a_proof_only_card_counts_it_done(self):
+        self.define(two_tasks=True)
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| D-1 Build demo |", "| D-1 Rehearse the demo; nothing is pushed |", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        claim = ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.refused("unmerged dependencies D-1", *claim)
+        receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
+        self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
+        self.accepted(*claim)
+
+    def test_a_merge_still_needs_a_run(self):
+        head, merge, ready = self.closable()
+        self.refused("--run is required with --merge", "task-close", self.plan, "D-1", "--merge", merge,
+                     "--ready-proof", ready)
 
     def test_close_requires_the_task_commit_in_the_merge(self):
         head, merge, ready = self.closable(two_tasks=True)
@@ -2255,6 +2332,68 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", merged)
         self.assertIn(f"READY-PROOF {self.ready}", merged)
 
+    def test_accept_closes_a_two_repository_card_with_one_ready_proof_per_repository(self):
+        # Plan 116's CS-12, CS-14 and CS-16 change astrid-agent and VibeComfy. Accept took one
+        # repository, so the second READY-PROOF met an already closed card. A card depending on
+        # it is then claimable.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", self.base)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.set_state(state)
+
+        def proof(identity):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                         f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                         "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", identity)
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+            return self.state()["comments"][str(self.board)][-1]["html_url"]
+
+        other = proof("ready-accept-D-1-agent")
+        self.refused_accept("one READY-PROOF per repository", "--also-ready-proof", self.ready)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
+        comment = other.rsplit("-", 1)[1]
+        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none", merged)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
+        # Dependents read the MERGED post that task close writes; accept writes its own
+        # closed line, so D-2 met "MERGED closed line does not match" after D-1 was accepted.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        self.accepted("task-accept", *self.accept_args())
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_says_when_this_session_cannot_push_the_plan_branch(self):
+        # H3 TOOL-FAULT #3149 7483664491: the ref update failed with only "gh api PATCH ... failed (exit 1)".
+        self.accept_setup()
+        state = self.state()
+        state["no_push"] = [self.REPOSITORY]
+        self.set_state(state)
+        result = self.invoke("task-accept", *self.accept_args())
+        self.assertEqual(result.status, "failed", result.render())
+        self.assertIn(f"cannot push to {self.REPOSITORY}", result.render())
+        self.assertIn("deployer", result.render())
+        self.assertNotEqual(self.plan_ref(), self.head)
+
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message
 
@@ -2435,6 +2574,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
         # A second release has nothing left to clear, and a new holder may claim the card.
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        self.assertTrue(claim.ok, claim.render())
+
+    def test_release_keeps_the_notes_written_after_the_holder(self):
+        from otto_dev import _dev_rows
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        held = f"[ ] holder: {self.WORKER}"
+        self.assertIn(held, text)
+        # Plan 09 09-B1: a ruling and a report recorded after the holder, naming a merged tree.
+        note = "Lead ruling #2696; proof on the merged tree outstanding, no READY-PROOF yet"
+        self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
+        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress, f"[ ] — {note}")
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 

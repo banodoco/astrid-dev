@@ -26,6 +26,7 @@ Release 16 delivered the qualified Linux baseline. In Release 17, finish the acc
 | [87 The renderer works end to end](../../../plans/87-render-works/plan.md) | 17 | Reconcile 87-01 to 87-06 and RN-14 against current sources. The legacy RN-0 and R remain historical. 87-02 is independent after record activation. | astrid-dev: `release/17/plan-87` cut at `50ba2777`; astrid-agent: `release/17/plan-87`; astrid-runtime: `release/17/plan-87`; astrid-app: `release/17/plan-87` cut at `3fa332ac`, with the [film witness](https://github.com/banodoco/astrid-dev/issues/2848#issuecomment-7435268116) at `6a17ab1d`. |
 
 | [125 Element runtime adapters](../../../plans/125-element-runtime-adapters/plan.md) | 17 | RS1 only: one fresh review round on the integrated stage 1 contract after [Agent #745](https://github.com/banodoco/astrid-agent/pull/745). | astrid-agent: `release/17/plan-125` cut at `3280b4d652d3842ea8ba9bd2c7548d06dbfa2a46`, verified head `d008045f720acab92d956c6ff2a0ffa8c606c9d0`. |
+| [128 Pack renderers, assembled by FFmpeg](../../../plans/128-pack-renderers-assembled/plan.md) | 17 | Placed by the Lead on 7 Dec 2026 (owner's plan and go). Activate with manager `r17-p128-manager`; CR-1 and CR-7 start at once, CR-8 after CR-4 and CR-7. Does not gate the freeze; rows not done carry to Release 18. | astrid-agent: `release/17/plan-128`, cut from `release/17/main` at `84602b4d3dc2978f15691ace1acf5449fbe2b5d9` (7 Dec 2026); astrid-app: `release/17/plan-128`, cut from `release/17/main` at `bf30631f044350cb0d787000d384cd15fe1775af` (7 Dec 2026). |
 
 ## Queue
 
@@ -58,6 +59,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 | Plan 31 manager | Every 30 minutes at :19 and :49 | Plan complete or owner stops it |
 | Plan 90 manager | Every 30 minutes at :22 and :52 | Carried work complete or owner stops it |
 | Plan 79 manager | Every 30 minutes at :24 and :54 | Preserve LM-6 on its exact task branch until the installed proof and final review |
+| Plan 128 manager | Every 30 minutes at :26 and :56 | Plan complete, carried to Release 18, or owner stops it |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
 | Dependable orchestrator | Hourly at :20 | Lane complete or owner stops it |
 
@@ -74,6 +76,7 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 - **Manager:** Plan 79 `r16-p79-manager`, local Codex app thread `01a223eb-0bb4-7321-a96e-8d4e798755ac`, reports on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
 - **Manager:** Plan 87 `r17-p87-manager`, local Codex Terra at `xhigh`, thread `01a241c6-a478-7da0-b467-37f5cbcf3099`. Waits for the claim record on main before worker dispatch. Earlier [#1776](https://github.com/banodoco/astrid-dev/issues/1776) is history.
 - **Manager:** Plan 125 `r17-p87-manager`, RS1 only under the [owner’s D1 and Lead placement](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7459186579). The review covers the integrated stage 1 contract, with at most one round. EA-2, EA-3, EA-4 and R are assigned to Release 18.
+- **Manager:** Plan 128 `r17-p128-manager`, a new local Codex thread the orchestrator opens at activation (Lead placement, 7 Dec 2026); it records its thread id here, reports on the Plan 128 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination.
 - **Manager:** Plan 90 `r16-p90-manager` (board [#2449](https://github.com/banodoco/astrid-dev/issues/2449)), local Codex Terra at `xhigh`, thread `01a22f32-5d99-7fc0-b208-c913ef47c3a5`.
 - **Manager:** Plan 93 `r16-p93-manager`, local Codex Terra thread `01a21581-e1ef-7012-9383-ce40dfbad178`, reports on the Plan 93 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination. Earlier [#2032](https://github.com/banodoco/astrid-dev/issues/2032) is closed. The original R and recovery RF each used 1 of 1 rounds.
 - **Owner:** see [Owner only](#owner-only).
