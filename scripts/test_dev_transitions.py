@@ -2124,6 +2124,68 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("free now 0", printed.getvalue())
         self.assertIn("account cap 6, account open 1", printed.getvalue())
 
+    def account_lanes(self, account_cap, opens, resume=False):
+        """Two deployer lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
+        copy and of this plan (faked from the boards); `account_cap` None leaves the page as is."""
+        from unittest import mock
+        import otto_dev
+
+        self.two_plan_lane()
+        briefs = self.releases / "17" / "briefs"
+        text = (briefs / "dp.md").read_text(encoding="utf-8")
+        (briefs / "dq.md").write_text(text.replace("**Lane:** dp", "**Lane:** dq").replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.plan}."), encoding="utf-8")
+        (briefs / "dp.md").write_text(text.replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.other}."), encoding="utf-8")
+        page = self.releases / "17.md"
+        page.write_text(re.sub(r"(?m)^- \*\*ChatGPT account:\*\*.*\n\n", "", page.read_text(encoding="utf-8")),
+                        encoding="utf-8")
+        if account_cap is not None:
+            page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
+                "## Lanes\n\n- **ChatGPT account:** at most %d open writers across every lane "
+                "with a Deployer line.\n" % account_cap), 1), encoding="utf-8")
+
+        def holders(workspace, number, now):
+            ctx = otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number)))
+            states = [{"card": f"A-{n}", "holder": f"h{n}", "chat": None, "base": None, "state": "active",
+                       "ref": "r", "deliver": None, "resume": None, "at": now} for n in range({self.other: opens[0], self.plan: opens[1]}.get(str(number), 0))]
+            if resume and str(number) == self.other:
+                states.append({"card": "W-1", "holder": "hw", "chat": None, "base": None,
+                               "state": "resume waiting", "ref": "r", "deliver": None, "resume": "7", "at": now})
+            return ctx, states
+
+        patch = mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_task_ready_free_account_cap_reached_by_two_lanes_admits_nothing(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.account_lanes(4, (2, 2))
+        for lane in ("dp", "dq"):
+            lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane=lane, free=5))
+            self.assertEqual(lines[-1], "2 held, 2 open; cap 3, free 5, 0 admitted"
+                                        ", account cap 4, account open 4", lines)
+            self.assertFalse([line for line in lines if line.startswith("ADMIT")])
+
+    def test_task_ready_free_account_cap_with_room_for_one_admits_the_resume_first(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.account_lanes(5, (1, 3), resume=True)
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual([line for line in lines if line.startswith("ADMIT")],
+                         [f"ADMIT RESUME [{self.other}] W-1 to hw reply: 7"], lines)
+        self.assertEqual(lines[-1], "2 held, 1 open; cap 3, free 5, 1 admitted"
+                                    ", account cap 5, account open 4")
+
+    def test_task_ready_free_without_an_account_line_ignores_other_lanes(self):
+        from otto_dev import _dev_task_ready_lines
+
+        # Unchanged admissions: the other lane's open writers do not count and the summary is the old one.
+        self.account_lanes(None, (3, 0))
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dq", free=5))
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1", "0 held, 0 open; cap 3, free 5, 1 admitted"])
+
     def test_task_ready_lane_free_never_admits_a_row_carried_to_a_later_release(self):
         from otto_dev import _dev_task_ready_lines
 

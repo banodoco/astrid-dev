@@ -2414,6 +2414,35 @@ def _dev_lane_limits(text):
     return order, int(cap[1]), int(per_tick[1]), line
 
 
+_DEV_ACCOUNT_LINE = re.compile(
+    r"(?m)^[-*]\s+\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers\b", re.I)
+
+
+def _dev_account_cap(release_text):
+    """The release page's one `**ChatGPT account:**` line: at most K open writers across every
+    lane with a Deployer line. None when the page has no such line."""
+    found = _DEV_ACCOUNT_LINE.search(_dev_section(release_text, "Lanes"))
+    return int(found[1]) if found else None
+
+
+def _dev_account_open(workspace, release, now, counted):
+    """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
+    plan number to open writers already read; plans are read once each."""
+    from records import is_lane_brief, lane_brief, lane_deployer
+
+    base = get_workspace().relative_path("releases").as_posix()
+    for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
+        text = _dev_read(workspace, path.relative_to(workspace.root))
+        if not (is_lane_brief(text) and lane_deployer(text)
+                and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
+            continue
+        for number in _dev_lane_limits(text)[0]:
+            if number not in counted:
+                counted[number] = sum(s["state"] in _DEV_OPEN_STATES
+                                      for s in _dev_plan_holders(workspace, number, now)[1])
+    return sum(counted.values())
+
+
 def _dev_plan_holders(workspace, number, now):
     ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
     board = _dev_board(ctx)
@@ -2495,6 +2524,14 @@ def _dev_task_holder_lines(workspace, args):
     summary = f"{len(states)} held, {opens} open"
     if free is None:
         return lines + [summary]
+    room, account = None, ""
+    release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
+    page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
+    account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
+    if account_cap is not None:
+        counted = {n: sum(s["state"] in _DEV_OPEN_STATES for s in states if s["plan"] == n) for n in plans}
+        account_open = _dev_account_open(workspace, release, now, counted)
+        room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates = []
     for number in plans:
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
@@ -2510,16 +2547,18 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1]))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates)
-    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted"]
+    admits = _dev_admissions(states, cap, per_tick, free, candidates, room)
+    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates):
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None):
     """What `--free` lets the deployer do: resumes of proof-stopped holders, oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
-    per-tick limit. Reads only; the deployer records an admitted resume with its ACK."""
+    per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
+    writers, when the release page has one. Reads only; the deployer records an admitted resume
+    with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES for state in states)
-    openings = max(0, min(cap - opens, free))
+    openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
     waiting = sorted((s for s in states if s["state"] == "resume waiting"), key=lambda s: int(s["resume"]))
     admits = [f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}"
               for s in waiting[:openings]]
