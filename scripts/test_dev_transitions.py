@@ -346,6 +346,15 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
         raise SystemExit("Otto source evidence unavailable")
     print(json.dumps(source[path]))
     raise SystemExit(0)
+# What the session's token may do in a repository; state["no_push"] lists those it can't push to.
+no_push = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("no_push", [])
+if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent)", target.path):
+    name = target.path.removeprefix("/repos/")
+    print(json.dumps({"full_name": name, "permissions": {"push": name not in no_push}}))
+    raise SystemExit(0)
+if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.path
+        and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
+    raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
 # A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
 if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/)",
                                   target.path):
@@ -2309,6 +2318,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_says_when_this_session_cannot_push_the_plan_branch(self):
+        # H3 TOOL-FAULT #3149 7483664491: the ref update failed with only "gh api PATCH ... failed (exit 1)".
+        self.accept_setup()
+        state = self.state()
+        state["no_push"] = [self.REPOSITORY]
+        self.set_state(state)
+        result = self.invoke("task-accept", *self.accept_args())
+        self.assertEqual(result.status, "failed", result.render())
+        self.assertIn(f"cannot push to {self.REPOSITORY}", result.render())
+        self.assertIn("deployer", result.render())
+        self.assertNotEqual(self.plan_ref(), self.head)
 
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message
