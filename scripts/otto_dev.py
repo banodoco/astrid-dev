@@ -758,9 +758,12 @@ def _dev_carried_marker(progress):
     match = (_DEV_CARRIED_OPEN.match(progress) or _DEV_CARRIED_CLOSED.fullmatch(progress)
              or _DEV_CARRIED_NOTE.fullmatch(progress))
     return match[1] if match else None
+# The header line names repository, branch and SHA; the tests run and `claims left:` may follow on
+# later lines, in any case. Claims left run to a blank line or the signature.
 _DEV_READY_PROOF = re.compile(
-    r"(?m)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
-    r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+claims left:\s*(\S.*)$")
+    r"(?ms)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
+    r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+(?i:claims left):[ \t]*"
+    r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:))[^\n]*)*)")
 _DEV_COMMENT_LINK = re.compile(
     r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/"
     r"([1-9]\d*)#issuecomment-([1-9]\d*)")

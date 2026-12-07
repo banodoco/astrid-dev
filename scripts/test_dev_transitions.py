@@ -2011,7 +2011,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
-    def accept_setup(self, claims="none", *, extra_commit=False):
+    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None):
         """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
         branch, a green run on that commit and the worker's READY-PROOF on the board."""
         self.lane_plan()
@@ -2029,8 +2029,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.actions_job(state, "9", self.head)
         self.set_state(state)
         self.message("READY-PROOF", self.WORKER, "worker",
-                     f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {self.head} "
-                     f"{self.ACCEPT_REPLY} claims left: {claims}", "ready-accept-D-1")
+                     (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
+                         repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
+                         tests=self.ACCEPT_REPLY, claims=claims), "ready-accept-D-1")
         self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
                       "--card", "D-1", "--as", "worker", "--session", self.WORKER)
         self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
@@ -2151,6 +2152,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_reads_a_ready_proof_whose_tests_and_claims_left_follow_on_later_lines(self):
+        # The close-task page asks for the fields, not one line: a worker that writes the run and
+        # "Claims left:" as their own paragraphs has still named them.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF {repo} {branch} {head} — D-1. Exact task head verified.\n\n"
+            "Proof: {tests}, terminal SUCCESS.\n\n"
+            "Claims left: {claims}\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+        self.assertNotIn("Signed: worker", self.tasks.read_text(encoding="utf-8"))
 
     def test_accept_takes_a_claims_left_phrase_the_lane_brief_lists(self):
         self.accept_setup("Windows not run")
