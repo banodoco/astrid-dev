@@ -38,7 +38,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a deployer
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Each check-in:
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Match the deployer's tick: check in every 10 minutes while proofs, blocks or routed cards are arriving, and drop to hourly after 3 quiet check-ins ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence)), so a routed proof never waits behind a slow orchestrator. Each check-in:
 
 1. **Proofs in.** The deployer accepts every READY-PROOF that passes its mechanical check: it fast-forwards the plan branch and runs `task close`. You get only the proofs it routes to you: `claims left`, a review stop, or a failed check. Judge those, closing with `--as orchestrator` as [close a task](../shared/workstreams/close-task.md) says, or post a RESUME to the holder that says what to fix. Read the diffs of accepted cards at the plan's review rows.
 2. **Blocks.** Answer each BLOCKED with a RESUME to the holder. Release a dead chat once you confirm it stopped; its next chat continues the branch head.

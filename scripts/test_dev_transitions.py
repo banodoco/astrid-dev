@@ -411,11 +411,12 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "GET":
     import subprocess
 
-    resolved = subprocess.run(["git", "rev-parse", "--verify", "--quiet", match[1] + "^{commit}"],
+    resolved = subprocess.run(["git", "rev-list", "--parents", "-n", "1", match[1] + "^{commit}", "--"],
                               cwd=file.parent / "repo", text=True, capture_output=True)
     if resolved.returncode:
         raise SystemExit("commit unavailable")
-    result = {"sha": resolved.stdout.strip()}
+    sha, *parents = resolved.stdout.split()
+    result = {"sha": sha, "parents": [{"sha": parent} for parent in parents]}
 elif (match := re.fullmatch(r"/branches/(task/.+)", path)) and method == "GET":
     if match[1] not in state.get("branches", {}):
         raise SystemExit("404")
@@ -539,6 +540,57 @@ class DevCutContainsTests(unittest.TestCase):
         self.assertEqual(self.contains(self.CUT, merge=None), (False, []))
         for status in ("behind", "diverged"):
             self.assertFalse(self.contains(self.CUT, status)[0])
+
+
+class DevPlanMergedIntoReleaseTests(unittest.TestCase):
+    """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
+
+    REPOSITORY = "banodoco/astrid-agent"
+    TIP = "d" * 40
+    MERGE = "e" * 40
+    OTHER = "f" * 40
+    RELEASE_TIP = "a" * 40
+
+    def merged(self, parents, ancestor_status="ahead", release_tip=RELEASE_TIP):
+        import otto_dev
+        from unittest import mock
+
+        def api(method, path):
+            if "/compare/" in path:
+                return {"status": ancestor_status, "base_commit": {"sha": self.MERGE},
+                        "merge_base_commit": {"sha": self.MERGE}}
+            return {"sha": self.MERGE, "parents": [{"sha": sha} for sha in parents]}
+
+        ctx = SimpleNamespace(release=17)
+        with mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_remote_tip", return_value=release_tip) as tip:
+            found = otto_dev._dev_plan_merged_into_release(ctx, self.REPOSITORY, self.MERGE, self.TIP)
+        tip.assert_called_once_with(self.REPOSITORY, "release/17/main")
+        return found
+
+    def test_the_plan_tip_merged_into_the_release_branch_counts(self):
+        self.assertTrue(self.merged(["5" * 40, self.TIP]))
+
+    def test_a_commit_without_the_plan_tip_as_a_parent_does_not_count(self):
+        self.assertFalse(self.merged(["5" * 40, self.OTHER]))
+
+    def test_a_commit_off_the_release_branch_or_with_no_release_branch_does_not_count(self):
+        self.assertFalse(self.merged(["5" * 40, self.TIP], ancestor_status="diverged"))
+        self.assertFalse(self.merged(["5" * 40, self.TIP], release_tip=None))
+
+    def test_the_cut_lookup_is_shared_with_the_cut_check(self):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        page = ("# Release 17\n\n## Branches\n\n"
+                "| Repository | Branch | Role | Cut at | State |\n| --- | --- | --- | --- | --- |\n"
+                f"| astrid-agent | \x60release/17/main\x60 | release | {'c' * 40} | open |\n")
+        ctx = SimpleNamespace(release=17, repository="banodoco/astrid-dev")
+        with mock.patch.object(release_carry, "open_pages", return_value={17: page}):
+            workspace = SimpleNamespace(root=Path("."))
+            self.assertEqual(otto_dev._dev_release_cut(workspace, ctx, self.REPOSITORY), "c" * 40)
+            self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
 class DevWorkflowTransitionsTests(unittest.TestCase):
@@ -2432,6 +2484,46 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                             + "| R Review rounds"), encoding="utf-8")
         self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
         self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
+
+    def test_review_start_covers_a_card_closed_through_its_plan_merged_into_release(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, plan_tip = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        # release/17/main is cut at the base and moves on; the plan branch is
+        # then merged into it, and D-1 closes on that merge.
+        release = self.releases / "17.md"
+        body, cut = re.subn(
+            r"(?m)^(\| astrid-dev \| \x60release/17/main\x60 \| release \| )[^|\n]+( \| open \|)$",
+            rf"\g<1>{self.base}\g<2>", release.read_text(encoding="utf-8"))
+        self.assertEqual(cut, 1)
+        release.write_text(body, encoding="utf-8")
+        tree = self.git("rev-parse", f"{plan_tip}^{{tree}}")
+        moved = self.git("commit-tree", f"{self.base}^{{tree}}", "-p", self.base, "-m", "release change")
+        landing = self.git("commit-tree", tree, "-p", moved, "-p", plan_tip, "-m", "merge plan branch")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landing)
+        proof = self.append_receipt(f"PROOF {landing}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, landing, proof))
+        self.assertIn(f"[x] merged {landing};", self.tasks.read_text(encoding="utf-8"))
+        self.assertIn(f"plan tip {plan_tip} merged into release/17/main",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+
+        # The merge left release/17/main: the plan was not merged into it.
+        self.git("update-ref", "refs/remotes/origin/release/17/main", moved)
+        self.refused("D-1: covered merge is not in the reviewed range", "review-start",
+                     *self.review_args(self.REVIEWER, plan_tip))
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landing)
+        # The plan tip is before the reviewed range.
+        later = self.git("commit-tree", tree, "-p", plan_tip, "-m", "later plan change")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", later)
+        self.refused("D-1: covered merge is not in the reviewed range", "review-start",
+                     self.plan, "R", "--session", self.MANAGER, "--reviewer", self.REVIEWER,
+                     "--base", plan_tip, "--head", later)
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", plan_tip)
+
+        self.accepted("review-start", *self.review_args(self.REVIEWER, plan_tip))
+        self.assertIn(f"reviewed: {self.base}...{plan_tip}", self.tasks.read_text(encoding="utf-8"))
 
     def test_accept_review_dependency_uses_verdict_not_merge(self):
         self.define()
