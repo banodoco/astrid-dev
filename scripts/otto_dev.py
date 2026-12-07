@@ -3242,11 +3242,20 @@ def _dev_task_accept_effects(workspace, args):
         _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
         return f"{repository}:{branch} -> {sha}"
 
-    claims = state["claims"] + (f" (approved by {state['approved']})" if state["approved"] else "")
-    progress = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; "
-                f"claims left: {claims}")
-    if _dev_carried_marker(row.progress):
-        progress = f"[x] {_dev_carried_marker(row.progress)} — {progress.removeprefix('[x] ')}"
+    approval = f" (approved by {state['approved']})" if state["approved"] else ""
+
+    def cell(claims_left):
+        text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; "
+                f"claims left: {claims_left}{approval}")
+        carried = _dev_carried_marker(row.progress)
+        return f"[x] {carried} — {text.removeprefix('[x] ')}" if carried else text
+
+    # Claims left that a ruling approved can run long; the cell and the MERGED post then point at
+    # the READY-PROOF they link, which keeps them in full. A rerun rebuilds the post from the cell.
+    claims_left = state["claims"]
+    if len(cell(claims_left)) > 600:
+        claims_left = "as listed in the READY-PROOF"
+    progress, claims = cell(claims_left), claims_left + approval
     if len(progress) > 600:
         raise ValueError("Progress would exceed its 600-character cell limit")
     return (
