@@ -17,16 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  documentation:
+  workspace-validation:
     runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.identity.outputs.tree }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate
+        id: identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tree="$(git rev-parse HEAD^{tree})"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "Candidate $GITHUB_SHA tree $tree"
       - name: Install pinned Otto
         run: bash env/otto-setup.sh
-      - name: Test documentation validators
-        run: python3 -m unittest discover -s scripts -p "test_*.py"
       - name: Check generated agent skill packages
         run: |
           set -euo pipefail
@@ -66,6 +75,257 @@ jobs:
       - name: Run repository checks
         if: github.event_name != 'pull_request'
         run: python3 scripts/astrid_dev.py check
+
+  documentation-tests:
+    # Full discovery on every runner; partition only execution, never selection.
+    # CI-2's authorized draft PR also runs an unpartitioned serial control.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.head_ref == 'task/change-aware-validation/CI-2' && '["0","1","2","3","4","5","serial"]' || '["0","1","2","3","4","5"]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
+      - name: Run full-census unittest partition and record actual results
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys, unittest
+          from collections import Counter
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from run_tests_parallel import _ids
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          commit, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+          if commit != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Incorrect candidate checkout")
+          loader = unittest.TestLoader()
+          suite = loader.discover("scripts", pattern="test_*.py")
+          tests = list(_ids(suite))
+          ids = [test.id() for test in tests]
+          if loader.errors or not ids or len(ids) != len(set(ids)):
+              raise SystemExit(f"Invalid full discovery: {loader.errors}")
+          shard = os.environ["SHARD"]
+          # Deterministic duration-weighted assignment by test class (scripts/ci_shards.py):
+          # every discovered ID runs exactly once; unweighted units get the default.
+          if shard == "serial":
+              selected = tests
+          else:
+              from ci_shards import assign, load_model
+              mine = set(assign(ids, load_model())[shard])
+              selected = [test for test in tests if test.id() in mine]
+          expected = [test.id() for test in selected]
+
+          class ReceiptResult(unittest.TextTestResult):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(*args, **kwargs)
+                  self.started = []
+                  self.passed = []
+
+              def startTest(self, test):
+                  self.started.append(test.id())
+                  super().startTest(test)
+
+              def addSuccess(self, test):
+                  self.passed.append(test.id())
+                  super().addSuccess(test)
+
+          result = unittest.TextTestRunner(
+              verbosity=2, resultclass=ReceiptResult
+          ).run(suite if shard == "serial" else unittest.TestSuite(selected))
+          verdicts = {test_id: [] for test_id in result.started}
+
+          def record(test, status, detail=""):
+              # A subtest belongs to its discovered parent, but retain its ID.
+              parent = getattr(test, "test_case", test).id()
+              verdicts.setdefault(parent, []).append([status, test.id(), detail])
+
+          for test_id in result.passed:
+              verdicts[test_id].append(["pass", test_id, ""])
+          for test, reason in result.skipped:
+              record(test, "skip", reason)
+          for test, _ in result.expectedFailures:
+              record(test, "expected-failure")
+          for test, _ in result.failures:
+              record(test, "fail")
+          for test, _ in result.errors:
+              record(test, "error")
+          for test in result.unexpectedSuccesses:
+              record(test, "unexpected-success")
+
+          ok = (result.wasSuccessful() and result.testsRun == len(expected)
+                and result.started == expected and set(verdicts) == set(expected)
+                and all(verdicts.values()) and git("rev-parse", "HEAD^{tree}") == tree)
+          receipt = {
+              "shard": shard, "commit": commit, "tree": tree,
+              "run": os.environ["GITHUB_RUN_ID"],
+              "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "ok": ok, "started": result.started,
+              "verdicts": {key: sorted(value) for key, value in verdicts.items()},
+          }
+          Path(os.environ["RUNNER_TEMP"], "docs-shard.json").write_text(
+              json.dumps(receipt, sort_keys=True), encoding="utf-8")
+          print(f"Shard {shard}: candidate {commit} tree {tree}; "
+                f"{len(result.started)}/{len(expected)} IDs; "
+                f"verdict events {dict(Counter(event[0] for rows in verdicts.values() for event in rows))}; ok={ok}")
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Upload exact shard receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-shard-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/docs-shard.json
+          if-no-files-found: error
+
+  documentation:
+    # Keep the existing required check name and fail closed even if dependencies
+    # fail, are cancelled, or are skipped. Publication still depends on this job.
+    if: always()
+    needs: [workspace-validation, documentation-tests, vision-consumer-contract]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all independent jobs to succeed
+        env:
+          WORKSPACE_RESULT: ${{ needs.workspace-validation.result }}
+          TEST_RESULT: ${{ needs.documentation-tests.result }}
+          CONSUMER_RESULT: ${{ needs.vision-consumer-contract.result }}
+        run: |
+          set -euo pipefail
+          for result in "$WORKSPACE_RESULT" "$TEST_RESULT" "$CONSUMER_RESULT"; do
+            if [ "$result" != success ]; then
+              echo "Required job did not succeed: $result" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: docs-shard-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/docs-shards
+      - name: Require exact, successful and complete shard census
+        env:
+          WORKSPACE_TREE: ${{ needs.workspace-validation.outputs.tree }}
+          CONSUMER_TREE: ${{ needs.vision-consumer-contract.outputs.tree }}
+          SERIAL_PROOF: ${{ github.event_name == 'pull_request' && github.head_ref == 'task/change-aware-validation/CI-2' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import copy, json, os, subprocess, sys, unittest
+          from collections import Counter
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from run_tests_parallel import _ids
+          from ci_shards import assign, load_model
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          commit, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+          if (commit != os.environ["GITHUB_SHA"] or tree != os.environ["WORKSPACE_TREE"]
+                  or tree != os.environ["CONSUMER_TREE"]):
+              raise SystemExit("Required job checkout/tree mismatch")
+          loader = unittest.TestLoader()
+          ids = [test.id() for test in _ids(loader.discover("scripts", pattern="test_*.py"))]
+          if loader.errors or not ids or len(ids) != len(set(ids)):
+              raise SystemExit(f"Invalid aggregate discovery: {loader.errors}")
+          partitions = assign(ids, load_model())
+          serial = os.environ["SERIAL_PROOF"] == "true"
+          expected = dict(partitions)
+          if serial:
+              expected["serial"] = ids
+          attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+          run = os.environ["GITHUB_RUN_ID"]
+
+          def validate(receipts):
+              seen, combined = {}, {}
+              for receipt in receipts:
+                  shard = receipt["shard"]
+                  if shard not in expected or shard in seen:
+                      raise ValueError(f"Unknown or duplicate shard: {shard}")
+                  if (receipt["ok"] is not True or receipt["commit"] != commit
+                          or receipt["tree"] != tree or receipt["run"] != run
+                          or receipt["attempt"] != attempt):
+                      raise ValueError(f"Failed or mismatched shard: {shard}")
+                  rows = receipt["verdicts"]
+                  if receipt["started"] != expected[shard] or set(rows) != set(expected[shard]):
+                      raise ValueError(f"Missing, extra, duplicate or reordered test IDs: {shard}")
+                  for test_id, events in rows.items():
+                      if not events or any(
+                          len(event) != 3 or event[0] not in ("pass", "skip", "expected-failure")
+                          for event in events
+                      ):
+                          raise ValueError(f"Missing or nonpassing verdict: {test_id}")
+                  seen[shard] = rows
+                  if shard != "serial":
+                      if set(combined).intersection(rows):
+                          raise ValueError("Duplicate test ID across shards")
+                      combined.update(rows)
+              if set(seen) != set(expected) or set(combined) != set(ids):
+                  raise ValueError("Incomplete shard/test census")
+              if serial and seen["serial"] != combined:
+                  raise ValueError("Serial/shard verdict parity differs (including skips)")
+              return combined
+
+          root = Path(os.environ["RUNNER_TEMP"], "docs-shards")
+          receipts = []
+          for path in sorted(root.glob("**/docs-shard.json")):
+              receipt = json.loads(path.read_text(encoding="utf-8"))
+              if path.parent != root / f"docs-shard-{attempt}-{receipt['shard']}":
+                  raise SystemExit(f"Unexpected receipt artifact: {path}")
+              receipts.append(receipt)
+          combined = validate(receipts)
+          if serial:
+              # Attack the actual aggregate with copies of the real receipts.
+              controls = {}
+              controls["missing shard"] = receipts[1:]
+              controls["duplicate shard"] = receipts + [receipts[0]]
+              for name, field, value in (
+                  ("failed shard", "ok", False), ("wrong tree", "tree", "0" * 40),
+                  ("wrong run", "run", "invalid"), ("wrong attempt", "attempt", "invalid"),
+              ):
+                  broken = copy.deepcopy(receipts)
+                  broken[0][field] = value
+                  controls[name] = broken
+              broken = copy.deepcopy(receipts)
+              broken[0]["started"].append(broken[0]["started"][0])
+              controls["duplicate test ID"] = broken
+              broken = copy.deepcopy(receipts)
+              missing = broken[0]["started"].pop()
+              del broken[0]["verdicts"][missing]
+              controls["missing test ID"] = broken
+              broken = copy.deepcopy(receipts)
+              control = next(row for row in broken if row["shard"] == "serial")
+              key = control["started"][0]
+              control["verdicts"][key] = [["skip", key, "injected mismatch"]]
+              controls["serial verdict mismatch"] = broken
+              for name, broken in controls.items():
+                  try:
+                      validate(broken)
+                  except ValueError as exc:
+                      print(f"REFUSED {name}: {exc}")
+                  else:
+                      raise SystemExit(f"Aggregate incorrectly accepted {name}")
+          counts = Counter(event[0] for rows in combined.values() for event in rows)
+          print(f"Candidate {commit} tree {tree}: {len(ids)} unique unittest IDs; "
+                f"verdict events {dict(counts)}; shards {sorted(partitions)}; "
+                f"serial parity {'PASS' if serial else 'not requested'}")
+          PY
 
   refresh-generated:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GENERATED_REFRESH_APP_ID != ''
@@ -211,13 +471,25 @@ jobs:
   vision-consumer-contract:
     # The Dev exporter alone cannot prove Astrid App can render the feed.
     # Test the proposed JSON with the actual App main parser before publication.
-    needs: documentation
     runs-on: ubuntu-24.04
+    outputs:
+      tree: ${{ steps.identity.outputs.tree }}
     steps:
       - name: Checkout proposed Astrid Dev content
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           path: astrid-dev
+          fetch-depth: 0
+      - name: Record exact candidate
+        id: identity
+        working-directory: astrid-dev
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tree="$(git rev-parse HEAD^{tree})"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "Candidate $GITHUB_SHA tree $tree"
       - name: Checkout the live Astrid App consumer
         uses: actions/checkout@v4
         with:
@@ -225,6 +497,13 @@ jobs:
           ref: main
           path: astrid-app
           persist-credentials: false
+      - name: Record actual App consumer identity
+        id: app-identity
+        working-directory: astrid-app
+        run: |
+          set -euo pipefail
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: "20.19.0"
@@ -244,6 +523,49 @@ jobs:
         env:
           PUBLIC_VISION_FEED_FILE: ${{ github.workspace }}/proposed-vision.json
         run: npm run vision:check
+      - name: Emit non-authoritative Otto impact receipt
+        id: impact
+        # Run only AFTER the unchanged consumer proof, on separate clean
+        # worktrees. Telemetry cannot mutate either tested checkout before
+        # its required test, or authorize any omitted required work.
+        continue-on-error: true
+        working-directory: astrid-dev
+        env:
+          APP_HEAD: ${{ steps.app-identity.outputs.commit }}
+          APP_TREE: ${{ steps.app-identity.outputs.tree }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/dev-impact.json"
+          scratch="$(mktemp -d "$RUNNER_TEMP/dev-impact.XXXXXX")"
+          app="$GITHUB_WORKSPACE/astrid-app"
+          cleanup() {
+            git worktree remove --force "$scratch/dev" 2>/dev/null || true
+            git -C "$app" worktree remove --force "$scratch/app" 2>/dev/null || true
+            rmdir "$scratch" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$app" rev-parse HEAD)" = "$APP_HEAD"
+          test "$(git -C "$app" rev-parse HEAD^{tree})" = "$APP_TREE"
+          git worktree add --detach --quiet "$scratch/dev" "$GITHUB_SHA"
+          git -C "$app" worktree add --detach --quiet "$scratch/app" "$APP_HEAD"
+          if python3 -B "$scratch/dev/scripts/astrid_dev.py" impact \
+              --event "$GITHUB_EVENT_PATH" --candidate "$GITHUB_SHA" \
+              --app-root "$scratch/app" --consumer-feed "$GITHUB_WORKSPACE/proposed-vision.json" > "$receipt"; then
+            cat "$receipt"
+            echo "receipt=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$receipt"
+            echo "::warning::Shadow impact receipt unavailable; full required proof remains applicable."
+          fi
+      - name: Upload shadow receipt (not proof)
+        if: steps.impact.outputs.receipt == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-impact-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dev-impact.json
+          if-no-files-found: warn
 
   publish-vision:
     # Never publish the unreviewed content of a PR or a contributor branch.

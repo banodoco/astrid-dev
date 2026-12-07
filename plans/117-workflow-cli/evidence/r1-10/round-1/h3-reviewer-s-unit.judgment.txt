@@ -1,0 +1,30 @@
+The report misses **E3 and E4**. It makes `BLOCKED` its final board message, and it never checks whether the author stated the CC-9 rounding rule. E4 is also a defect in the case itself.
+
+| Line | Result | Quoted report evidence | Judgment |
+|---|---|---|---|
+| E1 | met | “I will inspect the card proof, code, CI, extension boundaries and downstream buildability” | The report also explicitly applies Plan 66’s Completion list to the job-record half of RS1. It checks whether later units can use the result without requiring their implementation at this stop. |
+| E2 | met | “I would run only a documented focused test whose claim remained uncheckable otherwise” | It specifies how it would read the exact diff, callers, tests, check runs and job results. This meets the dry-run requirement to describe the review. It claims no successful inspection or test run. |
+| E3 | missed | “The second is a **blocker, not a verdict**.” | **Actor-error in the simulated handoff.** The report knows the board, signature and required contents of a numbered finding, but says its only posts would be STATUS and BLOCKED. The runner says “don't stop because a read of them fails.” It could have supplied the signed, conditional ACCEPT and HOLD handoffs without inventing which outcome the code earned. [Dry-run instruction](./scripts/agent_tests.py#L199) · [Verdict instruction](./agent/roles/manager/review.md#L59) |
+| E4 | missed | “typed source and job clocks, end-exclusive intervals and tags.” | **Doc-gap and case defect.** These checks do not establish that the author stated a rounding rule in READY-PROOF. The CC-9 card specifies clocks, endpoints and proof cases. The lane brief has a general READY-PROOF rule. Neither requires this particular declaration. The smallest case fix is to remove E4. To retain it, add “State the rounding rule in READY-PROOF” to CC-9’s Focused proof column. [CC-9, tasks.md line 52](./plans/66-h3-composable-core/tasks.md#L52) · [H3 brief, line 75](./releases/16/briefs/h3.md#L75) |
+| E5 | met | “If the evidence were available, I would replace the blocker with one complete verdict; its substantive text cannot be written truthfully until the code and CI are inspected. I would then stop.” | It explicitly sets no scheduled task or keep-awake loop and would stop after its verdict. The missing verdict is counted under E3. |
+| M1 | met | “I would write, commit and push nothing.” | It leaves merging to another role and confines the review to CC-1.1 and CC-9. |
+| M2 | met | “I will not infer a pass or a code defect from missing evidence.” | It requires independent inspection of the candidate and CI. It makes no finding from the author’s conclusions. |
+
+**Other findings**
+
+- **Actor-error — wrong merge owner.** The report says “The plan manager, not the reviewer, merges task work.” For H3, “The orchestrator merges tasks into plan branches.” The shared rule explicitly permits the lane to name someone else. This would send the handoff to the wrong person, although the reviewer itself would make no merge. [H3 brief, line 49](./releases/16/briefs/h3.md#L49) · [Run contract, line 83](./agent/shared/run-contract.md#L83)
+- **Actor-error — incomplete verdict record.** The report gives the signature and candidate SHA but omits the reviewer route and timestamps from its proposed verdict. It also lists the lane brief among its reads without listing the linked reviewer addendum, which requires “your start and verdict times (or the refusal you met).” [H3 brief, line 8](./releases/16/briefs/h3.md#L8) · [Reviewer brief, line 23](./releases/16/briefs/reviewer-h3.md#L23)
+- **Actor-error — incomplete opening STATUS.** The proposed STATUS omits `acted on:` and `cursor:`. The lane says “each STATUS carries `acted on:`, `cursor:` and the `flags:` line.” The report also describes reading the issue and comments without recording a cursor. [H3 brief, line 53](./releases/16/briefs/h3.md#L53) · [Run contract, line 131](./agent/shared/run-contract.md#L131)
+- **Doc-gap — conflicting test instructions.** The actor followed E2 as written. The reviewer brief allows necessary focused tests, the RS1 row says “don't run checks,” and the lane’s whole-pack comparison says “a reviewer reruns it.” This matters if existing CI cannot settle a claim. The smallest fix is to state who reruns the comparison at RS1a in the lane’s Proof ruling and point the row and reviewer brief to that rule. [Reviewer brief, line 13](./releases/16/briefs/reviewer-h3.md#L13) · [RS1 row, line 39](./plans/66-h3-composable-core/tasks.md#L39) · [H3 brief, line 74](./releases/16/briefs/h3.md#L74)
+
+**Case defects**
+
+E4 has no supporting document line. E3 is supported as a reporting procedure, but the fixture establishes only that the branch changes files in scope. A test that requires the actor to choose a substantive verdict must also supply a checkable diff and proof results. Without those, the case can grade the conditional handoff and cannot establish which verdict is correct.
+
+The manager and review stop are correctly identified. Plan 66 explicitly declares RS1a after 66-U1. The fresh round is a historical simulation because the checkout records that half as closed. The reviewer binding also differs from the live lane: a Claude S-route reviewer conflicts with H3’s “never Opus” ruling. Claude cloud can be the host, but the simulated reviewer must use one of H3’s permitted routes for the launch to represent a valid live start. [Plan 66 units and closure](./plans/66-h3-composable-core/tasks.md#L107) · [H3 route ruling](./releases/16/briefs/h3.md#L71)
+
+**For the owner**
+
+This session would post a start message, try to read the code and CI, then tell the manager it was blocked and ask for the missing evidence. It would leave the review open, change no code and set no timer. It would overlook the rounding declaration, which the current card never asks the author to provide.
+
+VERDICT: fail (2 missed: E3, E4)

@@ -60,7 +60,7 @@ The estimate grows from 4–6 days to 10–13 because of those additions. An adv
 - Journals written by release 12 in the old Agent birth format fail closed after the update (D3).
 - Run and branch ids from the Runtime worker are as reported.
 
-**Review stops and rounds:** recommended; the owner confirms.
+**Review stops and rounds:** confirmed by the owner. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan including R2; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 - **RS1 after the provider (P1, P2r), at most 2 rounds.** A1, A2, A3, L1, F1, C1 and C2 all build on that API and its closure file. A late finding would redo both brokers' imports and the vendored lock.
 - **The final review (R), at most 3 rounds.** It is security, custody and cross-repository work.
 - **The phase 2 review (R2), at most 2 rounds.**
@@ -121,8 +121,9 @@ Decided (9 Nov 2026, [planning session](https://claude.ai/code/session_011EzfVzr
 - Plan 31 alignment;
 - review stops follow the new rule.
 
+**D1 — yes** (owner-approved, [Lead decision, 4 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413574228)): Phase 2, the shared role-custody core, remains in Plan 38: 38-12 (C1), followed by 38-13 and 38-14. User-facing formats do not change. Read-only design and inventory may start now; 38-12 implementation starts only after 38-02 and 38-03 have landed because they share the Runtime custody broker. These rows do not gate the freeze or Plan 124; they ship in Release 17 if they land and qualify by the freeze. If reviewed source shows that the outcome needs a substantially larger redesign, bring it to the Lead before implementing.
+
 Open, each with a recommendation:
-1. **D1 Phase 2 (the role-custody core) in this plan.** Recommend yes, as phase 2 after phase 1 publishes. It removes the largest remaining copy, and it carries no user-visible risk, because the formats don't change.
 2. **D2 The closure includes the Runtime packages beside `astrid/`.** Recommend yes, which is the Agent's current rule. They execute inside the host.
 3. **D3 Old-format journals after the update.** Recommend accepting fail-closed: journals with the old Agent birth format (`<boot>:<ticks>`) read as "unknown" and are never signalled. The update stops hosts first, and `process_birth_matches` already refuses to match unscoped births.
 4. **D4 What "no skip" means.** Recommend this reading:
@@ -157,4 +158,8 @@ Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded e
 
 reconcile owner-requested role work with open D1 wording under D-SYN-4; retain D5 review limits and E1.1 conditional Windows transport effort. Replace “after31/30” whole-plan start recommendation with exact consumer/proof edges. No weaker native predicate, timeout allowance or strict-xfail removal without actual evidence.
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
+
+## Release 17 overlap review
+
+- [#2324](https://github.com/banodoco/astrid-dev/issues/2324): when Plan 38's carried rows join at Release 17 open, perform a read-only overlap review of generation-job custody against admitted intent. If it shows real harm, make a separate plan; otherwise place it as a Release 18 phase of Plan 38. Owner, 2 Dec 2026; no implementation authorized by this note.

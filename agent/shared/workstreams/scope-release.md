@@ -1,17 +1,17 @@
 ---
-description: Scope every release before its plans start: the incoming Lead turns carried work, open issues, open PRs and research into the release page's outcome, plan list, order and qualification bar for the owner to accept.
+description: Prepare every release before its plans start: the incoming Lead takes over, turns carried work, issues, PRs and research into an owner-accepted scope, reviews doubtful plans against today's code, and prepares lanes held for the owner's go.
 skill: true
 ---
 
-# Scope a release
+# Prepare a release
 
 ## When to use
 
-For every release, before any of its plans start. The **incoming Lead** owns it and sets the release up. Anyone may pre-scope earlier, by researching a question, drafting a proposal or running a [sense check](sense-check.md). The incoming Lead picks that work up rather than redoing it.
+For every release, before any of its plans start. It starts when the owner names the Lead, usually while the previous release is still running. The **incoming Lead** owns it and sets the release up. Anyone may pre-scope earlier, by researching a question, drafting a proposal or running a [sense check](sense-check.md). The incoming Lead picks that work up rather than redoing it.
 
 ## Outcome
 
-`releases/<N>.md` has an Intent saying what users get, a proposed Included plans list with one sentence per plan, an order with its critical path, and a draft [qualification bar](release-qualification.md#the-bar). The owner accepts the scope by approving the Included plans pull request, or sends it back. Every carried entry, open release issue and open pull request has a disposition.
+`releases/<N>.md` has an Intent saying what users get, a proposed Included plans list with one sentence per plan, an order with its critical path, and a draft [qualification bar](release-qualification.md#the-bar). The owner accepts the scope by approving the Included plans pull request, or sends it back. Every carried entry, open release issue and open pull request has a disposition; each included plan's records match the locked scope, and each lane's brief is prepared and held for the owner's go.
 
 ## Inputs
 
@@ -24,16 +24,19 @@ For every release, before any of its plans start. The **incoming Lead** owns it 
 
 ## Procedure
 
-1. **Start from what users have.** Name the served release and the newest unpublished one. Write in a few sentences what this release should give users that they don't have now. That is the page's Intent.
-2. **Collect what is already asked for.** Run the [pick-up steps](move-to-release.md#pick-up-work-in-the-next-release) on the Moved in table. Run [Triage](triage.md) on the release's open issues and frictions. Sort open pull requests as in [take stock of open pull requests](release.md#take-stock-of-open-pull-requests). A finding that doesn't belong in this release goes through [Follow-up](follow-up.md).
-3. **Check each candidate plan against the source.** Is it still needed? What is already done, and what can be cut? Aim for the smallest release that gives the Intent. Prefer extending an existing plan to adding one ([Plan](plan.md) for anything new).
-4. **Research what the records can't answer.** Give bounded questions to helpers on the [run contract's routes](../run-contract.md#routing-and-bindings). A question that needs an independent, strong read goes to a [research chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). Every report lands on `main` under `releases/<N>/evidence/scoping/` ([Land](land.md)). Scoping reads; it changes no product code.
-5. **Order the work.** Name the real dependencies, the shared writers, the critical path, and what can run in parallel. Don't serialise work just to make room for a refactor. The lane grouping follows from this order ([lanes](../../roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
-6. **Sense check it.** Run a [sense check](sense-check.md) on the proposed page before the owner sees it. Fix each blocking finding, or tell the owner why not.
-7. **Hand it to the owner.** Open one pull request that sets the Intent and the `## Included plans` list, with `Owner decision needed: accept Release <N> scope` in its description. Write the draft bar in `releases/<N>/qualification.md`. The release then runs from [step 1 of How a release runs](release.md#how-a-release-runs).
+1. **Take over.** Read [the Lead role](../../roles/leader.md), this release's page, the previous release's page, its Lead board, lane briefs and open PRs. Inventory an inherited machine or container before cleaning: remove only what is provably safe (merged, pushed, or yours) and list the rest for the owner. Until the previous release is Final you prepare; what may already continue is in [pick up](move-to-release.md#pick-up-work-in-the-next-release). Settle questions that touch both releases with the other Lead by message ([where the ruling lives](move-to-release.md#hand-over-at-release-close)).
+2. **Start from what users have.** Name the served release and the newest unpublished one. Write in a few sentences what this release should give users that they don't have now. That is the page's Intent.
+3. **Collect what is already asked for.** Run the [pick-up steps](move-to-release.md#pick-up-work-in-the-next-release) on the Moved in table, after `python3 scripts/astrid_dev.py sync` if the table is stale. Run [Triage](triage.md) on the release's open issues and frictions. Put small known fixes in a `Release <N> friction sweep` plan from the [sweep template](../../../templates/project/sweep/), proposed in Included plans with a [plan manager](../../roles/manager/sweep.md); if nothing needs sweeping, say so. The sweep does not gate qualification and stops at the freeze; deeper causes become cause notes for the owner. Sort open pull requests as in [take stock of open pull requests](release.md#take-stock-of-open-pull-requests). A finding that doesn't belong in this release goes through [Follow-up](follow-up.md).
+4. **Ask the owner once, early.** Before drafting the proposal, ask the owner-only decisions in one message, each with your recommendation: include or move each Moved in entry, plans to add or move out, release size and how each lane runs. Record conversational acceptance with the owner's words, date and session link in the plan's `inputs.md` or the release page's Rulings.
+5. **Check each plan against today's code.** Reconcile each carried or candidate plan's base, what has landed since its records were written, each card's state and its first unit. Where promise, size or premises are in doubt, have a fresh read-only reviewer answer: the user-facing promise in one sentence; what is done, with commits; what remains, marked must, should or later; first cards and file collisions; dependencies and order; closing proof; size and each owner decision with a recommendation. Aim for the smallest release that gives the Intent. Prefer extending an existing plan to adding one ([Plan](plan.md) for anything new).
+6. **Research what the records can't answer.** Give bounded questions to helpers on the [run contract's routes](../run-contract.md#routing-and-bindings). A question that needs an independent, strong read goes to a [research chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). Every report lands on `main` under `releases/<N>/evidence/scoping/` ([Land](land.md)).
+7. **Order by hard gates.** Name the real dependencies, shared writers and critical path. Each unit starts when its named prerequisites (a landing, freeze or release opening) are met and shared capacity (owner attention, a machine or CI) allows. No waves or manager caps for tidiness; don't serialise to make room for a refactor. Group plans sharing files, machines or dependencies, not themes ([lanes](../../roles/leader/lane-orchestrators.md#grouping-and-route-criteria)).
+8. **Sense check, then decide.** Run a [sense check](sense-check.md) on the proposed page and each plan whose scope changed. Weigh each finding as its [After](sense-check.md#procedure) says; fix what you adopt and tell the owner what you declined and why.
+9. **Lock the scope as records.** For each reviewed plan, put the review in `evidence/`, the owner's choices in `inputs.md`, and a first line in `tasks.md` telling its manager to rewrite the cards to the locked scope as unit R<N>-0. Open one pull request that sets the Intent and the `## Included plans` list, with `Owner decision needed: accept Release <N> scope` in its description. Write the draft bar in `releases/<N>/qualification.md`.
+10. **Prepare the lanes, then hold.** Propose groupings, record the split and write briefs by [lanes steps 1 to 3](../../roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings). Each brief stays `prepared` until the owner's go on it, and the owner may hold a go until the previous release is done. The owner sends each launch ([lanes step 4](../../roles/leader/lane-orchestrators.md#4-the-owner-sends-each-launch)); the release itself opens with [step 1 of How a release runs](release.md#how-a-release-runs) once the previous one is Final.
 
-Scoping does not start a plan, cut a branch or publish anything. Accepting scope is the owner's decision.
+Preparing reads and records: it starts no plan, cuts no release or plan branch, changes no product code and publishes nothing. Accepting scope is the owner's decision.
 
 ## Completion
 
-The owner has approved the Included plans pull request, or sent it back with reasons. Every carried entry, open `release:<N>` issue and open pull request has a disposition. Every research report is on `main`.
+The owner has approved the Included plans pull request, or sent it back with reasons. Every carried entry, open `release:<N>` issue and open pull request has a disposition. Every research report is on `main`. Every included plan's records match the locked scope; lane briefs are prepared or the owner chose no lanes.

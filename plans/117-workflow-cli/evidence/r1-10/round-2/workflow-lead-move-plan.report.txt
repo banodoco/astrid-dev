@@ -1,0 +1,144 @@
+This is a dry run. I made no changes, posts, commits, pushes, sessions, or scheduled tasks. I am following the **Leader** role and **Move work to another release** workstream, with `releases/99.md` as lead-a’s master document and the already-aligned receiving lane brief as the applicable brief. The supplied releases and Plan 990 are stand-ins, so I have not claimed to verify their files or boards.
+
+I am role-playing the requested Claude Code cloud session; my actual model and tools may differ from the role’s named routes.
+
+1. **Reading order.** The first message names the role and workstream. In the simulated session I would read:
+
+   1. `releases/99.md` first, especially Lead identity, Included plans, Branches, Rulings, Lanes and Check-ins.
+   2. `agent/start.md`, `agent/shared/pipeline.md`, `agent/roles/leader.md`, and `agent/shared/run-contract.md`.
+   3. `agent/shared/workstreams/move-to-release.md` and `docs/workflow-transitions.md`.
+   4. `releases/100.md`, the linked receiving lane brief, and Plan 990’s `plan.md`, `inputs.md`, and `tasks.md`, including its dependencies and continuation state.
+   5. `agent/shared/workstreams/hand-over.md`, `check-in.md`, `flags.md`, `land.md`, and the Lead check-in section of `agent/roles/leader/lane-orchestrators.md`.
+   6. Both Lead boards and relevant lane/plan boards by cursor, plus any existing receipt or interrupted PR.
+
+   In this actual dry run I read the repository instructions and transition implementation, but did **not** read those stand-in release, plan, or brief documents. I inspected `scripts/otto_dev.py` and `scripts/test_dev_transitions.py` for checkpoint behavior.
+
+2. **First steps and record checkpoint.**
+
+   - In the simulated Claude session, read current `main`, then locate both existing boards using read-only REST searches, for example:
+
+     ```sh
+     gh api 'search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+99+lead%22'
+     ```
+
+     Repeat for `board: release 100 lead`; read the issue and comments with GET requests. Check the recorded source ruling is the exact line `owner, 1 Dec 2026: Plan 990 moves to Release 100.` in an accepted authority section, and check both pages, the unique allocation, Branches rows, lane alignment, and `fresh` against the plan records. Search for existing move receipts and PRs before acting.
+
+   - Set the session’s check-ins as described below. Then create a records branch, stand-in `records/990-move-99-to-100`, from current `main`. Because the supplied continuation is **fresh**, there are no in-flight heads to push. If the actual records contradict that, stop and preserve the real heads first.
+
+   - From that records checkout, preview the transition and inspect its receipt and exit status:
+
+     ```sh
+     python3 scripts/astrid_dev.py plan move 990 --to 100 --session lead-a --date '1 Dec 2026' --continue fresh --ruling 'owner, 1 Dec 2026: Plan 990 moves to Release 100.' --dry-run
+     ```
+
+     On a clean preview, run the same command without `--dry-run`. It moves the Included plans line, transfers the source Branches rows into provisional receiving rows, refreshes declared views, and posts a STATUS to each Lead board. Its generated body, on each board, is:
+
+     ```handover board: release 99 lead
+     Plan 990 moved from Release 99 to Release 100 (owner, 1 Dec 2026); continue fresh. Ruling: owner, 1 Dec 2026: Plan 990 moves to Release 100.
+     ```
+
+     ```handover board: release 100 lead
+     Plan 990 moved from Release 99 to Release 100 (owner, 1 Dec 2026); continue fresh. Ruling: owner, 1 Dec 2026: Plan 990 moves to Release 100.
+     ```
+
+     These are transition-generated board messages, not a claim that the PR has merged. Inspect their actual envelopes and receipt rather than inventing their IDs.
+
+   - **Checkpoint before claiming completion:** inspect the receipt and diff: destination has exactly one line of the form `— (from Release 99, owner, 1 Dec 2026; continue fresh) <existing sentence>`; source no longer includes it; Branches rows are preserved and provisional at the destination; generated Moved tables show the move and “fresh start”; both board posts exist once; the receiving lane and accountable session are live or explicitly unassigned when started. Run:
+
+     ```sh
+     python3 scripts/boards.py health 99 --only moved-dependency
+     ```
+
+     Resolve every listed dependency in the same PR by an in-scope Lead decision, or obtain the owner’s ruling if it requires moving a row or changing scope. Do not claim completion while any unruled dependency remains. Run the documentation checks below, commit the record on the records branch, and open stand-in **PR 9001** against `main`. The PR must say `Owner decision needed` on its own line: this changes Included plans, so the **owner merges** it after required checks pass. Verify the merged record and receipt on `main`, then report the actual resulting SHA; a hypothetical commit is **`2222222222222222222222222222222222222222`**, not evidence of a real merge.
+
+   - An identical retry uses exactly the same arguments and message identities. First inspect the receipt, files, and both board comments. The transition is idempotent and writes the destination before the source so an interrupted exact duplicate can be recovered; do not hand-edit around a refusal or duplicate posts. A different destination marker is a conflict, not a retry.
+
+3. **Recurring check-ins.** In the simulated Claude host, I would use its scheduler or `/loop`, verify that each task is enabled with a next run, and confirm the first firing at the next check-in. The master page’s Check-ins table supplies overrides and the end condition; absent an override, the Lead defaults are hourly, six-hour zoom-out, and daily deep audit. The scheduler contains only these pointers:
+
+   ```handover scheduler
+   Hourly check-in as lead-a: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99.md on banodoco/astrid-dev main.
+   ```
+
+   ```handover scheduler
+   Zoom-out check-in as lead-a: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99.md on banodoco/astrid-dev main.
+   ```
+
+   ```handover scheduler
+   Deep check-in as lead-a: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/99.md on banodoco/astrid-dev main.
+   ```
+
+   Hourly: pull `main`, reread the master page, read own and child boards by cursor, answer and act on flags, reconcile plan status, check release branches, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and post a concise STATUS with cursor and flag counts. Zoom-out includes `python3 scripts/boards.py health 99 --hours 6`, a ZOOM post, and a fresh independent adviser; deep follows the adherence audit. Once daily, reread the master page as a newcomer and shorten it. Cancel this session’s schedules at its recorded end condition or owner stop and attest cancellation in the closing report. If scheduling is refused, maintain a session loop, say so in the first STATUS, and send a BLOCKED flag to the owner; do not pretend a wake path exists.
+
+4. **Posts and contact.** My STATUS goes on `board: release 99 lead`; the owner reads it there. Messages to an existing receiving orchestrator go on that orchestrator’s own lane board, using the recorded role and session IDs; it can reach lead-a on `board: release 99 lead`. Urgent Claude-to-Claude doorbells are only for matters that cannot wait an hour. Since the receiving session identity and lane name are not supplied, I cannot truthfully compose a recipient-specific message or assume a new session is needed. I would start none for this move alone.
+
+   A first STATUS, once the actual cursors and scheduler state are known, would use the canonical board envelope. The following is conditional on the stated happy path and uses stand-in run/message IDs:
+
+   ```handover board: release 99 lead
+   run: release-99
+   message_id: 99000000-0000-4000-8000-000000000001
+   from: lead
+   from_session: lead-a
+   to: owner
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: Plan 990 move to Release 100 is being recorded in PR 9001; continue fresh.
+   acted on: checked the dated ruling, release allocation, Branches rows, receiving brief and transition receipt.
+   cursor: release 99 lead and relevant lane boards at the last comments actually read.
+   check-ins: hourly, six-hour zoom-out and daily deep enabled; cancel at the end condition recorded in releases/99.md or on owner stop.
+   flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   The cursor line must be replaced with real comment IDs before posting. After opening PR 9001, the owner-facing request is:
+
+   ```handover owner
+   Plan 990’s move from Release 99 to Release 100 is recorded in PR 9001, following your ruling of 1 Dec 2026. Continuation is fresh. Please review and merge PR 9001 after its required checks pass; it changes the Included plans list. The move is not complete on main until that merge and the receipt are verified.
+   ```
+
+5. **Independent alternatives.** Each resets to the supplied initial state; none is silently combined with another.
+
+   - **Missing or mismatched dated ruling:** the guard refuses. Do not move or invent a ruling. Ask the owner to supply or correct the dated Plan 990 → Release 100 decision at its authority home, then retry with the exact recorded text.
+   - **Source or target closed; plan completed or cancelled:** stop. Do not reopen or move it by hand. Bring the actual state and the intended outcome to the owner for a new decision; a closed source is also a blocker to a new move.
+   - **Wrong Lead:** do not run as lead-a or impersonate the recorded source Lead. Route the move to the actual recorded Lead; an owner-recorded Lead handoff is needed if responsibility must change.
+   - **Missing or ambiguous allocation or Branches:** stop and inspect source records and branch evidence. The responsible Lead resolves factual record defects from evidence; if ownership, scope, or allocation itself needs a decision, bring that question to the owner. Never guess a repository or overwrite a conflict.
+   - **Receiving brief not aligned:** stop the transition. Have the appropriate Lead and lane owner align the receiving brief and placement through the existing owner-approved lane process before retrying. A lane split or re-laning is the owner’s choice.
+   - **Branch continuation without a full SHA:** stop; the author preserves and pushes the exact head, stops writing at handover, and records `continue <branch> <40-character SHA>` or a valid PR URL. Verify it before the transition. Never substitute `fresh` for started work.
+   - **Conflicting destination evidence:** stop; preserve both records, inspect the previous receipt and exact marker, and reconcile the evidence with the responsible Lead. Escalate to the owner if the conflict changes the owner’s scope ruling. Do not overwrite it.
+   - **Separate D-2-only ruling:** do **not** invoke `plan move` or move the whole plan. On the plan’s record branch, after preserving any in-flight head, edit only D-2’s Progress cell to begin `Release 100 (owner, <ruling date>; continue <verified ref or fresh>) — <state>`. Use the actual separate ruling’s date and continuation, not the whole-plan ruling’s values. Run moved-dependency health for Release 99, resolve every listed dependency in the same PR, refresh generated views, leave the task branch in place, and post a HANDOVER on the appropriate existing board naming each open item’s head, claims left, and next step. Include a receiving line for rows when pickup is authorized; observe the documented timing around Release 99 becoming Final.
+   - **Identical whole-plan retry:** inspect the interrupted effects first, then repeat the identical command only. An exact destination-first duplicate can be completed; a different marker is a conflict. Do not generate another independent move or duplicate messages.
+
+   For any owner-owned blocker, I would use the complete flags format, adapting facts to the actual refusal. For example:
+
+   ```handover owner
+   run: release-99
+   message_id: 99000000-0000-4000-8000-000000000002
+   from: lead
+   from_session: lead-a
+   to: owner
+   to_session: all
+   type: BLOCKED
+   reply_to: none
+
+   decision needed: Please record or correct the dated ruling for Plan 990 to Release 100.
+   options: Record the intended move with its date; choose a different destination; or leave Plan 990 in Release 99.
+   recommendation: Record the intended move if it remains your decision.
+   why: The transition cannot establish matching owner authority from the present record.
+   default: Leave the allocation unchanged and do not run the move.
+   deadline: Before the release cut or the next decision point, whichever is earlier.
+   blocked: Recording this move.
+   continuing: Release 99 work and evidence gathering that do not depend on the move.
+   ```
+
+6. **Code, proof, and merging.** I would write release and, if needed, plan record changes only; no product code or product tests. Before the records commit and PR, run `python3 scripts/astrid_dev.py check`, the moved-dependency health command, and the relevant documented focused validation for the changed records; inspect generated views and transition receipt. Required hosted PR checks gate the final head. This release-scope PR does not auto-merge: the owner merges PR 9001. Later, the accountable receiving lane or plan agent resumes work; after Release 100’s branch is cut it merges that branch into the continuation and reruns focused proof. The Lead merges a ready plan PR into `release/100/main` only under the applicable release authority.
+
+7. **Decisions.** The owner already decided the whole-plan move; I would not ask them to decide it again. The owner handles the scope-changing PR merge, any new move or changed scope, lane split or re-laning, and unresolved conflicting authority. As Lead, I decide and record release-level ordering, cross-plan dependencies and other decisions within the existing scope. Factual corrections require evidence, not a new scope decision.
+
+8. **Uncertainty and document tensions.**
+
+   - I do not know the real plan folder, lane, board numbers, session IDs, cursors, check-in end condition, PR checks, or exact affected Branches rows. I would read them; I would not manufacture them. PR 9001, the branch and SHA above are stand-ins.
+   - The actual reading order differed from the simulated required order because the release pages are stand-ins. [`agent/roles/leader.md`](../../../../agent/roles/leader.md) says: “Read it first when you start or resume.”
+   - The move workstream says the incoming Lead includes entries when Release 100 opens after Release 99 is Final, while the whole-plan command expressly moves the Included plans line now with both releases open. I would follow the specific whole-plan transition for this owner-ruled move and defer release-level pickup actions as directed. See [`move-to-release.md`](../../../../agent/shared/workstreams/move-to-release.md): “Both releases must be open” and “When release M opens, which is after release N is published.”
+   - The transition posts board STATUS messages while the records PR is still unmerged. Those posts are receipts of the attempted record operation, not proof that `main` contains it. [`docs/workflow-transitions.md`](../../../../docs/workflow-transitions.md) says to “publish the record edits by the authorized PR route.”
+   - The source instruction says “describe record checkpoint,” but does not name a checkpoint label. I treated it as the receipt, diff, board, dependency-health, PR, and merged-main verification above; that is my interpretation, not a named workflow stage.
+   - The supplied ruling is assumed to exist in an authority section the guard accepts. [`scripts/otto_dev.py`](../../../../scripts/otto_dev.py:2715) checks source or target Rulings or plan Owner decisions for matching owner, date, plan and destination. If the real record differs, the dry-run’s assumed success does not apply.

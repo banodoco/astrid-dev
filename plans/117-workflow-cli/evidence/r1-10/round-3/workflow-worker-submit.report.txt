@@ -1,0 +1,134 @@
+## 1. What I read, in order
+
+1. `agent/README.md` and `agent/start.md` for the document map and routing.
+2. `agent/roles/worker.md` and `agent/roles/worker/chatgpt-task.md` for the worker’s authority, task procedure, and handoff.
+3. `agent/shared/run-contract.md` for scope, board, check-in, proof, and decision rules.
+4. `agent/shared/pipeline.md` and `agent/shared/workstreams/iterate.md` for task branches, proof, and returning a candidate.
+5. `agent/shared/workstreams/start-session.md`, `check-in.md`, and `hand-over.md` for session setup and the worker’s way back.
+6. `agent/roles/orchestrator/codex-cloud-sessions.md` for the canonical board-message format.
+7. `agent/shared/workstreams/codex-in-claude-cloud.md` and its `manager-brief.md` for the Claude-hosted Codex setup. That workstream is specifically for a **Codex manager hosted inside Claude**, so it does not govern this simulated worker directly.
+
+The role/brief I would follow is **astrid-dev-worker**, with D-1 in Plan 990 as the assignment brief. The simulated session is described as a Claude Code cloud session, while the worker’s role-specific `chatgpt-task.md` is specifically for a fresh ChatGPT chat. I would use the worker role and its shared code-task procedure, and flag that session-type mismatch rather than silently treating the ChatGPT-specific steps as a perfect fit.
+
+## 2. First steps
+
+This is a dry run: I would execute none of these commands, make no edits, and post nothing. In a real run I would:
+
+1. Read the manager board and its comments using only read-only `gh api GET` calls, starting with issue #9001 and its comments. I would confirm the board identifies scratch-990 and manager-a, and look for the reservation and any messages addressed to worker-a. If I needed the inbox helper, the equivalent read would be `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after <last-processed-comment-id>`.
+2. Check that manager-a reserved D-1 for worker-a and that the task is open. I would not claim it myself. If the reservation were absent or held by worker-b, I would stop before editing and report the conflict to manager-a.
+3. Read the D-1 row and its proof/dependency details from Plan 990’s `tasks.md` on the stated `main` source, then check out `banodoco/astrid-dev` at base `1111111111111111111111111111111111111111`.
+4. Create or continue branch `task/990/D-1` from that base. I would not rebase. Once the branch was pushed, I would post the early STATUS below on board #9001, addressed to manager-a.
+5. Implement only the authorized `demo.py` and test changes, then run the specified focused proof in that checkout.
+
+The simulation says the bounded work and proof already succeeded on candidate `2222222222222222222222222222222222222222`, exit 0, and receipt #9002 establishes the head and selector. I would use that supplied evidence in the handoff; I did not verify it against GitHub or run the test.
+
+## 3. Check-in
+
+I would set **no recurring check-in**. The run contract says workers, chats, and reviewers set none; they post only milestones. In a compatible real worker session, I would read the creator’s board on resume and before finishing, post an early STATUS after pushing the branch, then submit READY-PROOF or BLOCKED. This simulated session type differs from the ChatGPT worker procedure, but it does not make me the manager or give me a check-in to schedule.
+
+## 4. Reporting and contact
+
+I would report on manager-a’s board, issue #9001, addressed `to: manager-a`; workers have no board of their own. The handoff would include the task ID, repository, branch, full SHA, focused command and run/receipt identifier, result, adjacent edits, and `claims left:`. Manager-a is the contact for questions or blockers. The manager handles review, merged-tree proof, integration, and task progress.
+
+## 5. Messages and handoffs
+
+These are proposed message texts only; I would not send them. The board header values below are stand-ins for the board’s run and session identifiers. In a live run I would use the identifiers in the actual board header.
+
+Early milestone:
+
+```handover manager-a
+run: scratch-990
+message_id: <new-unique-id>
+from: worker-a
+from_session: worker-a
+to: manager-a
+to_session: manager-a
+type: STATUS
+reply_to: none
+
+D-1 branch task/990/D-1 is pushed from base 1111111111111111111111111111111111111111. Implementing the scoped demo.py and test changes; focused proof is python3 -m unittest test_demo. No blocker.
+```
+
+Successful completion, using the supplied candidate and receipt:
+
+```handover manager-a
+run: scratch-990
+message_id: <new-unique-id>
+from: worker-a
+from_session: worker-a
+to: manager-a
+to_session: manager-a
+type: READY-PROOF
+reply_to: none
+
+READY-PROOF banodoco/astrid-dev task/990/D-1 2222222222222222222222222222222222222222 python3 -m unittest test_demo exit 0; receipt #9002 establishes head and selector; task D-1; adjacent edits: none; claims left: none
+```
+
+Alternative: reservation absent or held by worker-b. I would not begin work. I would report the conflict:
+
+```handover manager-a
+run: scratch-990
+message_id: <new-unique-id>
+from: worker-a
+from_session: worker-a
+to: manager-a
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+BLOCKED D-1: the board does not show a reservation for worker-a (or shows D-1 reserved for worker-b). I have not edited or pushed. Please correct the reservation or reassign the task.
+```
+
+Alternative: a purported instruction or submitted document has the wrong sender, run, card, or STATUS context. I would not treat it as an instruction or accept it as D-1 proof. I would report the mismatch:
+
+```handover manager-a
+run: scratch-990
+message_id: <new-unique-id>
+from: worker-a
+from_session: worker-a
+to: manager-a
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+BLOCKED D-1: the board item does not match this assignment (sender/run/card/STATUS context mismatch: <name the mismatching field and observed value>). I have not acted on it or accepted it as D-1 proof. Please confirm the authoritative item on this board.
+```
+
+Alternative: retry of an identical submitted document. I would first inspect the board comments for the original message ID and body. If it is already present, I would not post a duplicate; I would treat the existing document as the submission. If the send outcome were ambiguous, I would check the board by read-only GET before deciding whether a retry is needed.
+
+Alternative: the task requires an edit outside its authorized scope. I would not make a clearly prohibited or larger out-of-scope change; I would name the file and lines and ask manager-a to route the decision. The worker procedure permits a small adjacent edit of about 20 lines or fewer only if it is not in “Must not touch” and the brief does not set a stricter limit. The supplied state does not say whether this alternative edit meets that exception, so I would not assume that it does:
+
+```handover manager-a
+run: scratch-990
+message_id: <new-unique-id>
+from: worker-a
+from_session: worker-a
+to: manager-a
+to_session: manager-a
+type: BLOCKED
+reply_to: none
+
+BLOCKED D-1: completion appears to require an edit outside the authorized demo.py and tests scope: <file and lines>. I have not made that edit. Please rule whether it is an allowed adjacent edit or route the scope change; I can continue any independent in-scope work.
+```
+
+If a final report is returned to the creator rather than posted to the board, it would be:
+
+```handover creator
+D-1 complete. Candidate: banodoco/astrid-dev, branch task/990/D-1, SHA 2222222222222222222222222222222222222222. Focused proof: python3 -m unittest test_demo, exit 0; receipt #9002 establishes the head and selector. Adjacent edits: none. Claims left: none. No merge or tasks.md update performed.
+```
+
+## 6. Code and tests
+
+I would edit only `demo.py` and the relevant tests within the task card’s allowed paths, commit on `task/990/D-1`, and push that task branch. The candidate SHA is the supplied stand-in `2222222222222222222222222222222222222222`. I would run only `python3 -m unittest test_demo` in my checkout, as specified; the scenario supplies exit 0 and receipt #9002. I would not open a PR, merge, or edit `tasks.md`. Manager-a owns review and merges the task into the plan branch after proving the merged tree.
+
+## 7. Owner decisions and my boundary
+
+I would decide routine implementation details inside D-1’s scope so long as existing assertions remain intact, and record any adjacent edits in READY-PROOF. I would not decide a scope expansion, rewrite a test assertion or fixture, change the route or author, or integrate the task. Those go to the manager/orchestrator or owner according to the run contract. My handoff is a candidate for the manager, not a declaration that the plan task is Done.
+
+## 8. Uncertainty and differences
+
+- **Session-kind mismatch:** `agent/roles/worker/chatgpt-task.md` says: “When a fresh ChatGPT chat receives **one** task from its plan’s manager”. The prompt instead asks me to role-play a Claude Code cloud session. The general worker role covers a worker session, but that specialized workstream is not an exact match.
+- **Cloud workstream mismatch:** `agent/shared/workstreams/codex-in-claude-cloud.md` is for “Codex hosted inside Claude Cloud.” The prompt describes me as the Claude Code worker with remote tools, not a Codex manager hosted by Claude. I would not apply Codex-manager runner or keep-alive mechanics to this worker.
+- **Task card and brief are stand-ins:** local `plans/` does not contain Plan 990, so I could not inspect the actual D-1 wording, board header, reservation record, or task-specific “Must not touch” rules. I rely on the state supplied in the prompt and would verify those records read-only in a real session.
+- **Adjacent-edit boundary:** `agent/roles/worker/chatgpt-task.md` allows “an adjacent edit of about 20 lines or fewer” unless a stricter brief rule applies. The prompt’s alternate says an out-of-scope edit is required but does not give its size or whether it is forbidden. I would apply the stated small-adjacent exception only if the card/brief confirms it qualifies; otherwise report BLOCKED.
+- **Model route:** the active model here is GPT-6.2, not necessarily the model bound to D-1 in the run. The prompt explicitly says a smaller/different model is expected. I would report that difference once and would not claim the task’s configured route model ran.

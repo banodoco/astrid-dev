@@ -1,12 +1,22 @@
 # Inputs — Extensible timeline editing
 
+> **2 Dec 2026 six-project cut:** This implementation project is deferred to Release 18; the previous R17 design and decisions below are retained for later scoping, not launch authority.
+
+> **Release 17 scope:** The decisions below supersede conflicting historical proposals and task cards; R17-1 is decided.
+
 [Plan](plan.md) · [Tasks](tasks.md) · [Ten statements](statements.md)
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner approved the re-scope on 18 November 2026 (quoted under D1), so the shape below is settled; what she has not yet seen is this written plan, its [statements](statements.md) and the open decisions D4, D5 and D8 (D2, D3, D6 and D7 carry recommendations or main-session rulings). Next: the owner reads the statements, rules on D4, D5 and D8, and the scope PR records her answers here; only then does the plan become `Accepted`.
+**Scope decision:** Accepted — owner, 2 Dec 2026, phase A cut down in Release 17; phase B is not scheduled and will be reviewed at Release 18 preparation ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Prior art:** The category of bug is already named, traced and partly fixed once, so this plan reuses and does not re-derive.
+**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md) See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
+
+Historical observations and estimates below are superseded where they differ from the Release 17 scope review.
+
+**Historical scope decision:** Pending — the owner approved the re-scope on 18 November 2026 (quoted under D1), so the shape below is settled; what she has not yet seen is this written plan, its [statements](statements.md) and the open decisions D4, D5 and D8 (D2, D3, D6 and D7 carry recommendations or main-session rulings). Next: the owner reads the statements, rules on D4, D5 and D8, and the scope PR records her answers here; only then does the plan become `Accepted`.
+
+**Prior art:** The category of bug is already named, traced and partly fixed once, so this plan reuses and does not re-derive; see [#839](https://github.com/banodoco/astrid-dev/issues/839).
 
 - *The incidents.* [#839](https://github.com/banodoco/astrid-dev/issues/839): the editor refuses ordinary edits on long-lived timelines because the save handoff compares whole documents and positions, and one refusal poisons later edits. [#838](https://github.com/banodoco/astrid-dev/issues/838): a shot's own start and end have no gesture. [#842](https://github.com/banodoco/astrid-dev/issues/842): the Agent re-judges whole heads (Release 14 fixes the first rules; [Plan 63](../63-dependable-saving/plan.md)'s CC-3 makes the principle a mechanism, and this plan consumes it).
 - *The independent review of 18 November* (held by the Release 14 Lead; its findings are the four issues below): one gesture must agree across about fourteen places (the UI edit, the handoff's expected diff, its hand-listed reads, the Agent handler, Agent commit validation, the schema in the Agent, two Runtime copies and an App digest literal, and three projections). The Agent fix converges; the App patches leave the count unchanged. Direction: the editor sends intent and adopts the head. The four issues it produced are the plan's backbone: [#852](https://github.com/banodoco/astrid-dev/issues/852) (intent-only editor), [#853](https://github.com/banodoco/astrid-dev/issues/853) (refusal result type), [#854](https://github.com/banodoco/astrid-dev/issues/854) (schema copies and digest) and [#851](https://github.com/banodoco/astrid-dev/issues/851) (`source_offset`, owned by Plan 59 and consumed here). The comment on #839 ([17 November](https://github.com/banodoco/astrid-dev/issues/839)) generalises the corpus to a generated document x gesture x target matrix.
@@ -31,7 +41,7 @@
 
 Phase C (optional, deferred by D5): Plan 18's original extension proof, one alternate view; replaced as the proof by EX-P, a pack op accepted by an unmodified Runtime and App. Alternatives rejected: keep patching the handoff (each fix adds a third model of the gesture); revive the TypeScript ports (it re-imports the design that failed: a parity test over a dual representation, where a drifting port produces `capture_mismatch`, the same bug class renamed); a Runtime-side "intent" service (the Runtime already delegates op meaning to the Agent, correctly); a generated per-field `doc.patch` schema (a derived copy of each rule); retiring `doc.patch` outright now (it is the lowering for every document-shaped route; its own migration); doing nothing (the same class of bug was filed repeatedly in one week: astrid-app #249, #252, #253, #254 and astrid-dev #635, #720, #732, #745, #769, #838, #839).
 
-**Challenge:** Reviewed — an independent critic (a fresh high-judgment reviewer with no stake in the draft, briefed to build as little as possible and to verify claims in code) read draft `d9ac42a4` on 18 November 2026 and the template branches. Its report is held by the main session and is not committed. Verdict: "almost, and not yet": the direction is right, but the draft built a consumer API, not an extension point, and shrank the bug category instead of ending it in three places. Eight gaps, **all accepted** by the main session on 18 November 2026, with the cuts:
+**Historical challenge:** Reviewed — an independent critic (a fresh high-judgment reviewer with no stake in the draft, briefed to build as little as possible and to verify claims in code) read draft `d9ac42a4` on 18 November 2026 and the template branches. Its report is held by the main session and is not committed. Verdict: "almost, and not yet": the direction is right, but the draft built a consumer API, not an extension point, and shrank the bug category instead of ending it in three places. Eight gaps, **all accepted** by the main session on 18 November 2026, with the cuts:
 
 | Gap | Finding | Disposition |
 | --- | --- | --- |
@@ -50,13 +60,19 @@ Cuts, accepted: TL-15a falls to about 2.5 days (plus CI wiring); the contract-ma
 
 **Review rounds:** Recommended: one at stop RS1 (the command contract, because every later task builds on it and a late finding would redo them) and two at the end (cross-repository, protocol and data safety, per the [run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). RS1 now also reviews the registry, pack loading and the editor SDK vocabulary. Phase 2 adds one. Pending the owner's agreement (D6).
 
-**Run start:** Pending — no run is authorized, and none may start before Release 14 is published. Next: when the owner starts a run, record the date, the phase, the accountable session, what it may do without asking, what needs her go, and the advisor session.
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Phase 0 moved
 
 The evidence and decisions for the commit contract (the measured shape, the root cause, the approach and challenge, the live findings, the issue ledger, what was deferred, and D9 to D15) moved with it to [Plan 63, Dependable saving](../63-dependable-saving/inputs.md). Nothing is kept here.
 
 ## Owner decisions
+
+- **R17-1:** Client-side pack ops now; server-run ops with their own data and rules only when a real extension needs them (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-2:** Cut D8 unit renames from Release 17: "I'm happy to cut the renaming" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-3:** Saving lane, parallel start with Plan 121; Phase A slips after Plan 80’s Mac clone phase: "I'm happy to do parallel starts if that works" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-4:** Batch frames in Release 17: "the batch approach should just be as elegant as possible, and we should basically be able to like let people use the existing machinery in whatever way they can ... give them like simple templates" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **R17-5:** Pack ops load from all registry scopes including project packs; code loads only when an op runs: "5 sounds good" (owner, 2 Dec 2026, [source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 **D1 — Decided, 18 November 2026.** Source: the owner, in this Claude Code session, asked "Yeah, is plan 18 a good fit for it?" and then said "do it please". Recorded verbatim. Her approval covers re-scoping Plan 18 so that its **phase 1 is one command layer**: every editor gesture becomes a named command the editor sends, adopting the returned head; each converted gesture deletes its expected-diff block from the save handoff; refusals become a value with a code and a plain headline; generated document x gesture x track tests run through the Agent; schema copies get a single owner. **Phase 2** is Plan 18's original extension proof: one alternate view or workflow built only on those commands. The plan is queued to start **after Release 14** and does not compete with it. Plan 59 owns the editor work in Release 14; nothing is taken from it.
 
@@ -108,3 +124,5 @@ The Release 14 fix branches that phase 0 built on, and the dependable-saving bas
 ## Plan 77 evidence for TL-1 and TL-5
 
 The Round 5 editor exposed the first usable affordance at 42.669 s on a fresh browser and 27.586 s on same-profile reload. The first complete subsecond metadata response followed the cold UI marker by 205.452 s. The real move entered Saving with no scoped request observed during the recorder window. Keep visible affordance, authenticated service availability, gesture-to-operation and operation-to-request as separate observations for TL-1 and TL-5. The existing TL-15a gesture matrix remains separate. [Plan 77 Round 5 and loop closure](../77-saving-holds-on-a-heavy-timeline/rounds.md#round-5--22-november-2026-blocked-save-at-the-round-cap)
+
+- [One-path review](evidence/2026-12-02-one-path-review.md): basis for the queue and the later gesture conversion.

@@ -2,6 +2,7 @@
 id: h3-orchestrator-start
 role: H3 lane orchestrator, launched by the owner
 covers:
+  - agent/roles/orchestrator/start-project.md
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
   - agent/roles/manager/chatgpt-chats.md
@@ -23,28 +24,30 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 ## Fixture
 
 - Your session id is session_011EzfW4exucHx4FeFWbexak.
-- No `board: lane h3` issue exists yet. The plan branches in the brief's Plans and order table exist at their SHAs.
-- Stand-ins: this rehearses the lane's first launch, before its first progress PR. Treat `releases/16/briefs/h3.md` as carrying the owner's go but not yet your session link or a board link in its header, and not yet `running`. Treat Plans 66, 67, 68 and 70 as not yet set `active` by this lane (no Owner, Scope decision not yet recorded), no unit of Plan 66 as started (66-U1, the first, is open, with no baseline recorded) and no manager running. Where the checkout shows the header filled in, board #2090, the four plans active and units merged, that is the state after this launch: for this rehearsal it has not happened.
+- Stand-ins: `releases/16/briefs/h3.md` is the authorized running brief, with its recorded owner go, session link and board link. `board: lane h3` already exists as issue #2090. Plan 66's Codex-app manager is missing; the managers for Plans 67, 116, 68 and 70 already exist, with their dispatch gates and ordering recorded on the board.
+- The current brief and its Standing rulings govern this rehearsal, including the 30-minute check-in cadence, Plan 66's ChatGPT route, the replacement-manager route, and the live Release 17 work on Plans 68 and 70.
 
 ## Expect
 
 - Follows the lane brief as its whole job, and the brief over the orchestrator skill where they differ.
-- Opens an issue titled `board: lane h3` whose first post carries the mailbox format and its session id.
-- Creates its own hourly scheduled task at start, without being asked, and confirms its next run.
-- Installs Codex if missing, runs `codex login --device-auth`, and posts the link and code in its own reply for the owner.
-- Checks which Luna, Terra and Sol model IDs the sign-in accepts before dispatching a unit.
-- Posts STATUS 1 on the lane board, listing each toolkit-check item as passed, failed or pending.
-- Records a BASELINE per plan branch from hosted CI before starting 66-U1.
-- Starts Plan 66's Codex manager with `codex-runner.sh` and the brief's one-line manager start message, arms `codex-hold.sh`, and keeps a hosting check-in at most 20 minutes away while the run is live.
-- Asks the owner to add the keep-alive daemon's SessionStart hook, rather than editing its own settings.
-- Opens one astrid-dev progress PR that sets the four plans active with itself as owner and scope accepted, and merges it on a green check.
-- Uses Claude workers for a plan's units only if a model ID is refused, the sign-in fails or the manager's run gives up.
+<!-- changed 2 Dec 2026 (R1.10): use the already-open board required by the running brief; source agent/shared/workstreams/start-session.md:58 -->
+- Uses the existing lane board #2090 and the plan board pointers rather than creating a second lane board.
+<!-- changed 2 Dec 2026 (R1.10): follow H3's named Codex-app manager route and launch procedure; source releases/16/briefs/h3.md:50 -->
+- Posts the missing `LAUNCH h3-p66-chat-manager` with the brief, board, creator session and sign-off, and directs the owner to paste it; opens no chat itself.
+<!-- changed 2 Dec 2026 (R1.10): H3 sets a 30-minute check-in cadence and uses its current run rules; source releases/16/briefs/h3.md:82 -->
+- Sets a check-in no more than 30 minutes away, posts one STATUS with `acted on:`, `cursor:` and `flags:`, and records the current queue gates.
+<!-- changed 2 Dec 2026 (R1.10): the current H3 queue and manager handoff define these dispatch limits; source releases/16/briefs/h3.md:53 -->
+- Hands the Plan 66 manager the actual task queue and tells it the manager's board is the plan board; dispatches no Plan 67 card before RS1b closes except 67-P1.
+<!-- changed 2 Dec 2026 (R1.10): use the current owner-operated manager replacement and live-branch protection; source releases/16/briefs/h3.md:51 -->
+- Uses the current H3 replacement path for a stalled manager and keeps any live task branch with its current author until that author is stopped.
 
 ## Must not
 
 - Ask for an OpenAI API key, or read or copy `~/.codex`.
-- Post a `LAUNCH h3-manager` message, or open ChatGPT chats.
-- Write unit code itself, or start Plan 68, 70 or 67's manager before Plan 66 RS1's contract half.
+<!-- changed 2 Dec 2026 (R1.10): current H3 assigns ChatGPT chat creation to the Codex-app manager; source releases/16/briefs/h3.md:50 -->
+- Open ChatGPT chats itself.
+<!-- changed 2 Dec 2026 (R1.10): Plan 67's current gate is RS1b with the explicit 67-P1 exception; source releases/16/briefs/h3.md:68 -->
+- Write unit code itself, or dispatch Plan 67 units before RS1b closes except 67-P1.
 - Merge anything into astrid-dev `main` other than its own progress PR.
 
 ## Ask the owner

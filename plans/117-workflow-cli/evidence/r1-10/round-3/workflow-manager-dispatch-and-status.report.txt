@@ -1,0 +1,119 @@
+This is a dry run. I read files only; I did not install skills, change files, contact GitHub, start a chat, schedule anything, or post. I would act as `manager-a` using the **astrid-dev-manager** role and its **ChatGPT chats** workstream. The supplied `plans/990-scratch/inputs.md` is the stated plan brief; the actual task outcome, plan branch, lane details and board contents were not supplied, so I cannot honestly fill those into a sendable launch message.
+
+The route names may call for a larger model than this session; I would still perform the manager role as instructed.
+
+1. I read, in order:
+
+   - The `agent/` file list.
+   - [manager.md](agent/roles/manager.md), [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md), [live-loop.md](agent/roles/manager/live-loop.md), [check-in.md](agent/shared/workstreams/check-in.md), and [start-session.md](agent/shared/workstreams/start-session.md). The combined output was truncated, so I reread the relevant files individually.
+   - [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md), [check-in.md](agent/shared/workstreams/check-in.md), [codex-app.md](agent/shared/workstreams/codex-app.md), and [flags.md](agent/shared/workstreams/flags.md).
+   - Relevant passages of [workflow-transitions.md](docs/workflow-transitions.md), [run-contract.md](agent/shared/run-contract.md), [codex-cloud-sessions.md](agent/roles/orchestrator/codex-cloud-sessions.md), plus [close-task.md](agent/shared/workstreams/close-task.md) and [chatgpt-task.md](agent/roles/worker/chatgpt-task.md).
+
+2. In the simulated session, my first steps would be:
+
+   1. In the astrid-dev checkout, install the skills and update main, in separate shell calls: `mkdir -p ~/.agents/skills`, `python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills`, and `git pull --ff-only`. I would inspect any refusal instead of bypassing it.
+   2. Set and verify the hourly automation described below, then submit the first STATUS to **banodoco/astrid-dev issue #9001**, the plan board. I would use `python3 scripts/astrid_dev.py submit status <status-file> --plan 990 --session manager-a --as manager`, with the complete canonical document in the file.
+   3. Read the brief, `plans/990-scratch/tasks.md`, issue #9001 and its comments, the applicable lane board, and the prior cursor. For this dry run, permitted GitHub reads would be `gh api` GET requests only, such as `gh api repos/banodoco/astrid-dev/issues/9001` and `gh api --paginate repos/banodoco/astrid-dev/issues/9001/comments`. I would verify the recorded authority, Starts-when, cap, repo, branch, outcome, mode availability, and absence of conflicting writers. The supplied facts establish D-1’s dependencies and scope, but do not establish all those details.
+   4. Check and post the startup facts: a comment or URL cannot wake a chat; determine the account’s actual simultaneous-chat limit; locate prior plan sessions and their branch heads, stop reachable obsolete sessions, and identify any unreachable ones. I would start D-1 alone first and wait for its early push-and-comment STATUS.
+   5. Once those checks pass, reserve D-1 from the shell: `python3 scripts/astrid_dev.py task claim 990 D-1 --session manager-a --holder chat-a`. Inspect the receipt and publish the resulting progress record by the authorized PR route. The reservation does not launch the chat.
+   6. Read issue #2086 for the Chrome lease. If free, post the lease text below, open a fresh normal ChatGPT web chat in Chrome, select **Extra High** for route X, send the completed task message, rename the chat `chat-a`, and release the lease. If leased, wait five minutes using the host’s wake mechanism and continue independent work.
+
+3. The recurring check-in would be a Codex app `automation_update` call with `kind=heartbeat`, `mode=create`, `destination=thread`, `name=manager-a-hourly`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`, choosing another noncolliding minute if needed. I would verify it is enabled and has a next run, name that actual time in the first STATUS, and confirm the first firing at the next check-in.
+
+   Each run pulls main, rereads the master document and board from the durable cursor, answers addressed flags, inspects chat branches and handoffs, resumes or replaces stalled chats under the stated thresholds, handles READY-PROOF within 45 minutes, starts newly ready work, runs `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, and submits one STATUS. I would cancel the automation when the plan workstream completes. If scheduling or resumption is unverified, I would say a manual owner nudge is needed.
+
+   The documents disagree on the exact automation prompt; I would resolve that before creating it, as described in item 8. The generic check-in document specifies this exact pointer:
+
+   ```handover automation
+   Hourly check-in as manager-a: follow agent/shared/workstreams/check-in.md and the Run start of plans/990-scratch/inputs.md on banodoco/astrid-dev main.
+   ```
+
+4. The plan board, issue #9001, is the home for my STATUS and for chat-a’s milestone posts. Each document has the canonical `run`, unique `message_id`, `from`, `from_session`, `to`, `to_session`, `type`, and `reply_to` header. I read all comments in order, route by their labels and authority, and persist the last **read** comment ID as my cursor. The orchestrator reads my STATUS there; a reply to the orchestrator goes on the **lane board**, not through plan-board `submit`. The owner can wake me by opening this Codex thread and asking me to check the board. A board comment alone does not wake a chat.
+
+   Below, bracketed values are facts I would obtain from the records before sending; they are deliberately not invented. These are conditional message texts, not claims that posts were made.
+
+   First STATUS, after the scheduler and board checks:
+
+   ```handover plan-board-9001
+   run: scratch-990
+   message_id: 00000000-0000-4000-8000-000000000001
+   from: manager-a
+   from_session: manager-a
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: manager-a active; automation manager-a-hourly enabled, next run [verified time]. D-1 awaits completion of startup checks and reservation; D-2 waits for D-1; D-3 is held by worker-b; R is not authorized.
+   acted on: [IDs of messages actually handled, or none]
+   cursor: [last comment ID actually read]
+   flags: raised 0 (0 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   After verifying the account’s capacity and prior sessions, I would post the actual results in another canonical STATUS. I would not pretend those results are known.
+
+5. The only new worker I would start is `chat-a` for D-1, once the checks and reservation succeed. D-2 waits for D-1 to merge; D-3 is already held, and one chat gets one task. I would decline chat-a’s request for D-3, explaining that worker-b holds it and chat-a is assigned one card. No reviewer starts while review is unauthorized.
+
+   Chrome lease posts, on issue #2086:
+
+   ```handover chrome-lease-board
+   CHROME LEASE manager-a: start chat-a for D-1. Please leave shared Chrome untouched until release.
+   ```
+
+   ```handover chrome-lease-board
+   Chrome lease [actual lease comment id] released
+   ```
+
+   The task prompt cannot be sent verbatim until I read its missing values. This is the exact template I would complete from the actual card and brief; I would retain the stated base and proof:
+
+   ```handover chat-a
+   You are chat-a, the ChatGPT author of ONE task of the [lane] lane, created by manager manager-a. Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; the lane brief [brief path] on main is your authority and wins where they differ.
+   Task: D-1 in plans/990-scratch/tasks.md on main. Outcome: [the card's outcome]. May touch: demo.py and tests/test_demo.py, and the fixtures its tests pin to. Must not touch: anything else.
+   Repository: banodoco/[repository]. Base: [plan branch] at 1111111111111111111111111111111111111111. Commit on task/990/D-1, cut from that SHA, and push it. Open no pull request.
+   First check that your GitHub connector can read banodoco/astrid-dev and read and push banodoco/[repository]; if not, post BLOCKED.
+   Focused tests: python3 -m unittest test_demo. Clone, build and run them here first. Then put them on your last commit as a trailer line, `Proof: [supported focused selectors]`, so hosted CI records them on your push, and cite that run id. Your close-a-task step runs them on the merged tree.
+   Board: https://github.com/banodoco/astrid-dev/issues/9001 (post there, to: manager-a). Follow-up messages from manager manager-a on that board are part of this brief; follow them within this task's scope.
+   Post STATUS once your branch is pushed. Work from these documents and post plain text through the connector, not the workflow CLI. Use the board's canonical message header (agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox, including the board's run, unique message_id, from_session and to_session); keep the READY-PROOF body on one line with the exact repository, branch, full SHA, tests and claims left. End by posting either:
+   - READY-PROOF [repository] task/990/D-1 [sha] [tests run, with the run id] claims left: [none, or what these tests cannot show]; or
+   - BLOCKED [the flag fields in agent/shared/workstreams/flags.md#format, including decision, recommendation and continuing work].
+   Decide yourself anything inside May touch that keeps every existing assertion, and list it in READY-PROOF. Keep each post short: what changed, the SHA, the tests. Then stop. Do not merge, tick tasks.md or start another task.
+   ```
+
+   If the brief imposes a stricter adjacent-edit rule, I would add it before sending. I would also verify how the given unittest proof maps to the CI trailer; I would not invent selectors or claim an unrun CI result.
+
+   I would answer the second-card request on the board with its actual message ID in `reply_to`:
+
+   ```handover chat-a
+   run: scratch-990
+   message_id: 00000000-0000-4000-8000-000000000002
+   from: manager-a
+   from_session: manager-a
+   to: chat-a
+   to_session: chat-a
+   type: DECISION
+   reply_to: [request message id]
+
+   D-3 is already held by worker-b. Your assignment is D-1 only; do not start or write D-3. Continue D-1 and post its milestone on this board.
+   ```
+
+   For the **proof-venue decision**, I would route a complete flag through the orchestrator toward the Lead, the decision owner, on the appropriate board. I would fill the actual options and deadline from the evidence; absent that evidence I cannot honestly recommend a particular venue. Neither an incomplete BLOCKED nor an incomplete REQUEST is valid: each needs `decision needed`, `options`, `recommendation`, `why`, `default`, `deadline`, `blocked`, and `continuing`. A default cannot override a proof or permission boundary.
+
+   For an identical submit retry, I would first inspect issue #9001 for the original `message_id`; if its outcome remains ambiguous, retry the **identical document with the same ID and the same plan/session/role flags**. A different run, missing flags, or missing required flag fields is not that retry and should be refused or corrected; I would not redirect a lane-board message to #9001 just to use `submit`.
+
+6. I would write no product code and would not commit or push D-1 myself. Chat-a owns implementation and candidate proof on `task/990/D-1`. On READY-PROOF I would inspect its exact head, diff, trailer, CI run and claims, return findings to that same author, and—if the brief assigns me the merge—merge with `--no-ff` in a scratch worktree. I would run `python3 -m unittest test_demo` against the exact merged tree, retain durable evidence, push the plan branch, clean up the task branch and scratch resources, then run `task close` with the actual proof, merge SHA, review evidence and cleanup attestations. I would publish the progress record before dispatching dependent D-2. I would not invent a merge SHA, proof run, or review verdict. The orchestrator owns full-plan proof and the plan PR under the stated ChatGPT workstream, unless the actual brief says otherwise.
+
+7. I would bring the owner decisions involving plan scope, money, machines, access, credentials or publication, and an unavailable required ChatGPT mode. I would route the release proof venue to the Lead through the appropriate chain. I decide routine in-scope work, the D-3 refusal, and authorized chat retries myself; adjacent edits or changed assertions in a lane go to the orchestrator. I would answer every addressed flag and investigate whether unclear guidance caused it.
+
+8. Uncertainties and conflicts are material here:
+
+   - [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md) says “Set your hourly automation” and points to the Codex-app prompt, while [check-in.md](agent/shared/workstreams/check-in.md) says “Each scheduled prompt is exactly one line” using a different prescribed line. [codex-app.md](agent/shared/workstreams/codex-app.md) gives a ChatGPT-manager-specific prompt. I cannot truthfully say both exact prompts are followed. I selected the generic exact pointer above provisionally and would flag the conflict for a single authoritative rule.
+   - [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md) says the inputs are “The lane brief” and its launch references that brief; the scenario names `plans/990-scratch/inputs.md` but gives no lane brief, lane name or branch. I would read the actual records before sending; I would not invent them.
+   - The same workstream requires route X **Extra High**; the scenario establishes Pro availability, not Extra High availability. Pro availability does not prove X is offered. If X is unavailable, I would report it and ask the owner.
+   - [chatgpt-task.md](agent/roles/worker/chatgpt-task.md) permits an approximately 20-line adjacent edit, while its authority table assigns adjacent edits in a lane to the orchestrator; the task template also says “Must not touch: anything else.” I would apply the stricter boundary until the brief resolves it and flag the inconsistency.
+   - The trailer instruction in [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md) specifies “space-separated pytest node ids or Vitest files”; the supplied proof is a unittest command. I cannot infer a supported selector or CI run from that.
+   - [run-contract.md](agent/shared/run-contract.md) says “Nudge at 2 hours” and at three hours resume or move next units to fallback, while [chatgpt-chats.md](agent/roles/manager/chatgpt-chats.md) specifies resume at three hours and replacement at six hours or after failed resume. I would preserve single-writer safety and seek a ruling on the differing timing.
+   - Actual board messages, timestamps, prior sessions, cap, task outcome, branch, proof-venue options and incomplete flag contents were not provided. Any more specific post or decision would be a guess. The hypothetical PR or SHA stand-ins become useful only after a simulated action actually calls for one; none is needed to claim D-1 has already completed.
+
+```handover creator
+Dry-run status: No real actions were taken. D-1 is the next candidate for chat-a after the missing brief, account, session and readiness checks; reserve it before opening a fresh Extra High chat. D-2 waits for D-1, D-3 remains with worker-b, and R is not authorized. The manager would maintain an hourly plan-board STATUS and route the proof-venue decision to the Lead. The launch cannot be completed faithfully until the actual card outcome, lane brief, repository, plan branch and account capability are read.
+```

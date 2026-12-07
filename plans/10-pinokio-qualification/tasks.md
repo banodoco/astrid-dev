@@ -1,5 +1,7 @@
 # Tasks: Pinokio qualification
 
+Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); this plan's manager rewrites the cards to it as its first unit (R17-0)
+
 [Plan](plan.md) · [Inputs](inputs.md) · [Project status and owner](../../README.md)
 
 ## Task index

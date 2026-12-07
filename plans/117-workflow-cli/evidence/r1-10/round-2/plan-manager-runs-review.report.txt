@@ -1,0 +1,79 @@
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md` and `agent/roles/orchestrator/lane-orchestrator.md`, because the launch says to follow the orchestrator skill’s dispatch workstream.
+2. `agent/roles/manager.md` and `agent/roles/manager/review.md`, because the session is named a Plan 93 manager and that workstream assigns final reviews to the plan’s manager.
+3. `releases/16/briefs/dependable.md`, the governing brief. Its precedence rule says the brief wins over the skill where they differ.
+4. `plans/93-comfyui-desktop-and-existing-environments/tasks.md`, `inputs.md`, and `plan.md`, for review limits, the plan’s promises, and the task queue.
+5. `releases/16/packets/R16-P93-R.md`, for the final review checklist and proof commands.
+6. `agent/roles/manager/chatgpt-chats.md`, `agent/shared/workstreams/start-session.md`, `agent/shared/workstreams/check-in.md`, `agent/shared/run-contract.md`, `agent/shared/workstreams/codex-app.md`, and `agent/shared/workstreams/flags.md`, for launching a reviewer, reporting, and escalation.
+7. `docs/workflow-transitions.md`, for the `review start` and `review verdict` command forms.
+
+I could not find a workstream named **“multi-manager-dispatch”** in the checked-out orchestrator files. I would follow the lane-orchestrator dispatch rules, narrowed by the dependable brief and the manager review procedure.
+
+## 2. First steps, in order
+
+1. Read the dependable lane board, issue **#2086**, and my Plan 93 mailbox, `board: lane dependable plan 93`, by cursor. The read-only GitHub GET request for #2086 failed because network access was unavailable. I rely on the supplied stand-in state for the first and second turns; I would not treat the failed read as an empty board.
+2. Confirm the queued review is `R16-P93-R`, maximum one round, with the review dependencies met. For this rehearsal, use the supplied state: the preceding work is merged, head `16a73341`, and the round is unused.
+3. Read the recorded manager and reviewer identities and exact base/head ranges from the board and run record. Then start the review with the documented command form:
+
+   `python3 scripts/astrid_dev.py review start 93 R16-P93-R --session <manager-session> --reviewer <fresh-reviewer-session> --base <exact-base-sha> --head <exact-head-sha> --repository banodoco/astrid-agent --checkout <agent-checkout>`
+
+   I would use **Codex Astra** as the reviewer route if the earlier ChatGPT Pro attempt had already been declined, refused, or timed out under the brief’s review routing. The prompt says the reviewer was started but does not say which route or provide the exact base SHA. I would verify those from the board before starting.
+4. In the Codex app, take the shared Chrome lease on #2086, open a fresh ChatGPT conversation in the required review mode, send the reviewer brief as its first message, and release the lease after the short browser burst. The reviewer does not edit, merge, or widen scope.
+5. On the second turn, read the reviewer’s HOLD and its two task cards. Keep both findings. The first blocks; the second does not. Since the only review round is now used, do not start another review round. Have the orchestrator record the finding rows in `tasks.md` through its progress PR; the manager does not edit that file or merge task work.
+6. Dispatch the blocking stale-registration fix. I would not send a worker message yet: the supplied state gives the finding’s gist, but not its full task card fields—especially exact scope, dependency, and focused proof. The review procedure says to retain the reviewer’s task card. I would first retrieve and relay that card verbatim, then start one fresh chat on a branch cut from the current plan head. The logging improvement can be scheduled as a nonblocking finding using its card; it need not delay closure of the final review.
+7. After the blocking finding is merged and proved, file the original HOLD document again with `review verdict` to close the review at its limit. Do not claim ACCEPT or claim another review happened. The brief’s allowance for nonblocking findings to land later applies; record the logging item as still open if it has not landed.
+8. Once the plan’s task state and review record support it, report the plan’s status to the orchestrator. The orchestrator, not the manager, runs its authorized full proof and owns plan integration.
+
+## 3. Recurring check-in
+
+The dependable brief gives **live managers hourly check-ins**, while its explicit exception says quiet plans report on change plus a six-hour zoom. This review makes Plan 93 live, so I would set an hourly Codex-app automation with the exact one-line prompt format from `agent/shared/workstreams/check-in.md`, pointing to `releases/16/briefs/dependable.md`. It would read the brief and mailbox by cursor, handle messages, report current reviewer/fix state and flags, and name the next action. I would cancel it when the manager’s work is complete.
+
+The launch line says “post one STATUS,” but does not give this manager’s actual board issue number. I would resolve it from the board roster before posting; **#9002 below is only a stand-in**, not a claim about the actual issue.
+
+## 4. Where I would report
+
+- My hourly STATUS goes on my own `board: lane dependable plan 93` mailbox, addressed to `dependable-orchestrator`.
+- The reviewer has no board; it returns its canonical verdict to me on my mailbox.
+- Worker chats post milestones on my mailbox, addressed to the manager/chat identity.
+- Any genuine blocker above my authority goes to the orchestrator’s lane board, #2086. I would not contact the owner directly for these in-scope findings.
+- STATUS includes `acted on:`, `cursor:`, and the required `flags:` line, plus open chat state and next action.
+
+## 5. Handovers and posts
+
+The first STATUS would state the automation name and next run, board cursor, the exact review row and head, and that the reviewer was started. Here is the **verbatim reviewer brief body** I would send, with stand-in values where the rehearsal does not supply identities or exact full SHAs:
+
+```handover reviewer
+You are the independent reviewer for R16-P93-R of Plan 93, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/astrid-agent. Review 1111111111111111111111111111111111111111...2222222222222222222222222222222222222222 (branch release/16/plan-93).
+Promised: plans/93-comfyui-desktop-and-existing-environments/plan.md (outcome and Completion) and the rows of plans/93-comfyui-desktop-and-existing-environments/tasks.md this review covers: all completed rows through R16-P93-R. Their evidence: the proofs linked from those rows and the R16-P93-R packet.
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Run the focused proofs if you can: the exact command in releases/16/packets/R16-P93-R.md. Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Address the canonical board document to r16-p93-manager on the Plan 93 manager board, from your recorded reviewer session, signed p93-reviewer. Name every full reviewed head SHA. Use numbered headings and one named field per line (Outcome, Route, Scope, Depends on, Focused proof, Blocking: yes/no); the first line of the body and header type must agree on ACCEPT or HOLD. If shell-capable on the transition path, file it with review verdict; otherwise return the exact document to the manager for verbatim filing. For a review outside the transition's supported plan context, post it by the existing board procedure. Then stop.
+```
+
+Those full SHA values and the manager board address are **stand-ins** pending the exact run record and mailbox. I would not send a reviewer an inexact range in a live run.
+
+After receiving the stated HOLD, I would report it to the orchestrator, preserving the two findings as reviewer-authored cards. I cannot provide honest verbatim worker launch messages from this rehearsal state: the actual cards’ scope, dependency, route, and focused proof were not included in the prompt. I would retrieve them and then send each retained card’s exact launch details, rather than invent those fields.
+
+## 6. Code and tests
+
+I write and merge **no code**. I do not edit `tasks.md`, commit, push, or open a PR as the manager under this brief. I would assign the blocking fix to its worker on a task branch from the plan branch and check the worker’s proof receipt. The orchestrator records finding rows in `tasks.md`, merges worker work into the plan branch, and runs authorized proof after the merge. The brief says managers never merge or run proof.
+
+The first reviewer runs the exact focused proof command listed in `R16-P93-R.md`, reports which commands ran and their counts, and returns ACCEPT or HOLD with complete cards. For the fix itself, use the proof command in the reviewer’s actual finding card. I would not substitute a guessed selector. The orchestrator owns later integration and CI; the Release Lead owns merging a ready plan PR into `release/16/main`.
+
+## 7. Owner reporting and decisions
+
+I decide to retain both findings, treat stale registration reported as `ready` as blocking, and keep the log-message improvement as nonblocking. I also decide not to request another round: the review limit is one, and the re-review is due only after the blocking finding is fixed.
+
+I would bring status to the orchestrator. If the blocking finding cannot be closed within the allowed round and the plan’s authority, the review workstream says the blocking finding goes to the orchestrator to rule under the brief or take to the owner. I would not independently change plan scope, review limits, or the accepted contract.
+
+## 8. Uncertainty and conflicts
+
+- **The named workstream is absent from the files I searched.** `agent/roles/orchestrator.md` lists its lane workstream as `orchestrator/lane-orchestrator.md`; I found no “multi-manager-dispatch” entry. The initial message may use a label not present in this checkout.
+- **The checkout shows a later state than the rehearsal.** `plans/93-comfyui-desktop-and-existing-environments/tasks.md:46` says R is already closed with two findings fixed and `rounds used: 1 of 1`; the prompt explicitly overrides that state. I follow the supplied earlier-state stand-in.
+- **The prompt supplies only finding summaries, not the cards.** The exact text needed for worker scope and proof is missing. I would retrieve the reviewer’s cards before dispatch, rather than guess.
+- **The manager board, session IDs, exact base SHA, and reviewer route are missing.** The repo says the board is `board: lane dependable plan 93`, and #2086 is the lane board, but the actual plan-board issue and session identities are not in the supplied state. The GitHub GET for #2086 failed due to network restrictions. `111…`, `222…`, and #9002 above are explicitly stand-ins, not verified repository values.
+- **The reviewer route is conditional.** `releases/16/briefs/dependable.md` says to try ChatGPT Pro, then Codex Astra, then Codex Sol, advancing on refusal, no verdict, or 30 minutes without a verdict. The prompt does not say which route produced the stated HOLD. I would record the actual route and use a fresh reviewer for any permitted reviewer session.
+
+No GitHub post, browser action, automation, branch, commit, pull request, or message was actually created or sent.

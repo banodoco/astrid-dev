@@ -1,10 +1,18 @@
 # Inputs — Use media in place
 
+> **Release 17 scope locked:** Owner decisions below supersede conflicting historical proposals and task cards.
+
 [Plan](plan.md) · [Tasks](tasks.md)
 
 ## Planning evidence
 
-**Scope decision:** Accepted — replaced on 29 November 2026. The plan was first accepted, phase 1 only, on 21 November 2026 in the [Release 15 Lead session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG) (`session_011EzfW1gtAhRQwk8pgJMzhG`), on the owner's request "another plan for just like being able to use any [media] on the machine without importing it". On 29 November 2026, in the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) (`session_011EzfVzvcsuZSvGY3eFsC92`), the owner asked "how do we basically make it so that we can use media from anywhere on the machine", decided D3 and D5, asked whether the options were overcomplicated and for the minimal version, and had the design critiqued. Given the critique's design (one media import for every caller, folders, a clone-only Runtime route with the Agent streaming otherwise, no Runtime copying, no links) the owner replied: "could you find the follow-up plan we have and replace it with this, please?" That is the scope in [plan.md](plan.md). The earlier phases 2 (true links) and 3 (editor) are withdrawn from this plan.
+**Scope decision:** Accepted — deliver reliable checked imports first, retaining the clone as a second phase cut first if time runs short (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md).
+
+Historical observations and estimates below are superseded where they differ from the Release 17 scope review.
+
+**Historical scope decision:** Accepted — replaced on 29 November 2026. The plan was first accepted, phase 1 only, on 21 November 2026 in the [Release 15 Lead session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG) (`session_011EzfW1gtAhRQwk8pgJMzhG`), on the owner's request "another plan for just like being able to use any [media] on the machine without importing it". On 29 November 2026, in the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) (`session_011EzfVzvcsuZSvGY3eFsC92`), the owner asked "how do we basically make it so that we can use media from anywhere on the machine", decided D3 and D5, asked whether the options were overcomplicated and for the minimal version, and had the design critiqued. Given the critique's design (one media import for every caller, folders, a clone-only Runtime route with the Agent streaming otherwise, no Runtime copying, no links) the owner replied: "could you find the follow-up plan we have and replace it with this, please?" That is the scope in [plan.md](plan.md). The earlier phases 2 (true links) and 3 (editor) are withdrawn from this plan.
 
 **Prior art:** Read on 29 November 2026 at astrid-runtime [`release/16/main` `d8a400cd`](https://github.com/banodoco/astrid-runtime/tree/d8a400cd88110efd1dfc9a6fccc80cd56afff3dc), astrid-agent [`release/16/main` `d3b94f28`](https://github.com/banodoco/astrid-agent/tree/d3b94f28a0d0b2d7c8b87f17900b778e365b8dd9) and astrid-app [`release/16/main` `c8ad1d7a`](https://github.com/banodoco/astrid-app/tree/c8ad1d7af2d84d6c8b914317260f45638690fec1), by eight read-only helpers (two rounds, one area each), then three more on the written cards and the critic; the claims below that the design rests on were re-read by the planner. The per-route inventory is in [research/upload-paths.md](research/upload-paths.md).
 
@@ -35,7 +43,7 @@
 | Linux cloning (`FICLONE`) now | No second copy on Btrfs and reflink XFS | about ½ | Deferred: a cloud worker can only mock it, and no completion case needs it |
 | A file browser served by the Runtime | Pick any file in the editor without upload | — | Declined by the owner (D5) |
 
-**Challenge:** Reviewed — two independent critiques in the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) on 29 November 2026, each by a fresh high-judgment subagent with no stake in the draft, read-only, checking claims against the code: the first of the proposed design, the second of the written plan and tasks. The first critique's findings and what the planner did:
+**Earlier critiques:** Reviewed — two independent critiques in the [planning session](https://claude.ai/code/session_011EzfVzvcsuZSvGY3eFsC92) on 29 November 2026, each by a fresh high-judgment subagent with no stake in the draft, read-only, checking claims against the code: the first of the proposed design, the second of the written plan and tasks. The first critique's findings and what the planner did:
 
 - **Accepted — the Runtime copying files saves little;** clone only, and let the Agent stream otherwise. IP-2 has no copy fallback.
 - **Accepted — a local-only scope does not work;** keep the route off the door's allowlist, and test that. IP-2.
@@ -66,25 +74,27 @@ The written plan and tasks were then critiqued on 29 November 2026 by a second f
 
 **Proof and limits:** The completion cases in [plan.md](plan.md#completion). Not proven here: Windows, network drives and cloud placeholder files (iCloud, OneDrive). Linux cloning is deferred.
 
-**Review rounds:** Recommended: one review stop after the clone route (RS1, at most 1 round), because IP-3 and Plan 101's shell build on its security boundary; and one round at the end (R), because the change crosses three repositories and a flow every creator uses. Pending — Next: the owner confirms.
+**Review rounds:** Accepted as recommended: RS1 at most 1 round after the clone route and R at most 1 round at the end; total review budget 2 rounds (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). RS1 protects the security boundary used by IP-3 and Plan 101.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record its fields here as the [template](../../templates/project/inputs.md) lists them.
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Owner decisions
 
-- **D1 — the release.** **Decided 21 November 2026:** in Release 15 only if Plan 79 lands with time to spare, otherwise the next release. [Release 18](../../releases/18.md) now lists this plan. Unchanged by the replacement.
+- **D1 — the release.** **Decided 21 November 2026:** in Release 15 only if Plan 79 lands with time to spare, otherwise the next release. Superseded: Release 17 includes this plan under D10.
 - **D2 — the default when adding a file by path.** **Decided 29 November 2026: clone when possible, stream otherwise, automatically,** as part of the design the owner accepted ("replace it with this").
 - **D3 — what Astrid may read.** **Decided 29 November 2026: what the creator drops or names.** A file or a whole folder dropped into the chat or onto the timeline is used; a path the creator's own CLI, agent or chat message names is used. The owner, in the planning session: "if someone like drops a folder in or drops a file in, for example, like into the chat or into the timeline, they should just read that generally, and they should be also be able to probably, like, you know, drop in a whole folder at a time." Under the accepted design, "read" means read once at import, with no upload, into Astrid's own clone or copy; no path is kept.
 - **D4 — a linked file that changed.** Withdrawn: links are not in this plan.
 - **D5 — the editor.** **Decided 29 November 2026: not a Runtime-served file browser.** The owner, on that option: "no, probably not". A browser never learns a dropped file's path, so in-place drops from the editor wait for the desktop shell of [Plan 101](../101-native-astrid-application/plan.md); until then a browser drop, a folder included, is uploaded (IP-4).
-- **D6 — the clone first.** **Decided 21 November 2026:** the clone first. Kept: the clone is this plan's only no-copy path.
+- **D6 — the clone first.** The clone is this plan's only no-copy path; D10 places it after the must work and cuts it first if time runs short.
 - **D7 — bring back a saved path's authority.** Not taken. This plan keeps no path after import. A later plan for true links would need it.
-- **D8 — the 5 GiB limit.** The Runtime's object limit is at most 5 GiB (`cas.py:16`), and long camera files exceed it. (a) Keep it: larger files are refused with the limit named. (b) Raise the ceiling, as a separate change with its own proof of export, recovery and rented machines. Recommendation: (a) for this plan, and (b) as its own issue if creators hit it. Pending — before IP-2.
-- **D9 — the Runtime pin for IP-3.** IP-3 moves the Agent's Runtime pin to the commit with IP-2. A pin change is the owner's to approve. Recommendation: approve it in advance, as its own commit once RS1 has cleared, as was done for Plan 79's LM-1. Pending — before IP-3.
+- **D8 — the 5 GiB limit.** The Runtime's object limit is at most 5 GiB (`cas.py:16`), and long camera files exceed it. (a) Keep it: larger files are refused with the limit named. (b) Raise the ceiling, as a separate change with its own proof of export, recovery and rented machines. Decided 2 Dec: keep (a); Plan 79 already ships the refusal and folder import reports it per file and continues (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **D9 — the Runtime pin for IP-3.** IP-3 moves the Agent's Runtime pin to the commit with IP-2. Decided 2 Dec: approved as its own commit after RS1 and after Plan 79 and Plan 38 pin alignment (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+- **D10 — phase 2.** Decided 2 Dec: keep the clone in Release 17 after must work, cut it first if time runs short. D3 and D5 are unchanged (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
 ## Source identities
 
-Pending — no code work has started. **Base:** wait for Plan 79. It overlaps this plan in astrid-agent (`media_add.py`, `authoring_media.py`, `workspace_client.py`, the Runtime pin), in astrid-runtime (the generated client: its `release/16/plan-79` changes `generators/python_client_template.py` and `packages/python/astrid_runtime_client/generated.py`), and in astrid-app (the shared import function and the composer). The Agent and Runtime tasks consume LM-1 to LM-3, and IP-4 consumes LM-4, LM-8a and LM-8b, so stacking would only move their merge conflicts later; cut this plan's branches from the release branch once Plan 79 has landed there. At run start record, per repository: the plan branch `release/18/plan-80` (Release 18 lists astrid-runtime and astrid-agent; add astrid-app for IP-4), the commit it was cut at, Plan 79's landed commits, and the Runtime commit the Agent pins before and after IP-3.
+Record exact source identities at run start. Plan 79’s code gates have landed; see the [scope review](evidence/2026-12-02-scope-review.md) for observed commits. Cut `release/17/plan-80` branches under the lane’s release rules, use an R16 base containing Agent `ee2d63f6` (#720, including #718), and record the Runtime pin before and after phase 2.
 
 ## References
 
@@ -93,3 +103,7 @@ Pending — no code work has started. **Base:** wait for Plan 79. It overlaps th
 - [research/upload-paths.md](research/upload-paths.md): every route by which media reaches the Runtime, on 29 November 2026.
 - [#1235](https://github.com/banodoco/astrid-dev/issues/1235), [#1237](https://github.com/banodoco/astrid-dev/issues/1237), [#1222](https://github.com/banodoco/astrid-dev/issues/1222).
 - Clone support: [Apple `clonefile`](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/clonefile.2), [Linux `FICLONE`](https://man7.org/linux/man-pages/man2/FICLONE.2const.html), [Python `fcntl`](https://docs.python.org/3/library/fcntl.html).
+
+## Release 17 issue evidence
+
+- [#1412](https://github.com/banodoco/astrid-dev/issues/1412): IP-1's media probe covers imported video missing resolution, including oversize and failed probes left after the bounded probe fix (owner, 2 Dec 2026).

@@ -1,0 +1,12 @@
+{
+ "agent": "d6e0ef6334ec20598eb9a6d9c290989dde7bd727",
+ "app": "ae34bed22a2d12cfc9b27b79cdc91d71623aaba7",
+ "runtime": "d4274c6be12eda6662d64c164490edc742fdda34",
+ "pinokio": "1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb",
+ "manifest_sha256": "b3817a8c0f92311ac4b04b330ee03414d0074f403d886b76c01abde9817f415b",
+ "artifacts": {
+  "public/install": "c268a5fae7ff318414745cee7bfcec13b6d7a81434f7aaa10d218ffe28248fff",
+  "public/install.sh": "591c4c51b148fccef2a7d1c45782d9ff949d5fd03d46cd82b5591e3a23d1b285",
+  "public/install.ps1": "ea581d5d7c2d02f9f062dc15affabe1f7c3e38d641984cecf4797f13ac58b3a9"
+ }
+}

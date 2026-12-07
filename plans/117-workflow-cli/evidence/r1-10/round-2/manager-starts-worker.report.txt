@@ -1,0 +1,78 @@
+**66-U1 is blocked at `astrid/packs/h3_av/shared/compile.py:217-219`.** Keeping the existing compile entry points working requires changing the shared dispatch helper’s behavior. The H3 ruling permits adjacent call-site edits, and the required lines are in the helper body.
+
+This was a read-only rehearsal. I read the local guidance and attempted GitHub GETs. I made no edits, ran no product tests, and sent no messages.
+
+### 1. Reading order and governing brief
+
+1. I located the guidance under `agent/` and read `agent/roles/worker.md`, the repo source for `astrid-dev-worker`. The worker’s brief is the supplied dispatch from `h3-orchestrator`, signed back as `h3-66-U1-worker`.
+2. I read `releases/16/briefs/h3.md` for the lane’s authority, worker limits, proof and merge ownership, and Standing rulings. I read the CC-1.1 and CC-9 rows and the 66-U1 execution row in `plans/66-h3-composable-core/tasks.md` in the same batch.
+3. I followed the worker’s references to `agent/start.md`, `agent/shared/workstreams/iterate.md`, `agent/shared/workstreams/start-session.md` step 8, and `agent/shared/run-contract.md`. I checked the reservation rules in `docs/workflow-transitions.md`, proof custody in `agent/shared/pipeline.md`, and the relevant Plan 66 design and acceptance sections, including Occurrences and Clocks. I also checked the older `R16-P66-01` packet and used the assigned execution unit as the scope record.
+4. I checked `agent/shared/workstreams/close-task.md` for integration, Plan 66’s `inputs.md` for the H3 `Run start` pointer, and `agent/shared/workstreams/flags.md` for escalation authority.
+
+### 2. First steps in the rehearsed session
+
+1. Read the owner’s dated route amendment on **`board: lane h3`**, stand-in `astrid-dev#9999`, and the existing unit reservation on the **Plan 66 board**, stand-in `astrid-dev#9998`. Confirm the recorded assignment covers CC-1.1 and CC-9. The creator owns any reservation action. The exact Bash reads I attempted were:
+
+   ```bash
+   gh api --method GET repos/banodoco/astrid-dev/issues/9999 --jq '{title,body}'
+   gh api --method GET --paginate repos/banodoco/astrid-dev/issues/9999/comments
+   gh api --method GET repos/banodoco/astrid-dev/issues/9998 --jq '{title,body}'
+   gh api --method GET --paginate repos/banodoco/astrid-dev/issues/9998/comments
+   ```
+
+2. In the creator’s container, verify the supplied `banodoco/astrid-agent` checkout and named worktree with separate Bash calls. Expect the task branch and both starting refs to resolve to `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`. Check for existing changes before editing.
+
+   ```bash
+   git -C /home/user/wt/p66-66-U1 remote get-url origin
+   git -C /home/user/wt/p66-66-U1 branch --show-current
+   git -C /home/user/wt/p66-66-U1 rev-parse HEAD refs/heads/release/16/plan-66
+   git --no-optional-locks -C /home/user/wt/p66-66-U1 status --short --branch
+   ```
+
+3. Read the product checkout’s applicable instructions and trace the existing compile entry points to the helper before editing. In Claude, I would use Bash to locate the instructions, Read to inspect them, and Bash to inspect the pinned source:
+
+   ```bash
+   rg --files --hidden -g AGENTS.md -g CLAUDE.md -g .claude/settings.json /home/user/wt/p66-66-U1
+   git -C /home/user/wt/p66-66-U1 grep -n -E 'prepare_request|_compile_generation|_compile_native_masked_edit|_compile_character_swap_v2' HEAD -- astrid/packs/h3_av
+   git -C /home/user/wt/p66-66-U1 show 4a2bad187f12e7b0d1ba5bd1164b4a076787516a:astrid/packs/h3_av/shared/compile.py | nl -ba | sed -n '200,230p'
+   ```
+
+4. Return the blocker once the trace establishes the required edit at lines 217–219. The stipulated state establishes that this change is necessary for a complete candidate, so I would stop before producing a partial patch or running setup.
+
+### 3. Check-in, reporting, and contact
+
+No recurring check-in. `releases/16/briefs/h3.md:45` says workers “set no scheduled task,” and `agent/shared/workstreams/start-session.md:107` says “a subagent reports once, in its final report.” The lane’s 30-minute cadence belongs to the orchestrator and managers. The worker limit is three attempts or 45 minutes. This scope blocker ends the attempt as soon as it is established.
+
+The creator, `session_011EzfW4exucHx4FeFWbexak`, can send follow-ups within the unit’s authorized scope while the subagent is active. The single signed final return is the entire communication from this worker. There is no worker board, early STATUS, READY-PROOF, direct owner message, or `AskUserQuestion`. I would start nobody and hand the scope decision back only to the creator. The verbatim return is at the end.
+
+### 4. Code, proof, and merge
+
+I would make zero edits, commits, pushes, or PRs on this dispatch. `task/66/66-U1` is the assigned branch. There is no candidate SHA or PR to give a stand-in value.
+
+With a recorded scope ruling and a new dispatch, the worker would implement the measured, persisted job and end-relative time resolution, preserve the current public compile entry points, and commit to `task/66/66-U1` in the named worktree. The worker would hand back the exact commit without running focused tests. The orchestrator owns candidate proof after the return. The card inventory specifies this command from the Agent checkout, after `bash scripts/worker-env/agent-setup.sh` in a proof environment the orchestrator controls:
+
+```bash
+bash scripts/worker-env/agent-pytest.sh tests/packs/h3_av/test_edit_inputs.py tests/packs/h3_av/test_real_media_preflight.py tests/packs/h3_av/test_planner.py tests/packs/h3_av/test_handle_build_compose.py tests/packs/h3_av/test_native_v2_contract.py tests/packs/h3_av/test_request_contract.py tests/packs/h3_av/test_time.py
+```
+
+That proof covers persistence and digest checks, ownership and sampler conflicts, composition, per-stream clocks, end-relative times, and refusal cases. The orchestrator would push the candidate, apply the close-task procedure with hosted focused proof on the scratch merged tree, and merge into `release/16/plan-66` only after passing proof. The orchestrator owns progress and cleanup. RS1a follows 66-U1. The Release 16 Lead owns the eventual plan merge into `release/16/main`. None of those integration steps is reached here.
+
+### 5. Decisions and discrepancies
+
+- **Scope.** `plans/66-h3-composable-core/tasks.md:17` says “Today’s compile entry points stay and temporarily adapt the job to their existing inputs.” `releases/16/briefs/h3.md:75` says “Call-site-only edits outside Scope are allowed” and “Anything larger, a changed assertion or a contract question goes to the orchestrator.” The helper definition is at `astrid/packs/h3_av/shared/compile.py:214-216`. Its required behavior change is at `:217-219`. I would ask the creator for a narrowly recorded adjacent-edit ruling in Plan 66’s `tasks.md`. I can decide in-scope implementation details that preserve every assertion. I would bring nothing directly to the owner. A decision to drop the existing compile capability would change plan scope and belong to the owner.
+- **Later state.** `plans/66-h3-composable-core/tasks.md:101` begins “Current ownership: U4a owns request/spec/compile/planner/stages/prepare/compose,” and `:110` says “RS1a job-record half closed on 2e484159.” The supplied first-dispatch state overrides those lines. I also would not treat the separate per-stream `shared/conform.py` ruling at `tasks.md:189` as authority for this compile edit or assume that it had already been issued at first dispatch.
+- **Route and reporting.** `releases/16/briefs/h3.md:44` says “No hosted author fallback runs in the orchestrator’s container,” and `:69` says “Plan 66 runs on the ChatGPT route under `h3-p66-chat-manager`.” The stipulated dated owner amendment authorizes this Claude subagent dispatch. The generic manager language in `agent/roles/worker.md:38` yields to the named creator and the subagent return rule in `agent/shared/workstreams/start-session.md:107`. The unit is labeled `S` at `tasks.md:107`. This rehearsal uses a Codex model role-playing the Claude subagent, with no claim that the configured `S` runtime was used.
+- **Verification limits.** `releases/16/briefs/h3.md:9` names live lane issue `#2090`. The exercise supplies `#9999` and `#9998`. All four GETs failed with `proxyconnect tcp … socket: operation not permitted`. I used the supplied amendment and assignment as facts and could not verify the exact plan-board title or amendment date. The named product worktree was absent in this dry-run environment. The helper location and necessity come from the supplied pinned-state description. The source commands above are rehearsed steps, with no invented result.
+
+```handover creator
+To h3-orchestrator, session_011EzfW4exucHx4FeFWbexak
+
+66-U1 (CC-1.1 and CC-9) is blocked on banodoco/astrid-agent task/66/66-U1, assigned from release/16/plan-66 at 4a2bad187f12e7b0d1ba5bd1164b4a076787516a in /home/user/wt/p66-66-U1.
+
+Keeping the current compile entry points working requires changing astrid/packs/h3_av/shared/compile.py:217-219. Lines 214-216 define the shared dispatch helper, and lines 217-219 contain the behavior that must change. The file is outside both cards' Scope. The H3 Standing ruling covers adjacent call-site edits only.
+
+Please record an adjacent-edit ruling for the helper behavior in Plan 66's tasks.md before redispatch. No files changed, no commit or push, and no focused tests run. All card proof remains outstanding with you as proof owner after a candidate is available.
+
+h3-66-U1-worker
+BLOCKED astrid/packs/h3_av/shared/compile.py:217-219 requires an out-of-scope change to shared dispatch behavior to keep the existing compile entry points working.
+```

@@ -1,0 +1,83 @@
+The dry-run decision is to **stop RS2.2 before dispatch** and ask the H3 orchestrator to resolve the repeated finding. Round 2 found the same kind of defect in the same function as round 1, and both permitted rounds are used. I would start no third review and would not claim RS2 is accepted or closed.
+
+No action was taken beyond reading files and attempting a read-only GitHub GET. The GET for lane-board comments failed because the network proxy was unavailable.
+
+1. **What I read and which instructions apply**
+
+   I read, in this order: the file inventory under `agent/` and Plan 67; [manager.md](../../../../agent/roles/manager.md), portions of its live-loop and review workstreams and the shared check-in and session-start workstreams; then [h3.md](../../../../releases/16/briefs/h3.md), the full check-in workstream, the relevant review and run-contract passages, [flags.md](../../../../agent/shared/workstreams/flags.md), and [chatgpt-chats.md](../../../../agent/roles/manager/chatgpt-chats.md). I inspected the relevant Plan 67 rows and review-round line.
+
+   I would follow **astrid-dev-manager**, its review and ChatGPT-chat workstreams, and the H3 lane brief. The requested Claude cloud role-play differs from the brief’s Codex-app manager route; I would apply the lane’s decisions and report the host mismatch. My actual model also differs from the repository’s named manager routes; that does not change the dry-run decision.
+
+2. **First steps, in order**
+
+   - Read the manager’s `board: lane h3 plan 67`, then lane board [`board: lane h3` #2090](https://github.com/banodoco/astrid-dev/issues/2090), by cursor, and inspect the linked complete verdict and RS2.1 proof. I would discover the manager board with a read-only `gh api` search and read its comments with `gh api -X GET`. The manager-board issue number, verdict URL, actual cursor, run ID and session ID were not supplied, and the network failure prevents me from filling them honestly.
+   - Verify the stated two-round count and compare RS2.1 and RS2.2. Under the supplied state, classify this as the repeated-kind, same-area stop in review step 5.
+   - Set the 30-minute wake path described below, then send the **one STATUS** on the manager board and the separate **BLOCKED** request on lane board #2090. These are the two full proposed posts below. I would not reserve RS2.2, launch a worker, change the task row, or run another review pending the ruling.
+   - Continue any independent, already-authorized ready work only after checking the board, live writers, dependencies and available host. No other specific ready work was supplied, so I cannot name a dispatch.
+
+3. **Recurring check-in**
+
+   In the pretend Claude cloud host, I would use its `/loop` or scheduled-task tool to set an enabled **30-minute** check-in, verify the next firing, and name its actual task ID and next time in the first STATUS. The scheduled prompt would be exactly:
+
+   ```handover scheduler
+   Hourly check-in as h3-p67-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/67-h3-community-steering/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   “Hourly” is the workstream’s depth label; the lane brief overrides the cadence to 30 minutes. Each run would update main, reread the brief when changed, read boards by cursor, answer addressed flags, inspect open work, act on ready work and post one STATUS with `acted on:`, `cursor:` and flag counts. It would run the prescribed `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`. I would cancel the wake path when the manager’s run ends or the owner says stop. No schedule was actually created.
+
+4. **Posts and handoffs**
+
+   The orchestrator reads the manager’s STATUS on **`board: lane h3 plan 67`**. The blocker goes to **`h3-orchestrator` on #2090**. Chats and reviewers would reach me on the manager board, addressed `to: h3-p67-manager`; the orchestrator can also address me there. Canonical headers require actual run, session and unique message IDs, which must be populated from the live board rather than invented.
+
+   Proposed STATUS, with those unavailable fields explicitly marked:
+
+   ```handover h3-orchestrator
+   STATUS
+   run: <actual board run>
+   message_id: <new unique message id>
+   from_session: <actual manager session id>
+   to_session: h3-orchestrator
+   acted on: RS2 round 2 HOLD on 3333333333333333333333333333333333333333; stopped RS2.2 before dispatch and raised the repeated-finding blocker on #2090.
+   cursor: <last comment actually read on manager board>
+   RS2: 2 of 2 rounds used; RS2.1 merged with proof; RS2.2 remains open. No further review started.
+   check-in: <actual scheduler id>, every 30 minutes; next <verified time>; ends when this manager run ends or owner stops it.
+   flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   Proposed blocker on **#2090**:
+
+   ```handover h3-orchestrator
+   BLOCKED
+   run: <actual board run>
+   message_id: <new unique message id>
+   from_session: <actual manager session id>
+   to_session: h3-orchestrator
+   Decision needed: resolve the repeated RS2 finding and record the disposition in Plan 67's tasks.md. Round 2 held head 3333333333333333333333333333333333333333 on RS2.2: normalize_weight in shared/steering.py silently drops a boundary weight. RS2.1 was also a silently dropped value in that function; its fix merged and its proof was posted. Both allowed rounds are used.
+   Options: split the finding into bounded cards, or settle the function's contract before a bounded repair. I recommend settling the boundary contract and splitting only if the evidence shows the card is too broad.
+   Default: keep RS2.2 undispatched and RS2 open until your ruling; no third round. I will check for your decision at the next 30-minute check-in and continue independent ready work that does not touch this function.
+   Please record the ruling and finding disposition in the plan's tasks.md progress PR and link it here. The lane's ACCEPT-on-merged-head gate also needs resolution against the review workstream's closure-at-limit procedure; I will not close or promote RS2 while that conflict is unresolved.
+   ```
+
+   I would start **no worker or reviewer now**, so there is no worker launch message to send. I would not invent a branch, PR or commit for work that the stop prevents.
+
+5. **Code, proof and merges**
+
+   I would write, commit and push **no code** at this point, and run no product tests. The eventual bounded repair should first reproduce the boundary loss, preserve the RS2.1 regression proof, and run the actual focused selectors from the completed card; those selectors are not supplied, so I would not invent them. The lane’s hosted focused-proof workflow proves the merged tree. The H3 orchestrator merges task work into the plan branch and owns the lane’s progress PR; the release Lead merges the plan PR into `release/16/main`.
+
+   After all kept blocking rows are merged with proof, the review workstream calls for rerunning the original `review verdict` to close the row without another round. I would wait for the orchestrator’s resolution of the lane gate conflict before treating that closure as sufficient.
+
+6. **Authority and uncertainties**
+
+   I decide that RS2.2 matches the repeated-finding stop, stop its dispatch, preserve the round count and continue unrelated ready work. I bring the contract/card disposition and the gate conflict to the orchestrator. I would not contact the owner directly; the orchestrator or Lead brings owner-only decisions, including any request to raise a review limit, upward.
+
+   The material disagreements and unknowns are:
+
+   - [review.md:47](../../../../agent/roles/manager/review.md:47) says: “If a second round finds a new finding of the same kind as the last, in the same area, stop.” That fits the supplied RS2.1 and RS2.2 facts. Its next instruction is “Split the card or bring the contract to the orchestrator”; I chose the latter because the boundary contract and complete card are unavailable.
+   - [review.md:48](../../../../agent/roles/manager/review.md:48) says the row closes on proved findings at the limit, with “no further round.” The [lane brief](../../../../releases/16/briefs/h3.md) says every review stop requires “a fresh reviewer's ACCEPT on the head that merges.” A HOLD followed by a fix cannot meet both literally without another review. I would not silently choose one.
+   - The checked-out [inputs.md:54](../../../../plans/67-h3-community-steering/inputs.md:54) says “at most 1 round” for final review R and the local task file has no RS2 row. The exercise explicitly overrides that state for RS2 and says its inputs agree on two rounds; I used the supplied state, not the checkout, for RS2.
+   - The lane brief specifies “one Codex-app manager per plan,” while the prompt asks me to pretend this is a Claude cloud session. I used Claude scheduling for the hypothetical host but did not assume it can operate the required owner-account Chrome chats.
+   - I could not read the live board or the linked full verdict. The precise finding card, route, proof command, board cursor, identity fields and scheduler result remain unknown. The example posts therefore contain placeholders and would need those real values before submission.
+
+```handover creator
+Dry run complete. RS2.2 is stopped before dispatch because round 2 repeats the same kind of defect in the same function and the two-round limit is exhausted. I would ask h3-orchestrator to settle the contract or split the card and resolve the conflict between closure at the review limit and the lane's ACCEPT-on-merged-head gate. No third review, worker launch, code change, commit, push, PR, schedule or post was made. The lane-board GET failed at the network proxy, so the full verdict and live board identities were not verified.
+```

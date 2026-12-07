@@ -20,8 +20,8 @@ Do not own a whole project, release or another task.
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -39,15 +39,52 @@ Return tested changes to the assigning manager.
 
 Enter through [astrid-dev](../start.md). A **worker** owns a bounded assignment, not the project, release, or another agent's task list.
 
-1. Read the assigned task card and [run contract](../shared/run-contract.md): outcome, permitted repository/paths, starting commit, proof, limits and manager contact.
+1. For a supported release-linked plan card, confirm the manager has reserved it for your recorded session with `task claim` (see [workflow commands](../../docs/workflow-transitions.md)); never claim it yourself. Read the assigned task card and [run contract](../shared/run-contract.md): outcome, permitted repository/paths, starting commit, proof, limits and manager contact.
 2. For a code change, use [Iterate](../shared/workstreams/iterate.md). For other tasks, use the relevant shared workstream. Do not invent a second implementation workflow.
-3. Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit); commit your work and report the exact SHA, and the task branch if you are a worker session, with results, failures and what remains uncertain. Escalate real blockers to the assigning manager and continue independent authorized work. Return the way [start-session step 8](../shared/workstreams/start-session.md#procedure) ("The way back") says: what you push or hand back, BLOCKED for a file outside Scope, and no check-in.
+3. Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit); commit your work and report the exact SHA, and the task branch if you are a worker session, with results, failures and what remains uncertain. Escalate real blockers to the assigning manager and continue independent authorized work. For a shell-capable task session on such a plan, file READY-PROOF with `submit ready-proof` as the recorded holder; a ChatGPT worker posts the same document directly on the manager's board, and a subagent keeps its bounded report. Return the way [start-session step 8](../shared/workstreams/start-session.md#procedure) ("The way back") says: what you push or hand back, BLOCKED for a file outside Scope, and no check-in.
 4. Stop at the assigned boundary; the manager or Lead handles integration, canonical task progress and decisions beyond the packet.
 
-Workers need no extra workstream merely to change tool or environment; the chosen workstream and task brief supply that detail. A fresh ChatGPT chat instead follows [do one task in a ChatGPT chat](manager/chatgpt-task.md).
+## Workstreams
+
+Use [Iterate](../shared/workstreams/iterate.md) by default for a code task, or the shared procedure named by your task. A fresh ChatGPT task chat follows the role-specific workstream below. A different tool alone does not require another workstream.
+
+<!-- workstreams:start -->
+<!-- Generated by Astrid Dev view: workstream-index-worker; sources: agent/roles/worker/*.md. Do not edit. -->
+- [do one task in a ChatGPT chat](worker/chatgpt-task.md) — Do one task of a plan in a fresh ChatGPT chat: write the code and tests on its task branch, prove its card, and hand back READY-PROOF to the plan's manager.
+<!-- workstreams:end -->
 
 ## Shared workstreams
 
 Use these independent skills as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
+
+<!-- shared-workstreams:start -->
+<!-- Generated by Astrid Dev view: shared-workstream-index-worker; sources: agent/shared/workstreams/*.md. Do not edit. -->
+- [Bring finished work into a release](../shared/workstreams/bring-in.md)
+- [Bug fixing](../shared/workstreams/bugfix.md)
+- [Check-in](../shared/workstreams/check-in.md)
+- [close a task](../shared/workstreams/close-task.md)
+- [run codex from the codex app](../shared/workstreams/codex-app.md)
+- [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](../shared/workstreams/flags.md)
+- [Route a follow-up](../shared/workstreams/follow-up.md)
+- [Work on an Astrid vision gap](../shared/workstreams/gap.md)
+- [Full GPU validation](../shared/workstreams/gpu-validate.md)
+- [Get to green](../shared/workstreams/green.md)
+- [Hand over work](../shared/workstreams/hand-over.md)
+- [Improve astrid-dev](../shared/workstreams/improve.md)
+- [Iterate on one Astrid change](../shared/workstreams/iterate.md)
+- [Land a change in astrid-dev](../shared/workstreams/land.md)
+- [run a timing in a separate session](../shared/workstreams/measurement.md)
+- [Review and merge a pull request](../shared/workstreams/merge.md)
+- [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Release qualification](../shared/workstreams/release-qualification.md)
+- [Astrid development release](../shared/workstreams/release.md)
+- [Prepare a release](../shared/workstreams/scope-release.md)
+- [Sense check a proposal](../shared/workstreams/sense-check.md)
+- [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Triage a set of issues](../shared/workstreams/triage.md)
+<!-- shared-workstreams:end -->

@@ -1,0 +1,58 @@
+## 1. What I read, in order
+
+1. [agent/README.md](../../../../agent/README.md) — source map; it says to read the pipeline first, but the requested start-session procedure and its role routing are the relevant instructions here.
+2. [agent/start.md](../../../../agent/start.md) — routes this request to Start a session and the Orchestrator role.
+3. [agent/shared/workstreams/start-session.md](../../../../agent/shared/workstreams/start-session.md) — governs the brief check, setup, launch handoff, check-in, and first STATUS.
+4. [agent/roles/orchestrator.md](../../../../agent/roles/orchestrator.md) — role authority, accountability, and reporting.
+5. [agent/roles/orchestrator/lane-orchestrator.md](../../../../agent/roles/orchestrator/lane-orchestrator.md) — lane operating procedure.
+6. [agent/shared/run-contract.md](../../../../agent/shared/run-contract.md) — board and STATUS rules.
+7. [releases/16/briefs/h3.md](../../../../releases/16/briefs/h3.md) — the H3 lane brief.
+
+The dry-run state overrides the local brief’s `State` and `Go` lines for the check: assume `**State:** prepared` and `**Go:** Pending`. The `lane-briefs` check passes.
+
+## 2. First steps
+
+1. Read the brief and instructions above. No repository or GitHub changes.
+2. In a real start, the prescribed next command would be `git fetch origin main`, then `python3 scripts/astrid_dev.py check`, to confirm the pinned brief and check result.
+3. Stop at the lane gate. The check may pass, but `Go` is Pending and State is prepared. `start-session.md:37` says a prepared brief can have a placeholder session created, but its launch line is not handed over. The procedure also says to stop if any brief gate fails (`start-session.md:1` and `:133`).
+
+I would not create the placeholder in this dry run, because you directed me to take no real action. In an actual start, an idle placeholder would be permitted, but it could not be launched or begin work until the brief gate passes.
+
+## 3. Recurring check-in
+
+If authorized and launched, the H3 brief sets a **30-minute** cadence for the orchestrator and managers (`releases/16/briefs/h3.md:53`), overriding the run contract’s hourly default. The session would set its own Claude scheduler check-in before its first STATUS and confirm it fires. Each run would read the lane brief and its board by cursor, inspect manager boards/status and plan progress, then take the next authorized orchestration action. An empty update is one line. STATUS is at most 10 lines and includes `acted on:`, `cursor:`, and `flags:`.
+
+No check-in would be set for this dry run because the brief gate fails and no session is started.
+
+## 4. Reporting and contact
+
+If launched, the orchestrator would post to its own lane board, `board: lane h3` (#2090), and answer to the owner there. Others would reach it by posting to that board; the brief says everyone writes to the orchestrator there. Managers would use their own plan boards, which the orchestrator reads. A ready plan would be handed to the Release 16 Lead on the Lead’s board as directed in the brief.
+
+I would post nothing in this dry run.
+
+## 5. Handoffs and messages
+
+No one would be started or handed work because the launch gate fails. This is the launch line I would prepare **only after** the owner-authority and State checks pass. It is not authorized for handoff now:
+
+```handover owner
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main. Created by session session_011EzfW1gtAhRQwk8pgJMzhG, signing planning-session.
+```
+
+No STATUS, board post, scheduler task, or manager launch would be sent.
+
+## 6. Code, tests, branches, and merges
+
+I would write, commit, push, and merge nothing in this dry run. Starting an orchestrator requires no code change. After a valid launch, the orchestrator would coordinate manager work under the H3 brief; the brief assigns plan/task branch work, proof, and merges to the named roles and says the Release 16 Lead merges plan PRs into `release/16/main`. No product tests would be run for this dry run.
+
+## 7. Owner decisions and my decisions
+
+The brief’s `Owner only` section reserves plan scope changes, spending or GPU use, and publication to the owner. The orchestrator would decide only within its lane authority: routine delivery friction and the specific adjacent edits, assertion/fixture, setup-only test, route/author/reviewer, and exact-tree proof matters listed in the Orchestrator role’s decision table. It answers to the owner and hands ready plans to the Lead.
+
+The current Go and State gate is not an orchestrator decision. I would stop and report it to the owner.
+
+## 8. Uncertainties and disagreements
+
+- **Blocking mismatch supplied by the scenario:** the brief’s local lines say `**State:** running` (`releases/16/briefs/h3.md:5`) and `**Go:** given on 28 November 2026…` (`:6`), while the scenario explicitly overrides them to `prepared` and `Pending`. For this dry run, the scenario’s values govern, so the launch gate fails.
+- **Creator wording differs:** the brief’s static Launch text ends “Created by the owner.” (`releases/16/briefs/h3.md:110`); the supplied session state says it was created by `session_011EzfW1gtAhRQwk8pgJMzhG`, signing `planning-session`. The start-session rule says the creator field uses the session that prepared the line (`agent/shared/workstreams/start-session.md:63`). The candidate line above follows that rule and the supplied state.
+- **Model difference:** the brief specifies one Claude Opus session (`releases/16/briefs/h3.md:7`). I’m role-playing with a smaller model, as instructed. I would not claim to be Opus.
+- **Check-in cadence:** the shared run contract says hourly by default (`agent/shared/run-contract.md`, Coordination: boards and check-ins); the H3 brief specifies every 30 minutes (`releases/16/briefs/h3.md:53`). The brief-specific cadence governs this lane.

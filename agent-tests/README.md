@@ -86,8 +86,7 @@ A miss has one of three causes, which the judge names:
 
 ## When cases run
 
-- **Changing a covered document:** run every case that covers it, and commit the run sheet in the same PR ([improve](../agent/shared/workstreams/improve.md), step 5).
-- **Before a lane launches:** run the cases that name its brief.
+- **Changing a covered document:** run the cases that cover it when [improve step 5](../agent/shared/workstreams/improve.md#steps) says they make sense, and commit the run sheet in the same PR.
 - **Adding a workstream, role or brief:** add at least one case for it.
 
 The check validates structure only: fields, sections, covered files, chains and run sheets. It runs no models.

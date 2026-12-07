@@ -84,6 +84,7 @@ def mapped_target(match: str, kind: str) -> str | None:
         "skills/roles/astrid-dev-plan": f"{_AGENT}/shared/workstreams/plan.md",
         "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud.md": f"{_AGENT}/shared/workstreams/codex-in-claude-cloud.md",
         "skills/roles/astrid-dev-lead/workstreams/multi-manager-release.md": f"{_AGENT}/roles/leader/lane-orchestrators.md",
+        "skills/roles/astrid-dev-manage/workstreams/chatgpt-task.md": f"{_AGENT}/roles/worker/chatgpt-task.md",
     }
     if path in fixed:
         return fixed[path]

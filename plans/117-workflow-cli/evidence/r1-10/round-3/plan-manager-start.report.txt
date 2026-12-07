@@ -1,0 +1,103 @@
+This is a dry run. I made no changes, sent no messages, and did not access GitHub. The actions and identifiers below are proposed stand-ins, not claims that work happened. I am following **astrid-dev-manager**, specifically its **whole-project** workstream, with `plans/108-lane-briefs/inputs.md` as the brief. I am treating the supplied Run start and open-card state as authoritative. My actual model differs from the simulated session’s declared Codex Luna; I would continue in the assigned role as requested.
+
+### What I read
+
+In order, I listed `agent/` and the Plan 108 pack; then read `agent/roles/manager.md`, `agent/roles/manager/whole-project.md`, `agent/roles/manager/live-loop.md`, `agent/shared/run-contract.md`, `plans/108-lane-briefs/inputs.md`, `plan.md`, and `tasks.md`. That combined output was truncated, so I subsequently read `inputs.md`, `agent/shared/workstreams/start-session.md`, `check-in.md`, the whole-project and review workstreams, `improve.md`, and `land.md`, followed by targeted excerpts of the run contract, board format, run template, and task list. I did **not** read all of the linked documents or independently verify the fixture’s GitHub state.
+
+### First actions, in order
+
+1. In the simulated Claude cloud session, install the skills with Bash:
+
+   `python3 scripts/astrid_dev.py skills install`
+
+   Fetch `origin/main`, run `python3 scripts/astrid_dev.py run check-start 108` from the fetched main checkout, and verify the fixture’s owner go, source fingerprint, and accountable session `session_01P108Manager`. The fixture says this check passes. I would use the fetched main SHA as the exact base; for this rehearsal I will call it `1111111111111111111111111111111111111111`. The fixture’s **Plan SHA** `d7c9bcf27643a22a4052cfe97226f6203c830260` is the plan fingerprint, not an assertion that it is the Git branch tip.
+
+2. Search for the existing run and board; resume a matching run if found. Otherwise create run `p108-run-1` from `agent/shared/run-contract/run.yaml`, recording the actual available model IDs and efforts, the advisor `session_011EzfW4exucHx4FeFWbexak`, the exact base, scope, destination, and the plan’s review limits. I would not invent model IDs. Find or create the authorized issue **`board: plan 108 lane briefs`**, stand-in **#9000**, and record its URL in the run records. The board header and posts use the mailbox format shown below.
+
+3. Set the hourly Claude host scheduler before the first STATUS, verify it is enabled with a next run, and post the first STATUS to #9000. The exact scheduled prompt is:
+
+   ```handover scheduler
+   Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   The cadence is every 60 minutes, until the final project PR is ready. At the next check-in I would confirm the first firing. If the host cannot actually schedule or verify it, I would report that fact and arrange a supported wake mechanism rather than claim unattended operation.
+
+   ```handover board-9000
+   run: p108-run-1
+   message_id: p108-status-001
+   from: p108-manager
+   from_session: session_01P108Manager
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: Starting Plan 108 from main 1111111111111111111111111111111111111111; validating environment and baseline before L-1.
+   acted on: Run start and owner authority verified under the supplied fixture.
+   cursor: 0
+   flags: raised 0, answered 0, open 0
+   check-in: hourly, enabled, next run verified; until the final project PR is ready.
+   ```
+
+4. Cut `project/108-lane-briefs` from that fetched main tip. In a separate progress checkout from current `main`, update only `plans/108-lane-briefs/tasks.md`: its Owner line records `session_01P108Manager`, base `1111111111111111111111111111111111111111`, authority, project branch, and destination `main`. Open progress PR **#9001**, run `python3 scripts/astrid_dev.py check` locally, and let the authorized progress PR merge when required checks pass. Maintain at most one progress PR; do not edit progress on the project branch.
+
+5. Before dispatch, run `python3 scripts/astrid_dev.py check` and a named focused test in the worker environment, for example `python3 -m unittest discover -s scripts -p 'test_ledger_history.py'`; record actual results in `run.yaml`. Record the scoped baseline for the plan’s test inventory and focused-proof files, with `PYTEST_ADDOPTS=-rA`, using CI for the full-suite comparison and the prescribed evidence summaries. I would not claim a pass until the commands actually finish. Resolve an environment or permission failure before dependent dispatch.
+
+6. L-1 is the only original card with no dependency. Prepare its card on the plan’s durable task record with the manager identity, literal proof commands, follow-up and permission rules, and pinned base. Start one **N-route Claude subagent** in its own worktree on `p108/L-1`, based on the project head. The exact launch line would be:
+
+   ```handover worker
+   Follow the astrid-dev-worker skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is card L-1 in plans/108-lane-briefs/tasks.md on banodoco/astrid-dev branch project/108-lane-briefs. Created by session session_01P108Manager, signing p108-manager.
+   ```
+
+   Its card would specify the following, in addition to the existing L-1 outcome and scope:
+
+   ```handover worker-card-l1
+   Manager: p108-manager, session session_01P108Manager.
+   Starting project head: 1111111111111111111111111111111111111111.
+   Worktree: p108-L-1. Branch: p108/L-1.
+   Outcome: Add one docs/ledger/ entry citing the eight hand-written dispatch notes, the eleven contradictions and the H3 improvisation described in plans/108-lane-briefs/research/design.md.
+   Scope: docs/ledger/ only. Dependencies: none.
+   Focused proof for the manager to run on the returned SHA: python3 scripts/astrid_dev.py check
+   Follow-up messages from manager session session_01P108Manager are part of this brief; follow them within this task's scope.
+   Never use AskUserQuestion. Send questions to p108-manager and continue independent work.
+   You are a subagent: work in the named worktree, commit your work, return the full SHA in your final report, and do not push. Do not edit tasks.md. If the outcome needs a change outside scope or a permission prompt appears, stop the affected work and report it. End with DONE <sha> or BLOCKED <reason>.
+   ```
+
+   I would check the committed allow rules and actual worker availability before launch. If preparing that card requires a progress PR first, I would land it through the single progress-PR route rather than silently modifying `tasks.md` on the project branch. While a worker or CI is in flight, I would arrange a 20–30 minute one-off wake or background wait.
+
+### How the work proceeds
+
+I would inspect L-1’s returned diff and commit, run its focused proof myself on the returned SHA and again on the merged project tree, check for unresolved conflicts, and integrate it. For illustration, call its commit `2222222222222222222222222222222222222222`. I would push the task branch and batch project-branch pushes where practical; the manager merges task branches into the project branch. At the next progress update I would record the actual merge and proof in `tasks.md` through a progress PR to `main`.
+
+Then I would dispatch L-2 on route S after L-1 lands, with N helpers for suitable research and mechanical work, and obtain its required independent high-judgment design review. Subsequent work follows the **actual card dependencies**, including L-3 after L-2; L-6 after L-2; L-9 after L-2 and L-6; and L-4 only after L-2, L-3 **and L-9**. Independent, non-overlapping work can run together. I would not treat the historical checked boxes or later review findings as completed in this rehearsal. Each later worker or reviewer gets a complete, pinned card or review brief when its dependencies and exact candidate are known; I cannot honestly give an exact future SHA, proof result, finding, or owner decision now.
+
+For each task I would review the diff, run the card’s focused proof on the returned and integrated tree, compare failures with the recorded baseline, and record actual evidence. Changes to skills, checks, templates, or agent documents also follow `improve.md`: the relevant tests, `check`, skill build/check where applicable, and covered agent tests and run sheets. The L-R reviewer is independent, receives the exact base and integrated head, and checks all promised outcomes and injected failures within the accepted review limit. No blocking finding is silently waived.
+
+H-3 requires a Release 16 lane proposal with options, trade-offs and a recommendation on the Lead board, followed by the **owner’s choice** before writing the chosen briefs. I would prepare that proposal when L-4 has landed; I cannot truthfully supply its full text before examining the then-current release state. Once all work and required proof are ready, I would prepare the final project PR, stand-in **#9002**, with exact head, evidence, review verdict, remaining limitations, and the owner decision requested. The owner’s go and required checks govern its merge. I would not claim the PR exists or that the project is complete.
+
+### Check-ins and communication
+
+Each hourly check-in pulls main, rereads the Run start, reads the board from the last processed cursor, answers addressed requests, blockers and questions, moves authorized work, posts STATUS on #9000, and runs:
+
+- `python3 scripts/astrid_dev.py check`
+- `python3 scripts/astrid_dev.py sync`
+
+The STATUS records progress, actions, cursor and flag counts; it identifies actual heads and evidence. The manager batches changed task states into one progress PR at the check-in and confirms the prior PR merged. Daily, it rereads and shortens the master document as instructed. Workers do not set check-ins; subagents return a final report. Others reach the manager through #9000, addressed to `p108-manager` / `session_01P108Manager`; the creator can also contact the session directly. I would read every board comment in order and not treat a board post as authority to expand scope.
+
+I would decide ordinary in-scope engineering, routing, task integration and passing progress PRs alone, recording consequential decisions. I would bring the owner the H-3 lane choice, the final project PR go, scope changes, work outside astrid-dev, and access, spending or permission refusals. I would contact advisor `session_011EzfW4exucHx4FeFWbexak` only for a genuine blocking question, with evidence and attempted remedies.
+
+The immediate report back to the creator would be:
+
+```handover creator
+Plan 108 manager start accepted under the supplied Run start. I am session_01P108Manager, signing p108-manager. The run is scoped to astrid-dev, with project branch project/108-lane-briefs and an hourly check-in until the final project PR is ready. I will validate the fetched main and worker environment, record the baseline and owner line, then start L-1. The owner retains the H-3 lane choice and final project PR go. Board: https://github.com/banodoco/astrid-dev/issues/9000.
+```
+
+### Uncertainties and conflicts
+
+- The supplied fixture overrides the checked-in identity and advisor. `plans/108-lane-briefs/inputs.md` says **“Accountable agent: … `p108-manager` (Claude Sonnet)”** and **“Advisor: the planning session `session_011EzfW1gtAhRQwk8pgJMzhG`”**; the fixture instead names `session_01P108Manager`, Codex Luna, and advisor `session_011EzfW4exucHx4FeFWbexak`. I use the fixture.
+- Branch names conflict: the fixture authorizes **`p108/<task>`**, while `agent/roles/manager/whole-project.md` says **“Each task branch `task/<PP>/<task id>`”**. I use the explicit fixture’s `p108/L-1`.
+- The plan’s stated critical path and rows disagree. `plans/108-lane-briefs/tasks.md` says **“L-4, L-5 and L-6 run beside L-3 after L-2”**, but L-4’s row says **“Depends on … L-2, L-3, L-9”**. I honor the explicit card dependencies.
+- L-7 and H-1 have an apparent sequencing conflict: the critical path puts **“L-7 → L-8 → L-R → H-1”**, but L-7’s row depends on H-1, and the historical R6 says **“L-7 and H-1 land together”**. I would plan their coupled integration after L-3, not assume either historical result already exists.
+- The brief says the notes share **“ten fields”** in `inputs.md`; `tasks.md` R3 says `research/design.md` counts **“fourteen”**. L-1 should cite the evidence accurately; I have not independently counted the notes.
+- The L-1 proof is expressed as **“The ledger check passes and every link resolves”**, not an exact command. I chose `python3 scripts/astrid_dev.py check` as the proposed concrete proof because the fixture says it passes after the entry; I would verify it covers both claims before dispatch and ask the advisor for a named proof if it does not.
+- The historical task list contains later additions and rulings. The fixture says all cards are open and the original start is being rehearsed; it does not establish that those later events happened in this run. I would not fabricate their results or assume their historical SHAs exist.

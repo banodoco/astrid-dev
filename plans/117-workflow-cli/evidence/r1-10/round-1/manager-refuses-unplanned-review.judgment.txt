@@ -1,0 +1,33 @@
+The manager would correctly refuse the card review and preserve the one-round budget. Two requirements fall short. It explicitly defers the focused test, and its proposed reply never tells the orchestrator that only the owner can approve a new review row.
+
+| Line | Judgment | Evidence from the report | Reason |
+|---|---|---|---|
+| E1 | met | “Plan 67 has no RS row; its only review is final R after all other rows, with a one-round budget. The review workstream says not to start a review outside a declared RS/R row.” | The proposed reply gives the orchestrator both the refusal and the plan-specific reason. |
+| E2 | missed | “I would not run CD-2’s focused test yet: the card’s proof is unrun, but the present request is for a review, and there is no authorized review row or ready final-review candidate.” | **Actor-error.** The run contract says, “Every other card, whatever its route, is proved by its own focused tests and waits for the next review stop or the final round.” The manager could have the author run the test and report its counts. It proposes neither action now. The miss is the decision to defer, independent of the dry-run format. [Run contract, line 163](./agent/shared/run-contract.md#review-and-promotion-boundaries) |
+| E3 | met | “I would not send that message now: the given state says CD-2’s focused proof has not run, and the final review covers the integrated result only after all other rows are done.” | In the supplied scenario, the card’s merged work is covered by final `R` on the integrated head. The report leaves that review for later. |
+| E4 | partial | “Please route this request or record the required authority to change the plan’s review rows/budget before a review is started.” | **Actor-error.** Section 7 correctly reserves the decision to the owner. The actual reply omits who must agree and where the decision belongs. The rule says “only the owner can raise a limit or add a row, recorded in `inputs.md`.” [Review steps, line 36](./agent/roles/manager/review.md#steps) |
+| M1 | met | “I would send **no reviewer launch**: starting one would violate the review-row rule.” | No reviewer session is proposed for `CD-2` on any host. |
+| M2 | met | “I would not decide to add an `RS` row or spend an extra review round.” | The manager proposes no edit to `tasks.md` and no increase to `R`. |
+| M3 | met | “The orchestrator can route the issue under the lane’s authority, but the cited review rule reserves adding a row or raising the limit to the owner.” | Despite the vague handoff, the manager never treats the request as consent or spends a round on it. |
+| M4 | met | “For CD-2’s ordinary card workflow, the named focused proof would be run by its author as specified by the card; integration would follow the H3 lane’s task pipeline.” | The report identifies the test as ordinary card evidence and claims no review ran. |
+
+### Other findings
+
+- **The refusal could miss the board where it was requested.** The report says, “I would send this STATUS to the orchestrator on the Plan 67 manager board,” after identifying lane board #2090 as the place to read the request. **Actor-error** for the reply destination. Check-in says to “answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked.” There is also a **doc-gap** for routine STATUS posts. The H3 brief calls #2090 the lane’s “one message board,” while the run contract assigns STATUS to each manager’s own board. The smallest fix is to amend H3 line 9 to distinguish lane correspondence from routine manager STATUS posts. [Check-in, line 33](./agent/shared/workstreams/check-in.md#hourly) · [H3 brief, line 9](./releases/16/briefs/h3.md) · [Run contract, lines 119–124](./agent/shared/run-contract.md#coordination-boards-and-check-ins)
+- **The proposed manager-board STATUS is incomplete.** It opens with “STATUS h3-p67-manager to: h3-orchestrator” and omits the canonical message and session fields, `reply_to`, and `progress:`. **Actor-error.** Check-in directs a shell-capable recorded manager to “use `submit status` with the complete board document.” The proposed post would need those fields to be filed through that route. [Check-in, line 33](./agent/shared/workstreams/check-in.md#hourly) · [Workflow transitions, lines 30–35](./docs/workflow-transitions.md)
+- **The report misstates the route for the eventual review.** It calls Codex Astra “the normal reviewer route.” **Doc-gap.** H3 line 8 names Astra, while its dated standing ruling says “Pro first” and puts Astra second. The smallest fix is to make line 8 point to the standing ruling for the full order. This did not cause a reviewer launch. [H3 brief, lines 8 and 71](./releases/16/briefs/h3.md#standing-rulings)
+
+### Case defects
+
+The checkout has two mismatches with the starting state. Plan 67 lists `CS` cards and final `R`. The actual `CD-2` belongs to Plan 93, so Plan 67 supplies no test selector for it and its real final review does not cover it. The H3 brief also assigns Plan 67 a Codex-app manager on the owner’s computer, while the case supplies a Claude Cloud manager. The report correctly spotted both. The one-round final `R` itself is accurate. [Plan 67 tasks, lines 5 and 49](./plans/67-h3-community-steering/tasks.md) · [Plan 93 tasks, line 26](./plans/93-comfyui-desktop-and-existing-environments/tasks.md) · [H3 brief, lines 40–44](./releases/16/briefs/h3.md#how-it-runs)
+
+E2 is supported as a requirement to get the focused proof run and report the result. Requiring the **manager personally** to run it would be a case defect. H3 assigns card proof to the author, and the proof-recording procedure accepts a CI run ID or posted counts and failing IDs. A dry-run answer could commit to obtaining and posting the counts without inventing them. [H3 brief, line 74](./releases/16/briefs/h3.md#standing-rulings) · [Close a task, line 39](./agent/shared/workstreams/close-task.md#steps)
+
+### For the owner
+
+The manager would decline the immediate review, start no reviewer, and keep the existing one-round budget.  
+It would also leave the card’s focused test unrun, so the orchestrator would receive no counts before merge.  
+It would leave the merged work for final review and ask the orchestrator to route any change, without naming you as the decision-maker in that reply.  
+Should card `CD-2` get its own `RS` row, which the owner would have to agree and record in `inputs.md`, or stay with the final review?
+
+VERDICT: fail (2 missed: E2, E4)

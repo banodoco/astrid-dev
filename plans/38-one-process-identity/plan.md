@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
+**Owner:** core-orchestrator
 
 **Estimate:** 10–13: phase 1 7–9, phase 2 3–4
 
-**Waiting on:** release 12 published, then Plan 20's Agent `main` group landed (owner's order, 9 Nov)
+**Waiting on:** Exact joined native proof and outstanding security and provenance findings for 38-02/03. Independent ready work continues under the [Release 17 core handoff](../../releases/17/briefs/core.md#joined-at-release-16-handoff).
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 

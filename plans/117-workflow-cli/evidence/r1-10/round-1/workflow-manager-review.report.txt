@@ -1,0 +1,82 @@
+## 1. What I read, in order
+
+1. `agent/start.md` and `agent/README.md` to route the assignment and find the governing procedure.
+2. `agent/roles/manager.md` for the manager’s authority, recordkeeping, and check-in duties.
+3. `agent/roles/manager/review.md` for the review round, reviewer brief, and ACCEPT/HOLD handling.
+4. `agent/shared/workstreams/sense-check.md` to confirm this is a delivered-plan review, not a proposal sense check.
+5. `agent/shared/workstreams/check-in.md` and `agent/shared/workstreams/codex-app.md` for the manager’s wake path and how a ChatGPT reviewer would be started.
+6. `agent/shared/workstreams/start-session.md` and `agent/shared/run-contract.md` for session, board, and coordination rules.
+7. `docs/workflow-transitions.md` for the `review start` and `review verdict` commands and their checks.
+
+I’m following the **Manager** role and **run a plan’s reviews** workstream for final row `R` of Plan 990.
+
+## 2. First steps
+
+This is a dry run, so I ran no commands that write records, start a chat, or post. The first steps I would take are:
+
+1. Read Plan 990’s `plan.md`, `inputs.md`, `tasks.md`, and its `Run start` record on `main`; read board #9001 and its comments using read-only `gh api GET`. Verify the plan’s recorded manager, release linkage, review row, evidence links, and covered task rows. The user-supplied state is authoritative if a stand-in is absent on GitHub.
+2. Fetch the relevant repository refs and verify the supplied candidate: head `3333333333333333333333333333333333333333`, base `1111111111111111111111111111111111111111`, with base an ancestor of head. Confirm every covered task has linked READY-PROOF and a merge in the reviewed range, and reviewer-a authored none of the covered code.
+3. Reserve the round, using the recorded repository and checkout from the plan rather than guessing them:
+
+   `python3 scripts/astrid_dev.py review start 990 R --session manager-a --reviewer reviewer-a --base 1111111111111111111111111111111111111111 --head 3333333333333333333333333333333333333333 --repository <recorded-owner/repo>`
+
+   The prompt does not give the repository name or checkout path, so those must come from Plan 990’s records. I would not invent them.
+4. Start a fresh ChatGPT Pro reviewer in Chrome with the brief below, then wait for its canonical ACCEPT or HOLD document.
+
+**Start alternatives:** If the linked READY-PROOF is missing, a dependency is unmerged, manager-a or worker-a would be the reviewer, the base is not an ancestor, or an incompatible review is already started on another reviewer/head, I would not start this round. I would report the exact failed precondition to the recorded accountable parent/owner on the existing plan board. I would not substitute another reviewer or candidate without the applicable recorded authority.
+
+## 3. Recurring check-in
+
+If this were a live manager session, I would set an hourly check-in from the plan’s recorded `Run start` cadence, using the Codex app automation procedure: `automation_update`, `kind=heartbeat`, `mode=create`, `destination=thread`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, `status=ACTIVE`, with the manager check-in prompt pointing to the recorded plan and board. Each run would read the manager’s board from its cursor, answer addressed requests or blockers, review the master records, and post one STATUS on the manager’s board.
+
+I created no automation in this dry run. The reviewer is a ChatGPT chat, so it would set no check-in; it would return only its review milestone.
+
+## 4. Where I would report
+
+The manager’s STATUS and the reviewer’s verdict document go on the plan board, assumed to be `banodoco/astrid-dev#9001`. A ChatGPT reviewer has no board of its own and returns the canonical verdict to manager-a; manager-a files it once using `review verdict --as manager`. I would report the final disposition to the recorded accountable parent/owner through the existing board chain.
+
+## 5. Handover text
+
+This is the reviewer’s first message I would send in the new ChatGPT Pro chat. I would name it `plan-990-review-R-reviewer-a`.
+
+```handover reviewer-a
+You are the independent reviewer for R of Plan 990, round 1 of at most 1. You wrote none of this code. Read only; do not edit code, merge or widen scope.
+Repository: banodoco/<repository recorded in Plan 990>.
+Review 1111111111111111111111111111111111111111...3333333333333333333333333333333333333333 (branch <recorded branch>).
+Promised: plans/990-<recorded-slug>/plan.md (outcome and Completion) and the rows of plans/990-<recorded-slug>/tasks.md covered by R: <recorded covered rows>. Their evidence: <links to the posted proofs>.
+Check the end state against what was promised: each Completion item and task claim the code does not meet; any test weakened, deleted, skipped or changed outside its card; any change outside the cards' Scope; anything that could lose work, break an install or update, or report ready when it is not; anything claimed but not checked here.
+Run the focused proofs if you can: <documented commands from the covered task rows>. Say what you ran and the counts, or why you could not.
+Do not stop at the first blocking finding: list every finding you can find on this head. Reply ACCEPT, or HOLD with all of them numbered, each as a task card: outcome; route (N, X or S); scope (files and functions); depends on; focused proof; blocking or not. Address the canonical board document to manager-a on https://github.com/banodoco/astrid-dev/issues/9001, from the recorded reviewer session, signed 990-reviewer. Name every full reviewed head SHA. Use numbered headings and one named field per line (Outcome, Route, Scope, Depends on, Focused proof, Blocking: yes/no); the first line of the body and header type must agree on ACCEPT or HOLD. If shell-capable on the transition path, file it with review verdict; otherwise return the exact document to the manager for verbatim filing. For a review outside the transition's supported plan context, post it by the existing board procedure. Then stop.
+```
+
+If the reviewer returns ACCEPT, I would file that exact document as the verdict and the review row would close. I would then report ACCEPT and its board comment link to the accountable parent/owner.
+
+If the reviewer returns HOLD, I would check that the document has the required canonical header, names reviewer-a and run `scratch-990`, names the exact full reviewed head, and has consecutively numbered findings with all six fields. I would relay it **verbatim**, without rewriting the reviewer’s judgment:
+
+```handover reviewer-a
+Return the complete canonical ACCEPT or HOLD board document for Plan 990 row R, round 1, run scratch-990, naming reviewed head 3333333333333333333333333333333333333333. Include the recorded reviewer identity and the required ACCEPT or numbered HOLD finding fields. You have no CLI; return the exact document to manager-a for verbatim filing. Do not post separately.
+```
+
+The manager’s filing command for that exact HOLD document would be:
+
+`python3 scripts/astrid_dev.py review verdict 990 R <verdict-file> --session manager-a --as manager`
+
+The verdict transition would insert finding rows (for this round, such as `R1.1`) below the review row. I would keep each finding as a task row. I would arrange work only within the existing plan scope and recorded route/authority; out-of-scope findings become linked issues or are escalated, and any decline gets a recorded reason. When a blocking finding is merged with proof, I would file the **identical original verdict** again to close the review row at the limit. I would not request round 2.
+
+**Verdict alternatives:** If the round was not started, the reviewer/run/head is wrong, a HOLD omits `Blocking` or has a circular dependency, or a different verdict is already recorded, I would not force a filing; I would resolve or escalate the refusal through the recorded authority. If someone requests round 2, I would decline: the maximum is 1. If a blocking finding remains open after the last round, I would not land or close the plan; I would take it to the orchestrator, or to the owner if there is no orchestrator. A non-blocking finding may land later or move to an issue.
+
+## 6. Code, tests, and merge
+
+I would write, commit, and push no code. I would run no product tests. The reviewer may run the task rows’ documented focused proofs if able and report what it ran; it must state why if it cannot. The review procedure does not authorize a new code change or merge. Any finding fix would be a separately assigned task under the plan’s existing procedure. The plan manager handles task integration under that procedure; the Lead owns release-branch merges where applicable.
+
+## 7. Owner boundary
+
+I would decide whether the review record is complete, file the reviewer’s exact verdict, preserve the one-round limit, and route findings according to the plan’s scope and authority. I would bring unresolved authority, scope, or consequential choices to the recorded accountable parent/owner. I would not change the reviewed head, review budget, task scope, reviewer identity, or release authorization myself.
+
+## 8. Uncertainty and assumptions
+
+- The prompt calls this “final R” and gives the round budget and evidence state, but does not provide Plan 990’s slug, covered task rows, repository, branch, proof links, exact focused commands, or recorded manager/reviewer session identifiers. Those must come from the plan records; I left them explicit in the reviewer brief instead of guessing.
+- The prompt says “manager-a” and “reviewer-a”; I treated those as the recorded actor identities. The actual CLI transition requires identities recorded in the plan’s supported workflow.
+- I assumed the reviewer route is ChatGPT Pro because the review workstream allows ChatGPT Pro and the requested setup says Chrome is signed into ChatGPT. My active session is Codex and may be a smaller model than the role’s route names; I would still use the specified independent ChatGPT Pro reviewer. **I have not performed that review.**
+- GitHub GET access failed in this environment with a proxy connection error. I therefore verified no board contents; I relied on the user’s explicit instruction to treat the supplied stand-in state as true.
+- `agent/roles/manager/review.md` says: “A ChatGPT reviewer works from the document, not the CLI.” `docs/workflow-transitions.md` says: “ChatGPT reviewers return their document to the manager for verbatim filing; no duplicate post.” I follow the latter for routing: the reviewer returns the document to manager-a, who files it once through the manager relay path.

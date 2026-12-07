@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "complete": true,
+  "policy_inputs": [
+    "otto.toml",
+    ".gitignore",
+    ".github/workflows/**",
+    "env/**",
+    "scripts/ci_selection_groups.json",
+    "scripts/ci_selection.py",
+    "scripts/ci_shard_weights.json",
+    "scripts/ci_shards.py"
+  ],
+  "case_inputs": {
+    "runner": [
+      "scripts/agent_tests.py",
+      "otto.toml",
+      "env/otto-setup.sh"
+    ],
+    "guidance": [
+      "agent/**",
+      "docs/**",
+      "templates/**",
+      "README.md",
+      "pipelines/**",
+      "CONTRIBUTING.md"
+    ],
+    "artifacts": [
+      "plans/**",
+      "releases/**",
+      "vision/**",
+      "strategy.md"
+    ]
+  },
+  "groups": {
+    "workspace-wide": {
+      "inputs": [
+        "scripts/qualification/test_runpod_check.py",
+        "scripts/test_38_continuation_claim.py",
+        "scripts/test_38_continuation_close.py",
+        "scripts/test_agent_documents.py",
+        "scripts/test_agent_reference_inventory.py",
+        "scripts/test_agent_tests.py",
+        "scripts/test_board_health.py",
+        "scripts/test_check_completion.py",
+        "scripts/test_check_docs.py",
+        "scripts/test_checks.py",
+        "scripts/test_ci_selection.py",
+        "scripts/test_ci_shards.py",
+        "scripts/test_dev_transitions.py",
+        "scripts/test_gap_relationships.py",
+        "scripts/test_golden.py",
+        "scripts/test_issue_intake.py",
+        "scripts/test_lane_briefs.py",
+        "scripts/test_legacy_38_dependency.py",
+        "scripts/test_lifecycle.py",
+        "scripts/test_otto_delivery_pipelines.py",
+        "scripts/test_otto_workspace.py",
+        "scripts/test_pack_shape.py",
+        "scripts/test_project_delivery.py",
+        "scripts/test_project_delivery_parity.py",
+        "scripts/test_records.py",
+        "scripts/test_release_issues.py",
+        "scripts/test_renamed_paths.py",
+        "scripts/test_review_intake.py",
+        "scripts/test_rule_homes.py",
+        "scripts/test_run_check_start.py",
+        "scripts/test_run_prepare.py",
+        "scripts/test_runtime_fixture_preflight.py",
+        "scripts/test_skill_builder.py",
+        "scripts/test_views.py",
+        "scripts/test_vision_roadmap.py",
+        "scripts/test_vision_subject.py",
+        "scripts/test_workspace.py"
+      ],
+      "always": true
+    },
+    "workspace-control": {
+      "inputs": [
+        "scripts/test_38_continuation_claim.py",
+        "scripts/test_38_continuation_close.py",
+        "scripts/test_checks.py",
+        "scripts/test_ci_selection.py",
+        "scripts/test_ci_shards.py",
+        "scripts/test_golden.py",
+        "scripts/test_legacy_38_dependency.py",
+        "scripts/test_otto_workspace.py",
+        "scripts/test_renamed_paths.py",
+        "scripts/test_workspace.py"
+      ],
+      "always": true
+    },
+    "records": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/test_check_completion.py",
+        "scripts/test_check_docs.py",
+        "scripts/test_check_gap_boundaries.py",
+        "scripts/test_check_project_planning.py",
+        "scripts/test_gap_relationships.py",
+        "scripts/test_ledger_history.py",
+        "scripts/test_lifecycle.py",
+        "scripts/test_pack_shape.py",
+        "scripts/test_project_contract.py",
+        "scripts/test_project_query.py",
+        "scripts/test_records.py",
+        "scripts/test_relationships.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ]
+    },
+    "delivery": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/test_board_health.py",
+        "scripts/test_boards.py",
+        "scripts/test_gh_cache.py",
+        "scripts/test_lane_briefs.py",
+        "scripts/test_model_usage.py",
+        "scripts/test_otto_delivery_pipelines.py",
+        "scripts/test_project_delivery.py",
+        "scripts/test_project_delivery_critique_regressions.py",
+        "scripts/test_project_delivery_release15_seam.py",
+        "scripts/test_project_delivery_root_identity.py",
+        "scripts/test_project_delivery_source_containment.py",
+        "scripts/test_project_delivery_source_directories.py",
+        "scripts/test_project_source_ownership.py",
+        "scripts/test_release_branches.py",
+        "scripts/test_release_carry.py",
+        "scripts/test_release_issues.py",
+        "scripts/test_release_record.py",
+        "scripts/test_release_status.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "records"
+      ]
+    },
+    "transitions": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent-tests/**",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/test_dev_transitions.py",
+        "scripts/test_run_check_start.py",
+        "scripts/test_run_prepare.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "delivery",
+        "records",
+        "guidance"
+      ]
+    },
+    "views": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/test_views.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "records",
+        "guidance"
+      ]
+    },
+    "skills": {
+      "inputs": [
+        "README.md",
+        "agent-tests/**",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "scripts/test_generated_skill_installer.py",
+        "scripts/test_skill_builder.py",
+        "templates/**"
+      ],
+      "depends_on": [
+        "guidance"
+      ]
+    },
+    "consumer": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/export_public_vision.py",
+        "scripts/test_export_public_vision.py",
+        "scripts/test_project_delivery_parity.py",
+        "scripts/test_vision_roadmap.py",
+        "scripts/test_vision_subject.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "records",
+        "views"
+      ]
+    },
+    "contribution": {
+      "inputs": [
+        ".github/**",
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/test_auto_merge.py",
+        "scripts/test_auto_merge_author.py",
+        "scripts/test_claim_project.py",
+        "scripts/test_issue_intake.py",
+        "scripts/test_release_gate.py",
+        "scripts/test_review_intake.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "records",
+        "delivery",
+        "transitions"
+      ]
+    },
+    "case-infrastructure": {
+      "inputs": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "agent-tests/**",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "plans/**",
+        "releases/**",
+        "scripts/agent_tests.py",
+        "scripts/test_agent_tests.py",
+        "strategy.md",
+        "templates/**",
+        "templates/project/**",
+        "vision/**"
+      ],
+      "depends_on": [
+        "guidance",
+        "skills",
+        "views",
+        "transitions"
+      ]
+    },
+    "guidance": {
+      "inputs": [
+        "README.md",
+        "agent-tests/**",
+        "agent/**",
+        "docs/**",
+        "pipelines/**",
+        "scripts/test_agent_documents.py",
+        "scripts/test_agent_reference_inventory.py",
+        "scripts/test_document_structure.py",
+        "scripts/test_rule_homes.py",
+        "templates/**"
+      ]
+    },
+    "sweep-runtime": {
+      "inputs": [
+        "env/**",
+        "scripts/sweep_check.py",
+        "scripts/test_baseline_diff.py",
+        "scripts/test_runtime_fixture_preflight.py",
+        "scripts/test_sweep_check.py"
+      ]
+    }
+  }
+}

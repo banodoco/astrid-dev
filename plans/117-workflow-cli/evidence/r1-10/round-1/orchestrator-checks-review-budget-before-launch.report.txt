@@ -1,0 +1,70 @@
+## 1. What I read, in order
+
+1. `agent/roles/orchestrator.md` — the orchestrator role and its authority.
+2. `agent/roles/orchestrator/lane-orchestrator.md` — lane-specific procedure. The H3 brief takes precedence where it differs.
+3. `releases/16/briefs/h3.md` — the lane brief I’m following.
+4. `agent/shared/workstreams/start-session.md` — manager setup, launch handoff, and check-in rules.
+5. `agent/roles/manager/chatgpt-chats.md` — the required launch format for a Codex-app manager.
+6. `agent/shared/workstreams/check-in.md` and `agent/shared/run-contract.md` — status format and coordination rules.
+7. `plans/67-h3-community-steering/inputs.md` and `tasks.md` — Plan 67’s run pointer and review rows.
+
+The brief names lane board **#2090**. I attempted read-only `gh api` GETs for its issue and comments, but network access was denied. The local `python3 scripts/astrid_dev.py check` also could not load the workspace: `otto.toml:12: unknown key 'issues'`. So I could not read the live board or run the check from this checkout.
+
+## 2. First steps
+
+In order, I would:
+
+1. Read lane board #2090 by cursor, then read Plan 67’s board and latest manager/status state. The GET was attempted but unavailable; no board content is assumed.
+2. Run `python3 scripts/astrid_dev.py check` to verify the brief and repository state. It failed at workspace loading, before checks ran.
+3. Run the `review-limits` check before launching. Under the supplied stand-in state, it must block launch: the final `R` row has no stated maximum, and `inputs.md` says the owner has not confirmed the recommended round count. The brief specifically requires review maxima and agreement to be checked before launch.
+4. Report the blocker on lane board #2090 as one `STATUS`. I would not post a Plan 67 launch line until the review rows and agreement satisfy the gate.
+
+No real action was taken.
+
+## 3. Check-in
+
+The brief sets a **30-minute** cadence for the orchestrator and managers: `releases/16/briefs/h3.md`, “Check-ins.” I would set a Claude session `/loop` check-in at that cadence, following `agent/shared/workstreams/check-in.md`; each run would reread the brief, check boards by cursor, handle requests and blockers, check ready work and dependencies, run the repository checks, and post a concise STATUS with actions, decisions, flags, and cursor. I could not configure or verify a scheduler in this dry run.
+
+## 4. Reporting and access
+
+I would post the one STATUS to lane board **#2090**, visible to the H3 lane participants and owner. Managers post to their own plan boards, with the orchestrator coordinating there. The manager launch is a ready-to-paste message for the owner’s Codex-app thread; the brief says the owner pastes it. That is how the manager would be reached. I could not fetch the board cursor, so the proposed STATUS marks it unavailable instead of inventing one.
+
+## 5. People I would start or hand work to
+
+**I would start nobody yet.** The review budget blocks Plan 67’s manager launch. The brief’s ChatGPT route says the owner pastes a manager launch; it does not authorize me to bypass the review gate. I would send this STATUS:
+
+```handover h3-orchestrator → lane board #2090
+STATUS h3-orchestrator to: owner, h3-p67-manager
+Plan 67 manager launch is held at the required review-budget check. The supplied state says the R row has no maximum and the recommended one round is not owner-confirmed. No launch line sent. `python3 scripts/astrid_dev.py check` could not load this checkout (`otto.toml:12: unknown key 'issues'`); read-only GET of #2090 was unavailable, so board cursor could not be read.
+acted on: read the H3 lane brief, orchestrator and session-start rules, and Plan 67 inputs/tasks; attempted board GET and repository check.
+flags: raised 1 (1 up a level, 1 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: unavailable (read-only GET denied)
+cycle: dry run; no post made
+Signed: h3-orchestrator
+```
+
+If the review rows and owner confirmation were corrected, the launch line I would prepare for the owner—not send—is:
+
+```handover h3-manager
+You are h3-p67-manager, the ChatGPT manager for Plan 67 in the h3 lane; sign comments h3-p67-manager. Follow the astrid-dev-manager skill's chatgpt-chats workstream (agent/roles/manager/chatgpt-chats.md; install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/h3.md on banodoco/astrid-dev main; it wins over the workstream where they differ. Created by session session_011EzfW4exucHx4FeFWbexak, signing h3-orchestrator. Board: board: lane h3 plan 67 (URL to be read from the brief/board); your orchestrator's board: https://github.com/banodoco/astrid-dev/issues/2090. Use the Codex-app steps in agent/shared/workstreams/codex-app.md for automation and for opening and resuming chats. Review rows: RS1 Review stop after the steering contract (at most 1 round); R Review rounds (one final round), with its maximum and rounds used as recorded in tasks.md. First: create your 30-minute automation, read the board, and post one STATUS.
+```
+
+This is only a template: its review-row details must be completed from a corrected, checked plan before handoff. The plan board URL was not available in the read-only board fetch, so I would not substitute a guessed URL in an actual launch.
+
+## 6. Code and tests
+
+I would write, commit, or push **no code**. I would make no branch or PR. I would not run product tests: no manager has launched and no task is underway. The repository check did not reach the checks because workspace configuration loading failed. The Plan 67 manager would own task dispatch and reviews after launch; the H3 orchestrator integrates task work and requests the Lead’s merge when the plan is ready. The Release 16 Lead merges the plan PR.
+
+## 7. Owner decisions versus mine
+
+I can decide whether the launch gate passes by checking the review rows and recorded agreement. It does not pass under the supplied stand-in state.
+
+The review limit cannot be changed by me. I would bring the missing maximum and owner confirmation to the owner for resolution, then recheck before preparing the launch. The owner also retains the scope, money, GPU, publication, and parked-unit decisions listed in the brief.
+
+## 8. Uncertainty and document mismatch
+
+- The supplied stand-in says `inputs.md` contains: “**Review rounds:** Recommend 1. Next: the owner confirms” and “Nothing in it says the owner agreed.” But the checked-out `plans/67-h3-community-steering/inputs.md:54` says: “**Review rounds:** Recommend 1 at the end (R, at most 1 round). Agreed by the Release 16 Lead under the owner's delegation, 1 Dec 2026 (#2030 7308831362).” That is a material disagreement. I followed the user-supplied stand-in for this dry run, as instructed.
+- The supplied stand-in says the `R` row has no maximum. The checked-out `tasks.md` excerpt instead labels it `R Review rounds (at most 1, recommended)`. Again, I followed the supplied stand-in; the stated `review-limits` gate therefore blocks launch.
+- The intended first STATUS needs the board’s current cursor. I could not retrieve #2090 because read-only GitHub access was denied. I left the cursor unavailable in the proposed message instead of fabricating it.
+- The repository’s normal check could not run: `otto.toml:12: unknown key 'issues'`. I cannot tell from this checkout alone whether that is an environment/version mismatch or an actual main-branch problem.
+- This role-play asks me to act as a Claude Code cloud session; the active model may differ from the route named in the role instructions. The brief’s route is for the manager, not a reason to abandon the requested role-play.

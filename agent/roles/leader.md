@@ -20,8 +20,8 @@ Follow the owner's active release and run permissions.
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -41,9 +41,9 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
+Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
-**Open and close your release through it.** As the incoming Lead, you set the release up: scope it with [Scope release](../shared/workstreams/scope-release.md) before any plan starts. When you take over a release, first check its page's **Moved in** table and run the [pick-up steps](../shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release) on every entry: include it in a plan of this release, or ask the owner to move it on, and resume from its `continue` ref; re-bind each plan's accountable owner to a live session or `unassigned`. If the page has no Carried section or the table is out of date, run `python3 scripts/astrid_dev.py sync` before you start. When your release closes, run the hand-over check in [How a release runs](../shared/workstreams/release.md) step 12 on the next release's page, and keep that page until the owner names its Lead.
+Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
 ## Always: Lead responsibilities
 
@@ -51,7 +51,7 @@ Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master d
 2. **Keep responsibility clear.** Each plan run names one accountable agent: the lane's orchestrator, or the plan manager outside a lane. Plan-level work (tasks, reviews, plan-branch merges, proofs) is theirs; release-level work (the lane split, landing order, qualification, publication, cross-lane pins) is yours. A ChatGPT packet session owns only its packet.
 3. **Judge results.** Use Otto's [accept-or-rework and canonical task-record rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) for decisions within your release authority.
 4. **Keep progress legible.** Own [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) at every check-in and landing, regardless of delivery workstream. Use the generated status to decide what to start, unblock, qualify or close; require the accountable plan agent to correct source records and verify those corrections on `main`. Maintain the release's master page (its Lanes, Timeline and Rulings). Tell the owner what moved, what is blocked and which decisions need them.
-5. **Own release integration.** Follow [Release](../shared/workstreams/release.md) for landing order, branch health, qualification and a separate owner's go to publish.
+5. **Own release integration.** For a whole-plan move that the owner has ruled, use `plan move` as the recorded source Lead (see [move-to-release](../shared/workstreams/move-to-release.md)); row moves keep their documented procedure. After authorized landing, ensure the accountable manager or orchestrator runs `plan complete` (see [Land](../shared/workstreams/land.md)); the Lead does not run it solely by virtue of release authority. Follow [Release](../shared/workstreams/release.md) for landing order, branch health, qualification and a separate owner's go to publish.
 6. **Tell an environment block from slow work.** Use Otto's [environment-block diagnosis and repair rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities).
 7. **Decide once, at decision level.** Waiting between sessions, not the work itself, is what makes a release slow. Use Otto's [conditional-ruling, pre-authorized merge and settle-once rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) within existing merge authority.
 8. **Ship when safe.**
@@ -59,40 +59,16 @@ Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master d
    - **Everything else:** file it as an issue and move on. At the go it is fixed or on the known ledger, which only the owner accepts ([harm decides](../shared/workstreams/release.md#what-a-release-must-show)). Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
    - **Reviews are the plan's rows only.** Order no extra round and no review of a card outside them ([orchestrator rule](orchestrator.md), [review workstream](manager/review.md)); at a limit, rule, cut scope or go to the owner.
    - **Raise the bar where the record says to.** Code that deletes or replaces users' files, or whose reviews keep finding harm, gets a full hosted run before it lands.
-   - **Freezing:** name the short list of what may still land. Open sweep items and unplanned findings become issues labelled `release:<next>` through [Follow-up](../shared/workstreams/follow-up.md); the next Lead collects them in triage. A planned row or plan still unfinished goes to the owner, who moves it or cuts it ([move to a release](../shared/workstreams/move-to-release.md)); the sweep's Later list is closed out before its plan PR ([sweep](manager/sweep.md#the-later-list)).
-9. **At release open, sweep known issues and frictions.** Run [Triage](../shared/workstreams/triage.md) over every open `release:<NN>` issue and unplanned findings carried from the previous release. From its result, create a sweep plan named `Release <NN> friction sweep` with the [sweep template](../../templates/project/sweep/), and propose it for the brief's Included plans for the owner's approval. A [plan manager](manager/sweep.md) runs it. If there is nothing to sweep, say so in the brief.
-10. **When most release work has landed, qualify the candidate.** Run [release qualification](../shared/workstreams/release-qualification.md) to its verdict. The qualification plan, opened with the release, holds the bar; it is written when scope is agreed, as that workstream requires.
+   - **Freezing:** apply the [freeze procedure](../shared/workstreams/release.md#freeze-the-candidate).
+9. **At release open, sweep known issues and frictions** using [release open](../shared/workstreams/release.md#how-a-release-runs).
+10. **When most release work has landed, qualify the candidate** using [release qualification](../shared/workstreams/release-qualification.md).
+11. **After publishing, run the [retrospective](leader/retrospective.md)** before your session retires: what the release taught about the process, filed where it gets fixed, and every unshipped item handed to a live owner.
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
 ## Divide the release into lanes
 
 A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
-
-**Same lane** when plans:
-- edit the same files, or one builds on another: the lane runs them in order and owns the merges between them;
-- need the same fixture, machine or live setup;
-- are small and independent, so a session each would cost more in setup and in the owner's attention than it saves. They run side by side, one manager each.
-
-**Its own lane** when a plan:
-- is a loop or taste plan, worked in rounds until it is right: it absorbs its orchestrator, and a plan sharing the lane starves;
-- needs a quiet machine: measure in a [separate session](../shared/workstreams/measurement.md);
-- would put a third manager on one machine at once.
-
-**Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan ([start-session step 10](../shared/workstreams/start-session.md#procedure)).
-
-**Count lanes by the owner's attention.** Each is a conversation they follow and answer. Lanes share CI runners, so stagger their release-branch runs.
-
-**The orchestrator's route** is judged like [the manager's](orchestrator.md#choose-the-managers-route), by what the orchestrator itself must do:
-
-| Route | The orchestrator's own work |
-|---|---|
-| **X** | The default. Its plans are complete: it starts and resumes managers, tells a stalled manager from a slow one, settles routine questions, escalates the rest and reports plainly. The hard judgment sits with the managers, the reviewer and you. |
-| **S** | It chooses direction from evidence each round (a loop plan), or holds release-level correctness itself: landing order, pins, data or a migration. |
-
-Never `N`: a hosting orchestrator answers for its runs. A taste lane's judgment is its `T` manager's; its orchestrator is `X`. A hosted orchestrator that also holds the manager role takes the higher of the orchestrator and manager routes.
-
-The release's [brief ladder](../shared/workstreams/release.md#keep-the-releases-records) says which record holds each fact; write each lane's brief from the [lane template](../../templates/release/lane.md).
 
 ## Workstreams
 
@@ -105,6 +81,8 @@ A [workstream](../README.md) adds situation-specific steps **under this role**, 
 <!-- Generated by Astrid Dev view: workstream-index-leader; sources: agent/roles/leader/*.md. Do not edit. -->
 - [adherence: is each session doing its role](leader/adherence.md) — Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
 - [Lanes, divided with the owner](leader/lane-orchestrators.md) — Divide a release into lanes with the owner, record the agreed split, then write briefs and run each lane hosted or through ChatGPT chats, with the Lead as strategist and gatekeeper.
+- [retrospective: after a release is published](leader/retrospective.md) — After a release is published, find where its process lost time or safety, file each systemic friction where it gets fixed, and hand every unshipped item to a live owner in the next release.
+- [zoom-out: the release seen from above](leader/zoom-out.md) — Every six hours on a complex release, count the cards that finished, trace the rest through the logs to what blocked them, have a fresh session name the structural causes, and route one change per cause.
 <!-- workstreams:end -->
 
 
@@ -115,3 +93,33 @@ Follow the [run contract](../shared/run-contract.md) and existing owner permissi
 Use these independent skills as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
+
+<!-- shared-workstreams:start -->
+<!-- Generated by Astrid Dev view: shared-workstream-index-leader; sources: agent/shared/workstreams/*.md. Do not edit. -->
+- [Bring finished work into a release](../shared/workstreams/bring-in.md)
+- [Bug fixing](../shared/workstreams/bugfix.md)
+- [Check-in](../shared/workstreams/check-in.md)
+- [close a task](../shared/workstreams/close-task.md)
+- [run codex from the codex app](../shared/workstreams/codex-app.md)
+- [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](../shared/workstreams/flags.md)
+- [Route a follow-up](../shared/workstreams/follow-up.md)
+- [Work on an Astrid vision gap](../shared/workstreams/gap.md)
+- [Full GPU validation](../shared/workstreams/gpu-validate.md)
+- [Get to green](../shared/workstreams/green.md)
+- [Hand over work](../shared/workstreams/hand-over.md)
+- [Improve astrid-dev](../shared/workstreams/improve.md)
+- [Iterate on one Astrid change](../shared/workstreams/iterate.md)
+- [Land a change in astrid-dev](../shared/workstreams/land.md)
+- [run a timing in a separate session](../shared/workstreams/measurement.md)
+- [Review and merge a pull request](../shared/workstreams/merge.md)
+- [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Release qualification](../shared/workstreams/release-qualification.md)
+- [Astrid development release](../shared/workstreams/release.md)
+- [Prepare a release](../shared/workstreams/scope-release.md)
+- [Sense check a proposal](../shared/workstreams/sense-check.md)
+- [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Triage a set of issues](../shared/workstreams/triage.md)
+<!-- shared-workstreams:end -->

@@ -1128,8 +1128,10 @@ class StrategyViewTests(unittest.TestCase):
 class AgentIndexTests(unittest.TestCase):
     TABLE = ("| Route | Work | Claude | Codex |\n| --- | --- | --- | --- |\n"
              "| N | Bounded work | First family | Second family |\n")
-    NAMES = {"workstream-index-leader", "workstream-index-manager",
-             "workstream-index-orchestrator", "shared-workstream-index"}
+    ROLES = ("deployer", "leader", "manager", "orchestrator", "worker")
+    NAMES = ({f"workstream-index-{role}" for role in ROLES}
+             | {f"shared-workstream-index-{role}" for role in ROLES}
+             | {"shared-workstream-index"})
 
     def declarations(self):
         import views
@@ -1137,13 +1139,15 @@ class AgentIndexTests(unittest.TestCase):
 
     def fixture(self, root):
         from test_agent_documents import ROLE, REF
-        for role in ("leader", "manager", "orchestrator"):
+        for role in self.ROLES:
             path = root / "agent/roles" / f"{role}.md"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(ROLE.replace("# Leader", "# " + role.capitalize()) +
                             "\nBefore navigation.\n\n## Workstreams\n\n"
                             "<!-- workstreams:start -->\n<!-- workstreams:end -->\n\n"
-                            "After navigation.\n", encoding="utf-8")
+                            "After navigation.\n\n## Shared workstreams\n\n"
+                            "<!-- shared-workstreams:start -->\n<!-- shared-workstreams:end -->\n\n"
+                            "After shared navigation.\n", encoding="utf-8")
         (root / "agent/README.md").write_text(
             REF + "\n## Shared workstreams\n\nBefore shared navigation.\n\n"
             "<!-- shared-workstreams:start -->\n<!-- shared-workstreams:end -->\n\n"
@@ -1165,18 +1169,17 @@ class AgentIndexTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
-    def test_real_canonical_indexes_have_only_the_four_declared_targets(self):
+    def test_real_canonical_indexes_cover_all_roles_and_shared_catalog(self):
         import views
         from agent_documents import discover_documents
         root = Path(__file__).resolve().parents[1]
         declarations = self.declarations()
-        self.assertEqual(len(declarations), 4)
-        self.assertEqual({view.name: view.target for view in declarations}, {
-            "workstream-index-leader": "agent/roles/leader.md",
-            "workstream-index-manager": "agent/roles/manager.md",
-            "workstream-index-orchestrator": "agent/roles/orchestrator.md",
-            "shared-workstream-index": "agent/README.md",
-        })
+        self.assertEqual(len(declarations), 2 * len(self.ROLES) + 1)
+        expected = {"shared-workstream-index": "agent/README.md"}
+        for role in self.ROLES:
+            for prefix in ("workstream-index", "shared-workstream-index"):
+                expected[f"{prefix}-{role}"] = f"agent/roles/{role}.md"
+        self.assertEqual({view.name: view.target for view in declarations}, expected)
         self.assertEqual(views.agent_index_errors(root), [])
         documents = discover_documents(root)
         for view in declarations:
@@ -1192,7 +1195,8 @@ class AgentIndexTests(unittest.TestCase):
                 region = rendered.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
                 for document in documents:
                     if document.kind == "workstream" and document.relative.parent == Path("shared/workstreams"):
-                        self.assertIn(f"- [{document.title}](shared/workstreams/{document.path.name})", region)
+                        prefix = "" if view.target == "agent/README.md" else "../"
+                        self.assertIn(f"- [{document.title}]({prefix}shared/workstreams/{document.path.name})", region)
                         self.assertNotIn(document.description, region)
 
     def test_add_edit_remove_uses_only_canonical_workstream_metadata(self):
@@ -1234,6 +1238,31 @@ class AgentIndexTests(unittest.TestCase):
             self.assertNotIn("Plan an independently useful outcome.", rendered)
             self.assertLess(rendered.index("[Alpha]"), rendered.index("[Beta]"))
 
+    def test_shared_changes_refresh_all_roles_and_worker_workstreams_stay_local(self):
+        import views
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            declarations = self.declarations()
+            with patch.object(views, "VIEWS", declarations):
+                sync(root)
+                self.stream(root, "roles/worker/one-task.md", "One task")
+                self.assertEqual(sync(root), ["agent/roles/worker.md"])
+                worker = (root / "agent/roles/worker.md").read_text(encoding="utf-8")
+                self.assertIn("[One task](worker/one-task.md) — Plan an independently useful outcome.", worker)
+                self.stream(root, "shared/workstreams/shared.md", "Shared", skill=False)
+                self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
+                for role in self.ROLES:
+                    body = (root / f"agent/roles/{role}.md").read_text(encoding="utf-8")
+                    shared = body.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
+                    self.assertIn("[Shared](../shared/workstreams/shared.md)", shared)
+                    self.assertNotIn("Plan an independently useful outcome.", shared)
+                    self.assertEqual("[One task]" in body, role == "worker")
+                (root / "agent/shared/workstreams/shared.md").unlink()
+                self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
+                self.assertEqual(check(root), [])
+
     def test_regeneration_preserves_prose_and_is_idempotent(self):
         import views
         from unittest.mock import patch
@@ -1248,11 +1277,19 @@ class AgentIndexTests(unittest.TestCase):
                 self.assertEqual(set(sync(root)), set(before))
                 self.assertEqual(sync(root), [])
                 self.assertEqual(check(root), [])
+            # Multiple independent generated regions share each role file.
+            # Strip only their generated bodies, preserving marker order and all authored prose.
+            def authored(text, target):
+                for item in declarations:
+                    if item.target == target:
+                        start, end = f"<!-- {item.region}:start -->", f"<!-- {item.region}:end -->"
+                        left, rest = text.split(start, 1)
+                        _, right = rest.split(end, 1)
+                        text = left + start + end + right
+                return text
             for view in declarations:
                 text = (root / view.target).read_text(encoding="utf-8")
-                start, end = f"<!-- {view.region}:start -->", f"<!-- {view.region}:end -->"
-                self.assertEqual(text.split(start, 1)[0], before[view.target].split(start, 1)[0])
-                self.assertEqual(text.split(end, 1)[1], before[view.target].split(end, 1)[1])
+                self.assertEqual(authored(text, view.target), authored(before[view.target], view.target))
                 self.assertEqual(text.count(view.marker), 1)
 
     def test_source_only_edit_keeps_refresh_policy_and_hand_edited_index_refuses(self):

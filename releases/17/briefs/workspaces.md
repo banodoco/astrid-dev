@@ -24,7 +24,7 @@ Three plans, one orchestrator, a Codex manager each.
 | --- | --- | --- | --- |
 | [113 Cloneable workspace template](../../../plans/113-cloneable-workspace-template/plan.md) | 17 | Now: TP-1, then TP-4 and TP-5 in parallel | banodoco/otto: plan branch `project/113-cloneable-workspace-template` cut from `main`, one task branch per card from it, merged into it by the manager; the plan branch lands on Otto `main` by PR, at TP-7 (for the owner's tag) and at the end |
 | [114 Dev declares its structure once](../../../plans/114-dev-declares-its-structure-once/plan.md) | 17 | Now: DD-1; DD-6 to DD-8 when Plan 113's TP-4, TP-5 and TP-8 are in an Otto release | banodoco/astrid-dev: `project/114-dev-declares-its-structure-once` cut from `main`, task branches `task/114/DD-1` and so on from it, landing by PR to `main` |
-| [117 Workflow transitions](../../../plans/117-workflow-cli/plan.md) | 17 | Now: WF-1, then WF-2; the astrid-dev cards (WF-3 to WF-6) after RS1, the Otto release and Plan 114 landing on `main` | banodoco/otto: plan branch `project/117-workflow-cli` cut from `main`, task branches from it, merged into it by the manager, landing on Otto `main` by PR; banodoco/astrid-dev: `release/17/plan-117` as Release 17's record names it, task branches `task/117/WF-n`, a PR into `release/17/main` that the Release 17 Lead merges |
+| [117 Workflow transitions](../../../plans/117-workflow-cli/plan.md) | 17 | Now: WF-1, then WF-2; the astrid-dev cards (WF-3 to WF-6) after RS1, the Otto release and Plan 114 landing on `main` | banodoco/otto: plan branch `project/117-workflow-cli` cut from `main`, task branches from it, merged into it by the manager, landing on Otto `main` by PR; banodoco/astrid-dev: plan branch `project/117-workflow-cli` cut from `main`, task branches `task/117/WF-n` merged into it by the manager, landing on `main` by PR like Plans 113 and 114 (owner, 1 December 2026) |
 
 ## Queue
 
@@ -80,13 +80,15 @@ Dated and append-only; this is the one home for this lane's rulings.
   - The lane sits in Release 17 and ships "as soon as it's ready".
   - Check-ins run every 30 minutes, for the orchestrator and all three managers; the STATUS stays hourly.
   - 1 Dec 2026 (owner): Plan 117 joins the lane under its own Codex manager, `r17-p117-manager`, Terra at High effort, "driven to completion" by this orchestrator. Its Otto work lands on Otto `main` like Plan 113's; its astrid-dev work follows Release 17's record (`release/17/plan-117`, the Lead merges into `release/17/main`).
+  - 1 Dec 2026 (owner, ~21:40Z: "I'm happy for you to land everything else"): Plan 117's astrid-dev cards land on `main` like Plans 113 and 114, through plan branch `project/117-workflow-cli`, not `release/17/*`, which waits for Release 16 Final. The Plan 114 rename window (D2) is delegated to the orchestrator: Friday 4 December from 10:00Z, or the first hour after Release 16 is announced Final if later, announced on the lane boards on 3 December.
+  - 2 Dec 2026 (owner): **Plan 114 is cancelled.** What landed on `main` stays. DD-5 (the rename), DD-8 and R do not run, and `r17-p114-manager` stops. Its remaining ground moves to banodoco/otto's astrid-dev adoption project. Plan 117 lands when its last rows are done.
   - The owner accepted the planner's recommendations on the open decisions: Plan 114's D2 and Plan 113's D6 and D9.
 
 ## Context
 
 - **Decisions and their reasons:** each plan's `inputs.md` Owner decisions: [Plan 113](../../../plans/113-cloneable-workspace-template/inputs.md#owner-decisions), [Plan 114](../../../plans/114-dev-declares-its-structure-once/inputs.md#owner-decisions).
 - **Skills:**
-  - [run a plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and [do one task](../../../agent/roles/manager/chatgpt-task.md), for managers and chats;
+  - [run a plan's ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md) and [do one task](../../../agent/roles/worker/chatgpt-task.md), for managers and chats;
   - the [improve workstream](../../../agent/shared/workstreams/improve.md), for Plan 114's changes to astrid-dev's own checks;
   - Otto's own `README.md` and `docs/contract.md`, for Plan 113.
 

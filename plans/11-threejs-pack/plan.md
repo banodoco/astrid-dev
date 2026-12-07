@@ -2,7 +2,7 @@
 
 **Project:** Three.js as a pack
 
-**Goal:** Move the existing built-in Three.js functionality into a native pack that remains included by default, with current behavior preserved through conversion.
+**Goal:** Ship Three.js as a default clip-type pack, preserving existing projects and output through the Remotion host.
 
 **Status:** queued
 
@@ -10,40 +10,40 @@
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** About 3–5 weeks.
 
-**Waiting on:** scope agreement
+**Waiting on:** Step 0 must determine whether an installed pack can run a renderer. Reserve specific shared host functions with Plans 13 and 83 when touched under the shared-execution-host ruling; Plan 87 supplies the real-render regression gate.
 
 **Vision gaps:** [Dependable pack lifecycle](../../vision/gaps/F-004-pack-lifecycle.md) (primary).
 
 **Contributing:** [Astrid development skill](../../agent/start.md).
 
-Move the existing built-in Three.js functionality into the native pack format, keep it included by default, and preserve its currently supported behavior. This remains a draft until the current source and executable tasks are scoped. Status, owner, and estimate live in the [project queue](../../README.md).
-
 ## Goal and scope
 
-- **Included:** identify the current Three.js feature surface; move it into a native pack; keep default inclusion; establish behavior before conversion and focused proof after conversion.
-- **Deferred:** changes to Three.js behavior or broader pack-system redesign beyond what this conversion requires.
-- **Still undecided:** exact source ownership, task breakdown, dependencies, routes, and test selectors; inspect current code before defining these.
+A trusted-only, default-included Three.js clip-type pack contributes live-scene worlds and text planes, with export through a public Remotion capture host. Keep `rendering.threejs` as a compatibility alias. The website planet is outside this plan. Release 17 ships the pack in-repo and completes steps 0–4; step 5 is conditional on step 0 confirming that an installed pack can run a renderer (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-## What we build on
+The pack provides schema and validation, an iframe preview, frame-exact rendering with a ready signal and disposal, an editor extension loaded as an installed bundle, and manifest-declared support read by App and Agent. The Remotion capture host supplies frame clock, ready waits, render lock, audio muxing and timeouts. Move compositions into the pack and register them through the host; select renderers by declared capability. Preserve stored scene revisions, pinned `three`, ANGLE and disposal of WebGL contexts.
 
-The starting premise—that Three.js functionality is currently built in—is user-provided and not yet verified against current source. Reuse the established native pack conventions and integration described by [Plan 06 — Packs](../06-packs/plan.md), after confirming the relevant source and default-inclusion mechanism. Exact identities and evidence belong in [inputs.md](inputs.md).
+## Prior art
+
+[The scope review](evidence/2026-12-02-scope-review.md) identifies the existing renderer contract and Three.js implementation, the [Plan 06](../06-packs/plan.md) loader, trust and transactions, and the `astrid_motion` default-pin precedent. Reuse these rather than introducing a new loader; confirm source identities and installed-renderer support at setup.
 
 ## Sequence
 
-1. Identify source ownership, feature entry points, default-inclusion mechanism, supported behavior, and focused checks.
-2. Establish the current behavior and define bounded executable tasks.
-3. Move the feature into the native pack format while preserving inclusion, discovery, loading, and supported behavior.
-4. Repeat the same focused behavior checks and cover any changed pack boundary.
+0. Freeze the Lantern Valley stills (t00/t30/t54) and the text-plane fixture as parity goldens; inventory focused tests. Run an installed renderer through the real command path before step 5 can be enabled. Freeze preview and export separately, with tolerance fixed up front.
+1. Define the clip contribution, capture-host API and capability routing contract. Preserve Runtime live-scene admission: the persisted clip ID (`store.py:2260`) and inline-scene envelope checked against immutable objects (`store.py:2301`); run `tests/test_canonical_render_admission.py:547` and neighboring mismatch cases against the packaged route.
+2. Replace App hard-coded routing and IDs with registration, generalize Agent timing and expose the capture host, and move compositions and npm packages into the pack.
+3. Prove frame, still, render-time and editor-load parity, retaining lazy loading and Plan 87's real-render check.
+4. Ship the separate in-repo pack included by default, retaining the old renderer ID as an alias; repeat preview and export parity and the disabled-pack opening check after packaging.
+5. Only if step 0 confirms an installed pack can run a renderer, move to poms_packs with the existing install, update and rollback route and a clear missing-pack read-only message. A third-party 3D pack and stronger isolation are later work.
 
-See [tasks.md](tasks.md) for the draft work outline. Before implementation, record the actual base branch and SHA, reusable work and verified predecessor inputs, a fresh candidate branch, and the verified `pre-main` destination in [inputs.md](inputs.md).
+The lane's records manager writes executable cards in [tasks.md](tasks.md).
 
-## Completion
+## Definition of done
 
-Complete when Three.js functionality is owned by a native pack, remains included by default, and the same focused behavior checks pass on the converted candidate. Record any behavior that cannot be covered or source-level constraint discovered during scoping. Publication follows existing authority limits; this draft does not authorize execution.
+All Three.js code, npm packages and docs belong to one pack whose manifest declares its clip type, editor extension and export path. A text search finds no Three.js or live-scene names in Agent core, the shared Remotion project or App source except compatibility aliases and tests. The App chooses by declared capability. The Lantern Valley stills (t00/t30/t54) and the text-plane fixture match baseline frame for frame or within the tolerance fixed up front, separately in preview and export. Render time stays within baseline; focused tests and Plan 87's real-render check pass; existing projects open and render unchanged. The pack ships by the existing default-pack route, and disabling it leaves projects openable with a clear message.
 
 ## Read next
 
-- [tasks.md](tasks.md): draft work outline; executable task details remain to be scoped.
-- [inputs.md](inputs.md): source identities, retained work, references, and limits.
+- [inputs.md](inputs.md): decisions, source identities and dependencies.
+- [tasks.md](tasks.md): work outline, to be carded by the lane.

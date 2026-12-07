@@ -8,9 +8,9 @@
 
 | ID / outcome | Route and dependency | Progress |
 |---|---|---|
-| [CE-FINAL](#ce-final): accept exact retained tuple | N / Luna · App repair, CE-LIMIT, retained Agent and Runtime | Not recorded |
+| [CE-FINAL](#ce-final): run mapped checks on Plan 63 final build | N / Luna · Plan 63 final build | Not recorded |
 | [CE-REPAIR](#ce-repair-only-if-required): fix a demonstrated boundary failure, if any | S / Sol + Luna · exact CE-FINAL failure | Conditional; not recorded |
-| [CE-END](#ce-end): existing project END review | Review / Astra · CE-FINAL, CE-0, CE-LIMIT | Not recorded |
+| [CE-END](#ce-end): existing project END review | Review / Astra · CE-FINAL | Not recorded |
 | [CE-COMPOSE](#ce-compose): compose CE inputs after generation integration | X / Terra + Luna · CE-END and generation integration promotion | Not recorded |
 | [CE-REVIEW](#ce-review): review exact composed heads | Review / Astra · CE-COMPOSE | Not recorded |
 | [CE-PROMOTE](#ce-promote): promote reviewed immutable heads | N / Luna · CE-REVIEW | Not recorded |
@@ -20,11 +20,11 @@
 
 ### CE-FINAL
 
-- **Outcome / work:** Independently verify the retained concurrent-editing tuple, retaining code and fixture repairs. The App repair's full eight-case verification passed, but CE-2 still requires independent final acceptance. Prior 351 SDK passes are reusable only for unchanged internals; they do not establish acceptance of a newly composed tuple.
+- **Outcome / work:** Map the old CE-FINAL checks to today's tests and run them on Plan 63's final build. Add one case for Undo after another agent's edit (sibling publication). Preserve the two-writer, no-overwrite, no-blocking, and cooperative-limit acceptance.
 - **Route:** N / Luna.
-- **Dependencies and inputs:** Verified App repair, CE-LIMIT, and retained Agent/Runtime inputs; see [inputs](inputs.md#starting-code-and-branch-policy).
-- **Focused checks:** Run the seven SDK nodes below and the original, unchanged full-eight hosted wrapper (J1–J5 variants and recovery) on the recorded Agent/App/Runtime tuple. There are seven SDK nodes and eight hosted cases. The older CE-2 contract selects four SDK files; retain that file-level selection when applying that contract. Reuse independent evidence only when tuple, wrapper, and selection match exactly; changed dependencies or composition require affected final checks. Include CE-LIMIT's existing explicit check. Run migration/owner negative regression only if a merge changes those boundaries. Do not run full SDK/UI suites or weaken restore, lost-ACK, or unknown-flight assertions. In-scope failures present before the change remain blocking; unrelated baseline failures remain out of scope.
-- **Done:** Independent verifier passes all seven SDK nodes and eight hosted cases on the recorded tuple, without replaying unchanged 351 nodes.
+- **Dependencies and inputs:** Plan 63's final build; see [inputs](inputs.md#starting-code-and-branch-policy).
+- **Focused checks:** Run the checks mapped from old CE-FINAL to today's tests on Plan 63's final build. Add one case for Undo after another agent's edit (sibling publication). Simultaneous same-actor writers, restart with an unknown flight, and wrong-owner recovery remain requirements only if they are among the mapped checks; do not add them as new requirements. Do not run full SDK/UI suites or weaken restore, lost-ACK, or unknown-flight assertions.
+- **Done:** The mapped checks and added sibling-publication Undo case pass on Plan 63's final build, with two-writer, no-overwrite, no-blocking, and cooperative-limit acceptance retained.
 
 SDK selectors in `tests/sdk/test_timeline_ce2_retry.py`:
 
@@ -39,7 +39,7 @@ SDK selectors in `tests/sdk/test_timeline_sync.py`:
 - `test_user_editing_http_timeout_keeps_unknown_flight_with_single_budget`
 - `test_restore_lost_ack_retries_exact_request_after_reload`
 
-The CE-LIMIT check selector and the exact identities/definitions of CE-0 and CE-LIMIT are not present in the supplied card; recover them from the source evidence at setup. Do not infer them.
+The selector lists above are historical references for mapping to today's tests; recovering their original source records is not a prerequisite.
 
 ### CE-REPAIR, only if required
 
@@ -53,8 +53,8 @@ The CE-LIMIT check selector and the exact identities/definitions of CE-0 and CE-
 
 - **Outcome / work:** Conduct the existing project END review of required outcomes and the exact tuple.
 - **Route:** Review / Astra.
-- **Dependencies and inputs:** CE-FINAL, CE-0, and CE-LIMIT.
-- **Focused checks:** Existing END scope; no new review stage or budget is specified here. Recover accepted review details at setup.
+- **Dependencies and inputs:** CE-FINAL.
+- **Focused checks:** Existing END scope; no new review stage or budget is specified here.
 - **Done:** No blocking findings; real hosted outcomes, SDK guarantees, and the cooperative limit are evidenced.
 
 ### CE-COMPOSE
@@ -93,4 +93,4 @@ The CE-LIMIT check selector and the exact identities/definitions of CE-0 and CE-
 
 Draft pending independent review and owner scope agreement; preserve existing task progress and accepted decisions. Source: [SYN-01 original](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md).
 
-keep all seven **Not recorded** statuses and conditional CE-REPAIR. CE-FINAL uses actual R16 tuple and original seven SDK/eight hosted outcomes; recover CE-0/CE-LIMIT/wrapper selectors or get explicit equivalence ruling. CE-REPAIR routes only shown gaps to CC-4b/5b/13/14. CE-END and CE-REVIEW become a named independent concurrency verdict within R0, preserving review scope/limits. CE-COMPOSE replaces retired pre-main/generation-promotion dependency with normal reviewed provider→Agent→App pins. CE-PROMOTE joins the one Release Lead go. CE-REF verifies the now-existing commit_timeline reference builder rather than rebuilding an obsolete missing path. Missing original acceptance remains a real proof blocker. Evidence: [SC-04](https://github.com/banodoco/astrid-dev/blob/cbd951924424ecbad213d3ad999a75ade2aabb51/plans/04-concurrent-edits/evidence/release-16-scoping/SC-04.md), [SC-63](https://github.com/banodoco/astrid-dev/blob/6cf0dda31179711582a6ed0d8fcf76d3456c4de9/plans/63-dependable-saving/evidence/release-16-scoping/SC-63.md), [INV-03](https://github.com/banodoco/astrid-dev/blob/5d924e96aee1a2afdaeeb86131f698f5a57a5daf/releases/16/evidence/scoping/INV-03.md), [AUD-01](https://github.com/banodoco/astrid-dev/blob/43e3e390d6ffe026e6f2a61f0c866b0ac94daf9b/releases/16/evidence/scoping/AUD-01.md).
+Release 17 replaces the draft's original-record recovery and explicit-equivalence requirements: CE-FINAL maps old checks to current tests and runs them on Plan 63's final build, with one added sibling-publication Undo case. CE-REPAIR routes only shown gaps to CC-4b/5b/13/14. CE-END and CE-REVIEW become a named independent concurrency verdict within R0, preserving review scope/limits. CE-COMPOSE replaces retired pre-main/generation-promotion dependency with normal reviewed provider→Agent→App pins. CE-PROMOTE joins the one Release Lead go. CE-REF verifies the now-existing commit_timeline reference builder rather than rebuilding an obsolete missing path. Evidence: [SC-04](https://github.com/banodoco/astrid-dev/blob/cbd951924424ecbad213d3ad999a75ade2aabb51/plans/04-concurrent-edits/evidence/release-16-scoping/SC-04.md), [SC-63](https://github.com/banodoco/astrid-dev/blob/6cf0dda31179711582a6ed0d8fcf76d3456c4de9/plans/63-dependable-saving/evidence/release-16-scoping/SC-63.md), [INV-03](https://github.com/banodoco/astrid-dev/blob/5d924e96aee1a2afdaeeb86131f698f5a57a5daf/releases/16/evidence/scoping/INV-03.md), [AUD-01](https://github.com/banodoco/astrid-dev/blob/43e3e390d6ffe026e6f2a61f0c866b0ac94daf9b/releases/16/evidence/scoping/AUD-01.md).

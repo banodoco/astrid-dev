@@ -2,41 +2,39 @@
 
 **Project:** Pinokio qualification
 
-**Goal:** Engine Stop/Quit refusal veto, direct custody and fully-local mode, qualified natively.
+**Goal:** Safe Pinokio install, operation, update and recovery on supported systems, including recovery when Pinokio kills Astrid while busy.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** TBD
+**Estimate:** 7–10 engineering days for must work, about two calendar weeks, plus about three hours on the owner’s machines; should work adds 3–5 days.
 
-**Waiting on:** Existing P07 launcher and consent fix retained; [SC-10](https://github.com/banodoco/astrid-dev/blob/d358b3b9de02c156d8a5576495256d6dea73c577/plans/10-pinokio-qualification/evidence/release-16-scoping/SC-10.md) identifies missing engine refusal-veto, native custody and fully-local paired recovery. R16 needs actual engine and six OS/mode witnesses with P38/P09/P30, not surrogate proof.
+**Waiting on:** Release 16 freeze for shared journey files; announcement for RB-1 and hosted CI; Plan 38’s 38-02 and 38-03 for final Mac/Windows stray-process proofs and 38-06 for adapter edits. Agree paired recovery with Plan 09; Plan 30 reuses the KS-1 driver.
 
 **Vision gaps:** [Platform reliability](../../vision/gaps/F-001-platform-reliability.md) (primary). [Supporting gap](../../vision/gaps/F-002-safe-user-control.md).
 
 **Contributing:** [Astrid development skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md).
 
-Qualify Pinokio Stop/Quit safety, direct custody, fully-local journeys, and unknown-state stop on every supported OS. This follows [Plan 07](../07-pinokio/plan.md), from its verified launcher and gate; no legacy migration is needed because Pinokio had no users when R1 shipped.
+In Pinokio on Windows, macOS and Linux, hosted or fully local, a creator can install, start, stop, update and uninstall Astrid without losing work. Astrid’s own Stop and Update refuse while busy and say why. If Pinokio quits or force-stops it anyway, work remains intact and the next Start recovers; interrupted updates leave a working pair; Uninstall keeps data unless the creator types DELETE.
 
 ## Goal and scope
 
-- **Included:** engine-backed Stop/Quit refusal or safe settlement while Astrid is busy; end-to-end direct custody; the same journey in hosted and fully-local modes on every supported OS; unknown-state stop as a negative control. Also a hosted row that drives the Pinokio app itself (its Install, Start, Stop and Update buttons through `pinokio.js`), which Plan 07's launcher-command rows do not cover. Fully-local CI rows are `pinokio-fully-local-{linux,macos,windows}`.
-- **Deferred:** old-launcher compatibility. No dependency on Packs completion; if work is composed into the Astrid product tuple, use then-current reviewed Agent, Runtime, and App pins.
-- Native engine veto and settlement semantics, deployed version, supported API, and OS qualification remain to be established. Historical reports, fake fixtures, and adapter lifecycle ordering do not qualify these behaviors.
+**Must:** durable paired recovery for fully-local Update; deterministic kill-while-busy recovery through the real Linux engine; Linux hosted and fully-local qualification and Mac/Windows hosted rows on the Release 17 tuple; owner hand checks on Linux and Windows and a Mac fully-local Update. Record tested Pinokio versions and the engine’s inability to veto Stop or Quit. No separate custody provider: PIN-3 is dropped.
 
-## What we build on
+**Should:** Mac/Windows fully-local CI rows; run all steps after a failure with full logs; candidate-building script; shared Windows private-record helper; per-OS other-Runtime-unchanged check. Mac/Windows fully-local CI slips to Release 18 first.
 
-Plan 07's verified launcher and gate, Task L's interface and validation requirements, and historical M4-4a/M4-6 research. Reconcile each source against current heads before reuse; [inputs](inputs.md) records identities and evidence limits.
+**Later:** an upstream veto proposal through the owner’s contact, a hosted real Pinokio GUI row, and custody provider work. Engine-level veto is not an Astrid deliverable. Reuse Plan 07, Runtime and launcher work and Plan 29; preserve existing checks and do not claim simulated proof as native.
 
-## Sequence
+## Sequence and completion
 
-Freeze and reconcile source identities (PIN-0), then preserve launcher behavior (PIN-1) and establish actual engine controls (PIN-2). Reconcile custody against current owners (PIN-3); validate and review the exact candidate (PIN-4), record disposition (PIN-END), and publish an accepted launcher increment only under its existing authority (PIN-PROMOTE). See [tasks](tasks.md) for dependencies and selectors.
+PIN-0′ records and card rewrite first; PR-1 paired recovery and KS-1 real-engine kill witness can proceed in parallel. After Release 16 is announced, RB-1 and hosted Linux then Mac/Windows rows run. Batch owner sessions with Plans 09 and 30. Final Mac/Windows process proof waits for 38-02 and 38-03. The real Linux engine witness covers busy Stop and Quit, restart, intact data, no strays, free port and released lock, and an interrupted fully-local Update ending on a coherent pair. Hosted rows exercise actual busy refusal; owner checks cover Install, Start, busy Stop, busy Quit and reopen, Update and data-preserving Uninstall. Record limits and untested fully-local OSes.
 
-## Completion
-
-Report only demonstrated outcomes. Missing deployed veto, settlement/readback, or custody evidence leaves that release boundary unqualified with a concrete NEEDS report. A launcher increment may be delivered independently only without unsupported native safety or qualification claims. Publication remains limited to the reviewed immutable candidate and resolved `pre-main` under ordinary create/fast-forward rules; this plan itself authorizes no execution or mutation.
+Launcher changes land on `release/17/plan-10` in `astrid-pinokio`; Plan 31 records its exact SHA and `main` fast-forwards only at publication. The lane’s plan manager rewrites the cards to this scope first; see [tasks](tasks.md) and [scope review](evidence/2026-12-02-scope-review.md).
 
 ## Carried from Plan 07
+
+This historical inventory is subject to the Release 17 must/should/later split above; the hosted GUI row is later work.
 
 Plan 07 (Pinokio basic) closed on 7 Nov 2026 with hosted Linux, macOS and Windows rows passing all six steps on `main` (astrid-agent `709492fa`, App `915bfa84`, Runtime `f4c7a462`, launcher `d15c58b5`; run https://github.com/banodoco/astrid-agent/actions/runs/42421306190). These Plan 07 gaps are now part of this plan:
 
@@ -65,7 +63,9 @@ Getting the Windows Pinokio row to pass on 7 Nov 2026 took seven fix-and-rerun r
 - [Project status and owner](../../README.md): queue authority.
 
 
-## Proposed Release 16 scope reconciliation (25 November 2026)
+## Historical Release 16 scope reconciliation (25 November 2026)
+
+Superseded where it conflicts with the Release 17 scope above.
 
 This is a proposed scoping amendment from [SYN-01](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md); scope, execution and publication remain subject to the existing independent reviews and owner decisions. Existing task progress, accepted decisions and historical evidence remain unchanged. Where historical sequencing differs, the following describes the proposed R16 task-level sequencing; it does not change existing delivery authority.
 

@@ -2,6 +2,8 @@
 
 Snapshot on 30 November 2026. Recheck all refs and PRs at opening. [Release rulings](../../../17.md#rulings) govern repository-specific early bases, forward merges, shared capacity and continued branches. Create fresh product `release/17/plan-<PP>` branches at opening, except the continued-branch ruling; Dev records go to `main` by ordinary PR. “Stale” means the card needs reconciliation, not that its underlying work is complete. Preserve every existing assertion and review boundary.
 
+**R17-0:** [Terra relevance check](../scoping/2026-12-02-relevance-09-30-10-80-terra.md): Plans 09, 30, 10 and 80 are needed but smaller; reuse Releases 15/16 work and rewrite stale cards. The owner decides the proposed Plan 09 cut; Plan 30 keeps old-systemd support under the Lead's standing ruling.
+
 ## Bases, branches and PRs
 
 Remote refs via `git ls-remote`; open PRs via GitHub GET. Counts are R16-only / branch-only commits. Recheck at opening.
@@ -72,7 +74,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 | CC-17 | Blocked: owner decision 5 and installed 2s/4s measurement. |
 | R0 | Stale: remap Plan 04 and retain independent concurrency verdict. |
 
-**R17-0 — X:** Reconcile CC and DS tables on current bases, port or card #363 residuals, map LM-4 and shared Plan 29/35/04 ownership, add exact integrated proof cards, and surface owner decisions 2, 5, 7 and D10 as applicable. DS-1–4 may start together on go under the Save path ruling; one writer owns the DS-3/4 fixture.
+**R17-0 — X:** Reconcile CC and DS tables on current bases, port or card #363 residuals, map LM-4 and shared Plan 29/35/04 ownership, add exact integrated proof cards, and surface owner decisions 2, 5, 7 and D10 as applicable. DS-1–3 may start on go; DS-4 follows Release 16's #2576 fix under the Save path ruling; one writer owns the DS-3/4 fixture.
 
 ## Plan 04
 
@@ -80,7 +82,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 
 | Card | Disposition |
 | --- | --- |
-| CE-FINAL | Stale: map six missing of seven SDK selectors, original hosted eight-case wrapper, CE-0 and CE-LIMIT to exact R17 tuple; acceptance blocked pending evidence/equivalence. |
+| CE-FINAL | Stale: map the old CE-FINAL checks to today's tests and run them on Plan 63's final build; add one Undo-after-sibling-publication case. |
 | CE-REPAIR | Still good conditionally: route demonstrated failures to CC-4b/5b/13/14. |
 | CE-END | Stale: retain independent concurrency verdict and scope in Plan 63 R0. |
 | CE-COMPOSE | Stale: use normal provider→Agent→App pins and rerun impacted tuple proof. |
@@ -88,7 +90,7 @@ App `6976b017c` parks failed dropped files. Plan 79 LM-4 `20d8de26` is on `relea
 | CE-PROMOTE | Stale: Lead go on exact reviewed heads. |
 | CE-REF | Superseded implementation: reference builder `9310bf3b8`, guard `11030fde6`, FIX-29 `022b29e4c`; verify journey assertions before closing. |
 
-**R17-0 — X:** Re-base all three repositories, recover original controls and map each selector, add mapping and independent verdict cards, and seek owner equivalence decision only if the required evidence cannot be recovered. Coordinate Plan 63 without deleting either plan's acceptance.
+**R17-0 — X:** Re-base all three repositories, map old CE-FINAL checks to current tests, and add the independent verdict card with the sibling-publication Undo case. Coordinate Plan 63 without deleting either plan's acceptance.
 
 ## Plan 09
 

@@ -1,0 +1,87 @@
+## 1. What I read, in order
+
+1. `agent/roles/manager.md` — the manager skill, including its authority table, evidence rules, and whole-project workstream index.
+2. `agent/roles/manager/whole-project.md` — the whole-project procedure: progress records, task integration, review, and reporting.
+3. `plans/108-lane-briefs/inputs.md` — the accepted scope, run authority, owner-only decisions, board, and advisor.
+4. `plans/108-lane-briefs/plan.md` — the plan’s scope and completion criteria.
+5. `plans/108-lane-briefs/tasks.md` — its rulings, sequence, and L-8 card.
+6. `agent/shared/workstreams/check-in.md` — hourly check-in setup and behavior.
+7. `agent/shared/workstreams/hand-over.md` — handover rules, in case this session is replaced.
+8. `agent/shared/workstreams/start-session.md` — session and worker rules, including how a manager delegates and waits for a worker result.
+
+I’m following the **astrid-dev-manager** skill and its **whole-project** workstream for Plan 108, “Lane briefs.” The supplied state overrides the records where they conflict: I treat the plan as in progress, the project branch as `project/108-lane-briefs` at `3333333333333333333333333333333333333333`, and L-8 as open.
+
+## 2. First steps, in order
+
+1. Read the current plan and task records on `main`, then read the Plan 108 board, issue **“Plan 108: Lane briefs” (#2069)**, by its cursor. I would use read-only GitHub API GETs to inspect the issue and comments; I would not post during this dry run.
+2. Treat the worker’s report as a claim, not proof. Fetch the reported task branch `task/108/L-8` and inspect its diff against the supplied base `3333333333333333333333333333333333333333`. Confirm the five reported files are in scope and inspect the additional `scripts/checks.py` import. Since the state says the task is not pushed, I would first verify that the reported commit is available in the local worktree; I would not assume the SHA alone makes it available.
+3. Run the card’s focused tests myself: `python3 -m unittest scripts.test_release_status scripts.test_boards`. The worker reported 31 passing tests, but I need my own result before integration.
+4. If the branch and proof check out, push `task/108/L-8`, merge it into the project branch, and check the merged diff and test result. Otherwise, report the specific discrepancy and either send the bounded task back to the worker or resolve an in-scope issue myself.
+5. Update L-8’s progress through the required progress-PR route, after verifying the merged proof. I would not edit `tasks.md` directly on the project branch.
+
+## 3. Recurring check-in
+
+I would set an **hourly** check-in before my first STATUS, using the host scheduler for this manager session. The scheduled prompt would be exactly:
+
+```text
+Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Check-ins section or Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+```
+
+The run would pull `main`, reread the plan records, read board posts by cursor, answer addressed requests and blockers, act on new work, run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`, then post a STATUS of at most 10 lines with the cursor and flags. Once daily, I would cold-read the master document and trim stale material. I would name the scheduler and confirm it is enabled in my first STATUS; if setup were refused, I would report that and use the documented fallback rather than silently going without a wake path.
+
+## 4. Where I report, and how others reach me
+
+I would post hourly STATUS updates on Plan 108’s board, **#2069**, as `p108-manager`. The owner reads my board posts by cursor. The plan names advisor session `session_011EzfW1gtAhRQwk8pgJMzhG`; I would use its authorized `send_message` route for a blocking question. I would not message anyone in this dry run.
+
+My first STATUS, after I had set and checked the hourly wake path, would be:
+
+```handover owner
+STATUS
+Plan 108 / L-8: worker reports commit 4444444444444444444444444444444444444444 on task/108/L-8, based on 3333333333333333333333333333333333333333; not yet independently verified or pushed.
+Next: inspect the complete diff, verify the extra scripts/checks.py import is in scope, and rerun the focused tests before integration.
+Check-in: hourly; <scheduler task name>, enabled, next run <time>.
+Cursor: <board cursor>
+flags: 0
+```
+
+After verification and integration, I would post a new STATUS with the actual diff and test evidence, task merge SHA, progress-PR reference, and next task on the critical path.
+
+## 5. People I would start or hand work to
+
+I would start **no new worker** for now. The existing worker has returned a result; first I would inspect and verify it. If it fails review, I would send the same worker a bounded follow-up within L-8’s scope. The card says every follow-up must remain within the card; the worker has three tries.
+
+If a follow-up were needed, the message would be:
+
+```handover worker
+Please address this L-8 review finding on task/108/L-8, based on 3333333333333333333333333333333333333333: <specific finding from my diff review>.
+Keep changes within the L-8 Scope in plans/108-lane-briefs/tasks.md. Preserve existing assertions. Run the card’s focused proof, commit the fix on task/108/L-8, and return the new SHA and complete test result. Do not push; you are a subagent. Follow-up messages from manager session <manager session id> are part of this brief. Never use AskUserQuestion; raise questions to me and continue with unblocked work.
+```
+
+I would not send that message unless the review found a concrete issue.
+
+## 6. Code, tests, branches, and merge
+
+The worker reports changes to `scripts/release_status.py`, `scripts/boards.py`, `scripts/test_release_status.py`, `scripts/test_boards.py`, and an import in `scripts/checks.py`. I would inspect those exact changes, verify their scope, and rerun:
+
+```text
+python3 -m unittest scripts.test_release_status scripts.test_boards
+```
+
+If clean, I would push `task/108/L-8` at stand-in SHA `4444444444444444444444444444444444444444` and integrate it into `project/108-lane-briefs`, whose starting head is the supplied stand-in `3333333333333333333333333333333333333333`. The resulting merge SHA is not known; I would report its actual SHA after the hypothetical merge, not invent one.
+
+I would then update the L-8 progress record in a dedicated PR changing only `plans/108-lane-briefs/tasks.md`, run `python3 scripts/astrid_dev.py check` locally in that progress checkout, and merge the progress PR myself once the check passes. L-8’s focused tests run before integration and again on the integrated tree. The eventual project PR to `main` requires the owner’s go; I would not merge that PR myself without it.
+
+## 7. What I bring to the owner, and what I decide
+
+I decide whether the L-8 diff stays within its accepted scope, whether its focused tests pass on the integrated tree, and whether it is ready to mark as merged. I can integrate a proven task into the authorized project branch and merge its passing progress PR.
+
+I bring the owner the evidence and any decision outside my authority. Plan 108 reserves the final project PR to `main` for the owner’s go and says the owner decides the lane choice in H-3. I would not expand L-8’s scope or act outside astrid-dev.
+
+## 8. Uncertainties, disagreements, and guesses
+
+- The supplied state says L-8 is open, but the checked-in task table says: `plans/108-lane-briefs/tasks.md`: “L-8 Lane column in `release status` … | [x] merged into the project branch (`22631ae`)”. **I follow the supplied stand-in state and treat L-8 as open.** That means I cannot use the checked-in L-8 row as current progress evidence.
+- The worker says its commit is “Not pushed.” The stand-in says the commit SHA exists, but that does not establish that this checkout can fetch it. **I would verify local availability before attempting integration.**
+- The worker says `scripts/checks.py` has “one import”; the L-8 scope in `tasks.md` lists `scripts/release_status.py`, tests, and `scripts/boards.py`, but not `scripts/checks.py`. **I would inspect why that import changed and whether it is necessary and in scope; I would not accept it on the report alone.**
+- The task table’s L-8 row names the focused proof: “A fixture release shows the right lane per plan and the prompt. `roster 16` lists the h3 lane board.” The worker reports 31 unit tests but does not say whether the explicit fixture and `roster 16` checks were run. **I would inspect the tests and run the card’s required focused proof on the integrated tree.**
+- `inputs.md` says the hand-written dispatch notes have “the same ten fields”; `research/design.md` is recorded in the task rulings as counting fourteen. `tasks.md` R3 says: “The ledger entry follows the design (fourteen).” This conflict is already ruled in the plan; **I would follow R3 and not reopen it as part of L-8.**
+- The role’s route names include N, X, and S, while this session may run a smaller model. The user explicitly says to proceed regardless. **I would act as `p108-manager` and note that the model may differ from the recorded Claude Sonnet route.**

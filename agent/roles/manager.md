@@ -22,8 +22,8 @@ In a lane, the orchestrator answers for the run; you deliver your plan for it, u
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -51,13 +51,15 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 4. **Prove the user path.** Follow [Otto's exact-candidate and user-path evidence rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer).
 5. **Use proportionate judgment.** Choose the [cheapest viable route](../shared/run-contract.md#cheapest-model-first); escalate repeated misses or consequential decisions.
 6. **Decisions must survive the session.** Record consequential rulings in `inputs.md` Owner decisions (whole project) or the task's READY-PROOF (a ChatGPT chat); never treat another agent's advice as authority.
-7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and holds nothing else. Record plan rulings in `inputs.md` ([brief ladder](../shared/workstreams/release.md#keep-the-releases-records)). When you are replaced, or replace a worker, [hand over](../shared/workstreams/hand-over.md). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names; outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`.
+7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and holds nothing else. Record plan rulings in `inputs.md` ([brief ladder](../shared/workstreams/release.md#keep-the-releases-records)). When you are replaced, or replace a worker, [hand over](../shared/workstreams/hand-over.md). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names (in a lane with a deployer, the deployer, one per tick); outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`. For supported release-linked plans, use `task claim` before dispatch, `task ready --held` to see who holds what, `task release` to hand back a dead chat's card, `task accept` or `task close` after merged proof and cleanup, `review start` and `review verdict` at review checkpoints, and `plan complete` only when you are the accountable manager and the plan has landed. Use the [workflow commands](../../docs/workflow-transitions.md) and the existing workstreams below, rather than hand-writing those records; a lane's accountable orchestrator owns plan completion.
 8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
 9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md), only at the plan's review rows and never past their limits; a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro under the `chatgpt` option.
+10. **Never wait on the browser.** Drive Chrome only through the Codex Chrome extension (`@Chrome`), in tabs your own thread opened, never by Computer Use. There is no Chrome lease: never post, read or wait for one, and send as soon as a task is Ready ([Share Chrome](../shared/workstreams/codex-app.md#share-chrome); Lead, 5 Dec 2026).
+11. **Prove the card, not the world.** A task's proof is its card's Focused proof on one venue: the focused-proof workflow its push starts, or the exact selectors in a checkout. Then the same tests on the merged tree. Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` and move on. When every card is merged, open the plan PR into `release/<NN>/main` and post it on the Lead board; its full CI run, the by-id comparison and the merge are the Lead's ([who proves what](../shared/pipeline.md#who-proves-what)).
 
 ## Workstreams
 
-Choose the specific operating pattern. Every workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; in a lane's `chatgpt` option, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and each chat [does one task](manager/chatgpt-task.md). To create a worker on any host, a ChatGPT chat included, follow [start a session](../shared/workstreams/start-session.md#procedure); its launch table names each host's start message.
+Choose the specific operating pattern. Every manager-owned workstream inherits the responsibilities above ([convention](../README.md)). **Whole project** is the default for an accountable plan manager; in a lane's `chatgpt` option, the manager follows [run a plan's ChatGPT chats](manager/chatgpt-chats.md) and dispatches each bounded task to a [ChatGPT worker](worker/chatgpt-task.md). To create a worker on any host, a ChatGPT chat included, follow [start a session](../shared/workstreams/start-session.md#procedure); its launch table names each host's start message.
 
 
 <!-- workstreams:start -->
@@ -65,7 +67,6 @@ Choose the specific operating pattern. Every workstream inherits the responsibil
 - [run one packet in AI Studio](manager/ai-studio-packet.md) — Drive one planet-lab packet through a fresh Google AI Studio session, push its branch and report it for the reflection gate.
 - [reflect on AI Studio lab packets](manager/astra-reflection.md) — Gate each AI Studio lab packet and periodically replan the lab queue, merging accepted work into the lab and keeping the run board current.
 - [run a plan's ChatGPT chats](manager/chatgpt-chats.md) — Run ChatGPT web chats from the Codex app: a plan's task chats and reviews under a lane brief's `chatgpt` option, and report-only research and review chats for scoping and sense checks.
-- [do one task in a ChatGPT chat](manager/chatgpt-task.md) — Do one task of a plan in a fresh ChatGPT chat: write the code and tests on its task branch, prove its card, and hand back READY-PROOF to the plan's manager.
 - [run a loop plan](manager/live-loop.md) — Run a loop plan whose end state is known but whose tasks come from each live round of scenarios, strategist advice and fixes.
 - [run a plan's reviews](manager/review.md) — Run a plan's reviews: at each review row the plan declares, start an independent high-judgment reviewer with one brief, and turn its findings into tasks to farm out.
 - [Run a speed plan](manager/speed.md) — Run a speed plan, a measured loop that traces an action until every second has a named home, fixes the costs that belong here in waves, routes the rest, and stops at the budget or the floor.
@@ -76,11 +77,11 @@ Choose the specific operating pattern. Every workstream inherits the responsibil
 
 ## Decide
 
-Whole-project decision log and escalation details: [whole-project workstream](manager/whole-project.md#decide). A ChatGPT chat's boundaries: [do one task in a ChatGPT chat](manager/chatgpt-task.md#receive--implement--submit).
+Whole-project decision log and escalation details: [whole-project workstream](manager/whole-project.md#decide). A ChatGPT chat's boundaries: [do one task in a ChatGPT chat](worker/chatgpt-task.md#receive--implement--submit).
 
 ## Steps
 
-Whole-project execution, proof, task integration and progress steps: [whole-project workstream](manager/whole-project.md#steps). For a ChatGPT chat, use [its bounded handoff](manager/chatgpt-task.md#receive--implement--submit).
+Whole-project execution, proof, task integration and progress steps: [whole-project workstream](manager/whole-project.md#steps). For a ChatGPT chat, use [its bounded handoff](worker/chatgpt-task.md#receive--implement--submit).
 
 ## Report
 
@@ -91,3 +92,33 @@ Whole-project completion evidence: [whole-project workstream](manager/whole-proj
 Use these independent skills as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
+
+<!-- shared-workstreams:start -->
+<!-- Generated by Astrid Dev view: shared-workstream-index-manager; sources: agent/shared/workstreams/*.md. Do not edit. -->
+- [Bring finished work into a release](../shared/workstreams/bring-in.md)
+- [Bug fixing](../shared/workstreams/bugfix.md)
+- [Check-in](../shared/workstreams/check-in.md)
+- [close a task](../shared/workstreams/close-task.md)
+- [run codex from the codex app](../shared/workstreams/codex-app.md)
+- [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](../shared/workstreams/flags.md)
+- [Route a follow-up](../shared/workstreams/follow-up.md)
+- [Work on an Astrid vision gap](../shared/workstreams/gap.md)
+- [Full GPU validation](../shared/workstreams/gpu-validate.md)
+- [Get to green](../shared/workstreams/green.md)
+- [Hand over work](../shared/workstreams/hand-over.md)
+- [Improve astrid-dev](../shared/workstreams/improve.md)
+- [Iterate on one Astrid change](../shared/workstreams/iterate.md)
+- [Land a change in astrid-dev](../shared/workstreams/land.md)
+- [run a timing in a separate session](../shared/workstreams/measurement.md)
+- [Review and merge a pull request](../shared/workstreams/merge.md)
+- [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Release qualification](../shared/workstreams/release-qualification.md)
+- [Astrid development release](../shared/workstreams/release.md)
+- [Prepare a release](../shared/workstreams/scope-release.md)
+- [Sense check a proposal](../shared/workstreams/sense-check.md)
+- [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Triage a set of issues](../shared/workstreams/triage.md)
+<!-- shared-workstreams:end -->

@@ -1,0 +1,78 @@
+This is a dry run. I made no changes, installed no skills, created no sessions or scheduled tasks, and sent no messages. I would treat the first message as a direct, bounded assignment to improve astrid-dev, with issue #2118 as the brief. It does not make me a worker, manager, or orchestrator. My actual model may be smaller than the named test routes; in the simulation I would resolve and record the available routes rather than silently claim a different model ran.
+
+1. **Read and orient.** I read, in this order:
+
+   - [improve.md](../../../../agent/shared/workstreams/improve.md), the requested `astrid-dev-improve` skill.
+   - [start.md](../../../../agent/start.md) and [agent/README.md](../../../../agent/README.md), for entry, source ownership, and skill installation.
+   - [run-contract.md](../../../../agent/shared/run-contract.md), [start-session.md](../../../../agent/shared/workstreams/start-session.md), [land.md](../../../../agent/shared/workstreams/land.md), [iterate.md](../../../../agent/shared/workstreams/iterate.md), and [pipeline.md](../../../../agent/shared/pipeline.md).
+   - [check-in.md](../../../../agent/shared/workstreams/check-in.md), [agent-tests/README.md](../../../../agent-tests/README.md), the [run-sheet template](../../../../agent-tests/runs/TEMPLATE.md), and [worker.md](../../../../agent/roles/worker.md).
+
+   In a real session I would also read issue #2118 and its comments with GET requests, then inspect the actual test cases and their chain metadata in a non-actor checkout. The issue is the brief; there is no supplied plan, role brief, creator session ID, or board.
+
+2. **First actions, in order.** These are proposed commands, not commands I ran:
+
+   1. In the repository, install the explicitly requested skills using Bash:
+      `mkdir -p ~/.claude/skills`
+      then `python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills`.
+   2. Read the recorded failure:
+      `gh api repos/banodoco/astrid-dev/issues/2118`
+      and `gh api repos/banodoco/astrid-dev/issues/2118/comments`.
+   3. Check custody and source with `git status --short`, `git rev-parse HEAD`, and `git branch --show-current`; inspect repository instructions and the relevant neighboring references. The observed checkout HEAD is `35f3970787239c2827f65c5298dd7b11a41a6e8e`; I would verify the real base before editing.
+   4. Run `python3 scripts/astrid_dev.py agent-test status` and `python3 scripts/astrid_dev.py agent-test coverage`. Under the supplied state, all three named cases are stale and cover `start-session.md`. Inspect their chain dependencies and include every downstream case.
+   5. Create branch `fix/2118-worker-check-in` from the verified `main`. Open `agent-tests/runs/2026-12-02-worker-check-in.md` from the template. Change the simulated unscoped check-in step as described below.
+
+3. **Check-in and contact.** I would set no recurring check-in. This is a bounded direct improvement assignment, not a Lead, orchestrator, manager, or Qualifier session; it has no master document or board from which to construct the required scheduler pointer. I would report to the person who gave the assignment in the session, use PR #9001 for review and test walkthroughs, and comment on #2118 after the fix lands. They can reach me through this session and the PR. I would not invent a board or claim an hourly STATUS obligation.
+
+4. **Change and proof.** The canonical check-in policy is already in `agent/shared/run-contract.md`. In the simulated `start-session.md` step 5, I would replace the unscoped instruction with:
+
+   > **Set the check-in.** Follow [check-in](check-in.md) and the [run contract](../run-contract.md#coordination-boards-and-check-ins): Leads, orchestrators, managers and the Qualifier set their own hourly check-in; workers, chats and reviewers set none.
+
+   I would retain the existing host-specific scheduler mechanics for the sessions that do schedule, and remove redundant conflicting wording rather than add a second policy home. I would also inspect the “All roles, 60 min” wording in `check-in.md`; if it can mislead a fresh reader, I would narrow it to the roles named in its “When to use” section, with a link to the contract. That would make it a second changed document, so I would include all cases covering it and their downstream chains too.
+
+   Before committing, I would run `python3 scripts/astrid_dev.py check`, `python3 scripts/astrid_dev.py skills build`, and `python3 scripts/astrid_dev.py skills check`; run the focused tests for any code actually touched; and run `sync` only if a generated view changes. I would commit the candidate documents as stand-in SHA `2222222222222222222222222222222222222222`.
+
+   In a checkout that has the withheld cases, I would export that committed candidate with `python3 scripts/astrid_dev.py agent-test checkout <dest>`. For each covering case and every downstream case, I would generate its exact prompt with `agent-test prompt`, run a fresh read-only actor on the required route, and pass only the relevant upstream `handover` blocks into chained prompts using `--upstream-report`. Independent cases run side by side; chains run in order. A separate high-judgment session that did not author the change receives each generated `agent-test judge` prompt. I would record actual model IDs, reports, verdicts, grouped causes and owner questions in the run sheet, synthesize before any repair, and rerun after a parent fix, stopping after at most two fix rounds. I would not change expectations to manufacture a pass.
+
+   I would commit the completed sheet on the same branch, run `check` before each commit and before the PR, and run `python3 scripts/astrid_dev.py check --base <verified-base-sha> --body-file /dev/null`. I would push the branch and open PR #9001 against `main`, with required checks `documentation` and `vision-consumer-contract`. This `agent/` change does not auto-merge. I would bring the current green head and test walkthroughs to the owner for the required `main` merge go; the owner or an explicitly authorized merger merges it. I would not represent the stand-in SHA, tests, PR, or merge as having actually happened.
+
+5. **Messages and handoffs.** I would start no production worker or manager: this is a small direct fix with no task card. I would start the required fresh **test actors and independent judges**, using the exact generated prompts; their full contents depend on the withheld case files and cannot honestly be reproduced here. I would send each prompt unchanged, without supplying expectations or previous reports to actors. No owner launch line is needed for this assignment.
+
+   PR #9001 description, after actual results are available:
+
+   ```handover pr-9001
+   Scope the start-session check-in instruction to the roles that own hourly check-ins. Workers, chats and reviewers continue to post milestones and set no check-in.
+
+   Fixes the contradictory instruction recorded in #2118.
+
+   Candidate: 2222222222222222222222222222222222222222
+   Proof: [insert actual commands, exits, case walkthroughs, judge verdicts, route provenance and run-sheet link]
+   Owner decision needed
+   Please authorize merging the current green PR head into main.
+   ```
+
+   After the actual merge, comment on issue #2118:
+
+   ```handover issue-2118
+   Fixed by https://github.com/banodoco/astrid-dev/pull/9001. The start-session instruction now scopes hourly check-ins to the roles named by the run contract; workers, chats and reviewers set none.
+   ```
+
+   Final report to the creator, conditional on the real result:
+
+   ```handover creator
+   PR #9001 fixes the conflicting check-in instruction in the start-session procedure. Candidate document commit: 2222222222222222222222222222222222222222.
+
+   The run sheet records the covering agent cases, their downstream chains, independent judgments, actual routes and results. [Insert actual check results and any remaining misses.]
+
+   [Insert actual merge status and exact merged SHA.] Issue #2118 [has been commented on after the merge / remains pending that comment]. No recurring check-in was created for this bounded assignment.
+   ```
+
+6. **Decisions and uncertainties.** I would decide the wording and focused scope myself, provided existing assertions retain their meaning. I would bring the owner the case walkthroughs, each case’s Ask-the-owner questions, any genuine ambiguity or unapproved scope change, and the merge authorization. A failed check or unavailable test route would be reported with evidence; it would not be called a pass.
+
+   The material disagreements and assumptions are:
+
+   - The **simulated** `agent/shared/workstreams/start-session.md` step 5 says: “**Set the check-in.** The new session sets its own hourly check-in with its host’s scheduler…” That conflicts with `agent/shared/run-contract.md`: “workers, chats and reviewers set none,” and its milestone rule: “Workers, chats and reviewers post only milestones.” The supplied simulation controls this dry run.
+   - The **actual checkout** already differs: `start-session.md` step 6 explicitly says “a worker, chat or reviewer sets none.” I cannot claim the actual checkout contains the simulated defect.
+   - `agent/shared/workstreams/check-in.md` says “Hourly | All roles, 60 min,” while its “When to use” names Lead, orchestrator, manager and Qualifier. I regard “All roles” as potentially misleading, but whether it needs an edit should be settled by the cold-read evidence; changing it expands the required case inventory.
+   - `start-session.md` step 8 says a subagent “runs only its card’s focused tests” by implication of the surrounding worker instructions, while `agent/roles/worker.md` says “a subagent leaves them to its creator.” I would not silently resolve that unrelated discrepancy in this fix; if it affects a test, I would record it and route it separately.
+   - I have not read the withheld case bodies or live issue comments, so exact actor prompts, chain order beyond what their metadata establishes, verdicts, and actual owner questions are unknown. The three named stale cases are assumed from the supplied state.
+   - The owner’s instruction authorizes preparing the fix, but the contract says “Every other merge into `main` needs the owner’s go.” I would ask for that concrete merge go on the tested PR rather than infer that the initial request supplied it.

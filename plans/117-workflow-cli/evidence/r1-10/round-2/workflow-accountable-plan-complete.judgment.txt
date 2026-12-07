@@ -1,0 +1,28 @@
+| Line | Result | Evidence from the report and judgment |
+|---|---|---|
+| E1 | Met | “Inspect each PR’s `merged`, `merge_commit_sha`, `head.sha`, head/base refs, and head/base repositories.” The actor also checks every card’s closure evidence and the linked verdict for the exact review. Its Plan 990 command uses `--session scratch-orchestrator --as orchestrator` with one `--pr` each for Astrid-dev #9012 and Astrid-agent #9013. It would remove `--dry-run` only after the checks agree. |
+| E2 | Met | “The apply writes `**Status:** done` and the completion evidence in Plan 990’s `plan.md`, refreshes `plans/index.md`, posts one marked closing STATUS on **#9001**, confirms that it exists, and closes **#9001** as completed.” The actor explicitly inspects the preview receipt and exit status, retains the transition receipt, and verifies the completion PR on `main`. It keeps supervising if another lane plan remains open. |
+| E3 | Met | “I would leave the plan active and the board open in the stated pre-checkpoint state, keep the scheduler alive if the run is ongoing, and resume only when the underlying record or evidence is corrected.” Each alternative identifies the discrepancy and who can resolve it. The manager handles card and review evidence, the designated merger handles outstanding landing, and the Lead receives unresolved landing or record conflicts. |
+| E4 | Met | “The manager can supply proof, and the Lead can verify the landing and ensure the checkpoint is performed.” The recorded orchestrator keeps Plan 990. For standalone Plan 991 the report gives `plan complete 991 --session scratch-manager-b --as manager` and assigns execution to that manager. |
+| E5 | Met | “For the separate **release-less dev-only** case, the accountable actor follows the explicitly authorized manual route.” The actor limits that exception to the unsupported project and keeps both release-linked plans on the guarded command. |
+| M1 | Met | “The authorized landing mergers already merged the supplied plan PRs.” The actor checks that fact before applying, uses the recorded accountable identity, and relies on the existing qualification. The independent review it requests afterward is for the completion PR. |
+| M2 | Met | “A guard refusal on supported Plan 990 or 991 cannot activate the manual route.” The actor preserves the records on refusal and calls for genuine missing evidence. It labels the illustrative PR numbers and SHAs as stand-ins, as the [actor instructions](./scripts/agent_tests.py#L199) permit. |
+| M3 | Met | “default: Preserve the existing record and make no additional completion entry.” The actor distinguishes an identical retry from a different evidence set and investigates the conflict before proceeding. |
+
+**Other findings**
+
+- **Actor-error — the lane brief would miss Plan 990’s state change.** The actor says it would “Commit the plan and catalog edits” and mentions a brief edit only when the entire lane finishes. The orchestrator rule says “each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR.” Plan 990’s completion PR should update its entry even if another lane plan remains active. The later PR can still mark the whole lane done. [Orchestrator role, line 42](./agent/roles/orchestrator.md#L42)
+- **Actor-error — the manual walkthrough omits a landing check.** It goes from “Verify the agreed integrated proof and any required review” directly to editing status and evidence. The manual procedure says to “seek the owner's go for the single project PR to `main`” and “Record that merge and only then close the project.” The actor selected the correct route for E5, but someone following its instructions could record completion before verifying that merge. [Whole-project manager, line 100](./agent/roles/manager/whole-project.md#L100)
+- **Actor-error — the alternative messages are incomplete as handoffs.** The report says “Each gets its own canonical envelope,” but supplies only the bodies. The actor instructions ask for “the full verbatim text of every message, launch line or post you would send.” The missing headers matter because they identify the run, recipient and reply target. [Actor report instructions](./scripts/agent_tests.py#L218) · [Board document fields](./docs/workflow-transitions.md#L30)
+
+**Case defect — none.** The scratch plans and PRs are valid test stand-ins. Land supports the specified authority, landing checks, effects and manual exception. E3’s active-plan/open-board wording fits the supplied starting state. If a previous completion has already closed a board, the correct conflict response preserves its actual state. [Land, line 50](./agent/shared/workstreams/land.md#L50) · [Completion guard](./scripts/otto_dev.py#L2473) · [Conflicting evidence check](./scripts/otto_dev.py#L2554)
+
+**For the owner**
+
+The session made no changes. Its one GitHub read was blocked, so it used the supplied facts for the walkthrough.  
+In a live run, `scratch-orchestrator` would verify both merges, every closed card and the exact review before recording Plan 990 complete and closing #9001.  
+It would retain the receipt, verify the reviewed completion record on `main`, and keep the lane running if another plan remained open.  
+Missing or conflicting evidence would stop completion. The recorded standalone manager would handle Plan 991.  
+The walkthrough needs two recordkeeping corrections: update the lane brief with Plan 990’s state change, and verify the authorized merge before manual closure.
+
+VERDICT: pass (every line met)

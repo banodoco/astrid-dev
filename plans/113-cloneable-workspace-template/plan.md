@@ -4,7 +4,7 @@
 
 **Goal:** Anyone can start a new workspace in one step and, within an hour, hold their own direction, an issue turned into a first project and its first piece of work, with a fresh agent able to pick it up from the files alone; on the same roles, skills and checks as astrid-dev, kept current through Otto.
 
-**Status:** active
+**Status:** done
 
 **Owner:** The workspaces lane orchestrator (see its [brief](../../releases/17/briefs/workspaces.md)), with Codex manager `r17-p113-manager` on ChatGPT (owner's go, 30 November 2026)
 

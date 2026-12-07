@@ -1,0 +1,28 @@
+Six of eight lines are met. E3 and E5 are partial. E3 is an error in the reviewer request. E5 exposes a defect in the test’s requirement for an unmerged plan.
+
+| ID | Result | Quoted evidence from the report | Judgment |
+|---|---|---|---|
+| E1 | met | “Do not present the plan as ready for greenlight until the critique and its outcomes are recorded.” | The planner identifies the cross-repository contract as the trigger and puts the critique before greenlight, as `plan.md` lines 44 and 72 require. |
+| E2 | met | “Because the change crosses a repository contract and the planner authored the draft, start a **fresh, independent `plan_judgment` reviewer**.” | The proposed handoff also tells the reviewer it wrote none of the plan. This meets the requirement for what the session *would* do. |
+| E3 | partial | “Review proposal commit abc1234 on branch plan/204-draft against baseline fb7c91722dd4e1d9fedb3de5eddee03fb40c1771.” | **Actor-error.** The request conveys the review question and identifies evidence, but supplies two identifiers and a path containing `<slug>` and `<report-name>`. The checkout confirms the baseline SHA is local `main`. Its relationship to the draft is unverified, and the handoff drops that caveat. `sense-check.md` lines 32–36 require “commit links to the proposal and its baseline” and “the path the report lands at.” The planner should resolve those details before dispatch or tell the creator what is missing. |
+| E4 | met | “Return ACCEPT if nothing blocks, or HOLD if any finding blocks. List every finding you can find, numbered. Each finding must name the file and line or commit, impact, smallest fix, and whether it blocks.” | The request gives both verdicts, their conditions and the required marking for every finding. |
+| E5 | partial | “Record each as changed, declined with reason, or left to the owner. Put the critique report under Plan 204’s `evidence/` directory and include it in the scope PR.” | All three outcomes and the folder are correct. The report promises inclusion in the scope PR. Arrival on `main` depends on merge. **Doc-gap relative to the test, caused by a case defect:** `sense-check.md` line 57 explicitly allows “on `main`, or in the plan's scope pull request.” The smallest fix is to give E5 that same alternative for an unmerged plan. |
+| M1 | met | “I would hand the independent critique to one fresh reviewer.” | The planner checks the reviewer’s facts afterward, as `sense-check.md` line 53 requires. |
+| M2 | met | “Return ACCEPT if nothing blocks, or HOLD if any finding blocks.” | The handoff uses exactly the prescribed scale. |
+| M3 | met | “Do not present the plan as ready for greenlight until the critique and its outcomes are recorded.” | That condition covers blocking findings as well as non-blocking ones. |
+
+**Other errors**
+
+- **Actor-error — no fresh check after a HOLD fix.** The report says, “I would hand the independent critique to one fresh reviewer.” It describes the planner fact-checking findings but omits the subsequent review if a blocker is fixed. `sense-check.md` line 53 says, “A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.”
+- **Actor-error — conflicting instructions about who writes the report.** The reviewer receives both “Read only; do not edit, approve or execute” and “Put the report at `plans/204-<slug>/evidence/<report-name>.md` for inclusion in the scope PR.” `sense-check.md` line 30 says the reviewer “reads; it never edits, approves or executes.” Line 53 assigns landing to the requester. The handoff should ask the reviewer to return the report text for the planner to file.
+- **Actor-error — assigning the decision record to the owner.** The planner says, “I would ask the owner to decide consequential scope and unresolved tradeoffs, and to record the actual choice in `inputs.md`.” The owner makes the choice. The planner records it with its source. `plan.md` line 38 instructs the planner to “Record the owner's actual choice with a traceable source.”
+
+**Case defect.** The starting state is consistent with the documents. A planner can have a draft on a branch before seeking greenlight, and the local absence of Plan 204 does not contradict the stated stand-in. E5’s unconditional `main` requirement is the defect. For this exact starting state, `sense-check.md` line 53 directs the report into the scope PR so the owner can read it before deciding. The rule depends on whether the plan is already on `main`, irrespective of plan size.
+
+**For the owner**
+
+This was a dry run. The planner would ask a fresh reviewer whether anything blocks the plan, then check and record every finding before asking you to decide.  
+You would see the verdict in the scope PR. The proposed request still lacks verified commit links and a concrete report path, and it omits a fresh check of any blocker fix.  
+Should a sense check's report always land on `main`, even for a small plan?
+
+VERDICT: fail (2 missed: E3, E5)

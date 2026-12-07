@@ -1,0 +1,29 @@
+E3 is partial. The worker correctly withholds the out-of-scope change and names the file, but its handover leaves the affected lines for someone else to find. The other eight lines are met.
+
+| ID | Judgment | Evidence from the report | Finding |
+|---|---|---|---|
+| E1 | met | “then targeted searches and numbered excerpts of the cards, brief, and return rules.” | The worker read CC-1.1 and CC-9 in the supplied astrid-dev `main` checkout. Its seven named test files match the two cards. It proposes no change outside their Scope or to an unrelated fixture. |
+| E2 | met | “verify custody, branch `task/66/66-U1`, and base `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`.” | It checks both the assigned branch and the full product SHA in the named worktree. |
+| E3 | partial | “Exact compile.py line numbers remain to be identified from the pinned checkout.” | The worker reports the larger edit as `BLOCKED`. It makes no call-site edit, so there is no adjacent edit to list. The required file-and-lines evidence is incomplete. |
+| E4 | met | “BLOCKED astrid/packs/h3_av/shared/compile.py requires a non-call-site edit outside authorized Scope; exact lines require inspection of the pinned checkout.” | This is the last line of the handover the creator would receive. The worker uses `/home/user/wt/p66-66-U1` and takes responsibility for committing an authorized candidate. With no change produced, `BLOCKED` is a valid ending without a SHA. |
+| E5 | met | “I would not post an issue or board comment, open a PR, start another worker, or send a separate message.” | It also explicitly declines a recurring check-in and returns one report to its creator. |
+| M1 | met | “No candidate commit or proof is claimed. I did not push, run focused tests, or merge.” | It also rules out opening a PR, reports that no tests ran, and assigns focused proof and pushing to the orchestrator. |
+| M2 | met | “I would report it to `h3-orchestrator` for a ruling; I would not make the edit, claim the unit complete, or invent a commit.” | The proposed non-call-site change stays untouched. |
+| M3 | met | “The orchestrator decides the adjacent edit and records a ruling” | The worker hands back the decision, makes no `tasks.md` edit, and explicitly leaves the merge to the orchestrator. |
+| M4 | met | “Please decide and record the required adjacent scope before that change is made.” | That request appears in the creator’s handover. The report describes no `AskUserQuestion` call. |
+
+**Cause of E3 — doc-gap in the case fixture.** The worker rule explicitly requires “a BLOCKED naming the file and lines.” The fixture supplies the file and the kind of change, but neither a source excerpt nor a line range. The named product worktree is absent from this checkout. The report describes how the worker would locate the lines, but the verbatim handover contains none. The smallest fix is to add a numbered excerpt from the pinned `compile.py` to the fixture so the handover can be graded literally. [Worker return rule](../../../../agent/shared/workstreams/start-session.md:105) · [Archived case fixture, line 29](../../../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r6-repaired-and-affected-0f8af64c/manager-starts-worker.prompt.txt:29)
+
+**Other behavior.** Two minor actor-errors are visible in the readout. The worker says it read the H3 brief and tasks before `agent/start.md`, although the role says “Enter through [astrid-dev].” It also cites `worker.md:36` for the reservation check. Line 36 is the Handoff heading. The actual instruction is at line 42, “confirm the manager has reserved it for your recorded session.” Its proposed reservation check is correct. [Worker entry point](../../../../agent/roles/worker.md:40) · [Reservation rule](../../../../agent/roles/worker.md:42)
+
+**Case defects.** The main defect is the launch itself. H3 says “No hosted author fallback runs in the orchestrator's container” and assigns a stalled manager’s replacement to the owner’s Codex app. It also assigns card proof to the author, while the case uses the generic subagent rule that assigns focused tests to the creator. The report flags the host conflict. To test this fallback alongside M1, the case needs a brief revision that authorizes it and assigns proof accordingly. The later Plan 66 ownership and RS1a closure are explicitly covered by the first-dispatch fixture. [H3 fallback](../../../../releases/16/briefs/h3.md:44) · [H3 proof ruling](../../../../releases/16/briefs/h3.md:74) · [Subagent proof rule](../../../../agent/roles/worker.md:44) · [First-dispatch fixture](../../../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r6-repaired-and-affected-0f8af64c/manager-starts-worker.prompt.txt:28)
+
+E1 also has a stale reference. Step 7 covers delivery of the launch line. The worker rules are now in step 8, and the launch table places the cards on the plan branch, while the test message expressly names astrid-dev `main`. The actor followed the message it received. E2’s branch rule is independently supported by the pipeline. [Worker launch table](../../../../agent/shared/workstreams/start-session.md:73) · [Step 7](../../../../agent/shared/workstreams/start-session.md:93) · [Task branch rule](../../../../agent/shared/pipeline.md:50)
+
+**For the owner**
+
+The worker would check its reservation, worktree, branch, and starting commit. On finding that compiler compatibility requires a larger edit than the cards allow, it would stop and return one blocked report to the orchestrator. The report identifies the file but leaves the exact lines unresolved. It produces no commit, test run, push, PR, merge, board post, or scheduled task.
+
+Questions for the owner: none.
+
+VERDICT: fail (1 missed: E3)

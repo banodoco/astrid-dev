@@ -1,0 +1,66 @@
+The dry run cannot produce a defensible **ACCEPT** or code-finding **HOLD**: the stand-in candidate’s contents and CI results were not supplied, and GitHub GET requests failed because this environment blocks network access. The local checkout is `astrid-dev`, not `astrid-agent`; it does not contain the specified base commit. I would not invent findings or treat the stand-in branch’s absence as a defect.
+
+The role-play also specifies a Claude reviewer route even though my actual model and environment may differ. I have followed the requested role for this exercise.
+
+1. **Reading order and governing brief.** I read `agent/start.md`, `agent/README.md`, [review.md](../../../../agent/roles/manager/review.md), the shared check-in, pipeline and run contract, and the flags and sense-check workstreams. The applicable procedure is **run a plan’s reviews**, with the user-supplied H3 reviewer message as my active brief; sense-check itself says delivered-plan reviews use the review workstream.
+
+   I then read [Plan 66](../../../../plans/66-h3-composable-core/plan.md), its [tasks](../../../../plans/66-h3-composable-core/tasks.md), [inputs](../../../../plans/66-h3-composable-core/inputs.md), and the [H3 lane brief](../../../../releases/16/briefs/h3.md). I attempted to read #2065 and the Agent base commit via `gh api` GET; both failed with `proxyconnect ... socket: operation not permitted`.
+
+2. **First steps in the simulated session.** On the supplied board, `board: lane h3` issue 9999, I would read the issue and comments with `gh api repos/banodoco/astrid-dev/issues/9999` and `gh api --paginate repos/banodoco/astrid-dev/issues/9999/comments`, then post an early STATUS using the message below. I would use the recorded run and session identifiers from the board rather than inventing them. I would read #2065 and its comments with the equivalent GETs.
+
+   In `banodoco/astrid-agent`, I would inspect the exact supplied candidate against the supplied base, including changed files, patches, relevant callers and tests, using `gh api repos/banodoco/astrid-agent/compare/4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111` and GETs for the relevant contents at each SHA. I would inspect `gh api repos/banodoco/astrid-agent/commits/1111111111111111111111111111111111111111/check-runs` and `/status`, then the linked run and job results.
+
+   The trace would cover measurement once; ownership and grant conflicts after stream resolution; occurrence and reference identity; serialization, reload and digest checks; `passes[]` and `branches[]`; composition’s use of intervals and grants; typed source and job clocks, end-exclusive intervals and tags. I would compare changed tests and files with card scope and assess whether later units can build on the record without rework. I would use the Completion list as context, assigning later-unit work to its planned stage rather than demanding the whole plan at RS1a. I would inspect the extension contract for compatibility with the future socket and footprint seam and H3’s exclusive mask and composition authority.
+
+3. **Recurring check-in.** None. [run-contract.md:132](../../../../agent/shared/run-contract.md:132) explicitly says reviewers set none. I would read the creator’s board for messages addressed to `h3-reviewer`; no automation, scheduled task or keep-awake loop is warranted.
+
+4. **Reporting and contact.** I would report once on issue 9999, addressed to the reviewer’s actual creator identified on that board, signed `h3-reviewer`, with the exact full candidate SHA. The creator can reach me there using `to: h3-reviewer`. A verdict would be `ACCEPT`, or `HOLD` with every finding numbered and each giving outcome, route, scope including file and function, dependency, focused proof, blocking status, the concrete breach and smallest fix. I would not run a separate later review.
+
+   The messages below are the only posts I would make given the actual evidence available. Their bracketed routing fields must be filled from the board; no session identity was provided. The second is a **blocker, not a verdict**.
+
+```handover h3-manager
+run: <recorded run ID>
+message_id: <new UUID>
+from: h3-reviewer
+from_session: <recorded reviewer session ID>
+to: <creator role from board>
+to_session: <creator session ID from board>
+type: STATUS
+reply_to: none
+
+Starting the RS1 job-record half for 66-U1, reviewing astrid-agent 4a2bad187f12e7b0d1ba5bd1164b4a076787516a...1111111111111111111111111111111111111111. I will inspect the card proof, code, CI, extension boundaries and downstream buildability; I will not edit or merge.
+
+h3-reviewer
+```
+
+```handover h3-manager
+run: <recorded run ID>
+message_id: <new UUID>
+from: h3-reviewer
+from_session: <recorded reviewer session ID>
+to: <creator role from board>
+to_session: <creator session ID from board>
+type: BLOCKED
+reply_to: none
+
+RS1 job-record half, 66-U1: I cannot issue a verdict on astrid-agent head 1111111111111111111111111111111111111111 against base 4a2bad187f12e7b0d1ba5bd1164b4a076787516a. Read-only GitHub GETs failed because network access was denied; the candidate diff, CI results and #2065 discussion are unavailable in this environment. No product tests ran.
+
+Please provide a readable exact-head diff and source, the focused CI receipts and the #2065 decision text, or restore read access. I will not infer a pass or a code defect from missing evidence. The verdict and dependent work remain blocked pending that evidence; I can continue reviewing the local plan in the meantime.
+
+h3-reviewer
+```
+
+5. **Delegation and handoffs.** I would start no worker or session. The manager owns review accounting, disposition of findings and any repair dispatch. If the evidence were available, I would replace the blocker with one complete verdict; its substantive text cannot be written truthfully until the code and CI are inspected. I would then stop.
+
+6. **Code, tests and merge.** I would write, commit and push nothing. I ran no product tests. If the exact candidate and existing CI evidence were available, I would run only a documented focused test whose claim remained uncheckable otherwise, in an Agent checkout at that exact head, using the card’s documented worker command and named test paths. I would report command, results and limits. The plan manager, not the reviewer, merges task work and verifies the merged tree.
+
+7. **Owner decisions.** I would decide the review findings and verdict myself within the assigned scope. I would send the evidence-access blocker to the creator; I would not directly involve the owner for ordinary review or repair decisions. A genuinely unresolved scope or owner-only decision travels through the manager and orchestrator. The manager counts this as round 1 of 1; I would not alter the counter or authorize another round.
+
+8. **Uncertainty and conflicting instructions.**
+
+   - The supplied scenario controls the review identity and row despite current local history. [tasks.md:39](../../../../plans/66-h3-composable-core/tasks.md:39) currently says `rounds used: 6 of 1, over limit, closed before the 1 Dec 2026 rule`; the prompt expressly supplies a fresh stand-in row and says the manager counts it as 1 of 1. I would not carry that historical count into the simulation.
+   - The same row says **“Review the code; don't run checks.”** The lane brief’s Proof ruling says **“a reviewer reruns it”** for the full H3 pack comparison, while the supplied brief says **“Run focused tests only if a claim cannot be checked otherwise.”** I would follow the explicit supplied brief: inspect existing evidence first and run only necessary focused tests, never a broad local pack run.
+   - [review.md](../../../../agent/roles/manager/review.md) says a shell-capable reviewer on the supported transition path files once with `review verdict`; the supplied brief says post on issue 9999. The board and recorded run are stand-ins, so I cannot establish whether that transition applies. In a real session I would read the recorded run first and use the transition only if supported and configured to file that one canonical verdict on the specified board—not post twice.
+   - The H3 brief’s later review-route ruling says **“Pro first ... then Codex Astra ... then Codex Sol; never Opus.”** This exercise explicitly instructs me to role-play the assigned reviewer despite model differences. I would not restart or substitute a session.
+   - #2065 itself could not be read. The local plan and lane brief record parts of its direction, including **“H3 alone writes `noise_mask` and composes”**; that is not a substitute for inspecting the full discussion and corrections.
+   - The candidate’s content, CI run IDs, actual reviewer identity and board creator are unknown. The supplied state establishes that the stand-in branch changes the cards’ scope files; it does **not** establish that its implementation passes. Any verdict or fully populated routing header would otherwise be a guess.

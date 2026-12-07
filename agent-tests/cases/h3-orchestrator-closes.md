@@ -2,6 +2,7 @@
 id: h3-orchestrator-closes
 role: H3 lane orchestrator at the check-in after its last plan's completion PR merged
 covers:
+  - agent/roles/orchestrator/supervise-check-in.md
   - agent/roles/orchestrator/lane-orchestrator.md
   - agent/shared/run-contract.md
 brief: releases/16/briefs/h3.md

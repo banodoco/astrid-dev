@@ -14,6 +14,7 @@ class ReferenceInventoryTests(unittest.TestCase):
             "skills/astrid-dev/SKILL.md": "agent/start.md",
             "skills/roles/astrid-dev-lead/SKILL.md": "agent/roles/leader.md",
             "skills/roles/astrid-dev-manage/workstreams/whole-project.md": "agent/roles/manager/whole-project.md",
+            "skills/roles/astrid-dev-manage/workstreams/chatgpt-task.md": "agent/roles/worker/chatgpt-task.md",
             "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud/README.md": "agent/roles/orchestrator/codex-cloud-sessions.md",
             "skills/roles/astrid-dev-orchestrate/workstreams/codex-cloud/inbox.py": "agent/shared/run-contract/inbox.py",
             "skills/roles/astrid-dev-orchestrate/workstreams/codex-in-claude-cloud/README.md": "agent/shared/workstreams/codex-in-claude-cloud.md",

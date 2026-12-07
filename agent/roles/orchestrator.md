@@ -20,8 +20,8 @@ Coordinate but do not assume a manager's execution or owner powers.
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -32,6 +32,24 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 ## Responsibilities
 
 Dispatch, advise and unblock according to the run.
+
+- **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
+- **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
+
+## Lanes with a deployer
+
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Match the deployer's tick: check in every 10 minutes while proofs, blocks or routed cards are arriving, and drop to hourly after 3 quiet check-ins ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence)), so a routed proof never waits behind a slow orchestrator. Each check-in:
+
+Start with `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`: it lists every holder with its state and the board id to act on, so you read no board by hand to find what is waiting.
+
+1. **Proofs in.** The deployer runs `task accept` on every READY-PROOF except those the brief's Deployer line routes to you; it fast-forwards the plan branch and closes the card when the mechanical checks pass. You get the routed cards' proofs, and the proofs it refuses, with the command's reason: `claims left`, a review stop, or a failed check. Judge those. If the only refusal is a claims-left phrase you accept, run `python3 scripts/astrid_dev.py task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling post>`; the ruling replies to the READY-PROOF by its comment id (the number its URL ends in, as `--held` prints it) or its message_id, and it replaces only the claims-left check, never the holder, run or branch checks. Otherwise post a RESUME to the holder that says what to fix. Read the diffs of accepted cards at the plan's review rows.
+2. **Blocks.** Answer each BLOCKED with a RESUME to the holder, which the deployer delivers. Rule on a dead chat once the deployer shows you the evidence: the first death is released with `task release` and restarted once on the branch head; a second death of the same card comes to you to decide (a smaller card, another route, or the owner). A holder `--held` shows as nudged and still silent is yours to release the same way.
+3. **Keep each plan's queue full.** For each unfinished plan with no READY card, find why (an open dependency, a vague card, a card that spans two repositories, a hold) and fix its rows. `task ready` resolves cross-plan dependencies only when a Depends cell names card ids: rewrite any prose Depends cell into card ids, and start with Plans 67 and 116, whose prose cells are the ones still read by hand.
+4. **Routed cards.** Handle the cards the deployer's STATUS hands you: check by hand, CHECK, or two repositories.
+5. **Reviews and landing.** Start reviews when due (`review start` passes for you with no manager in the lane). In a lane with a deployer the deployer publishes the progress PRs, so you do not. When a plan's cards are closed, merge the release branch forward and open its plan PR.
+6. **One STATUS** with cards closed, ready, blocked and the next decision.
+
+Mechanical reads (a CI run by id, a long log) go to cheap helpers, as above. The deployer judges nothing; anything it posts to you is a decision for you.
 
 ## Handoff
 
@@ -57,33 +75,19 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 
 | Asked for | Path |
 |---|---|
-| "Do this project", or an outcome with no plan yet | 1. Start a project |
+| "Do this project", or an outcome with no plan yet | [Start a project](orchestrator/start-project.md) |
 | Create a manager for a plan, including one that runs ChatGPT chats | [Start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board, its launch for its host, and its first STATUS. A ChatGPT manager's launch is [its workstream's](manager/chatgpt-chats.md#manager-launch-message) |
-| A blocked planner, manager or worker asks a question | 2. Advise |
-| The owner wants regular updates on a run | 3. Check in |
-| The project's completion PR merged, or the owner says stop | 4. Close |
+| A blocked planner, manager or worker asks a question | [Advise](orchestrator/advise.md) |
+| The owner wants regular updates on a run | [Check in](orchestrator/supervise-check-in.md) |
+| The project's completion PR merged, or the owner says stop | [Close the run](orchestrator/supervise-check-in.md#close-the-run) |
 
 **Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
 
-**A queue is yours to keep moving.** For an ordered queue (phases of a plan, or several projects):
-- **Prepare the next item before the current one ends:** its cards re-planned against what just landed, and its start message (outside a lane, its `Run start` line too).
-- **Get the go once:** one standing go from the owner for the whole queue, given in the manager's session and recorded in the brief's Go (outside a lane, on each `Run start` line). Without it, every item waits for the owner.
-- **An item gated on an outside event** (a release publishing, an owner setting) is still built on its plan branch, with only publication to `main` waiting. Say what is gated, and on whom, in every report.
+Prepare the next item and keep dependencies moving by [the project workstream](orchestrator/start-project.md#keep-a-queue-moving).
 
 ## Across a release
 
 The [Release Lead](leader.md) owns release sequencing, `release/<NN>/main`, CI gates, branch records, tester builds and the publication request. You manage assigned managers and escalate release-level decisions to that Lead; do not duplicate its board or take over a plan manager's integration. If you are already the named release lead, continue under [Release](../shared/workstreams/release.md) until the owner records a handoff.
-
-## Path 1: start a project
-
-When the lane brief's How it runs names the `chatgpt` option, hand over each plan's Codex-app manager launch instead of this standard whole-project handoff. The manager opens one fresh ChatGPT chat per task and runs the plan's reviews ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)); you open no chats.
-
-1. **Plan it, or confirm its plan.** Start from [`strategy.md`](../../strategy.md) and the [catalog](../../plans/index.md). With no accepted plan, write one with [Plan](../shared/workstreams/plan.md) (you may plan it yourself) and get the owner's scope decision. A draft plan authorizes nothing, and no manager starts before its plan is merged.
-   - **Fix the scope when the run starts.** If the owner adds scope to a running release, say what it reopens (tests, re-pins, review) and offer the next release instead; add it only if the owner decides to.
-2. **Check the cloud setup** (next sections) for each repository the plan changes.
-3. **Farm it out.** For a plan outside a lane, use the [start-session preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). It records the run authority in `Run start` and hands over the manager's start message after that record is merged. In a lane, follow the lane brief and its existing manager handoff.
-   **Before you launch a manager, check it can decide alone.** Its cards meet the plan workstream's [card its runner can decide alone](../shared/workstreams/plan.md) rule, and its `Run start` May do alone lets it correct a card that contradicts verified source while keeping the card's outcome. A manager that has to ask what the plan could have settled is a plan defect, not a question. **Then check its reviews.** The plan passes `python3 scripts/astrid_dev.py check` (`review-limits`): a maximum on every `RS` and `R` row, an agreed `**Review rounds:**` line, and `rounds used: <k> of <n>` current on each row. The launch or start message names those rows, each one's maximum and the rounds already used, so the manager knows its budget from the start ([review workstream](manager/review.md#steps), step 5). Never launch a manager on a plan that fails it.
-4. **Check-ins.** Every manager, and you, sets its hourly check-in at start-up by [start-session step 6](../shared/workstreams/start-session.md#procedure); [check-in](../shared/workstreams/check-in.md) says what each covers.
 
 ## Choose the manager's route
 
@@ -120,13 +124,16 @@ For a Claude Cloud host, follow the [Codex-in-Claude workstream](../shared/works
 
 Choose the workstream that fits the environment and assignment; these are **paths within this role**, not sub-skills or new authorities ([convention](../README.md)).
 
-**Standard project handoff** is the default: [start and advise one accepted plan manager](#path-1-start-a-project).
+**Standard project handoff** is the default: [start one accepted plan manager](orchestrator/start-project.md).
 
 
 <!-- workstreams:start -->
 <!-- Generated by Astrid Dev view: workstream-index-orchestrator; sources: agent/roles/orchestrator/*.md. Do not edit. -->
+- [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
+- [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
+- [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
 <!-- workstreams:end -->
 
 
@@ -136,51 +143,38 @@ The Codex Cloud environment workstreams select **how sessions run** and can acco
 
 For the choice between hosted **Codex workers** and a **Codex manager**, including keep-alive, the run board and recovery, follow the [Codex-in-Claude workstream](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud). This anchor is retained for existing references.
 
-## Path 2: advise
-
-Answer the [one bounded advice question, not routine per-task approval](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).
-
-- **[Refresh the facts first](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
-- **[Diagnose from evidence](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
-- **[Question the question](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
-- **Unblock it once and for all.** Behind every question is a cause: a missing rule, a thin card, a misleading tool, or authority it wasn't given. Answer, then fix that cause at its source in the same turn (the task card, the plan, or a skill by PR) and say how they could have settled it themselves. If you can't fix it now, file a [`meta` issue](../../docs/contribution-workflow.md#issues). A question answered twice is a fix you still owe.
-- **[Return one concrete next action and challenge over-engineering](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/orchestrator.md#path-2-advise).**
-- **Merges need a reviewer's ACCEPT only at the plan's declared `RS` and `R` rows.** A route label never requires one. Neither you nor the Lead adds a round or orders a review outside those rows ([review workstream](manager/review.md)); at a limit, take the [open blocking finding](manager/review.md#steps) (step 7): rule on it, cut the scope, or take it to the owner.
-- **Stay inside the run contract's limits** ([review and promotion boundaries](../shared/run-contract.md#review-and-promotion-boundaries), [checks and failure repair](../shared/run-contract.md#checks-and-failure-repair)), and never invent a model ID.
-
-## Path 3: check in
-
-A finished item with an idle manager and a prepared next item is a stall: send the next action. Check parallelism, merges and ticks against the plans' `tasks.md`.
-
-The Lead retains release-wide review and issue intake.
-
-Ask the owner to speed the cadence up (30 minutes is the usual step) while cards wait on your merge or a manager's relay. Without a verified scheduler or resume path, poll in the foreground while active and tell the owner when a manual nudge is needed ([what works](orchestrator/codex-cloud-sessions.md#what-works-and-what-does-not)). Re-arm a hosted Codex manager's separate [keep-alive](../shared/workstreams/codex-in-claude-cloud.md#use-codex-from-claude-cloud); follow any shorter hosting cadence in the brief.
-
-Each check-in compares the run with the previous check-in. To gather the facts (logs, CI runs, the manager's recent events), send N helpers; keep the judgment yourself.
-- **Liveness (every check-in):** if the manager is idle while work is in flight, wake it with one next action.
-- **Strategy:** compare authored decisions in [`strategy.md`](../../strategy.md) with catalog priority ([`plans/priority.md`](../../plans/priority.md)); report a substantive mismatch to the owner. Do not edit decisions yourself ([hierarchy](../../docs/contribution-workflow.md#review-the-strategy)).
-- **Issues:** triage the issues opened or updated since the last check-in under the [issue rules](../../docs/contribution-workflow.md#issues). Pull each active release’s issue list with `python3 scripts/release_issues.py <N>`.
-- **Progress record (every check-in):** `tasks.md` must match reality (merged PRs ticked, open and blocked tasks showing their state; [the manager's rule](manager.md#the-answer)). Also reconcile the canonical plan status and owner with authorized work and the Lead's [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) findings. If a record lags, the nudge is to bring it up to date and verify its merge on main. Report progress from it, not from memory.
-- **Moving:** tasks finished or candidates landed since last time. **Stuck:** the same failure twice, the same open question, or idle agents. **Blocked:** waiting on a person, an event or a dependency, and for how long.
-- **Drifting:** work outside its scope, or undoing a recorded decision. **Wasteful:** reruns with nothing changed, or a costlier route than the task needs.
-- **Parallelism:** ready independent work left idle, or a dependency that could be unblocked. Give the manager the goal; it chooses and supervises its workers.
-
-For each manager or cross-track blocker, take the next useful action:
-- **On track:** note one line; send the manager nothing.
-- **Needs a nudge:** send the manager one next action to unblock or improve the run.
-- **Needs the owner:** bring one decision with your recommendation.
-
-**Improve astrid-dev as you go.** Record friction in astrid-dev as a [`meta` issue](../../docs/contribution-workflow.md#issues); fix small ones in the same check-in by the [improve skill](../shared/workstreams/improve.md).
-
-After three check-ins in a row with nothing to report, you may recommend a slower cadence; keep the agreed one until the owner changes it or its end condition is met. A check-in may nudge a manager to continue already authorized work through a verified resume mechanism.
-
-
-## Path 4: close
-
-**Cancel your check-in when the project is done,** by the run contract's [waking rule](../shared/run-contract.md#coordination-boards-and-check-ins). A project is done when its completion PR merges.
-
 ## Shared workstreams
 
 Use these independent skills as needed within your existing role and authority; selecting a skill does not grant new permissions.
 
 Choose from the [shared workstream index](../README.md#shared-workstreams) only within the assigned role and run permissions. The procedures do not grant new authority.
+
+<!-- shared-workstreams:start -->
+<!-- Generated by Astrid Dev view: shared-workstream-index-orchestrator; sources: agent/shared/workstreams/*.md. Do not edit. -->
+- [Bring finished work into a release](../shared/workstreams/bring-in.md)
+- [Bug fixing](../shared/workstreams/bugfix.md)
+- [Check-in](../shared/workstreams/check-in.md)
+- [close a task](../shared/workstreams/close-task.md)
+- [run codex from the codex app](../shared/workstreams/codex-app.md)
+- [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [flags: raising and answering them](../shared/workstreams/flags.md)
+- [Route a follow-up](../shared/workstreams/follow-up.md)
+- [Work on an Astrid vision gap](../shared/workstreams/gap.md)
+- [Full GPU validation](../shared/workstreams/gpu-validate.md)
+- [Get to green](../shared/workstreams/green.md)
+- [Hand over work](../shared/workstreams/hand-over.md)
+- [Improve astrid-dev](../shared/workstreams/improve.md)
+- [Iterate on one Astrid change](../shared/workstreams/iterate.md)
+- [Land a change in astrid-dev](../shared/workstreams/land.md)
+- [run a timing in a separate session](../shared/workstreams/measurement.md)
+- [Review and merge a pull request](../shared/workstreams/merge.md)
+- [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Release qualification](../shared/workstreams/release-qualification.md)
+- [Astrid development release](../shared/workstreams/release.md)
+- [Prepare a release](../shared/workstreams/scope-release.md)
+- [Sense check a proposal](../shared/workstreams/sense-check.md)
+- [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Triage a set of issues](../shared/workstreams/triage.md)
+<!-- shared-workstreams:end -->

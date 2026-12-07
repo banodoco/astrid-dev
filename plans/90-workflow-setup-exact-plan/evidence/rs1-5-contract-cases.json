@@ -1,0 +1,465 @@
+{
+  "schema": "astrid.rs1-5-contract-fixtures.draft1",
+  "purpose": "Symbolic data-only contract oracle; not an executable product plan, accepted schema, proof receipt, or authority.",
+  "product_tests_run": false,
+  "symbols": {
+    "approved_snapshot": "P0",
+    "approved_digest": "D0",
+    "current_snapshot_after_progress": "Pt",
+    "current_digest_after_progress": "Dt",
+    "old_selected_entry": "R0",
+    "new_selected_entry": "R1"
+  },
+  "invariants": {
+    "snapshot_unchanged": true,
+    "all_v1_fields_remain_bound": true,
+    "p56_identity_unchanged": true,
+    "journal_is_not_approval": true,
+    "fresh_digest_may_differ": true,
+    "no_rehash_after_redaction": true,
+    "public_input_mode": "json_file",
+    "fixture_actions_are_aliases_not_producer_ids": true
+  },
+  "actions": [
+    {
+      "id": "A1",
+      "kind": "download_model",
+      "requirement_alias": "encoder",
+      "destination": "models/encoders/encoder.bin",
+      "depends_on": [],
+      "expected_evidence": [
+        "source_identity",
+        "destination_identity",
+        "actual_sha256",
+        "actual_size"
+      ]
+    },
+    {
+      "id": "A2",
+      "kind": "download_model",
+      "requirement_alias": "weights",
+      "destination": "models/checkpoints/weights.bin",
+      "depends_on": [],
+      "expected_evidence": [
+        "source_identity",
+        "destination_identity",
+        "actual_sha256",
+        "actual_size"
+      ]
+    },
+    {
+      "id": "A3",
+      "kind": "download_model",
+      "requirement_alias": "decoder",
+      "destination": "models/vae/decoder.bin",
+      "depends_on": [],
+      "expected_evidence": [
+        "source_identity",
+        "destination_identity",
+        "actual_sha256",
+        "actual_size"
+      ],
+      "failure_policy": "existing_model_partial_resume_then_full_verification"
+    },
+    {
+      "id": "A4",
+      "kind": "restore_node",
+      "requirement_alias": "FixturePack",
+      "destination": "custom_nodes/FixturePack",
+      "depends_on": [],
+      "recipe": {
+        "requirements_txt": null,
+        "pip_no_deps": []
+      },
+      "install_py": "never",
+      "expected_evidence": [
+        "exact_repo_commit_tree",
+        "verified_working_bytes",
+        "original_recipe",
+        "selected_interpreter",
+        "no_incomplete_sentinel",
+        "resulting_lock"
+      ]
+    },
+    {
+      "id": "A5",
+      "kind": "download_model",
+      "requirement_alias": "fixture-node-model",
+      "destination": "custom_nodes/FixturePack/models/adapter.bin",
+      "depends_on": [
+        "A4"
+      ],
+      "expected_evidence": [
+        "source_identity",
+        "destination_identity",
+        "actual_sha256",
+        "actual_size"
+      ]
+    }
+  ],
+  "execution_order": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5"
+  ],
+  "partial": {
+    "states": {
+      "A1": "done",
+      "A2": "done",
+      "A3": "failed",
+      "A4": "pending",
+      "A5": "pending"
+    },
+    "verified_done": [
+      "A1",
+      "A2"
+    ],
+    "failed_private_partial": "A3",
+    "failed_final_published": false,
+    "writer_calls": [
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "counts": {
+      "done": 2,
+      "failed": 1,
+      "pending": 2
+    },
+    "operation_status": "partial",
+    "selected_entry": "R0",
+    "selected_new_receipts": [],
+    "readiness_claim": "not_ready"
+  },
+  "resume": {
+    "reverify_before_writes": [
+      "A1",
+      "A2"
+    ],
+    "revalidate": [
+      "source",
+      "selected_entry",
+      "target",
+      "interpreter",
+      "recipe",
+      "destination",
+      "required_current_grant",
+      "conflicts",
+      "capacity_compute"
+    ],
+    "validate_private_partial": "A3",
+    "writer_calls": [
+      "A3",
+      "A4",
+      "A5"
+    ],
+    "duplicate_calls_for_done": [],
+    "approved_snapshot": "P0",
+    "approved_digest": "D0",
+    "current_digest": "Dt",
+    "current_digest_equals_approved": false,
+    "final_states": {
+      "A1": "done",
+      "A2": "done",
+      "A3": "done",
+      "A4": "done",
+      "A5": "done"
+    },
+    "publication": {
+      "selected_entry": "R1",
+      "members": [
+        "bundle",
+        "revision_manifest",
+        "p56_approvals",
+        "existing_format_lock",
+        "approved_snapshot_reference",
+        "final_action_receipt"
+      ],
+      "all_match_same_bundle": true,
+      "all_present_before_selection": true
+    },
+    "readiness_claim": "requires_fresh_positive_existing_readiness_witness"
+  },
+  "restart": {
+    "starts_from": "partial",
+    "first_resume_calls": [
+      "A3",
+      "A4"
+    ],
+    "verified_done_at_gate": [
+      "A1",
+      "A2",
+      "A3",
+      "A4"
+    ],
+    "blocked_actions": [
+      "A5"
+    ],
+    "gate": {
+      "same_target": true,
+      "prior_process": "process_before",
+      "required_process": "process_after",
+      "required_live_class": "FixtureNode",
+      "operator_action_required": true
+    },
+    "automatic_restart_calls": 0,
+    "publication_calls_at_gate": 0,
+    "selected_entry_at_gate": "R0",
+    "wrong_or_absent_restart": {
+      "writer_calls": [],
+      "publication_calls": 0,
+      "selected_entry": "R0"
+    },
+    "after_valid_restart": {
+      "reverify": [
+        "A1",
+        "A2",
+        "A3",
+        "A4"
+      ],
+      "repeat_full_revalidation": true,
+      "writer_calls": [
+        "A5"
+      ],
+      "selected_entry_after_complete_publish": "R1"
+    }
+  },
+  "binding_refusals": [
+    {"mutation": "source_member_bytes", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "omitted_source_semantics", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "pinned_node_commit", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "node_tree_or_dependency_file", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "same_endpoint_different_root", "binding": "target", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "selected_host_identity", "binding": "target", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "placement_class_or_owner", "binding": "target", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "interpreter_path", "binding": "interpreter", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "interpreter_executable_bytes", "binding": "interpreter", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "environment_recipe", "binding": "recipe", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "requirements_file_choice", "binding": "recipe", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "pip_no_deps_order_or_multiplicity", "binding": "recipe", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "model_source_url_or_expected_digest", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "model_destination", "binding": "destination", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "destination_escape_or_replaced_write_parent", "binding": "destination", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "grant_id_or_subject_or_scope", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "grant_generation", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "grant_revoked", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "grant_status_unavailable", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "actor", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "completed_model_bytes_corrupted", "binding": "completed_bytes", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "completed_model_missing", "binding": "completed_bytes", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "completed_node_bytes_or_git_view_unverified", "binding": "completed_bytes", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "source_changes_during_slow_probe", "binding": "source", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "target_changes_during_slow_probe", "binding": "target", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true},
+    {"mutation": "grant_revoked_before_next_write", "binding": "grant", "result": "refused", "writer_calls": [], "repair_calls": [], "publication_calls": 0, "selected_entry": "R0", "snapshot_unchanged": true}
+  ],
+  "journal_refusals": [
+    {"reason": "missing_snapshot", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "missing_journal", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "multiple_matches", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "source_authored_record", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "other_operation", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "foreign_target", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "unknown_version", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "torn_checkpoint", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "truncated_history", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "reordered_events", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "duplicate_sequence", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"},
+    {"reason": "forged_done_without_verified_receipt", "result": "refused", "writer_calls": [], "publication_calls": 0, "selected_entry": "R0"}
+  ],
+  "failed_pip_control": {
+    "attempted_action": "A4",
+    "variant": "nonempty_recipe_failure_separate_from_positive_fixture",
+    "known_effects": "some_package_mutation_may_have_occurred",
+    "incomplete_sentinel": true,
+    "state": "indeterminate",
+    "retry_disposition": "manual_recovery",
+    "automatic_retry_calls": [],
+    "clear_sentinel_calls": 0,
+    "selected_entry": "R0",
+    "claim_all_effects_rolled_back": false
+  },
+  "receipt_failures": [
+    {"point": "staged_bundle_validation", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false},
+    {"point": "staged_p56_approval_write", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false},
+    {"point": "staged_lock_write", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false},
+    {"point": "staged_action_receipt_write", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false},
+    {"point": "final_target_or_authority_recheck", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false},
+    {"point": "selected_manifest_replace", "completed_target_effects_may_remain": true, "selected_entry": "R0", "selected_new_receipts": [], "claim_nothing_written": false}
+  ],
+  "selection_race": {
+    "expected": "R0",
+    "observed": "R-other",
+    "result": "refused",
+    "overwrite_calls": 0,
+    "restore_old_selection_calls": 0,
+    "preserved": "R-other"
+  },
+  "crash_windows": [
+    {
+      "point": "before_durable_admission",
+      "resume": "refused",
+      "target_writer_calls": [],
+      "selected_entry": "R0"
+    },
+    {
+      "point": "after_effect_before_durable_action_receipt",
+      "resume": "verify_original_intent_and_postcondition_or_manual_recovery",
+      "automatic_replay_allowed": false,
+      "selected_entry": "R0"
+    },
+    {
+      "point": "after_staging_before_selection",
+      "resume": "reverify_then_recreate_or_revalidate_stage",
+      "selected_entry": "R0"
+    },
+    {
+      "point": "after_selection_before_journal_ack",
+      "resume": "recognize_exact_complete_R1",
+      "target_writer_calls": [],
+      "second_publication_calls": 0,
+      "selected_entry": "R1"
+    }
+  ],
+  "proposed_test_module": "tests/core/generation/test_requirements_apply.py",
+  "proposed_tests": [
+    "test_five_actions_partial_failure_and_exact_resume",
+    "test_initial_digest_and_consent_retry_remain_exact",
+    "test_restart_stops_then_revalidates",
+    "test_changed_binding_refuses_before_remaining_writes",
+    "test_completed_effects_are_reverified_before_resume",
+    "test_untrusted_or_damaged_journal_never_authorizes_resume",
+    "test_failed_pip_effects_require_verified_recovery",
+    "test_receipts_and_selection_publish_together",
+    "test_selection_race_and_crash_windows_are_idempotent",
+    "test_apply_transport_preserves_public_snapshot"
+  ],
+  "journal_prefix": [
+    {
+      "sequence": 0,
+      "event_ref": "E0",
+      "previous_event_ref": null,
+      "event": "admitted",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": null,
+      "attempt": 0,
+      "known_effects": [],
+      "evidence_ref": "trusted-admission-A0",
+      "retry_disposition": "not_applicable",
+      "input_identity_ref": "A0",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": null
+    },
+    {
+      "sequence": 1,
+      "event_ref": "E1",
+      "previous_event_ref": "E0",
+      "event": "action_started",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A1",
+      "attempt": 1,
+      "known_effects": [],
+      "evidence_ref": null,
+      "retry_disposition": "verify_if_interrupted",
+      "input_identity_ref": "P0.intent.A1",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    },
+    {
+      "sequence": 2,
+      "event_ref": "E2",
+      "previous_event_ref": "E1",
+      "event": "action_verified",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A1",
+      "attempt": 1,
+      "known_effects": [
+        "verified_final_model_A1"
+      ],
+      "evidence_ref": "fresh_model_bytes_A1",
+      "retry_disposition": "reverify_then_skip",
+      "input_identity_ref": "P0.intent.A1",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    },
+    {
+      "sequence": 3,
+      "event_ref": "E3",
+      "previous_event_ref": "E2",
+      "event": "action_started",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A2",
+      "attempt": 1,
+      "known_effects": [],
+      "evidence_ref": null,
+      "retry_disposition": "verify_if_interrupted",
+      "input_identity_ref": "P0.intent.A2",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    },
+    {
+      "sequence": 4,
+      "event_ref": "E4",
+      "previous_event_ref": "E3",
+      "event": "action_verified",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A2",
+      "attempt": 1,
+      "known_effects": [
+        "verified_final_model_A2"
+      ],
+      "evidence_ref": "fresh_model_bytes_A2",
+      "retry_disposition": "reverify_then_skip",
+      "input_identity_ref": "P0.intent.A2",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    },
+    {
+      "sequence": 5,
+      "event_ref": "E5",
+      "previous_event_ref": "E4",
+      "event": "action_started",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A3",
+      "attempt": 1,
+      "known_effects": [],
+      "evidence_ref": null,
+      "retry_disposition": "verify_if_interrupted",
+      "input_identity_ref": "P0.intent.A3",
+      "bounded_error_code": null,
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    },
+    {
+      "sequence": 6,
+      "event_ref": "E6",
+      "previous_event_ref": "E5",
+      "event": "action_failed",
+      "operation_id": "OP0",
+      "admission_ref": "A0",
+      "action_ref": "A3",
+      "attempt": 1,
+      "known_effects": [
+        "private_partial_only_no_final_destination"
+      ],
+      "evidence_ref": "partial_custody_A3",
+      "bounded_error_code": "download_interrupted",
+      "retry_disposition": "existing_model_resume_then_full_verification",
+      "input_identity_ref": "P0.intent.A3",
+      "target_binding_ref": "A0.target_binding",
+      "writer_ref": "existing_model_writer"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Tasks — Update everywhere: remaining setups
 
+Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); this plan's manager rewrites the cards to it as its first unit (R17-0)
+
 [Plan](plan.md) · [Inputs](inputs.md)
 
 Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run contract](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/run-contract.md)). X and S tasks delegate research, reading, mechanical edits and checks to N helpers, and keep the judgment and the final change.
@@ -19,7 +21,7 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 | LA-5 Hosted Update now vs a running local launcher | X | LA-1 | runtime `update.py` status (local launcher reason `local-launcher`), app `resolveUpdate.ts` | With dev:local running, astrid.haus shows the local-launcher reason and the `npm run update` line | [ ] not started (Plan 30) |
 | LA-6 Define local repair | N | LA-1 | app `AstridUpdatesSection.tsx:159`, `copy.ts`, `dev-local-workspace.mjs:61-73` | A degraded Runtime under dev:local shows one repair line, then restart dev:local | [ ] not started (Plan 30) |
 | LA-7 App-half update log | N | UR-15l-2 | app `local-update-checkout.mjs`, `local-update-runner.mjs`, runtime `diagnostics.py` | A failed `npm ci` in prepare appears in Download diagnostics under its own label | [ ] not started (Plan 30) |
-| UR-R Up to two independent reviews before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] |
+| UR-R Independent reviews (at most 2 rounds) before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] rounds used: 0 of 2 |
 
 ## Task details
 

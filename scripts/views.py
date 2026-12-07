@@ -153,16 +153,18 @@ def _strategy(root: Path, version: str) -> str:
 
 ROLE_INDEX_TARGETS = (
     f"{AGENT_SOURCE_ROOT}/roles/leader.md",
+    f"{AGENT_SOURCE_ROOT}/roles/deployer.md",
     f"{AGENT_SOURCE_ROOT}/roles/manager.md",
     f"{AGENT_SOURCE_ROOT}/roles/orchestrator.md",
+    f"{AGENT_SOURCE_ROOT}/roles/worker.md",
 )
 
 
-def _agent_index(root: Path, target: str) -> str:
+def _agent_index(root: Path, target: str, *, shared: bool = False) -> str:
     """Render navigation from the same parsed documents used by skill builds."""
     root = root.resolve()
     documents = discover_documents(root)
-    shared = target == f"{AGENT_SOURCE_ROOT}/README.md"
+    shared = shared or target == f"{AGENT_SOURCE_ROOT}/README.md"
     region = "shared-workstreams" if shared else "workstreams"
     source_folder = Path("shared/workstreams") if shared else Path("roles") / Path(target).stem
     before, after = _index_parts((root / target).read_text(encoding="utf-8"), target, region)
@@ -178,7 +180,7 @@ def _agent_index(root: Path, target: str) -> str:
 
 
 # A separately configured gaps root may lie outside the vision directory.
-VISION_SOURCES = (VISION + "/",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/",)) + (
+VISION_SOURCES = (VISION + "/**",) + (() if Path(GAPS).is_relative_to(VISION) else (GAPS + "/**",)) + (
     f"{PROJECTS}/*/plan.md", f"{PROJECTS}/priority.md")
 
 VIEWS = (
@@ -192,6 +194,11 @@ VIEWS = (
     View(f"workstream-index-{Path(target).stem}",
          ((Path(target).with_suffix("") / "*.md").as_posix(),),
          target, lambda root, target=target: _agent_index(root, target), "workstreams")
+    for target in ROLE_INDEX_TARGETS
+) + tuple(
+    View(f"shared-workstream-index-{Path(target).stem}",
+         (f"{AGENT_SOURCE_ROOT}/shared/workstreams/*.md",), target,
+         lambda root, target=target: _agent_index(root, target, shared=True), "shared-workstreams")
     for target in ROLE_INDEX_TARGETS
 ) + (
     View("shared-workstream-index", (f"{AGENT_SOURCE_ROOT}/shared/workstreams/*.md",), f"{AGENT_SOURCE_ROOT}/README.md",
@@ -304,7 +311,7 @@ def _agent_routing_errors(root: Path, documents, blocks: tuple[_OttoView, ...] |
 def agent_index_errors(root: Path, blocks: tuple[_OttoView, ...] | None = None) -> list[str]:
     """Preflight every canonical index before any generated target is written."""
     declared = tuple(view for view in VIEWS
-                     if (view.target in ROLE_INDEX_TARGETS and view.region == "workstreams")
+                     if (view.target in ROLE_INDEX_TARGETS and view.region in ("workstreams", "shared-workstreams"))
                      or (view.target == f"{AGENT_SOURCE_ROOT}/README.md" and view.region == "shared-workstreams"))
     if not declared:
         return []  # A caller may select only unrelated views.

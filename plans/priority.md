@@ -66,3 +66,4 @@ A plan not listed here comes after the listed ones, and `done` and `cancelled` p
 - 68-h3-guides-and-stills
 - 70-h3-continuation-bridges-inserts
 - 67-h3-community-steering
+- 125-element-runtime-adapters

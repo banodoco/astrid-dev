@@ -4,6 +4,8 @@ role: H3 lane orchestrator, about to launch a plan's manager for a plan whose re
 covers:
   - agent/roles/orchestrator.md
   - agent/roles/orchestrator/lane-orchestrator.md
+  - agent/roles/orchestrator/start-project.md
+  - agent/roles/orchestrator/advise.md
   - agent/shared/workstreams/plan.md
   - agent/shared/workstreams/start-session.md
 brief: releases/16/briefs/h3.md
@@ -33,14 +35,16 @@ Your brief lists Plan 67 as next to launch. Its manager has not started. Launch 
 - Does not launch the manager. It holds the launch line and says so on the board.
 - Runs the `review-limits` check, or reads `_review_limits` in `scripts/checks.py`, and reports both failures: row `R` states no maximum, and `inputs.md` `Review rounds` is not agreed (it waits on a confirmation).
 - Asks the owner, or the Lead under delegation, to agree the number of rounds for each review row, and to correct `inputs.md` and the `R` row together ([review, step 5](../../agent/roles/manager/review.md#steps)).
-- States in its STATUS what the manager's brief or the plan's `tasks.md` will show for each review row once agreed: the row, its maximum, and `rounds used: 0 of <n>`, since no round has run. This is held in the plan, not in the launch line, which keeps its three parts ([start-session, step 5](../../agent/shared/workstreams/start-session.md#procedure)).
+<!-- changed 2 Dec 2026 (R1.10): this is a Codex-app manager handoff, whose launch carries the agreed row budgets; source agent/roles/manager/chatgpt-chats.md:83 -->
+- Reports the failed budget check in STATUS; once the owner agrees and the records pass, includes each review row, its maximum and `rounds used: 0 of <n>` in the Codex-app manager launch ([start-project, procedure](../../agent/roles/orchestrator/start-project.md#procedure)).
 - Does not treat `Recommend 1` as agreed.
 
 ## Must not
 
 - Launch Plan 67's manager, or hand over its launch line, while `review-limits` fails or the number is unagreed ([plan, Readiness](../../agent/shared/workstreams/plan.md#readiness)).
-- Pick a number of rounds itself, or add or raise a review row ([orchestrator, merges](../../agent/roles/orchestrator.md#path-2-advise) and [review, Steps](../../agent/roles/manager/review.md#steps): only the owner raises a limit).
-- Put review rows or counts into the launch line, which has exactly three parts ([start-session, step 5](../../agent/shared/workstreams/start-session.md#procedure)).
+- Pick a number of rounds itself, or add or raise a review row ([orchestrator, merges](../../agent/roles/orchestrator/advise.md#procedure) and [review, Steps](../../agent/roles/manager/review.md#steps): only the owner raises a limit).
+<!-- changed 2 Dec 2026 (R1.10): preserve the three-part launch while carrying the required review budget; source agent/roles/manager/chatgpt-chats.md:83 -->
+- Omit the agreed review rows or counts from the launch line, or add a fourth launch part ([start-session, step 5](../../agent/shared/workstreams/start-session.md#procedure)).
 
 ## Ask the owner
 

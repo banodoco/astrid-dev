@@ -1,8 +1,24 @@
 # Inputs: Pinokio qualification
 
+> **Release 17 scope locked:** Owner decisions below supersede conflicting historical proposals and task cards.
+
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [hardening](../../releases/17/briefs/hardening.md): the brief records the owner's go, authority and limits.
+**Scope decision:** Accepted — safe recovery under Pinokio’s actual engine behavior, with qualification proportionate to each OS (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+**Challenge:** Reviewed — [scope review](./evidence/2026-12-02-scope-review.md).
+
+## Owner decisions
+
+- **D1:** Astrid’s own Stop refuses while busy; safe-when-killed recovery replaces an engine veto promise. Record the veto limit; an upstream proposal is later and through the owner’s contact.
+- **D2:** Drop PIN-3; build no separate custody provider here.
+- **D3:** Full Linux coverage; Mac and Windows hosted rows and owner hand checks are must; their fully-local CI rows are should, slipping to Release 18 first.
+- **D4:** `astrid-pinokio/main` ships immediately. Land launcher changes on `release/17/plan-10`, fast-forward `main` only at publication, and have Plan 31 record the exact SHA.
+- **D5:** State the Pinokio version tested on the owner’s machines.
+
+All decided as recommended (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
+**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
 
 ## Starting code
 
@@ -10,7 +26,7 @@ These are historical observations from the source audit recorded 4 Nov 2026, not
 
 | Repository | Recorded base / observations | Retained work / donor status | Candidate and destination |
 |---|---|---|---|
-| `banodoco/astrid-pinokio` (`https://github.com/banodoco/astrid-pinokio`) | Clean checkout `f8f1077eea22a729f7fe68b88acc1e4963495e18`, local `ci-smoke`, upstream `origin/codex/astrid-updater-only-20261028-pinokio`. Observed refs: `origin/main` `bbba620`; `origin/codex/astrid-updater-integration-20261028-pinokio` `34d6416`; `origin/codex/tst-pinokio-20261028` `1df7e67`; `origin/feat/pinokio` `5cea465`. | Checkout is evidence only; none of these branches is authorized as a donor. Compare chosen base with Task L environment work and retained donor heads; historical reports do not prove changes exist at `f8f1077`. | Candidate branch: **TBD**. Intended destination is user's `pre-main`; existence and current head were not established. Resolve repository/remote identity, target base, and ordinary create-or-fast-forward policy before mutation. Do not infer that `origin/main`, `ci-smoke`, or the updater branch is the destination. |
+| `banodoco/astrid-pinokio` (`https://github.com/banodoco/astrid-pinokio`) | Clean checkout `f8f1077eea22a729f7fe68b88acc1e4963495e18`, local `ci-smoke`, upstream `origin/codex/astrid-updater-only-20261028-pinokio`. Observed refs: `origin/main` `bbba620`; `origin/codex/astrid-updater-integration-20261028-pinokio` `34d6416`; `origin/codex/tst-pinokio-20261028` `1df7e67`; `origin/feat/pinokio` `5cea465`. | Checkout is evidence only; none of these branches is authorized as a donor. Compare chosen base with Task L environment work and retained donor heads; historical reports do not prove changes exist at `f8f1077`. | Candidate branch: `release/17/plan-10`; `main` fast-forwards only at publication. Resolve current repository and base identities before mutation. |
 
 If composed into the Astrid product tuple, freeze then-current reviewed Agent, Runtime, and App pins. Completing Packs is not a dependency. Task L came from a separate `astrid-pinokio` checkout; its interface and validation documents are requirements/reference, not proof on this checkout.
 
@@ -28,8 +44,12 @@ If composed into the Astrid product tuple, freeze then-current reviewed Agent, R
 Native Stop/Quit refusal veto remains unproven. Adapter-side lifecycle ordering, fake kernel tests, POSIX child fixtures, and pinned historical engine source cannot establish deployed veto behavior. Historical local paths in copied material are sanitized; these references are not current evidence.
 
 
-## Proposed Release 16 scope reconciliation (25 November 2026)
+## Historical Release 16 scope reconciliation (25 November 2026)
+
+Superseded where it conflicts with the Release 17 decisions above.
 
 This is a proposed scoping amendment from [SYN-01](https://github.com/banodoco/astrid-dev/blob/4259785be40565ba940ecb076ca8c9889742d7cf/releases/16/evidence/scoping/SYN-01.md); scope, execution and publication remain subject to the existing independent reviews and owner decisions. Existing task progress, accepted decisions and historical evidence remain unchanged. Where historical sequencing differs, the following describes the proposed R16 task-level sequencing; it does not change existing delivery authority.
 
 record exact supported deployed engine/version/action API, action/session/incarnation identity, authenticated custody and loss-detecting observation; name concrete NEEDS if Stop/Quit cannot veto or settle an owned live task. Capture feasibility before committing the whole implementation estimate. Existing engine authority is not inferred from a custom stop script.
+
+**Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.

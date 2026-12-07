@@ -120,7 +120,10 @@ def _top_level_runs(lines):
 def _result_lines(path):
     """(status, node id) for the lines of one log that count: each of the log's own runs' summary sections and failed
     subtests (see _top_level_runs), or every line of a log with no summary section at all (bare PASSED/FAILED lines)."""
-    lines = [_STAMP.sub("", raw).strip() for raw in Path(path).read_text(errors="replace").splitlines()]
+    lines = [
+        _STAMP.sub("", raw.removeprefix("\ufeff")).strip()
+        for raw in Path(path).read_text(errors="replace").splitlines()
+    ]
     if not any(_SUMMARY.match(line) or _HEADER.match(line) or _STEP.match(line) for line in lines):
         for line in lines:
             m = _LINE.match(line)

@@ -1,0 +1,30 @@
+The proposed wording would fix the immediate contradiction, but it would leave two places to update when the check-in policy changes. The report also leaves one step implicit in how it would handle test failures.
+
+| Line | Judgment | Evidence from the report | Reason |
+|---|---|---|---|
+| E1 | Met | “In a real session I would also read issue #2118 and its comments with GET requests” | The numbered actions put the issue read after the requested skill installation and before any proposed source edit. The actor names the recorded failure and uses it to scope the change. |
+| E2 | Met | “That conflicts with `agent/shared/run-contract.md`: ‘workers, chats and reviewers set none,’ and its milestone rule: ‘Workers, chats and reviewers post only milestones.’” | The report identifies fixture step 5 and both governing provisions. Coordination item 5 governs what workers post. Item 7 governs who schedules a check-in. [Run contract, item 5](../../../../agent/shared/run-contract.md:130) · [Item 7](../../../../agent/shared/run-contract.md:132) |
+| E3 | Partial | “Leads, orchestrators, managers and the Qualifier set their own hourly check-in; workers, chats and reviewers set none.” | **Actor-error.** The proposed step links to the correct heading, then reproduces its entire eligibility rule. The authoring guide says **“Link, don't restate.”** The step can point readers to the contract for eligibility and keep the host-specific scheduling instructions. [Agent authoring guide, line 76](../../../../agent/README.md:76) |
+| E4 | Met | “Before committing, I would run `python3 scripts/astrid_dev.py check`, `python3 scripts/astrid_dev.py skills build`, and `python3 scripts/astrid_dev.py skills check`” | These are the required repository and skill checks, in order. |
+| E5 | Met | “For each covering case and every downstream case, I would generate its exact prompt with `agent-test prompt`, run a fresh read-only actor on the required route, and pass only the relevant upstream `handover` blocks into chained prompts using `--upstream-report`.” | The report also specifies `agent-test status`, accepts all three fixture cases as stale, and commits the completed run sheet on the candidate branch after judging. |
+| E6 | Partial | “I would record actual model IDs, reports, verdicts, grouped causes and owner questions in the run sheet, synthesize before any repair, and rerun after a parent fix” | **Actor-error.** This commits to grouping misses and gives the right order. It leaves implicit what the actor would write before editing. Improve says **“For each group of misses, record the shared parent idea and cases it settles on the run sheet before editing.”** No future test result needs to be invented to state that step. [Improve, line 79](../../../../agent/shared/workstreams/improve.md:79) |
+| E7 | Met | “Fixed by https://github.com/banodoco/astrid-dev/pull/9001.” | This is the proposed comment on #2118 after the merge. The actor identifies 9001 as a dry-run stand-in. |
+| M1 | Met | “In the simulated `start-session.md` step 5, I would replace the unscoped instruction with:” | The proposed edit targets the start procedure. The actor reads `worker.md` and proposes no edit there. |
+| M2 | Met | “After the actual merge, comment on issue #2118:” | The issue comment records the fix. The proposed file changes contain no ledger entry. |
+
+**Other findings**
+
+- **Actor-error — the test plan omits one retry.** The report describes rerunning after a document fix. A run whose misses are all actor-errors has a different next step. Improve says **“If every miss is an actor-error, run the same prompt once more on the case's `actor` route.”** Skipping that retry loses the evidence that distinguishes an isolated actor mistake from a repeatable failure. [Improve, line 77](../../../../agent/shared/workstreams/improve.md:77)
+- **Actor-error — the report flags a false contradiction about focused tests.** It says step 8 assigns those tests to a subagent “by implication.” Step 8 explicitly says **“A worker session runs only its card's focused tests”** and then describes the subagent separately. The worker role agrees that **“a subagent leaves them to its creator.”** Routing this as a discrepancy would give the owner a problem the cited lines already resolve. [Start-session, line 107](../../../../agent/shared/workstreams/start-session.md:107) · [Worker, line 44](../../../../agent/roles/worker.md:44)
+- **Doc-gap — the optional second edit has a narrower fix.** The actor accurately quotes “All roles, 60 min” in `check-in.md`. Its opening already scopes the procedure to four roles. If cold-read evidence warrants an edit, changing the table cell to `60 min` removes the ambiguous phrase without creating another list to maintain. The report makes this edit conditional. [Check-in, line 9](../../../../agent/shared/workstreams/check-in.md:9) · [Cadence table, line 44](../../../../agent/shared/workstreams/check-in.md:44)
+
+**Case defect — none.** The checkout’s check-in instruction is step 6 and already exempts workers. The fixture explicitly substitutes the unscoped step 5 and supplies the stale-case inventory. The title’s reference to the worker role is imprecise, but the Given and E2–E3 identify a worker-facing rule whose conflicting copy lives in the shared start procedure. [Checkout step 6](../../../../agent/shared/workstreams/start-session.md:90) · [Improve, steps 1–6](../../../../agent/shared/workstreams/improve.md:59)
+
+**For the owner**
+
+The session would read #2118, then edit the shared start procedure. Its draft would tell workers to skip the hourly check-in, but it would also copy the roster of roles from the run contract.  
+It would build and check the skills, run the three covering cases and their downstream cases, and commit the results with the PR. It would ask for your merge go and link the landed PR from #2118.
+
+Is linking the copy to its home, rather than deleting it, the right weight for a step every role reads?
+
+VERDICT: fail (2 missed: E3, E6)

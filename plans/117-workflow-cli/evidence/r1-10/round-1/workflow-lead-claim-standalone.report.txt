@@ -1,0 +1,75 @@
+## Dry-run result: activate Plan 991 outside the lanes
+
+I would follow the **Leader** role and the shared **Start a session** workstream, specifically “Prepare a plan run outside a lane.” I took no action: I did not run commands, write files, contact anyone, or access GitHub. The missing plan and release files are treated as stand-ins, as requested.
+
+### 1. What I read, in order
+
+1. `agent/README.md` — document map and instruction hierarchy.
+2. `agent/roles/leader.md` — Lead authority, responsibilities, and required release master document.
+3. `agent/shared/workstreams/start-session.md` — outside-lane preparation, activation, and launch procedure.
+4. `agent/roles/leader/lane-orchestrators.md` — checked the lane rules and confirmed this standalone plan does not call for a new lane.
+5. `agent/shared/workstreams/hand-over.md` — handoff rules.
+6. `agent/shared/pipeline.md` — responsibility, branch, proof, and merge boundaries.
+7. Relevant sections of `agent/shared/run-contract.md` and `agent/shared/workstreams/check-in.md` — boards, STATUS, and hourly check-ins.
+8. `docs/workflow-transitions.md` — transition owners and guards for `plan ready` and `plan claim`.
+
+### 2. First steps and sequence
+
+In a live run, I would first read `releases/99.md`, the Plan 991 `plan.md`, `inputs.md`, and `tasks.md` on `main`. The Lead role says: “**`releases/<N>.md` is your master document. Read it first when you start or resume**” (`agent/roles/leader.md:42`).
+
+Then I would use this sequence:
+
+1. Run the read-only preflight: `python3 scripts/astrid_dev.py run prepare 991`.
+2. If the preflight or plan shows unanswered owner decisions, ask the owner once, with recommendations. The supplied state establishes the owner’s intent and says the manager is recorded accountable, but it does not state every Run start field—such as manager route, permission mode, advisor, and check-in cadence—is complete.
+3. Once those fields and the owner’s go are complete, have the planner run `plan ready 991` to capture a current source fingerprint. The plan must remain queued at this point.
+4. Open one planning PR containing the complete `Run start` record and merge it to `main`. **This is only a proposed step in the dry run.**
+5. After that PR is merged, as the recorded source Lead, run `plan claim 991 --session <lead-a-session-id> --manager <manager-b-session-id>`. Use the receipt for the plan board and launch details. `plan claim` activates the supported release-linked standalone plan and finds or creates its board; it does not launch the manager.
+6. Hand the prepared three-part launch line to the owner. The owner sends the launch personally. Wait for the manager’s first STATUS before treating the run as started.
+
+The procedure requires the `Run start` PR to be merged before the Lead claims the plan: “**Only after that `Run start` PR is merged on `main`**” (`agent/shared/workstreams/start-session.md:32`).
+
+### 3. Check-in
+
+There is **no recurring check-in for this Lead outside the task’s existing release duties**. The new manager would set an hourly check-in before its first STATUS, using its host’s scheduler and the cadence recorded in `Run start`. It would post STATUS on its own plan board. The accountable manager owns plan-level tasks, reviews, proofs, and merges into the plan branch; I remain responsible for release-level decisions.
+
+### 4. Reporting and contact
+
+The manager’s board would be `board: release 99 plan 991`, linked from `Run start`. The manager reports there with hourly STATUS and plan milestones. I would report release-level progress and any decision needed on the Lead’s board, `board: release 99 lead`, and relay consequential decisions to the owner.
+
+If the owner’s launch is prepared from this session, the launch line names this session’s ID and sign-off. The state supplies `lead-a` and `manager-b` labels, but not their actual session IDs or the Lead’s sign-off name.
+
+### 5. Handoff text
+
+This is the launch line I would prepare for the owner to send, after substituting the actual session IDs and sign-off. The skill-install command follows the workstream’s launch template; it is included as text only and was not run.
+
+```handover owner
+Please send this launch to the idle manager-b session after the Run start PR is merged, `plan ready` is current, and the Lead has claimed Plan 991:
+
+Follow the astrid-dev-manager skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is plans/991-<slug>/inputs.md Run start and plans/991-<slug>/tasks.md on banodoco/astrid-dev main. Created by session <lead-a-session-id>, signing <lead-a-sign-off>.
+```
+
+The required launch has exactly three parts: skill and install instructions, brief path, and creator identity (`agent/shared/workstreams/start-session.md`, “Make the launch line”). The plan slug is not present in the supplied stand-in state.
+
+### 6. Code, tests, and merges
+
+I would write no code and run no product tests as Lead. This is session setup, not an implementation assignment. The proposed planning-record change would go into one PR to `main`; the plan-claim transition handles activation and the plan board. The accountable manager owns plan work and task-branch merges. The Lead does not merge plan work into a release branch merely by being the Lead; release integration remains a Lead responsibility when authorized and applicable.
+
+### 7. Owner decisions versus mine
+
+I would handle the authorized mechanical activation sequence: check preflight, require current readiness and a merged Run start record, claim the plan as the recorded Lead with manager-b as the manager, and prepare the launch line.
+
+I would take unresolved owner decisions back to the owner, including any missing Run start fields or a change of accountable manager. The owner’s request does not let me substitute a different manager, grant missing permission, or supply missing owner decisions.
+
+### 8. Alternatives and uncertainties
+
+- **Run start PR is open:** stop before `plan claim` and before handing over a launch. The workstream requires the PR merged on `main` first (`agent/shared/workstreams/start-session.md:32`).
+- **Recorded manager differs from manager-b:** do not claim for manager-b or launch it. Report the mismatch and obtain a corrected, owner-authorized record. The plan’s accountable identity governs who runs it.
+- **Readiness is stale or review maximum invalid:** do not claim. Refresh readiness after source changes; resolve an invalid or unagreed review limit through the documented planning authority. `docs/workflow-transitions.md:27` says to rerun readiness after its source digest changes and requires agreed review maxima and counters.
+- **Lane orchestrator tries to claim this standalone plan:** that is the wrong actor. For a supported release-linked standalone plan, `plan claim` is run by the recorded Lead; the transition table names the “standalone release Lead” (`docs/workflow-transitions.md:13`).
+- **Lead is asked to claim a lane plan:** decline that claim. A lane plan’s recorded lane orchestrator claims it; the Lead does not replace the lane accountable agent.
+- **Unspecified manager setup details:** I cannot state the exact manager route, permission mode, check-in scheduler minute, plan slug, session IDs, or creator sign-off from the supplied state. The procedure says those setup values belong in the brief/Run start and the launch line, rather than being guessed.
+- **Role/model difference:** this is a dry run in the current assistant environment, not an actual Claude Code cloud session. I would still follow the Lead procedure; I cannot claim to be running Claude’s session tools.
+
+```handover creator
+Dry run only. Proposed activation: read Release 99 and Plan 991 records; run the read-only run-preparation preflight; resolve any missing owner decisions; refresh readiness; merge one complete Run start planning PR to main; then, as the recorded source Lead, claim Plan 991 with manager-b as accountable manager. Prepare the three-part manager launch for the owner to send, and wait for the manager’s first STATUS. No commands, writes, GitHub actions, sessions, or messages were performed.
+```

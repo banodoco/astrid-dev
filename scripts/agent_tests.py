@@ -226,12 +226,14 @@ Report, concretely and in order:
 """
 
 
-_HANDOVER = re.compile(r"```handover[ \t]+([^\n]*)\n(.*?)\n```", re.S)
+_HANDOVER = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)```handover[ \t]+(?P<who>[^\n]*)\n"
+    r"(?P<body>.*?)\n(?P=indent)```[ \t]*(?=$|\n)", re.S)
 
 
 def handovers(report: str) -> list[tuple[str, str]]:
     """Every (recipient, text) block an actor tagged as a hand-over, in order."""
-    return [(who.strip(), text.strip()) for who, text in _HANDOVER.findall(report)]
+    return [(match.group("who").strip(), match.group("body").strip()) for match in _HANDOVER.finditer(report)]
 
 
 def pick_handover(report: str, recipient: str | None) -> str:
@@ -271,6 +273,13 @@ Case: {id}, {title}. Role: {role}. Host: {host}.
 Documents covered: {covers}. Brief: {brief}.
 The repository is checked out at {checkout}; check any claim against the files.
 
+The actor's starting state:
+Given:
+{given}
+Fixture:
+{fixture}
+{upstream_handover}
+
 Expected (each must be met):
 {expect}
 
@@ -297,12 +306,21 @@ The actor's report:
 """
 
 
-def judge_prompt(case: Case, report: str, checkout: str) -> str:
+def judge_prompt(case: Case, report: str, checkout: str, upstream: str | None = None) -> str:
+    given = case.sections["Given"]
+    upstream_handover = ""
+    if case.after:
+        if upstream is None:
+            raise ValueError(f"{case.id} runs after {case.after}: pass that case's output with --upstream")
+        given = given.replace(_UPSTREAM, upstream.strip())
+        upstream_handover = "Actual upstream hand-over text:\n" + upstream.strip()
+    fixture = case.sections.get("Fixture") or "(none)"
     expect = "\n".join(f"E{i}. {line}" for i, line in enumerate(case.lines("Expect"), 1))
     must_not = "\n".join(f"M{i}. {line}" for i, line in enumerate(case.lines("Must not"), 1))
     ask = case.sections.get("Ask the owner") or "- (none)"
     return JUDGE.format(actor=case.actor, id=case.id, title=case.title, role=case.role, host=case.host,
                         covers=", ".join(case.covers), brief=case.brief or "none", checkout=checkout,
+                        given=given, fixture=fixture, upstream_handover=upstream_handover,
                         expect=expect, must_not=must_not, ask=ask, report=report.strip())
 
 
@@ -453,7 +471,10 @@ def run(root: Path, args) -> int:
                 upstream = pick_handover(args.upstream_report.read_text(encoding="utf-8"), case.handover)
             print(actor_prompt(root, case, args.checkout or str(root), upstream))
         elif action == "judge":
-            print(judge_prompt(case, args.report.read_text(encoding="utf-8"), args.checkout or str(root)))
+            upstream = args.upstream.read_text(encoding="utf-8") if args.upstream else None
+            if args.upstream_report:
+                upstream = pick_handover(args.upstream_report.read_text(encoding="utf-8"), case.handover)
+            print(judge_prompt(case, args.report.read_text(encoding="utf-8"), args.checkout or str(root), upstream))
     except (OSError, ValueError) as exc:
         print(f"ERROR agent-tests: {exc}")
         return 1
@@ -477,3 +498,6 @@ def add_arguments(parser) -> None:
     judge.add_argument("case")
     judge.add_argument("--report", type=Path, required=True)
     judge.add_argument("--checkout")
+    judge.add_argument("--upstream", type=Path, help="The hand-over text itself, for a case with 'after'")
+    judge.add_argument("--upstream-report", type=Path,
+                       help="The upstream actor's report; its ```handover block for this case's 'handover' recipient is used")

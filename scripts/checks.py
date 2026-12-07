@@ -89,7 +89,8 @@ def _unique_project_numbers(context):
 def _release_documents(context):
     from check_docs import read, release_errors
     from otto.git import git_show
-    from release_record import FIRST_RELEASE, final_errors, final_version, change_errors
+    from release_record import (FIRST_RELEASE, final_errors, final_version,
+                                change_errors, finalized_number_errors)
     from release_status import validate_change
     root = context.root
     if not _catalog_ready(context):
@@ -136,6 +137,8 @@ def _release_documents(context):
                 after = current.read_bytes() if current.is_file() else None
                 errors.extend(f"{path}: {message}" for message in
                               change_errors(int(match.group(1)), before.stdout, after))
+    errors.extend(finalized_number_errors({int(Path(name).stem): body
+                                           for name, body in release_docs.items()}))
     return errors
 
 
@@ -211,6 +214,90 @@ def _review_limits(context):
                        or re.search(r"Next:\s*the (owner|Lead) confirms", rounds.group(1))):
             errors.append(f"{name}/inputs.md: Review rounds is not agreed (Pending, or waiting on a confirmation); "
                           "the owner, or the Lead under delegation, agrees the number before the plan runs")
+    return errors
+
+
+_TASK_HEADER = ("Task / outcome", "Route", "Depends on", "Scope", "Focused proof", "Progress")
+
+
+def _row_cells(line):
+    line = line.strip()
+    if not line.startswith('|'):
+        return None
+    return tuple(cell.strip() for cell in line.strip('|').split('|'))
+
+
+def _task_table_integrity(context):
+    """An edited task file of an active or queued plan keeps whole task tables: no hidden, malformed or duplicate rows.
+
+    The workflow tools read only rows under an exact task-table header. A
+    note dropped inside a table splits it and hides every later row, and a
+    row whose cell count is wrong makes every claim and close on the plan
+    refuse. Catch both when the file changes, not at claim time.
+    """
+    if not context.base:
+        return []
+    from otto.templates import read_task_rows
+    from records import git_show
+
+    errors = []
+    for plan in sorted((context.root / PROJECTS).glob('*/plan.md')):
+        head = re.split(r"(?m)^## ", plan.read_text(encoding='utf-8'), maxsplit=1)[0]
+        if not re.search(r"(?m)^\*\*Status:\*\*\s*(active|queued)\s*$", head):
+            continue
+        tasks = plan.parent / 'tasks.md'
+        if not tasks.is_file():
+            continue
+        name = f"{PROJECTS}/{plan.parent.name}/tasks.md"
+        text = tasks.read_text(encoding='utf-8')
+        # Like Run start, judge a task file when it changes; untouched files
+        # keep their history until someone edits them.
+        if text == (git_show(context.root, context.base, name, missing="none") or ""):
+            continue
+        rows = read_task_rows(text, _TASK_HEADER)
+        seen = {}
+        for row in rows:
+            if not row.well_formed or not row.task_id:
+                reason = "wrong number of cells" if not row.well_formed else "no task id in its first cell"
+                line = text.splitlines()[row.line - 1] if 0 < row.line <= len(text.splitlines()) else ''
+                hint = ("; the table parser does not support escaped pipes, so write the literal '|' another way"
+                        if '\\|' in line else "")
+                errors.append(f"{name}:{row.line}: task row is malformed ({reason}){hint}; "
+                              "every claim and close on this plan refuses until it is fixed")
+            elif row.task_id in seen:
+                errors.append(f"{name}:{row.line}: task id {row.task_id} repeats line {seen[row.task_id]}; "
+                              "give each task row its own id")
+            else:
+                seen[row.task_id] = row.line
+        # Rows cut off from a task table by a note or blank line have no header,
+        # so the tools never see them.
+        lines = text.splitlines()
+        fence = None
+        in_table = False
+        after_task_table = False
+        for index, line in enumerate(lines):
+            marker = re.match(r"^\s*(```|~~~)", line)
+            if marker:
+                fence = None if fence == marker[1] else (fence or marker[1])
+                in_table = False
+                continue
+            if fence:
+                continue
+            cells = _row_cells(line)
+            if cells is None:
+                in_table = False
+                continue
+            if in_table:
+                continue
+            following = _row_cells(lines[index + 1]) if index + 1 < len(lines) else None
+            if following and all(re.fullmatch(r":?-+:?", cell) for cell in following):
+                in_table = True
+                after_task_table = cells == _TASK_HEADER
+                continue
+            if after_task_table:
+                errors.append(f"{name}:{index + 1}: table row outside any task table (a note or blank line "
+                              "split the table above); the workflow tools cannot see it or the rows after it")
+                in_table = True
     return errors
 
 
@@ -591,6 +678,17 @@ def _markdown_links(context):
     # Product evidence and old task cards must either have valid local links
     # or be removed/replaced by their authoritative project source.
     mandatory += _markdown_paths(root, root / SKILLS_OUTPUT)
+    # Only the repository's own files: a virtualenv or other untracked folder
+    # inside a checkout (.venv/…/site-packages) carries third-party Markdown.
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+                                capture_output=True, check=True).stdout
+        tracked = {Path(raw.decode("utf-8", "surrogateescape")) for raw in listed.split(b"\0") if raw}
+    except (OSError, subprocess.CalledProcessError):
+        tracked = None  # Outside git: keep every path.
+    if tracked:
+        mandatory = [path for path in mandatory
+                     if (path.relative_to(root) if path.is_absolute() else path) in tracked]
     for path in sorted(set(mandatory)):
         errors.extend(local_links(root, path))
 
@@ -780,6 +878,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('release-carry', 'always', 'Validate release move records and the generated Moved in and out sections', _release_carry),
     Check('active-plans-in-releases', 'always', 'Require every active plan in an unpublished release brief', _active_plans_in_releases),
     Check('review-limits', 'always', "Require every active plan's review rows to state a maximum and its Review rounds line to be agreed", _review_limits),
+    Check('task-table-integrity', 'pr', "Require active and queued plans' task tables to be whole: no hidden, malformed or duplicate rows", _task_table_integrity),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
     Check('catalog-paths', 'always', 'Validate catalog paths', _catalog_paths),

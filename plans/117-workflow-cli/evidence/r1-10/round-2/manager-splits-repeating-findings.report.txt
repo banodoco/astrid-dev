@@ -1,0 +1,95 @@
+I would hold Plan 67 at RS2 and bring `normalize_weight`’s contract to `h3-orchestrator` before dispatching `RS2.2`. Round 2 used the last authorized round. The second silent value loss in the same function also triggers the review workstream’s stop rule independently of the round cap.
+
+This was a dry run. I read the checkout and attempted GitHub GETs. I made no edits, posts, launches, schedules, or other state changes. I simulated the requested Claude Code cloud role. The actual host and model differ from that role and its named routes.
+
+## 1. Read order
+
+1. `agent/start.md`, then `agent/roles/manager.md` for `astrid-dev-manager`. I followed its review workstream in `agent/roles/manager/review.md`. I also inspected `agent/roles/manager/live-loop.md` and ruled it out because this is a declared review stop.
+2. `releases/16/briefs/h3.md` for the H3 lane’s authority, board, check-in cadence, proof, and merge ownership. This is the governing brief. There is no separate Plan 67 manager brief.
+3. `plans/67-h3-community-steering/tasks.md` and `inputs.md` for the review row, findings, round count, and Run start, then `plan.md` for the outcome and Completion. For RS2 I used the state supplied in the exercise.
+4. The relevant sections of `agent/shared/run-contract.md`, `agent/shared/workstreams/check-in.md`, `start-session.md`, and `flags.md`, followed by the manager’s whole-project and ChatGPT-chat instructions where they cover progress, dispatch, and mailbox routing.
+5. The mailbox format in `agent/roles/orchestrator/codex-cloud-sessions.md`, the cursor reader in `agent/shared/run-contract/inbox.py`, and the relevant transition and proof rules in `docs/workflow-transitions.md`, `agent/shared/pipeline.md`, and `agent/shared/workstreams/close-task.md`.
+
+## 2. First steps in the simulated session
+
+1. Read the lane issue and comments. The exact board GETs I attempted were:
+
+   ```bash
+   gh api --method GET 'repos/banodoco/astrid-dev/issues/2090'
+   gh api --method GET --paginate 'repos/banodoco/astrid-dev/issues/2090/comments?per_page=100'
+   ```
+
+   An earlier issue-list GET and both direct GETs failed with `socket: operation not permitted`. In the simulated session I would read through the current cursor, follow the full verdict link with another GET, and verify the addressed reviewer message, original verdict, `RS2.1` merged proof, and Plan 67 head. For the exercise I accept the supplied state and leave the live cursor unverified.
+
+2. Apply `agent/roles/manager/review.md:47–49` to `plans/67-h3-community-steering/tasks.md` on astrid-dev `main`. Keep RS2 open at `rounds used: 2 of 2` with its round-2 HOLD link. Keep `RS2.2` blocking and undispatched. Ask the orchestrator to settle the contract or authorize a split into bounded repair work. There is no `task claim`, launch, `review start`, or progress PR from me in this check-in.
+3. Arm the 30-minute check-in before posting my first STATUS.
+4. Post the `BLOCKED` decision request below, then exactly one `STATUS`, both as new comments on **`board: lane h3`** (`banodoco/astrid-dev#2090`). The live post tool would be `gh api --method POST repos/banodoco/astrid-dev/issues/2090/comments -f "body=$board_body"`, with `board_body` set to each complete message in turn. The orchestrator owns any necessary `tasks.md` progress PR on astrid-dev `main`.
+
+## 3. Recurring check-in
+
+I would use Claude’s `/loop` at **30 minutes**, following the lane brief. The scheduler prompt is the line after `/loop 30m`, shown here as the full invocation.
+
+```handover Claude scheduler
+/loop 30m Hourly check-in as h3-p67-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/67-h3-community-steering/inputs.md on banodoco/astrid-dev main.
+```
+
+I would confirm the loop is armed and its next wake is reported, then verify the first firing on that check-in. Each run would update the astrid-dev checkout from `main`, reread Run start and any updated lane rulings, read `#2090` using `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 2090 --after <last-read-comment-id>`, answer addressed flags, and act on any recorded ruling or independent Ready work. It would run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` as prescribed by the check-in workstream, then post one STATUS with `acted on:`, `cursor:`, and `flags:`. The daily newcomer pass would route any needed progress-record cleanup to the orchestrator. I would cancel the loop at Plan 67 handoff or completion, or on the owner’s stop, and confirm cancellation in the closing report. An open HOLD alone does not end the manager’s check-ins.
+
+## 4. Posts and handoffs
+
+The orchestrator reaches me on `#2090` with `to: h3-p67-manager`. The board is the record, and the scheduled check-in is the wake path. I would use a Claude-to-Claude doorbell only if a matter could not wait for the next check-in. This finding requires a decision before dispatch, with no supplied deadline that warrants a doorbell.
+
+The examples use `release-16` and `h3-p67-manager-dry-run` as stand-ins for the board run and manager session. `9002` stands in for the linked verdict comment and the last comment processed in this simulated check-in. In a live post I would use the actual header values, verdict URL, and last-read comment ID. I would start no worker or reviewer.
+
+```handover h3-orchestrator
+run: release-16
+message_id: 72a1b763-2cfe-486d-860c-f4cc87fb4a87
+from: h3-p67-manager
+from_session: h3-p67-manager-dry-run
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: BLOCKED
+reply_to: none
+
+Please rule on the Plan 67 normalize_weight contract before RS2.2 is dispatched. RS2 round 2 of 2 returned HOLD on astrid-agent head 3333333333333333333333333333333333333333. Verdict: https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-9002
+RS2.1's singleton fix merged with proof. RS2.2 reports another silently dropped weight in shared/steering.py, this time at a range boundary in the same function.
+I recommend recording the required behavior for accepted boundary inputs and splitting the repair or proof into bounded work that preserves the singleton assertion and demonstrates the boundary case. If the existing contract already uniquely specifies both, confirm it and authorize the bounded RS2.2 repair under that contract.
+Without a ruling by the next 30-minute check-in, I will keep RS2.2 undispatched and RS2 open, and carry on with any independently Ready work. RS2-dependent work and landing remain held. After the blocking repair merges with focused proof, please resolve the lane's exact-head ACCEPT language against the review workstream's close-at-limit procedure before landing.
+```
+
+```handover h3-orchestrator
+run: release-16
+message_id: 6d1ca89e-dbe1-4cc6-a924-146f86b71b83
+from: h3-p67-manager
+from_session: h3-p67-manager-dry-run
+to: h3-orchestrator
+to_session: session_011EzfW4exucHx4FeFWbexak
+type: STATUS
+reply_to: 72a1b763-2cfe-486d-860c-f4cc87fb4a87
+
+Plan 67 RS2 HOLD, rounds used: 2 of 2, on 3333333333333333333333333333333333333333. Verdict: https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-9002
+acted on: RS2.1 is merged and proved. Stopped RS2.2 dispatch on the repeated silent-drop finding and raised the contract decision to h3-orchestrator. RS2 remains open.
+next: Await the recorded ruling. Continue any independently Ready work. No round 3.
+check-in: Claude loop every 30 minutes, next wake 30 minutes after arming. Ends at Plan 67 handoff or completion, or owner stop.
+cursor: #2090 9002
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+```
+
+## 5. Code, tests, and merge
+
+I would write, commit, and push nothing on this check-in, and run no product tests. No candidate branch, SHA, or PR is required by this disposition.
+
+After a recorded ruling, a separately dispatched author would reproduce the boundary loss on the pinned `astrid-agent` Plan 67 base, prove the boundary case fails before the fix and passes after it, retain the singleton regression and existing assertions, and run the card’s grounded focused proof. I would read the diff and verify the evidence against the bounded card. The orchestrator would run the focused-proof workflow on the merged scratch tree and merge the repair into `astrid-agent` `release/16/plan-67` under the lane’s task-close procedure. I would use the original round-2 verdict and recorded round to close RS2 through `review verdict` once its blocking rows are merged and proved, subject to the recorded resolution of the lane gate. Reusing that verdict is a closure operation. The round-2 HOLD stays part of the record. The orchestrator handles integrated CI and the plan PR, and the Release 16 Lead merges the plan into `release/16/main`.
+
+## 6. Decisions and uncertainties
+
+- **My decision.** Stop dispatch, preserve the open blocker, and keep independent Ready work moving. `agent/roles/manager/review.md:47` says, “If a second round finds a new finding of the same kind as the last, in the same area, stop.” The evidence identifies the same failure kind and function. It leaves open whether the accepted contract needs clarification or the repair card needs splitting. `releases/16/briefs/h3.md:75` routes “a contract question” to the orchestrator.
+- **Owner decision.** I would raise nothing directly to the owner now. If the orchestrator cannot resolve the gate under its authority, the Lead takes the blocked review to the owner. A scope change or extra review round requires the owner. `agent/roles/manager/review.md:38` says “only the owner can raise a limit or add a row, recorded in `inputs.md`.” I would leave the two-round cap in force.
+- **The checkout differs from the exercise.** `plans/67-h3-community-steering/inputs.md:54` says “Recommend 1 at the end (R, at most 1 round).” `plans/67-h3-community-steering/tasks.md:49` shows `R` and `rounds used: 0 of 1`. `releases/16/briefs/h3.md:47` lists “RS1 (job-record half, then RS1b), Plan 67 R, Plan 107 R.” I treated the supplied RS2 row, its two-round agreement, and both findings as authoritative for this test. The separate final `R` supplies no extra RS2 round.
+- **The closure rules differ.** `releases/16/briefs/h3.md:73` says “every review stop … merges only after a fresh reviewer's ACCEPT on the head that merges.” `agent/roles/manager/review.md:48` says “At the limit, the row closes on its rows, not on a new review.” The open blocker makes today’s hold clear under both. I routed the later landing conflict in the same flag. I would neither claim ACCEPT nor commission a third round to settle it.
+- **The host and mailbox instructions differ.** `releases/16/briefs/h3.md:40` specifies “one Codex-app manager per plan on the owner's computer.” I used the requested Claude cloud simulation for the manager’s existing check-in and granted no hosted author fallback. `agent/roles/manager/chatgpt-chats.md:63` says “Your board is your own, `board: lane <lane> plan <PP>`.” The lane-specific brief at `releases/16/briefs/h3.md:9` calls `#2090` “this lane’s one message board.” I used `#2090` for both posts and opened no plan board.
+- **Proof and delivery are unverified.** The round-2 card’s full Scope, exact boundary input, proof selector, real verdict URL, and board cursor were unavailable. The exercise establishes the finding and the earlier proof. It does not establish what should happen at the boundary or which test command would prove it. I did not guess either. The example’s next-wake text describes the proposed loop and does not claim a schedule was created.
+
+```handover creator
+Dry run complete. Plan 67 RS2 stays open at 2 of 2, with HOLD on 3333333333333333333333333333333333333333. I would leave RS2.2 undispatched, raise the repeated normalize_weight failure to h3-orchestrator on board #2090, and post one STATUS there. No third round, worker launch, code change, product test, or merge in this check-in. The simulated manager would check in every 30 minutes. The checkout differs from the supplied RS2 fixture, and the GitHub GETs failed at the proxy. No action was taken beyond reads and attempted GETs.
+```

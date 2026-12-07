@@ -206,7 +206,10 @@ class AgentDocumentTests(unittest.TestCase):
             "README.md",
             "roles/leader/lane-orchestrators.md",
             "roles/manager/chatgpt-chats.md",
-            "roles/manager/chatgpt-task.md",
+            "roles/worker/chatgpt-task.md",
+            "roles/orchestrator/start-project.md",
+            "roles/orchestrator/advise.md",
+            "roles/orchestrator/supervise-check-in.md",
             "roles/manager/whole-project.md",
             "roles/orchestrator/codex-cloud-sessions.md",
             "shared/workstreams/codex-app.md",
@@ -222,6 +225,8 @@ class AgentDocumentTests(unittest.TestCase):
         }
         self.assertTrue(set(required_skills).issubset(by_path), sorted(set(required_skills) - set(by_path)))
         self.assertTrue(required_references.issubset(by_path), sorted(required_references - set(by_path)))
+        self.assertNotIn("roles/manager/chatgpt-task.md", by_path)
+        self.assertEqual(by_path["roles/worker/chatgpt-task.md"].kind, "workstream")
         for path, skill_name in required_skills.items():
             with self.subTest(path=path):
                 self.assertEqual(by_path[path].skill_name, skill_name)
@@ -266,6 +271,10 @@ class AgentDocumentTests(unittest.TestCase):
                 text = (root / "agent/roles" / f"{role}.md").read_text(encoding="utf-8")
                 self.assertIn("[shared workstream index](../README.md#shared-workstreams)", text)
                 self.assertNotIn("Refer to shared workstreams when needed", text)
+                shared = text.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
+                catalog_region = catalog.split("<!-- shared-workstreams:start -->", 1)[1].split("<!-- shared-workstreams:end -->", 1)[0]
+                catalog_rows = [line.replace("](shared/", "](../shared/") for line in catalog_region.splitlines() if line.startswith("- [")]
+                self.assertEqual([line for line in shared.splitlines() if line.startswith("- [")], catalog_rows)
 
     def test_reject_source_symlink(self):
         original = self.write("shared/workstreams/plan.md", STREAM)

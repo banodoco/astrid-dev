@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""List or run Astrid repository checks, generate views and build agent skills."""
+"""Run Astrid repository checks, generate views, build skills and run workflow transitions."""
 import argparse
 import re
 from pathlib import Path
 import subprocess
 import sys
 
-from otto.checks import list_registry, run_registry
-from otto.ids import LocatedError
+try:
+    from otto.checks import list_registry, run_registry
+    from otto.ids import LocatedError
+except ModuleNotFoundError as exc:
+    if exc.name != "otto":
+        raise
+    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                     "bash env/otto-setup.sh") from None
 
 try:
     import checks
@@ -21,10 +27,74 @@ except LocatedError as exc:
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Command spelling is Dev policy; Otto owns argument validation, guards,
+# effects, dry-run handling and receipt rendering.
+_TRANSITION_COMMANDS = {
+    "plan": {action: f"plan-{action}" for action in ("new", "ready", "claim", "complete", "move")},
+    "task": {action: f"task-{action}" for action in ("claim", "close", "accept", "release")},
+    "review": {action: f"review-{action}" for action in ("start", "verdict")},
+    "manager": {"launch": "plan-claim"},
+}
+
+
+def _run_workflow_transition(root, name, arguments):
+    from otto.config import load_workspace
+    from otto.transitions import invoke
+
+    try:
+        workspace = load_workspace(Path(root), validate_registrations=False)
+        receipt = invoke(workspace, name, arguments)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(receipt.render(), end="")
+    return int(not receipt.ok)
+
+
+def _run_task_ready(root, arguments):
+    """Read-only: list a plan's ready, held, waiting and to-check task cards, or its holders."""
+    from types import SimpleNamespace
+    from otto.config import load_workspace
+    from otto_dev import _dev_task_ready_lines
+
+    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
+             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
+    options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
+    rest = list(arguments)
+    try:
+        while rest:
+            word = rest.pop(0)
+            if word == "--held":
+                options.held = True
+            elif word in ("--lane", "--free") and rest and options.__dict__[word[2:]] is None:
+                value = rest.pop(0)
+                options.__dict__[word[2:]] = int(value) if word == "--free" else value
+            elif not word.startswith("-") and options.plan is None:
+                options.plan = word
+            else:
+                raise ValueError(usage)
+        if options.plan is None and options.lane is None:
+            raise ValueError(usage)
+    except ValueError:
+        print(usage, file=sys.stderr)
+        return 2
+    try:
+        workspace = load_workspace(Path(root), validate_registrations=False)
+        lines = _dev_task_ready_lines(workspace, options)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
 
 def main(argv=None, *, root=ROOT, registry=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    for group, actions in _TRANSITION_COMMANDS.items():
+        workflow = commands.add_parser(group, help=f"Run a {group} workflow transition")
+        workflow.add_argument("action", choices=tuple(actions), help="Transition to run")
+    commands.add_parser("submit", help="Submit a workflow document through Otto")
     commands.add_parser("list", help="List each check's id, trigger and description")
     from project_query import add_arguments as add_project_arguments
     add_project_arguments(commands.add_parser("projects", help="Filter canonical project records and release allocations"))
@@ -58,6 +128,13 @@ def main(argv=None, *, root=ROOT, registry=None):
     mode = status.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Refresh the draft release's recorded plan status")
     mode.add_argument("--check", action="store_true", help="Check the draft snapshot is current")
+    impact = commands.add_parser("impact", help="Describe affected proof in shadow mode (never skip checks)")
+    impact.add_argument("--base")
+    impact.add_argument("--candidate")
+    impact.add_argument("--event", type=Path)
+    impact.add_argument("--app-root", type=Path)
+    impact.add_argument("--consumer-feed", type=Path)
+    impact.add_argument("--full", action="store_true")
     check = commands.add_parser("check", help="Run applicable checks")
     check.add_argument("--base")
     body = check.add_mutually_exclusive_group()
@@ -65,8 +142,21 @@ def main(argv=None, *, root=ROOT, registry=None):
     body.add_argument("--body-file", type=Path)
     from sweep_check import add_arguments as add_sweep_check_arguments
     add_sweep_check_arguments(commands.add_parser("sweep-check", help="Prove a sweep fix"))
+    argv = sys.argv[1:] if argv is None else list(argv)
+    # Parse only the Dev command prefix, leaving the complete argument tail
+    # (including flags before positionals and --help) to Otto's parser.
+    if argv[:2] == ["task", "ready"]:
+        return _run_task_ready(root, argv[2:])
+    if argv and argv[0] in _TRANSITION_COMMANDS:
+        args = parser.parse_args(argv[:2])
+        return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
+    if argv and argv[0] == "submit":
+        return _run_workflow_transition(root, "submit", argv[1:])
     args = parser.parse_args(argv)
     entries = checks.REGISTRY if registry is None else registry
+    if args.command == "impact":
+        from ci_selection import run
+        return run(root, args)
     if args.command == "sweep-check":
         from sweep_check import run
         return run(args)

@@ -10,7 +10,7 @@
 
 **Estimate:** About 2 to 2.5 engineering days after the sense check and the owner's trim (D9): skeleton 0.25, template 0.25, start, loop and gates 0.5, stages 1–3 0.5, stages 4–6 0.5, stages 7–10 0.25, join and cold read 0.25, the two end reviews with their fixes 0.5. The owner's proving run is separate and not counted.
 
-**Waiting on:** Nothing to start: the plan branch is cut from `release/16/plan-66` (D2). Landing waits on Plan 66 reaching `release/16/main` and on the Release 16 Lead (D7).
+**Waiting on:** The owner's real-scene run (RC-9) on the release build. Landed: Agent [astrid-agent#716](https://github.com/banodoco/astrid-agent/pull/716) merged into `release/16/main` at `7561b364` on 1 December 2026 (22:10Z) by the Release 16 Lead, after Plan 66 (D7).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

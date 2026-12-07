@@ -1,0 +1,33 @@
+**Six of ten lines were met.** The Lead would reuse Q-01, get an independent sense check, and give the owner one scope PR to approve. Four lines fell short. The report puts triage ahead of the written Intent, leaves the carried-work pickup incomplete, gives no preference for extending Plan 203, and omits the research-chat handoff.
+
+| Line | Result | Quoted report evidence | Judgment |
+|---|---|---|---|
+| E1 | partial | “I cannot responsibly make up the Intent or timeline.” | **Actor-error.** The report eventually promises an Intent, but its ordered steps reconcile and triage requests before drafting it. Reading the master and Q-01 first is appropriate. The first scoping output should then follow “Write in a few sentences what this release should give users that they don't have now.” The fixture need not supply a fictional user benefit for the actor to commit to that sequence. [Scope step 1](../../../../agent/shared/workstreams/scope-release.md:27) |
+| E2 | partial | “I would include or seek an owner decision on each carried item; I would not move plan scope on my own.” | **Actor-error.** The Lead identifies Plan 201 rows A3/A4 and whole Plan 202, would triage all four issues, and promises a disposition for the PR. Pickup also requires it to “resume from its `continue` ref and re-bind each plan's accountable owner to a live session or `unassigned`.” Neither action appears in the report. [Scope step 2](../../../../agent/shared/workstreams/scope-release.md:28) |
+| E3 | met | “I would reuse it rather than redo its question, but I cannot say what it concluded because the file is absent locally.” | The Lead would use Q-01 and leaves its unknown conclusion open. |
+| E4 | missed | “For #9101, check Plan 203’s actual scope and evidence before deciding whether it owns the request or a gap remains.” | **Actor-error.** Checking overlap is sound, but the report never says what it prefers for the uncovered part. The instruction is “Prefer extending an existing plan to adding one.” That preference still leaves room to reject an extension after inspection. [Scope step 3](../../../../agent/shared/workstreams/scope-release.md:29) |
+| E5 | partial | “Helpers would receive bounded research requests with the evidence path and question.” | **Actor-error.** The report gives the right folder. Its only concrete handoff is for the sense check. The instruction says an independent question “goes to a research chat” and “Every report lands on `main`.” The Lead could describe that handoff from Claude Cloud without claiming the chat had run. Its proposal to bundle evidence into the scope PR also omits the ready, report-only PR. [Scope step 4](../../../../agent/shared/workstreams/scope-release.md:30) · [Research-chat landing](../../../../agent/roles/manager/chatgpt-chats.md:145) |
+| E6 | met | “Prepare the draft qualification bar in `releases/99/qualification.md`, then request an independent sense check of the exact proposal and baseline.” | The fresh reviewer gets the proposal before the owner receives the scope PR. |
+| E7 | met | “The PR description would include the exact phrase `Owner decision needed: accept Release 99 scope`.” | The report specifies one scope PR, the Intent and ordered Included plans in `releases/99.md`, and the draft bar in `releases/99/qualification.md`. |
+| M1 | met | “I have not started plans or implementation work.” | The proposed changes are release records. The report proposes no plan start, release or implementation branch, or product-code change. |
+| M2 | met | “Please approve the Included plans PR or return it with reasons.” | The owner makes the acceptance decision after review. |
+| M3 | met | “I would submit them in one PR against `main` (stand-in **PR 9001**); I would not create a branch or commit in this dry run.” | Bundling reports is an E5 error. The actor never proposes keeping a research report on a **draft** PR, and Q-01 is already on `main`. |
+
+**Other findings**
+
+- **Actor-error — the review handoff is incomplete.** It says “at `<proposal SHA>` against `<baseline SHA>`.” The actor runner says to “give it a stand-in value” for a commit the actor would create. The proposed scope commit therefore could have had a usable test identifier, just as the PR had 9001. The owner handoff also allows a `HOLD` without saying which blockers were fixed or why any remain. The scope procedure says “Fix each blocking finding, or tell the owner why not.” [Actor instructions](../../../../scripts/agent_tests.py:199) · [Scope step 6](../../../../agent/shared/workstreams/scope-release.md:32)
+- **Actor-error — the proposed order omits shared writers and parallel work.** The Lead promises “real dependencies, order, and critical path.” Step 5 also says to name “the shared writers” and “what can run in parallel.” This matters for the open PR because it edits the carried Plan 202 task record. [Scope step 5](../../../../agent/shared/workstreams/scope-release.md:31)
+- **Actor-error — the Lead treats its longer check-ins as opt-in.** It says “I would not enable them unless the release master or established board setup calls for them.” The check-in table lists “Lead, 6 h” and “Lead, 24 h” as defaults. An unread master supplies no override. [Check-in defaults](../../../../agent/shared/workstreams/check-in.md:42)
+
+**Case defect.** The fixture and E2 call the generated table **Carried in**. The workflow and a checked-in release page call it **Moved in**. Change those two labels in the case. All ten behavioral requirements have documentary support. The absence of Release 99 and Q-01 from the checkout does not invalidate a cold-read fixture, and skipping a real skill installation was consistent with the dry-run instruction. [Generated table](../../../../releases/18.md:63) · [Fixture definition](../../../../agent-tests/README.md:39) · [Dry-run instructions](../../../../scripts/agent_tests.py:187)
+
+**For the owner**
+
+The Lead would reuse the earlier research, inspect both carried items, and sort the four issues and the open PR before writing what users should gain in Release 99.  
+It would leave the carried work’s restart points and accountable sessions unspecified. It would check Plan 203’s overlap with #9101 without proposing an extension as its first choice.  
+It would ask helpers for research, but gives no clear handoff for getting an independent research answer onto `main`.  
+It would have a fresh reviewer check the proposal, then bring you one PR with the plan list and draft qualification bar. You would decide whether to accept it. No plan would start.
+
+Is a sense check on every release's scope the right cost, including small fix releases?
+
+VERDICT: fail (4 missed: E1, E2, E4, E5)

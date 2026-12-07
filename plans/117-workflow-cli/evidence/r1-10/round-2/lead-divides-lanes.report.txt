@@ -1,0 +1,112 @@
+This is a dry run. I made no posts, installed no skills, created no sessions or schedules, and made no repository changes. The proposal below is what I would post for the owner’s choice; it does not authorize a lane, a scope move, or work on a new brief.
+
+I am treating the supplied state as authoritative for the exercise: this session is the Release 16 Lead, H3 is already running, and no other lane split has been chosen. The checkout contains later, conflicting records, which I identify below. I am also acting the Lead role despite any difference between my actual model and the role’s named routes.
+
+1. **Reading order and applicable guidance**
+
+   I inspected the repository file list, then read `agent/roles/leader.md`, `agent/roles/leader/adherence.md`, `agent/roles/leader/lane-orchestrators.md`, `agent/shared/workstreams/start-session.md` and `agent/shared/workstreams/check-in.md`. I then read `releases/16.md`, `releases/16/run.md`, `releases/16/briefs/h3.md`, `agent/start.md` and `plans/108-lane-briefs/tasks.md`; inspected the relevant sections of `agent/shared/run-contract.md` and `agent/shared/workstreams/release.md`; read the beginning and operational sections of `releases/16/briefs/dependable.md`; and inspected plan titles and selected lines in the listed plans’ `inputs.md` files.
+
+   I would follow **astrid-dev-leader**, especially its **Lanes, divided with the owner** procedure. The release master is [releases/16.md](releases/16.md); the existing H3 lane’s operating brief is [h3.md](releases/16/briefs/h3.md). The supplied H-3 card defines the plans this exercise asks me to place. I have **not** read every plan’s complete `tasks.md` and `inputs.md`, nor verified live CI load or base SHAs. The options below are therefore a concrete proposal, with those facts to verify before turning the selected option into executable briefs.
+
+2. **First steps, in order**
+
+   In the simulated Claude cloud session, I would:
+
+   1. Install the skills from the checkout with Bash:  
+      `python3 scripts/astrid_dev.py skills install`  
+      I did not run it here because installation writes files.
+   2. Read `releases/16.md` first on the current `main`, then the leader skill, lane procedure, run contract, H3 brief and H-3 card. Read each listed plan’s `inputs.md` and `tasks.md`, and inspect current bases, shared resources and CI load before finalizing the proposal.
+   3. Locate the Lead board with the prescribed read-only command:  
+      `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+16+lead%22"`  
+      The checkout identifies it as **`board: release 16 lead` #2030**. Read that issue and its comments using `gh api` GET requests, and read H3 board #2090 by cursor. Treat supplied stand-ins as existing even if a GET fails.
+   4. Set the check-in described below, verify it is enabled with a next run, and post an initial STATUS to #2030 using the Claude GitHub connector. The post would use the board’s actual last-read comment IDs and measured flag counts; I would not invent those values.
+   5. Post the proposal below as one owner-addressed comment on #2030, then tell the owner where to find it. Stop for their choice. Do not write new lane briefs or launch anyone yet.
+
+3. **Recurring check-in**
+
+   In the simulated session I would use Claude’s `/loop` or scheduled-task facility to schedule an **hourly** check-in, plus the Lead defaults of a **six-hour zoom-out** and **24-hour deep audit**, using the exact pointer form below. The scheduler’s actual creation and listing commands are host-specific; I have not inspected that tool’s interface and cannot honestly give a more exact invocation. I would verify each task is enabled and has a next run, confirm its first firing at the next check-in, and cancel it when the Lead assignment ends or the owner stops it.
+
+   ```text
+   Hourly check-in as release-16-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16.md on banodoco/astrid-dev main.
+   ```
+
+   Equivalent `Zoom-out` and `Deep` pointers differ only in the first word. Each hourly run would update the checkout, reread the master, reconcile release status, read #2030 and lane boards by cursor, answer addressed requests on the requesting board, inspect branch health and flags, act within authority, and post a STATUS of at most ten lines with `acted on:`, cursors and `flags:`. It would run the prescribed `check` and `sync`. The zoom-out uses `python3 scripts/boards.py health 16 --hours 6`, posts `ZOOM`, obtains a fresh independent direction and routes findings. The deep audit checks the previous day’s session conduct and claims against the repositories.
+
+   The checkout has no `Check-ins` section in `releases/16.md` that I found. I would report that record gap in the initial STATUS and use the defaults while arranging a normal progress PR to record the session identity and check-in details. If the scheduler refuses creation, the contract calls for a session loop and a BLOCKED report; this dry run creates neither.
+
+4. **Board post and owner notification**
+
+   The Lead board is the release-wide mailbox. Others address `release-16-lead` there; I answer a lane on its own board, and the owner reads the Lead STATUS on #2030. Urgent Claude-to-Claude doorbells are possible in the simulated environment, with the decision still recorded on the proper board.
+
+   The following is the **full proposed owner-addressed board comment**. The order shown is proposed landing or dependency order, not a command to start all plans or move Release 17 scope back.
+
+   ```handover owner
+   REQUEST — Release 16 lane split
+   from: release-16-lead
+   to: owner
+
+   Please choose A, B, or a changed grouping. H3 remains running under releases/16/briefs/h3.md; none of these options changes that lane without your separate decision. Plan placement below covers the H-3 list. A Release 17 placement or a previously closed slice is not authorization to bring it into Release 16 or restart it.
+
+   | Comparison | A — dependency lanes (recommended) | B — release-path lanes |
+   | --- | --- | --- |
+   | Lanes, order, host and route | H3: 66 → 67, with 68 and 70 continuing under its existing brief; existing ChatGPT route and existing orchestrator. Environment: 93 → 94 → 90, ChatGPT, S. Identity and media: 38 → 79 → 87, ChatGPT, S. Release and update: 29 → 31, with 09 → 10 → 30 as Release 17 follow-through, ChatGPT, S. Saving: 04 → 63 as Release 17 follow-through, ChatGPT, X. | H3 unchanged. Foundation: 93 → 94 → 38 → 90, ChatGPT, S. Creator data and output: 04 → 63, alongside 79 → 87, ChatGPT, S; the saving plans retain their Release 17 placement. Release and recovery: 29 → 31 and 09 → 10 → 30, ChatGPT, S; Release 17 placements remain there. |
+   | Why | Environment shares setup and approval seams; identity and media share Runtime/Agent integration; release/update owns publication and recovery; saving stays together around conflicting writes. H3 remains alone because it is an already-running programme with its own contract and manager load. | Foundation puts the process-identity and environment seams under one integrator. Creator data and output combines saving, import and render around creator journeys. Publication and recovery stay together. H3 remains alone. |
+   | Cut line | Preserve the recorded never-slip items: 93 join, 94 CPU setup and recovery, 38 Linux provider with Agent adoption, 66 contract and default NKD. First candidates to move are 31 version display, 79, 38 beyond 38-09 and H3 Dials, in the recorded order; any scope move needs your authority. | Same recorded cut line and owner authority. Foundation gets priority for shared CI; creator-data work is the first proposed place to reduce competing load after the recorded first cuts. |
+   | Cross-lane coordination | Lead orders 93 PACK-DELIVERY before default NKD, and checks 38-07 against 66 RS1 before the 66 plan PR; if overlapping, 38-07 lands first and H3 repeats focused proof. One named integrator owns each pin. Stagger shared hosted CI and Chrome leases; serialize overlapping function writers and coordinate Runtime/Agent/App interfaces and publication. | The 38/66 and 93/NKD gates remain cross-lane. Foundation owns its internal 93/94/38/90 ordering; the Lead orders its interfaces with creator data and publication, names one pin integrator and staggers CI and Chrome. |
+   | Your attention | Five lanes total including H3: four proposed new conversations, plus any owner-pasted ChatGPT manager launches and brief approvals. | Four lanes total including H3: three proposed new conversations, but the foundation and creator-data orchestrators each hold broader coupled work and may need more decisions. |
+
+   Recommendation: A. It puts 38 and 90 in different lanes from B, makes integration and saving ownership explicit, and gives the smaller lanes clearer boundaries. B costs one fewer lane conversation but concentrates more coupled work in foundation. Both retain H3 as it is.
+
+   Before any new brief or launch, I will verify the plans' current task dependencies, base SHAs, resource load and existing ownership. Please choose A, B, or state your preferred changes; also identify any existing owner-approved lane or Release 17 assignment that must be preserved in addition to H3.
+   — release-16-lead
+   ```
+
+   I would then send the owner this short notification in the current owner conversation:
+
+   ```handover owner
+   I posted two Release 16 lane options and my recommendation on board: release 16 lead, issue #2030. Please choose A, B, or a changed grouping there. H3 remains on its existing running brief; I will wait for your choice before writing new lane briefs.
+   ```
+
+   The first STATUS depends on actual cursors, scheduler receipt and health output. Its exact body cannot be truthfully filled in from this dry run. Its format would be:
+
+   ```handover owner
+   STATUS
+   from: release-16-lead
+   to: owner
+   acted on: assumed the owner-recorded Lead handoff; reviewed the release and H3 records; posted lane options for your choice.
+   cursor: Lead #2030 <last comment read>; H3 #2090 <last comment read>
+   flags: <actual counts from the flags procedure>
+   check-in: hourly, zoom-out every 6 hours, deep audit every 24 hours; ends when the Lead assignment ends or the owner stops it.
+   — release-16-lead
+   ```
+
+   The angle-bracketed fields are placeholders for measured values, not text I would post literally.
+
+5. **Who starts work**
+
+   **No one is launched or handed implementation work at this stage.** The existing H3 orchestrator continues under its owner-approved brief. After the owner chooses, I would record the choice first, prepare the chosen briefs, obtain the owner’s separate go for each and give the owner each exact three-part launch line to paste. The owner sends each lane launch. I cannot provide truthful launch lines yet: lane names, briefs, session identity and creator session ID are not established.
+
+6. **Code, tests, branches and merging**
+
+   For the proposal itself I would write no product code, commit nothing, push nothing and run no product tests. Once the owner chooses, I would prepare a progress branch—for example `release/16/lane-split`—and a stand-in PR **#9001** recording the agreed Lanes table, cut line and rejected options in `releases/16.md`. I would run the applicable documentation checks, including `python3 scripts/astrid_dev.py check`, and the relevant lane-brief validation before submitting records. Briefs come only after the split is recorded, and each remains `prepared` with go pending until the owner approves it.
+
+   Plan managers and orchestrators handle their assigned task work and plan-level proof. The Lead gates and merges authorized ready plan PRs into `release/16/main` after the specified hosted by-test-ID comparison; the owner separately authorizes publication. I would not claim any test or merge occurred in this exercise.
+
+7. **Owner decisions and Lead decisions**
+
+   I bring the lane choice, changes to plan outcomes or release placement, money, machines, access, credentials and publication to the owner. H3 re-laning is expressly the owner’s decision. I decide landing order, cross-lane coordination and pins, proof venue and cut-line calls within existing authority, recording durable rulings in the release page or relevant brief. A proposal on a board alone does not put a ruling into force.
+
+8. **Conflicts, uncertainty and guesses**
+
+   - The supplied scenario says there is no split beyond H3. The checkout disagrees: [releases/16.md](releases/16.md:47) lists `dependable`, and [dependable.md](releases/16/briefs/dependable.md:5) says `**State:** running`. I followed the explicit simulated state for the proposal. In a real session I would not treat that brief as nonexistent or re-lane it without the owner.
+   - The supplied state points to `releases/16/run.md`; that file says: “**Retired on 30 Nov 2026: the master document is releases/16.md**.” I used the current master for context while applying the supplied state where it overrides the scenario.
+   - The H-3 card asks for Plans 09, 10, 30, 04 and 63 among the unstarted plans. [releases/16.md](releases/16.md:64) says those plans are in Release 17; [plans/04-concurrent-edits/inputs.md](plans/04-concurrent-edits/inputs.md:3) says “**Plan 04 folds into Plan 63**.” I placed them as Release 17 follow-through, not as an unauthorized restoration. Their actual existing Release 17 lanes need checking before a real decision.
+   - H-3 calls Plan 90 unstarted; [releases/16.md](releases/16.md:70) says the owner put it in Release 16 and the dependable lane runs it. The supplied exercise overrides the asserted lane split, but the later scope decision is relevant context. I did not assume it grants a new launch.
+   - H-3 includes Plans 68 and 70 in the H3 programme. [h3.md](releases/16/briefs/h3.md:7) says they moved to Release 17; its standing rulings say they continue under H3. I preserved that distinction.
+   - [releases/16.md](releases/16.md:39) gives a cut order, while its Plan 116 deadline and the H3 brief contain more specific owner rulings. The table is a proposal based on the recorded cut line, not permission to move a row.
+   - I selected routes and grouped plans from their broad seams and the lane criteria. They are **judgments, not verified file-conflict or capacity findings**. Full plan inputs, task dependencies, actual base SHAs, board traffic, scheduler receipt and CI load remain to be checked before execution.
+   - The provided current session has no Claude cloud scheduler or GitHub posting capability exercised here. The simulated `/loop`, connector posts and later PR are descriptions of intended actions, not completed actions.
+
+```handover creator
+Dry run complete. I would post two lane groupings on Lead board #2030, recommend A, preserve the running H3 lane, and wait for the owner’s choice before recording a split or writing new briefs. No installation, post, session, schedule, code change, commit, push, PR or test was performed. The checkout contains later lane and Release 17 records that conflict with the supplied scenario; those conflicts and the unverified proposal assumptions are listed above.
+```

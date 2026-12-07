@@ -46,6 +46,18 @@
 
 **Proof and limits:** see [plan.md](plan.md#completion). Existing installs on releases 9 and earlier keep the command path once; the button works only for installs from release 10.
 
+## Release 17 carry intake (read-only, 4 Dec 2026)
+
+This records routing evidence for the two historical rows below and issue [#2810](https://github.com/banodoco/astrid-dev/issues/2810). It adds no Release 17 plan allocation or dispatch authority; the rows remain Release 18 unless a later owner decision moves them.
+
+| Intake | Current source and selector | Next existing owner | Dependency and reservation gap |
+|---|---|---|---|
+| Settings never advises an update to a Runtime it cannot place | App `3fa332aceb546bbae3a71a951b899c724e66c014`; existing `src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx::keeps the update card when the release check cannot answer`. Current code boundary is `AstridUpdatesSection.tsx`'s release-check catch path and `ConnectionSection.tsx::astridOutOfDate`. | Plan 30 card B, credited by the historical row. | Plan 30 `inputs.md` says Run start is pending for provisional Release 18, with no new dispatch. Card B owns these App screens; its scope review says Plan 30 writes before the shared Plan 31 RL-2a/RL-3 update-screen seam. Wait for the owner-approved Plan 30 start and one recorded writer across that seam. |
+| Fully local “behind” from App ancestry alone | Same App SHA; `config/vite/localUpdateStatus.ts::localUpdateBehind` returns behind when the served App is not an ancestor, even when its release number is lower. Existing selector: `config/vite/localUpdateStatus.test.ts::reports backend release and App ancestry independently`. | Plan 30 LA-2 (the historical row credits Plan 30 card C). | LA-2 requires LA-1, UR-15l-2 and UR-16b; it explicitly moves “behind” to release numbers. Plan 30 remains pending Release 18. Reserve `localUpdateStatus.ts` with Plan 31 RL-2a manifest parsing and RL-3 display before any edit. |
+| #2810: Linux update from hand-started Release 15 | The issue records a safe stop that keeps Release 15; quit-first run [4705591314](https://github.com/banodoco/astrid-agent/actions/runs/4705591314) passes, and Pinokio is unaffected. No dedicated hand-started selector is present in the current Plan 09-A `tests/test_journey_hosted_update.py` inventory. | Existing Plan 09-A Linux Release 15 origin journey, as an intake subcase rather than a second writer/card. | The current 09-A holder must freeze the exact selector and whether success means update completion or a clear quit-first next step. Before changing stop/update code, compare exact callers against open draft Agent #697 head `f1df233e9f1a21bbc4265fc7129fb8805de46fa6` and reserve any shared functions. Keep the case separate from 09-B disk proof and Plan 38 native proof. The remaining proof venue is the authorized hosted Linux journey on the frozen candidate; no machine booking or paid venue is needed. |
+
+**Intake disposition:** no new implementation task is independently dispatchable from this record. Settings/Fully wait for the owner’s Release 18 plan start and their named Plan 30/31 file reservations. #2810 is routed into the existing 09-A path but waits for its holder’s exact selector and function-level #697 check. The current evidence and dependencies were read on astrid-dev main `184fe694ce2fd81a398bff42b981f618a9837ab4` and the served App SHA above.
+
 ## Owner decisions
 
 From the owner, 7 Nov 2026 (session chat):

@@ -1,40 +1,42 @@
 # 09 — Install and update confidence
 
+> **2 Dec 2026 six-project cut:** Plan 09 retains the direct install/update/rollback/recovery work, downgrade refusal proof credited to Plan 29 A and #2647/#2582 default-pack pin compatibility. Full Plan 10/30 breadth is deferred to Release 18; 09/38/122 and the Qualifier verify existing advertised routes without launching them. No silent reduction of support or weakening of safety. See [Release 17](../../releases/17.md).
+
+> **Release 17 scope locked:** The [scope review](evidence/2026-12-02-scope-review.md) and owner decisions supersede the historical proposal below (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+
 **Project:** Install and update confidence
 
-**Goal:** Make installing and updating dependable on all three OSes: one update path, and a real hosted test for every install, update, rollback and removal route.
+**Goal:** With the normal install on Linux, Windows 11 or an Apple Silicon Mac, install and update safely, roll back automatically on update failure, and uninstall without losing work.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** core-orchestrator
 
-**Estimate:** TBD
+**Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
-**Waiting on:** Existing installer/update transaction is reusable; [SC-09](https://github.com/banodoco/astrid-dev/blob/52c40028c067047533e222a017c92ac17f8cf5ba/plans/09-install-and-update-confidence/evidence/release-16-scoping/SC-09.md) reconciles prior work. R16 residual: schema-changing lock handoff, lived-in rollback/retention, route/OS and removal evidence; coordinate P29/P30/P10/P38. Await scoped dispatch, not a replacement installer.
+**Waiting on:** R17-0 records can start now; 09-A waits for the Qualifier to release journey files at the Release 16 freeze, and final Mac and Windows proof waits for 38-02 and 38-03. Coordinate 09-B with #697; follow the [hardening lane](../../releases/17/briefs/core.md).
 
 **Vision gaps:** [Platform reliability](../../vision/gaps/F-001-platform-reliability.md) (primary).
 
 **Contributing:** [Astrid development skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md).
 
-Make supported install, update, rollback, repair, and uninstall routes dependable on Linux, macOS, and Windows. Qualify them with real hosted evidence and a single update transaction while preserving the previous working version and user data on failure or refusal.
-
 ## Goal and scope
 
-- **Included:** one transaction shared by supported update routes; hosted real-path coverage across the three operating systems; real released-R1-to-candidate update with schema migration; Windows locked-file handling; post-R0→R1 uninstall; platform breadth; typed Agent↔Runtime control contract and dead R0-code retirement; captured real service-manager output for unit fakes. See [tasks.md](tasks.md) for the preserved boundaries and task cards.
-- **Included, phase 2 (from the 12 Nov Release 1 → 12 incident):** updates stay safe whatever older releases left on the machine.
-  - An unblock hotfix (IU-14).
-  - An update gate from every published release, lived-in and hostile (IU-15).
-  - Sign-in without the legacy copy (IU-16) and one bundled-pack root (IU-17).
-  - The invariant that nothing outside the version root is authoritative or fatal (IU-18).
-  - Aggressive, rollback-aware cleanup of old leftovers (IU-19).
-  - An update a person can follow (IU-20), and a review rule for ownership moves (IU-21).
-  - See [Phase 2](#phase-2-upgrade-safe-installed-state).
-- **Deferred:** Pinokio install/update routes ([Plan 07](../07-pinokio/plan.md)); pack transactions ([Plan 06, PK-9](../06-packs/tasks.md#pk-9-transactions)); unused Release-2 browser machinery unless reused by a task; broad Agent unit-suite debt.
-- **Owner decision:** Windows R0→R1 upgrade may be implemented or refused permanently; its existing low-priority rationale is preserved in IU-7.
+On Linux standard install, Windows 11 direct install and Apple Silicon direct install, a creator can install and update while work runs; a failed update rolls back automatically, preserves projects, media, packs and sign-in, and explains why. Uninstall keeps data and reinstall reopens the project. Other setups are named limits. The [scope review](evidence/2026-12-02-scope-review.md) records the evidence and decisions. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+
+**Release 17 must:** the support matrix; hosted Mac and Windows update, forced rollback, second update and uninstall/reinstall proof; a free-space check on each disk before download; Windows locked-file and service-stop handling; safe permanent refusal of Windows Release 0; lived-in Releases 15 and 16 on all three routes, existing Release 13 rows, and Release 10 Hivemind on Linux. Preserve the existing shared transaction.
+
+**Should:** IU-13 schema lock handoff; UR-15g/h and, after Plan 38, UR-15d/i; block silent downgrades; pruning, IU-10, IU-21 and the remaining IU-20. No workspace schema change merges into `release/17/main` until IU-13 passes; if none is planned, IU-13 remains a should.
+
+**Release 18:** IU-8, IU-9, IU-12 (folded into Plan 38's 38-03), IU-16 to IU-19, the legacy-conversion draft, #818, #825 and #2580. Default packs are Plan 30's decision; do not reinstall a default the user removed.
+
+## Historical proposal and prior work
+
+The accepted scope above supersedes conflicting historical descriptions below.
 
 ## What we build on
 
-Start from Plan 08's verified Release 1 output, including its five-row hosted gate and update step. Freeze current `pre-main` heads for astrid-agent, astrid-runtime, and astrid-app when work starts; the exact heads and donor commits are not recorded here. Plan 01 shares installer files (`cli.py`, `backend.py`) and must be sequenced with IU-1. Historical source observations and the R1 stand-in do not prove current identities or real schema migration; see [inputs.md](inputs.md).
+Start from the current `release/16/main` heads for each affected product repository, with the observed refs and SHAs recorded in [inputs.md](inputs.md). Re-fetch the refs when a product task starts and merge forward if Release 16 moves. Recover Plan 08's verified predecessor output and retained donor evidence before any task relies on it; a stand-in update is not a real version migration. Plan 38's `core.py`/`outcome.py` overlap is coordinated by function with Agent #697; the core brief's one-writer rule controls. See [inputs.md](inputs.md).
 
 ### Proposed legacy-to-standalone conversion
 
@@ -42,7 +44,7 @@ The separately [paused conversion draft](legacy-conversion/plan.md) describes mo
 
 ## Sequence
 
-IU-0 freezes source identities and records the path × OS × evidence-mode baseline. IU-1 consolidates the update transaction; IU-2 and IU-3 then cover hosted runtime/rollback legs and real version migration, with IU-4 and IU-9 extending platform evidence. IU-5, IU-6, IU-7, IU-8, and IU-10 follow their indexed dependencies and can proceed independently where the graph permits. IU-END reviews and promotes the exact candidate. Full routes and acceptance are in [tasks.md](tasks.md).
+R17-0 reconciles the accepted Release 17 scope, evidence and task records. 09-B proceeds after that record and one-writer coordination with Agent #697. 09-C may prepare its Windows locked-file journey after R17-0, with its final proof after Plan 38 38-03. 09-A takes the journey files from the Release 16 Qualifier at the 3 Dec 08:00Z freeze; hosted execution follows the Release 16 announcement. Final Mac and Windows proof follows Plan 38 38-02/03. Retained UR-15d/i witnesses follow Plan 38's Agent changes in 38-06/07. The final independent review follows all three tasks. Full gates and focused proof are in [tasks.md](tasks.md).
 
 ## Phase 2: upgrade-safe installed state
 
@@ -62,7 +64,7 @@ IU-14 ships first, in Release 13 (owner, 12 Nov); then the gate (IU-15), before 
 
 ## Completion
 
-The IU-0 matrix must show a real hosted test for every supported path on every OS, or a named limitation for that cell; IU-END then reviews the exact candidate and promotes it to `pre-main`. Evidence must preserve the old working version and data on failure/refusal. Any unsupported path is recorded as a named limitation. Existing run authority and review limits apply; this plan does not start work or expand publication authority.
+On the frozen candidate, hosted evidence on all three routes records each stage: install the current release, create lived-in state, update while busy, force failure and rollback, check the project, update again, uninstall keeping data, reinstall and reopen. Also prove the Windows locked-file case, Linux Release 10 Hivemind, and disk refusal before download. One attended Windows 11 non-admin Defender-on run and one Apple Silicon Mac run use the same script and capture service-manager output; an early diagnostic session and final sessions are batched with Plans 10, 30 and 80. Every matrix cell passes or is a named limit; one independent review round closes the work.
 
 ## Read next
 

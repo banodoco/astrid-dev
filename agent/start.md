@@ -15,6 +15,7 @@ skill: true
 | Many open bugs or frictions to work through, such as a release's issue list | [Triage](shared/workstreams/triage.md) sorts them into a [sweep plan](shared/glossary.md) and cause notes |
 | A slow action needs repeated measurement and discovery | A [speed plan](shared/glossary.md): name the action, its fixture and a budget, then [Plan](shared/workstreams/plan.md) it with the speed template |
 | A finding a running plan should not fix itself | [Follow-up](shared/workstreams/follow-up.md): an existing project, an issue, a new project, or now with the owner |
+| Work you already did outside a release, to ship in one | [Bring it in](shared/workstreams/bring-in.md): an issue, a `release/<NN>/<topic>` branch, a request on the Lead's board, then the normal landing |
 | Noticed something, or have a question | [Issues](../docs/contribution-workflow.md#issues): file it, search first |
 | Assigned one bounded task as a worker | [Worker](roles/worker.md): follow the task card and invoke [Iterate](shared/workstreams/iterate.md) for code |
 | Task in a claimed project | Existing [plan, inputs and tasks](../docs/project-format.md); inherit accepted decisions and permissions |
@@ -30,7 +31,7 @@ skill: true
 | Someone else's pull request, usually an outside contributor's | [Merge](shared/workstreams/merge.md): a lead critic and a few cheap helpers review it, then merge it, send it back or bring it to the owner |
 | Test results: is a candidate worse than its baseline, or why is a `main` red | [Get to green](shared/workstreams/green.md): measure completely, then gate on no new failures or retire old red by cause |
 | Work that ships in a release: a plan's task or a fix | A release is one branch per repository that its plans and fixes merge into, tested as a whole and published on the owner's go; a task merges into its plan branch `release/<NN>/plan-<PP>`, and a fix's pull request goes into `release/<NN>/main`: [How a release runs](shared/workstreams/release.md#how-a-release-runs) |
-| Scoping a release (every release, before its plans start) | [Scope release](shared/workstreams/scope-release.md): the incoming Lead sets up the release page's outcome, plan list, order and qualification bar for the owner to accept |
+| Scoping a release (every release, before its plans start) | [Prepare a release](shared/workstreams/scope-release.md): the incoming Lead sets up the release page's outcome, plan list, order and qualification bar for the owner to accept |
 | An independent judgment on a plan, a release's scope or a cause's options before the owner decides | [Sense check](shared/workstreams/sense-check.md): a fresh reviewer returns ACCEPT or HOLD with every finding |
 | Integration, release or publication | [Release](shared/workstreams/release.md), with explicit current authorization; start at [How a release runs](shared/workstreams/release.md#how-a-release-runs) |
 | Real-GPU proof of generation ("run full GPU validation") | [GPU validate](shared/workstreams/gpu-validate.md), within the owner's standing budget |

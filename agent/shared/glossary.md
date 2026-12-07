@@ -20,7 +20,7 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **advisor:** the role a blocking question goes to, named once in the lane brief's Roles (or the run's `run.yaml` outside a lane): a delegate asks its orchestrator; the orchestrator asks the Lead for release-level questions or the reviewer binding for technical judgment. A lane orchestrator advises only its own delegates.
 
-**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `chatgpt` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/manager/chatgpt-task.md)) without owning the plan.
+**manager:** an agent executing an accepted engineering assignment. In the standard whole-project setup it owns a plan run; in a lane's `chatgpt` option it runs the plan's chats ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)), and each chat does **one task in one session** ([do one task](../roles/worker/chatgpt-task.md)) without owning the plan.
 
 **Codex manager:** a Codex process managing its own sub-agents, hosted in a Claude session or a Codex Cloud chat; never the default.
 
@@ -62,7 +62,11 @@ Follow Otto's [one-meaning-per-term rule](https://github.com/banodoco/otto/blob/
 
 **dispatch packet** (legacy; a lane gives a chat one task instead): a short, bounded Markdown assignment at `releases/<N>/packets/<id>.md`, referring to one plan's canonical tasks or to release issues; at most about three human engineering days, done in one fresh ChatGPT session; not a project, issue or plan run.
 
-**workstream:** an outcome-driven procedure with one structural contract. A shared workstream is independently discoverable as an `astrid-dev-*` skill; a role-specific workstream is selected within its role. Neither grants authority beyond the invoking role and run.
+**role:** a continuing identity with responsibility, authority, standing obligations and handoff, independent of the particular assignment.
+
+**workstream:** an outcome-driven procedure activated by a specific objective, condition or environment, with an independently checkable outcome. A role-specific workstream belongs to the role that performs it; a shared workstream serves multiple roles within their existing authority. A trigger may make it mandatory.
+
+**skill:** a document selected for independent discovery by `skill: true`; not another responsibility or authority. See [Otto's author guidance](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance).
 
 **task scope:** what a task may change: paths with their tests, shared surfaces or contracts, or `path:symbol`.
 

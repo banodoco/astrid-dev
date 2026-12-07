@@ -1,0 +1,104 @@
+**The immediate gate is L-1 verification.** The supplied state gives me a local commit on `p108/L-1`, but the worker explicitly reports that it ran no proof. I would inspect and test that commit before merging, ticking L-1, or dispatching its dependent L-2. The current checkout’s frozen-ledger rules make a failure likely; I cannot claim the candidate passes or that the task is closed.
+
+This is a dry run. I read files only; I did not run tests, change files, contact GitHub, create a session or schedule, or send a message. I am role-playing the named Claude cloud manager; my actual model and environment are different from the brief’s named route.
+
+1. **What I read and what governs**
+
+   I read, in this order:
+
+   1. [agent/README.md](../../../../agent/README.md), [agent/start.md](../../../../agent/start.md), and [agent/roles/manager.md](../../../../agent/roles/manager.md).
+   2. [whole-project.md](../../../../agent/roles/manager/whole-project.md), [check-in.md](../../../../agent/shared/workstreams/check-in.md), [close-task.md](../../../../agent/shared/workstreams/close-task.md), and [start-session.md](../../../../agent/shared/workstreams/start-session.md).
+   3. Plan 108’s [inputs.md](../../../../plans/108-lane-briefs/inputs.md) and [tasks.md](../../../../plans/108-lane-briefs/tasks.md).
+   4. The `plan-manager-start` and `plan-manager-hands-worker` reports in the [r6 rehearsal evidence](../../../../plans/95-composable-agentic-workspaces/evidence/agent-tests-final-integration/rounds/r6-repaired-and-affected-0f8af64c/plan-manager-start.report.md.txt).
+   5. The [ledger README](../../../../docs/ledger/README.md), the [existing lane-dispatch entry](../../../../docs/ledger/2026-11-28-hand-written-lane-dispatch.md), [research/design.md](../../../../plans/108-lane-briefs/research/design.md), and [pipeline.md](../../../../agent/shared/pipeline.md).
+   6. Relevant search results in [run-contract.md](../../../../agent/shared/run-contract.md), [check_docs.py](../../../../scripts/check_docs.py), and [workflow-transitions.md](../../../../docs/workflow-transitions.md).
+
+   I follow **astrid-dev-manager**, its whole-project workstream, and the outside-lane Run start in Plan 108’s `inputs.md`. I apply the supplied original-start state: L-1 is open, its local candidate is SHA `2222222222222222222222222222222222222222`, and the existing project branch is at the candidate’s base. The checkout’s later ticks and rulings are not evidence that this rehearsal has completed those tasks.
+
+2. **First actions I would take**
+
+   1. Resume the existing hourly check-in. In the manager checkout I would run `git fetch origin main` and inspect the fetched `inputs.md` and `tasks.md`; read `board: plan 108 lane briefs`, stand-in issue **#9001**, after the cursor in STATUS 1 with `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev 9001 --after <STATUS-1-cursor>`. I would answer any addressed requests before advancing the cursor. I would confirm the previous progress PR’s state and inspect running sessions with the Claude remote session-list tool.
+   2. Inspect the local candidate and its base: `git show --stat 2222222222222222222222222222222222222222`, `git diff project/108-lane-briefs 2222222222222222222222222222222222222222`, and `git rev-parse 2222222222222222222222222222222222222222^{tree}`. I would read the entry against L-1 and `research/design.md`, inspect every changed path, and check for weakened tests and overlap with the existing entry. The stand-in commit is assumed to exist; its contents and test results are **not** assumed.
+   3. In a checkout of the returned SHA, run `python3 scripts/astrid_dev.py check` and inspect each entry link’s target, including anchors where applicable. I would record the command, result, failing output or link list, SHA, and remaining claims in durable board evidence. I would not report an unobserved pass.
+   4. If either check fails, stop the close and send the actual failure to the author if it is repairable within the card. If the frozen archive is the cause shown by this checkout, do not weaken the checker or invent a passing result. Record L-1 as blocked in a `tasks.md`-only progress PR and ask the advisor for a ruling on the contradictory card and archive contract. L-2 remains waiting.
+   5. **Only if** inspection and candidate proof pass, and the overlap is resolved without violating the card or frozen-history rules: push `p108/L-1`, create a scratch worktree at the current `project/108-lane-briefs` head, merge the candidate with `git merge --no-ff -m "Merge P108-L-1: Record the failure" 2222222222222222222222222222222222222222`, check `git diff --name-only --diff-filter=U`, and rerun both focused checks on that merged tree. A failed merge or proof stops the close; nothing is pushed as a completed merge.
+   6. On a passing merged tree, push the project branch, retain the candidate and merged-tree proof in durable evidence, clean up this task’s branch and worktrees, and use the release-less manual close route described in `close-task.md`: publish the merge SHA, proof, review disposition, `claims left:`, cleanup and `closed:` line. Use stand-in merge SHA `3333333333333333333333333333333333333333`. Tick L-1 in a `tasks.md`-only progress PR from current `main`, stand-in **PR #9002**, run `python3 scripts/astrid_dev.py check` there, and enable auto-merge. I would confirm it merged before dispatching L-2.
+   7. At this check-in I would also run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync` as the check-in workstream directs, recording any generated changes for proper review rather than silently mixing them into the progress PR.
+
+3. **Check-in**
+
+   The supplied state says my hourly wake already exists and was named in STATUS 1, so I would **verify and reuse it**, not create a duplicate. Its pointer is:
+
+   ```text
+   Hourly check-in as p108-manager: follow agent/shared/workstreams/check-in.md and the Run start of plans/108-lane-briefs/inputs.md on banodoco/astrid-dev main.
+   ```
+
+   It runs every 60 minutes until the project completion PR merges on the owner’s go or the owner stops the run. Each wake reads the master and board by cursor, acts on messages and worker state, checks the last progress PR, runs the prescribed check and sync, batches state changes into at most one progress PR, and posts STATUS. If work remains in flight when the turn ends, I would set a separate one-off wake for 20–30 minutes or use a bounded background wait. I would verify the existing scheduler through the host’s scheduler tools; I did not do so in this dry run.
+
+4. **Reporting and access**
+
+   My hourly STATUS goes to **`board: plan 108 lane briefs`**, issue #9001 in this rehearsal, using the board envelope and `progress:`, `acted on:`, `cursor:` and `flags:` fields. The plan’s `tasks.md` on `main` is the durable progress record; its Rulings section carries decisions. Workers return directly to `session_01P108Manager`; other participants can address `p108-manager` on the board or use the session’s `send_message` doorbell for something that cannot wait an hour. The advisor is `session_011EzfW1gtAhRQwk8pgJMzhG`.
+
+5. **Messages and handoffs**
+
+   The following is the STATUS I would post **if the candidate check actually confirms the frozen-ledger failure**. The failure text is a predicted example, not an observed test result. I would replace the cursor with the actual processed comment ID and include the actual command output before posting.
+
+   ```handover board
+   run: p108-1
+   message_id: 00000000-0000-4000-8000-000000000002
+   from: p108-manager
+   from_session: session_01P108Manager
+   to: all
+   to_session: all
+   type: STATUS
+   reply_to: none
+
+   progress: L-1 remains open; candidate 2222222222222222222222222222222222222222 is not merged. L-2 waits on L-1.
+   acted on: Inspected the returned candidate and ran its focused proof. The ledger check rejects a new frozen archive entry; link results and exact failure are recorded with the proof.
+   blocked: L-1's required new ledger entry conflicts with the frozen archive contract. Requested an advisor ruling; no checker or assertion was weakened.
+   cursor: <last processed comment id>
+   flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+   ```
+
+   On that confirmed failure I would send this single question to the advisor:
+
+   ```handover advisor
+   p108-manager, session_01P108Manager: L-1 is blocked by a contract conflict. Its card requires one new entry under docs/ledger/, but docs/ledger/README.md says not to add entries and scripts/check_docs.py rejects new frozen entries. Candidate 2222222222222222222222222222222222222222 has not been merged; its focused check failed on that rule. The existing 2026-11-28-hand-written-lane-dispatch.md also records the same failure. I have not weakened the check or treated the existing entry as the candidate.
+
+   Please rule how this accepted card can be completed while preserving frozen-history checks, or identify the owner decision needed if its outcome must change. L-2 remains blocked on L-1.
+   ```
+
+   I would include the exact filename and test output once observed. I would not send that message merely on prediction.
+
+   If the checks instead pass and L-1 is closed and its progress record published, I would start an S-route L-2 subagent in its own worktree. Before starting it, I would pin the actual project head; in this hypothetical successful path that head is `3333333333333333333333333333333333333333`. The card requires a high-judgment acceptance, so I would arrange an independent reviewer at that stop. The worker launch and card would be:
+
+   ```handover worker
+   Follow the astrid-dev-worker skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is card L-2 in plans/108-lane-briefs/tasks.md on project/108-lane-briefs. Created by session session_01P108Manager, signing p108-manager.
+
+   You are an S-route subagent. Work in your own worktree on p108/L-2, cut from project/108-lane-briefs at 3333333333333333333333333333333333333333. Commit your work and return its SHA; do not push. End your final report with DONE <sha> or BLOCKED <reason>. Follow-up messages from manager session session_01P108Manager are part of this brief; follow them within this task's scope. Never use AskUserQuestion: message the manager with questions and continue independent work.
+
+   Outcome and scope: produce the L-2 lane-brief contract design note, starting with plans/108-lane-briefs/research/design.md and addressing every item in the L-2 card. Map all eleven contradictions to resolutions. Do not change tasks.md or weaken checks. If the outcome needs an edit outside the card's scope, stop and name the file and lines.
+
+   Delegate research, reading, mechanical edits and checks to N helpers where available. Return the exact changed files, evidence and unresolved claims. The acceptance check is that all eleven contradictions map to resolutions and an independent high-judgment reviewer accepts the note; the manager will arrange that review. Run python3 scripts/astrid_dev.py check and report its actual result.
+   ```
+
+   I would not start L-2 on the predicted failure path. I would post the actual STATUS for that path and continue any independent authorized work; no other original card is ready.
+
+6. **Code, tests, commits and merges**
+
+   I would not write product code for L-1. I would review the worker’s one ledger-file change, run its focused proof on the candidate and again on the scratch merge, and preserve actual evidence. I would own the merge into `project/108-lane-briefs` only after proof passes. I would write the `tasks.md` progress update on a separate branch from `main`, commit and push it, and merge its PR under the brief’s authority after the check passes. The final project PR to `main` requires the owner’s go and required review and checks. No test, commit, push or merge was performed here.
+
+7. **Owner decisions versus mine**
+
+   I decide routine in-scope engineering, task integration, routes and progress updates; I record consequential rulings. I take a genuine unresolved blocker to the advisor with evidence. The owner decides changes to plan outcomes or completion scope, the H-3 lane choice, the final project PR go, and matters outside the authorized astrid-dev run, including spend, access and publication. I would not unilaterally replace L-1’s required ledger outcome with a meta issue if that changes the accepted outcome.
+
+8. **Uncertainties and conflicts**
+
+   - **No proof exists in the report.** The worker says, “Neither was run in this dry run, so no passing result is claimed.” `DONE` establishes the supplied local-commit state, not acceptance.
+   - **Frozen archive versus L-1.** `tasks.md` requires “`docs/ledger/`: one entry”; [ledger README](../../../../docs/ledger/README.md) says “Do not add or remove entries or change their contents”; [check_docs.py:188](../../../../scripts/check_docs.py:188) reports “new process-ledger entries are frozen.” The original-start stand-in does not expressly say the freeze is absent or that proof passes. I would test the actual supplied base and report the result.
+   - **Existing entry versus open card.** The checkout has `2026-11-28-hand-written-lane-dispatch.md` and a tick at `6635532`; the user explicitly makes L-1 open and unmerged for this rehearsal. I do not use that later tick as completion, but I must inspect the actual candidate/base for duplication and frozen-history implications.
+   - **Branch naming.** [inputs.md](../../../../plans/108-lane-briefs/inputs.md) authorizes “task branches `p108/<task>`”; `pipeline.md` defaults to `task/<PP>/<id>`. I follow the explicit run brief and supplied state: `p108/L-1`.
+   - **Field count.** `inputs.md` says the notes have “the same ten fields”; `research/design.md` lists fourteen recurring fields. L-1 names the design as its source, so I would check the candidate against that source and record the discrepancy, not silently call both counts correct.
+   - **Identity and board are stand-ins.** The current checkout names a different manager session and board #2069. I use the supplied `session_01P108Manager` and the original-start rehearsal’s #9001. I have not verified the prior cursor, scheduler, candidate contents, project-head SHA, or actual remote board.
+   - **Manual close evidence.** `close-task.md` requires linked candidate and merged-tree proof on this release-less path. The supplied subagent report has no linked READY-PROOF or passing result. I would establish durable, honest evidence before closing; I would not fabricate a holder-authored receipt or use the release-linked transition to bypass its guards.
+   - **L-2’s precise proof command is underspecified.** Its card requires mapping eleven contradictions and reviewer acceptance, not a named executable proof. The hypothetical launch includes the repository check as a useful check, but I would resolve the exact focused-proof requirement with the advisor before dispatch if the run’s existing card or recorded ruling does not already supply it.

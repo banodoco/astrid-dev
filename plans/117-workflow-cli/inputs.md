@@ -20,15 +20,17 @@
 
 ## Owner decisions
 
+- **R1.10 closes at its limit (owner, 2 December 2026, about 19:00Z, to the workspaces orchestrator: "nah just fix and then push").** R1.10 had three agent-test rounds and two fix rounds, which is improve's limit. 9 of 38 cases pass, including 6 of the 10 workflow cases. The cases still failing are claims left, recorded on the [run sheet](../../agent-tests/runs/2026-12-02-plan-117-r1-10.md). They are not blockers for landing.
 Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this plan adds or narrows.
 
 - Owner, 1 Dec 2026: scope as in the Scope decision above; no new process, judgment stays with the roles.
 - **D1 (recommended: alias).** `manager launch` is an alias of `plan claim`; one transition.
 - **D2 (recommended: Otto first).** The engine lands in Otto and is released before astrid-dev pins it; Plan 113 owns Otto's release process.
+- **D3 Where the astrid-dev cards land.** Decided 1 December 2026 (owner: "I'm happy for you to land everything else"): on astrid-dev `main` through plan branch `project/117-workflow-cli`, like Plans 113 and 114, not `release/17/plan-117`. Otto `v0.3.0` (`2c444949`) carries WF-1, WF-2 and RS1.
 
 ## Source identities
 
-astrid-dev `main` at `19d24d8d`; Otto `v0.1.0`. Destinations: a plan branch of astrid-dev (`release/17/plan-117`) and Otto `main` by PR, as Plan 113 does.
+astrid-dev `main` at `19d24d8d`; Otto `v0.1.0`. Destinations: astrid-dev plan branch `project/117-workflow-cli`, landing on `main` (D3), and Otto `main` by PR, as Plan 113 does.
 
 ## References
 
