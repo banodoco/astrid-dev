@@ -98,7 +98,12 @@ A fourth fresh [re-check](evidence/2026-12-07-sense-check-recheck-4.md) at `6207
 - N3 (timeout path). *Adopted:* the child-process proof covers timeout and cancel.
 - N4 (references). *Adopted:* the export-task citation, Plan 11 history and title-grid owner are corrected; the Lead reconciles Release 18's Plan 11 listing at placement.
 
-Next: a fresh session checks this fifth round, without reopening settled questions.
+A fifth fresh [re-check](evidence/2026-12-07-sense-check-recheck-5.md) at `dd49453e2`: **HOLD** on one finding; the canvas cases and process cleanup are fixed. Outcomes:
+- N1 (audio speed on the alias). *Adopted, simplified:* rather than an exception, CR-8 plays audio at speeds other than 1 through `atempo`, matching Remotion, and CR-9's alias gate includes a world film with sped-up audio.
+- N2 (statements). *Adopted:* statements 1, 4, 5, 7, 8 and 10 carry the qualifiers.
+- N3 (title grid). *Adopted:* D2 points at CR-9.
+
+Next: a fresh session checks this sixth round, without reopening settled questions.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
@@ -114,7 +119,7 @@ Next: a fresh session checks this fifth round, without reopening settled questio
 ## Owner decisions
 
 - **D1 — Relation to Plan 125.** *Decided by the owner on 7 Dec 2026:* this plan takes over Plan 125's EA-4 (pack-contributed adapters), as CR-1. EA-2 (preview proxies) and EA-3 (transparency in browsers) stay in Plan 125 and build on CR-2 and CR-4, with the [handoff note](evidence/2026-12-07-handoff-to-plan-125.md). Plan 125 keeps its RS1 and final review. Recorded on Plan 125's task table.
-- **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract and are always assembled, whether a film holds only worlds or mixes them (CR-3). `rendering.threejs` becomes an alias for assembly once the assembler has the review overlay and alpha output (CR-9). Titles in world films are drawn by FFmpeg, and the owner accepts their look from CR-3's frame grid.
+- **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract and are always assembled, whether a film holds only worlds or mixes them (CR-3). `rendering.threejs` becomes an alias for assembly once the assembler has the review overlay and alpha output (CR-9). Titles in world films are drawn by FFmpeg, and the owner accepts their look from CR-9's frame grid.
 - **D3 — Overlapping audio.** *Decided by the owner on 7 Dec 2026:* the FFmpeg audio mix is part of this plan (CR-8), so mixed films can have music under narration.
 - **D4 — Placement.** *Decided by the owner on 7 Dec 2026:* Release 17. The Lead records the placement in the release file.
 
