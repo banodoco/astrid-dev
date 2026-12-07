@@ -54,6 +54,7 @@
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner raised this plan, asked the Lead to place it and gave the go to move it forward (7 Dec 2026); the Lead placed it in Release 17's dependable lane, non-gating, with manager `r17-p128-manager`.
 
+**Readiness:** 2026-12-07 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:f1cb7fc4699ad4777837ba5ab70b0ad14f2de60160970e9c6af5f33656d089e6
 ## Owner decisions
 
 - **D1 — Relation to Plan 125.** *Decided by the owner on 7 Dec 2026:* this plan takes over Plan 125's EA-4 (pack-contributed adapters), as CR-1 and CR-2. EA-2 (preview proxies) and EA-3 (transparency in browsers) stay in Plan 125 and build on CR-3, with the [handoff note](evidence/2026-12-07-handoff-to-plan-125.md). Plan 125 keeps its RS1 and final review. Recorded on Plan 125's task table.
