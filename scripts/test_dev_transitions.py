@@ -2188,6 +2188,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.base)
         self.refused_accept("is not the tip")
 
+    def test_accept_lists_a_red_run_and_claims_left_together_each_with_who_acts(self):
+        self.accept_setup("Windows not run")
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        ref = self.plan_ref()
+        for dry_run in (True, False):
+            with self.subTest(dry_run=dry_run):
+                result = self.invoke("task-accept", *self.accept_args(), dry_run=dry_run)
+                self.assertFalse(result.ok, result.render())
+                text = result.render()
+                self.assertIn("not a green completed run", text)
+                self.assertIn("— worker: ", text)
+                self.assertIn("claims left 'Windows not run' is not none", text)
+                self.assertIn("— orchestrator: ", text)
+        self.assertEqual(self.plan_ref(), ref)
+
     def test_accept_refuses_a_former_holders_proof_even_with_a_ruling(self):
         self.accept_setup()
         self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")

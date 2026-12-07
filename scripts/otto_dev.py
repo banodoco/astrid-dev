@@ -1114,6 +1114,17 @@ class _DevWaiting(ValueError):
         self.waiting = waiting
 
 
+class _DevProblem(ValueError):
+    """A refusal that names who acts: `str()` is what is wrong, `action` is `<role>: <step>`."""
+
+    def __init__(self, message, action):
+        super().__init__(message)
+        self.action = action
+
+    def line(self):
+        return _dev_problem(str(self), self.action)
+
+
 def _dev_dependencies(ctx, row, ignored=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
     left to the manager and, when `ignored` is a list, appended to it."""
@@ -1798,10 +1809,12 @@ def _dev_message_link(ctx, board, item):
 def _dev_linked_comment(ctx, board, link):
     hit = _DEV_COMMENT_LINK.fullmatch(link)
     if not hit or hit[1].casefold() != ctx.repository.casefold() or int(hit[2]) != board["number"]:
-        raise ValueError("evidence must link a comment on the recorded plan board")
+        raise _DevProblem("evidence must link a comment on the recorded plan board",
+                          "deployer: pass the link to the comment on this plan's board, then rerun")
     matches = [item for item in _dev_comments(ctx, board) if item.get("id") == int(hit[3])]
     if len(matches) != 1:
-        raise ValueError("linked board comment is missing or ambiguous")
+        raise _DevProblem("linked board comment is missing or ambiguous",
+                          "deployer: pass the link to the comment on this plan's board, then rerun")
     return matches[0]
 
 
@@ -2757,11 +2770,16 @@ def _dev_branch_tip(root, branch):
 
 
 def _dev_ready_document(workspace, text):
-    message = _dev_parse_message(workspace, text)
+    try:
+        message = _dev_parse_message(workspace, text)
+    except ValueError as error:
+        raise _DevProblem(str(error), "worker: re-post the READY-PROOF as a board comment") from error
     match = _DEV_READY_PROOF.search(message.body)
     if not match or message.message_type != "READY-PROOF":
-        raise ValueError("READY-PROOF needs repository, branch, exact SHA, tests run and "
-                         "claims left: (close-task step 2)")
+        raise _DevProblem("READY-PROOF needs repository, branch, exact SHA, tests run and "
+                          "claims left: (close-task step 2)",
+                          "worker: re-post a READY-PROOF with repository, branch, exact SHA, tests run "
+                          "and claims left")
     return message, match
 
 
@@ -2771,13 +2789,16 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     # The proof is a comment on this plan's own board (_dev_linked_comment), so its `run:`
     # header adds nothing: a hand-typed run label no longer refuses an otherwise exact proof.
     if not _dev_names_task_branch(ctx, row, ready[2]):
-        raise ValueError(f"{row.task_id}: READY-PROOF names {ready[2]}, not the card's branch "
-                         f"task/{ctx.number}/{row.task_id}")
+        raise _DevProblem(f"{row.task_id}: READY-PROOF names {ready[2]}, not the card's branch "
+                          f"task/{ctx.number}/{row.task_id}",
+                          f"worker: re-post the READY-PROOF for task/{ctx.number}/{row.task_id}, pushed to "
+                          "that branch")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
         _dev_38_main_holder(ctx, row)
     if holder and holder[1] != message.from_session:
-        raise ValueError(f"{row.task_id}: READY-PROOF author differs from the recorded holder")
+        raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
+                          f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
 
 
@@ -3190,31 +3211,81 @@ def _dev_accept_run(repository, text):
     return (repository, bare[1]) if bare else (repository, None)
 
 
+_DEV_TOOL_FAULT = "Lead: fix the tool fault, then rerun task accept"
+
+
+def _dev_problem(message, action):
+    """One refusal line: what is wrong, then who acts and the exact step."""
+    return f"{message} — {action}"
+
+
+def _dev_accept_check(problems, check, *args):
+    """Run one accept check that can refuse by itself. A refusal joins `problems`; None comes back."""
+    try:
+        return check(*args)
+    except _DevProblem as error:
+        problems.append(error.line())
+    except ValueError as error:
+        problems.append(_dev_problem(str(error), _DEV_TOOL_FAULT))
+    return None
+
+
 def _dev_accept_state(workspace, args):
-    """Every check `task accept` rests on. Returns the facts the effects need; raises with the first
-    failed check, which goes to the orchestrator. Nothing here writes."""
-    ctx = _dev_context(workspace, args)
+    """Every check `task accept` rests on, as `(state, problems)`. `problems` lists every refusal that
+    holds, each ending `— <role>: <step>`. A check is skipped only when the input it needs failed, and
+    that failure is already listed. `state` holds the facts the effects need, or is None when the
+    card cannot be read or is already closed. Nothing here writes."""
+    problems = []
+    try:
+        return _dev_accept_checks(workspace, args, problems), problems
+    except _DevProblem as error:
+        problems.append(error.line())
+    except ValueError as error:
+        problems.append(_dev_problem(str(error), _DEV_TOOL_FAULT))
+    return None, problems
+
+
+def _dev_accept_checks(workspace, args, problems):
+    try:
+        ctx = _dev_context(workspace, args)
+    except ValueError as error:
+        raise _DevProblem(str(error), "deployer: pass the --plan of an active plan, then rerun") from error
     if ctx.fields["Status"] != "active":
-        raise ValueError(f"task accept requires an active plan; Plan {ctx.number} is {ctx.fields['Status']}")
-    row = _dev_task_row(ctx, args.card)
+        problems.append(_dev_problem(f"task accept requires an active plan; Plan {ctx.number} is "
+                                     f"{ctx.fields['Status']}",
+                                     "Lead: reactivate the plan with start-session, then rerun"))
+    try:
+        row = _dev_task_row(ctx, args.card)
+    except ValueError as error:
+        raise _DevProblem(str(error), "deployer: pass the --card of an open task on this plan, then rerun") from error
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_is_38_continuation(ctx, row):
-        raise ValueError(f"{row.task_id}: accept an open non-review task card (continuations close with task close)")
+        problems.append(_dev_problem(f"{row.task_id}: accept an open non-review task card (continuations "
+                                     "close with task close)",
+                                     "deployer: pass an open non-review card, or close a continuation with "
+                                     "task close, then rerun"))
     board = _dev_board(ctx)
-    comment, message, ready = _dev_worker_ready(workspace, ctx, board, row, args.ready_proof)
-    author, sha = message.from_session, ready[3]
-    repository, task_branch = ready[1].casefold(), ready[2]
+    parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, args.ready_proof)
+    comment, message, proof = parsed or (None, None, None)
+    author = message.from_session if message else None
+    sha = proof[3] if proof else None
+    repository = proof[1].casefold() if proof else None
+    task_branch = proof[2] if proof else None
+    proof_link = _dev_message_link(ctx, board, comment) if comment else None
     pairs = _dev_branch_pairs(ctx)
-    if repository not in pairs:
-        raise ValueError(f"{row.task_id}: READY-PROOF repository {repository} has no recorded plan branch "
-                         f"({', '.join(pairs)})")
-    branch = pairs[repository]
-    proof_link = _dev_message_link(ctx, board, comment)
-    merged = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(row.task_id)}:merge:{sha} -->$",
-                       "\n".join(item.get("body") or "" for item in _dev_comments(ctx, board)))
+    branch = None
+    if repository is not None:
+        if repository in pairs:
+            branch = pairs[repository]
+        else:
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF repository {repository} has no recorded "
+                                         f"plan branch ({', '.join(pairs)})",
+                                         "worker: re-post the READY-PROOF for a repository this plan records"))
     if _dev_closed(row, ctx):
-        if f"merged {sha}; READY-PROOF {proof_link};" in row.progress:
+        if sha and f"merged {sha}; READY-PROOF {proof_link};" in row.progress:
             return dict(ctx=ctx, row=row, board=board, done=True, sha=sha, proof=proof_link)
-        raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
+        problems.append(_dev_problem(f"{row.task_id}: already closed ({row.progress[:120]})",
+                                     "deployer: pass the --card of an open task on this plan, then rerun"))
+        return None
     # Holder: the board's open RESERVATION, else the Progress cell (a claim whose progress PR has
     # not merged is on the board alone); a close that posted its MERGED but not its record keeps
     # its holder from the answered RESERVATION.
@@ -3223,97 +3294,151 @@ def _dev_accept_state(workspace, args):
     released = _dev_released_holder(ctx, board, row.task_id)
     if cell and not reserved and cell[1] == released:
         # The board's RELEASE is newer than a Progress cell whose release has not reached main.
-        raise ValueError(f"{row.task_id}: {released} was released on the plan board (RELEASE); "
-                         "its READY-PROOF closes nothing, even though Progress still names it")
-    answered = _dev_reservation_comment(workspace, ctx, board, row.task_id) if merged else None
-    holders = {name for name in (reserved, cell and cell[1], answered and answered[0]) if name}
-    if len(holders) != 1:
-        raise ValueError(f"{row.task_id}: " + (f"holders disagree ({', '.join(sorted(holders))})" if holders
-                         else "no holder holds the card (no open RESERVATION and no holder in Progress)"))
-    holder, = holders
-    if holder != author:
-        raise ValueError(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds the card")
-    run_id = _dev_accept_proved(row, repository, task_branch, sha, ready[4])
-    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository)
+        problems.append(_dev_problem(f"{row.task_id}: {released} was released on the plan board (RELEASE); "
+                                     "its READY-PROOF closes nothing, even though Progress still names it",
+                                     f"worker: {released} is released; the card's new holder claims it under "
+                                     "a new session (task claim) and posts a READY-PROOF from that session"))
+    if message is not None:
+        merged = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(row.task_id)}:merge:{sha} -->$",
+                           "\n".join(item.get("body") or "" for item in _dev_comments(ctx, board)))
+        answered = _dev_reservation_comment(workspace, ctx, board, row.task_id) if merged else None
+        holders = {name for name in (reserved, cell and cell[1], answered and answered[0]) if name}
+        if len(holders) != 1:
+            if holders:
+                problems.append(_dev_problem(f"{row.task_id}: holders disagree ({', '.join(sorted(holders))})",
+                                             "Lead: reconcile the plan board's RESERVATION with the Progress "
+                                             "holder, then rerun"))
+            else:
+                problems.append(_dev_problem(f"{row.task_id}: no holder holds the card (no open RESERVATION "
+                                             "and no holder in Progress)",
+                                             f"deployer: have {author} claim the card (task claim), then rerun"))
+        elif author != next(iter(holders)):
+            holder = next(iter(holders))
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds the card",
+                                         f"deployer: pass the READY-PROOF that {holder} posted for this card, "
+                                         "then rerun"))
     for other in ctx.rows:
         if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
                 and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
-            raise ValueError(f"{row.task_id}: review stop {other.task_id} is open on Plan {ctx.number}; "
-                             "wait for its verdict")
-    claims = " ".join(ready[5].split())
-    accepted = _dev_accepted_claims(ctx)
-    pending = [left for left in [claims] + [item["claims"] for item in also]
-               if left.rstrip(".").casefold() != "none" and left.casefold() not in accepted]
-    if pending and not _dev_accept_ruling(workspace, ctx, board, args, message, comment):
-        raise ValueError(f"{row.task_id}: claims left {pending[0]!r} is not none or a phrase the lane brief lists "
-                         "under Accepted claims left; the orchestrator rules, then --approved <ruling post>")
-    if any(item["claims"] != claims for item in also):
-        claims = " / ".join(f"{name}: {left}" for name, left in
-                            [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
-    contained = _dev_accept_contained(row, repository, branch, sha)
+            problems.append(_dev_problem(f"{row.task_id}: review stop {other.task_id} is open on Plan "
+                                         f"{ctx.number}; wait for its verdict",
+                                         f"deployer: wait for the verdict on {other.task_id}, then rerun"))
+    run_id = None
+    if proof is not None:
+        run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems)
+    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
+    claims = " ".join(proof[5].split()) if proof is not None else None
+    contained = None
+    if proof is not None:
+        accepted = _dev_accepted_claims(ctx)
+        pending = [left for left in [claims] + [item["claims"] for item in also]
+                   if left.rstrip(".").casefold() != "none" and left.casefold() not in accepted]
+        if pending:
+            ruled = _dev_accept_check(problems, _dev_accept_ruling, workspace, ctx, board, args, message, comment)
+            if ruled is False:
+                problems.extend(_dev_problem(f"{row.task_id}: claims left {left!r} is not none or a phrase the lane "
+                                             "brief lists under Accepted claims left; the orchestrator rules, "
+                                             "then --approved <ruling post>",
+                                             "orchestrator: post the RULING on these claims left, then the "
+                                             "deployer reruns with its URL as --approved")
+                                for left in pending)
+        if any(item["claims"] != claims for item in also):
+            claims = " / ".join(f"{name}: {left}" for name, left in
+                                [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
+        if branch is not None:
+            contained = _dev_accept_contained(row, repository, branch, sha, problems)
     for item in also:
-        _dev_accept_contained(row, item["repository"], item["branch"], item["sha"])
+        _dev_accept_contained(row, item["repository"], item["branch"], item["sha"], problems)
     return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=sha,
                 proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
                 claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also)
 
 
-def _dev_accept_proved(row, repository, task_branch, sha, text):
-    """The id of the green Actions run a READY-PROOF names on its exact task branch tip."""
+def _dev_accept_proved(row, repository, task_branch, sha, text, problems):
+    """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
+    branch tip. Each failed check joins `problems`; the checks after the tip check still run."""
     tip = _dev_remote_tip(repository, task_branch)
     if tip != sha:
-        raise ValueError(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
-                         f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF")
+        problems.append(_dev_problem(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
+                                     f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF",
+                                     f"worker: push {task_branch} and run the proof on its tip, then post a new "
+                                     "READY-PROOF"))
     run_repository, run_id = _dev_accept_run(repository, text)
     if not run_id:
-        raise ValueError(f"{row.task_id}: READY-PROOF names no Actions run (`run <id>` or a run URL)")
+        problems.append(_dev_problem(f"{row.task_id}: READY-PROOF names no Actions run (`run <id>` or a run URL)",
+                                     "worker: post a READY-PROOF that names the Actions run of the proof"))
+        return None
     if run_repository.casefold() != repository:
-        raise ValueError(f"{row.task_id}: the run belongs to {run_repository}, not {repository}")
+        problems.append(_dev_problem(f"{row.task_id}: the run belongs to {run_repository}, not {repository}",
+                                     f"worker: post a READY-PROOF whose run is in {repository}"))
     try:
         run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
     except ValueError:
         run = None
     if not isinstance(run, dict):
-        raise ValueError(f"{row.task_id}: Actions run {run_id} is missing in {repository}")
+        problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is missing in {repository}",
+                                     "worker: run the proof on the tip, then post a READY-PROOF naming that run"))
+        return None
     if run.get("head_sha") != sha:
-        raise ValueError(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}")
+        problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
+                                     f"worker: run the proof on {sha[:12]} and post a READY-PROOF naming that run"))
     if run.get("status") != "completed" or run.get("conclusion") != "success":
-        raise ValueError(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/{run.get('conclusion')}, "
-                         "not a green completed run")
+        problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/"
+                                     f"{run.get('conclusion')}, not a green completed run",
+                                     "worker: fix the failing proof, push, run it on the tip, then post a "
+                                     "READY-PROOF naming the green run"))
     return run_id
 
 
-def _dev_accept_contained(row, repository, branch, sha):
-    """Whether the plan branch already contains `sha`; refuses when `sha` is behind it."""
+def _dev_accept_contained(row, repository, branch, sha, problems):
+    """Whether the plan branch already contains `sha`, or None when `sha` is behind it or the branch
+    cannot be read. Each refusal joins `problems`."""
     plan_tip = _dev_remote_tip(repository, branch)
     if not plan_tip:
-        raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
+        problems.append(_dev_problem(f"cannot resolve the recorded plan branch {repository}:{branch}",
+                                     "Lead: restore the recorded plan branch, then rerun"))
+        return None
     contained = _dev_dependency_ancestor(repository, sha, plan_tip)
     if not contained and not _dev_dependency_ancestor(repository, plan_tip, sha):
-        raise ValueError(f"{row.task_id}: behind: {repository}:{branch} is at {plan_tip[:12]} and "
-                         f"{sha[:12]} does not contain it; the worker merges origin/{branch} and "
-                         "posts a new READY-PROOF")
+        problems.append(_dev_problem(f"{row.task_id}: behind: {repository}:{branch} is at {plan_tip[:12]} and "
+                                     f"{sha[:12]} does not contain it; the worker merges origin/{branch} and "
+                                     "posts a new READY-PROOF",
+                                     f"worker: merge origin/{branch} into the task branch, push, run the proof, "
+                                     "then post a new READY-PROOF"))
+        return None
     return contained
 
 
-def _dev_accept_also(workspace, ctx, board, row, args, author, repository):
+def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
     """A two-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
-    recorded plan repository, from the same holder, each on its exact task branch tip with a green run."""
-    pairs, seen, found = _dev_branch_pairs(ctx), {repository}, []
+    recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
+    Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
+    pairs, found = _dev_branch_pairs(ctx), []
+    seen = {repository} - {None}
     for link in getattr(args, "also_ready_proof", None) or ():
-        comment, message, ready = _dev_worker_ready(workspace, ctx, board, row, link)
-        other, task_branch, sha = ready[1].casefold(), ready[2], ready[3]
+        parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, link)
+        if parsed is None:
+            continue
+        comment, message, proof = parsed
+        other, task_branch, sha = proof[1].casefold(), proof[2], proof[3]
         if other not in pairs:
-            raise ValueError(f"{row.task_id}: READY-PROOF repository {other} has no recorded plan branch "
-                             f"({', '.join(pairs)})")
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF repository {other} has no recorded plan "
+                                         f"branch ({', '.join(pairs)})",
+                                         "worker: re-post the READY-PROOF for a repository this plan records"))
+            continue
         if other in seen:
-            raise ValueError(f"{row.task_id}: name one READY-PROOF per repository ({other} twice)")
+            problems.append(_dev_problem(f"{row.task_id}: name one READY-PROOF per repository ({other} twice)",
+                                         "deployer: pass one --also-ready-proof per repository, then rerun"))
+            continue
         seen.add(other)
-        if message.from_session != author:
-            raise ValueError(f"{row.task_id}: READY-PROOF {link} is from {message.from_session}, not {author}")
-        run_id = _dev_accept_proved(row, other, task_branch, sha, ready[4])
+        if author is not None and message.from_session != author:
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {message.from_session}, "
+                                         f"not {author}",
+                                         f"deployer: pass the READY-PROOF that {author} posted for {other}, then rerun"))
+            continue
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems)
         found.append(dict(repository=other, branch=pairs[other], sha=sha, comment=comment.get("id"),
-                          run=run_id, claims=" ".join(ready[5].split())))
+                          run=run_id, claims=" ".join(proof[5].split())))
     return found
 
 
@@ -3346,20 +3471,27 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
     link = getattr(args, "approved", None)
     if not link:
         return False
-    ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
+    try:
+        ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
+    except ValueError as error:
+        raise _DevProblem(str(error), "deployer: pass --approved as the orchestrator's RULING reply to this "
+                                      "READY-PROOF, then rerun") from error
     keys = {proof_message.message_id} | ({str(proof_comment.get("id"))} if proof_comment else set())
     if ruling.message_type != "RULING" or ruling.reply_to not in keys:
-        raise ValueError("--approved must be a RULING post that replies to the READY-PROOF")
+        raise _DevProblem("--approved must be a RULING post that replies to the READY-PROOF",
+                          "deployer: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
+                          "then rerun")
     if ruling.from_session not in _dev_role_ids(workspace, ctx, "orchestrator"):
-        raise ValueError(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
-                         f"({', '.join(sorted(_dev_role_ids(workspace, ctx, 'orchestrator'))) or 'none'}); "
-                         "the lane brief's Orchestrator line records the orchestrator's session")
+        raise _DevProblem(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
+                          f"({', '.join(sorted(_dev_role_ids(workspace, ctx, 'orchestrator'))) or 'none'}); "
+                          "the lane brief's Orchestrator line records the orchestrator's session",
+                          "orchestrator: post the RULING from a recorded orchestrator session, then the deployer "
+                          "reruns with its URL as --approved")
     return True
 
 
 def _dev_task_accept_guard(workspace, args):
-    _dev_accept_state(workspace, args)
-    return []
+    return _dev_accept_state(workspace, args)[1]
 
 
 def _dev_push_hint(repository, branch):
@@ -3383,7 +3515,9 @@ def _dev_task_accept_effects(workspace, args):
     from otto.effects import update_table_row
     from otto.transitions import Effect
 
-    state = _dev_accept_state(workspace, args)
+    state, problems = _dev_accept_state(workspace, args)
+    if problems:
+        raise ValueError("\n".join(problems))
     if state["done"]:
         # A close whose MERGED post failed after its record: post it now (a no-op once it is there).
         return (_dev_accept_merged_post(workspace, args, state),)
