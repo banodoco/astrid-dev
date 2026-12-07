@@ -2169,6 +2169,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
         self.assertNotIn("Signed: worker", self.tasks.read_text(encoding="utf-8"))
 
+    def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
+        # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
+        # lower-cased card id in the branch name are form, not substance (Plan 94's 94-L2).
+        self.accept_setup()
+        lower = f"task/{self.plan}/d-1"
+        self.git("update-ref", f"refs/remotes/origin/{lower}", self.head)
+        state = self.state()
+        proof = state["comments"][str(self.board)][-1]
+        header, body = proof["body"].split("\n\n", 1)
+        proof["body"] = re.sub(r"(?m)^run: .*$", "run: another-label", header) + "\n\n" + body.replace(
+            f"task/{self.plan}/D-1", lower, 1)
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_accept_takes_a_claims_left_phrase_the_lane_brief_lists(self):
         self.accept_setup("Windows not run")
         brief = self.releases / "17" / "briefs" / "dp.md"
