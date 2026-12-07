@@ -2454,15 +2454,22 @@ def _dev_task_release_guard(workspace, args):
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: release an open non-review task card"]
     held = _DEV_HOLDER.search(row.progress)
+    board = _dev_board(ctx)
+    reserved = _dev_open_reservation(ctx, board, row.task_id)
     if not held:
-        return [f"{row.task_id}: no holder is recorded; nothing to release"]
-    if held[1] != args.expected_holder:
+        # A RESERVATION holds its card from its own post, before its progress PR reaches main.
+        if not (_dev_unclaimed_progress(row.progress) and reserved):
+            return [f"{row.task_id}: no holder is recorded; nothing to release"]
+        if reserved != args.expected_holder:
+            return [f"{row.task_id}: held by {reserved} on the plan board, not {args.expected_holder}; "
+                    "name the recorded holder"]
+    elif held[1] != args.expected_holder:
         return [f"{row.task_id}: held by {held[1]}, not {args.expected_holder}; name the recorded holder"]
     if not args.reason.strip() or re.search(r"[\r\n]", args.reason):
         return [f"{row.task_id}: release needs --reason on one line"]
-    _dev_released_progress(row.progress, args.expected_holder)
-    board = _dev_board(ctx)
-    if _dev_open_reservation(ctx, board, row.task_id) != args.expected_holder:
+    if held:
+        _dev_released_progress(row.progress, args.expected_holder)
+    if reserved != args.expected_holder:
         return [f"{row.task_id}: the plan board has no open RESERVATION by {args.expected_holder} to release"]
     _dev_reservation_message_id(workspace, ctx, board, row.task_id, args.expected_holder)
     return []
@@ -2475,12 +2482,14 @@ def _dev_task_release_effects(workspace, args):
     row = _dev_task_row(ctx, args.card)
     board = _dev_board(ctx)
     holder = args.expected_holder
-    released = _dev_released_progress(row.progress, holder)
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
     names, tips = _dev_task_branch_tips(ctx, row, ctx.repository)
     branch, head = tips[0] if tips else (names[0], "none")
-    record = record_from_template(workspace.root, ctx.path / "tasks.md",
-                                  _dev_progress_record(ctx.tasks, row, released), previous=ctx.tasks)
+    # A hold only the board shows has no Progress to clear; the RELEASE alone answers it.
+    record = (record_from_template(workspace.root, ctx.path / "tasks.md",
+                                   _dev_progress_record(ctx.tasks, row, _dev_released_progress(row.progress, holder)),
+                                   previous=ctx.tasks)
+              if _DEV_HOLDER.search(row.progress) else None)
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{head} -->"
     body = (f"RELEASE {row.task_id} holder: {holder}\n"
             f"reason: {args.reason.strip()}\n"
@@ -2488,8 +2497,8 @@ def _dev_task_release_effects(workspace, args):
     role = _dev_release_role(workspace, ctx, args.session)
     sender = args.session if _dev_closer_mailbox(args.session, role) else role
     reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
-    return (record, _dev_post(workspace, ctx, board, args, "RELEASE", body, marker,
-                              role=sender, reply_to=reply_to))
+    post = _dev_post(workspace, ctx, board, args, "RELEASE", body, marker, role=sender, reply_to=reply_to)
+    return (record, post) if record is not None else (post,)
 
 
 def _dev_task_release_args(parser):

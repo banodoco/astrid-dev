@@ -57,7 +57,8 @@ def _run_task_ready(root, arguments):
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
-    usage = "usage: astrid_dev.py task ready <plan> [--held] [--lane <brief>] [--free <n>]"
+    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
+             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
     options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
     rest = list(arguments)
     try:
