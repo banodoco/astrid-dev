@@ -2249,7 +2249,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         approved = self.ruling()
         self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
-        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines() if "| D-1 |" in line)
+        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines() if line.startswith("| D-1"))
         self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", row)
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", merged)
