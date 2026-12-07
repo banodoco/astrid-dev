@@ -977,6 +977,12 @@ def _dev_task_branch_names(ctx, row):
     return names
 
 
+def _dev_names_task_branch(ctx, row, branch):
+    """Whether a READY-PROOF's branch is the card's, ignoring case: `task/94/94-l2` is card
+    94-L2's branch. The tip check still reads the branch exactly as the proof names it."""
+    return branch.casefold() in {name.casefold() for name in _dev_task_branch_names(ctx, row)}
+
+
 def _dev_task_row(ctx, card):
     matches = [row for row in ctx.rows if row.task_id == card]
     if len(matches) != 1:
@@ -2706,10 +2712,11 @@ def _dev_ready_document(workspace, text):
 def _dev_worker_ready(workspace, ctx, board, row, reference):
     comment = _dev_linked_comment(ctx, board, reference)
     message, ready = _dev_ready_document(workspace, comment.get("body") or "")
-    if message.run != _dev_board_run(workspace, board):
-        raise ValueError("READY-PROOF belongs to a different run")
-    if ready[2] not in _dev_task_branch_names(ctx, row):
-        raise ValueError(f"{row.task_id}: READY-PROOF names a different task branch")
+    # The proof is a comment on this plan's own board (_dev_linked_comment), so its `run:`
+    # header adds nothing: a hand-typed run label no longer refuses an otherwise exact proof.
+    if not _dev_names_task_branch(ctx, row, ready[2]):
+        raise ValueError(f"{row.task_id}: READY-PROOF names {ready[2]}, not the card's branch "
+                         f"task/{ctx.number}/{row.task_id}")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
         _dev_38_main_holder(ctx, row)
@@ -3202,7 +3209,9 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
     if ruling.message_type != "RULING" or ruling.reply_to not in keys:
         raise ValueError("--approved must be a RULING post that replies to the READY-PROOF")
     if ruling.from_session not in _dev_role_ids(workspace, ctx, "orchestrator"):
-        raise ValueError(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator")
+        raise ValueError(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
+                         f"({', '.join(sorted(_dev_role_ids(workspace, ctx, 'orchestrator'))) or 'none'}); "
+                         "the lane brief's Orchestrator line records the orchestrator's session")
     return True
 
 
@@ -3757,7 +3766,7 @@ def _dev_submit_state(workspace, args):
         if role != "worker":
             raise ValueError("READY-PROOF is the task holder's format")
         _, proof = _dev_ready_document(workspace, document)
-        if proof[2] not in _dev_task_branch_names(ctx, _dev_task_row(ctx, args.card)):
+        if not _dev_names_task_branch(ctx, _dev_task_row(ctx, args.card), proof[2]):
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
     else:
