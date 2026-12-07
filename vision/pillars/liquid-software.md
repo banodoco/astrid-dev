@@ -40,6 +40,10 @@ Creators and agents should be able to reshape their tools without interrupting c
 
 Every interface component should be dockable, floatable, nestable, or spatially arrangeable, while keeping its bindings to the right timeline, selection, playback, and task. Agents should be equally free to reorganize and extend their own tools to accomplish a creative goal, within the creator's permissions. Neither a human nor an agent should lose project state simply because a tool has been rearranged. People should be able to ask their agents to open a specific creative resource, show the right tool, arrange and connect views and restore the previous workspace through the same supported operations as a human, with explicit target and bindings and without having to rewrite the interface for ordinary changes.
 
+A good ready-made tool should remain useful without requiring its creator to customize it.
+
+Creators can work with a considered default composition or adapt every layer as needed. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
+
 ### Real-time functionality
 
 The capabilities of a tool should be adjustable while the creator is using it.
@@ -51,12 +55,6 @@ People and agents should be able to connect components, change behavior, introdu
 People and agents should act on the same authoritative creative resources.
 
 A pack can provide agent actions and human-facing interfaces around the same timeline or project. Both should observe permissions, avoid overwriting one another's changes, and allow creators to understand and reverse consequential operations.
-
-### Opinionated tools, not extra scaffolding
-
-A good ready-made tool should remain useful without requiring its creator to customize it.
-
-Creators can work with a considered default composition or adapt every layer as needed. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
 
 ### Packs are live, portable and extensible
 
