@@ -117,7 +117,7 @@ def parse(comment: dict, board: int) -> Post:
 def _release_briefs(root: Path, release: str) -> list[Path]:
     """The briefs a release record links (a lane may live under an earlier release's folder, such as
     releases/16/briefs/h3.md for Release 17) plus any brief in the release's own briefs folder."""
-    releases = root / "releases"
+    releases = root / get_workspace().relative_path("releases")
     paths = set()
     record = releases / f"{release}.md"
     if record.is_file():

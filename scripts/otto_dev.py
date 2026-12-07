@@ -2347,7 +2347,8 @@ def _dev_task_holder_lines(workspace, args):
     if lane:
         path = Path(lane)
         if not (workspace.root / path).is_file():
-            found = sorted(workspace.root.glob(f"releases/*/briefs/{lane}.md"))
+            releases = get_workspace().relative_path("releases").as_posix()
+            found = sorted(workspace.root.glob(f"{releases}/*/briefs/{lane}.md"))
             if len(found) != 1:
                 raise ValueError(f"lane brief {lane!r} not found")
             path = found[0].relative_to(workspace.root)

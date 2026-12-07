@@ -91,7 +91,8 @@ class ContinuationCloseTests(unittest.TestCase):
             desired = initial + "; [x] merged " + MERGE + "; READY-PROOF u; proof v; claims left: none"
             with patch.object(dev, "_dev_close_evidence", return_value=(ctx, task, {"number":2693}, desired, "closed")), \
                  patch.object(dev, "_dev_close_role", return_value="manager"), \
-                 patch.object(dev, "_dev_post", return_value=None):
+                 patch.object(dev, "_dev_post", return_value=None), \
+                 patch.object(dev, "_dev_merged_post", return_value=None):
                 effect, _ = dev._dev_task_close_effects(SimpleNamespace(root=root), SimpleNamespace(merge=MERGE, ready_proof=READY))
                 target.write_text(text.replace("author-a", "author-b"), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "expected previous content"):
