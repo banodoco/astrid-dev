@@ -2975,6 +2975,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
+    def test_release_frees_a_reservation_whose_row_no_longer_exists(self):
+        # Plan 09 (#2687 7437235050): 09-B was split into 09-B1 and 09-B2 after its claim, and its
+        # open RESERVATION held an account slot that `task release` refused to free.
+        from otto_dev import _dev_parse_message
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines() if line.startswith("| D-1 ")]
+        self.assertEqual(len(rows), 1, text)
+        without = text.replace(rows[0] + "\n", "", 1)
+        self.tasks.write_text(without, encoding="utf-8")
+        release = (*card, "--session", self.DEPLOYER, "--reason", "row split; no live chat")
+        self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
+                     "--expected-holder", "worker-other")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # No row to edit: the RELEASE alone answers the RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), without)
+        comments = self.state()["comments"][str(self.board)]
+        reservation = next(item["body"] for item in comments
+                           if f"RESERVATION D-1 holder: {self.WORKER}" in item["body"])
+        message = _dev_parse_message(self.workspace, comments[-1]["body"])
+        self.assertEqual(message.message_type, "RELEASE")
+        self.assertEqual(message.reply_to, _dev_parse_message(self.workspace, reservation).message_id)
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: row split", message.body)
+        # Answered, it has nothing left to release; a card with neither a row nor a RESERVATION refuses.
+        self.refused("no row in tasks.md and no open RESERVATION", "task-release", *release,
+                     "--expected-holder", self.WORKER)
+        self.refused("no row in tasks.md and no open RESERVATION", "task-release", self.plan, "ZQ-9",
+                     "--session", self.DEPLOYER, "--reason", "none", "--expected-holder", self.WORKER)
+
     def test_release_refuses_an_unlisted_session_a_closed_card_and_a_multiline_reason(self):
         self.lane_plan()
         card = (self.plan, "D-1")
@@ -4194,6 +4227,15 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         # A free slot beside ready work with no start is the idle-capacity fault.
         lane.update(open=0, free=1, started=0)
         self.assertIn("IDLE SLOTS: 1 free and 2 ready", "\n".join(render_pulse([lane], self.now, 3)))
+    def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
+        # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
+        # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
+        reservation = self.reserve("A-1", "h-a1", chat=False, minutes_ago=30)
+        self.post("ACK", "h-a1", reply_to=reservation, minutes_ago=29,
+                  body="ACK A-1\nchat: https://chatgpt.com/c/own\nbase: def456\n\nStopping now.")
+        found = self.states()["A-1"]
+        self.assertEqual((found["chat"], found["base"], found["state"]),
+                         ("https://chatgpt.com/c/own", "def456", "active"))
 
     def test_task_flow_counts_and_medians_over_a_synthetic_board(self):
         from otto_dev import _dev_board_posts

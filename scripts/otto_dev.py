@@ -2401,6 +2401,16 @@ def _dev_board_closed_row(ctx, row, closures):
     return replace(row, progress=progress) if progress else None
 
 
+def _dev_start_ack(body):
+    """`(chat, base)` from a start ACK's body, or None when it names no chat. A start ACK names its
+    chat on a `chat:` line, or (as written before the line existed) as a ChatGPT link anywhere."""
+    chat = (re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
+    link = _DEV_CHAT_LINK.search(body)
+    if not chat and not link:
+        return None
+    return chat or link[0], (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
+
+
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
@@ -2446,15 +2456,14 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
+                elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
+                    # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
+                    # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
+                    entry["chat"], entry["base"] = _dev_start_ack(body)
             elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif (kind == "ACK" and post["reply_to"] in entry["reservation_ids"]
-                  and (re.search(r"(?m)^chat:", body) or _DEV_CHAT_LINK.search(body))):
-                # A start ACK names its chat on a `chat:` line, or (as written before the line existed)
-                # as a ChatGPT link anywhere in the reply.
-                entry["chat"] = ((re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
-                                 or _DEV_CHAT_LINK.search(body)[0])
-                entry["base"] = (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
+            elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
+                entry["chat"], entry["base"] = _dev_start_ack(body)
                 entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
@@ -2779,17 +2788,31 @@ def _dev_task_release_role_guard(workspace, args):
     return []
 
 
+def _dev_release_row(ctx, card):
+    """The card's row, or, when tasks.md has no row for it, a stand-in with an empty Progress cell.
+    A row split or renamed after its claim (Plan 09's 09-B became 09-B1 and 09-B2) leaves the
+    board's open RESERVATION holding an account slot; only its RELEASE can free it."""
+    matches = [row for row in ctx.rows if row.task_id == card]
+    if not matches:
+        return SimpleNamespace(task_id=card, progress="", outcome="", scope="", rowless=True)
+    return _dev_task_row(ctx, card)
+
+
 def _dev_task_release_guard(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] != "active":
         return ["task release requires an active authorized plan (start-session)"]
     _dev_token(args.expected_holder, "expected holder")
-    row = _dev_task_row(ctx, args.card)
-    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
-        return [f"{row.task_id}: release an open non-review task card"]
-    held = _DEV_HOLDER.search(row.progress)
+    row = _dev_release_row(ctx, args.card)
     board = _dev_board(ctx)
     reserved = _dev_open_reservation(ctx, board, row.task_id)
+    if getattr(row, "rowless", False):
+        if reserved is None:
+            return [f"{row.task_id}: no row in tasks.md and no open RESERVATION on the plan board; "
+                    "nothing to release"]
+    elif _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+        return [f"{row.task_id}: release an open non-review task card"]
+    held = _DEV_HOLDER.search(row.progress)
     if not held:
         # A RESERVATION holds its card from its own post, before its progress PR reaches main.
         if not (_dev_unclaimed_progress(row.progress) and reserved):
@@ -2837,7 +2860,7 @@ def _dev_task_release_effects(workspace, args):
     from otto.effects import record_from_template
 
     ctx = _dev_context(workspace, args)
-    row = _dev_task_row(ctx, args.card)
+    row = _dev_release_row(ctx, args.card)
     board = _dev_board(ctx)
     holder = args.expected_holder
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
