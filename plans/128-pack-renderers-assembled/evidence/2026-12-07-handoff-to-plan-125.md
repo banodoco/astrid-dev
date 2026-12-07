@@ -1,6 +1,6 @@
 # Handoff to Plan 125 EA-2 and EA-3 — automatic previews
 
-Written 7 Dec 2026 while planning [Plan 128](../plan.md). The owner accepted D1 (a) on 7 Dec 2026: Plan 125 keeps EA-2 (preview proxies) and EA-3 (transparency in browsers), and they build on Plan 128's single-clip render (CR-4) and its copy contract (CR-2). A separate draft plan, "Every renderer visible in the editor" (129), was written and then withdrawn in favour of this handoff. This note keeps what that draft and the [sense check](2026-12-07-sense-check.md) learned, for EA-2's manager to weigh.
+Written 7 Dec 2026 while planning [Plan 128](../plan.md). The owner accepted D1 (a) on 7 Dec 2026: Plan 125 keeps EA-2 (preview proxies) and EA-3 (transparency in browsers), and they build on Plan 128's single-clip render and its copy contract (both CR-3). A separate draft plan, "Every renderer visible in the editor" (129), was written and then withdrawn in favour of this handoff. This note keeps what that draft and the [sense check](2026-12-07-sense-check.md) learned, for EA-2's manager to weigh.
 
 ## The owner's direction
 
@@ -9,7 +9,7 @@ Written 7 Dec 2026 while planning [Plan 128](../plan.md). The owner accepted D1 
 ## What EA-2 can reuse from Plan 128
 
 - The clip render: `astrid timelines render --clip <id>`, one clip alone through its owning renderer, returning an existing copy when the render identity matches.
-- The copy contract from CR-2: how a copy is stored and found by timeline, clip id and render identity, and how the app learns the current identity.
+- The copy contract from CR-3: how a copy is stored and found by timeline, clip id and render identity, and how the app learns the current identity.
 - The editor states from CR-5: live, current copy, out of date, never rendered, in progress, failed.
 
 EA-2 then mostly adds a trigger, preview quality and limits. Its planned move of the window cache to the runtime data root with eviction stays in EA-2.
