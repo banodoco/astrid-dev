@@ -12,7 +12,7 @@
   - The FFmpeg element pass renders Remotion and Python element windows to cached ProRes 4444 and overlays them (astrid-agent#741, #745; `ffmpeg/elements.py:58-161`).
   - The window adapters are a closed check in core (`elements.py:511-516`), and element-ness is decided by a fixed exclusion list (`ffmpeg/support.py:146-160`).
   - Worlds have a dedicated renderer, `rendering.threejs`, with a working window path (`threejs/run.py:231-241`), but are absent from FFmpeg's element pass. That renderer also has the review overlay, which FFmpeg refuses (`ffmpeg/run.py:137`), and alpha `.mov` output, which FFmpeg's profile checks and opaque base do not allow (`ffmpeg/support.py:988-1040`, `ffmpeg/command.py:296-324`); the app names that renderer for world timelines and refuses mixed ones before admission (astrid-app `renderRouter.ts:684-700`).
-- **Every entry point has its own selector rules:** the CLI passes `--backend` as a selector (`timeline/cli.py:2405`); the generic host refines a host-chosen selection (`host_render_support.py:46`); the render export task owns its selection and refuses a caller backend (`actions/render/task_adapter.py:335`).
+- **Every entry point has its own selector rules:** the CLI passes `--backend` as a selector (`timeline/cli.py:2405`); the generic host refines a host-chosen selection (`host_render_support.py:46`); the render export task owns its selection and refuses a caller backend (`actions/render/task_adapter.py:361`).
 - **Segment planners were removed** in 026ffe18 (31 Aug). The owner's 21 Oct entry (`docs/development/testing-plan.md:380`) kept host renderer selection and said per-segment mixing would need a new planner.
 - **Audio:** the FFmpeg path applies clip volume, track volume and track mute, and refuses overlapping audio, clip mute, speed and audio fades with named recoveries (`ffmpeg/support.py:272-330, 593-605`). Whole-film Remotion and `rendering.threejs` (through the Remotion capture host) mix overlapping audio today.
 - **Window cache:** the default cache root is a machine-wide temp folder (overridable with `ASTRID_TIMELINE_FRAME_CACHE`) with no eviction. Its key covers the sub-timeline (canvas included), referenced asset digests, element sources, theme and renderer.
@@ -49,7 +49,7 @@
 14. Spike parity overstated. *Adopted:* wording corrected; CR-3's parity bar is set before dispatch; CR-7 records cold and cached cost.
 15. Manual recovery incomplete. *Adopted:* the render command and the editor's button are one action; states include failed; CR-7 proves reopen.
 16–19. Automatic preview task unit, trigger, consent and quality. *Handed over:* these concern Plan 125 EA-2 and EA-3; recorded in the [handoff note](evidence/2026-12-07-handoff-to-plan-125.md).
-20. Ownership must move once. *Adopted:* D1 moves only EA-4; Plan 11 keeps packaging (D2); Plan 125's stage 1 merge and its RS1 are stated separately.
+20. Ownership must move once. *Adopted:* D1 moves only EA-4; Plan 125's stage 1 merge and its RS1 are stated separately. Plan 11 keeping packaging was later superseded by D5 (Plan 11 cancelled).
 21. Split right if independent. *Adopted:* no separate preview plan; the follow-on is Plan 125 EA-2 and EA-3.
 22. Critical path gaps. *Adopted:* CR-2 sits before RS1; the graph was recomputed.
 23. Completion proof narrow. *Adopted:* CR-7 uses Plan 87's real harness; its command is pinned before dispatch.
@@ -87,12 +87,18 @@ Further simplifications for renderer authors, from the planner: the entry stream
 
 A third fresh [re-check](evidence/2026-12-07-sense-check-recheck-3.md) at `4d19bd617`: **HOLD**, with every original finding resolved except 7 (identity), plus N1–N5. It found that a trusted local Blender pack can now supply a Python entry, an optional check and a video file, with Astrid owning the rest. Outcomes:
 - N1 (alpha output boundary). *Adopted:* CR-9 carries alpha through support, compositing, profile, naming and publication; the CLI and host accept alpha `.mov`, and the export task and app refuse it clearly; proved through the production service and alias.
-- N2 (review output). *Adopted:* CR-9 pins review size, labels at cuts and caption timing, and its proof is the cutover gate: world-only films keep `rendering.threejs` until it passes (CR-3).
+- N2 (review output). *Adopted:* CR-9 pins review size, labels at cuts and caption timing, and its proof is the cutover gate: world-only films keep `rendering.threejs` until it passes (CR-3). The title frame grid moved to CR-9.
 - N3 and 7 (external tool versions). *Adopted:* `check` may return a version token, part of the render identity for export windows and clip copies (CR-1, CR-2).
 - N4 (process cleanup). *Adopted:* the core stops the renderer's whole process tree on timeout or cancel, proved with a child-process stand-in on Linux and macOS (CR-1).
 - N5 (wording). *Adopted:* the three.js baseline and the review and alpha citations are separated; superseded outcomes are labelled.
 
-Next: a fresh session checks this fourth round, without reopening settled questions.
+A fourth fresh [re-check](evidence/2026-12-07-sense-check-recheck-4.md) at `6207b6080`: **HOLD** on one finding; every original finding resolved. Outcomes:
+- N1 (cutover can drop canvas behaviour). *Adopted:* CR-9's assembler uses the theme background, renders empty and text-only timelines, and its gate includes the existing empty-render and theme-background cases and a world film with a gap over a non-black theme, or an owner-approved compatibility change.
+- N2 (statements overstate). *Adopted:* statements 1, 2, 4, 5, 7, 8 and 10 and the alpha follow-on are narrowed to the cards.
+- N3 (timeout path). *Adopted:* the child-process proof covers timeout and cancel.
+- N4 (references). *Adopted:* the export-task citation, Plan 11 history and title-grid owner are corrected; the Lead reconciles Release 18's Plan 11 listing at placement.
+
+Next: a fresh session checks this fifth round, without reopening settled questions.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.

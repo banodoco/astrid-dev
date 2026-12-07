@@ -1,6 +1,6 @@
 # Handoff to Plan 125 EA-2 and EA-3 — automatic previews
 
-Written 7 Dec 2026 while planning [Plan 128](../plan.md). If the owner accepts D1 (a), Plan 125 keeps EA-2 (preview proxies) and EA-3 (transparency in browsers), and they build on Plan 128's single-clip render (CR-4) and its copy contract (CR-2). A separate draft plan, "Every renderer visible in the editor" (129), was written and then withdrawn in favour of this handoff. This note keeps what that draft and the [sense check](2026-12-07-sense-check.md) learned, for EA-2's manager to weigh.
+Written 7 Dec 2026 while planning [Plan 128](../plan.md). The owner accepted D1 (a) on 7 Dec 2026: Plan 125 keeps EA-2 (preview proxies) and EA-3 (transparency in browsers), and they build on Plan 128's single-clip render (CR-4) and its copy contract (CR-2). A separate draft plan, "Every renderer visible in the editor" (129), was written and then withdrawn in favour of this handoff. This note keeps what that draft and the [sense check](2026-12-07-sense-check.md) learned, for EA-2's manager to weigh.
 
 ## The owner's direction
 
