@@ -28,6 +28,8 @@
 
 - D5 — 2026-12-07: the owner requires the element contract to span simple timed executable sources with no exposed custom controls and progressively richer elements with optional controls, one or more typed media slots, trajectories and specialized parameters. Preserve code/data separation and investigate common spatial/time primitives without requiring all renderers to adopt them. Exact grammar, adapter protocol and v0 support remain open. See [examples and witness scope](standard-and-tooling.md#executable-elements-progressive-capability-not-a-mandatory-framework).
 
+- D6 — 2026-12-07: the owner wants direct raw JavaScript/Python file references, optional named variables (including no exposed variables), defaults, and resource inputs addressable by ordinary local paths or host-supplied IDs such as Astrid media IDs. Keep placement identity separate from reusable resource/implementation identity. Proposed document-relative default with an explicit CLI base, typed resource resolution and a lightweight name-list-to-full-schema progression are design choices to review, not a frozen grammar or ABI. See [direct file and binding examples](standard-and-tooling.md#direct-source-files-resource-identities-and-optional-named-bindings).
+
 ## Source identities
 
 Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. No product branch or release assigned.

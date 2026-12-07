@@ -152,6 +152,60 @@ track foreground:
 
 The world retains its scene geometry, occlusion, lighting, internal events and animation. The timeline controls its occurrence, camera binding and time mapping when exposed by its contract. A 2D Mink overlay is a separate compositing element; a Mink inside the world is a world-specific object, not implicitly depth-sorted with the flat overlay. The format is not a universal 3D scene language. Python, browser/Three.js, Remotion and contributed adapters should follow the same declared element/output and timing boundary where applicable.
 
+### Direct source files, resource identities and optional named bindings
+
+Owner direction, 2026-12-07: support local raw JavaScript and Python sources without a heavyweight pack, optional named variables/controls (including none), defaults and resource inputs addressed either by ordinary file locations or by IDs supplied by an integrating host such as Astrid. A developer working in a terminal should be able to author a small project with just files and a timeline, and use the same semantic format in a managed workspace. These are requirements to investigate; notation and adapter ABI are illustrative, not frozen.
+
+**Resource identity is not placement identity.** Give each placed element its own stable ID/address (including generated elements that have no media asset). Refer to its source separately: a materialized media resource, a code/module resource or a composition. Do not assign a fake media ID to a procedural clip. A managed host may use its own media IDs for images, video, audio and materialized outputs, and appropriate typed resource/file IDs for executable sources; a local project can use paths instead. A document alias is optional, not the authority of the resource or clip. Multiple placements can refer to one resource with separate timing, values and variants.
+
+Illustrative references (names are not committed syntax):
+
+```text
+track picture:
+  background: file("./media/street.mp4") 0s..7s
+track foreground:
+  mink: js("./elements/mink.js") 0s..7s
+
+# Equivalent style of binding in a managed workspace:
+track picture:
+  background: media("media_024") 0s..7s
+track foreground:
+  mink: js(resource("file_087")) 0s..7s
+```
+
+Define a typed reference/resolver boundary, not Astrid-specific syntax or a universal filesystem layout. A file path and a managed ID may resolve to the same content; do not make all references opaque IDs or assume an ID is a path. Prefer document-relative paths for named documents so moving a portable project directory does not change semantics; the CLI resolves the document argument relative to the terminal's working directory, and an explicit base (such as `--base .`) can support a working-directory-relative authoring mode, including stdin. Specify relative reference bases for included documents/modules and imported packages. No implicit search of the machine, path traversal outside an admitted scope or fallback from a missing ID to an unrelated local file. Resolve, validate and report the exact resource kind, revision/digest, location and missing dependencies; retain immutable closure for published/rendered revisions. A portable export can carry files plus a relocation map rather than require another tool to understand Astrid's database. Local paths are ordinary authoring conveniences, not blanket permission for a renderer to read the host filesystem.
+
+**Optional named arguments instead of mandatory custom schemas.** The useful analogue is named/keyword arguments with default values. A simple file can implement an adapter's conventional render entry point with only the required host context; a named export/function can be selected explicitly where the adapter supports it. An element author may expose no custom variables, a short list of named variables, or a full typed declaration. Evaluate a concise inline exposure list as a lightweight allowlist of public parameter names; `expose: []` explicitly exposes none. Omission uses declared adapter/module metadata if available, otherwise no custom controls; never discover variables by executing untrusted code or guessing arbitrary local/global variables. Do not require a separate manifest for a simple script following an adapter convention. An optional adjacent declaration, explicit inline declaration, or safe static module metadata can add type, default, units, range, label, resource-slot kind/cardinality, animatability and constraints when needed. A list of names alone does not establish those richer facts or make an inferred value type authoritative.
+
+```text
+element mink = js("./elements/mink.js", export="render")
+  expose: [speed, size, sprite]
+  defaults: {speed: 1.4, size: 0.25}
+  inputs:
+    sprite: image
+
+track foreground:
+  mink-1: mink() 0s..7s
+    sprite: file("./media/mink.png")
+
+  mink-2: mink() 8s..15s
+    speed: 0.8
+    sprite: media("media_103")
+
+# No exposed controls required:
+track effects:
+  grain: js("./effects/grain.js") 0s..15s
+    expose: []
+```
+
+A Python implementation might accept `def render(context, *, speed=1.4, size=0.25, sprite=None): ...`; a JavaScript implementation might accept a host context plus an object of named arguments with defaults. The adapter defines the calling convention, not the timeline parser or a particular language signature. Resolve omitted values using the versioned public defaults where declared or the implementation's agreed defaults at execution; distinguish omitted, explicit null, explicit zero and invalid values. Decide and document precedence and mismatch handling for inline values, declarative defaults and implementation defaults, and pin the effective defaults/implementation when reproducibility matters. Required media slots must be supplied or fail, not replaced with invented content. Validate known names and types when declarations are available; with name-only or opaque sources report the extent of static validation honestly. A generic inspector can expose name-only controls conservatively and richer typed controls when a schema provides the information; it must not imply that every parameter is animatable or that every script implements the expected renderer interface.
+
+**Minimal rendering interface, not arbitrary execution.** A raw JavaScript file may be a module implementing a documented frame or sequence renderer; it may itself use Three.js or another library. A Python file may implement the corresponding adapter. The caller supplies bounded time/frame context, output geometry and explicit admitted resource handles/arguments; the renderer supplies its declared visual/audio output. File/module references do not themselves authorize execution, installation, network access, arbitrary imports, or top-level introspection. Open/parse/show/validate/format must remain non-executing; resolve static declarations without running scripts. Execute only through a supported adapter with explicit trust, dependency and permission checks, and report unsupported renderer or missing resources accurately.
+
+### Additional conformance witnesses for standalone and managed use
+
+Design and later prove the same simple timeline in an ordinary project directory (relative image/video and raw JS/Python module paths, no Astrid installed) and an integrating host (managed media and code/file IDs), with equivalent normalized timing, bindings and output for identical admitted content. Relocate a portable file project; invoke the CLI from a different directory and with an explicit base; ensure resolution is predictable rather than implicit. Exercise two placements of one executable source, one using defaults and one overriding a named argument or media slot. Compare no exposed controls, a lightweight name list and richer typed declarations, including explicit null versus omission, required slot, unknown variable, wrong type, unresolved ID, denied/out-of-scope path, incompatible adapter or unavailable dependency. Parsing and inspection must not import or execute the raw files. Independently validate the element and resource identity distinction, and preserve pinned source and input digests in a published witness. Reuse existing media selectors and element adapters from Plans 125/128 where they satisfy the contract; do not require standalone users to install Astrid or introduce a second resource authority.
+
 ### Existing evidence to reuse
 
 - [Into the Minkhole native example timeline](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/examples/into-the-minkhole/timeline.json) references named pack elements and separate parameter specification files, alongside ordinary audio media. Its chat clip begins at 17 seconds and lasts about 22.333 seconds. This is a checked-in example, not the inaccessible local .astrid project.
