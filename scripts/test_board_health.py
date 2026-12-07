@@ -397,6 +397,14 @@ class AnswerSignalTest(unittest.TestCase):
                                        "MERGED DP-5 def\n<!-- otto:plan:71:task:DP-5:merge:def -->", "m-24"))
         self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, other_card, other_plan]))], [["10"]])
 
+    def test_a_merged_close_answers_a_proof_that_spells_the_card_in_lower_case(self):
+        # Plan 94's 94-L2 proof named `task/94/94-l2`; its MERGED marker names 94-L2.
+        proof = c(10, 90, mailbox("r17-p94-l2-author", "r17-p94-manager", "READY-PROOF",
+                                  "READY-PROOF banodoco/astrid-agent task/94/94-l2 abc", "m-10"))
+        close = c(22, 30, mailbox("r17-p94-manager", "all", "MERGED",
+                                  "MERGED 94-L2 abc\n<!-- otto:plan:94:task:94-L2:merge:abc -->", "m-22"))
+        self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+
     def test_request_and_blocked_keep_their_answer_rule(self):
         decision = c(21, 30, "DECISION release-16-lead to: x-orchestrator, answering 10.")
         found = bh.unanswered(self.ctx([c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"), decision]))
