@@ -2035,7 +2035,33 @@ def _dev_task_claim_guard(workspace, args):
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
     return (_dev_claim_problems(ctx, row, args.holder)
-            + _dev_reservation_problems(ctx, row, args.holder))
+            + _dev_reservation_problems(ctx, row, args.holder)
+            + _dev_released_holder_problems(ctx, row, args.holder))
+
+
+def _dev_card_answer(kind, card):
+    """A RELEASE or MERGED body line answering exactly `card`: the id is followed by whitespace or
+    the line's end, so `MERGED CC-12.1` does not answer CC-12."""
+    return re.compile(rf"(?m)^{kind} {re.escape(card)}(?=[ \t]|$)")
+
+
+def _dev_released_holder_problems(ctx, row, holder):
+    """Refuse a claim by a holder whose own RESERVATION has been answered. Its RESERVATION marker
+    is already on the board, so a second claim would post nothing and the card would look free; a
+    restarted chat takes a new holder name."""
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{holder} -->"
+    release = re.compile(rf"(?m)^RELEASE {re.escape(row.task_id)} holder: {re.escape(holder)}$")
+    reservation = None
+    for item in sorted(_dev_comments(ctx, _dev_board(ctx)), key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        fields = dict(_DEV_HEADER_FIELD.findall(body.split("\n\n", 1)[0]))
+        if fields.get("type") == "STATUS" and marker in body.splitlines():
+            reservation = {str(item.get("id") or 0), fields.get("message_id", "")} - {""}
+        elif reservation and fields.get("type") in ("RELEASE", "MERGED") and (
+                fields.get("reply_to") in reservation or release.search(body)):
+            return [f"{row.task_id}: holder {holder} was released from this card on the plan board; "
+                    "claim it under a new holder name"]
+    return []
 
 
 def _dev_open_reservation(ctx, board, card):
@@ -2043,7 +2069,7 @@ def _dev_open_reservation(ctx, board, card):
     MERGED post answers, or None. The board, not the checkout, is what two claims from fresh
     checkouts share."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
-    answer = re.compile(rf"(?m)^(?:RELEASE|MERGED) {re.escape(card)}\b")
+    answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
     holder = None
     for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
@@ -2183,7 +2209,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                               "last": post["at"], "nudged": False}
             continue
         if kind in ("RELEASE", "MERGED"):
-            for card in [c for c in held if re.search(rf"(?m)^{kind} {re.escape(c)}\b", body)]:
+            for card in [c for c in held if _dev_card_answer(kind, c).search(body)]:
                 del held[card]
             continue
         for entry in held.values():
@@ -2476,25 +2502,27 @@ def _dev_task_release_guard(workspace, args):
 
 
 def _dev_release_branch_head(ctx, row):
-    """(branch, head) for the RELEASE: the card's task branch in the first recorded plan
-    repository that has it, written `owner/repo:branch` outside the plan's own repository, so a
-    restart continues the code where it is."""
+    """[(branch, head)] for the RELEASE: the card's task branch in each recorded plan repository
+    that has it, written `owner/repo:branch` outside the plan's own repository, so a restart
+    continues the code where it is. A repository that cannot be read reads `unreadable`, never
+    `none`; `none` means no recorded repository has the branch."""
+    own = ctx.repository.casefold()
     try:
-        repositories = list(dict.fromkeys([*_dev_branch_pairs(ctx), ctx.repository.casefold()]))
+        repositories = list(dict.fromkeys([*_dev_branch_pairs(ctx), own]))
     except ValueError:
-        repositories = [ctx.repository.casefold()]
-    first = None
+        repositories = [own]
+    default = f"task/{ctx.number}/{row.task_id}"
+    heads = []
     for repository in repositories:
         try:
             names, tips = _dev_task_branch_tips(ctx, row, repository)
         except (ValueError, OSError, RuntimeError):
+            heads.append((default if repository == own else f"{repository}:{default}", "unreadable"))
             continue
-        first = first or names[0]
         if tips:
             name, tip = tips[0]
-            own = repository == ctx.repository.casefold()
-            return (name if own else f"{repository}:{name}"), tip
-    return first or f"task/{ctx.number}/{row.task_id}", "none"
+            heads.append((name if repository == own else f"{repository}:{name}", tip))
+    return heads or [(default, "none")]
 
 
 def _dev_task_release_effects(workspace, args):
@@ -2505,16 +2533,18 @@ def _dev_task_release_effects(workspace, args):
     board = _dev_board(ctx)
     holder = args.expected_holder
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
-    branch, head = _dev_release_branch_head(ctx, row)
+    heads = _dev_release_branch_head(ctx, row)
     # A hold only the board shows has no Progress to clear; the RELEASE alone answers it.
     record = (record_from_template(workspace.root, ctx.path / "tasks.md",
                                    _dev_progress_record(ctx.tasks, row, _dev_released_progress(row.progress, holder)),
                                    previous=ctx.tasks)
               if _DEV_HOLDER.search(row.progress) else None)
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{head} -->"
+    # One RELEASE per holder: two holders released at the same head (`none` after two failed
+    # starts) each get their own post.
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder} -->"
     body = (f"RELEASE {row.task_id} holder: {holder}\n"
             f"reason: {args.reason.strip()}\n"
-            f"branch: {branch}\nhead: {head}\n{marker}")
+            + "".join(f"branch: {branch}\nhead: {head}\n" for branch, head in heads) + marker)
     role = _dev_release_role(workspace, ctx, args.session)
     sender = args.session if _dev_closer_mailbox(args.session, role) else role
     reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)

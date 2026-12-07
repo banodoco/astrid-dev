@@ -626,7 +626,8 @@ class DevLaneBoardTitleTests(unittest.TestCase):
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 
-    def head(self, tips_by_repository, pairs=("banodoco/astrid-agent", "banodoco/vibecomfy")):
+    def head(self, tips_by_repository, pairs=("banodoco/astrid-agent", "banodoco/vibecomfy"),
+             unreadable=("banodoco/vibecomfy",)):
         import otto_dev
         from unittest import mock
 
@@ -634,7 +635,7 @@ class DevReleaseBranchHeadTests(unittest.TestCase):
         row = SimpleNamespace(task_id="CS-3")
 
         def tips(ctx, row, repository):
-            if repository == "banodoco/vibecomfy":
+            if repository in unreadable:
                 raise RuntimeError("403")
             found = tips_by_repository.get(repository)
             return ["task/67/CS-3"], ([("task/67/CS-3", found)] if found else [])
@@ -644,15 +645,32 @@ class DevReleaseBranchHeadTests(unittest.TestCase):
             return otto_dev._dev_release_branch_head(ctx, row)
 
     def test_the_code_repository_branch_is_named_with_its_repository(self):
-        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40}),
-                         ("banodoco/astrid-agent:task/67/CS-3", "1" * 40))
+        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40}, unreadable=()),
+                         [("banodoco/astrid-agent:task/67/CS-3", "1" * 40)])
 
     def test_the_plan_repository_branch_keeps_its_bare_name(self):
         self.assertEqual(self.head({"banodoco/astrid-dev": "2" * 40}, pairs=("banodoco/astrid-dev",)),
-                         ("task/67/CS-3", "2" * 40))
+                         [("task/67/CS-3", "2" * 40)])
 
-    def test_no_branch_anywhere_reads_none_and_an_unreadable_repository_is_skipped(self):
-        self.assertEqual(self.head({}), ("task/67/CS-3", "none"))
+    def test_no_branch_in_any_readable_repository_reads_none(self):
+        self.assertEqual(self.head({}, unreadable=()), [("task/67/CS-3", "none")])
+
+    def test_an_unreadable_repository_reads_unreadable_never_none(self):
+        # Receipt 7469310332: a session that cannot read astrid-agent printed `none` for CS-3.
+        self.assertEqual(self.head({}), [("banodoco/vibecomfy:task/67/CS-3", "unreadable")])
+        self.assertEqual(self.head({}, unreadable=("banodoco/astrid-agent",), pairs=("banodoco/astrid-agent",)),
+                         [("banodoco/astrid-agent:task/67/CS-3", "unreadable")])
+        self.assertNotIn("none", [head for _, head in self.head({}, unreadable=("banodoco/astrid-dev",))])
+
+    def test_a_card_in_two_repositories_names_each_head_on_its_own_pair(self):
+        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40, "banodoco/vibecomfy": "3" * 40},
+                                   unreadable=()),
+                         [("banodoco/astrid-agent:task/67/CS-3", "1" * 40),
+                          ("banodoco/vibecomfy:task/67/CS-3", "3" * 40)])
+        # One readable head and one unreadable repository: both are on the RELEASE.
+        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40}),
+                         [("banodoco/astrid-agent:task/67/CS-3", "1" * 40),
+                          ("banodoco/vibecomfy:task/67/CS-3", "unreadable")])
 
 
 class DevWorkflowTransitionsTests(unittest.TestCase):
@@ -2172,6 +2190,66 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 "RESERVATION D-1 holder: worker-a\n"
                                 f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-a -->")
 
+    def test_a_reservation_is_not_answered_by_a_release_or_merged_for_a_longer_card_id(self):
+        # R1.1: `MERGED D-1.1` must not answer the RESERVATION for D-1 (Plan 70 has CC-12 and CC-12.1).
+        self.lane_plan()
+        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", *card, "--holder", "worker-a")
+        self.tasks.write_text(before, encoding="utf-8")
+        for kind in ("MERGED", "RELEASE"):
+            self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: {kind}\n\n"
+                                f"{kind} D-1.1 {'a' * 40}")
+            self.refused("RESERVATION by worker-a", "task-claim", *card, "--holder", "worker-b")
+
+    def test_a_released_holder_cannot_claim_the_card_again(self):
+        # R1.2: its RESERVATION marker is already on the board, so a second claim would post
+        # nothing and leave the card looking free. A restart takes a new holder name.
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.lane_plan()
+        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", *card, "--holder", "h-d1-1")
+        claimed = self.tasks.read_text(encoding="utf-8")
+        released = self.invoke("task-release", *card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
+        self.assertTrue(released.ok, released.render())
+        self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
+        # A checkout that has not caught up with the release, or with the claim, refuses too.
+        for text in (claimed, before):
+            self.tasks.write_text(text, encoding="utf-8")
+            self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
+        self.tasks.write_text(before, encoding="utf-8")
+        self.accepted("task-claim", *card, "--holder", "h-d1-2")
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
+        self.assertTrue(any(line.startswith("HELD D-1 by h-d1-2 ") for line in held), held)
+        # A fresh checkout's claim by another holder still meets the new RESERVATION.
+        self.tasks.write_text(before, encoding="utf-8")
+        self.refused("RESERVATION by h-d1-2", "task-claim", *card, "--holder", "h-d1-9")
+
+    def test_two_holders_released_at_the_same_head_each_get_a_release(self):
+        # R1.3: two failed starts in a row (no task branch, `head: none`) are both released.
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.lane_plan()
+        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        for holder in ("h-d1-1", "h-d1-2"):
+            self.accepted("task-claim", *card, "--holder", holder)
+            released = self.invoke("task-release", *card, "--expected-holder", holder, "--reason", "chat did not open")
+            self.assertTrue(released.ok, released.render())
+        comments = self.state()["comments"][str(self.board)]
+        releases = [item["body"] for item in comments if "\ntype: RELEASE\n" in item["body"]]
+        self.assertEqual(len(releases), 2, releases)
+        for holder, body in zip(("h-d1-1", "h-d1-2"), releases):
+            self.assertIn(f"RELEASE D-1 holder: {holder}\nreason: chat did not open\n"
+                          f"branch: task/{int(self.plan)}/D-1\nhead: none\n", body)
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
+        self.assertEqual(held, ["0 held, 0 open"])
+
     def test_release_returns_a_held_card_to_ready_with_its_head_posted(self):
         from types import SimpleNamespace
         from otto_dev import _dev_parse_message, _dev_rows, _dev_task_ready_lines
@@ -3356,6 +3434,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("MERGED", self.DEPLOYER, body="MERGED A-2 at abc")
         self.post("STATUS", self.ORCH, body="RELEASE A-3 in prose only")
         self.assertEqual(set(self.states()), {"A-3"})
+
+    def test_task_ready_held_a_merged_longer_card_id_does_not_end_the_hold(self):
+        self.reserve("X-12", "h-x12")
+        self.reserve("X-12.1", "h-x121")
+        self.post("MERGED", self.DEPLOYER, body=f"MERGED X-12.1 {'a' * 40}")
+        self.assertEqual(set(self.states()), {"X-12"})
+        self.post("RELEASE", self.ORCH, body="RELEASE X-12.10 holder: h-other")
+        self.assertEqual(set(self.states()), {"X-12"})
+        self.post("MERGED", self.DEPLOYER, body="MERGED X-12")
+        self.assertEqual(set(self.states()), set())
 
     def test_task_ready_held_a_blocked_holder_reply_is_delivered_without_a_slot(self):
         for number in range(1, 7):
