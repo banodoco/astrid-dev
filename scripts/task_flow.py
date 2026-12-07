@@ -323,7 +323,7 @@ def lane_flags(lane, hours):
     return flags
 
 
-def render_pulse(lanes, now, hours, cap=None, events=12):
+def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     """Release, then each lane, then each plan: counts for the window, flags, and the plan's events."""
     def at(value):
         return value.strftime("%H:%M") if value else "--:--"
@@ -338,6 +338,7 @@ def render_pulse(lanes, now, hours, cap=None, events=12):
     if cap is not None and opens > cap:
         lines.append(f"  FLAG over the account cap: {opens} open of {cap}")
     lines += [f"  FLAG {name}: {flag}" for name, flag in flagged]
+    lines += [f"  FLAG Lead: {flag}" for flag in lead_flags]
     for lane in lanes:
         lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
@@ -362,4 +363,12 @@ def task_pulse_lines(workspace, args):
     if not briefs:
         raise ValueError(f"no lane brief with a Deployer line lists release {release}")
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
-    return render_pulse(lanes, now, hours, account_cap(workspace, release))
+    lead_flags = []
+    if not getattr(args, "lane", None):
+        # The Lead's own obligations: bring-ins unplaced or waiting on its by-id gate.
+        import bring_ins
+        try:
+            lead_flags = bring_ins.flags(bring_ins.collect(int(release), workspace.root, now), now)
+        except Exception as exc:  # an unreadable list must show, never pass as "no bring-ins"
+            lead_flags = [f"BRING-INS UNREAD: {exc}"]
+    return render_pulse(lanes, now, hours, account_cap(workspace, release), lead_flags=lead_flags)

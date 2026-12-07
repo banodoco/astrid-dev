@@ -185,6 +185,12 @@ def main(argv=None, *, root=ROOT, registry=None):
         return _run_task_flow(root, argv[2:])
     if argv[:2] == ["task", "pulse"]:
         return _run_task_flow(root, argv[2:], pulse=True)
+    if argv[:2] == ["release", "bring-ins"]:
+        from bring_ins import main_list
+        return main_list(root, argv[2:])
+    if argv[:2] == ["release", "bring-in-request"]:
+        from bring_ins import main_request
+        return main_request(root, argv[2:])
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
