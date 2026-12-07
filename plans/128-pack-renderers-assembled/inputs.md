@@ -11,7 +11,7 @@
   - `choose_renderer` already picks FFmpeg whenever the timeline is structurally supported, element pass included, and Remotion otherwise (`astrid/core/rendering/routing.py:46-59`).
   - The FFmpeg element pass renders Remotion and Python element windows to cached ProRes 4444 and overlays them (astrid-agent#741, #745; `ffmpeg/elements.py:58-161`).
   - The window adapters are a closed check in core (`elements.py:511-516`), and element-ness is decided by a fixed exclusion list (`ffmpeg/support.py:146-160`).
-  - Worlds are not in the element pass: they render through the separate whole-film `rendering.threejs` route (which has a frame-window helper, `threejs/run.py:231`, and the review overlay and alpha output FFmpeg refuses, `ffmpeg/run.py:137`); the app names that renderer for world timelines and refuses mixed ones before admission (astrid-app `renderRouter.ts:684-700`).
+  - Worlds have a dedicated renderer, `rendering.threejs`, with a working window path (`threejs/run.py:231-241`), but are absent from FFmpeg's element pass. That renderer also has the review overlay, which FFmpeg refuses (`ffmpeg/run.py:137`), and alpha `.mov` output, which FFmpeg's profile checks and opaque base do not allow (`ffmpeg/support.py:988-1040`, `ffmpeg/command.py:296-324`); the app names that renderer for world timelines and refuses mixed ones before admission (astrid-app `renderRouter.ts:684-700`).
 - **Every entry point has its own selector rules:** the CLI passes `--backend` as a selector (`timeline/cli.py:2405`); the generic host refines a host-chosen selection (`host_render_support.py:46`); the render export task owns its selection and refuses a caller backend (`actions/render/task_adapter.py:335`).
 - **Segment planners were removed** in 026ffe18 (31 Aug). The owner's 21 Oct entry (`docs/development/testing-plan.md:380`) kept host renderer selection and said per-segment mixing would need a new planner.
 - **Audio:** the FFmpeg path applies clip volume, track volume and track mute, and refuses overlapping audio, clip mute, speed and audio fades with named recoveries (`ffmpeg/support.py:272-330, 593-605`). Whole-film Remotion and `rendering.threejs` (through the Remotion capture host) mix overlapping audio today.
@@ -34,9 +34,9 @@
 
 **Challenge:** [Sense check](evidence/2026-12-07-sense-check.md) by Codex on 7 Dec 2026: **HOLD**, 25 findings, run on the earlier, larger draft. Each finding was checked against the source and weighed; outcomes:
 1. Default routing already exists. *Adopted:* routing keeps `choose_renderer`; owned clip types count as supported (CR-3).
-2. Fallback needs positive support. *Adopted:* a timeline no backend fully supports is refused, naming the clip, renderer and recovery; world-only keeps its route (CR-3).
+2. Fallback needs positive support. *Adopted:* a timeline no backend fully supports is refused, naming the clip, renderer and recovery (CR-3). The world-only exception was later superseded by D2 (CR-9).
 3. Entry points differ. *Adopted:* CR-3 names the CLI, host, export task and app gate, each keeping its own selector rules.
-4. Audio mix is optional. *Adopted:* moved out; see D3.
+4. Audio mix is optional. *Adopted, then superseded by the owner's D3:* the mix is in this plan (CR-8).
 5. A relation cannot point at a clip. *Adopted:* CR-2 proves storage and lookup before RS1, with relations used only if they fit.
 6. Window and clip disagree. *Adopted:* copies come from single-clip renders only (CR-4).
 7. Key underspecified. *Adopted:* the agent computes one render identity from the resolved snapshot; CR-2 records how the app learns it.
@@ -85,7 +85,14 @@ A second fresh [re-check](evidence/2026-12-07-sense-check-recheck-2.md) at `874e
 
 Further simplifications for renderer authors, from the planner: the entry streams raw RGBA frames or writes any video file FFmpeg reads, and the core makes the intermediate (CR-1); an optional `check` says whether the renderer can run here, before any work (CR-1, CR-3).
 
-Next: a fresh session checks this third round, without reopening settled questions.
+A third fresh [re-check](evidence/2026-12-07-sense-check-recheck-3.md) at `4d19bd617`: **HOLD**, with every original finding resolved except 7 (identity), plus N1–N5. It found that a trusted local Blender pack can now supply a Python entry, an optional check and a video file, with Astrid owning the rest. Outcomes:
+- N1 (alpha output boundary). *Adopted:* CR-9 carries alpha through support, compositing, profile, naming and publication; the CLI and host accept alpha `.mov`, and the export task and app refuse it clearly; proved through the production service and alias.
+- N2 (review output). *Adopted:* CR-9 pins review size, labels at cuts and caption timing, and its proof is the cutover gate: world-only films keep `rendering.threejs` until it passes (CR-3).
+- N3 and 7 (external tool versions). *Adopted:* `check` may return a version token, part of the render identity for export windows and clip copies (CR-1, CR-2).
+- N4 (process cleanup). *Adopted:* the core stops the renderer's whole process tree on timeout or cancel, proved with a child-process stand-in on Linux and macOS (CR-1).
+- N5 (wording). *Adopted:* the three.js baseline and the review and alpha citations are separated; superseded outcomes are labelled.
+
+Next: a fresh session checks this fourth round, without reopening settled questions.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
