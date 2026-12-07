@@ -74,7 +74,7 @@ The deployer's own last STATUS is a courtesy to the reader, not its state: holde
 
 ### Delivery check
 
-After every send into a chat (a start message, a RESUME, a nudge), reopen the chat in a fresh tab and confirm the message is there before you post the ACK. A send you did not see in a fresh tab is not delivered: do not ACK it, and send it again at the next tick (owner, 6 Dec 2026, from the H3 pilot).
+After every send into a chat (a start message, a RESUME, a nudge), reopen the chat in a fresh tab and confirm the message is there before you post the ACK. An ACK replies to the RESERVATION or RESUME by its comment id (the `act-on` or `reply:` id `task ready` prints) or by its message_id; `--held` reads either. A send you did not see in a fresh tab is not delivered: do not ACK it, and send it again at the next tick (owner, 6 Dec 2026, from the H3 pilot).
 
 ### Dead chats
 

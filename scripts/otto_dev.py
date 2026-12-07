@@ -2163,12 +2163,18 @@ def _dev_board_posts(comments):
     return posts
 
 
+def _dev_post_ids(post):
+    """The ids a reply may name for a board post: its comment id or its message_id."""
+    return {post["id"]} | ({post["message_id"]} if post["message_id"] not in ("", "none") else set())
+
+
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
-    from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block. States: unstarted (no ACK with a chat), active, blocked, stale
+    from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block but
+    keeps an undelivered RESUME pending. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
@@ -2178,7 +2184,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
         body, kind = post["body"], post["kind"]
         found = marker.search(body)
         if found and kind == "STATUS":
-            held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"], "chat": None,
+            held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
+                              "reservation_ids": _dev_post_ids(post), "chat": None,
                               "base": None, "stop": None, "ref": post["id"], "resume": None,
                               "last": post["at"], "nudged": False}
             continue
@@ -2195,15 +2202,17 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                 elif kind == "BLOCKED":
                     entry["stop"] = ("blocked", post["id"])
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
-                    # The holder working again shows the answer reached it.
-                    entry["stop"], entry["resume"] = None, None
+                    # The holder working again ends the block. A RESUME it has not been handed yet
+                    # stays pending until its `delivered:` ACK.
+                    entry["stop"] = None
             elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
-                entry["resume"] = {"id": post["id"], "admitted": False}
-            elif kind == "ACK" and post["reply_to"] == entry["reservation"] and re.search(r"(?m)^chat:", body):
+                entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
+            elif (kind == "ACK" and post["reply_to"] in entry["reservation_ids"]
+                  and re.search(r"(?m)^chat:", body)):
                 entry["chat"] = (re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
                 entry["base"] = (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
                 entry["last"] = post["at"] or entry["last"]
-            elif kind == "ACK" and entry["resume"] and post["reply_to"] == entry["resume"]["id"]:
+            elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
                     entry["resume"], entry["stop"] = None, None
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
@@ -2263,18 +2272,33 @@ def _dev_plan_holders(workspace, number, now):
     posts = _dev_board_posts(_dev_comments(ctx, board))
     held = {m[1] for post in posts if post["kind"] == "STATUS"
             for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$", post["body"])] if m}
-    pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card))}
+    repositories = _dev_push_repositories(ctx)
+    pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
     return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes)
 
 
-def _dev_branch_push(ctx, card):
-    """When the card's task branch last took a commit, or None when the branch does not exist."""
+def _dev_push_repositories(ctx):
+    """The repositories a card's task branch may live in: the plan's recorded code repositories
+    (as `_dev_release_branch_head` walks them), then the plan's own."""
     try:
-        branch = _dev_api("GET", f"/repos/{ctx.repository}/branches/task/{ctx.number}/{card}")
-        date = branch["commit"]["commit"]["committer"]["date"]
-        return datetime.fromisoformat(date.replace("Z", "+00:00"))
-    except (ValueError, OSError, RuntimeError, KeyError, TypeError):
-        return None
+        return list(dict.fromkeys([*_dev_branch_pairs(ctx), ctx.repository.casefold()]))
+    except ValueError:
+        return [ctx.repository.casefold()]
+
+
+def _dev_branch_push(ctx, card, repositories=None):
+    """When the card's task branch last took a commit in any of `repositories` (default: the
+    plan's recorded code repositories and its own), or None when no readable one has the branch."""
+    latest = None
+    for repository in repositories or _dev_push_repositories(ctx):
+        try:
+            branch = _dev_api("GET", f"/repos/{repository}/branches/task/{ctx.number}/{card}")
+            date = branch["commit"]["commit"]["committer"]["date"]
+            found = datetime.fromisoformat(date.replace("Z", "+00:00"))
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+            continue
+        latest = max(latest, found) if latest else found
+    return latest
 
 
 def _dev_task_holder_lines(workspace, args):
@@ -3018,13 +3042,18 @@ def _dev_accept_state(workspace, args):
                        "\n".join(item.get("body") or "" for item in _dev_comments(ctx, board)))
     if _dev_closed(row, ctx):
         if f"merged {sha}; READY-PROOF {proof_link};" in row.progress:
-            return dict(ctx=ctx, row=row, board=board, done=True)
+            return dict(ctx=ctx, row=row, board=board, done=True, sha=sha, proof=proof_link)
         raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
     # Holder: the board's open RESERVATION, else the Progress cell (a claim whose progress PR has
     # not merged is on the board alone); a close that posted its MERGED but not its record keeps
     # its holder from the answered RESERVATION.
     cell = _DEV_HOLDER.search(row.progress)
     reserved = _dev_open_reservation(ctx, board, row.task_id)
+    released = _dev_released_holder(ctx, board, row.task_id)
+    if cell and not reserved and cell[1] == released:
+        # The board's RELEASE is newer than a Progress cell whose release has not reached main.
+        raise ValueError(f"{row.task_id}: {released} was released on the plan board (RELEASE); "
+                         "its READY-PROOF closes nothing, even though Progress still names it")
     answered = _dev_reservation_comment(workspace, ctx, board, row.task_id) if merged else None
     holders = {name for name in (reserved, cell and cell[1], answered and answered[0]) if name}
     if len(holders) != 1:
@@ -3060,7 +3089,7 @@ def _dev_accept_state(workspace, args):
                              "wait for its verdict")
     claims = " ".join(ready[5].split())
     if (claims.rstrip(".").casefold() != "none" and claims.casefold() not in _dev_accepted_claims(ctx)
-            and not _dev_accept_ruling(workspace, ctx, board, args, message)):
+            and not _dev_accept_ruling(workspace, ctx, board, args, message, comment)):
         raise ValueError(f"{row.task_id}: claims left {claims!r} is not none or a phrase the lane brief lists "
                          "under Accepted claims left; the orchestrator rules, then --approved <ruling post>")
     plan_tip = _dev_remote_tip(repository, branch)
@@ -3076,13 +3105,32 @@ def _dev_accept_state(workspace, args):
                 claims=claims, contained=contained, approved=getattr(args, "approved", None))
 
 
-def _dev_accept_ruling(workspace, ctx, board, args, proof_message):
-    """Whether --approved is the orchestrator's RULING post replying to this READY-PROOF."""
+def _dev_released_holder(ctx, board, card):
+    """The holder of the card's latest RESERVATION when a RELEASE post for exactly this card
+    answers it, or None. A Progress cell main has not updated yet does not outrank it."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
+    answer = re.compile(rf"(?m)^RELEASE {re.escape(card)}(?:[ \t]|$)")
+    holder, released = None, False
+    for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        header = body.split("\n\n", 1)[0]
+        reservation = marker.search(body)
+        if reservation and re.search(r"(?m)^type: STATUS$", header):
+            holder, released = reservation[1], False
+        elif holder and re.search(r"(?m)^type: RELEASE$", header) and answer.search(body):
+            released = True
+    return holder if released else None
+
+
+def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None):
+    """Whether --approved is the orchestrator's RULING post replying to this READY-PROOF, by its
+    message_id or its comment id (the id `task ready --held` prints)."""
     link = getattr(args, "approved", None)
     if not link:
         return False
     ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
-    if ruling.message_type != "RULING" or ruling.reply_to != proof_message.message_id:
+    keys = {proof_message.message_id} | ({str(proof_comment.get("id"))} if proof_comment else set())
+    if ruling.message_type != "RULING" or ruling.reply_to not in keys:
         raise ValueError("--approved must be a RULING post that replies to the READY-PROOF")
     if ruling.from_session not in _dev_role_ids(workspace, ctx, "orchestrator"):
         raise ValueError(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator")
@@ -3100,7 +3148,8 @@ def _dev_task_accept_effects(workspace, args):
 
     state = _dev_accept_state(workspace, args)
     if state["done"]:
-        return ()
+        # A close whose MERGED post failed after its record: post it now (a no-op once it is there).
+        return (_dev_accept_merged_post(workspace, args, state),)
     ctx, row, board = state["ctx"], state["row"], state["board"]
     repository, branch, sha = state["repository"], state["branch"], state["sha"]
     endpoint = f"/repos/{repository}/git/refs/heads/{branch}"
@@ -3116,26 +3165,38 @@ def _dev_task_accept_effects(workspace, args):
         return f"{repository}:{branch} -> {sha}"
 
     claims = state["claims"] + (f" (approved by {state['approved']})" if state["approved"] else "")
-    kept = f"branch retained at {sha}"
-    closed = (f"closed: accepted by fast-forward, proof {state['run']} (READY-PROOF {state['proof']}), "
-              f"claims left: {claims}, {kept}")
     progress = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; "
                 f"claims left: {claims}")
     if _dev_carried_marker(row.progress):
         progress = f"[x] {_dev_carried_marker(row.progress)} — {progress.removeprefix('[x] ')}"
     if len(progress) > 600:
         raise ValueError("Progress would exceed its 600-character cell limit")
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
-    head = f"MERGED {row.task_id} {sha}"
-    session = args.session
-    sender = session if _dev_closer_mailbox(session) else _dev_accept_role(ctx, args)
     return (
         Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply),
         update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER, row.task_id,
                          {"Progress": progress}, task_id=True),
-        _dev_merged_post(workspace, ctx, board, args,
-                         f"{head}\nREADY-PROOF {state['proof']}\n{marker}\n{closed}", marker, sender, head),
+        _dev_accept_merged_post(workspace, args, dict(state, claims=claims)),
     )
+
+
+def _dev_accept_merged_post(workspace, args, state):
+    """The MERGED post of `task accept`. On a rerun after the close was recorded, its run and
+    claims come back from the Progress cell, so the post is the one the first run built."""
+    ctx, row, board, sha = state["ctx"], state["row"], state["board"], state["sha"]
+    run, claims = state.get("run"), state.get("claims")
+    if state["done"]:
+        found = re.search(rf"merged {sha}; READY-PROOF \S+; proof (\S+); claims left: (.*)$", row.progress)
+        if not found:
+            raise ValueError(f"{row.task_id}: closed Progress names no proof run and claims left")
+        run, claims = found[1], found[2]
+    closed = (f"closed: accepted by fast-forward, proof {run} (READY-PROOF {state['proof']}), "
+              f"claims left: {claims}, branch retained at {sha}")
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
+    head = f"MERGED {row.task_id} {sha}"
+    session = args.session
+    sender = session if _dev_closer_mailbox(session) else _dev_accept_role(ctx, args)
+    return _dev_merged_post(workspace, ctx, board, args,
+                            f"{head}\nREADY-PROOF {state['proof']}\n{marker}\n{closed}", marker, sender, head)
 
 
 def _dev_task_accept_args(parser):
