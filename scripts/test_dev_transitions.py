@@ -2628,6 +2628,30 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
+    def test_release_moves_notes_too_long_for_the_cell_onto_the_release_post(self):
+        from otto_dev import _dev_rows
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        held = f"[ ] holder: {self.WORKER}"
+        # Plan 09 09-B1: a hand-written cell far past 600 characters.
+        note = "Lead ruling #2696; " + "measured target accepted, margins unqualified; " * 20
+        note = note.strip()
+        self.assertGreater(len(note), 600)
+        self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
+        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress, "[ ] — notes before release are on the RELEASE post")
+        posted = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat limit warning\n", posted)
+        self.assertIn(f"notes: {note}\n", posted)
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        self.assertTrue(claim.ok, claim.render())
+
     def test_release_frees_a_card_held_only_by_its_board_reservation(self):
         self.lane_plan()
         card = (self.plan, "D-1")
