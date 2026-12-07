@@ -177,9 +177,12 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
     merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
+        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h).
+        if post.sender == ask.sender:
+            continue
         if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
             continue
-        if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
+        if post.reply_to in keys or any(k in post.body for k in keys if k):
             return post
         # A close's MERGED for the same card answers its proof, even when the close named no READY-PROOF.
         # Card ids compare without case: a branch may spell them lower case (`task/94/94-l2`).

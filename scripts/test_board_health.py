@@ -96,6 +96,15 @@ class SignalTest(unittest.TestCase):
         self.assertEqual([f.refs for f in found], [["12"]])
         self.assertIn("(the Lead)", found[0].subject)
 
+    def test_an_askers_own_addendum_does_not_answer_its_ask(self):
+        # core-orchestrator's addendum replying to its own REQUEST hid it for 2.5 h (#2696 7486851585).
+        ask = c(10, 150, mailbox("core-orchestrator", "release-17-lead", "REQUEST", "stop rule", "m-1"))
+        addendum = c(11, 120, mailbox("core-orchestrator", "release-17-lead", "STATUS", "addendum", "m-2", reply_to="m-1"))
+        found = bh.unanswered(ctx([ask, addendum]))
+        self.assertEqual([f.refs for f in found], [["10"]])
+        ruling = c(12, 10, mailbox("release-17-lead", "core-orchestrator", "RULING", "A", "m-3", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([ask, addendum, ruling])), [])
+
     def test_load_counts_asks_per_sender_hour(self):
         many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
         self.assertEqual(len(bh.load(ctx(many, hours=2))), 1)
