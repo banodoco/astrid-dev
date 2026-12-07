@@ -22,7 +22,7 @@ Find what it belongs to, move the commits to an honest branch, ask the Lead to p
 
 ## Completion
 
-The issue or task links the branch and the proof, the Branches table has its row, the Lead's board has its request, and the pull request into `release/<N>/main` names the issue.
+The issue or task links the branch and the proof, the Branches table has its row, the Lead's board has its request, and the pull request into `release/<N>/main` names the issue and shows, against its base, that it adds no failing test.
 
 Enter through [astrid-dev](../../start.md). Terms follow the [glossary](../glossary.md).
 
@@ -31,5 +31,5 @@ Enter through [astrid-dev](../../start.md). Terms follow the [glossary](../gloss
 1. **Find what it belongs to.** Search as [follow-up step 1](follow-up.md#steps) does. If an included plan's own scope covers it, hand the commits to that plan's manager and stop: it lands on `release/<N>/plan-<PP>`. If it is structural enough to need a plan, file an `idea` issue. Otherwise file the issue the change answers, with the evidence and the check that proves it: a `bug` for a failure, an `observation` for something wrong, slow or awkward. A finished improvement is an `observation`, not an `idea`.
 2. **Branch it honestly, locally.** Cut `release/<N>/<topic>` from `release/<N>/main` and merge your commits into it, unchanged. Don't rebase: merging keeps every reviewed commit and needs no force-push ([commits only](../run-contract.md#scope-source-identity-and-state)). A branch named for another plan, such as `task/<P>/...`, says it is that plan's work; leave it unpushed or delete it. Prove it there: tests that fail without the change, plus the existing tests in the files it touched ([the pipeline](../pipeline.md#who-proves-what)). If `release/<N>/main` is not cut yet in that repository, keep the work where it is and record it on the issue until it is.
 3. **Ask for it.** Finished is not placed: it is in a release only by the `release:<N>` label, set by the owner or the release Lead ([release step 5](release.md#how-a-release-runs)). Post one REQUEST to the Lead on the Lead's board ([where to post](../run-contract.md#coordination-boards-and-check-ins)): the issue, the branch, its proof, and the label it needs.
-4. **Once it is placed,** push the branch and add its Branches row (role `fix #<issue>`) in a pull request to `releases/<N>.md`.
-5. **Land it** by [release step 6](release.md#how-a-release-runs): merge `release/<N>/main` in whenever it moves, re-run the proof on that combined tree, and open the pull request naming the issue. The Lead merges it.
+4. **Once it is placed,** push the branch. In one pull request to `releases/<N>.md`, refresh the Issues block ([issues](release.md#pull-and-freeze-issues)) and add its Branches row (role `fix #<issue>`); the check refuses a row whose issue isn't listed.
+5. **Land it** by [release step 6](release.md#how-a-release-runs): keep it current, open the pull request naming the issue, and lead its body with that step's comparison with the base. The Lead merges it.
