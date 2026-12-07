@@ -4,12 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session:
-- Show things natively in the browser where possible, as Remotion does.
-- For things that can't be shown natively, render a preview version every time they change.
-- Until then, Plan 128 tells the user to render the clip and shows the captured render.
-
-The end state and the decisions below are not yet accepted. Next: the owner reviews this draft and the sense check.
+**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: show things natively in the browser where possible, as Remotion does; for things that cannot be shown natively, render a preview version every time they change; until then, Plan 128 tells the user to render the clip and shows the captured render. The end state and the decisions below are not yet accepted. Next: the owner reviews this draft and the sense check.
 
 **Prior art:**
 - **The editor is a single Remotion Player** (`RemotionPreview.tsx:737`) that draws every clip live.
