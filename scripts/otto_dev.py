@@ -3362,6 +3362,23 @@ def _dev_task_accept_guard(workspace, args):
     return []
 
 
+def _dev_push_hint(repository, branch):
+    """Why a ref update failed, from what this session's token reports about the repository.
+    Otto's transport keeps gh's error text out of receipts, so ask GitHub instead."""
+    try:
+        permissions = (_dev_api("GET", f"/repos/{repository}") or {}).get("permissions") or {}
+    except ValueError:
+        permissions = {}
+    if permissions.get("push") is False:
+        return (f"this session's GitHub credentials cannot push to {repository}: "
+                "run task accept from a session that can, such as the lane's deployer")
+    if permissions.get("push") is True:
+        return (f"this session can push to {repository}, so {branch} may be protected or have moved: "
+                "check its tip and protection, then rerun")
+    return (f"GitHub did not say whether this session can push to {repository}: "
+            "run task accept from a session that can, such as the lane's deployer")
+
+
 def _dev_task_accept_effects(workspace, args):
     from otto.effects import update_table_row
     from otto.transitions import Effect
@@ -3383,7 +3400,10 @@ def _dev_task_accept_effects(workspace, args):
         def apply():
             if not needed():
                 return None
-            _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
+            try:
+                _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
+            except ValueError as exc:
+                raise ValueError(f"{exc}; {_dev_push_hint(repository, branch)}") from exc
             return f"{repository}:{branch} -> {sha}"
 
         return Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply)
