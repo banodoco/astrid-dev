@@ -2342,6 +2342,10 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             holder = entry["holder"]
             if post["sender"] == holder:
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
+                if entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
+                    # The holder answering its RESUME shows the chat has it: the stop it answered is
+                    # over, and a `delivered:` ACK posted after this changes nothing.
+                    entry["resume"], entry["stop"] = None, None
                 if kind == "READY-PROOF":
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
