@@ -103,7 +103,11 @@ A fifth fresh [re-check](evidence/2026-12-07-sense-check-recheck-5.md) at `dd494
 - N2 (statements). *Adopted:* statements 1, 4, 5, 7, 8 and 10 carry the qualifiers.
 - N3 (title grid). *Adopted:* D2 points at CR-9.
 
-Next: a fresh session checks this sixth round, without reopening settled questions.
+A sixth fresh [re-check](evidence/2026-12-07-sense-check-recheck-6.md) at `2f039645a`: **HOLD** on one finding; all ten statements true except a clause in statement 4. Outcomes:
+- N1 (cutover needs the audio speed support). *Adopted:* CR-9 depends on CR-8; its cutover proof runs after CR-8 is integrated.
+- N2 (statement 4). *Adopted:* its approval clause names the compatibility cases and the title grid.
+
+Next: a fresh session confirms these two fixes.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
