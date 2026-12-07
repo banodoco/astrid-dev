@@ -2281,6 +2281,12 @@ _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
 
 
+def _dev_card_repositories(row):
+    """The repositories a card's outcome and scope name. A link (a board comment, a run) names
+    where evidence is, not where the card writes, so URLs are left out."""
+    return set(_DEV_REPOSITORIES.findall(re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")))
+
+
 def _dev_board_posts(comments):
     """Mailbox posts on a plan board, oldest first: id, time, header fields, body."""
     posts = []
@@ -2551,7 +2557,7 @@ def _dev_task_holder_lines(workspace, args):
             if not card or (number, card[1]) in held_cards:
                 continue
             row = next(r for r in ctx.rows if r.task_id == card[1])
-            repositories = set(_DEV_REPOSITORIES.findall(f"{row.outcome} {row.scope}"))
+            repositories = _dev_card_repositories(row)
             if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
                 continue
             # A RESERVATION on the board that main does not show yet still holds the card.
