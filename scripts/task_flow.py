@@ -109,7 +109,7 @@ def _median(values):
 def _ready_candidates(workspace, number, ctx, held_cards, line):
     """The READY cards of plan `number` that `task ready --free` would offer: not held, not a
     two-repository card the Deployer line leaves out, with no open RESERVATION on the board."""
-    from otto_dev import (_DEV_REPOSITORIES, _dev_board, _dev_open_reservation, _dev_task_ready_lines)
+    from otto_dev import (_dev_board, _dev_card_repositories, _dev_open_reservation, _dev_task_ready_lines)
 
     cards = []
     for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
@@ -117,7 +117,7 @@ def _ready_candidates(workspace, number, ctx, held_cards, line):
         if not card or (number, card[1]) in held_cards:
             continue
         row = next(r for r in ctx.rows if r.task_id == card[1])
-        repositories = set(_DEV_REPOSITORIES.findall(f"{row.outcome} {row.scope}"))
+        repositories = _dev_card_repositories(row)
         if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
             continue
         if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
