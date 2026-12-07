@@ -1083,6 +1083,17 @@ def _dev_38_main_holder(ctx, row):
     return holder
 
 
+# A card whose own row says it pushes nothing (a rehearsal) has no merge to name: it closes on its
+# accepted receipt instead. The words are the row's own; there is no separate flag.
+_DEV_PUSHES_NOTHING = re.compile(r"\bnothing is pushed\b|\bpushes nothing\b", re.I)
+_DEV_PROOF_ONLY = re.compile(r"\[x\] proof-only, nothing pushed; accepted receipt (\S+); "
+                             r"READY-PROOF (\S+); claims left: (\S.*)")
+
+
+def _dev_pushes_nothing(row):
+    return bool(_DEV_PUSHES_NOTHING.search(f"{row.outcome} {row.scope}"))
+
+
 def _dev_closed(row, ctx=None):
     if ctx is not None and _dev_is_38_continuation(ctx, row):
         return _dev_38_continuation_state(row)[2] is not None
@@ -1304,6 +1315,24 @@ def _dev_merged_closure(ctx, board, row, merge):
     return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")]
 
 
+def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims):
+    """A card that pushes nothing counts as done on the facts task close checked: its row says so, its
+    record and MERGED post agree, and the receipt it names exists."""
+    if not _dev_pushes_nothing(row):
+        raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
+    merged, closed = _dev_merged_closure(ctx, board, row, "proof-only")
+    lines = merged.body.splitlines()
+    shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
+             rf"review \S.*?, claims left: {re.escape(claims)}, no branch \(nothing pushed\)")
+    closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+    if (merged.run != run or not closer
+            or f"MERGED {row.task_id} proof-only" not in lines
+            or f"READY-PROOF {ready_link}" not in lines
+            or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
+        raise ValueError("MERGED closed line does not match the recorded dependency evidence")
+    _dev_issue_comment(ctx, receipt)
+
+
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
@@ -1313,6 +1342,10 @@ def _dev_dependency_merge(ctx, row, board, run):
     carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
     if carried:
         progress = f"[x] {carried[2]}"
+    proof_only = _DEV_PROOF_ONLY.fullmatch(progress or "")
+    if proof_only:
+        _dev_proof_only_dependency(ctx, row, board, run, *proof_only.groups())
+        return
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
                          r"proof (\S+); claims left: (\S.*)", progress or "")
     if not match:
@@ -2924,8 +2957,15 @@ def _dev_close_evidence(workspace, args, warnings=None):
     if _DEV_REVIEW.fullmatch(row.task_id):
         raise ValueError("review rows close through review verdict")
     merge = args.merge
+    if merge is None:
+        return _dev_close_proof_only(workspace, ctx, row, args, warnings)
+    if getattr(args, "receipt", None):
+        raise ValueError("--receipt is only for a card whose row says it pushes nothing; pass --merge")
     if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
         raise ValueError("--merge must name a full 40-character commit SHA")
+    if not args.run:
+        raise ValueError("--run is required with --merge: an Actions run URL on the merge, or an "
+                         "astrid-dev receipt comment URL naming it")
     if _dev_closed(row, ctx) or row.progress.startswith("[~]"):
         recorded = re.search(r"\[x\] (?:Release \d+ \([^()|]+\) — )?merged ([0-9a-f]{40});", row.progress)
         if not recorded and row.progress.startswith("[x]"):
@@ -2981,6 +3021,38 @@ def _dev_close_evidence(workspace, args, warnings=None):
     return ctx, row, board, progress, closed
 
 
+def _dev_close_proof_only(workspace, ctx, row, args, warnings):
+    """Close a card whose own row says it pushes nothing, on its accepted receipt instead of a merge."""
+    if not _dev_pushes_nothing(row):
+        raise ValueError(f"{row.task_id}: --merge is required; only a card whose row says it pushes "
+                         "nothing (\"nothing is pushed\") closes on --receipt")
+    receipt = getattr(args, "receipt", None)
+    if not receipt:
+        raise ValueError(f"{row.task_id}: pass --receipt <astrid-dev comment URL of the accepted receipt>")
+    if _dev_closed(row, ctx) or row.progress.startswith("[~]"):
+        if not _DEV_PROOF_ONLY.fullmatch(row.progress or ""):
+            raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
+    ready = getattr(args, "ready_proof", None)
+    if ready and not _DEV_COMMENT_LINK.fullmatch(ready):
+        raise ValueError(f"--ready-proof must be a comment URL: "
+                         f"https://github.com/{ctx.repository}/issues/<n>#issuecomment-<id>")
+    item, receipt = _dev_issue_comment(ctx, receipt)
+    if not (item.get("body") or "").strip():
+        raise ValueError(f"receipt {receipt} is empty")
+    args.session = _dev_close_session(workspace, ctx, args, warnings)
+    board = _dev_board(ctx)
+    claims = _dev_one_line(getattr(args, "claims_left", None), "none stated")
+    review = _dev_one_line(getattr(args, "review", None), "not recorded")
+    ready = ready or "none"
+    closed = (f"closed: proof {receipt} (READY-PROOF {ready}), review {review}, "
+              f"claims left: {claims}, no branch (nothing pushed)")
+    progress = (f"[x] proof-only, nothing pushed; accepted receipt {receipt}; READY-PROOF {ready}; "
+                f"claims left: {claims}")
+    if len(progress) > 600:
+        raise ValueError("Progress would exceed its 600-character cell limit; shorten --claims-left")
+    return ctx, row, board, progress, closed
+
+
 def _dev_close_role(ctx, args):
     role = getattr(args, "as_role", None) or "manager"
     if role == "orchestrator":
@@ -3016,7 +3088,7 @@ def _dev_task_close_effects(workspace, args):
     ctx, row, board, progress, closed = _dev_close_evidence(workspace, args, warnings)
     for warning in warnings:
         print(f"warning: {warning}")
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{args.merge} -->"
+    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{args.merge or 'proof-only'} -->"
     if _dev_is_38_continuation(ctx, row):
         record = record_from_template(workspace.root, ctx.path / "tasks.md",
                                       _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks)
@@ -3024,7 +3096,7 @@ def _dev_task_close_effects(workspace, args):
         record = update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
                                   row.task_id, {"Progress": progress}, task_id=True)
     ready = getattr(args, "ready_proof", None) or "none"
-    head = f"MERGED {row.task_id} {args.merge}"
+    head = f"MERGED {row.task_id} {args.merge or 'proof-only'}"
     # A rerun for the same merge updates its MERGED post rather than adding one.
     return (
         record,
@@ -3319,8 +3391,9 @@ def _dev_task_claim_args(parser):
 def _dev_task_close_args(parser):
     _dev_plan_args(parser)
     parser.add_argument("card")
-    parser.add_argument("--merge", required=True, help="full SHA of the merge on the plan branch")
-    parser.add_argument("--run", required=True,
+    parser.add_argument("--merge", help="full SHA of the merge on the plan branch; omit only for a card whose row says it pushes nothing")
+    parser.add_argument("--receipt", help="for a card whose row says it pushes nothing: the astrid-dev comment URL of its accepted receipt, in place of --merge")
+    parser.add_argument("--run",
                         help="Actions run URL on the merge, or an astrid-dev receipt comment URL naming it")
     parser.add_argument("--ready-proof", help="the worker's READY-PROOF comment URL")
     parser.add_argument("--claims-left", help="what the close does not prove; one line")
