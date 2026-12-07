@@ -4257,6 +4257,20 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"]), ("active", None))
 
+    def test_task_ready_held_a_late_delivered_ack_does_not_hide_the_holders_next_stop(self):
+        # Plan 126, 7 Dec 2026: the deployer ACKed delivery after the chats had already answered
+        # their RESUMEs, and READY-PROOF and BLOCKED read as active.
+        for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
+            self.reserve(card, holder)
+            self.post("BLOCKED", holder, body="BLOCKED need a ruling", minutes_ago=9)
+            resume = self.post("RESUME", self.ORCH, to=holder, body="go", minutes_ago=8)
+            self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: 11:52", minutes_ago=7)
+            self.post(stop, holder, reply_to=resume, body=stop, minutes_ago=5)
+            self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 11:53", minutes_ago=2)
+        found = self.states()
+        self.assertEqual((found["A-1"]["state"], found["A-1"]["deliver"]), ("proof", None))
+        self.assertEqual((found["A-2"]["state"], found["A-2"]["deliver"]), ("blocked", None))
+
     def test_task_ready_held_reads_acks_that_reply_by_message_id(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
         self.post("ACK", self.DEPLOYER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
