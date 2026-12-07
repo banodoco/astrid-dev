@@ -623,6 +623,38 @@ class DevLaneBoardTitleTests(unittest.TestCase):
             self.board("board: lane h3 plan 126", lane=False)
 
 
+class DevReleaseBranchHeadTests(unittest.TestCase):
+    """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
+
+    def head(self, tips_by_repository, pairs=("banodoco/astrid-agent", "banodoco/vibecomfy")):
+        import otto_dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=67)
+        row = SimpleNamespace(task_id="CS-3")
+
+        def tips(ctx, row, repository):
+            if repository == "banodoco/vibecomfy":
+                raise RuntimeError("403")
+            found = tips_by_repository.get(repository)
+            return ["task/67/CS-3"], ([("task/67/CS-3", found)] if found else [])
+
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={p: "x" for p in pairs}), \
+                mock.patch.object(otto_dev, "_dev_task_branch_tips", side_effect=tips):
+            return otto_dev._dev_release_branch_head(ctx, row)
+
+    def test_the_code_repository_branch_is_named_with_its_repository(self):
+        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40}),
+                         ("banodoco/astrid-agent:task/67/CS-3", "1" * 40))
+
+    def test_the_plan_repository_branch_keeps_its_bare_name(self):
+        self.assertEqual(self.head({"banodoco/astrid-dev": "2" * 40}, pairs=("banodoco/astrid-dev",)),
+                         ("task/67/CS-3", "2" * 40))
+
+    def test_no_branch_anywhere_reads_none_and_an_unreadable_repository_is_skipped(self):
+        self.assertEqual(self.head({}), ("task/67/CS-3", "none"))
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"
@@ -2176,6 +2208,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
         self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
         # A second release has nothing left to clear, and a new holder may claim the card.
+        self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        self.assertTrue(claim.ok, claim.render())
+
+    def test_release_frees_a_card_held_only_by_its_board_reservation(self):
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        # The claim's progress PR has not reached main: the record shows no holder, the board does.
+        self.tasks.write_text(before, encoding="utf-8")
+        release = (*card, "--session", self.DEPLOYER, "--reason", "chat died: sends gone on reopen")
+        self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
+                     "--expected-holder", "worker-other")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # Nothing in the record to clear; the RELEASE alone answers the RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), before)
+        posted = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat died", posted)
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
