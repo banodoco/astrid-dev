@@ -38,18 +38,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a deployer
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](../shared/workstreams/check-in.md#lane-cadence)). The deployer does the mechanical work; you answer what it routes to you. Each check-in:
-
-Start with `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`: it lists every holder with its state and the board id to act on, so you read no board by hand to find what is waiting.
-
-1. **Proofs in.** The deployer runs `task accept` on every READY-PROOF except those the brief's Deployer line routes to you; it fast-forwards the plan branch and closes the card when the mechanical checks pass. You get the routed cards' proofs, and the proofs it refuses, with the command's reason: `claims left`, a review stop, or a failed check. Judge those. If the only refusal is a claims-left phrase you accept, run `python3 scripts/astrid_dev.py task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling post>`; the ruling replies to the READY-PROOF by its comment id (the number its URL ends in, as `--held` prints it) or its message_id, and it replaces the claims-left check, never the holder or branch checks. A red run whose every failure also fails on the base passes too: compare it by test id with a base run, and say `0 new failures by id` and name the base run in the same RULING. Otherwise post a RESUME to the holder that says what to fix. Read the diffs of accepted cards at the plan's review rows.
-2. **Blocks.** Answer each BLOCKED with a RESUME to the holder, which the deployer delivers. Rule on a dead chat once the deployer shows you the evidence: the first death is released with `task release` and restarted once on the branch head; a second death of the same card comes to you to decide (a smaller card, another route, or the owner). A holder `--held` shows as nudged and still silent is yours to release the same way.
-3. **Keep each plan's queue full.** For each unfinished plan with no READY card, find why (an open dependency, a vague card, a card that spans two repositories, a hold) and fix its rows. `task ready` resolves cross-plan dependencies only when a Depends cell names card ids: rewrite any prose Depends cell into card ids, and start with Plans 67 and 116, whose prose cells are the ones still read by hand.
-4. **Routed cards.** Handle the cards the deployer's STATUS hands you: check by hand, CHECK, or two repositories.
-5. **Reviews and landing.** Start reviews when due (`review start` passes for you with no manager in the lane). In a lane with a deployer the deployer publishes the progress PRs, so you do not. When a plan's cards are closed, merge the release branch forward and open its plan PR.
-6. **One STATUS** with cards closed, ready, blocked and the next decision.
-
-Mechanical reads (a CI run by id, a long log) go to cheap helpers, as above. The deployer judges nothing; anything it posts to you is a decision for you.
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and you take over their judgement. Follow [orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md): every 30 minutes at your slot, 5 minutes before your deployer's, read the lane's `task pulse`, then clear proofs, blocks, the queue, closes and silent chats, and post one STATUS. The rest of this page is for lanes run by plan managers.
 
 ## Handoff
 
