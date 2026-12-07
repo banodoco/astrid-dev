@@ -1,0 +1,37 @@
+# Inputs — Open timeline format
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Pending — The owner approved recording Plan 129 and explicitly narrowed its focus to an open timeline format on 2026-12-07; exact v0 semantics, implementation scope and review are not yet agreed. Next: independently challenge the scope and record the precise implementation decision with a linked approval before dispatch.
+
+**Prior art:** [TimelineConfig TS/Zod](https://github.com/banodoco/timeline-schema/blob/main/typescript/src/schemas.ts), [Runtime composition](https://github.com/banodoco/astrid-runtime/blob/main/contract/schemas/shot-composition.json), [Agent show](https://github.com/banodoco/astrid-agent/blob/main/astrid/packs/timeline/cli_show.py), [cut sheets](https://github.com/banodoco/astrid-agent/blob/main/astrid/sdk/timeline_sheet.py), [fixture](https://github.com/banodoco/astrid-agent/blob/main/tests/fixtures/timeline_editing/tiny.sheet), [native authoring limits](https://github.com/banodoco/astrid-agent/blob/main/docs/timeline-authoring-capabilities.md). Current main source inspection in the conversation showed one-level nesting and partial native sheet edit coverage. [Plan 100](../100-language-independent-foundation/architecture.md#creative-domains-one-resource-contract-separate-engines) already proposes shared resources with separate engines. [Plan 126](../126-timeline-statuses/plan.md) supplies status/shot-plan direction; [Plan 37](../37-generate-time-destination/plan.md) captures generation variants/destination. Further media/3D inventory is pending. The [Astrid Video checked-in timeline and renderer examples](standard-and-tooling.md#existing-evidence-to-reuse) provide concrete prior art for optional controls, media bindings, cue-driven movement and world time; the local .astrid project was not accessible.
+
+**Approach:** Timeline-only. Compare existing interchange (including OpenTimelineIO), full textual serialization and structured interchange with a faithful text view. Aim for independent spec, direct text editing, validator/formatter, language-neutral operations, extension manifests, independent render and conformance witnesses; preserve existing authoritative Astrid editing. See [standard and tooling brief](standard-and-tooling.md).
+
+**Challenge:** Pending — independent critique required for interchange semantics, prior-art reuse, scope, variants and extension safety. Next: commission a source-backed simplification review at the design stop; no review claimed.
+
+**Proof and limits:** Initial record is planning only. Define core and complex fixtures, exact validation/round-trip and independent-tool oracles, extension negative cases and render witness. Implementation phases require separate scope and evidence; no live CLI run or product qualification performed.
+
+**Review rounds:** Pending — recommend one design stop before v0 implementation and one conformance/integration review for each separately approved tranche. Next: agree limits and exact tests before dispatch.
+
+**Run start:** Pending — no run authorized. Next: review scope, pin sources and obtain separate investigation authority; agree repository and release landing before any implementation.
+
+## Owner decisions
+
+- D1 — 2026-12-07: owner requested recording the aspiration, gap and investigation on main, then narrowed the project to the open timeline format. Direct human text editing and validation, language-neutral tool interaction and extensibility are explicit goals. Writing and other domains remain vision context only; no implementation run or release is assigned.
+- D2 — Open: whether text is the primary interchange representation or a complete view of a structured format. Recommend testing both before choosing.
+- D3 — Open: how much common variant behavior belongs in shared contracts versus domain implementations. Recommend minimizing shared assumptions and proving resource and placement cases.
+
+- D4 — Open: minimum portable feature profile, existing interchange compatibility, implementation/package location, licensing and specification governance. Recommend an independent spec, no Astrid runtime dependency for standalone tools, and explicit capability profiles rather than renderer-specific mandatory features.
+
+- D5 — 2026-12-07: the owner requires the element contract to span simple timed executable sources with no exposed custom controls and progressively richer elements with optional controls, one or more typed media slots, trajectories and specialized parameters. Preserve code/data separation and investigate common spatial/time primitives without requiring all renderers to adopt them. Exact grammar, adapter protocol and v0 support remain open. See [examples and witness scope](standard-and-tooling.md#executable-elements-progressive-capability-not-a-mandatory-framework).
+
+## Source identities
+
+Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. No product branch or release assigned.
+
+## References
+
+[Design notes](design-notes.md) · [LS-007](../../vision/gaps/LS-007-open-creative-documents.md) · [Plan 106](../106-creative-foundation-investigation/plan.md) · [Plan 100](../100-language-independent-foundation/plan.md) · [Plan 102](../102-one-timeline-engine/plan.md) · [Plan 43](../43-nonvideo-editors/plan.md).

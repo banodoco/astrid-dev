@@ -18,11 +18,31 @@ Timelines, media, projects, identities, validated operations, and permissions ar
 
 The foundation should be fast, independently operable and recoverable: it can inspect, preserve and repair creative work even when an interface, agent provider or managed creative environment fails. The same authoritative operations are available to people and agents through interchangeable interfaces, whether the workspace lives on their own machine or in the cloud. New creative tools and modalities build on explicit shared contracts; they do not need to depend on or fork the core's implementation. A dependable core enables, rather than constrains, live experimentation above it.
 
+### Open, composable creative documents
+
+Creative work should live in open, understandable and extensible formats that people, agents and independently developed tools can work with equally.
+
+A creative document should preserve not only its current result, but the materials, relationships, alternatives and decisions from which it is made. Creators should be able to inspect it at different depths, edit it visually or textually, and build new tools around the same work without moving it into a competing state model. Each discipline should have formats suited to its own semantics; shared media and other resources should remain independently reusable across documents and disciplines. Common identity, references, revisions, provenance and alternatives should enable this without forcing every domain into a timeline-shaped schema.
+
+**We should:**
+
+- Make a complex document independently inspectable, editable and exchangeable using a documented format and operations, with progressively disclosed detail.
+- Preserve creative alternatives and the context of reused resources across tools, while making the selected result and its dependencies explicit.
+
+**We should never:**
+
+- Require a creator to surrender editable structure or alternatives simply to use another compatible tool.
+- Impose video-specific semantics on writing, images, 3D or other creative domains.
+
 ### Live tool composition
 
 Creators and agents should be able to reshape their tools without interrupting creative work.
 
 Every interface component should be dockable, floatable, nestable, or spatially arrangeable, while keeping its bindings to the right timeline, selection, playback, and task. Agents should be equally free to reorganize and extend their own tools to accomplish a creative goal, within the creator's permissions. Neither a human nor an agent should lose project state simply because a tool has been rearranged. People should be able to ask their agents to open a specific creative resource, show the right tool, arrange and connect views and restore the previous workspace through the same supported operations as a human, with explicit target and bindings and without having to rewrite the interface for ordinary changes.
+
+A good ready-made tool should remain useful without requiring its creator to customize it.
+
+Creators can work with a considered default composition or adapt every layer as needed. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
 
 ### Real-time functionality
 
@@ -35,12 +55,6 @@ People and agents should be able to connect components, change behavior, introdu
 People and agents should act on the same authoritative creative resources.
 
 A pack can provide agent actions and human-facing interfaces around the same timeline or project. Both should observe permissions, avoid overwriting one another's changes, and allow creators to understand and reverse consequential operations.
-
-### Opinionated tools, not extra scaffolding
-
-A good ready-made tool should remain useful without requiring its creator to customize it.
-
-Creators can work with a considered default composition or adapt every layer as needed. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
 
 ### Packs are live, portable and extensible
 
@@ -68,5 +82,7 @@ A creative contribution should be able to introduce its own durable data model a
 ## References
 
 **Gaps:** [LS-001 — Portable components](../gaps/LS-001-portable-components.md) · [LS-002 — Agent workspace control](../gaps/LS-002-agent-workspace-control.md) · [LS-003 — Full-stack contributions](../gaps/LS-003-full-stack-contributions.md) · [LS-004 — Cross-modal creative foundations](../gaps/LS-004-cross-modal-foundations.md) · [LS-005 — Agent-managed tools](../gaps/LS-005-agent-managed-tools.md) · [LS-006 — Independent creative foundation](../gaps/LS-006-independent-creative-foundation.md).
+
+**Open document gap:** [LS-007 — Open creative documents](../gaps/LS-007-open-creative-documents.md).
 
 **Implementation exploration:** [Portable/resizable components](../../plans/24-liquid-workspace/plan.md) · [Composable connections](../../plans/45-component-connections/plan.md) · [Agent workspace operations](../../plans/46-agent-workspace-operations/plan.md) · [Component design input](../../plans/24-liquid-workspace/components.md) · [Pack lifecycle](../../plans/06-packs/plan.md). These are proposals, not proof of shipped capabilities.
