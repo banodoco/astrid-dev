@@ -1,3 +1,4 @@
+import re
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -393,6 +394,31 @@ class AnswerSignalTest(unittest.TestCase):
         self.assertEqual(bh.quiet(stopped), [])
         running = self.ctx([c(2, 180, "STATUS h3-p68-manager to: h3-orchestrator")])
         self.assertEqual([f.subject for f in bh.quiet(running)], ["h3-p68-manager"])
+
+    def test_standby_deployer_with_its_hourly_heartbeat_is_not_quiet(self):
+        """Health reads the lane's deployer board, where a standby deployer posts its hourly `standby` STATUS."""
+        ack = c(1, 180, mailbox("h3-deployer-manager", "h3-orchestrator", "ACK", "chat: https://chatgpt.com/c/x", "m-1"))
+        heartbeat = c(2, 50, mailbox("h3-deployer-manager", "h3-orchestrator", "STATUS", "standby\nquiet: 4", "m-2"))
+        boards = {2821: ("board: lane h3 plan 66", [ack]), 3149: ("board: lane h3 deployer", [heartbeat]),
+                  3150: ("board: lane h3 deployers", [])}
+
+        def search(title, pattern, *, root=None):
+            return [{"number": n, "title": name} for n, (name, _) in boards.items() if pattern.match(name)]
+
+        def api(path):
+            return boards[int(re.search(r"/issues/(\d+)/comments", path)[1])][1]
+
+        with patch("boards.find_boards", return_value=[{"number": 2821, "title": "board: lane h3 plan 66"}]), \
+                patch("boards.lane_names", return_value=["h3"]), patch("boards.search_boards", side_effect=search), \
+                patch("boards.planning_repository", return_value="banodoco/astrid-dev"), \
+                patch("boards.api", side_effect=api):
+            self.assertEqual([b["number"] for b in bh.health_boards("16", self.root)], [2821, 3149])
+            posts = bh.collect("16", self.root)
+        self.assertEqual([(p.board, p.type) for p in posts], [(2821, "ACK"), (3149, "STATUS")])
+        self.assertEqual(bh.quiet(bh.Context("16", NOW, posts, self.root)), [])
+        plan_boards_only = [p for p in posts if p.board != 3149]
+        self.assertEqual([f.subject for f in bh.quiet(bh.Context("16", NOW, plan_boards_only, self.root))],
+                         ["h3-deployer-manager"])
 
     def test_brief_lines_name_stopped_managers_and_the_deployer(self):
         self.assertEqual(bh.stopped_managers(self.root, "16"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})

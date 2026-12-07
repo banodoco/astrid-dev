@@ -32,7 +32,8 @@ Five stages. **Prepare** can be done days ahead and touches no running manager; 
    - **Deployer board:** a new issue titled `board: lane <lane> deployer` that takes the deployer's STATUS and its own problems.
    - **Standby deployer:** launch the [deployer](../../roles/deployer.md) now, in a new Codex-app thread that can use the browser, with the launch message from the brief. It runs [on standby](../../roles/deployer/chatgpt.md#standby) until the Lead activates it, so it starts nothing and touches no plan board.
    - **Lane brief PR, left open until switch day.** It carries:
-     - the `**Deployer:**` line (session, plans, `max_active`, `new_per_tick`, and the claims-left phrases the lane accepts), which authorizes the deployer for `task claim`, `task release` and `task accept` on those plans (do not also record it as a plan's Manager);
+     - the `**Deployer:**` line, which authorizes the deployer for `task claim`, `task release` and `task accept` on its plans (do not also record it as a plan's Manager). On one line it carries the session in backticks, `Plans: <numbers>`, the deployer rows, the cards whose READY-PROOFs always go to the orchestrator, and the limits in the words `At most <max_active> open writers and <new_per_tick> new starts`, which `task ready --free` and `--lane` read;
+     - an `**Accepted claims left:**` line, only if the lane accepts claims-left phrases beside `none`: each phrase in backticks, which `task accept` reads;
      - a `Plan board, Plan N` line for each plan;
      - a Stopped plan managers line naming each manager that is switching off;
      - the orchestrator's task-merge authority (the Roles text "merge tasks into their plan branch", which `task close --as orchestrator` checks);
