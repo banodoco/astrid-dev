@@ -2668,16 +2668,22 @@ def _dev_task_release_effects(workspace, args):
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
     heads = _dev_release_branch_head(ctx, row)
     # A hold only the board shows has no Progress to clear; the RELEASE alone answers it.
+    released = _dev_released_progress(row.progress, holder) if _DEV_HOLDER.search(row.progress) else None
+    # Notes too long for the cell (a hand-written 09-B1 cell of 1,115 characters, #2696) move whole
+    # onto the RELEASE post, and the cell points there.
+    notes = released[len("[ ] — "):] if released and len(released) > 600 and released.startswith("[ ] — ") else None
+    if notes:
+        released = "[ ] — notes before release are on the RELEASE post"
     record = (record_from_template(workspace.root, ctx.path / "tasks.md",
-                                   _dev_progress_record(ctx.tasks, row, _dev_released_progress(row.progress, holder)),
-                                   previous=ctx.tasks)
-              if _DEV_HOLDER.search(row.progress) else None)
+                                   _dev_progress_record(ctx.tasks, row, released), previous=ctx.tasks)
+              if released is not None else None)
     # One RELEASE per holder: two holders released at the same head (`none` after two failed
     # starts) each get their own post.
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder} -->"
     body = (f"RELEASE {row.task_id} holder: {holder}\n"
             f"reason: {args.reason.strip()}\n"
-            + "".join(f"branch: {branch}\nhead: {head}\n" for branch, head in heads) + marker)
+            + "".join(f"branch: {branch}\nhead: {head}\n" for branch, head in heads)
+            + (f"notes: {notes}\n" if notes else "") + marker)
     role = _dev_release_role(workspace, ctx, args.session)
     sender = args.session if _dev_closer_mailbox(args.session, role) else role
     reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
