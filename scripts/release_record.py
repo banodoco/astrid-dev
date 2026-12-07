@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -105,6 +106,11 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
     if [value for key, value in fields if key == "Kind"] != [kind]:
         errors.append("kind must match **Kind**")
     previous = _version(previous_version)
+    # The published legacy map already assigned 15 -> 0.0.15; the historical
+    # R15 Draft receipt remains unmodified. Only the exact corrected R16 record
+    # uses that predecessor in place of the earlier recorded Final semver.
+    if number == 16 and _git_blob(body) == R16_CORRECTION_AFTER and (previous is None or previous <= (0, 0, 15)):
+        previous = (0, 0, 15)
     if previous is not None and version is not None and kind in ("patch", "minor", "major"):
         x, y, z = previous
         expected = {"patch": (x, y, z + 1), "minor": (x, y + 1, 0),
@@ -148,6 +154,26 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
     return errors
 
 
+# Owner's bounded R16 metadata correction, #3336. Git blob identities bind every
+# byte of both the published original and the corrected record; no future edit,
+# reversal, deletion or other Final transition is authorized by this exception.
+R16_CORRECTION_BEFORE = "976480551df927fa905a61adac3e69f5ee208c51"
+R16_CORRECTION_AFTER = "e5399656448d315d8965862c0133ab03bd7ce6eb"
+R16_ORIGINAL_MANIFEST = "8bda86fdf260d379dcd4a1834103ec7d3c8c0efb"
+
+
+def _git_blob(value):
+    if value is None:
+        return None
+    raw = value.encode("utf-8") if isinstance(value, str) else value
+    return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+
+
+def is_r16_version_correction(before, after):
+    return (_git_blob(before) == R16_CORRECTION_BEFORE
+            and _git_blob(after) == R16_CORRECTION_AFTER)
+
+
 def change_errors(number: int, before: str | bytes | None,
                   after: str | bytes | None) -> list[str]:
     """A Final R16+ record on the base is immutable, including deletion."""
@@ -155,6 +181,8 @@ def change_errors(number: int, before: str | bytes | None,
         return []
     body = before.decode("utf-8") if isinstance(before, bytes) else before
     if release_brief(body, strict=False)["state"] == "Final" and before != after:
+        if number == 16 and is_r16_version_correction(before, after):
+            return []
         return ["Final release record cannot be changed or deleted"]
     return []
 
