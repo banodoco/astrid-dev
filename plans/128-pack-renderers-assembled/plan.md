@@ -10,7 +10,7 @@
 
 **Estimate:** About 16–19 engineering days.
 
-**Waiting on:** The sense-check re-check; placement in Release 17 by the Lead.
+**Waiting on:** The owner's acceptance of the final scope; placement in Release 17 by the Lead.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

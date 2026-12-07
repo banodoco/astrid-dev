@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (worlds are a renderer, always assembled), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds, and asked that anything making a renderer like Blender hard to add be removed. The owner then accepted D1 and D5 as recommended. Next: a fresh session re-checks the third round of fixes, and the owner reviews the ten statements in the plan.
+**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (worlds are a renderer, always assembled), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds, and asked that anything making a renderer like Blender hard to add be removed. The owner then accepted D1 and D5 as recommended. The sense check accepted the plan on its seventh round. Next: the owner accepts this final scope and the [ten statements](evidence/2026-12-07-ten-statements.md).
 
 **Prior art:**
 - **How a render chooses its engine** (astrid-agent release/17/main 84602b4d):
@@ -32,7 +32,7 @@
 - **Capturing a copy from every export window.** Rejected: a window can hold several composited clips and cannot be split back into one copy per clip (finding 6). A single-clip render gives one copy per clip, and the agent and the editor's button use the same command.
 - **Doing nothing.** Rejected: mixed films with a world cannot render, Python elements never show in the editor, and Plan 125 EA-4 would add a third closed id.
 
-**Challenge:** [Sense check](evidence/2026-12-07-sense-check.md) by Codex on 7 Dec 2026: **HOLD**, 25 findings, run on the earlier, larger draft. Each finding was checked against the source and weighed; outcomes:
+**Challenge:** Done — accepted on the seventh fresh re-check, 7 Dec 2026. The first [sense check](evidence/2026-12-07-sense-check.md) by Codex on 7 Dec 2026: **HOLD**, 25 findings, run on the earlier, larger draft. Each finding was checked against the source and weighed; outcomes:
 1. Default routing already exists. *Adopted:* routing keeps `choose_renderer`; owned clip types count as supported (CR-3).
 2. Fallback needs positive support. *Adopted:* a timeline no backend fully supports is refused, naming the clip, renderer and recovery (CR-3). The world-only exception was later superseded by D2 (CR-9).
 3. Entry points differ. *Adopted:* CR-3 names the CLI, host, export task and app gate, each keeping its own selector rules.
@@ -107,7 +107,7 @@ A sixth fresh [re-check](evidence/2026-12-07-sense-check-recheck-6.md) at `2f039
 - N1 (cutover needs the audio speed support). *Adopted:* CR-9 depends on CR-8; its cutover proof runs after CR-8 is integrated.
 - N2 (statement 4). *Adopted:* its approval clause names the compatibility cases and the title grid.
 
-Next: a fresh session confirms these two fixes.
+A seventh fresh [re-check](evidence/2026-12-07-sense-check-recheck-7.md) at `4cde63864`: **ACCEPT**. Its one non-blocking note (statement 4 should keep the review and alpha pass criteria apart from the cases the owner may approve) is *adopted*.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
