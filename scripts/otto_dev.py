@@ -398,7 +398,8 @@ _DEV_READY_LINE = re.compile(r"(?m)^\*\*Readiness:\*\* [^\r\n]*\n?")
 _DEV_PENDING = re.compile(
     r"(?mi)^[ \t]*(?:(?:#{1,6}|[-*+]|\d+[.)])[ \t]+)?"
     r"(?:\[[ xX]\][ \t]+)?(?:\*\*[^*\r\n]+:\*\*[ \t]*)?\*{0,2}Pending\b")
-_DEV_REVIEW = re.compile(r"(?:RS\d+[a-z]?|R)")
+# A row carried from an earlier release keeps its release and plan prefix: R16-31-R, R16-31-RS1.
+_DEV_REVIEW = re.compile(r"(?:R\d+-\d+-)?(?:RS\d+[a-z]?|R)")
 _DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
 _DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
 

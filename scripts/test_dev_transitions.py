@@ -2979,6 +2979,29 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "--session", self.MANAGER, "--as", "manager")
         self.accepted("task-claim", *review_claim)
 
+    def test_a_carried_review_row_keeps_its_release_and_plan_prefix(self):
+        # Plan 31's R16-31-R (#2696 7487785989): review verdict refused "reviews exist only as R or
+        # RS rows" for a review row carried from Release 16.
+        from otto_dev import _DEV_REVIEW
+
+        for card in ("R", "RS1", "RS2b", "R16-31-R", "R16-31-RS1"):
+            self.assertTrue(_DEV_REVIEW.fullmatch(card), card)
+        for card in ("R16-31-R1.1", "R16-31-B", "R16-31-6", "R1.2", "D-1", "R16-R"):
+            self.assertFalse(_DEV_REVIEW.fullmatch(card), card)
+
+    def test_review_verdict_accepts_a_carried_review_row(self):
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        carried = re.sub(r"(?m)^\| R (.+)$", r"| R16-1-R \1", text)
+        self.assertNotEqual(carried, text)
+        self.tasks.write_text(carried, encoding="utf-8")
+        from otto_dev import _dev_context, _dev_review_row
+        from types import SimpleNamespace
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        row, used, maximum = _dev_review_row(ctx, "R16-1-R")
+        self.assertEqual(row.task_id, "R16-1-R")
+
     def test_review_start_treats_a_card_a_closed_stop_covered_as_order_only(self):
         self.define()
         self.claim()
