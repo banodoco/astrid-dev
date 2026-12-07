@@ -1,0 +1,109 @@
+diff --git a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py b/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py
+index 8c6c33dcc..0c1700932 100644
+--- a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py
++++ b/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py
+@@ -35,6 +35,9 @@ from astrid.packs.rendering.rendering.renderers.ffmpeg.support import _canvas, i
+ ELEMENT_PASS_VERSION = "1"
+ REMOTION_ADAPTER = "remotion"
+ PYTHON_ADAPTER = "python"
++THREEJS_ADAPTER = "threejs"
++LIVE_SCENE_CLIP_TYPE = "haus.astrid.liveScene"
++THREEJS_COMPOSITION_ID = "ThreeTimelineComposition"
+ INTERMEDIATE_PREFIX = "astrid-element-window-"
+ _REMOTION_CONFIG_KEYS = ("project_dir", "composition_id", "theme_path", "min_free_gb")
+ # Pack files whose change can change an element's pixels.  The element's own
+@@ -327,6 +330,8 @@ def clip_adapter(clip: Mapping[str, Any], *, theme_path: Path | None = None,
+     """Adapter of a clip's element.  A clip that does not resolve stays a Remotion
+     clip, so the Remotion path reports unregistered elements exactly as before."""
+ 
++    if clip.get("clipType") == LIVE_SCENE_CLIP_TYPE:
++        return THREEJS_ADAPTER
+     try:
+         element, _label = (lookup or _ElementLookup(theme_path)).find(clip)
+     except Exception:  # noqa: BLE001
+@@ -389,6 +394,10 @@ def _element_digests(
+     lookup = _ElementLookup(theme_path, registry=registry)
+     digests: dict[str, str] = {}
+     for clip in clips:
++        if clip.get("clipType") == LIVE_SCENE_CLIP_TYPE:
++            package = (clip.get("app") or {}).get("liveScene") or {}
++            digests[f"liveScene:{clip.get('id')}"] = str(package.get("revision"))
++            continue
+         element, label = lookup.find(clip)
+         if label not in digests:
+             if element_adapter_id(element) == PYTHON_ADAPTER:
+@@ -427,6 +436,32 @@ def _render_with_remotion(
+     return (workspace / result.video.path).resolve()
+ 
+ 
++def _render_with_threejs(
++    request: RenderRequest,
++    sub_timeline: Mapping[str, Any],
++    *,
++    workspace: Path,
++    config: Mapping[str, Any],
++) -> Path:
++    """Render one world window with ``rendering.threejs``; return its ProRes 4444 file."""
++
++    from astrid.packs.rendering.rendering.renderers.threejs import run as threejs_backend
++
++    workspace.mkdir(parents=True, exist_ok=True)
++    timeline_path = workspace / "timeline.json"
++    timeline_path.write_text(json.dumps(sub_timeline, sort_keys=True), encoding="utf-8")
++    sub_request = RenderRequest(
++        schema_version=SCHEMA_VERSION,
++        timeline_path=str(timeline_path),
++        output_name="element-window.mov",
++        assets_registry_path=request.assets_registry_path,
++        materialized_root=request.materialized_root,
++        materialized_objects=dict(request.materialized_objects),
++    )
++    result = threejs_backend._protocol_render(sub_request, workspace=workspace)
++    return (workspace / result.video.path).resolve()
++
++
+ def _render_with_python(request: RenderRequest, sub_timeline: Mapping[str, Any], **kwargs: Any) -> Path:
+     """Render one window of Python-adapter element clips; return its ProRes 4444 file."""
+ 
+@@ -490,6 +525,8 @@ def resolve_element_clips(
+                 from astrid.packs.rendering.rendering.renderers.ffmpeg import python_adapter
+ 
+                 digests_by_adapter[adapter] = python_adapter.renderer_digest()
++            elif adapter == THREEJS_ADAPTER:
++                digests_by_adapter[adapter] = renderer_digest(project_dir, THREEJS_COMPOSITION_ID)
+             else:
+                 digests_by_adapter[adapter] = renderer_digest(project_dir, composition_id)
+         return digests_by_adapter[adapter]
+@@ -510,7 +547,7 @@ def resolve_element_clips(
+     records: list[dict[str, Any]] = []
+     for index, window in enumerate(windows):
+         sub = window_timeline(timeline_data, window)
+-        if window.adapter not in (REMOTION_ADAPTER, PYTHON_ADAPTER):
++        if window.adapter not in (REMOTION_ADAPTER, PYTHON_ADAPTER, THREEJS_ADAPTER):
+             raise ValueError(
+                 f"Element clips {[clip.get('id') for clip in window.clips]} use unsupported "
+                 f"runtime adapter {window.adapter!r}"
+@@ -531,6 +568,10 @@ def resolve_element_clips(
+                     elements=[lookup.find(clip)[0] for clip in window.clips],
+                     assets=resolved_assets, assets_dir=assets_path.parent,
+                 )
++            elif window.adapter == THREEJS_ADAPTER:
++                produced = (render_window or _render_with_threejs)(
++                    request, sub, workspace=pass_dir / f"window-{index}", config=config,
++                )
+             else:
+                 produced = (render_window or _render_with_remotion)(
+                     request, sub, workspace=pass_dir / f"window-{index}", config=config,
+diff --git a/astrid/packs/rendering/rendering/renderers/ffmpeg/support.py b/astrid/packs/rendering/rendering/renderers/ffmpeg/support.py
+index 9f7756426..241f23624 100644
+--- a/astrid/packs/rendering/rendering/renderers/ffmpeg/support.py
++++ b/astrid/packs/rendering/rendering/renderers/ffmpeg/support.py
+@@ -145,7 +145,7 @@ def is_media_clip(clip: Mapping[str, Any], track: Mapping[str, Any]) -> bool:
+ # live scenes that need another composition, its own audio-reactive path).
+ _NON_ELEMENT_CLIP_TYPES = frozenset({
+     "media", "video", "image", "audio", "hold", "text",
+-    "effect-layer", "haus.astrid.liveScene", audio_reactive_colour.EFFECT_ID,
++    "effect-layer", audio_reactive_colour.EFFECT_ID,
+ })
+ 
+ 
