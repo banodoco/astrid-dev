@@ -1,5 +1,5 @@
 ---
-description: The deployer's 10-minute tick when worker chats are ChatGPT conversations opened in the browser. Confirm starts, relay replies, nudge silence, then start up to two Ready cards.
+description: The deployer's 30-minute tick when worker chats are ChatGPT conversations opened in the browser. Confirm starts, relay replies, nudge silence, then start up to two Ready cards.
 ---
 
 # Deploy ChatGPT chats
@@ -15,7 +15,7 @@ A deployer launched before its lane switches (see [switch a lane](../../shared/w
 - **First STATUS.** One post on its deployer board, addressed to the lane orchestrator, saying `standby`, with its automation (hourly while on standby) and the account's concurrent chat limit.
 - **Heartbeat.** Hourly: run `git pull --ff-only`, read the deployer board only (`python3 scripts/boards.py inbox` for that board), and post one STATUS there, to the lane orchestrator, whose first body line is `standby`. Health reads that STATUS, so a deployer on standby never shows as quiet. Read no plan board.
 - **Stay passive.** No `task claim`, `task release`, `task accept`, chat, ACK, progress PR or post other than the hourly STATUS, whatever a plan board shows.
-- **Activate.** Only a `RULING` from the Lead on the deployer board whose first body line is `ACTIVATE` ends standby. Then set the automation to the 10-minute tick under the [adaptive cadence](../../shared/workstreams/check-in.md#adaptive-cadence), read the lane brief, adopt each handed-over chat as the switch page's adopt step says, and start the tick below. A RULING from anyone else, or one with a different first line, is not an activation.
+- **Activate.** Only a `RULING` from the Lead on the deployer board whose first body line is `ACTIVATE` ends standby. Then set the automation to your two minutes in the release's lane slots ([lane cadence](../../shared/workstreams/check-in.md#lane-cadence)), read the lane brief, adopt each handed-over chat as the switch page's adopt step says, and start the tick below. A RULING from anyone else, or one with a different first line, is not an activation.
 - **Back to standby.** A RULING from the Lead whose first body line is `STANDBY` puts it back: finish any delivery in progress, post one STATUS, and go back to the hourly heartbeat.
 
 ## Outcome

@@ -1627,8 +1627,13 @@ def _dev_legacy_merge(ctx, row):
                      "close it with task close")
 
 
-def _dev_check_dependencies(ctx, row):
+def _dev_check_dependencies(ctx, row, closures=None):
     dependencies = _dev_dependencies(ctx, row)
+    if closures is None and any(not _dev_closed(other, ctx) for other in dependencies):
+        closures = _dev_plan_closures(ctx)
+    # A card the plan board shows closed by task close or accept counts as closed before its
+    # tick reaches this checkout, and is checked below on the facts its MERGED post records.
+    dependencies = tuple(_dev_board_closed_row(ctx, other, closures) or other for other in dependencies)
     missing = [other.task_id for other in dependencies if not _dev_closed(other, ctx)]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged dependencies {', '.join(missing)} "
@@ -2097,9 +2102,10 @@ def _dev_claim_effects(workspace, args):
     return tuple(effects)
 
 
-def _dev_claim_problems(ctx, row, holder):
-    """What blocks `holder` (None: a new holder) from claiming an open card."""
-    _dev_check_dependencies(ctx, row)
+def _dev_claim_problems(ctx, row, holder, closures=None):
+    """What blocks `holder` (None: a new holder) from claiming an open card. `closures` are the plan
+    board's tool closes (`_dev_board_closures`) when the caller has read them already."""
+    _dev_check_dependencies(ctx, row, closures)
     if _dev_is_38_continuation(ctx, row):
         original, held, closed = _dev_38_continuation_state(row)
         if closed:
@@ -2141,7 +2147,12 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    return (_dev_claim_problems(ctx, row, args.holder)
+    closures = _dev_plan_closures(ctx)
+    closure = closures.get(row.task_id)
+    if closure:
+        return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
+                "its tick is not on main yet: land the progress PR instead of claiming it again"]
+    return (_dev_claim_problems(ctx, row, args.holder, closures)
             + _dev_reservation_problems(ctx, row, args.holder)
             + _dev_released_holder_problems(ctx, row, args.holder))
 
@@ -2206,6 +2217,10 @@ def _dev_task_ready_lines(workspace, args):
     if ctx.fields["Status"] != "active":
         raise ValueError("task ready requires an active authorized plan (start-session)")
     lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK"), 0)
+    # The board's MERGED posts close cards before their ticks reach main; read the board once.
+    posts = getattr(args, "posts", None)
+    closures = (_dev_board_closures(posts, ctx.number) if posts is not None
+                else _dev_plan_closures(ctx))
 
     def add(kind, text):
         counts[kind] += 1
@@ -2219,6 +2234,13 @@ def _dev_task_ready_lines(workspace, args):
                 or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
                 # An observation row ("Open") is carried to a review, not a card.
                 or row.progress == "Open"):
+            continue
+        closure = closures.get(row.task_id)
+        if closure:
+            # Closed by task close or accept, whose tick is still only in a progress checkout:
+            # not a card to offer or hold, and the debt stays visible until the progress PR lands.
+            add("CHECK", f"{row.task_id}: closed on the board ({closure['url'] or 'comment ' + closure['id']}); "
+                         "its tick is not on main yet — land the progress PR")
             continue
         try:
             if _dev_is_38_continuation(ctx, row):
@@ -2243,14 +2265,14 @@ def _dev_task_ready_lines(workspace, args):
                                f"{hold[2].strip()}")
                 continue
             try:
-                problems = _dev_claim_problems(ctx, row, None)
+                problems = _dev_claim_problems(ctx, row, None, closures)
             except _DevWaiting as exc:
                 add("WAITING", f"{row.task_id} on {exc.waiting}")
                 continue
             except ValueError as exc:
                 try:
                     unclosed = [d.task_id for d in _dev_dependencies(ctx, row)
-                                if not _dev_closed(d, ctx)]
+                                if not _dev_closed(d, ctx) and not _dev_board_closed_row(ctx, d, closures)]
                 except ValueError:
                     unclosed = []
                 if unclosed:
@@ -2301,13 +2323,92 @@ def _dev_board_posts(comments):
                       if created else None, "kind": fields["type"], "sender": fields.get("from_session", ""),
                       "to": {fields.get("to_session", ""), fields.get("to", "")} - {""},
                       "reply_to": fields.get("reply_to", ""), "message_id": fields.get("message_id", ""),
-                      "body": body})
+                      "body": body, "url": item.get("html_url")})
     return posts
 
 
 def _dev_post_ids(post):
     """The ids a reply may name for a board post: its comment id or its message_id."""
     return {post["id"]} | ({post["message_id"]} if post["message_id"] not in ("", "none") else set())
+
+
+def _dev_board_closures(posts, plan):
+    """Cards the plan board shows closed by `task close` or `task accept`: card -> its MERGED post
+    (merge, closed line, comment id and url), the post carrying the tool's marker
+    `<!-- otto:plan:<N>:task:<card>:merge:<sha|proof-only> -->`. The same command writes the tick
+    in a progress checkout; the tick reaches main only with a progress PR, so until then the board
+    is where the close is recorded."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):merge:([0-9a-f]{{40}}|proof-only) -->$")
+    closures = {}
+    for post in posts:
+        found = marker.search(post["body"]) if post["kind"] == "MERGED" else None
+        if found:
+            closed = [line for line in post["body"].splitlines() if line.startswith("closed:")]
+            closures[found[1]] = {"card": found[1], "merge": found[2], "id": post["id"], "url": post.get("url"),
+                                  "closed": closed[0] if len(closed) == 1 else ""}
+    return closures
+
+
+def _dev_plan_closures(ctx):
+    """`_dev_board_closures` of the plan's own board; none when the board cannot be read, so a
+    dependency then reads as unclosed, as it did before the board was consulted."""
+    try:
+        posts = _dev_board_posts(_dev_comments(ctx, _dev_board(ctx)))
+    except (ValueError, OSError, RuntimeError):
+        return {}
+    return _dev_board_closures(posts, ctx.number)
+
+
+# The closed lines task accept and task close write on their MERGED post (see
+# `_dev_dependency_merge` and `_dev_proof_only_dependency`, which check the same shapes).
+_DEV_ACCEPTED_LINE = re.compile(r"closed: accepted by fast-forward, proof (\S+) \(READY-PROOF (\S+)\), "
+                                r"((?:also [^;]*; )*)claims left: (\S.*), branch retained at ([0-9a-f]{40})")
+_DEV_CLOSED_LINE = re.compile(r"closed: proof (\S+) \(READY-PROOF (\S+)\), review \S.*?(?:, tree matches)?, "
+                              r"claims left: (\S.*), (?:plan tip [0-9a-f]{40} merged into release/\d+/main, )?"
+                              r"(?:branch deleted|branch retained at [0-9a-f]{40}|no branch \(nothing pushed\))"
+                              r"(?:, worktree removed)?")
+
+
+def _dev_closure_progress(closure):
+    """The Progress tick task accept or task close wrote with this MERGED post, rebuilt from its
+    closed line, or None when the line is not one the tool writes."""
+    merge, line = closure["merge"], closure["closed"]
+    accepted = _DEV_ACCEPTED_LINE.fullmatch(line)
+    if accepted and accepted[5] == merge:
+        run, ready, also, claims = accepted.groups()[:4]
+        return f"[x] merged {merge}; READY-PROOF {ready}; proof {run}; {also}claims left: {claims}"
+    closed = _DEV_CLOSED_LINE.fullmatch(line)
+    if not closed:
+        return None
+    proof, ready, claims = closed.groups()
+    if merge == "proof-only":
+        return (f"[x] proof-only, nothing pushed; accepted receipt {proof}; READY-PROOF {ready}; "
+                f"claims left: {claims}")
+    return f"[x] merged {merge}; READY-PROOF {ready}; proof {proof}; claims left: {claims}"
+
+
+def _dev_board_closed_row(ctx, row, closures):
+    """`row` with the tick its board MERGED post records, when the board closed it but this
+    checkout's row is still open (its progress PR has not landed); else None. Dependency checks
+    then verify that tick exactly as they verify one on main."""
+    from dataclasses import replace
+
+    closure = (closures or {}).get(row.task_id)
+    if (not closure or _dev_closed(row, ctx) or _DEV_REVIEW.fullmatch(row.task_id)
+            or _dev_is_38_continuation(ctx, row)):
+        return None
+    progress = _dev_closure_progress(closure)
+    return replace(row, progress=progress) if progress else None
+
+
+def _dev_start_ack(body):
+    """`(chat, base)` from a start ACK's body, or None when it names no chat. A start ACK names its
+    chat on a `chat:` line, or (as written before the line existed) as a ChatGPT link anywhere."""
+    chat = (re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
+    link = _DEV_CHAT_LINK.search(body)
+    if not chat and not link:
+        return None
+    return chat or link[0], (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
 
 
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
@@ -2355,15 +2456,14 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
+                elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
+                    # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
+                    # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
+                    entry["chat"], entry["base"] = _dev_start_ack(body)
             elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif (kind == "ACK" and post["reply_to"] in entry["reservation_ids"]
-                  and (re.search(r"(?m)^chat:", body) or _DEV_CHAT_LINK.search(body))):
-                # A start ACK names its chat on a `chat:` line, or (as written before the line existed)
-                # as a ChatGPT link anywhere in the reply.
-                entry["chat"] = ((re.search(r"(?m)^chat:[ \t]*(\S+)", body) or [None, None])[1]
-                                 or _DEV_CHAT_LINK.search(body)[0])
-                entry["base"] = (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
+            elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
+                entry["chat"], entry["base"] = _dev_start_ack(body)
                 entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
@@ -2470,6 +2570,8 @@ def _dev_plan_holders(workspace, number, now):
     if not ctx.lane:
         orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
     posts = _dev_board_posts(_dev_comments(ctx, board))
+    # `task ready --free` reads the same posts for the plan's board closes.
+    ctx.posts = posts
     held = {m[1] for post in posts if post["kind"] == "STATUS"
             for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$", post["body"])] if m}
     repositories = _dev_push_repositories(ctx)
@@ -2527,9 +2629,10 @@ def _dev_task_holder_lines(workspace, args):
                 raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
             plans, prefixed = lane_plans, True
-    lines, states, opens = [], [], 0
+    lines, states, opens, posts = [], [], 0, {}
     for number in plans:
         ctx, found = _dev_plan_holders(workspace, number, now)
+        posts[number] = getattr(ctx, "posts", None)
         for state in found:
             state["plan"], state["ctx"] = number, ctx
             states.append(state)
@@ -2556,7 +2659,7 @@ def _dev_task_holder_lines(workspace, args):
     for number in plans:
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
-        for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
+        for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))):
             card = re.fullmatch(r"READY (\S+)", ready)
             if not card or (number, card[1]) in held_cards:
                 continue
@@ -2685,17 +2788,31 @@ def _dev_task_release_role_guard(workspace, args):
     return []
 
 
+def _dev_release_row(ctx, card):
+    """The card's row, or, when tasks.md has no row for it, a stand-in with an empty Progress cell.
+    A row split or renamed after its claim (Plan 09's 09-B became 09-B1 and 09-B2) leaves the
+    board's open RESERVATION holding an account slot; only its RELEASE can free it."""
+    matches = [row for row in ctx.rows if row.task_id == card]
+    if not matches:
+        return SimpleNamespace(task_id=card, progress="", outcome="", scope="", rowless=True)
+    return _dev_task_row(ctx, card)
+
+
 def _dev_task_release_guard(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] != "active":
         return ["task release requires an active authorized plan (start-session)"]
     _dev_token(args.expected_holder, "expected holder")
-    row = _dev_task_row(ctx, args.card)
-    if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
-        return [f"{row.task_id}: release an open non-review task card"]
-    held = _DEV_HOLDER.search(row.progress)
+    row = _dev_release_row(ctx, args.card)
     board = _dev_board(ctx)
     reserved = _dev_open_reservation(ctx, board, row.task_id)
+    if getattr(row, "rowless", False):
+        if reserved is None:
+            return [f"{row.task_id}: no row in tasks.md and no open RESERVATION on the plan board; "
+                    "nothing to release"]
+    elif _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
+        return [f"{row.task_id}: release an open non-review task card"]
+    held = _DEV_HOLDER.search(row.progress)
     if not held:
         # A RESERVATION holds its card from its own post, before its progress PR reaches main.
         if not (_dev_unclaimed_progress(row.progress) and reserved):
@@ -2743,7 +2860,7 @@ def _dev_task_release_effects(workspace, args):
     from otto.effects import record_from_template
 
     ctx = _dev_context(workspace, args)
-    row = _dev_task_row(ctx, args.card)
+    row = _dev_release_row(ctx, args.card)
     board = _dev_board(ctx)
     holder = args.expected_holder
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
