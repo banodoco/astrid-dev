@@ -1,0 +1,81 @@
+---
+description: Run a lane's judgement when a deployer runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the deployer's next tick can fill every slot.
+---
+
+# Orchestrate a deployer lane
+
+## When to use
+
+You are the orchestrator of a lane whose brief has a `**Deployer:**` line. The lane has no plan managers: the [deployer](../../roles/deployer.md) starts chats, delivers replies and runs `task accept`, and you make every decision it can't. A lane run by plan managers follows the [orchestrator role](../../roles/orchestrator.md) instead.
+
+## Outcome
+
+At the end of each tick, nothing in your lane waits on you:
+- every READY-PROOF and BLOCKED is answered;
+- each plan has a READY card for the deployer's next starts;
+- every card closed on its board has its tick on main;
+- every silent chat is nudged or released.
+
+## Inputs
+
+- The lane brief, your master document: its plans, order, Deployer line limits and Standing rulings.
+- `python3 scripts/astrid_dev.py task pulse --lane <brief> --hours 1`: what happened in the last hour, per plan, with the flags.
+- `python3 scripts/astrid_dev.py task ready --lane <brief> --held`: each holder's state and the post to act on.
+- The plan boards and your lane board.
+
+## Procedure
+
+Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
+
+1. **Read the pulse.** Run `task pulse --lane <brief> --hours 1`. Each flag is a fault to clear this tick:
+
+   | Flag | What it means | Step that clears it |
+   | --- | --- | --- |
+   | `PROOF WAITING` | a READY-PROOF unanswered over 60 minutes | 2 |
+   | `EMPTY QUEUE` | a free slot and no READY card | 4 |
+   | `NO CLOSE` | cards held, none accepted in the window | 2 and 3 |
+   | `SILENT CHATS` | a stale or nudged holder | 6 |
+   | `IDLE SLOTS` | a free slot and a READY card, but nothing started | the deployer's; if it repeats, a TOOL-FAULT (step 7) |
+   | `OVER CAP` | more open writers than the lane's cap | release dead chats (step 6) |
+
+2. **Answer every proof.** The deployer accepts the proofs that pass `task accept`'s checks. You get the ones its Deployer line routes to you, and the ones it refused, with the command's reason. For each:
+   - **accept**, with `task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling>`. The RULING replies to the READY-PROOF by its comment id or message_id. It accepts claims left you agree with. It also passes a red run when you have compared it with a base run by test id: say `0 new failures by id` and name the base run in the same RULING;
+   - **or** post a RESUME to the holder that says what to fix.
+
+   No READY-PROOF waits longer than one tick.
+3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. Take every decision that is yours to take. Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
+4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](sense-check.md#card-check):
+   - an open dependency;
+   - a vague card;
+   - a card that spans two repositories;
+   - a prose Depends cell: rewrite it into card ids, which `task ready` resolves;
+   - a hold.
+
+   Fix the rows by progress PR. Split, unblock or record the wait. Cards are ready by default.
+5. **Land the ticks.** `task ready` prints `CHECK <card>: closed on the board …; land the progress PR` for a card that is closed but not yet ticked on main. Merge or open that progress PR, so its dependents unblock.
+6. **Deal with silent chats.** For a `SILENT CHATS` card, have the deployer nudge it. On the evidence of a dead chat, release it with `task release`. The deployer restarts the card once on its branch head. A second death of the same card is yours to decide: a smaller card, another route, Release 18, or the owner.
+7. **Report tool faults; don't work around them.** A refusal or a state you believe is wrong goes to the Lead as a TOOL-FAULT, with the exact command and its output. Never edit a record by hand to get past a tool.
+8. **Post one STATUS** on your lane board:
+   - the pulse counts for the hour;
+   - each flag and what you did about it;
+   - `ready not dispatched:`;
+   - the decisions pending.
+
+   A quiet tick is one line.
+
+**Every other tick (hourly):**
+- read the diffs of accepted cards at the plan's review rows, and start reviews when due (`review start` passes for you with no manager in the lane);
+- when a plan's cards are all closed, merge the release branch forward and open the plan PR.
+
+Mechanical reads, such as a CI run by id or a long log, go to cheap helpers.
+
+## Limits
+
+- **Prove the card, not the world.** Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` ([manager rule 11](../../roles/manager.md)).
+- **Never leave a slot idle for a decision you could have taken.** "Waiting for the current card" is not a reason to leave a plan without a READY card.
+- **The deployer judges nothing.** Anything it posts to you is a decision for you. You don't start chats, deliver messages or publish progress PRs: those are the deployer's.
+- **Each ruling that covers more than one card reaches the lane brief's Standing rulings in the same PR.**
+
+## Completion
+
+The tick is complete when the STATUS is posted and the next pulse shows none of your flags. The Lead reads the release-level pulse at :07 and :37 and takes up any flag still standing.

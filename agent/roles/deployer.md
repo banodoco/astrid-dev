@@ -39,7 +39,8 @@ Anything that needs a decision goes to the lane orchestrator on its plan board.
 Follow the workstream for how the lane starts its chats:
 
 - [Deploy ChatGPT chats](deployer/chatgpt.md): the tick when chats are ChatGPT conversations opened in the browser.
-- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md): how a lane moves from per-plan managers to one deployer.
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md): how a lane moves from per-plan managers to one deployer.
 
 ## Handoff
 
@@ -85,5 +86,6 @@ Use these within the deployer's authority; selecting one does not grant new perm
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
 - [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
 <!-- shared-workstreams:end -->
