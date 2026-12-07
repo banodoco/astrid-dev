@@ -1493,6 +1493,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"{note}; holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_a_recorded_hold_is_neither_ready_nor_claimable(self):
+        # dependable deployer, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
+        # Progress said "[ ] blocked: receiving interface and writer reservation".
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+
+        def set_d1(progress):
+            lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
+            row = next(i for i, line in enumerate(lines) if line.startswith("| D-1"))
+            cells = lines[row].rstrip("\n").split("|")
+            cells[-2] = f" {progress} "
+            lines[row] = "|".join(cells) + "\n"
+            self.tasks.write_text("".join(lines), encoding="utf-8")
+
+        for progress, expected in (
+                ("[ ] blocked: receiving interface and writer reservation",
+                 "WAITING D-1 blocked: receiving interface and writer reservation"),
+                ("[ ] waiting on Plan 38 on release/17/main; Lead's by-id gate",
+                 "WAITING D-1 on Plan 38 on release/17/main")):
+            with self.subTest(progress=progress):
+                set_d1(progress)
+                result = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+                self.assertIn(expected, result)
+                self.assertNotIn("READY D-1", result)
+                self.refused("Progress records a hold", "task-claim", self.plan, "D-1",
+                             "--session", self.MANAGER, "--holder", self.WORKER)
+        set_d1("[ ]")
+        self.assertIn("READY D-1", _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)))
+
     def test_claim_still_refuses_an_open_cell_that_records_a_merge(self):
         self.define(two_tasks=True)
         self.claim()
