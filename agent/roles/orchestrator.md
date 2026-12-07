@@ -38,7 +38,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a deployer
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Match the deployer's tick: check in every 10 minutes while proofs, blocks or routed cards are arriving, and drop to hourly after 3 quiet check-ins ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence)), so a routed proof never waits behind a slow orchestrator. Each check-in:
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](../shared/workstreams/check-in.md#lane-cadence)). The deployer does the mechanical work; you answer what it routes to you. Each check-in:
 
 Start with `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`: it lists every holder with its state and the board id to act on, so you read no board by hand to find what is waiting.
 

@@ -28,13 +28,16 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 
 Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR.
 
-### Adaptive cadence
+### Lane cadence
 
-A role whose Check-ins give it a fast cadence (a deployer's tick, an orchestrator of a lane with a deployer) runs fast only while there is work. A check-in is **quiet** when it found nothing addressed to it, no proof or result to judge and nothing to start or deliver. After 3 quiet check-ins in a row, drop to the hourly floor; the first check-in that is not quiet returns to the fast cadence. Each STATUS carries `quiet: <n>`, so a replacement knows where the count stands.
-
-- **Floor.** The role's scheduled pointer stays hourly and never changes. A Claude session cannot schedule a cron under an hour, so the floor is always that pointer.
-- **Fast.** At the end of each check-in that is not quiet, or while `quiet` is below 3, arm one follow-up at the fast interval: `send_later` in a Claude session, the automation's interval in the Codex app. Keep at most one follow-up pending; never arm a second.
-- **Wake.** A message sent to the session (`send_message`, the Lead or owner in chat) wakes it at once; that check-in is not quiet and restarts the fast cadence. A board post addressed to a role running at the floor waits at most an hour; a sender that needs it sooner also sends a message.
+A lane run by a deployer has two roles that check in often: its orchestrator and its deployer. Each checks in **every 30 minutes at its own two minutes**, set in the release's lane slots, busy or not (owner, 7 Dec 2026).
+- **Order:** the orchestrator's slot is 5 minutes before its deployer's, so its answers are on the board when the deployer acts.
+- **No collisions:** no two roles share a minute, so their Chrome and GitHub use never coincide.
+- **Scheduling:**
+  - A Claude session can't schedule under an hour, so it keeps two hourly scheduled tasks, 30 minutes apart.
+  - A Codex-app deployer sets its automation to its two minutes (`BYMINUTE=<a>,<b>`).
+- **Each STATUS** names its `slot: :MM/:MM`.
+- **Wake:** a message sent to the session (`send_message`, the Lead or owner in chat) still wakes it at once.
 
 ### Hourly
 
@@ -49,7 +52,7 @@ Pull main, re-read your master document, read boards by cursor, answer every REQ
 
 | Depth | Default | Procedure |
 | --- | --- | --- |
-| Hourly | All roles, 60 min, faster only as the role's Check-ins set it ([adaptive cadence](#adaptive-cadence)) | Shared loop and role links above |
+| Hourly | All roles, 60 min, faster only as the role's Check-ins set it ([lane cadence](#lane-cadence)) | Shared loop and role links above |
 | Zoom-out | Lead, 6 h above the threshold | [Zoom-out](../../roles/leader/zoom-out.md); an orchestrator runs it over its own lane when its Zoom-out row has a cadence, not `off` |
 | Deep | Lead, 24 h | [Adherence deep audit](../../roles/leader/adherence.md#steps), also on the occasions named there |
 

@@ -4,13 +4,13 @@
 
 **Goal:** Anyone can add a renderer to Astrid in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg with a proper audio mix; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
 
 **Estimate:** About 15–18 engineering days.
 
-**Waiting on:** The owner's acceptance of the final scope; placement in Release 17 by the Lead.
+**Waiting on:** Nothing. Active since 7 Dec 2026; the dependable lane's deployer takes its cards, with no plan manager.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

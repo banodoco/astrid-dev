@@ -80,11 +80,11 @@ class SignalTest(unittest.TestCase):
 
     def test_quiet_names_a_bare_role_by_its_from_session(self):
         body = mailbox("manager", "orchestrator", "STATUS", "ok", "m-1").replace(
-            "\nto:", "\nfrom_session: r16-p31-manager\nto:", 1)
-        found = bh.quiet(ctx([c(1, 180, "STATUS r16-p31-manager to: orchestrator"), c(2, 20, body)]))
+            "\nto:", "\nfrom_session: r17-p09-manager\nto:", 1)
+        found = bh.quiet(ctx([c(1, 180, "STATUS r17-p09-manager to: orchestrator"), c(2, 20, body)]))
         self.assertEqual(found, [])
         found = bh.quiet(ctx([c(2, 180, body)]))
-        self.assertEqual([f.subject for f in found], ["r16-p31-manager"])
+        self.assertEqual([f.subject for f in found], ["r17-p09-manager"])
 
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
@@ -95,6 +95,15 @@ class SignalTest(unittest.TestCase):
         found = bh.unanswered(ctx(asks + answers))
         self.assertEqual([f.refs for f in found], [["12"]])
         self.assertIn("(the Lead)", found[0].subject)
+
+    def test_an_askers_own_addendum_does_not_answer_its_ask(self):
+        # core-orchestrator's addendum replying to its own REQUEST hid it for 2.5 h (#2696 7486851585).
+        ask = c(10, 150, mailbox("core-orchestrator", "release-17-lead", "REQUEST", "stop rule", "m-1"))
+        addendum = c(11, 120, mailbox("core-orchestrator", "release-17-lead", "STATUS", "addendum", "m-2", reply_to="m-1"))
+        found = bh.unanswered(ctx([ask, addendum]))
+        self.assertEqual([f.refs for f in found], [["10"]])
+        ruling = c(12, 10, mailbox("release-17-lead", "core-orchestrator", "RULING", "A", "m-3", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([ask, addendum, ruling])), [])
 
     def test_load_counts_asks_per_sender_hour(self):
         many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
