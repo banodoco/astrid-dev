@@ -1,7 +1,7 @@
-"""`release bring-ins`, `release bring-in-request` and the Lead's BRING-IN pulse flags.
+"""`release contributions`, `release contribution-request` and the Lead's CONTRIBUTION pulse flags.
 
-The 2084 bring-in REQUEST (#2696 7484286673) sat unplaced for nine hours: nothing listed bring-ins
-or said whose step was next. These cases derive each state from a synthetic Lead board and stubbed
+The 2084 miscellaneous release contribution REQUEST (#2696 7484286673) sat unplaced for nine hours:
+nothing listed contributions or said whose step was next. These cases derive each state from a synthetic Lead board and stubbed
 GitHub reads."""
 import io
 import json
@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-import bring_ins as bi
+import release_contributions as bi
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
 LEAD = "release-17-lead"
@@ -24,8 +24,8 @@ def post(id, minutes_ago, sender, kind, body, reply_to="none", message_id=""):
                           "body": f"{head}\n\n{body}"})
 
 
-def block(branch, sha="1a2b3c4d", repo="astrid-agent", issues="#3264 #3265"):
-    return f"bring-in: {repo} {branch} {sha} issues: {issues}"
+def block(branch, sha="1a2b3c4d", repo="astrid-agent", issues="#3264 #3265", key="contribution"):
+    return f"{key}: {repo} {branch} {sha} issues: {issues}"
 
 
 class Stub:
@@ -57,7 +57,7 @@ def derive(posts, github):
     return bi.derive(sorted(posts, key=lambda p: (p.at, p.id)), 17, (LEAD,), github, NOW)
 
 
-class BringInStateTests(unittest.TestCase):
+class ContributionStateTests(unittest.TestCase):
     def one(self, posts, github=None):
         found = derive(posts, github or Stub())
         self.assertEqual(len(found), 1)
@@ -95,7 +95,7 @@ class BringInStateTests(unittest.TestCase):
         self.assertEqual(self.one([ask, other]).state, "requested")
 
     def test_declined_carried_and_handed_to_a_plan(self):
-        ask = post(10, 300, "fix-session", "REQUEST", "Bring-in request.\n\n" + block("release/17/topic"))
+        ask = post(10, 300, "fix-session", "REQUEST", "Release contribution request.\n\n" + block("release/17/topic"))
         self.assertEqual(self.one([ask, post(11, 100, LEAD, "RULING", "DECLINED: an idea, not a fix", reply_to="m-10")]).state,
                          "declined")
         self.assertEqual(self.one([ask, post(11, 100, LEAD, "RULING", "CARRIED to Release 18", reply_to="m-10")]).state,
@@ -106,7 +106,11 @@ class BringInStateTests(unittest.TestCase):
         request = self.one([prose, handed])
         self.assertEqual((request.state, request.owner), ("handed to Plan 122", "orchestrator"))
 
-    def test_a_legacy_prose_request_is_read_and_a_lanes_own_request_is_not_a_bring_in(self):
+    def test_a_request_written_before_the_rename_is_still_read(self):
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic", key="bring-in"))
+        self.assertEqual(self.one([ask]).branches, {("astrid-agent", "release/17/topic"): "1a2b3c4d"})
+
+    def test_a_legacy_prose_request_is_read_and_a_lanes_own_request_is_not_a_contribution(self):
         legacy = post(10, 300, "app-intro-mockup", "REQUEST",
                       "Bring-in request ([bring-in workstream](bring-in.md)): fixes.\n"
                       "- #3288: shots. App `release/17/shots-panel`.\n"
@@ -137,21 +141,21 @@ class BringInStateTests(unittest.TestCase):
         ruling = post(13, 90, LEAD, "RULING", "Placed.", reply_to="m-12")
         github = Stub([("astrid-agent", "release/17/c")], {"astrid-agent": [pr(9, "release/17/c")]}, [("astrid-agent", "feed01")])
         flags = bi.flags(derive([early, late, placed, ruling], github), NOW)
-        self.assertEqual(flags, ["BRING-IN UNPLACED: fix-b REQUEST 11, 2.0 h with no Lead ruling",
-                                 "BRING-IN READY: astrid-agent#9 (REQUEST 12) CI finished; run the by-id gate"])
+        self.assertEqual(flags, ["CONTRIBUTION UNPLACED: fix-b REQUEST 11, 2.0 h with no Lead ruling",
+                                 "CONTRIBUTION READY: astrid-agent#9 (REQUEST 12) CI finished; run the by-id gate"])
 
     def test_pulse_shows_the_lead_flags_at_release_level(self):
         from task_flow import render_pulse
-        text = "\n".join(render_pulse([], NOW, 3, cap=9, lead_flags=["BRING-IN UNPLACED: x REQUEST 1, 2.0 h"]))
-        self.assertIn("  FLAG Lead: BRING-IN UNPLACED: x REQUEST 1, 2.0 h", text)
+        text = "\n".join(render_pulse([], NOW, 3, cap=9, lead_flags=["CONTRIBUTION UNPLACED: x REQUEST 1, 2.0 h"]))
+        self.assertIn("  FLAG Lead: CONTRIBUTION UNPLACED: x REQUEST 1, 2.0 h", text)
 
 
-class BringInRequestTests(unittest.TestCase):
+class ContributionRequestTests(unittest.TestCase):
     def test_the_request_carries_one_block_line_per_branch(self):
         body = bi.request_body(17, ["astrid-agent:release/17/topic:1a2b3c4d:#3264,#3265",
                                     "runtime:release/17/topic:abcdef0:3267"], "Proof: red then green.")
-        self.assertIn("bring-in: astrid-agent release/17/topic 1a2b3c4d issues: #3264 #3265\n"
-                      "bring-in: astrid-runtime release/17/topic abcdef0 issues: #3267\n\nProof: red then green.", body)
+        self.assertIn("contribution: astrid-agent release/17/topic 1a2b3c4d issues: #3264 #3265\n"
+                      "contribution: astrid-runtime release/17/topic abcdef0 issues: #3267\n\nProof: red then green.", body)
         self.assertEqual([m[1] for m in bi.BLOCK.findall(body)], ["release/17/topic", "release/17/topic"])
         for bad, why in (("astrid-agent:claude/x:1a2b3c4:#1", "release/17/<topic>"), ("astrid-agent:release/17/x:zz:#1", "SHA"),
                          ("astrid-agent:release/17/x:1a2b3c4:", "names no issue"), ("other:release/17/x:1a2b3c4:#1", "unknown")):
@@ -175,8 +179,8 @@ class BringInRequestTests(unittest.TestCase):
         self.assertIn("from: fix-session\n", body)
         self.assertIn("to: release-17-lead\n", body)
         self.assertIn("type: REQUEST\n", body)
-        self.assertIn("bring-in: astrid-agent release/17/topic 1a2b3c4d issues: #3264", body)
-        self.assertTrue(bi.is_bring_in(bi.parse_post({"id": 1, "created_at": "2026-12-08T10:00:00Z", "body": body})))
+        self.assertIn("contribution: astrid-agent release/17/topic 1a2b3c4d issues: #3264", body)
+        self.assertTrue(bi.is_contribution(bi.parse_post({"id": 1, "created_at": "2026-12-08T10:00:00Z", "body": body})))
 
 
 if __name__ == "__main__":

@@ -1,12 +1,13 @@
-"""Bring-ins: work done outside a release that a contributor asked the Lead to place.
+"""Miscellaneous release contributions: work done outside a release that a contributor asked the Lead
+to place (formerly "bring-ins"; requests written before the rename are still read).
 
-`release bring-ins <N>` lists every bring-in REQUEST on the release's Lead board, with its state
+`release contributions <N>` lists every contribution REQUEST on the release's Lead board, with its state
 derived from the board, GitHub branches and pull requests into `release/<N>/main`, the next action
 and who owes it. Nothing is typed in: the REQUEST, the Lead's replies and the PRs are the record.
-`release bring-in-request <N>` posts a REQUEST with the fixed `bring-in:` block that this reads.
+`release contribution-request <N>` posts a REQUEST with the fixed `contribution:` block that this reads.
 
-A bring-in leaks when nobody owns its next step; each state names an owner, and `task pulse`
-raises `BRING-IN UNPLACED` and `BRING-IN READY` for the Lead.
+A contribution leaks when nobody owns its next step; each state names an owner, and `task pulse`
+raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead.
 """
 from __future__ import annotations
 
@@ -24,8 +25,9 @@ REPOSITORIES = ("astrid-agent", "astrid-runtime", "astrid-app")
 # Short names used in prose requests ("App `release/17/shots-panel`").
 _SHORT = {"agent": "astrid-agent", "runtime": "astrid-runtime", "app": "astrid-app"}
 
-# The fixed block, one line per branch: `bring-in: <repo> <branch> <sha> issues: #a #b`.
-BLOCK = re.compile(r"(?m)^bring-in:[ \t]+(\S+)[ \t]+(\S+)[ \t]+([0-9a-fA-F]{7,40})(?:[ \t]+issues:[ \t]*(.*))?$")
+# The fixed block, one line per branch: `contribution: <repo> <branch> <sha> issues: #a #b`
+# (`bring-in:` in requests posted before the rename).
+BLOCK = re.compile(r"(?m)^(?:contribution|bring-in):[ \t]+(\S+)[ \t]+(\S+)[ \t]+([0-9a-fA-F]{7,40})(?:[ \t]+issues:[ \t]*(.*))?$")
 _BRANCH = r"((?:release/\d+|claude|fix|feat|docs)/[A-Za-z0-9._/-]+)"
 # Prose: a repository name, optionally "and <other>", then a backticked branch.
 _PROSE_BRANCH = re.compile(r"(?i)\b(astrid-agent|astrid-runtime|astrid-app|agent|runtime|app)"
@@ -80,16 +82,17 @@ def parse_post(comment: dict) -> Post:
                 comment.get("html_url", ""))
 
 
-def is_bring_in(post: Post) -> bool:
+def is_contribution(post: Post) -> bool:
     """A REQUEST with the fixed block, or (as written before the block existed) one that names the
-    bring-in workstream page or opens by calling itself a bring-in."""
+    workstream page or opens by calling itself a contribution or, before the rename, a bring-in."""
     if post.kind != "REQUEST":
         return False
     if BLOCK.search(post.body):
         return True
-    # A lane's own request about bring-in items (a plan manager taking some) is not a bring-in.
+    # A lane's own request about contributed items (a plan manager taking some) is not a contribution.
     return not _LANE_ROLE.search(post.sender) and bool(
-        "bring-in.md" in post.body or re.search(r"(?i)bring[- ]in", post.body[:160]))
+        re.search(r"(?:release-contribution|bring-in)\.md", post.body)
+        or re.search(r"(?i)bring[- ]in|release contribution", post.body[:160]))
 
 
 def _repo(name: str) -> str:
@@ -112,7 +115,7 @@ def add_text(request: Request, text: str, release: int) -> None:
                 request.issues.append(issue)
     for first, second, branch in _PROSE_BRANCH.findall(text):
         if re.fullmatch(r"release/\d+/(?:main|plan-\d+)", branch):
-            continue  # a release or plan branch is where work lands, not a bring-in's own branch
+            continue  # a release or plan branch is where work lands, not a contribution's own branch
         for name in filter(None, (first, second)):
             request.branches.setdefault((_repo(name), branch), None)
     for repo, number in _PR_LINK.findall(text):
@@ -175,8 +178,8 @@ def _keys(post: Post) -> set[str]:
 
 
 def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -> list[Request]:
-    """Every bring-in REQUEST in `posts` (oldest first) with its state, next action and owner."""
-    requests = [read_request(post, release) for post in posts if is_bring_in(post)]
+    """Every contribution REQUEST in `posts` (oldest first) with its state, next action and owner."""
+    requests = [read_request(post, release) for post in posts if is_contribution(post)]
     for request in requests:
         keys = _keys(request.post)
         for post in posts:
@@ -266,20 +269,21 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
 
 
 def flags(requests: list[Request], now: datetime) -> list[str]:
-    """The Lead's bring-in flags for `task pulse`."""
+    """The Lead's contribution flags for `task pulse`."""
     out = []
     for request in requests:
         post = request.post
         age = (now - post.at).total_seconds() / 3600
         if request.state == "requested" and age > 1:
-            out.append(f"BRING-IN UNPLACED: {post.sender} REQUEST {post.id}, {age:.1f} h with no Lead ruling")
+            out.append(f"CONTRIBUTION UNPLACED: {post.sender} REQUEST {post.id}, {age:.1f} h with no Lead ruling")
         for repo, number in request.ready:
-            out.append(f"BRING-IN READY: {repo}#{number} (REQUEST {post.id}) CI finished; run the by-id gate")
+            out.append(f"CONTRIBUTION READY: {repo}#{number} (REQUEST {post.id}) CI finished; run the by-id gate")
     return out
 
 
 def branches_rows(root: Path, release: int) -> str:
-    page = root / "releases" / f"{release}.md"
+    from workspace import get_workspace
+    page = root / get_workspace(root).relative_path("releases") / f"{release}.md"
     return page.read_text(encoding="utf-8") if page.is_file() else ""
 
 
@@ -304,7 +308,7 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
             ready = ", CI finished" if (repo, number) in request.ready else ""
             lines.append(f"  {repo}#{number} -> {(pull.get('base') or {}).get('ref')}: {state}{ready}")
     open_ones = [r for r in requests if r.owner not in ("-",)]
-    lines.append(f"{len(requests)} bring-in request(s); {len(open_ones)} with a next step")
+    lines.append(f"{len(requests)} contribution request(s); {len(open_ones)} with a next step")
     return lines
 
 
@@ -336,7 +340,7 @@ def lead_names(release: int) -> tuple[str, ...]:
 
 
 def request_body(release: int, branches: list[str], text: str) -> str:
-    """The REQUEST text: the fixed `bring-in:` block, one line per `repo:branch:sha:issues`, then `text`."""
+    """The REQUEST text: the fixed `contribution:` block, one line per `repo:branch:sha:issues`, then `text`."""
     lines = []
     for spec in branches:
         parts = spec.split(":", 3)
@@ -349,19 +353,19 @@ def request_body(release: int, branches: list[str], text: str) -> str:
         if not re.fullmatch(r"[0-9a-fA-F]{7,40}", sha):
             raise ValueError(f"{sha!r} is not a commit SHA")
         if not branch.startswith(f"release/{release}/"):
-            raise ValueError(f"branch {branch!r} is not release/{release}/<topic> (bring-in step 2)")
+            raise ValueError(f"branch {branch!r} is not release/{release}/<topic> (release contribution step 2)")
         numbers = re.findall(r"\d+", issues)
         if not numbers:
             raise ValueError(f"{spec!r} names no issue")
-        lines.append(f"bring-in: {repo} {branch} {sha} issues: {' '.join('#' + n for n in numbers)}")
+        lines.append(f"contribution: {repo} {branch} {sha} issues: {' '.join('#' + n for n in numbers)}")
     if not lines:
         raise ValueError("pass at least one --branch")
-    return (f"Bring-in request ([bring in](https://github.com/{OWNER}/astrid-dev/blob/main/agent/shared/workstreams/"
-            f"bring-in.md)): place these in Release {release}.\n\n" + "\n".join(lines) + "\n\n" + text.strip())
+    return (f"Release contribution request ([release contribution](https://github.com/{OWNER}/astrid-dev/blob/main/"
+            f"agent/shared/workstreams/release-contribution.md)): place these in Release {release}.\n\n" + "\n".join(lines) + "\n\n" + text.strip())
 
 
 def main_list(root: Path, argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="astrid_dev.py release bring-ins")
+    parser = argparse.ArgumentParser(prog="astrid_dev.py release contributions")
     parser.add_argument("release", type=int)
     parser.add_argument("--days", type=float, default=21, help="how far back to read the Lead board (default 21)")
     args = parser.parse_args(argv)
@@ -376,7 +380,7 @@ def main_list(root: Path, argv: list[str]) -> int:
 
 
 def main_request(root: Path, argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="astrid_dev.py release bring-in-request")
+    parser = argparse.ArgumentParser(prog="astrid_dev.py release contribution-request")
     parser.add_argument("release", type=int)
     parser.add_argument("--branch", action="append", default=[], required=True,
                         help="<repo>:<branch>:<sha>:<issues>, e.g. astrid-agent:release/17/topic:1a2b3c4:#3264,#3265")

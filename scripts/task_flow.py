@@ -365,10 +365,10 @@ def task_pulse_lines(workspace, args):
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
     lead_flags = []
     if not getattr(args, "lane", None):
-        # The Lead's own obligations: bring-ins unplaced or waiting on its by-id gate.
-        import bring_ins
+        # The Lead's own obligations: release contributions unplaced or waiting on its by-id gate.
+        import release_contributions
         try:
-            lead_flags = bring_ins.flags(bring_ins.collect(int(release), workspace.root, now), now)
-        except Exception as exc:  # an unreadable list must show, never pass as "no bring-ins"
-            lead_flags = [f"BRING-INS UNREAD: {exc}"]
+            lead_flags = release_contributions.flags(release_contributions.collect(int(release), workspace.root, now), now)
+        except Exception as exc:  # an unreadable list must show, never pass as "no contributions"
+            lead_flags = [f"CONTRIBUTIONS UNREAD: {exc}"]
     return render_pulse(lanes, now, hours, account_cap(workspace, release), lead_flags=lead_flags)
