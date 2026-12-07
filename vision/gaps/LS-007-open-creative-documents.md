@@ -29,11 +29,11 @@ First investigate existing formats, native editing, resources, variants, and the
 | Step | Plan | Contributes (closure evidence it delivers) | Milestone |
 |---|---|---|---|
 | 1 | [Plan 129](../../plans/129-open-creative-documents/plan.md) | Open timeline specification and independent timeline authoring/tool witnesses toward E1 and E3; timeline-side resource semantics toward E2 | A: reviewed direction |
-| — | unplanned | E1: independent complex-document round trip and edits | B: portable documents |
+| 2 | [Plan 130](../../plans/130-adopt-open-timeline-format/plan.md) | Astrid adoption, migration and real document round-trip/edit/render parity toward E1 and E3; timeline-side pinned-resource integration toward E2 | B: Astrid adoption |
 | — | unplanned | E2: shared resource selection and immutable publication | C: reusable alternatives |
-| — | unplanned | E3: contextual inspection and independent tool witness | D: interchangeable tools |
+| — | unplanned | Remaining E1/E3 evidence beyond the standalone format and Astrid adoption, if needed | D: interchangeable tools |
 
-Critical path: reviewed timeline format design, authorized standalone implementation and integration, then remaining resource/interoperability proof for E1–E3. No release placement implied.
+Critical path: reviewed timeline format design and independent standalone implementation (Plan 129), separately authorized Astrid adoption and migration (Plan 130), then remaining resource/interoperability proof for E1–E3. No release placement implied.
 
 ## Sources and reassessment
 

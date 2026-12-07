@@ -2,6 +2,12 @@
 
 2026-12-07: current project focus. Earlier broader creative-document discussion is retained in [design notes](design-notes.md) but other formats are out of scope. This is a proposal, not an accepted normative specification.
 
+The concise [design principles](design-principles.md) govern this investigation: standardize composition, not creation. Any compatible audiovisual producer can participate through materialized media or a generic adapter, and optional pack abstractions do not become mandatory format dependencies.
+
+## Project boundary
+
+The owner separated independent format development from Astrid adoption. The standard, tools, adapters, conformance corpus and reference renderer must work without Astrid; existing Astrid contracts are research and compatibility inputs, not dependencies. No Astrid integration, migration, production parity or release qualification is in Plan 129. [Plan 130](../130-adopt-open-timeline-format/plan.md) consumes the standalone versioned outputs and owns the later adoption. Where this brief describes integrated authority, it specifies the future consumer boundary, not a Plan 129 implementation task.
+
 ## Adoption test
 
 Someone who has never installed Astrid can write a timeline in a text editor, validate it, inspect it at different depths, programmatically modify it and render its declared portable subset. Another implementation can consume the same document without importing Banodoco private code. Astrid must not be required for the specification, parser, validator, formatter or standalone editing tools. Aim for Markdown-like ease at the simple end and precise compositional semantics at the complex end.
@@ -152,48 +158,57 @@ track foreground:
 
 The world retains its scene geometry, occlusion, lighting, internal events and animation. The timeline controls its occurrence, camera binding and time mapping when exposed by its contract. A 2D Mink overlay is a separate compositing element; a Mink inside the world is a world-specific object, not implicitly depth-sorted with the flat overlay. The format is not a universal 3D scene language. Python, browser/Three.js, Remotion and contributed adapters should follow the same declared element/output and timing boundary where applicable.
 
-### Existing evidence to reuse
+### Direct source files, resource identities and optional named bindings
 
-- [Into the Minkhole native example timeline](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/examples/into-the-minkhole/timeline.json) references named pack elements and separate parameter specification files, alongside ordinary audio media. Its chat clip begins at 17 seconds and lasts about 22.333 seconds. This is a checked-in example, not the inaccessible local .astrid project.
-- [Mink performer declaration](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/mink-performer/element.yaml), [movement model](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/shared/mink/model.ts) and [Remotion component](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/mink-performer/component.tsx) separate anchors, timed run/settle/wave cues and typed parameters from sprite rendering, interpolation, facing and validation. The performer can already render with transparency.
-- [Python chat-handoff descriptor](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/chat-handoff/element.yaml) and [renderer](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/python/chat_handoff.py) expose a question, cutFrames and mediaBindings, consume pack assets and emit RGBA frames; substantial choreography and occlusion remain implementation-specific. The existing sequence fixes design FPS/frame count, so arbitrary retiming or random access cannot be assumed.
-- [Three.js world authoring contract](https://github.com/banodoco/astrid-agent/blob/main/astrid/packs/rendering/docs/references/worlds-authoring.md) distinguishes timeline/source time, world time, authored cameras, named events, free view and deterministic frame evaluation. Reuse its separation of world implementation and placement rather than embedding a new scene engine in the timeline.
+Owner direction, 2026-12-07: support local raw JavaScript and Python sources without a heavyweight pack, optional named variables/controls (including none), defaults and resource inputs addressed either by ordinary file locations or by IDs supplied by an integrating host such as Astrid. A developer working in a terminal should be able to author a small project with just files and a timeline, and use the same semantic format in a managed workspace. These are requirements to investigate; notation and adapter ABI are illustrative, not frozen.
 
-Inventory exact source revisions and current Plan 125/128 adapter interfaces before choosing the extension protocol. Do not assume the illustrative syntax or generic trajectory support exists today.
+**Resource identity is not placement identity.** Give each placed element its own stable ID/address (including generated elements that have no media asset). Refer to its source separately: a materialized media resource, a code/module resource or a composition. Do not assign a fake media ID to a procedural clip. A managed host may use its own media IDs for images, video, audio and materialized outputs, and appropriate typed resource/file IDs for executable sources; a local project can use paths instead. A document alias is optional, not the authority of the resource or clip. Multiple placements can refer to one resource with separate timing, values and variants.
 
-### Required discriminating witnesses
-
-The design and later separately authorized implementation should exercise an opaque or transparent seven-second script with no custom controls, the same class of source with one editable scalar and one or multiple media slots, a Mink-like trajectory/cue element, a Three.js source with exposed camera/world-time, and an independently contributed pack element/effect. Demonstrate ordinary timeline edits, placement/compositing and local-time behavior without modifying implementation code, and generic controls generated from declarations. Test that changing only a media binding or trajectory does not alter unrelated fields. Verify exact dependency resolution, missing required inputs, incompatible media, invalid units or curves, unsupported renderer/seek, unknown parameters/versions, and explicit refusal of unauthorized executable code. A reader without the renderer still parses, inspects, formats and preserves the declaration; it reports inability to render when needed. A source must never execute merely because a person or agent opens, validates, searches, or formats a document.
-
-## Resource references and flexible element arguments
-
-Owner direction, 2026-12-07: support both ordinary local project files (including raw JavaScript and Python sources) and stable managed IDs in hosts such as Astrid. Element authors may expose no arguments, a few defaulted controls, named media inputs or richer data. Keep the invocation lightweight and language-neutral; do not make a local creator set up a media database, pack registry or full UI schema merely to use a script.
-
-### Identity is separate from location
-
-Distinguish (1) the stable identity of an element occurrence on a timeline, (2) the identity/reference of the media or executable source it consumes, and (3) the resolved immutable artifact or file content at a particular revision. A path is a locator, not necessarily a stable identity; a managed media ID is not a filesystem path. A reference can resolve through an explicitly typed local-file, managed-resource or package resolver. Hosts must not infer that a string is an ID merely because it looks like one, or pass arbitrary paths as managed IDs.
-
-Illustrative equivalent forms (notation and locator syntax are not settled):
+Illustrative references (names are not committed syntax):
 
 ```text
 track picture:
   background: file("./media/street.mp4") 0s..7s
 track foreground:
-  swing: js("./elements/swing.js") 0s..7s
-  mink: python("./elements/mink.py") 0s..7s
-    sprite: file("./media/mink.png")
+  mink: js("./elements/mink.js") 0s..7s
+
+# Equivalent style of binding in a managed workspace:
+track picture:
+  background: media("media_024") 0s..7s
+track foreground:
+  mink: js(resource("file_087")) 0s..7s
 ```
+
+Define a typed reference/resolver boundary, not Astrid-specific syntax or a universal filesystem layout. A file path and a managed ID may resolve to the same content; do not make all references opaque IDs or assume an ID is a path. Prefer document-relative paths for named documents so moving a portable project directory does not change semantics; the CLI resolves the document argument relative to the terminal's working directory, and an explicit base (such as `--base .`) can support a working-directory-relative authoring mode, including stdin. Specify relative reference bases for included documents/modules and imported packages. No implicit search of the machine, path traversal outside an admitted scope or fallback from a missing ID to an unrelated local file. Resolve, validate and report the exact resource kind, revision/digest, location and missing dependencies; retain immutable closure for published/rendered revisions. A portable export can carry files plus a relocation map rather than require another tool to understand Astrid's database. Local paths are ordinary authoring conveniences, not blanket permission for a renderer to read the host filesystem.
+
+**Optional named arguments instead of mandatory custom schemas.** The useful analogue is named/keyword arguments with default values. A simple file can implement an adapter's conventional render entry point with only the required host context; a named export/function can be selected explicitly where the adapter supports it. An element author may expose no custom variables, a short list of named variables, or a full typed declaration. Evaluate a concise inline exposure list as a lightweight allowlist of public parameter names; `expose: []` explicitly exposes none. Omission uses declared adapter/module metadata if available, otherwise no custom controls; never discover variables by executing untrusted code or guessing arbitrary local/global variables. Do not require a separate manifest for a simple script following an adapter convention. An optional adjacent declaration, explicit inline declaration, or safe static module metadata can add type, default, units, range, label, resource-slot kind/cardinality, animatability and constraints when needed. A list of names alone does not establish those richer facts or make an inferred value type authoritative.
 
 ```text
-track picture:
-  background: media("media_abc") 0s..7s
+element mink = js("./elements/mink.js", export="render")
+  expose: [speed, size, sprite]
+  defaults: {speed: 1.4, size: 0.25}
+  inputs:
+    sprite: image
+
 track foreground:
-  swing: element("element_xyz") 0s..7s
-  mink: element("element_mink") 0s..7s
-    sprite: media("media_def")
+  mink-1: mink() 0s..7s
+    sprite: file("./media/mink.png")
+
+  mink-2: mink() 8s..15s
+    speed: 0.8
+    sprite: media("media_103")
+
+# No exposed controls required:
+track effects:
+  grain: js("./effects/grain.js") 0s..15s
+    expose: []
 ```
 
-The same logical composition and operation model applies to both. A managed host can resolve resource IDs through its own authorized resolver and retain revision/digest pins; standalone tooling can resolve paths without the host. A script source may also be a managed/versioned resource; keep the script reference distinct from the media input and from the occurrence ID. A reusable named resource alias is optional, not a prerequisite for the simplest local document.
+A Python implementation might accept `def render(context, *, speed=1.4, size=0.25, sprite=None): ...`; a JavaScript implementation might accept a host context plus an object of named arguments with defaults. The adapter defines the calling convention, not the timeline parser or a particular language signature. Resolve omitted values using the versioned public defaults where declared or the implementation's agreed defaults at execution; distinguish omitted, explicit null, explicit zero and invalid values. Decide and document precedence and mismatch handling for inline values, declarative defaults and implementation defaults, and pin the effective defaults/implementation when reproducibility matters. Required media slots must be supplied or fail, not replaced with invented content. Validate known names and types when declarations are available; with name-only or opaque sources report the extent of static validation honestly. A generic inspector can expose name-only controls conservatively and richer typed controls when a schema provides the information; it must not imply that every parameter is animatable or that every script implements the expected renderer interface.
+
+**Minimal rendering interface, not arbitrary execution.** A raw JavaScript file may be a module implementing a documented frame or sequence renderer; it may itself use Three.js or another library. A Python file may implement the corresponding adapter. The caller supplies bounded time/frame context, output geometry and explicit admitted resource handles/arguments; the renderer supplies its declared visual/audio output. File/module references do not themselves authorize execution, installation, network access, arbitrary imports, or top-level introspection. Open/parse/show/validate/format must remain non-executing; resolve static declarations without running scripts. Execute only through a supported adapter with explicit trust, dependency and permission checks, and report unsupported renderer or missing resources accurately.
+
+**Calling syntax and alias options (retained from the concurrent D6 planning record).** Investigate Python-like positional and keyword arguments versus a named-only property map with optional shorthand; do not select a final grammar yet. If positional binding is retained, bind it only against an explicit stable order and version changes to names/order; reject duplicate positional/named bindings, extra arguments, unknown names and missing required arguments. Named arguments can be supplied in any order. Explicit null, zero, false and empty lists are distinct from omission. Evaluate a single binding model across languages and packs. A document can optionally declare reusable named resource aliases for files or managed IDs and reuse a source with distinct occurrence parameters. For example (illustrative):
 
 ```text
 resources:
@@ -206,36 +221,24 @@ track foreground:
   reveal-two: run($reveal, picture=$portrait, intensity=0.3) 7s..14s
 ```
 
-Proposed default: resolve relative paths from the declaring document (or an explicitly declared project/package root), not from whichever terminal directory happens to invoke the renderer. The CLI may accept the document path relative to the shell or an explicit base for stdin; nested files must retain an unambiguous resolution base. Moving the whole project should not break internal relative links. Distinguish portable relative references, explicitly external absolute references and managed IDs. Define packaging/export of dependencies, relocation, resolver permissions, missing references, path traversal/symlinks and pinning. Never silently upload, fetch, execute, or rewrite an external reference. Publication or reproducible render records the exact resolved dependencies; editing a source can remain live in a working document.
+Specify external absolute references, symlink/path traversal handling, explicit project/package root and nested declaration bases. Never implicitly fetch, upload, execute or rewrite external references. Test duplicate binding and positional shorthand if adopted, false/empty list vs omission, wrong locator kind and revoked access. Avoid competing sources of defaults or exposing private variables through language reflection.
 
-### Lightweight argument binding with optional declarations
+### Additional conformance witnesses for standalone and managed use
 
-Investigate Python-like positional and keyword arguments, or a single named property map with equivalent shorthand. No custom arguments is a valid invocation; omit empty parameter sections. A component can expose a small argument declaration independent of its execution language. A richer schema can be supplied when a creator needs media pickers, sliders, trajectory editors, animation or validation. Prefer a single calling/binding model rather than separate frameworks for Python, JavaScript and packs.
+Design and later prove the same simple timeline in an ordinary project directory (relative image/video and raw JS/Python module paths, no Astrid installed) and an integrating host (managed media and code/file IDs), with equivalent normalized timing, bindings and output for identical admitted content. Relocate a portable file project; invoke the CLI from a different directory and with an explicit base; ensure resolution is predictable rather than implicit. Exercise two placements of one executable source, one using defaults and one overriding a named argument or media slot. Compare no exposed controls, a lightweight name list and richer typed declarations, including explicit null versus omission, required slot, unknown variable, wrong type, unresolved ID, denied/out-of-scope path, incompatible adapter or unavailable dependency. Parsing and inspection must not import or execute the raw files. Independently validate the element and resource identity distinction, and preserve pinned source and input digests in a published witness. Reuse existing media selectors and element adapters from Plans 125/128 where they satisfy the contract; do not require standalone users to install Astrid or introduce a second resource authority.
 
-```text
-element reveal:
-  source: file("./effects/reveal.js")
-  arguments:
-    picture: image
-    texture: image? = null
-    intensity: number = 0.6
-    direction: string = "east"
-    trajectory: trajectory2d? = null
-  output: rgba
+### Existing evidence to reuse
 
-track foreground:
-  a: reveal($portrait) 0s..7s
-  b: reveal($portrait, intensity=0.3) 7s..14s
-  c: reveal(picture=$portrait, texture=$grain, direction="west") 14s..21s
-```
+- [Into the Minkhole native example timeline](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/examples/into-the-minkhole/timeline.json) references named pack elements and separate parameter specification files, alongside ordinary audio media. Its chat clip begins at 17 seconds and lasts about 22.333 seconds. This is a checked-in example, not the inaccessible local .astrid project.
+- [Mink performer declaration](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/mink-performer/element.yaml), [movement model](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/shared/mink/model.ts) and [Remotion component](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/mink-performer/component.tsx) separate anchors, timed run/settle/wave cues and typed parameters from sprite rendering, interpolation, facing and validation. The performer can already render with transparency.
+- [Python chat-handoff descriptor](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/elements/effects/chat-handoff/element.yaml) and [renderer](https://github.com/banodoco/astrid-marketing/blob/main/resources/video/rendering/python/chat_handoff.py) expose a question, cutFrames and mediaBindings, consume pack assets and emit RGBA frames; substantial choreography and occlusion remain implementation-specific. The existing sequence fixes design FPS/frame count, so arbitrary retiming or random access cannot be assumed.
+- [Three.js world authoring contract](https://github.com/banodoco/astrid-agent/blob/main/astrid/packs/rendering/docs/references/worlds-authoring.md) distinguishes timeline/source time, world time, authored cameras, named events, free view and deterministic frame evaluation. Reuse its separation of world implementation and placement rather than embedding a new scene engine in the timeline.
 
-Arguments without defaults can be required; explicitly nullable/optional slots may be omitted or supplied as null only as declared. Omitted values use declared defaults; an explicit null, zero, false or empty list must not be mistaken for omission. Named arguments can be supplied in any order. If positional shorthand is retained, bind it only against an explicit stable order; reject duplicate positional/named binding, extra/unknown arguments and missing required arguments. Define versioning if parameter names or positional order change. Evaluate whether a named-only core with optional positional sugar is simpler. Values may be scalars, arrays, structured values, typed resource references or time-dependent curves/trajectories as declared. The host can discover names, defaults, required media slots and supported controls without executing the script. Do not make Python signature reflection or JavaScript module evaluation the normative way to discover defaults.
+Inventory exact source revisions and current Plan 125/128 adapter interfaces before choosing the extension protocol. Do not assume the illustrative syntax or generic trajectory support exists today.
 
-A completely raw local script can be referenced directly with no custom manifest when it conforms to a documented minimal adapter calling/output convention (or a small explicit wrapper). The renderer receives host context such as local time, frame window, size, FPS and admitted input bindings separately from user arguments. A script can ignore optional host features. It must not be assumed that any arbitrary JS/Python file can render frames; document entry selection, e.g. a standard export/function, or explicit entry, without fixing syntax prematurely. Imported modules must not execute during parse, format or validation. Optional declarations can live alongside the script, in the document or in a registered pack manifest if the design proves these equivalent; avoid competing default sources.
+### Required discriminating witnesses
 
-### Required proof additions
-
-Use a standalone folder with a relative media file and raw JS and Python element sources, and the same logical fixture resolved through a mock or actual authorized managed-ID provider. Move the folder and invoke the CLI from another working directory; equivalent references still resolve. Verify no-argument invocation, omitted defaults, named overrides, positional shorthand if adopted, one and multiple media slots, invalid argument names/types, duplicate binding, null versus omitted, absent paths/IDs, wrong locator kind, untrusted script and revoked resource access. Verify ID/alias/occurrence distinction, immutable publication pins and equivalent normalized binding semantics from Python and TypeScript tooling. A read-only validator can report structural validity and unresolved capabilities without executing any user code.
+The design and later separately authorized implementation should exercise an opaque or transparent seven-second script with no custom controls, the same class of source with one editable scalar and one or multiple media slots, a Mink-like trajectory/cue element, a Three.js source with exposed camera/world-time, and an independently contributed pack element/effect. Demonstrate ordinary timeline edits, placement/compositing and local-time behavior without modifying implementation code, and generic controls generated from declarations. Test that changing only a media binding or trajectory does not alter unrelated fields. Verify exact dependency resolution, missing required inputs, incompatible media, invalid units or curves, unsupported renderer/seek, unknown parameters/versions, and explicit refusal of unauthorized executable code. A reader without the renderer still parses, inspects, formats and preserves the declaration; it reports inability to render when needed. A source must never execute merely because a person or agent opens, validates, searches, or formats a document.
 
 ## Interchange and open stewardship
 
