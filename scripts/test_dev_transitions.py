@@ -2263,6 +2263,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
         self.assertNotIn("Signed: worker", self.tasks.read_text(encoding="utf-8"))
 
+    def test_accept_reads_claims_left_that_start_on_the_next_line(self):
+        # Plan 126 TS-1 (#3149 7486506967): "claims left:" alone on its line, the claims below it.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF {repo} {branch} {head}\n\n"
+            "Tests run: {tests}, terminal SUCCESS.\n\n"
+            "claims left:\n{claims}\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+
     def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
         # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
         # lower-cased card id in the branch name are form, not substance (Plan 94's 94-L2).
