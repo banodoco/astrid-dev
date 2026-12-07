@@ -4,9 +4,9 @@
 
 **Goal:** Anyone can add a renderer to Astrid in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg with a proper audio mix; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
 
 **Estimate:** About 15–18 engineering days.
 
