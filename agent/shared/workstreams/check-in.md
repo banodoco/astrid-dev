@@ -30,11 +30,28 @@ Set cadence, end condition and additions in the master document's Check-ins tabl
 
 ### Adaptive cadence
 
-A role whose Check-ins give it a fast cadence (a deployer's tick, an orchestrator of a lane with a deployer) runs fast only while there is work. A check-in is **quiet** when it found nothing addressed to it, no proof or result to judge and nothing to start or deliver. After 3 quiet check-ins in a row, drop to the hourly floor; the first check-in that is not quiet returns to the fast cadence. Each STATUS carries `quiet: <n>`, so a replacement knows where the count stands.
+A role whose Check-ins give it a fast cadence runs fast only while it has something to do, and says so on its board each time it changes speed, so quota goes where it counts (owner, 7 Dec 2026).
+
+**When to go up and down:**
+- **Orchestrator, in a lane with a deployer:** fast while a **decision is pending**, meaning anything addressed to it that's still unanswered:
+  - a BLOCKED;
+  - a READY-PROOF the deployer could not accept;
+  - a FLAG, TOOL-FAULT or REQUEST;
+  - an ask from the Lead or the owner.
+
+  Otherwise hourly. Go down in the same check-in that answers the last pending item, not after quiet rounds.
+- **Deployer:** fast while there is mechanical work: a card to start, a reply to deliver, a proof to accept or a chat to nudge. After 3 ticks in a row with none, go hourly; each STATUS carries `quiet: <n>`.
+
+**Say each change.** Every STATUS carries `cadence: fast` or `cadence: hourly`. The check-in that changes speed opens its STATUS with one of these lines:
+- `CADENCE UP: <the post or work that needs it>`
+- `CADENCE DOWN: <nothing pending | 3 quiet ticks>`
+
+A STATUS whose cadence differs from the one before it, without that line, is a fault, and the Lead raises it.
 
 - **Floor.** The role's scheduled pointer stays hourly and never changes. A Claude session cannot schedule a cron under an hour, so the floor is always that pointer.
-- **Fast.** At the end of each check-in that is not quiet, or while `quiet` is below 3, arm one follow-up at the fast interval: `send_later` in a Claude session, the automation's interval in the Codex app. Keep at most one follow-up pending; never arm a second.
-- **Wake.** A message sent to the session (`send_message`, the Lead or owner in chat) wakes it at once; that check-in is not quiet and restarts the fast cadence. A board post addressed to a role running at the floor waits at most an hour; a sender that needs it sooner also sends a message.
+- **Fast.** At the end of each fast check-in, arm one follow-up at the fast interval: `send_later` in a Claude session, the automation's interval in the Codex app. Keep at most one follow-up pending. CADENCE DOWN arms none.
+- **Watch, don't poll.** A Claude orchestrator at the floor can wait on a background shell watch, which costs no quota while it waits and wakes the session when it ends. Watch for a decision: `task ready --lane <brief> --held` shows a holder in `state: blocked`, or the deployer board has a new FLAG, TOOL-FAULT or BLOCKED addressed to you. Its waking check-in is CADENCE UP. Re-arm it at each hourly check-in.
+- **Wake.** A message sent to the session (`send_message`, the Lead or owner in chat) wakes it at once. Anyone who needs a decision sooner than the floor sends one; a deployer in the Codex app can't, which is what the watch is for.
 
 ### Hourly
 
