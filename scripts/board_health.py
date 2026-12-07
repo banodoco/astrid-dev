@@ -167,12 +167,22 @@ def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
     return bool(re.search(r"(?:^|-)(?:lead|orchestrator|manager)$", name))
 
 
+def _proof_card_marker(ask: Post) -> str | None:
+    """The merge marker prefix of the card a READY-PROOF names (`task/<plan>/<card>`), or None."""
+    named = re.search(r"\btask/(\d+)/([A-Za-z0-9][A-Za-z0-9.-]*)", ask.body)
+    return f"<!-- otto:plan:{named[1]}:task:{named[2]}:merge:" if named else None
+
+
 def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset()) -> Post | None:
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
+    merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
         if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
             continue
         if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
+            return post
+        # A close's MERGED for the same card answers its proof, even when the close named no READY-PROOF.
+        if merged and post.type == "MERGED" and merged in post.body:
             return post
     return None
 
