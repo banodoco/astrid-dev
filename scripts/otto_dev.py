@@ -2594,6 +2594,20 @@ def _dev_task_release_args(parser):
     parser.add_argument("--reason", required=True, help="why the card goes back to READY; one line")
 
 
+def _dev_carried_from(ctx):
+    """The earlier releases this plan is carried from into its current release.
+
+    Read from the same move records release_carry uses (a whole-plan "(from Release M, ...)" line or
+    moved rows), never from prose: only a plan carried into ctx.release may name a plan branch of an
+    earlier release. A later release never qualifies.
+    """
+    import release_carry
+
+    entries, _ = release_carry.moves(ctx.path.parent.parent)
+    return {m for entry in entries if entry["plan"] == ctx.path.name and entry["to"] == ctx.release
+            for m in entry["from"] if m < ctx.release}
+
+
 def _dev_branch_pairs(ctx):
     """Read explicit repository/plan-branch pairs from the authoritative row.
 
@@ -2621,7 +2635,9 @@ def _dev_branch_pairs(ctx):
             raise ValueError(f"ambiguous plan branch for {repository} in recorded declaration")
         name = names.pop()
         release = re.fullmatch(r"release/(\d+)/plan-(\d+)", name)
-        if release and (int(release[1]) != ctx.release or int(release[2]) != ctx.number):
+        if release and (int(release[2]) != ctx.number
+                        or (int(release[1]) != ctx.release
+                            and int(release[1]) not in _dev_carried_from(ctx))):
             raise ValueError("recorded plan branch names a different release or plan")
         pairs[repository] = name
     if not pairs:
