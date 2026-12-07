@@ -107,9 +107,12 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
         errors.append("kind must match **Kind**")
     previous = _version(previous_version)
     # The published legacy map already assigned 15 -> 0.0.15; the historical
-    # R15 Draft receipt remains unmodified. Only the exact corrected R16 record
-    # uses that predecessor in place of the earlier recorded Final semver.
-    if number == 16 and _git_blob(body) == R16_CORRECTION_AFTER and (previous is None or previous <= (0, 0, 15)):
+    # R15 Draft receipt remains unmodified. Bind the predecessor to the exact
+    # corrected publication payload, not the surrounding Markdown: the scratch
+    # workspace relocation test legitimately rewrites local links. The actual
+    # Final-to-Final transition remains bound to the entire record below.
+    if (number == 16 and _git_blob(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+            == R16_CORRECTION_PAYLOAD and (previous is None or previous <= (0, 0, 15))):
         previous = (0, 0, 15)
     if previous is not None and version is not None and kind in ("patch", "minor", "major"):
         x, y, z = previous
@@ -159,6 +162,7 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
 # reversal, deletion or other Final transition is authorized by this exception.
 R16_CORRECTION_BEFORE = "976480551df927fa905a61adac3e69f5ee208c51"
 R16_CORRECTION_AFTER = "e5399656448d315d8965862c0133ab03bd7ce6eb"
+R16_CORRECTION_PAYLOAD = "60dd4529bf57bdb29996e46d7bdf7c14b5abe087"
 R16_ORIGINAL_MANIFEST = "8bda86fdf260d379dcd4a1834103ec7d3c8c0efb"
 
 
