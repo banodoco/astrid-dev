@@ -751,8 +751,10 @@ _DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.
 #   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
 #   [ ] unblocked by #2941; validate original publication evidence
 # A note without the dash may not record a merge or a READY-PROOF.
+# A recorded hold ("[ ] blocked: <reason>", agent/shared/pipeline.md; "[ ] waiting on X") is not open.
+_DEV_RECORDED_HOLD = re.compile(r"\[ \] (blocked:|waiting on)\s*([^;]+)")
 _DEV_OPEN_NOTE = re.compile(
-    r"\[ \] (?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
+    r"\[ \] (?!blocked:|waiting on\b)(?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
@@ -773,6 +775,13 @@ _DEV_PR_LINK = re.compile(
 _DEV_REVIEW_STARTED = re.compile(
     r"reviewer: ([^\s;]+); repository: ([^\s;]+); "
     r"reviewed: ([0-9a-f]{40})\.\.\.([0-9a-f]{40})")
+# A carried review row whose round ran before review start existed records it by hand, with the
+# ACCEPT receipt it closes on (Plan 31's R16-31-R, #2696 7491755265):
+#   [ ] Round 1/1; original [HOLD](…), then … **ACCEPT for R1.1–R1.9** … [#2795/7422007837](<receipt>) …
+# review verdict closes it, the file being that receipt's own text, as:
+#   [x] Round 1/1; verdict: ACCEPT <receipt>
+_DEV_REVIEW_BY_HAND = re.compile(
+    rf"\[[ x]\] Round (\d+)/(\d+);[^|]*?\bACCEPT\b[^|]*?({_DEV_COMMENT_LINK.pattern})")
 
 
 def _dev_token(value, label):
@@ -1513,6 +1522,11 @@ def _dev_dependency_review(ctx, row, board, run):
         if still:
             raise ValueError(f"legacy over-limit review closed on open rows {', '.join(still)}")
         return
+    by_hand = _dev_review_by_hand(ctx, row)
+    if by_hand:
+        if by_hand[0] != row.progress:
+            raise ValueError("a review round recorded by hand closes through review verdict")
+        return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
@@ -2100,6 +2114,10 @@ def _dev_claim_problems(ctx, row, holder):
     held = _DEV_HOLDER.search(row.progress)
     if held and held[1] != holder:
         return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
+    hold = None if held else _DEV_RECORDED_HOLD.match(row.progress)
+    if hold:
+        return [f"{row.task_id}: Progress records a hold ({hold[1]} {hold[2].strip()}); "
+                "whoever writes the plan's tasks.md clears it to [ ] before a claim"]
     if not held and not _dev_unclaimed_progress(row.progress):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
@@ -2217,10 +2235,12 @@ def _dev_task_ready_lines(workspace, args):
                     and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))):
                 add("WAITING", f"{row.task_id} on Release {carried[1]}")
                 continue
-            # A recorded wait ("[ ] waiting on X") is not a card to dispatch yet.
-            waiting = re.match(r"\[ \] waiting on ([^;]+)", row.progress)
-            if waiting:
-                add("WAITING", f"{row.task_id} on {waiting[1].strip()}")
+            # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
+            # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
+            hold = _DEV_RECORDED_HOLD.match(row.progress)
+            if hold:
+                add("WAITING", f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
+                               f"{hold[2].strip()}")
                 continue
             try:
                 problems = _dev_claim_problems(ctx, row, None)
@@ -2256,7 +2276,7 @@ def _dev_task_ready_lines(workspace, args):
 
 _DEV_STALE_MINUTES = 60
 _DEV_CHAT_LINK = re.compile(r"https://chatgpt\.com/c/[A-Za-z0-9-]+")
-_DEV_OPEN_STATES = {"unstarted", "active", "blocked", "stale", "nudged", "resume admitted"}
+_DEV_OPEN_STATES = {"unstarted", "active", "stale", "nudged", "resume admitted"}
 _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
 
@@ -2294,7 +2314,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
-    resume admitted (admitted and not yet delivered)."""
+    resume admitted (admitted and not yet delivered), blocked (a BLOCKED nothing has answered) and
+    blocked, reply waiting (its RESUME, RULING or ANSWER not yet admitted). Stopped chats are idle: only
+    resume admitted counts as open among them."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
     held = {}
     for post in posts:
@@ -2304,7 +2326,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
                               "base": None, "stop": None, "ref": post["id"], "resume": None,
-                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set()}
+                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
             for card in [c for c in held if _dev_card_answer(kind, c).search(body)]:
@@ -2318,7 +2340,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
                     entry["stop"] = ("blocked", post["id"])
-                    entry["blocked_ids"], entry["answers"] = _dev_post_ids(post), set()
+                    entry["blocked_ids"], entry["answers"], entry["answer"] = _dev_post_ids(post), set(), None
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
@@ -2342,20 +2364,28 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             elif (kind in ("RULING", "ANSWER") and post["sender"] in orchestrators
                   and post["reply_to"] in entry["blocked_ids"]):
                 entry["answers"] |= _dev_post_ids(post)
+                entry["answer"] = {"id": post["id"], "admitted": False}
+            elif (kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
+                  and re.search(r"(?m)^admitted:", body) and not re.search(r"(?m)^delivered:", body)):
+                entry["answer"]["admitted"] = True
             elif (kind == "ACK" and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^delivered:", body)
                   and entry["stop"] and entry["stop"][0] == "blocked"):
                 # The orchestrator's answer to the BLOCKED reached the chat: the card is the
                 # holder's again, so nothing waits on the deployer (Plan 67 CS-3, #3149).
-                entry["stop"], entry["answers"], entry["ref"] = None, set(), post["id"]
+                entry["stop"], entry["answers"], entry["answer"], entry["ref"] = None, set(), None, post["id"]
                 entry["last"], entry["nudged"] = post["at"] or entry["last"], False
             elif kind == "MESSAGE" and holder in post["to"]:
                 entry["nudged"] = True
     result = []
     for entry in held.values():
         stop, resume = entry["stop"], entry["resume"]
-        if resume and stop and stop[0] == "proof":
-            state, ref = ("resume admitted" if resume["admitted"] else "resume waiting"), resume["id"]
+        # A stopped chat is idle. The orchestrator's reply to it (a RESUME, or for a block a RULING
+        # or ANSWER) needs a slot: an ADMIT line from `--free` before it is delivered.
+        reply = (resume or entry["answer"]) if stop and stop[0] == "blocked" else resume if stop else None
+        if reply:
+            state, ref = ("resume admitted" if reply["admitted"] else
+                          "resume waiting" if stop[0] == "proof" else "blocked, reply waiting"), reply["id"]
         elif stop and stop[0] == "proof":
             state, ref = "proof", stop[1]
         elif stop:
@@ -2373,7 +2403,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                        "base": entry["base"], "state": state, "ref": ref,
                        # A reply to a holder that is still open needs no slot.
                        "deliver": resume["id"] if resume and state in _DEV_OPEN_STATES - {"resume admitted"} else None,
-                       "resume": resume["id"] if resume else None, "at": entry["last"]})
+                       "resume": reply["id"] if reply else resume["id"] if resume else None, "at": entry["last"]})
     return result
 
 
@@ -2392,6 +2422,35 @@ def _dev_lane_limits(text):
     if not cap or not per_tick:
         raise ValueError("the lane brief's Deployer line must state 'At most N open writers and M new starts'")
     return order, int(cap[1]), int(per_tick[1]), line
+
+
+_DEV_ACCOUNT_LINE = re.compile(
+    r"(?m)^[-*]\s+\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers\b", re.I)
+
+
+def _dev_account_cap(release_text):
+    """The release page's one `**ChatGPT account:**` line: at most K open writers across every
+    lane with a Deployer line. None when the page has no such line."""
+    found = _DEV_ACCOUNT_LINE.search(_dev_section(release_text, "Lanes"))
+    return int(found[1]) if found else None
+
+
+def _dev_account_open(workspace, release, now, counted):
+    """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
+    plan number to open writers already read; plans are read once each."""
+    from records import is_lane_brief, lane_brief, lane_deployer
+
+    base = get_workspace().relative_path("releases").as_posix()
+    for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
+        text = _dev_read(workspace, path.relative_to(workspace.root))
+        if not (is_lane_brief(text) and lane_deployer(text)
+                and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
+            continue
+        for number in _dev_lane_limits(text)[0]:
+            if number not in counted:
+                counted[number] = sum(s["state"] in _DEV_OPEN_STATES
+                                      for s in _dev_plan_holders(workspace, number, now)[1])
+    return sum(counted.values())
 
 
 def _dev_plan_holders(workspace, number, now):
@@ -2475,6 +2534,14 @@ def _dev_task_holder_lines(workspace, args):
     summary = f"{len(states)} held, {opens} open"
     if free is None:
         return lines + [summary]
+    room, account = None, ""
+    release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
+    page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
+    account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
+    if account_cap is not None:
+        counted = {n: sum(s["state"] in _DEV_OPEN_STATES for s in states if s["plan"] == n) for n in plans}
+        account_open = _dev_account_open(workspace, release, now, counted)
+        room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates = []
     for number in plans:
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
@@ -2490,17 +2557,20 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1]))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates)
-    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted"]
+    admits = _dev_admissions(states, cap, per_tick, free, candidates, room)
+    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates):
-    """What `--free` lets the deployer do: resumes of proof-stopped holders, oldest first, then
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None):
+    """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
-    per-tick limit. Reads only; the deployer records an admitted resume with its ACK."""
+    per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
+    writers, when the release page has one. Reads only; the deployer records an admitted resume
+    with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES for state in states)
-    openings = max(0, min(cap - opens, free))
-    waiting = sorted((s for s in states if s["state"] == "resume waiting"), key=lambda s: int(s["resume"]))
+    openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
+    waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
+                     key=lambda s: int(s["resume"]))
     admits = [f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}"
               for s in waiting[:openings]]
     starts = min(openings - len(admits), per_tick)
@@ -3553,6 +3623,23 @@ def _dev_push_hint(repository, branch):
             "run task accept from a session that can, such as the lane's deployer")
 
 
+def _dev_git_push_ref(repository, branch, sha):
+    """Fast-forward `branch` in `repository` to `sha` with `git push`, never forced: the remote
+    refuses anything but a fast-forward. Fetches only the commit, into a throwaway bare repository."""
+    import subprocess
+    import tempfile
+
+    url = f"https://github.com/{repository}"
+    with tempfile.TemporaryDirectory() as bare:
+        for command in (["git", "init", "-q", "--bare", bare],
+                        ["git", "-C", bare, "fetch", "-q", "--filter=tree:0", "--no-tags", url, sha],
+                        ["git", "-C", bare, "push", "-q", url, f"{sha}:refs/heads/{branch}"]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode:
+                raise ValueError(f"{' '.join(command[3:5]) if command[1] == '-C' else 'git init'}: "
+                                 f"{(done.stderr or done.stdout).strip()[-400:]}")
+
+
 def _dev_task_accept_effects(workspace, args):
     from otto.effects import update_table_row
     from otto.transitions import Effect
@@ -3579,7 +3666,13 @@ def _dev_task_accept_effects(workspace, args):
             try:
                 _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
             except ValueError as exc:
-                raise ValueError(f"{exc}; {_dev_push_hint(repository, branch)}") from exc
+                # A cloud session's proxy may refuse REST ref writes while `git push` works
+                # (h3-orchestrator, #3149 TOOL-FAULT, 7 Dec 2026): push the same fast-forward.
+                try:
+                    _dev_git_push_ref(repository, branch, sha)
+                except ValueError as pushed:
+                    raise ValueError(f"{exc}; git push also failed: {pushed}; "
+                                     f"{_dev_push_hint(repository, branch)}") from exc
             return f"{repository}:{branch} -> {sha}"
 
         return Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply)
@@ -3930,6 +4023,41 @@ def _dev_document_file(filename):
     return path.read_text(encoding="utf-8").rstrip("\n")
 
 
+def _dev_review_by_hand(ctx, row):
+    """A carried review row's hand-recorded round and its ACCEPT receipt (_DEV_REVIEW_BY_HAND), or
+    None for any other row. The receipt must exist and say ACCEPT."""
+    hand = _DEV_REVIEW_BY_HAND.match(row.progress)
+    if (not hand or not re.match(r"R\d+-\d+-", row.task_id) or not _DEV_REVIEW.fullmatch(row.task_id)
+            or _DEV_USED.search(row.progress)
+            or int(hand[1]) > int(hand[2]) or int(hand[2]) != _dev_maximum(row)):
+        return None
+    item, receipt = _dev_issue_comment(ctx, hand[3])
+    body = (item.get("body") or "").replace("\r\n", "\n").strip()
+    if not re.search(r"\bACCEPT\b", body):
+        raise ValueError(f"{row.task_id}: receipt {receipt} does not record an ACCEPT")
+    return f"[x] Round {hand[1]}/{hand[2]}; verdict: ACCEPT {receipt}", body
+
+
+def _dev_review_by_hand_state(workspace, args):
+    """Close a carried review row on the ACCEPT receipt its hand-written Progress links, or None."""
+    ctx = _dev_context(workspace, args)
+    card = getattr(args, "row", None) or getattr(args, "card", None)
+    row = _dev_task_row(ctx, card) if card else None
+    hand = _dev_review_by_hand(ctx, row) if row else None
+    if hand is None:
+        return None
+    progress, body = hand
+    if args.as_role != "manager":
+        raise ValueError(f"{card}: a round recorded by hand closes through the plan's manager")
+    _dev_require_role(workspace, ctx, "manager", args.session)
+    if _dev_document_file(args.file).strip() != body:
+        raise ValueError(f"{card}: the file must be the text of the ACCEPT receipt "
+                         f"{progress.rsplit(' ', 1)[1]} its Progress links")
+    if _dev_closed(row, ctx) and row.progress != progress:
+        raise ValueError(f"{card}: already closed ({row.progress[:120]})")
+    return ctx, row, progress
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -4050,6 +4178,8 @@ def _dev_marked_link(ctx, board, marker):
 
 
 def _dev_review_verdict_guard(workspace, args):
+    if _dev_review_by_hand_state(workspace, args):
+        return []
     state = _dev_review_verdict_state(workspace, args)
     # Validate row insertion even when the actual comment URL is not known
     # yet, so a bad finding cannot create a post before its record refuses.
@@ -4058,9 +4188,14 @@ def _dev_review_verdict_guard(workspace, args):
 
 
 def _dev_review_verdict_effects(workspace, args):
-    from otto.effects import record_from_template
+    from otto.effects import record_from_template, update_table_row
     from otto.transitions import Effect
 
+    hand = _dev_review_by_hand_state(workspace, args)
+    if hand:
+        ctx, row, progress = hand
+        return (update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
+                                 row.task_id, {"Progress": progress}, task_id=True),)
     state = _dev_review_verdict_state(workspace, args)
     ctx, row, _, _, board, document, _, _, _, marker = state
     target = ctx.path / "tasks.md"
