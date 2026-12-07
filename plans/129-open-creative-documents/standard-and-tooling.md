@@ -2,6 +2,8 @@
 
 2026-12-07: current project focus. Earlier broader creative-document discussion is retained in [design notes](design-notes.md) but other formats are out of scope. This is a proposal, not an accepted normative specification.
 
+The concise [design principles](design-principles.md) govern this investigation: standardize composition, not creation. Any compatible audiovisual producer can participate through materialized media or a generic adapter, and optional pack abstractions do not become mandatory format dependencies.
+
 ## Adoption test
 
 Someone who has never installed Astrid can write a timeline in a text editor, validate it, inspect it at different depths, programmatically modify it and render its declared portable subset. Another implementation can consume the same document without importing Banodoco private code. Astrid must not be required for the specification, parser, validator, formatter or standalone editing tools. Aim for Markdown-like ease at the simple end and precise compositional semantics at the complex end.

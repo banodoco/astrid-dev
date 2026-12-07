@@ -30,6 +30,8 @@
 
 - D6 — 2026-12-07: the owner wants direct raw JavaScript/Python file references, optional named variables (including no exposed variables), defaults, and resource inputs addressable by ordinary local paths or host-supplied IDs such as Astrid media IDs. Keep placement identity separate from reusable resource/implementation identity. Proposed document-relative default with an explicit CLI base, typed resource resolution and a lightweight name-list-to-full-schema progression are design choices to review, not a frozen grammar or ABI. See [direct file and binding examples](standard-and-tooling.md#direct-source-files-resource-identities-and-optional-named-bindings).
 
+- D7 — 2026-12-07: owner direction is to keep the open format as pure and small as possible while allowing anything that produces image/audio to be composed via compatible output or a generic render adapter. Independent file contributions, host-specific resource resolution, optional higher-level controls and optional Astrid/Remotion packs must not impose a required framework. The timeline remains declarative; engine computation remains external. See [design principles](design-principles.md). Output profiles, ABI, transport, core feature set and renderer support remain design decisions, not accepted implementation contracts.
+
 ## Source identities
 
 Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. No product branch or release assigned.
