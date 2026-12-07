@@ -1,43 +1,49 @@
 # Lane brief — dependable
 
 **Lane:** dependable
-**Releases:** 16
-**State:** running; Plan 93 base landed, with Desktop evidence before and after publication, Plan 94 landed, Plan 38 Agent fails full CI, Plan 79 App and Agent landed, Plan 90 WS-2 landed on its plan branch and RS1 findings are open, Plan 31 Dev and App tooling landed
+**Releases:** 16, continuing in 17, 18
+**State:** running in Release 17. Release 16 work continues on its recorded refs under the new lane allocation.
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
-**Orchestrator:** Codex app chat `Set up dependable orchestrator` on the owner's computer, route S (Sol), mailbox `dependable-orchestrator` (owner, 28 Nov 2026)
+**Orchestrator:** Claude Code cloud session, mailbox `dependable-orchestrator`; it moved from the Codex app chat `Set up dependable orchestrator` on the owner's instruction (6 Dec 2026), and its session ID is `session_011EzfW2jPWJ1svQWtYPVEnJ` (first STATUS on [#2795](https://github.com/banodoco/astrid-dev/issues/2795), comment 7461074676). It cannot create Codex threads or use Chrome: it posts a manager launch on the board for the owner to paste.
 **Reviewer:** started by each plan's manager, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
-**Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2086), this lane's one message board.
+**Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
 **Precedence:** this brief wins over the orchestrator skill for the dependable lane. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests).
 
 ## Outcome
 
-By the cut, Plans 93, 94, 38 and 79 are in `release/16/main` with their CPU and Linux scope proven: an existing ComfyUI is found, set up and recovered (93, 94), Agent and Runtime agree on one process identity on Linux (38), and local media of any size imports without loading whole files into memory (79). Plan 31 prepares publication from the astrid-dev record, to its Release 16 slice. Desktop and Windows paths are marked unqualified; their real-machine cells are Release 17 work.
+Release 16 delivered the qualified Linux baseline. In Release 17, finish the accepted carry from each plan’s existing source and evidence. Plan 79 still needs installed proof and final review. Plan 93’s Desktop and Windows paths remain unqualified.
 
 ## Plans and order
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 16 | Base landed in Agent `release/16/main`; Desktop worker and App evidence before the cut, Windows witnesses after publication | astrid-agent and astrid-app `release/16/plan-93` |
-| [94 Dependable environment setup and recovery](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 16 | Release 16 landed. [ER-0 inventory and venue preparation](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7363345914) before handoff | astrid-agent `release/16/plan-94` |
-| [38 One process identity](../../../plans/38-one-process-identity/plan.md) | 16 | [At 18:00Z the Lead confirmed triage as sole writer](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7353859291) from `749066e5`. Dependable keeps the gate and merge. [Owner continued triage](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7362469876) from Runtime `f3c87aff` and Agent `50a9fa64` on current release main. Triage applies the [larger sample and independent safety review](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7362486592). Require the strict witness and full by-ID CI with `new=0`. Dispatch full CI by Thu 13:00Z and land by 18:00Z. Otherwise carry the work straight into Release 17 and keep Release 15 custody behaviour in Release 16. [Runtime #148 is Release 17](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7308831758) | astrid-runtime and astrid-agent `release/16/plan-38` |
-| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 16 | [App #418](https://github.com/banodoco/astrid-app/pull/418) and [Agent #714](https://github.com/banodoco/astrid-agent/pull/714) landed. LM-6 and LM-R run on the frozen tuple | astrid-runtime, astrid-agent and astrid-app `release/16/plan-79`, cut from `release/16/main` |
-| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 16 | [WS-2 and paired preview](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7323779495) landed on plan branches. [RS1 used 1 of 1 rounds](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7311148436). [F4](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328511727) and [bounded entry selection](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7328512124) landed there too. [WS-9 preview #722 landed at `31dd6c69`](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7347693947). [Reinstated WS-4 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7362694090) in VibeComfy #232 and Agent #730. Apply and WS-17 continue for [provisional Release 18](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7363204657) | Agent, Runtime and VibeComfy `release/16/plan-90` |
-| [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 16 | [Dev #2485](https://github.com/banodoco/astrid-dev/pull/2485) and [App #420](https://github.com/banodoco/astrid-app/pull/420) landed. The [freeze alignment sequence](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303389747) supplies the frozen inputs. The [Lead approved](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7303640546) a scratch-only rehearsal from frozen inputs. R16-31-R follows the rehearsal and the Lead runs R16-31-G | astrid-dev and astrid-app `release/16/plan-31` |
+| [93 ComfyUI Desktop and existing environments](../../../plans/93-comfyui-desktop-and-existing-environments/plan.md) | 17 | The App implementation landed as `0f19740f` ([release-slice receipt](https://github.com/banodoco/astrid-dev/issues/2849#issuecomment-7447548023)). CD-5 and CD-0L await the served Release 17 candidate and the owner’s tester handoff on [#2414](https://github.com/banodoco/astrid-dev/issues/2414). The Lead owns CD-3’s historical dependency disposition for Plan 94 ER-5. | astrid-agent: `release/17/plan-93`; astrid-app: `release/17/plan-93` cut at `3fa332ac`. |
+| [79 Local media of any size](../../../plans/79-local-media-any-size/plan.md) | 18 | LM-6 continues on its exact task branch in Release 17 once the integrated tuple and owner-approved venue are available | astrid-agent: `release/16/plan-79` (head `5b7400774a4f81328d31130ab7925197dcb2be8f`, merged to release/16/main by [#714](https://github.com/banodoco/astrid-agent/pull/714) at `cf0708b1`); astrid-app: `release/16/plan-79` (head `e84afc570a09845c162260ab86fbaca23ac2c72a`); astrid-runtime: `release/16/plan-79` (head `8b504c8310c43b45cf6b7f0cfbc8f5a3a39a899d`); Dev `task/79/LM-6` at `2d71dc7785cad1755dc7167abbe8a4b40c444384` |
+| [90 Workflow set-up exact plan](../../../plans/90-workflow-setup-exact-plan/plan.md) | 17 | The read-only WS-9 witness landed on Release 17 Agent in [#733](https://github.com/banodoco/astrid-agent/pull/733). Plan 94 still needs bounded apply and the grant seam. | astrid-agent: `release/17/plan-90`, cut at `d34703a3ed757d6847a62292ea900f766c8c3728`; joined `5661a4790748536121365a5b7e6eba4ea5e2da3f` as `e3fa5ed7cea090738bd308496f8e0459ecdca8af` (tree `5844b19b4c0f3b6d3a33b5a902382c253c74bf8d`; focused proof 22 pass, 5 inherited, new=0; [join receipt](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7443930152)). Retained task branch `task/90/ws9-preview-r2` at `d575aa83f1df22d6b219a2c365d407b9f459dc21`; VibeComfy: `release/17/plan-90`, cut at `c6c897c24556cadf6b36b0ec2e8235bcfad3600c` (prior RS1.4 producer merge `cf4724e2`). Dev `task/90/ws-9-evidence-r1` at `6f9507a094599dd0aeab7c2cce3e501dd583596b` is evidence only |
+| [31 Releases from astrid-dev](../../../plans/31-releases-from-astrid-dev/plan.md) | 17 | Preserve the Release 16 review receipt and reconcile the carried rows. Start the separate `R17-31-RL-1a` task after its claim. O-1 and O-2 remain owner work in Release 18. | astrid-dev: `release/17/plan-31` (continue Dev `68c0e3f9`); astrid-app: `release/17/plan-31` cut at `08e417488e9da34ccb9c7acc56c0f6561f54499e` per the [manager handoff](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7446051712). |
+| [35 One home for user state](../../../plans/35-one-home-for-user-state/plan.md) | 17 | S35-2a to 4b as their recorded dependencies clear. S35-2a may join the App plan branch; release promotion waits on S35-2a1. Preserve the active grants author. RunPod spend is outside this handoff. | astrid-agent: `release/17/plan-35`; astrid-runtime: `release/17/plan-35`; astrid-app: `release/17/plan-35` cut at `3fa332ac`. |
+| [87 The renderer works end to end](../../../plans/87-render-works/plan.md) | 17 | Reconcile 87-01 to 87-06 and RN-14 against current sources. The legacy RN-0 and R remain historical. 87-02 is independent after record activation. | astrid-dev: `release/17/plan-87` cut at `50ba2777`; astrid-agent: `release/17/plan-87`; astrid-runtime: `release/17/plan-87`; astrid-app: `release/17/plan-87` cut at `3fa332ac`, with the [film witness](https://github.com/banodoco/astrid-dev/issues/2848#issuecomment-7435268116) at `6a17ab1d`. |
+
+| [125 Element runtime adapters](../../../plans/125-element-runtime-adapters/plan.md) | 17 | RS1 only: one fresh review round on the integrated stage 1 contract after [Agent #745](https://github.com/banodoco/astrid-agent/pull/745). | astrid-agent: `release/17/plan-125` cut at `3280b4d652d3842ea8ba9bd2c7548d06dbfa2a46`, verified head `d008045f720acab92d956c6ff2a0ffa8c606c9d0`. |
 
 ## Queue
 
-Each plan's `tasks.md` is the queue, in order: [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md), [Plan 94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md), [Plan 38](../../../plans/38-one-process-identity/tasks.md), [Plan 79](../../../plans/79-local-media-any-size/tasks.md), [Plan 90](../../../plans/90-workflow-setup-exact-plan/tasks.md), [Plan 31](../../../plans/31-releases-from-astrid-dev/tasks.md) (its `Release 16 slice` only). Rows marked `blocked:` or `Release 17` are not dispatched.
+Current work is the [Release 17 inclusion table](../../17.md#rulings), which names the carried rows and exact continuation refs for Plans 31, 35, 79, 87, 90, 93, 110 and 125. It supersedes the older Release 18 hold in the plan rows above. Card scopes and review limits are in each plan’s task record, including [Plan 35](../../../plans/35-one-home-for-user-state/tasks.md), [Plan 87](../../../plans/87-render-works/tasks.md) and [Plan 93](../../../plans/93-comfyui-desktop-and-existing-environments/tasks.md). Activate new managers only once their Run start and claim prerequisites pass on main. Plan 94 and Plan 38 are in core.
+
+For Plan 35, preserve Agent `release/16/plan-35` at `f59cc40cba7f25872def3be4603fd78a10bf1431` and Runtime `release/16/plan-35` at `c7019b00f270a1cb173d9e4f0bf9852c95a3147c`. Confirm the exact App base for S35-2a. For Plan 87, preserve the Release 15 plan refs Agent `a2ca3b7f7780891997a5ac8ee41c42631c066882`, Runtime `753d39911db5b7bc3117d871898a75c1f624601d` and App `7040f5f6735df30c73c2b4312390fa5390a37172`.
+
+Plan 93 continues from Agent `release/16/plan-93` at `93515dba8276200ba3557d17c3b1ce8a9ce272d6` and App `release/16/plan-93` at `cc1d48f016fde55ad6b0609c619d8a4bcec56823`. PACK-C stays with its existing writer on [App #413](https://github.com/banodoco/astrid-app/pull/413). The 59 focused public Desktop cases passed on Agent `6d621e407b2753069035ccb264871198fa24d32d`; reconcile the specific remaining claim before dispatch. [Current-base proof](https://github.com/banodoco/astrid-agent/actions/runs/47383469467)
 
 ## How it runs
 
 **Option:** packets. Each plan's Codex-app manager runs its [ChatGPT chats](../../../agent/roles/manager/chatgpt-chats.md). The orchestrator proves and merges.
 
 - **Start.** Follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure), read the board and resume from its last STATUS. Pull Dev main at each check-in and reinstall skills if `agent/` changed.
-- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). N uses High, X Extra High, S Pro. Continue active chats. Replace a silent writer after 90 minutes. Keep function ownership disjoint.
+- **Dispatch.** A new unit gets a fresh chat using its [launch](#start-messages). Authors, reviewers and diagnosis workers use ChatGPT Pro first and Extra High when Pro is unavailable. Managers use Codex; the orchestrator is a Claude Code cloud session. Continue active chats. Replace a silent writer after 90 minutes. Keep function ownership disjoint.
 - **Proof.** Prove the scratch merge on hosted Linux CI. Post command, SHA, run ID and counts.
 - **Reviews.** Managers run the declared stops and final reviews. Plan 79 LM-R and Plan 31 R16-31-R are next. Plan 90 RS1 closed its blocking rows. [Plan 38 spent its review rounds](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7308831758) and still needs the by-ID gate. Bounded fixes use focused proof. Record retained findings. [Release review rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7310194621)
-- **Merges.** Dependable runs the release train on hosted Linux CI. Post `GATE: <PR> <run id> new=0` before merging. Carry passing proof across disjoint changes and batch overlaps. [Train priority applies to overlapping PRs](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7346362284). #726 and #722 landed. [Plan 67 #724 landed at `aeedd681`](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7352648975). [H3 content closes Wed 22:00Z](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7354997192). [Combined Agent freeze](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7363609202): migration by 02:30Z or exclusion at 03:00Z; tree by 03:15Z, one full CI by 03:30Z, land by 08:00Z. #151 carries to Release 17.
+- **Merges.** Dependable runs the hosted Linux train. Post `GATE: <PR> <run id> new=0` before merge. [Agent A landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370664822). B timed out on two shards. B and Runtime #151 carry to Release 17.
 - **Check-ins.** Follow [Check-ins](#check-ins).
 
 ## Check-ins
@@ -46,30 +52,53 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence, Europe/Berlin | End condition |
 | --- | --- | --- |
-| Plan 90 manager | Every 30 minutes at :05 and :35 | Plan complete or owner stops it. Continues with the plan into Release 17 |
+| Plan 35 manager | Every 30 minutes at :13 and :43 | Carried work complete or owner stops it |
+| Plan 87 manager | Every 30 minutes at :15 and :45 | Carried work complete or owner stops it |
+| Plan 93 manager | Every 30 minutes at :17 and :47 | Carried work complete or owner stops it |
+| Plan 31 manager | Every 30 minutes at :19 and :49 | Plan complete or owner stops it |
+| Plan 90 manager | Every 30 minutes at :22 and :52 | Carried work complete or owner stops it |
+| Plan 79 manager | Every 30 minutes at :24 and :54 | Preserve LM-6 on its exact task branch until the installed proof and final review |
 | Plan 38 manager | Closed by the [owner](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7360780415) | Release 16 triage reports on change |
-| Plan 79 manager | Every 30 minutes at :15 and :45 | Plan complete or owner stops it |
-| Plan 31 manager | Every 30 minutes at :20 and :50 | Plan complete or owner stops it |
-| Dependable orchestrator | Hourly at :55, after the second manager round | Lane complete or owner stops it |
+| Dependable orchestrator | Hourly at :20 | Lane complete or owner stops it |
 
-Checks retain their times. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Wait only for live reports through hour end. Edit the [Chrome slot](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7333405720) in place. Retry a busy slot in five minutes.
+Use the [Manager slots](../../17.md#manager-slots) (Lead, 5 Dec 2026). Managers retime their existing check-in and confirm the slot on their board. [Owner reporting rule](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7332938492): quiet plans post on change plus the six-hour zoom. Live managers post hourly. [Plan 90 posts on change](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7337267084). Plan 38 triage posts on change in Release 17. The orchestrator reconciles both rounds in one STATUS, at most 10 lines, with `acted on:`, `cursor:`, [`flags:`](../../../agent/shared/workstreams/flags.md#counts) and UTC `cycle:`. Reconcile manager reports since the last hourly check. Use the Chrome extension through `@Chrome`, opening or resuming each chat in a fresh tab in your own tab group. Send when Ready; do not take or wait for a lease ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7442052057)). Read replies at the next slot.
 
-The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence. Plan 94’s manager check-in is closed. Urgent issues for the orchestrator go to the owner.
+The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the Windows witness issue after the served Release 16 is verified. Urgent issues for the orchestrator go to the owner.
 
 ## Roles
 
-- **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut and merge plan branches, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`.
+- **Orchestrator:** accountable for every plan in this lane and answers to the owner. It may cut plan branches, merge a task into its plan branch, dispatch, resume and replace chats and reviewers, and post on boards. Signs `dependable-orchestrator`; session `session_011EzfW2jPWJ1svQWtYPVEnJ`.
 - **Managers:** open, resume and replace their plan's chats, write each unit's start message, relay to the orchestrator, run their plan's reviews. They never merge or run proof.
-- **Manager:** Plan 90 `r16-p90-manager`, Codex Terra at `xhigh` (owner, 1 Dec 2026), on [Plan 90 board #2449](https://github.com/banodoco/astrid-dev/issues/2449). It opens ChatGPT author and reviewer chats under the [shared Chrome rules](../../../agent/shared/workstreams/codex-app.md), with short leases and a five-minute retry. [Lead routing](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297267289)
+- **Manager:** Plan 31 `r16-p31-manager`, local Codex app thread `01a224c9-8f24-7393-bbb1-37e1e149960f`, reports on the Plan 31 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination.
+- **Manager:** Plan 35 `r17-p35-manager`, local Codex Terra at `xhigh`, thread `01a241c6-905f-74a0-bac7-e64a9d455185`. Waits for the claim record on main before worker dispatch. Earlier [#2033](https://github.com/banodoco/astrid-dev/issues/2033) and any live author reservations stay with their existing custodians.
+- **Manager:** Plan 79 `r16-p79-manager`, local Codex app thread `01a223eb-0bb4-7321-a96e-8d4e798755ac`, reports on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
+- **Manager:** Plan 87 `r17-p87-manager`, local Codex Terra at `xhigh`, thread `01a241c6-a478-7da0-b467-37f5cbcf3099`. Waits for the claim record on main before worker dispatch. Earlier [#1776](https://github.com/banodoco/astrid-dev/issues/1776) is history.
+- **Manager:** Plan 125 `r17-p87-manager`, RS1 only under the [owner’s D1 and Lead placement](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7459186579). The review covers the integrated stage 1 contract, with at most one round. EA-2, EA-3, EA-4 and R are assigned to Release 18.
+- **Manager:** Plan 90 `r16-p90-manager` (board [#2449](https://github.com/banodoco/astrid-dev/issues/2449)), local Codex Terra at `xhigh`, thread `01a22f32-5d99-7fc0-b208-c913ef47c3a5`.
+- **Manager:** Plan 93 `r16-p93-manager`, local Codex Terra thread `01a21581-e1ef-7012-9383-ce40dfbad178`, reports on the Plan 93 board and uses [#2795](https://github.com/banodoco/astrid-dev/issues/2795) for lane coordination. Earlier [#2032](https://github.com/banodoco/astrid-dev/issues/2032) is closed. The original R and recovery RF each used 1 of 1 rounds.
 - **Owner:** see [Owner only](#owner-only).
+
+- **Manager board, Plan 31:** https://github.com/banodoco/astrid-dev/issues/2857
+
+- **Manager board, Plan 35:** https://github.com/banodoco/astrid-dev/issues/2847
+
+- **Manager board, Plan 87:** https://github.com/banodoco/astrid-dev/issues/2848
+
+- **Manager board, Plan 79:** https://github.com/banodoco/astrid-dev/issues/3240
+
+- **Manager board, Plan 93:** https://github.com/banodoco/astrid-dev/issues/2849
+
+- **Manager board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/3168
 
 ## Standing rulings
 
+- **Records and branches (Lead, 7 Dec 2026, [deep audit](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7480732193)):** each plan's manager opens its own plan's `tasks.md` progress PRs, one per closed or claimed card, before its next dispatch; the orchestrator opens them for cards it closes itself, and the deployer once one runs the lane. No session deletes branches: close with `--branch-retained`.
 - **Scope:** Release 16 is CPU/Linux. Desktop and Windows remain unqualified. Only the owner restores rows marked Release 17. No automatic paid rental. (Owner and Lead, 28 Nov)
+- **Release 17 handoff:** the [owner moved unshipped work to the Release 17 Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855). The [Lead assigned the dependable carry](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413487073) and [authorized the Plan 35, 87 and 93 managers](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902). This work does not gate the freeze or Plan 124. Spend and live GPU are out. Maintain one writer per function across lanes.
 - **Plan 93:** The owner restored CD-3L and CD-4L for pre-freeze evidence, and CD-5 and CD-0L for the published Windows build. The orchestrator owns follow-up. The owner shares the request and the orchestrator records the reports on [#2414](https://github.com/banodoco/astrid-dev/issues/2414). (Owner, 30 Nov)
 - **Plan 94:** 94-C/D moved to Release 18. The Linux CPU offer names manual setup and says managed install is unavailable in Release 16. The release notes say it arrives later. 94-E is a compute check. (Owner and Lead, 29–30 Nov, 7259327660)
-- **Plan 38:** Old journals stay fail-closed. Windows #682 is restricted and recorded. Before the release PR, gate all seven Linux boundary/bootstrap IDs against Release 15 Runtime run [45534428426](https://github.com/banodoco/astrid-runtime/actions/runs/45534428426). Five are Ubuntu IDs and two are mocked Windows broker IDs run on Linux. (Lead, 28–29 Nov, 7254051225)
-- **Runtime pin:** [Agent #726 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7347693947) to align both locks to `1c90c743`. [Runtime #149 and #150 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7351115997); Runtime is now `6312cb56`. [App #430 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7362694090) with Runtime `6312cb56`; combined Agent takes #728 pins for Runtime and VibeComfy `c6c897c2`. Generate the App manifest from the frozen pair. Qualify Runtime with `agent_sha` on the chosen Agent head. Plan 38 takes the pin at rebase. [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7343108580)
+- **Qualification fixes:** Row 3 fixes the Release 15 Linux update stop. Row 1c aligns Runtime fixtures. [Final recipe](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370180434): Agent `d6e0ef63`, Runtime `d4274c6b`, Qualifier-owned App manifest and two update journeys. Full proof starts by 13:00Z and eligible fixes land by 18:00Z. Phase 1 starts at 08:00Z on the [landed tuple](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7370664822).
+- **Runtime pin:** At the 08:00Z freeze, App and Agent pin Runtime `6312cb56`, and Agent pins VibeComfy `c6c897c2`. The late tuple uses Runtime `d4274c6b`. The Qualifier generates the App manifest from the final authorized pair.
 - **Agent VibeComfy pin:** Dependable is the [sole integrator](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7329495336). [NKD re-pin #719](https://github.com/banodoco/astrid-agent/pull/719) landed. [Cache order](https://github.com/banodoco/astrid-dev/issues/2090#issuecomment-7330003285) is 67 NKD, 68 AddGuide, 116 U4, 116 U6.
 - **Plan 31:** Run its Release 16 slice and D1–D4 from `inputs.md`. The owner keeps O-1, O-2 and publication. [App #429 landed](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7349500938) with the motion-pack pin. Only the actual frozen-tuple rehearsal R16-31-6 counts for publication. It precedes R16-31-G. The Lead runs G and the Qualifier owns the [R15→R16 update/rollback](../../../plans/115-release-16-qualification/checks.md) and each release PR's qualification row. (Owner and Lead, 28–29 Nov, 7251015779 / 7251036658)
 - **Plan 79:** Open the pre-freeze PR by Wed 12:00Z with ready cards and the final Agent pin as a remaining claim. Run LM-6 and LM-R on the frozen tuple under row 2c. LM-R needs ACCEPT before cut. [Lead, 30 Nov](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7288914319)
@@ -77,7 +106,7 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 - **Scope within tasks:** The manager decides in-scope changes that keep assertions. The orchestrator decides necessary adjacent, setup-only or reviewed fixture changes that preserve test intent, records them in `tasks.md` and tells the Lead. Send weakened assertions back. [Decision levels](../../../agent/shared/run-contract.md#who-answers-for-a-run)
 - **Proof venue:** Use hosted Ubuntu and [R16-Q-F](../../../plans/115-release-16-qualification/checks.md#rulings). Repositories awaiting it use one reviewed scratch `ci.yml` run at a time. Compare by ID with R15 Runtime 45534428426 and Agent 45658943056. Local ARM64 failure alone is a venue result. The owner's computer is for quick checks. macOS and ARM64 qualification is Release 17. (Owner, 29 Nov)
 - **Narrow proof:** Post `claims left:` on READY-PROOF and MERGED and copy it to Progress. Qualifier owns broad proof, journeys and cross-plan rows. A plan runs full CI once. Avoid archives, checksums, tree audits and acceptance tuples. End each MERGED with the [closed line](../../../agent/shared/workstreams/close-task.md). (Owner, 29 Nov)
-- **Review:** The manager starts a fresh ChatGPT Pro review, then highest-effort Codex Astra, then Codex Sol. One attempt per route, no Opus. A refusal, no verdict, or 30 minutes without a verdict moves to the next route. The orchestrator or a signed-in peer hosts a declined route. Record route, start, verdict time or refusal. Keep the brief intact on refusals. Escalate a failed final route to the Lead, then owner. (Owner, 30 Nov evening)
+- **Review:** The manager starts a fresh ChatGPT Pro review. Use ChatGPT Extra High immediately if Pro shows a usage limit, refuses or withholds a response. Record route, start, verdict time or refusal. Preserve the review brief and agreed round budget. Escalate a failed final route to the Lead, then owner. [Owner routing ruling, 4 Dec](https://github.com/banodoco/astrid-dev/pull/2861)
 - **Blocked chat:** Retry loading or resume at the same task-branch head at check-in. Escalate after three failed tries. (Owner, 29 Nov)
 
 ## Context
@@ -87,8 +116,8 @@ The orchestrator owns Plan 93’s follow-up and reconciles its one-off evidence.
 
 ## Cut line and coordination
 
-- **Never slips:** Plan 38's Linux provider with Agent adoption.
-- **Slips first:** Plan 79, then Plan 38 past 38-09.
+- **Release blockers:** the Linux update must succeed and the exact Runtime/Agent pair must qualify.
+- **Carry:** Plan 38 continues in Release 17 under the accepted fallback.
 - **Other lanes:** The [Lead reopened the H3 slice](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7343055459) for 67 default NKD, 68 CC-4 and clean CC-8, 70 CC-7a/b/c, and finished 116 extras.
 - **CI:** astrid-agent and astrid-runtime CI are shared with the H3 lane. Dispatch `ci.yml` once per plan, when it is ready, and for proof runs on reviewed trees after checking the running runs.
 
@@ -119,10 +148,10 @@ Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY
 
 ## Launch
 
-The owner pastes this into a new thread in the Codex app, with Chrome signed in to the owner's ChatGPT account:
+The Lead or the owner starts a Claude Code cloud session with this message:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.agents/skills && python3 scripts/astrid_dev.py skills install --destination ~/.agents/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator. Created by the owner. First: create your hourly automation, read the lane board, and post one STATUS.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead, on the owner's instruction. First adopt the lane from the Codex orchestrator's handover on #2795 (agent/shared/workstreams/hand-over.md), set your hourly check-in as a scheduled task, read the lane board, and post one STATUS with your session ID.
 ```
 
 ## Status

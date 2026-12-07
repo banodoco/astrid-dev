@@ -21,7 +21,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-fA-F]{64}")
 SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 REQUIRED = {"version", "kind", "required", "app", "agent", "runtime",
-            "runtime_schema_digest", "tools", "versions"}
+            "runtime_schema_digest", "tools", "versions", "vibecomfy", "lifecycle"}
 
 
 def git_result(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -118,12 +118,22 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
         errors.append("runtime_schema_digest must be sha256: followed by 64 hex digits")
     if not isinstance(payload.get("tools"), dict):
         errors.append("tools must be an object")
+    vibecomfy = payload.get("vibecomfy")
+    if (not isinstance(vibecomfy, dict) or vibecomfy.keys() != {"sha"}
+            or not _matches(SHA, vibecomfy.get("sha"))):
+        errors.append("vibecomfy must contain its full lowercase SHA")
+    lifecycle = payload.get("lifecycle")
+    if (not isinstance(lifecycle, dict) or lifecycle.keys() != {"repo", "sha", "version"}
+            or not _matches(SHA, lifecycle.get("sha"))
+            or any(not isinstance(lifecycle.get(key), str) or not lifecycle[key].strip()
+                   for key in ("repo", "version"))):
+        errors.append("lifecycle must contain its repository, full lowercase SHA and version")
     required = payload.get("required")
     if required is not None:
         if (not isinstance(required, dict) or type(required.get("release")) is not int
-                or not 1 <= required["release"] <= number
+                or not 0 <= required["release"] <= number
                 or not isinstance(required.get("reason"), str) or not required["reason"].strip()):
-            errors.append("required must be null or have a positive release <= N and a non-empty reason")
+            errors.append("required must be null or have a non-negative release <= N and a non-empty reason")
     versions = payload.get("versions")
     if not isinstance(versions, dict) or versions.keys() != {str(n) for n in range(1, number + 1)}:
         errors.append("versions must have exactly the keys 1 through N")
@@ -164,15 +174,17 @@ def render(number: int, body: str, source: str, previous_version: str | None = N
         "schema_version": 1,
         "release": number,
         "agent": {"sha": p["agent"]},
-        "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"]},
+        "runtime": {"sha": p["runtime"], "schema_digest": p["runtime_schema_digest"].lower()},
     }
     if "packs" in p:
         manifest["packs"] = p["packs"]
     manifest["tools"] = p["tools"]
     for key in ("vibecomfy", "lifecycle"):
-        if key in p:
-            manifest[key] = p[key]
-    manifest.update(required=p["required"], version=p["version"],
+        manifest[key] = p[key]
+    # The App's existing no-floor representation is an omitted field, not JSON null.
+    if p["required"] is not None:
+        manifest["required"] = p["required"]
+    manifest.update(version=p["version"],
                     versions={str(n): p["versions"][str(n)] for n in range(1, number + 1)},
                     app={"sha": p["app"]},
                     source={"repo": SOURCE_REPO, "sha": source})
@@ -226,7 +238,7 @@ def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
         with urlopen(served_url, timeout=30) as response:
             raw = response.read()
         actual = _manifest_json(raw)
-        required = expected["required"]
+        required = expected.get("required")
         if required is not None:
             served = actual.get("required") if isinstance(actual, dict) else None
             floor = served.get("release") if isinstance(served, dict) else None
@@ -252,6 +264,42 @@ def _records(root: Path, source: str | None = None):
         if match:
             result[int(match.group(1))] = git_show(root, source, path)
     return result
+
+
+R15_HISTORICAL_DRAFT_DISPOSITION = (
+    "**Historical Draft disposition:** No publication-time freeze receipt exists "
+    "([owner decision, 5 Dec 2026](https://github.com/banodoco/astrid-dev/pull/2941))."
+)
+
+
+def finalized_number_errors(records: dict[int, str]) -> list[str]:
+    """Final numbers form an uninterrupted interval; leading/trailing Drafts are allowed.
+
+    The first recorded Final anchors the ledger, not the earliest release ever
+    shipped. An interior Draft is a gap like an absent record, except for the
+    explicitly disposed historical Release 15. It remains Draft for all other checks.
+    """
+    finalized = sorted(n for n, body in records.items()
+                       if release_brief(body, strict=False)["state"] == "Final")
+    covered = finalized
+    if (15 in records and finalized and finalized[0] < 15 < finalized[-1]
+            and 15 not in finalized):
+        brief = release_brief(records[15], strict=False)
+        publication = brief["sections"]["Publication"]
+        header = re.split(r"^## ", records[15], maxsplit=1, flags=re.M)[0]
+        states = [value for key, sep, value in key_value_lines(header, style="bold")
+                  if sep and key == "State"]
+        if (brief["number"] == brief["title_number"] == "15"
+                and states == ["Draft"] and not brief["errors"]
+                and "Not pinned." in publication
+                and publication.splitlines().count(R15_HISTORICAL_DRAFT_DISPOSITION) == 1):
+            covered = sorted([*finalized, 15])
+    errors = []
+    for left, right in zip(covered, covered[1:]):
+        if right > left + 1:
+            missing = str(left + 1) if right == left + 2 else f"{left + 1}-{right - 1}"
+            errors.append(f"finalized release number gap: {missing} must be Final between {left} and {right}")
+    return errors
 
 
 def main(argv=None, *, root=ROOT):
@@ -281,7 +329,7 @@ def main(argv=None, *, root=ROOT):
         previous = next((v for n in sorted(records, reverse=True) if n < number
                          and (v := final_version(records[n])) is not None), None)
         if args.command == "check":
-            errors = final_errors(number, body, previous)
+            errors = finalized_number_errors(records) + final_errors(number, body, previous)
             if errors:
                 raise ValueError("; ".join(errors))
         else:

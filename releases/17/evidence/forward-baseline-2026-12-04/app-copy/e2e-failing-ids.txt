@@ -1,0 +1,103 @@
+extension-cross-browser	[chrome-stable] › tests/e2e/extension-cross-browser.spec.ts:76:1 › combined extension surfaces compose and expose keyboard semantics
+extension-cross-browser	[chrome-stable] › tests/e2e/extension-cross-browser.spec.ts:97:1 › combined extension controls remain visible and operable at phone width
+extension-cross-browser	[firefox] › tests/e2e/extension-cross-browser.spec.ts:76:1 › combined extension surfaces compose and expose keyboard semantics
+extension-cross-browser	[firefox] › tests/e2e/extension-cross-browser.spec.ts:97:1 › combined extension controls remain visible and operable at phone width
+extension-cross-browser	[webkit] › tests/e2e/extension-cross-browser.spec.ts:76:1 › combined extension surfaces compose and expose keyboard semantics
+extension-cross-browser	[webkit] › tests/e2e/extension-cross-browser.spec.ts:97:1 › combined extension controls remain visible and operable at phone width
+playwright-timeline-chrome-export	[timeline-chrome-export] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts:304:3 › audio-reactive-colour browser export proof › renders the pinned Astrid marker fixture with exact decoded frame boundaries @chrome-h264
+playwright-timeline-chrome-export	[timeline-chrome-export] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts:412:3 › audio-reactive-colour browser export proof › keeps marker frames clip-relative when the colour clip starts after a global gap @chrome-h264
+playwright-timeline-chrome-export	[timeline-chrome-export] › tests/e2e/timeline/preview-scrub-evidence.spec.ts:231:3 › preview scrubbing pixel evidence › correlates cold/repeat, drag, pause, and replacement seeks with real pixels @chrome-h264
+extension-accessibility	[chromium] › tests/e2e/extension-accessibility.spec.ts:114:1 › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+extension-accessibility	[chromium] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at tablet size
+extension-accessibility	[chromium] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at phone size
+extension-accessibility	[firefox] › tests/e2e/extension-accessibility.spec.ts:114:1 › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+extension-accessibility	[firefox] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at tablet size
+extension-accessibility	[firefox] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at phone size
+extension-accessibility	[webkit] › tests/e2e/extension-accessibility.spec.ts:114:1 › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+extension-accessibility	[webkit] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at tablet size
+extension-accessibility	[webkit] › tests/e2e/extension-accessibility.spec.ts:156:3 › bundled extension states remain reachable at phone size
+extension-visual	[chromium-visual] › tests/e2e/extension-visual-regression.spec.ts:154:5 › desktop composed timeline › matches the composed extension timeline at desktop size
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts:229:3 › audio-reactive-colour browser export proof › loads and plays the managed source_audio asset after a user gesture
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/command-outbox.spec.ts:48:1 › persists and excludes native browser command outbox claims across restart
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/data-lane-viewport.spec.ts:16:1 › dense data lane paints late viewport items with bounded DOM and real geometry
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/desktop-interaction.spec.ts:19:3 › timeline desktop interaction › renders and responds to mouse interaction on desktop
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts:232:3 › editor tour › runs the whole tour once, leaves the real editor with the composer focused, and never restarts
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts:323:3 › editor tour › Esc leaves mid-tour, and a reload mid-tour does not bring it back
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts:357:3 › editor tour › a skip at the welcome is remembered by the Runtime: with the browser flag gone, the tour stays away
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts:375:3 › editor tour › Settings > Replay tour runs the whole tour again, and a reload after it does not restart it
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/extension-performance-budget.spec.ts:67:3 › extension performance and resource budgets › bounds startup, activation, command search, virtualization, DOM, and heap
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts:261:7 › timeline layout geometry › desktop › desktop: geometry snapshot matches baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts:261:7 › timeline layout geometry › desktopFirstRun › desktopFirstRun: geometry snapshot matches baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts:261:7 › timeline layout geometry › phone › phone: geometry snapshot matches baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts:261:7 › timeline layout geometry › tabletPortrait › tabletPortrait: geometry snapshot matches baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts:261:7 › timeline layout geometry › tabletLandscape › tabletLandscape: geometry snapshot matches baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/phone-gestures.spec.ts:32:3 › timeline phone gestures › phone browse, Inspector and armed gestures survive real touch input
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:240:5 › ordinary media: mounted App Player versus real task export › normal App Render action downloads a valid native-size MP4 without a parity comparison
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:257:5 › ordinary media: mounted App Player versus real task export › fixture readiness seeks actual managed Player video and captures native frames without export
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:278:5 › ordinary media: mounted App Player versus real task export › compares native-size actual Player frames with decoded real CPU Remotion task output
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:288:5 › ordinary media: mounted App Player versus real task export › captures the actual Player page as one native-PTS VP8/Opus tab stream without a physical-mix claim
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:328:5 › ordinary media: mounted App Player versus real task export › picture-only one-host patch is reported as a mismatch after the full passing baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:240:5 › ordinary media: mounted App Player versus real task export › normal App Render action downloads a valid native-size MP4 without a parity comparison
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:257:5 › ordinary media: mounted App Player versus real task export › fixture readiness seeks actual managed Player video and captures native frames without export
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:278:5 › ordinary media: mounted App Player versus real task export › compares native-size actual Player frames with decoded real CPU Remotion task output
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:288:5 › ordinary media: mounted App Player versus real task export › captures the actual Player page as one native-PTS VP8/Opus tab stream without a physical-mix claim
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:328:5 › ordinary media: mounted App Player versus real task export › picture-only one-host patch is reported as a mismatch after the full passing baseline
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/seeded-preview-samples.spec.ts:21:3 › seeded browser preview samples › asserts eight distinct observed frames across zoom and blend boundaries
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts:42:5 › desktop › keeps composed editor shell inside the desktop viewport
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts:42:5 › tablet-portrait › keeps composed editor shell inside the tablet-portrait viewport
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts:42:5 › phone › keeps composed editor shell inside the phone viewport
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/tablet-gestures.spec.ts:41:5 › timeline tablet gestures (portrait) › tablet portrait: Inspector, armed gestures and drag under touch
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/tablet-gestures.spec.ts:41:5 › timeline tablet gestures (landscape) › tablet landscape: Inspector, armed gestures and drag under touch
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts:27:5 › condensed desktop › starts with the right panel closed, so the preview and the timeline are reachable
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts:27:5 › phone › starts with the right panel closed, so the preview and the timeline are reachable
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts:89:5 › thumb bar on phone › thumb bar reachable without scrolling
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts:89:5 › thumb bar on tablet portrait › thumb bar reachable without scrolling
+playwright-timeline	[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts:89:5 › thumb bar on tablet landscape › thumb bar reachable without scrolling
+playwright-default	[chromium-desktop] › tests/e2e/extension-harness.spec.ts:273:3 › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+playwright-default	[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts:53:1 › production Gallery refuses to add a route-project item to a dialog of another project
+playwright-default	[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts:64:17 › production Gallery targets selected dialog in the same project and captures pending load
+playwright-default	[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts:89:2 › production Tasks selects dialog query and captured managed-output action (same project)
+playwright-default	[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts:89:2 › production Tasks selects dialog query and captured managed-output action (different project)
+playwright-default	[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts:111:1 › production Tasks recovers same admitted task after Widgets and editor close/reopen with background completion
+playwright-default	[chromium-desktop] › tests/e2e/public-astrid-integrated.spec.ts:124:1 › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+playwright-default	[chromium-desktop] › tests/e2e/video-editor-instance-lifecycle.spec.ts:6:1 › full and dialog editor lifetimes keep independent roots, commands, selection and renderers
+playwright-default	[chromium-desktop] › tests/e2e/video-editor-workflow-parity.spec.ts:27:1 › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+playwright-default	[chromium-desktop] › tests/e2e/video-editor-workflow-parity.spec.ts:133:1 › the explicitly supported local browser renderer exports real media from the same editor
+playwright-default	[chromium-condensed] › tests/e2e/extension-harness.spec.ts:273:3 › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-integrated.spec.ts:124:1 › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-content.spec.ts:393:1 › project goals respect the responsive line budget and fade the overflow line
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:175:1 › principle cards use four reserved sigil colors, tinted panels and border-only hover feedback
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:381:1 › aspiration hover animates only its arrow without underlining the title
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:435:1 › every joined principle, including interior cards without physical left borders, gains a full hover box
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:34:1 › releases lead into their milestone, with compact hover and keyboard details
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:136:1 › scrolling a long release list stays stable when release hover details change
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:220:1 › tablet exposes an explicit horizontal scroll control and keeps cards inside the viewport
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: release-group
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: release-drilldown
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: milestone
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: individual-release
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: future-milestone
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:52:1 › each principle animates a different part of its sigil on hover and respects reduced motion
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:73:1 › technical wrangling takes three seconds to resolve and one second to return
+playwright-default	[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:354:1 › principle sigils use softer faded page colors while their readable cue stays solid
+playwright-default	[chromium-condensed] › tests/e2e/video-editor-workflow-parity.spec.ts:27:1 › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+playwright-default	[chromium-condensed] › tests/e2e/video-editor-workflow-parity.spec.ts:133:1 › the explicitly supported local browser renderer exports real media from the same editor
+playwright-default	[chromium-mobile] › tests/e2e/extension-harness.spec.ts:273:3 › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-integrated.spec.ts:124:1 › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-content.spec.ts:393:1 › project goals respect the responsive line budget and fade the overflow line
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:175:1 › principle cards use four reserved sigil colors, tinted panels and border-only hover feedback
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:381:1 › aspiration hover animates only its arrow without underlining the title
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts:435:1 › every joined principle, including interior cards without physical left borders, gains a full hover box
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:34:1 › releases lead into their milestone, with compact hover and keyboard details
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:136:1 › scrolling a long release list stays stable when release hover details change
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:220:1 › tablet exposes an explicit horizontal scroll control and keeps cards inside the viewport
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: release-group
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: release-drilldown
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: milestone
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: individual-release
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: future-milestone
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:52:1 › each principle animates a different part of its sigil on hover and respects reduced motion
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:73:1 › technical wrangling takes three seconds to resolve and one second to return
+playwright-default	[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts:354:1 › principle sigils use softer faded page colors while their readable cue stays solid
+playwright-default	[chromium-mobile] › tests/e2e/video-editor-workflow-parity.spec.ts:27:1 › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+playwright-default	[chromium-mobile] › tests/e2e/video-editor-workflow-parity.spec.ts:133:1 › the explicitly supported local browser renderer exports real media from the same editor

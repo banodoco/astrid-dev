@@ -62,6 +62,8 @@ Each row of the `checks.md` checklist has **Covered by** (plan, task, evidence),
 
 **Every plan's claims left join the map** when its PR into the release branch opens: each `claims left:` in its rows ([who proves what](../pipeline.md#who-proves-what)) becomes a checklist row, or is added to an existing row's Covered by, or is named as a limit in the verdict. At the same moment the Qualifier checks the plan's Progress claims against the run ids they cite.
 
+Each row runs as written, with its exact command and inputs, on the candidate's own bytes: the frozen SHAs, manifest and artifacts, never an interim tuple, rebuilt copy or sibling commit standing in. A row that cannot run as written is a gap, not a pass.
+
 Order rows by user harm, then freeze risk. Name the row before writing any script; a re-run row needs no new code. A new row's building is a unit in the plan's `tasks.md`: a no-network packet, or it stays with the Qualifier (installed runs, hosted CI, harm).
 
 ## Phases

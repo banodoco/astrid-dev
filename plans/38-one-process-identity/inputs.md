@@ -121,8 +121,9 @@ Decided (9 Nov 2026, [planning session](https://claude.ai/code/session_011EzfVzr
 - Plan 31 alignment;
 - review stops follow the new rule.
 
+**D1 — yes** (owner-approved, [Lead decision, 4 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413574228)): Phase 2, the shared role-custody core, remains in Plan 38: 38-12 (C1), followed by 38-13 and 38-14. User-facing formats do not change. Read-only design and inventory may start now; 38-12 implementation starts only after 38-02 and 38-03 have landed because they share the Runtime custody broker. These rows do not gate the freeze or Plan 124; they ship in Release 17 if they land and qualify by the freeze. If reviewed source shows that the outcome needs a substantially larger redesign, bring it to the Lead before implementing.
+
 Open, each with a recommendation:
-1. **D1 Phase 2 (the role-custody core) in this plan.** Recommend yes, as phase 2 after phase 1 publishes. It removes the largest remaining copy, and it carries no user-visible risk, because the formats don't change.
 2. **D2 The closure includes the Runtime packages beside `astrid/`.** Recommend yes, which is the Agent's current rule. They execute inside the host.
 3. **D3 Old-format journals after the update.** Recommend accepting fail-closed: journals with the old Agent birth format (`<boot>:<ticks>`) read as "unknown" and are never signalled. The update stops hosts first, and `process_birth_matches` already refuses to match unscoped births.
 4. **D4 What "no skip" means.** Recommend this reading:
@@ -157,7 +158,7 @@ Carry P52/P53's recorded R16 move explicitly. Recommendation: complete bounded e
 
 reconcile owner-requested role work with open D1 wording under D-SYN-4; retain D5 review limits and E1.1 conditional Windows transport effort. Replace “after31/30” whole-plan start recommendation with exact consumer/proof edges. No weaker native predicate, timeout allowance or strict-xfail removal without actual evidence.
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ## Release 17 overlap review
 

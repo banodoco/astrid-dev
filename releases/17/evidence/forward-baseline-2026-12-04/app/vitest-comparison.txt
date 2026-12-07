@@ -1,0 +1,31 @@
+cut rows 21629 unique 21612 duplicate identities 14 excess 17
+new rows 21655 unique 21638 duplicate identities 14 excess 17
+cut-only status rows 1 new-only status rows 27
+- | 1 | src/tools/video-editor/commands/trackLabelCapture.test.ts | portable parent track label capture refuses non-JSON authored input Thu Dec 03 2026 15:06:06 GMT+0000 (Coordinated Universal Time) | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'warning' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'unmapped warning' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'failed' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'unmapped failed' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'not updated' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'rolled back' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'unmapped rolled back' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/QuietUpdateNotice.test.tsx | required notice while an update is under way fully-local 'recovered' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/RuntimeConnection/RecoveryVersionCallers.test.tsx | connection panel release versions shows the rendered manifest labels for a mapped install without changing recovery actions | passed
++ | 1 | src/shared/components/RuntimeConnection/RecoveryVersionCallers.test.tsx | connection panel release versions shows the rendered manifest labels for a unmapped install without changing recovery actions | passed
++ | 1 | src/shared/components/RuntimeConnection/RecoveryVersionCallers.test.tsx | recovery banner release versions shows the rendered manifest labels for a mapped install without changing recovery actions | passed
++ | 1 | src/shared/components/RuntimeConnection/RecoveryVersionCallers.test.tsx | recovery banner release versions shows the rendered manifest labels for a unmapped install without changing recovery actions | passed
++ | 1 | src/shared/lib/updates/updateOperation.test.ts | LocalPageUpdate translates receipt release labels without altering raw diagnostics paths or inventing versions | passed
++ | 1 | src/shared/lib/updates/updateOperation.test.ts | LocalPageUpdate retains the recovered receipt, including its recorded version and next action | passed
++ | 1 | src/shared/lib/updates/updateStatus.test.ts | update status queries accepts the renderer floor variants and refuses malformed hosted/local floors | passed
++ | 1 | src/tools/video-editor/commands/trackLabelCapture.test.ts | portable parent track label capture refuses non-JSON authored input Fri Dec 04 2026 12:17:59 GMT+0000 (Coordinated Universal Time) | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | receipts from terminal runs: each has its row, Download diagnostics and the right command attributes rollback to recorded 15, not later health 15 | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | receipts from terminal runs: each has its row, Download diagnostics and the right command attributes rollback to recorded 15, not later health 14 | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | receipts from terminal runs: each has its row, Download diagnostics and the right command attributes rollback to recorded undefined, not later health 14 | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'warning' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'unmapped warning' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'failed' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'unmapped failed' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'not updated' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'rolled back' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'unmapped rolled back' uses public versions and keeps the receipt actions and diagnostics | passed
++ | 1 | src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx | fully-local Agent result receipts in Settings 'recovered' uses public versions and keeps the receipt actions and diagnostics | passed

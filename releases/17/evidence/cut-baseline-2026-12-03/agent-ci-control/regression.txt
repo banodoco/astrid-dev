@@ -1,0 +1,3 @@
+tests/core/gateway/test_doctor_bundle.py::test_redact_log_one_mib_cpu_budget[letters]
+tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[new_manifest]
+tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke

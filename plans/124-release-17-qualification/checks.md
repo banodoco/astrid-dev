@@ -30,11 +30,11 @@ At Release 16 publication record its served manifest, checks and exact heads; no
 
 | ID | Item | Tier | Covered by | Kind | Gap | State |
 | --- | --- | --- | --- | --- | --- | --- |
-| Q1 | Whole-run regression comparison and required gates on frozen tuple; expiring quarantines dispositioned | 1 | Plan 115 rows 1a–d; 31; retained 39/91 shipping selectors | re-run | freeze baseline pending | not run yet |
+| Q1 | Whole-run regression comparison and required gates on frozen tuple; expiring quarantines dispositioned | 1 | Plan 115 rows 1a–d; 31; retained 39/91 shipping selectors | re-run | served reference and frozen tuple pending; [VibeComfy candidate logs recovered](../../releases/17/evidence/cut-baseline-2026-12-03/vibecomfy-reference.md) | open: cut comparisons recorded with limits; frozen run not done |
 | Q2 | Fresh install and supported engine readiness: existing and no usable target, exact-plan setup, real compute and first result visible in editor; interrupted install/download resumes or refuses truthfully | 1 | Plans 93/94 C/D/I/J, R16 landed Plan 90 producer, 09; #581/#2300/#1731 | re-run | actual support matrix, R16 producer and hardware authority pending | not run yet |
 | Q3 | Direct install update/rollback/re-update; lived-in state, space and refusal; uninstall/reinstall; no orphan processes or another install stopped; default pack exact pin compatibility. Verify existing supported Pinokio/fully-local routes, explicitly disposition unqualified routes | 1 | 09/38, R16 publisher and prior 29/31/10/30 witnesses where applicable; #2647/#2582/#825 | re-run | owner support matrix, native venues and prior-release reference pending; full 10/30 programme deferred | not run yet |
-| Q4 | Generate/import existing advertised workflows, default H3/NKD, correct metadata and exact admitted output; no unsupported new capabilities advertised | 1 | 66/67, 93/94, 79 and existing media paths, 38/122; #2324 | re-run | installed qualified routes pending | not run yet |
-| Q5 | Real editor and Agent mutations, add-only, concurrent writers, truthful commit outcomes, ordered Undo/Redo, refused/unknown save recovery and large timeline preserved across restart | 1 | 63/121 (04 verdict), existing media paths; 115 row 4, #1246/#1402/#732/#1347/#2284/#1793/#1521 | re-run | join exact parity/soak and real-route sweep; scope any missing witness in QP-3 | not run yet |
+| Q4 | Generate/import existing advertised workflows, default H3/NKD, correct metadata and exact admitted output; no unsupported new capabilities advertised | 1 | 66/67, 93/94, 79 and existing media paths, 38/122; #2324 | re-run | original cut lacked default-NKD pin; [landed App source pins both packs](../../releases/17/evidence/forward-baseline-2026-12-04/app/README.md); served reference and installed qualified routes pending | unqualified: landed source pin is not installed generation proof; publication and installed confirmation pending |
+| Q5 | Real editor and Agent mutations, add-only, concurrent writers, truthful commit outcomes, ordered Undo/Redo, refused/unknown save recovery and large timeline preserved across restart | 1 | 63/121 (04 verdict), existing media paths; 115 row 4, #1246/#1402/#732/#1347/#2284/#1793/#1521 | re-run | join exact parity/soak and real-route sweep; large-media saving path unqualified pending Plan 79; DS-5/DS-6 carried to R18 in [#2789](https://github.com/banodoco/astrid-dev/pull/2789) per [Lead decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7396111856); no R17 claim for that path | open: frozen R17 independent saving proof not run; large-media path unqualified |
 | Q6 | Actual substantial project preview, seek, render and export correct authored result; supported launch on Mac/Linux/Windows where advertised; retry after preview failure | 1 | 87 prior heavy render, 79, 122 I2–I4/I8–I11; #1469/#1500 | re-run | reverify reports against installed build; no wrong output | not run yet |
 | Q7 | Failed/cancelled/lease-lost task and unclean restart recover through supported route; next task works, scratch/custody and queued intent accounted, no unauthorized stop or replay | 1 | 38, existing Pinokio proof, 122 task recovery cause #1514/#1472/#1473/#1474/#1475/#1502 | re-run | existing proof map first; missing leg becomes bounded new row after QP-3 | not run yet |
 | Q8 | New OpenShell sandbox and extensions | 3 | 15/123 deferred to Release 18 | N/A | Not shipped or advertised by Release 17; existing security/custody gates remain in Q3/Q7/Q9 | not run yet |
@@ -62,6 +62,51 @@ At Release 16 publication record its served manifest, checks and exact heads; no
 | OpenShell Linux x86_64 KVM preview and extensions | 15/123 deferred to 18, Q8 Tier 3; no Release 17 sandbox claim |
 | RunPod experimental and any available paid route | 94-P/38; Q9, no-spend negatives and code-path proof only |
 | Every plan's remaining claims | Qualifier records each at plan PR landing, maps to row or asks for named support decision |
+
+### Initial support and proof inventory (3 Dec 2026)
+
+These are required or existing routes, not passes. Native machine availability and exact version are open where unspecified; each cell needs its own exact tuple, receipt and venue. The matrix does not authorize removal of support.
+
+| Route / claim | Checklist join | Present disposition |
+| --- | --- | --- |
+| Linux standard direct install, update, rollback, repair and removal | Q2/Q3/Q10 | Required; Linux hosted CPU may be used, real installed receipts pending. |
+| Windows 11 direct and Apple Silicon macOS direct | Q2/Q3/Q6/Q10 | Required; native venues and receipts pending; no new machine authorized. |
+| Linux CPU and existing compatible ComfyUI; H3/NKD and existing workflows | Q2/Q4/Q6/Q7/Q10 | Required; actual compute and admitted output pending. CPU is not GPU proof. |
+| Existing Desktop, Portable, Git and Pinokio ComfyUI environments; managed Windows/Linux setup | Q2/Q4/Q10 | Required applicable routes separately; one Windows managed route, not both. Setup through requirements preview remains in scope. The 94-J apply-dependent end is **unqualified, waits for Plan 90 in Release 18**; do not call preview apply ([Lead](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7383909372)). |
+| NVIDIA RTX 20/30/40/50 on Windows and Linux | Q2/Q4/Q6/Q10 | Eight live cells NOT RUN; unqualified-live; no GPU authority. |
+| Existing Apple Silicon MPS | Q2/Q4/Q6/Q10 | Live GPU unqualified; no managed Mac provisioning claim. |
+| Genuine Pinokio hosted and fully local, and other existing install/update routes | Q3/Q7/Q10 | Existing must not regress; full programme deferred. Mark unproved routes unqualified; no support withdrawal without owner decision. |
+| Experimental RunPod and other available paid routes | Q9 | Existing must not regress; no-spend negatives and code-path proof only. Consent, cost, expiry and cleanup safety remain required. |
+| Agent writes, save, concurrency, undo/redo, media and substantial project | Q5/Q6/Q7/Q10 | Required on installed candidate; parity, recovery and render receipts pending. |
+| Other OS/versions, vendors, combinations; OpenShell | Q8 | Unqualified where not proved; OpenShell new work Tier 3/deferred. No blanket VRAM floor. |
+
+#### Existing environment routes
+
+Each route requires its own applicable installed receipt. No route is passed by this inventory; the platform and venue for each receipt remain to be established.
+
+| Existing environment | Q2 discovery / readiness | Q4 existing workflow / output |
+| --- | --- | --- |
+| ComfyUI Desktop | pending | pending |
+| ComfyUI Portable | pending | pending |
+| ComfyUI Git | pending | pending |
+| ComfyUI in Pinokio | pending | pending |
+
+#### NVIDIA live proof cells
+
+No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; no compute configuration or result is inferred. This is a proof disposition, not a withdrawal of support.
+
+| OS | RTX 20 | RTX 30 | RTX 40 | RTX 50 |
+| --- | --- | --- | --- | --- |
+| Windows | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Linux | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+
+## H3 qualification join
+
+Per the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7412073572), H3 does not gate the freeze or Plan 124 merely by being in scope. H3 plans or rows landed on `release/17/main` by freeze join the candidate and the core bar: exact receipts, no harm on supported journeys and no advertised capability that is unqualified. Unlanded rows make no R17 claim. Q4's installed regression checks cover existing R16 single-pass and default NKD promises; a new H3 capability joins Q4 only if landed, with CPU, fixture or code-path evidence. GPU or generation-output proof is **unqualified-live**, not advertised as qualified and not blocking under the $0/no-GPU ruling. Each closing H3 plan sends exact SHAs, selectors and unqualified-live or unqualified-native limits through the H3 orchestrator to #2757. Hosted macOS/Windows proof follows the [job-order attestation](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409054807); what those runners cannot exercise is unqualified-native. Plan 107 is owner-held and outside the candidate unless that hold is lifted. The support matrix remains unchanged.
+
+## Named unproved limits
+
+- **Q5 / Plan 121 recovery:** Successful retry after an actual conflict-record fsync failure in one history is unproved. Per the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7410690278), Release 17 closure does not require that combined claim. Two separate repository-owned test obligations remain: an untyped same-head fsync failure with no save, followed by a successful exact-body and exact-key retry with the suffix completing; and a real attributable moved conflict with fsync failure, exact restart custody and an exact-body and exact-key retry that remains in conflict, without the restore probe clearing the historical conflict. Both require their specified controls and evidence; neither is marked passed here. This limit is not a claim that the combined success is impossible, a support withdrawal, or a waiver of supported harm.
 
 ## Verdict
 

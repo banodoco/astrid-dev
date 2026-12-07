@@ -290,7 +290,7 @@ class LaneBriefCheckTests(unittest.TestCase):
         for path, brief in briefs.items():
             self.assertEqual(brief["errors"], [], path)
         parsed = briefs["releases/16/briefs/h3.md"]
-        self.assertEqual((parsed["errors"], parsed["releases"]), ([], [16, 18]))
+        self.assertEqual((parsed["errors"], parsed["releases"]), ([], [16, 17]))
         self.assertIn(parsed["state"], ("prepared", "running", "paused", "done"))
         self.assertEqual(lane_errors(ROOT), [])
 

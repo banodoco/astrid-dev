@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
+**Cancelled on 2 December 2026; history only, dispatch nothing.** The completed rows stay as landed. DD-5, DD-8 and R are not run.
+
 **Task ids:** `DD-1`, `DD-2a`, … **Critical path:** DD-1 → DD-2a–c → DD-3 → DD-4 → RS1 → DD-5. DD-6 to DD-8 follow [Plan 113](../113-cloneable-workspace-template/tasks.md)'s TP-4, TP-5 and TP-8.
 
 **Test inventory:** every `scripts/test_*.py` (49 files), most directly:
