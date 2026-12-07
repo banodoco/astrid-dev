@@ -10,6 +10,8 @@ You are the orchestrator of a lane whose brief has a `**Deployer:**` line. The l
 
 ## Outcome
 
+**You own the lane's throughput.** Your first question every tick is: how many cards did the lane close this hour, how many could it have closed, and why not more? Every slot under the cap should hold a working chat on a card that will close. A free slot, a READY card nobody started, a proof nobody answered, or a plan with nothing READY is your fault to find and fix this tick. Don't wait for the Lead or the deployer to notice.
+
 At the end of each tick, nothing in your lane waits on you:
 - every READY-PROOF and BLOCKED is answered;
 - each plan has a READY card for the deployer's next starts;
@@ -27,7 +29,7 @@ At the end of each tick, nothing in your lane waits on you:
 
 Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
 
-1. **Read the pulse.** Run `task pulse --lane <brief> --hours 1`. Each flag is a fault to clear this tick:
+1. **Read the pulse, and account for every slot.** Run `task pulse --lane <brief> --hours 1`. Write down how many cards were started and accepted, and the open writers against the cap. For each free slot, name why it's empty: nothing READY, a READY card not started, or a chat that died. Then clear the cause below. Each flag is a fault to clear this tick:
 
    | Flag | What it means | Step that clears it |
    | --- | --- | --- |
@@ -56,7 +58,7 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
 6. **Deal with silent chats.** For a `SILENT CHATS` card, have the deployer nudge it. On the evidence of a dead chat, release it with `task release`. The deployer restarts the card once on its branch head. A second death of the same card is yours to decide: a smaller card, another route, Release 18, or the owner.
 7. **Report tool faults; don't work around them.** A refusal or a state you believe is wrong goes to the Lead as a TOOL-FAULT, with the exact command and its output. Never edit a record by hand to get past a tool.
 8. **Post one STATUS** on your lane board:
-   - the pulse counts for the hour;
+   - the pulse counts for the hour, open against the cap, and for each free slot why it was empty and what you did;
    - each flag and what you did about it;
    - `ready not dispatched:`;
    - the decisions pending.
