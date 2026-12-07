@@ -84,6 +84,8 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 
 - **Manager board, Plan 87:** https://github.com/banodoco/astrid-dev/issues/2848
 
+- **Manager board, Plan 79:** https://github.com/banodoco/astrid-dev/issues/3240
+
 - **Manager board, Plan 93:** https://github.com/banodoco/astrid-dev/issues/2849
 
 - **Manager board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/3168
