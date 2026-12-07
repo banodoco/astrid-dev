@@ -623,6 +623,38 @@ class DevLaneBoardTitleTests(unittest.TestCase):
             self.board("board: lane h3 plan 126", lane=False)
 
 
+class DevReleaseBranchHeadTests(unittest.TestCase):
+    """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
+
+    def head(self, tips_by_repository, pairs=("banodoco/astrid-agent", "banodoco/vibecomfy")):
+        import otto_dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=67)
+        row = SimpleNamespace(task_id="CS-3")
+
+        def tips(ctx, row, repository):
+            if repository == "banodoco/vibecomfy":
+                raise RuntimeError("403")
+            found = tips_by_repository.get(repository)
+            return ["task/67/CS-3"], ([("task/67/CS-3", found)] if found else [])
+
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={p: "x" for p in pairs}), \
+                mock.patch.object(otto_dev, "_dev_task_branch_tips", side_effect=tips):
+            return otto_dev._dev_release_branch_head(ctx, row)
+
+    def test_the_code_repository_branch_is_named_with_its_repository(self):
+        self.assertEqual(self.head({"banodoco/astrid-agent": "1" * 40}),
+                         ("banodoco/astrid-agent:task/67/CS-3", "1" * 40))
+
+    def test_the_plan_repository_branch_keeps_its_bare_name(self):
+        self.assertEqual(self.head({"banodoco/astrid-dev": "2" * 40}, pairs=("banodoco/astrid-dev",)),
+                         ("task/67/CS-3", "2" * 40))
+
+    def test_no_branch_anywhere_reads_none_and_an_unreadable_repository_is_skipped(self):
+        self.assertEqual(self.head({}), ("task/67/CS-3", "none"))
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"

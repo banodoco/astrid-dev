@@ -2475,6 +2475,28 @@ def _dev_task_release_guard(workspace, args):
     return []
 
 
+def _dev_release_branch_head(ctx, row):
+    """(branch, head) for the RELEASE: the card's task branch in the first recorded plan
+    repository that has it, written `owner/repo:branch` outside the plan's own repository, so a
+    restart continues the code where it is."""
+    try:
+        repositories = list(dict.fromkeys([*_dev_branch_pairs(ctx), ctx.repository.casefold()]))
+    except ValueError:
+        repositories = [ctx.repository.casefold()]
+    first = None
+    for repository in repositories:
+        try:
+            names, tips = _dev_task_branch_tips(ctx, row, repository)
+        except (ValueError, OSError, RuntimeError):
+            continue
+        first = first or names[0]
+        if tips:
+            name, tip = tips[0]
+            own = repository == ctx.repository.casefold()
+            return (name if own else f"{repository}:{name}"), tip
+    return first or f"task/{ctx.number}/{row.task_id}", "none"
+
+
 def _dev_task_release_effects(workspace, args):
     from otto.effects import record_from_template
 
@@ -2483,8 +2505,7 @@ def _dev_task_release_effects(workspace, args):
     board = _dev_board(ctx)
     holder = args.expected_holder
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
-    names, tips = _dev_task_branch_tips(ctx, row, ctx.repository)
-    branch, head = tips[0] if tips else (names[0], "none")
+    branch, head = _dev_release_branch_head(ctx, row)
     # A hold only the board shows has no Progress to clear; the RELEASE alone answers it.
     record = (record_from_template(workspace.root, ctx.path / "tasks.md",
                                    _dev_progress_record(ctx.tasks, row, _dev_released_progress(row.progress, holder)),
