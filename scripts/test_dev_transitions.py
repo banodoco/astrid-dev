@@ -1197,6 +1197,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             "[ ] holder: worker-2", "[~] superseded by D-1"), encoding="utf-8")
         self.refused("D-2: already closed", "task-close", self.plan, "D-2", "--merge", second_merge,
                      "--run", other, "--task-sha", second_head)
+        # A cell marked [x] by hand, without the closed record, names the fix instead of "already closed".
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
+            "[~] superseded by D-1", "[x] merged 1234abcd; proof 47678247412"), encoding="utf-8")
+        self.refused("D-2: Progress is marked [x] without the closed record", "task-close", self.plan, "D-2",
+                     "--merge", second_merge, "--run", other, "--task-sha", second_head)
 
     def test_close_rerun_for_the_same_merge_updates_its_record_and_post(self):
         head, merge, ready = self.closable()

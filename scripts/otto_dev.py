@@ -2395,6 +2395,11 @@ def _dev_close_evidence(workspace, args, warnings=None):
         raise ValueError("--merge must name a full 40-character commit SHA")
     if _dev_closed(row, ctx) or row.progress.startswith("[~]"):
         recorded = re.search(r"\[x\] (?:Release \d+ \([^()|]+\) — )?merged ([0-9a-f]{40});", row.progress)
+        if not recorded and row.progress.startswith("[x]"):
+            raise ValueError(
+                f"{row.task_id}: Progress is marked [x] without the closed record `[x] merged <40-character SHA>; ...` "
+                f"that only task close writes ({row.progress[:120]}); put the cell back as it was before the hand "
+                "edit in a tasks.md PR, then run task close, which checks the merge and run and writes the record")
         if not recorded or recorded[1] != merge:
             raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
     ready = getattr(args, "ready_proof", None)
