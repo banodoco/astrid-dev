@@ -528,6 +528,7 @@ class DevCutContainsTests(unittest.TestCase):
 
     def contains(self, cut, status="identical", merge=MERGE, repository="banodoco/vibecomfy"):
         import otto_dev
+        from unittest import mock
         import release_carry
         from unittest import mock
 
@@ -573,6 +574,7 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     def merged(self, parents, ancestor_status="ahead", release_tip=RELEASE_TIP):
         import otto_dev
         from unittest import mock
+        from unittest import mock
 
         def api(method, path):
             if "/compare/" in path:
@@ -599,6 +601,7 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
 
     def test_the_cut_lookup_is_shared_with_the_cut_check(self):
         import otto_dev
+        from unittest import mock
         import release_carry
         from unittest import mock
 
@@ -617,6 +620,7 @@ class DevLaneBoardTitleTests(unittest.TestCase):
 
     def board(self, title, lane=True, recorded=3162):
         import otto_dev
+        from unittest import mock
         from unittest import mock
 
         ctx = SimpleNamespace(repository="banodoco/astrid-dev", release=17, number=126,
@@ -648,6 +652,7 @@ class DevReleaseBranchHeadTests(unittest.TestCase):
     def head(self, tips_by_repository, pairs=("banodoco/astrid-agent", "banodoco/vibecomfy"),
              unreadable=("banodoco/vibecomfy",)):
         import otto_dev
+        from unittest import mock
         from unittest import mock
 
         ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=67)
@@ -697,6 +702,7 @@ class DevCarriedPlanBranchTests(unittest.TestCase):
 
     def pairs(self, branch, *, carried_from=(16,), release=18, number=79, plan="79-local-media-any-size"):
         import otto_dev
+        from unittest import mock
         import release_carry
         from unittest import mock
 
@@ -822,6 +828,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto.transitions import invoke
 
         return invoke(self.workspace, name, tuple(map(str, argv)), dry_run=dry_run)
+
+    def github_git(self, refuse=None):
+        """Fake git's fetch and push to github.com: a push moves the fake remote's branch."""
+        import contextlib
+        import subprocess
+        from unittest import mock
+
+        real = subprocess.run
+        pushed = []
+
+        def run(command, *args, **kwargs):
+            urls = [part for part in command if str(part).startswith("https://github.com/")]
+            if command[:1] != ["git"] or not urls:
+                return real(command, *args, **kwargs)
+            if "push" in command:
+                if refuse:
+                    return subprocess.CompletedProcess(command, 1, "", refuse)
+                refspec = command[-1]
+                pushed.append((urls[0], refspec))
+                sha, ref = refspec.split(":", 1)
+                self.git("update-ref", "refs/remotes/origin/" + ref.removeprefix("refs/heads/"), sha)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        @contextlib.contextmanager
+        def patched():
+            with mock.patch.object(subprocess, "run", side_effect=run):
+                yield pushed
+
+        return patched()
 
     def accepted(self, name, *argv):
         before = self.snapshot()
@@ -1810,6 +1845,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_legacy_over_limit_review_and_blocking_finding(self):
         import otto_dev
+        from unittest import mock
         # A review budget may be stated in Scope rather than the task cell.
         row = SimpleNamespace(task_id="RS1", outcome="RS1 Review stop",
                               scope="Read-only. At most 1 round.")
@@ -2501,11 +2537,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         state["no_push"] = [self.REPOSITORY]
         self.set_state(state)
-        result = self.invoke("task-accept", *self.accept_args())
+        with self.github_git(refuse="push: denied"):
+            result = self.invoke("task-accept", *self.accept_args())
         self.assertEqual(result.status, "failed", result.render())
+        self.assertIn("git push also failed: push -q: push: denied", result.render())
         self.assertIn(f"cannot push to {self.REPOSITORY}", result.render())
         self.assertIn("deployer", result.render())
         self.assertNotEqual(self.plan_ref(), self.head)
+
+    def test_accept_pushes_the_fast_forward_when_the_rest_ref_write_is_refused(self):
+        # h3-orchestrator, #3149 TOOL-FAULT 7 Dec 2026: the cloud proxy refused the REST ref PATCH
+        # while `git push` worked, so CS-12 and TS-3 could not be accepted.
+        self.accept_setup()
+        state = self.state()
+        state["no_push"] = [self.REPOSITORY]
+        self.set_state(state)
+        with self.github_git() as pushed:
+            self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(pushed, [(f"https://github.com/{self.REPOSITORY}",
+                                   f"{self.head}:refs/heads/{self.plan_branch}")])
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message
@@ -4056,6 +4107,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         from datetime import timedelta
         from unittest import mock
         import otto_dev
+        from unittest import mock
 
         self.reserve("A-1", "h-a1", minutes_ago=200)
         ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=self.PLAN)

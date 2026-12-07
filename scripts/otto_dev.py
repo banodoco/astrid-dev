@@ -3553,6 +3553,23 @@ def _dev_push_hint(repository, branch):
             "run task accept from a session that can, such as the lane's deployer")
 
 
+def _dev_git_push_ref(repository, branch, sha):
+    """Fast-forward `branch` in `repository` to `sha` with `git push`, never forced: the remote
+    refuses anything but a fast-forward. Fetches only the commit, into a throwaway bare repository."""
+    import subprocess
+    import tempfile
+
+    url = f"https://github.com/{repository}"
+    with tempfile.TemporaryDirectory() as bare:
+        for command in (["git", "init", "-q", "--bare", bare],
+                        ["git", "-C", bare, "fetch", "-q", "--filter=tree:0", "--no-tags", url, sha],
+                        ["git", "-C", bare, "push", "-q", url, f"{sha}:refs/heads/{branch}"]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode:
+                raise ValueError(f"{' '.join(command[3:5]) if command[1] == '-C' else 'git init'}: "
+                                 f"{(done.stderr or done.stdout).strip()[-400:]}")
+
+
 def _dev_task_accept_effects(workspace, args):
     from otto.effects import update_table_row
     from otto.transitions import Effect
@@ -3579,7 +3596,13 @@ def _dev_task_accept_effects(workspace, args):
             try:
                 _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
             except ValueError as exc:
-                raise ValueError(f"{exc}; {_dev_push_hint(repository, branch)}") from exc
+                # A cloud session's proxy may refuse REST ref writes while `git push` works
+                # (h3-orchestrator, #3149 TOOL-FAULT, 7 Dec 2026): push the same fast-forward.
+                try:
+                    _dev_git_push_ref(repository, branch, sha)
+                except ValueError as pushed:
+                    raise ValueError(f"{exc}; git push also failed: {pushed}; "
+                                     f"{_dev_push_hint(repository, branch)}") from exc
             return f"{repository}:{branch} -> {sha}"
 
         return Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply)
