@@ -971,6 +971,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         body = release.read_text(encoding="utf-8")
         body = re.sub(r"(?m)^\*\*Release lead:\*\*.*$",
                       f"**Release lead:** Scratch Lead, signing {chr(96)}{self.LEAD}{chr(96)}", body)
+        # The scratch release has no account cap unless a test adds one (`account_lanes`).
+        body = re.sub(r"(?m)^- \*\*ChatGPT account:\*\*.*\n\n", "", body)
         relative = self.folder.relative_to(self.root).as_posix()
         body = body.replace("## Included plans\n", "## Included plans\n\n"
                             f"- [Plan {self.plan}](../{relative}/plan.md) — Scratch demo.\n", 1)
@@ -4053,6 +4055,10 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                       minutes_ago=minutes_ago - 1)
         return reservation
 
+    def blocked_id(self, holder):
+        return next(str(c["id"]) for c in reversed(self.comments) if f"from_session: {holder}\n" in c["body"]
+                    and "type: BLOCKED" in c["body"])
+
     def states(self):
         from otto_dev import _dev_board_posts, _dev_holder_states
         found = _dev_holder_states(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now)
@@ -4159,14 +4165,32 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("MERGED", self.DEPLOYER, body="MERGED X-12")
         self.assertEqual(set(self.states()), set())
 
-    def test_task_ready_held_a_blocked_holder_reply_is_delivered_without_a_slot(self):
+    def test_task_ready_held_a_blocked_holder_reply_needs_an_admission(self):
+        # A blocked chat is idle, so it is not an open writer, and its reply waits for a slot.
         for number in range(1, 7):
             self.reserve(f"A-{number}", f"h-a{number}")
             self.post("BLOCKED", f"h-a{number}", body="BLOCKED")
             self.post("RESUME", self.ORCH, to=f"h-a{number}", body="answer")
         found = self.states()
-        self.assertEqual([item["deliver"] is not None for item in found.values()], [True] * 6)
-        self.assertEqual({item["state"] for item in found.values()}, {"blocked"})
+        self.assertEqual([item["deliver"] for item in found.values()], [None] * 6)
+        self.assertEqual({item["state"] for item in found.values()}, {"blocked, reply waiting"})
+        self.assertTrue(all(line.startswith("ADMIT RESUME") for line in self.admissions(6, 6)))
+
+    def test_task_ready_free_blocked_holders_are_not_open_and_replies_go_before_starts(self):
+        for number in range(1, 5):
+            self.reserve(f"A-{number}", f"h-a{number}")
+        for number in (5, 6):
+            self.reserve(f"A-{number}", f"h-a{number}")
+            self.post("BLOCKED", f"h-a{number}", body="BLOCKED")
+        self.assertEqual(self.admissions(6, 6), ["ADMIT START [66] B-1", "ADMIT START [66] B-2"])
+        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, body="RULING", reply_to=self.blocked_id("h-a6"))
+        self.assertEqual(self.admissions(6, 6), [f"ADMIT RESUME [66] A-6 to h-a6 reply: {ruling}",
+                                                 "ADMIT START [66] B-1"])
+        # Admitted, it counts as open until delivered, then it is active.
+        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00")
+        self.assertEqual(self.states()["A-6"]["state"], "resume admitted")
+        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01")
+        self.assertEqual(self.states()["A-6"]["state"], "active")
 
     def test_task_ready_held_a_holder_status_after_blocked_is_active_again(self):
         self.reserve("A-1", "h-a1")
@@ -4188,11 +4212,11 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, reply_to=blocked,
                            body="RULING A-1: refuse the case", minutes_ago=7)
         self.post("RULING", "someone-else", to=self.DEPLOYER, reply_to=blocked, body="RULING", minutes_ago=7)
-        self.assertEqual(self.states()["A-1"]["state"], "blocked")
-        # Admitted is not delivered, and a delivery of another post does not count.
+        self.assertEqual(self.states()["A-1"]["state"], "blocked, reply waiting")
+        # Admitted is not delivered (it counts as open), and a delivery of another post does not count.
         self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
         self.post("ACK", self.DEPLOYER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
-        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
         delivered = self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"], found["ref"]), ("active", None, delivered))

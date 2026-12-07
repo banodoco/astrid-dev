@@ -2276,7 +2276,7 @@ def _dev_task_ready_lines(workspace, args):
 
 _DEV_STALE_MINUTES = 60
 _DEV_CHAT_LINK = re.compile(r"https://chatgpt\.com/c/[A-Za-z0-9-]+")
-_DEV_OPEN_STATES = {"unstarted", "active", "blocked", "stale", "nudged", "resume admitted"}
+_DEV_OPEN_STATES = {"unstarted", "active", "stale", "nudged", "resume admitted"}
 _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
 
@@ -2314,7 +2314,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
-    resume admitted (admitted and not yet delivered)."""
+    resume admitted (admitted and not yet delivered), blocked (a BLOCKED nothing has answered) and
+    blocked, reply waiting (its RESUME, RULING or ANSWER not yet admitted). Stopped chats are idle: only
+    resume admitted counts as open among them."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
     held = {}
     for post in posts:
@@ -2324,7 +2326,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
                               "base": None, "stop": None, "ref": post["id"], "resume": None,
-                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set()}
+                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
             for card in [c for c in held if _dev_card_answer(kind, c).search(body)]:
@@ -2338,7 +2340,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
                     entry["stop"] = ("blocked", post["id"])
-                    entry["blocked_ids"], entry["answers"] = _dev_post_ids(post), set()
+                    entry["blocked_ids"], entry["answers"], entry["answer"] = _dev_post_ids(post), set(), None
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
@@ -2362,20 +2364,28 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             elif (kind in ("RULING", "ANSWER") and post["sender"] in orchestrators
                   and post["reply_to"] in entry["blocked_ids"]):
                 entry["answers"] |= _dev_post_ids(post)
+                entry["answer"] = {"id": post["id"], "admitted": False}
+            elif (kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
+                  and re.search(r"(?m)^admitted:", body) and not re.search(r"(?m)^delivered:", body)):
+                entry["answer"]["admitted"] = True
             elif (kind == "ACK" and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^delivered:", body)
                   and entry["stop"] and entry["stop"][0] == "blocked"):
                 # The orchestrator's answer to the BLOCKED reached the chat: the card is the
                 # holder's again, so nothing waits on the deployer (Plan 67 CS-3, #3149).
-                entry["stop"], entry["answers"], entry["ref"] = None, set(), post["id"]
+                entry["stop"], entry["answers"], entry["answer"], entry["ref"] = None, set(), None, post["id"]
                 entry["last"], entry["nudged"] = post["at"] or entry["last"], False
             elif kind == "MESSAGE" and holder in post["to"]:
                 entry["nudged"] = True
     result = []
     for entry in held.values():
         stop, resume = entry["stop"], entry["resume"]
-        if resume and stop and stop[0] == "proof":
-            state, ref = ("resume admitted" if resume["admitted"] else "resume waiting"), resume["id"]
+        # A stopped chat is idle. The orchestrator's reply to it (a RESUME, or for a block a RULING
+        # or ANSWER) needs a slot: an ADMIT line from `--free` before it is delivered.
+        reply = (resume or entry["answer"]) if stop and stop[0] == "blocked" else resume if stop else None
+        if reply:
+            state, ref = ("resume admitted" if reply["admitted"] else
+                          "resume waiting" if stop[0] == "proof" else "blocked, reply waiting"), reply["id"]
         elif stop and stop[0] == "proof":
             state, ref = "proof", stop[1]
         elif stop:
@@ -2393,7 +2403,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                        "base": entry["base"], "state": state, "ref": ref,
                        # A reply to a holder that is still open needs no slot.
                        "deliver": resume["id"] if resume and state in _DEV_OPEN_STATES - {"resume admitted"} else None,
-                       "resume": resume["id"] if resume else None, "at": entry["last"]})
+                       "resume": reply["id"] if reply else resume["id"] if resume else None, "at": entry["last"]})
     return result
 
 
@@ -2552,14 +2562,15 @@ def _dev_task_holder_lines(workspace, args):
 
 
 def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None):
-    """What `--free` lets the deployer do: resumes of proof-stopped holders, oldest first, then
+    """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
     writers, when the release page has one. Reads only; the deployer records an admitted resume
     with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
-    waiting = sorted((s for s in states if s["state"] == "resume waiting"), key=lambda s: int(s["resume"]))
+    waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
+                     key=lambda s: int(s["resume"]))
     admits = [f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}"
               for s in waiting[:openings]]
     starts = min(openings - len(admits), per_tick)
