@@ -93,6 +93,8 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 
 - **Manager board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/3168
 
+- **Manager board, Plan 128:** https://github.com/banodoco/astrid-dev/issues/3345
+
 ## Standing rulings
 
 - **Records and branches (Lead, 7 Dec 2026, [deep audit](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7480732193)):** each plan's manager opens its own plan's `tasks.md` progress PRs, one per closed or claimed card, before its next dispatch; the orchestrator opens them for cards it closes itself, and the deployer once one runs the lane. No session deletes branches: close with `--branch-retained`.
