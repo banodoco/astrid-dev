@@ -2476,14 +2476,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         ruling = self.ruling()
         self.refused_accept("worker-b holds the card", "--approved", ruling)
 
-    def ruling(self, sender=None):
+    def ruling(self, sender=None, body="RULING D-1 accept"):
         from otto.boards import BoardMessage, format_message
 
         proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
         text = format_message(BoardMessage(
             run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
             from_role="orchestrator", to_role="deployer", message_type="RULING", reply_to=proof.message_id,
-            body="RULING D-1 accept", from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
 
@@ -2502,6 +2502,36 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_red_run_the_orchestrator_ruled_has_no_new_failures_by_id(self):
+        # H3 TS-9 (#2696 7496459218): the proof run fails exactly the ids its base fails, and the
+        # focused-proof selectors cannot leave single ids out, so no green run is possible.
+        self.accept_setup()
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        base = f"https://github.com/{self.REPOSITORY}/actions/runs/8"
+        self.refused_accept("0 new failures by id")
+        # The verdict without a base run, or naming only the proof's own run, compares nothing.
+        self.refused_accept("not a green completed run", "--approved",
+                            self.ruling(body="RULING D-1 accept: 0 new failures by id"))
+        self.refused_accept("not a green completed run", "--approved", self.ruling(
+            body=f"RULING D-1 accept: 0 new failures by id, run https://github.com/{self.REPOSITORY}/actions/runs/9"))
+        # A manager's ruling is not the orchestrator's.
+        self.refused_accept("not a recorded orchestrator", "--approved", self.ruling(
+            sender=self.MANAGER, body=f"RULING D-1 accept: 0 new failures by id against base run {base}"))
+        approved = self.ruling(body=f"RULING D-1 accept: 0 new failures by id against base run {base}")
+        # A run still in progress has no failures to compare yet.
+        self.set_run_status("in_progress")
+        self.refused_accept("not a green completed run", "--approved", approved)
+        self.set_run_status("completed")
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def set_run_status(self, status):
+        state = self.state()
+        state["runs"]["9"]["status"] = status
+        self.set_state(state)
 
     def test_accept_reads_a_ready_proof_whose_tests_and_claims_left_follow_on_later_lines(self):
         # The close-task page asks for the fields, not one line: a worker that writes the run and
