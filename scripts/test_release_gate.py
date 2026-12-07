@@ -20,7 +20,7 @@ class ApprovalTests(unittest.TestCase):
         self.merge = self.data["pr"]["merge_commit_sha"]
         self.parent = self.data["commit"]["parents"][0]["sha"]
 
-    def run_gate(self, expected, message, pr=42):
+    def run_gate(self, expected, message, pr=42, correction=False):
         root = "repos/banodoco/astrid-dev"
         pull = f"{root}/pulls/{pr}"
         responses = {pull: self.data["pr"], f"{pull}/files?per_page=100": self.data["files"]}
@@ -48,7 +48,10 @@ class ApprovalTests(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         with patch("release_gate.subprocess.run", side_effect=run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            result = release_gate.main(["approval", "--repo", "banodoco/astrid-dev", "--pr", str(pr), "--release", "16", "--owner", "peteromallet"])
+            args = ["approval", "--repo", "banodoco/astrid-dev", "--pr", str(pr), "--release", "16", "--owner", "peteromallet"]
+            if correction:
+                args.append("--r16-version-correction")
+            result = release_gate.main(args)
         self.assertEqual(result, expected)
         if expected:
             self.assertEqual(out.getvalue(), "")
@@ -56,6 +59,17 @@ class ApprovalTests(unittest.TestCase):
         else:
             self.assertEqual(out.getvalue(), message + "\n")
             self.assertEqual(err.getvalue(), "")
+
+    def test_r16_correction_requires_exact_transition_and_current_owner_approval(self):
+        self.data["before"] = self.data["before"].replace("**State:** Draft", "**State:** Final")
+        with patch("release_record.is_r16_version_correction", return_value=True) as exact:
+            self.run_gate(0, self.merge, correction=True)
+            exact.assert_called_once_with(self.data["before"].encode(), self.data["after"].encode())
+            self.data["reviews"][0][0]["commit_id"] = self.parent
+            self.run_gate(1, "not on the PR's final head", correction=True)
+        with patch("release_record.is_r16_version_correction", return_value=False):
+            self.run_gate(1, "does not make the exact R16 version correction", correction=True)
+        self.run_gate(1, "does not finalize releases/16.md")
 
     def test_good(self):
         self.run_gate(0, self.merge)
