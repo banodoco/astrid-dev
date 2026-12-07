@@ -4188,6 +4188,45 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
 
+    def test_task_pulse_lists_what_happened_per_plan_and_flags_each_level(self):
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats, render_pulse
+
+        # A-1: claimed, started, blocked, answered, proof, merged, all inside the 3 h window.
+        a1 = self.reserve("A-1", "h-a1", minutes_ago=170)
+        self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling", minutes_ago=150)
+        self.post("RULING", self.ORCH, to="h-a1", reply_to=self.blocked_id("h-a1"), body="RULING go", minutes_ago=140)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=100)
+        self.post("MERGED", self.DEPLOYER, reply_to=a1, body="MERGED A-1\n", minutes_ago=90)
+        # A-2: started by its own ACK (a manager-lane chat), then silent: stale.
+        a2 = self.reserve("A-2", "h-a2", chat=False, minutes_ago=400)
+        self.post("ACK", "h-a2", reply_to=a2, body="chat: https://chatgpt.com/c/own", minutes_ago=399)
+        # Outside the window: counts nothing.
+        self.reserve("A-3", "h-a3", minutes_ago=500)
+        self.post("RELEASE", self.DEPLOYER, body="RELEASE A-3 holder: h-a3", minutes_ago=400)
+        stats = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=3)
+        self.assertEqual([(e["card"], e["what"]) for e in stats["events"]],
+                         [("A-1", "claimed by h-a1"), ("A-1", "started"), ("A-1", "BLOCKED"),
+                          ("A-1", "RULING from the orchestrator"), ("A-1", "READY-PROOF"), ("A-1", "merged")])
+        self.assertEqual({k: stats[k] for k in ("started", "proofs", "accepted", "blocked", "answered", "released")},
+                         {"started": 1, "proofs": 1, "accepted": 1, "blocked": 1, "answered": 1, "released": 0})
+        stats["ready"] = 2
+        lane = {"name": "h3", "cap": 1, "plans": {self.PLAN: stats}, "states": stats["states"], "ready": 2,
+                "open": 2, "free": 0, "proof_to_merge": stats["proof_to_merge"],
+                "proof_waits": stats["proof_waits"], **{k: stats[k] for k in
+                                                        ("started", "proofs", "accepted", "blocked", "answered", "released")}}
+        text = "\n".join(render_pulse([lane], self.now, 3, cap=1))
+        self.assertIn("release: started 1, proofs 1, accepted 1, blocked 1, answered 1, released 0; open 2 of 1", text)
+        self.assertIn("FLAG over the account cap: 2 open of 1", text)
+        self.assertIn("FLAG h3: OVER CAP: 2 open of 1", text)
+        self.assertIn("FLAG h3: SILENT CHATS: A-2", text)
+        self.assertIn(f"  plan {self.PLAN}: started 1,", text)
+        self.assertIn("A-2 stale", text)
+        self.assertIn("    09:30 A-1 BLOCKED", text)
+        self.assertIn("    10:30 A-1 merged", text)
+        # A free slot beside ready work with no start is the idle-capacity fault.
+        lane.update(open=0, free=1, started=0)
+        self.assertIn("IDLE SLOTS: 1 free and 2 ready", "\n".join(render_pulse([lane], self.now, 3)))
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
         # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.

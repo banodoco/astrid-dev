@@ -88,14 +88,15 @@ def _run_task_ready(root, arguments):
     return 0
 
 
-def _run_task_flow(root, arguments):
-    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts)."""
+def _run_task_flow(root, arguments, pulse=False):
+    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
     from types import SimpleNamespace
     from otto.config import load_workspace
-    from task_flow import task_flow_lines
+    from task_flow import task_flow_lines, task_pulse_lines
 
-    usage = "usage: astrid_dev.py task flow [--lane <brief>] [--hours N]"
-    options = SimpleNamespace(lane=None, hours=24)
+    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
+    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
     rest = list(arguments)
     try:
         while rest:
@@ -113,7 +114,7 @@ def _run_task_flow(root, arguments):
         return 2
     try:
         workspace = load_workspace(Path(root), validate_registrations=False)
-        lines = task_flow_lines(workspace, options)
+        lines = (task_pulse_lines if pulse else task_flow_lines)(workspace, options)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -182,6 +183,8 @@ def main(argv=None, *, root=ROOT, registry=None):
         return _run_task_ready(root, argv[2:])
     if argv[:2] == ["task", "flow"]:
         return _run_task_flow(root, argv[2:])
+    if argv[:2] == ["task", "pulse"]:
+        return _run_task_flow(root, argv[2:], pulse=True)
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
