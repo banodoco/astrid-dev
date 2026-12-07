@@ -208,6 +208,21 @@ A Python implementation might accept `def render(context, *, speed=1.4, size=0.2
 
 **Minimal rendering interface, not arbitrary execution.** A raw JavaScript file may be a module implementing a documented frame or sequence renderer; it may itself use Three.js or another library. A Python file may implement the corresponding adapter. The caller supplies bounded time/frame context, output geometry and explicit admitted resource handles/arguments; the renderer supplies its declared visual/audio output. File/module references do not themselves authorize execution, installation, network access, arbitrary imports, or top-level introspection. Open/parse/show/validate/format must remain non-executing; resolve static declarations without running scripts. Execute only through a supported adapter with explicit trust, dependency and permission checks, and report unsupported renderer or missing resources accurately.
 
+**Calling syntax and alias options (retained from the concurrent D6 planning record).** Investigate Python-like positional and keyword arguments versus a named-only property map with optional shorthand; do not select a final grammar yet. If positional binding is retained, bind it only against an explicit stable order and version changes to names/order; reject duplicate positional/named bindings, extra arguments, unknown names and missing required arguments. Named arguments can be supplied in any order. Explicit null, zero, false and empty lists are distinct from omission. Evaluate a single binding model across languages and packs. A document can optionally declare reusable named resource aliases for files or managed IDs and reuse a source with distinct occurrence parameters. For example (illustrative):
+
+```text
+resources:
+  portrait: file("./images/portrait.png")
+  grain: media("media_grain")
+  reveal: file("./effects/reveal.js")
+
+track foreground:
+  reveal-one: run($reveal, picture=$portrait, texture=$grain) 0s..7s
+  reveal-two: run($reveal, picture=$portrait, intensity=0.3) 7s..14s
+```
+
+Specify external absolute references, symlink/path traversal handling, explicit project/package root and nested declaration bases. Never implicitly fetch, upload, execute or rewrite external references. Test duplicate binding and positional shorthand if adopted, false/empty list vs omission, wrong locator kind and revoked access. Avoid competing sources of defaults or exposing private variables through language reflection.
+
 ### Additional conformance witnesses for standalone and managed use
 
 Design and later prove the same simple timeline in an ordinary project directory (relative image/video and raw JS/Python module paths, no Astrid installed) and an integrating host (managed media and code/file IDs), with equivalent normalized timing, bindings and output for identical admitted content. Relocate a portable file project; invoke the CLI from a different directory and with an explicit base; ensure resolution is predictable rather than implicit. Exercise two placements of one executable source, one using defaults and one overriding a named argument or media slot. Compare no exposed controls, a lightweight name list and richer typed declarations, including explicit null versus omission, required slot, unknown variable, wrong type, unresolved ID, denied/out-of-scope path, incompatible adapter or unavailable dependency. Parsing and inspection must not import or execute the raw files. Independently validate the element and resource identity distinction, and preserve pinned source and input digests in a published witness. Reuse existing media selectors and element adapters from Plans 125/128 where they satisfy the contract; do not require standalone users to install Astrid or introduce a second resource authority.
