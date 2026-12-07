@@ -1355,7 +1355,7 @@ def _dev_dependency_merge(ctx, row, board, run):
             raise ValueError("dependency merge is not on the recorded plan branch")
     if _dev_close_run(ctx, repository, merge, proof, []) != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
-    pairs = _dev_branch_pairs(ctx)
+    pairs = _dev_branch_pairs(ctx) if others else {}
     for other, sha, _comment, other_proof in others:
         branch = pairs.get(other.casefold())
         tip = branch and _dev_remote_tip(other, branch)
