@@ -182,7 +182,8 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
         if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
             return post
         # A close's MERGED for the same card answers its proof, even when the close named no READY-PROOF.
-        if merged and post.type == "MERGED" and merged in post.body:
+        # Card ids compare without case: a branch may spell them lower case (`task/94/94-l2`).
+        if merged and post.type == "MERGED" and merged.casefold() in post.body.casefold():
             return post
     return None
 
