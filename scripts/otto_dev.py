@@ -3138,11 +3138,38 @@ def _dev_accept_state(workspace, args):
     holder, = holders
     if holder != author:
         raise ValueError(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds the card")
+    run_id = _dev_accept_proved(row, repository, task_branch, sha, ready[4])
+    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository)
+    for other in ctx.rows:
+        if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
+                and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
+            raise ValueError(f"{row.task_id}: review stop {other.task_id} is open on Plan {ctx.number}; "
+                             "wait for its verdict")
+    claims = " ".join(ready[5].split())
+    accepted = _dev_accepted_claims(ctx)
+    pending = [left for left in [claims] + [item["claims"] for item in also]
+               if left.rstrip(".").casefold() != "none" and left.casefold() not in accepted]
+    if pending and not _dev_accept_ruling(workspace, ctx, board, args, message, comment):
+        raise ValueError(f"{row.task_id}: claims left {pending[0]!r} is not none or a phrase the lane brief lists "
+                         "under Accepted claims left; the orchestrator rules, then --approved <ruling post>")
+    if any(item["claims"] != claims for item in also):
+        claims = " / ".join(f"{name}: {left}" for name, left in
+                            [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
+    contained = _dev_accept_contained(row, repository, branch, sha)
+    for item in also:
+        _dev_accept_contained(row, item["repository"], item["branch"], item["sha"])
+    return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=sha,
+                proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
+                claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also)
+
+
+def _dev_accept_proved(row, repository, task_branch, sha, text):
+    """The id of the green Actions run a READY-PROOF names on its exact task branch tip."""
     tip = _dev_remote_tip(repository, task_branch)
     if tip != sha:
         raise ValueError(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
                          f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF")
-    run_repository, run_id = _dev_accept_run(repository, ready[4])
+    run_repository, run_id = _dev_accept_run(repository, text)
     if not run_id:
         raise ValueError(f"{row.task_id}: READY-PROOF names no Actions run (`run <id>` or a run URL)")
     if run_repository.casefold() != repository:
@@ -3158,16 +3185,11 @@ def _dev_accept_state(workspace, args):
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         raise ValueError(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/{run.get('conclusion')}, "
                          "not a green completed run")
-    for other in ctx.rows:
-        if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
-                and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
-            raise ValueError(f"{row.task_id}: review stop {other.task_id} is open on Plan {ctx.number}; "
-                             "wait for its verdict")
-    claims = " ".join(ready[5].split())
-    if (claims.rstrip(".").casefold() != "none" and claims.casefold() not in _dev_accepted_claims(ctx)
-            and not _dev_accept_ruling(workspace, ctx, board, args, message, comment)):
-        raise ValueError(f"{row.task_id}: claims left {claims!r} is not none or a phrase the lane brief lists "
-                         "under Accepted claims left; the orchestrator rules, then --approved <ruling post>")
+    return run_id
+
+
+def _dev_accept_contained(row, repository, branch, sha):
+    """Whether the plan branch already contains `sha`; refuses when `sha` is behind it."""
     plan_tip = _dev_remote_tip(repository, branch)
     if not plan_tip:
         raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
@@ -3176,9 +3198,34 @@ def _dev_accept_state(workspace, args):
         raise ValueError(f"{row.task_id}: behind: {repository}:{branch} is at {plan_tip[:12]} and "
                          f"{sha[:12]} does not contain it; the worker merges origin/{branch} and "
                          "posts a new READY-PROOF")
-    return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=sha,
-                proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
-                claims=claims, contained=contained, approved=getattr(args, "approved", None))
+    return contained
+
+
+def _dev_accept_also(workspace, ctx, board, row, args, author, repository):
+    """A two-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
+    recorded plan repository, from the same holder, each on its exact task branch tip with a green run."""
+    pairs, seen, found = _dev_branch_pairs(ctx), {repository}, []
+    for link in getattr(args, "also_ready_proof", None) or ():
+        comment, message, ready = _dev_worker_ready(workspace, ctx, board, row, link)
+        other, task_branch, sha = ready[1].casefold(), ready[2], ready[3]
+        if other not in pairs:
+            raise ValueError(f"{row.task_id}: READY-PROOF repository {other} has no recorded plan branch "
+                             f"({', '.join(pairs)})")
+        if other in seen:
+            raise ValueError(f"{row.task_id}: name one READY-PROOF per repository ({other} twice)")
+        seen.add(other)
+        if message.from_session != author:
+            raise ValueError(f"{row.task_id}: READY-PROOF {link} is from {message.from_session}, not {author}")
+        run_id = _dev_accept_proved(row, other, task_branch, sha, ready[4])
+        found.append(dict(repository=other, branch=pairs[other], sha=sha, comment=comment.get("id"),
+                          run=run_id, claims=" ".join(ready[5].split())))
+    return found
+
+
+def _dev_accept_also_text(also):
+    """The Progress and MERGED words for a card's other repositories; empty for one repository."""
+    return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} run {item['run']}; "
+                   for item in also)
 
 
 def _dev_released_holder(ctx, board, card):
@@ -3229,23 +3276,29 @@ def _dev_task_accept_effects(workspace, args):
         # A close whose MERGED post failed after its record: post it now (a no-op once it is there).
         return (_dev_accept_merged_post(workspace, args, state),)
     ctx, row, board = state["ctx"], state["row"], state["board"]
-    repository, branch, sha = state["repository"], state["branch"], state["sha"]
-    endpoint = f"/repos/{repository}/git/refs/heads/{branch}"
+    sha = state["sha"]
 
-    def needed():
-        tip = _dev_remote_tip(repository, branch)
-        return not (tip and _dev_dependency_ancestor(repository, sha, tip))
+    def fast_forward(repository, branch, sha):
+        endpoint = f"/repos/{repository}/git/refs/heads/{branch}"
 
-    def apply():
-        if not needed():
-            return None
-        _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
-        return f"{repository}:{branch} -> {sha}"
+        def needed():
+            tip = _dev_remote_tip(repository, branch)
+            return not (tip and _dev_dependency_ancestor(repository, sha, tip))
+
+        def apply():
+            if not needed():
+                return None
+            _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
+            return f"{repository}:{branch} -> {sha}"
+
+        return Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply)
+
+    also = _dev_accept_also_text(state["also"])
 
     approval = f" (approved by {state['approved']})" if state["approved"] else ""
 
     def cell(claims_left):
-        text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; "
+        text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; {also}"
                 f"claims left: {claims_left}{approval}")
         carried = _dev_carried_marker(row.progress)
         return f"[x] {carried} — {text.removeprefix('[x] ')}" if carried else text
@@ -3259,10 +3312,11 @@ def _dev_task_accept_effects(workspace, args):
     if len(progress) > 600:
         raise ValueError("Progress would exceed its 600-character cell limit")
     return (
-        Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply),
+        fast_forward(state["repository"], state["branch"], sha),
+        *(fast_forward(item["repository"], item["branch"], item["sha"]) for item in state["also"]),
         update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER, row.task_id,
                          {"Progress": progress}, task_id=True),
-        _dev_accept_merged_post(workspace, args, dict(state, claims=claims)),
+        _dev_accept_merged_post(workspace, args, dict(state, claims=claims, also_text=also)),
     )
 
 
@@ -3270,13 +3324,14 @@ def _dev_accept_merged_post(workspace, args, state):
     """The MERGED post of `task accept`. On a rerun after the close was recorded, its run and
     claims come back from the Progress cell, so the post is the one the first run built."""
     ctx, row, board, sha = state["ctx"], state["row"], state["board"], state["sha"]
-    run, claims = state.get("run"), state.get("claims")
+    run, claims, also = state.get("run"), state.get("claims"), state.get("also_text", "")
     if state["done"]:
-        found = re.search(rf"merged {sha}; READY-PROOF \S+; proof (\S+); claims left: (.*)$", row.progress)
+        found = re.search(rf"merged {sha}; READY-PROOF \S+; proof (\S+); ((?:also [^;]*; )*)claims left: (.*)$",
+                          row.progress)
         if not found:
             raise ValueError(f"{row.task_id}: closed Progress names no proof run and claims left")
-        run, claims = found[1], found[2]
-    closed = (f"closed: accepted by fast-forward, proof {run} (READY-PROOF {state['proof']}), "
+        run, also, claims = found[1], found[2], found[3]
+    closed = (f"closed: accepted by fast-forward, proof {run} (READY-PROOF {state['proof']}), {also}"
               f"claims left: {claims}, branch retained at {sha}")
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
     head = f"MERGED {row.task_id} {sha}"
@@ -3289,6 +3344,9 @@ def _dev_accept_merged_post(workspace, args, state):
 def _dev_task_accept_args(parser):
     _dev_card_args(parser)
     parser.add_argument("--ready-proof", required=True, help="the worker's READY-PROOF comment URL")
+    parser.add_argument("--also-ready-proof", action="append", default=[],
+                        help="a two-repository card: the same holder's READY-PROOF for another recorded "
+                             "plan repository; repeat for each")
     parser.add_argument("--approved", help="the orchestrator's RULING post replying to the READY-PROOF; "
                                            "replaces only the claims-left check")
 
