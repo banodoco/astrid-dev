@@ -160,7 +160,10 @@ def lane_flow(workspace, name, text, now, hours):
             if stats[key] and (not lane[key] or (stats[key]["at"] and stats[key]["at"] > lane[key]["at"])):
                 lane[key] = stats[key]
     lane.update(name=name, cap=cap, plans=per_plan)
-    lane["open"] = _group(lane["states"], WORKING + IDLE_HELD)
+    # Open writers as admission counts them (`_DEV_OPEN_STATES`): a blocked chat waits on an answer
+    # and holds no slot.
+    from otto_dev import _DEV_OPEN_STATES
+    lane["open"] = sum(state["state"] in _DEV_OPEN_STATES for state in lane["states"])
     lane["free"] = max(0, cap - lane["open"])
     return lane
 
