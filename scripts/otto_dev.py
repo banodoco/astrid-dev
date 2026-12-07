@@ -3402,15 +3402,34 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is missing in {repository}",
                                      "worker: run the proof on the tip, then post a READY-PROOF naming that run"))
         return None
-    if run.get("head_sha") != sha:
+    if run.get("head_sha") != sha and not _dev_proof_child(repository, sha, run.get("head_sha"), text):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
-                                     f"worker: run the proof on {sha[:12]} and post a READY-PROOF naming that run"))
+                                     f"worker: run the proof on {sha[:12]}, or on a proof-only child the "
+                                     "READY-PROOF names, and post a READY-PROOF naming that run"))
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/"
                                      f"{run.get('conclusion')}, not a green completed run",
                                      "worker: fix the failing proof, push, run it on the tip, then post a "
                                      "READY-PROOF naming the green run"))
     return run_id
+
+
+def _dev_proof_child(repository, sha, head, text):
+    """Whether `head` is a proof-only child of the task tip `sha`: the READY-PROOF names it, it is
+    exactly one commit ahead of `sha`, and it changes only files under .github/workflows/. A proof
+    that needs its own workflow runs on such a child (Plan 94 RS1.5, #2696 7491116003); the code
+    under test is the tip's."""
+    if not (isinstance(head, str) and _DEV_SHA.fullmatch(head) and head in text):
+        return False
+    try:
+        comparison = _dev_api("GET", f"/repos/{repository}/compare/{sha}...{head}")
+    except ValueError:
+        return False
+    files = comparison.get("files") if isinstance(comparison, dict) else None
+    return (comparison.get("status") == "ahead" and comparison.get("ahead_by") == 1
+            and (comparison.get("merge_base_commit") or {}).get("sha") == sha
+            and bool(files) and all(str(f.get("filename", "")).startswith(".github/workflows/")
+                                    for f in files))
 
 
 def _dev_accept_contained(row, repository, branch, sha, problems):

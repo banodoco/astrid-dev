@@ -465,8 +465,13 @@ elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path
     common = comparison.stdout.strip()
     status = ("identical" if base == head else "ahead" if common == base
               else "behind" if common == head else "diverged")
+    count = subprocess.run(["git", "rev-list", "--count", f"{base}..{head}"],
+                           cwd=file.parent / "repo", text=True, capture_output=True).stdout.strip()
+    changed = subprocess.run(["git", "diff", "--name-only", base, head],
+                             cwd=file.parent / "repo", text=True, capture_output=True).stdout.split()
     result = {"status": status, "base_commit": {"sha": base},
-              "merge_base_commit": {"sha": common}}
+              "merge_base_commit": {"sha": common}, "ahead_by": int(count or 0),
+              "files": [{"filename": name} for name in changed]}
 else:
     raise SystemExit(f"unexpected REST endpoint {method} {endpoint}")
 if method != "GET":
@@ -2227,6 +2232,43 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.base)
         self.refused_accept("is not the tip")
+
+    def test_accept_takes_a_run_on_a_proof_only_child_the_ready_proof_names(self):
+        # Plan 94 RS1.5 (#2696 7491116003): the approved proof workflow lives on a one-commit child of
+        # the task tip that changes only .github/workflows/, so the run's head is the child.
+        def child(path, parent):
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("name: proof\n", encoding="utf-8")
+            self.git("read-tree", parent)
+            self.git("add", path)
+            tree = self.git("write-tree")
+            self.git("read-tree", "HEAD")
+            file.unlink()
+            return self.git("commit-tree", tree, "-p", parent, "-m", "proof only")
+
+        self.accept_setup()
+        workflow = child(".github/workflows/proof.yml", self.head)
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = workflow
+        self.set_state(state)
+        # Not named in the READY-PROOF: refused as before.
+        self.refused_accept(f"ran on {workflow}")
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {self.head} proof child {workflow} "
+                     f"{self.ACCEPT_REPLY} claims left: none", "ready-accept-D-1-child")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        state = self.state()
+        source = child("wf3-other.py", self.head)
+        state["runs"]["9"]["head_sha"] = source
+        self.set_state(state)
+        self.refused_accept(f"ran on {source}")
+        state["runs"]["9"]["head_sha"] = workflow
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_lists_a_red_run_and_claims_left_together_each_with_who_acts(self):
         self.accept_setup("Windows not run")
