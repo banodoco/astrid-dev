@@ -673,6 +673,43 @@ class DevReleaseBranchHeadTests(unittest.TestCase):
                           ("banodoco/vibecomfy:task/67/CS-3", "unreadable")])
 
 
+class DevCarriedPlanBranchTests(unittest.TestCase):
+    """A plan carried into a release may name its plan branch of an earlier release, and nothing else."""
+
+    def pairs(self, branch, *, carried_from=(16,), release=18, number=79, plan="79-local-media-any-size"):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        entries = [{"plan": plan, "rows": None, "to": release, "from": list(carried_from)}] if carried_from else []
+        ctx = SimpleNamespace(branch_record=f"astrid-agent: `{branch}`", release=release, number=number,
+                              path=Path("/repo/plans") / plan, repository="banodoco/astrid-dev")
+        with mock.patch.object(release_carry, "moves", return_value=(entries, [])):
+            return otto_dev._dev_branch_pairs(ctx)
+
+    def test_a_carried_plan_names_the_plan_branch_of_the_release_it_came_from(self):
+        self.assertEqual(self.pairs("release/16/plan-79"), {"banodoco/astrid-agent": "release/16/plan-79"})
+
+    def test_the_current_release_still_works_without_a_carry_record(self):
+        self.assertEqual(self.pairs("release/18/plan-79", carried_from=()), {"banodoco/astrid-agent": "release/18/plan-79"})
+
+    def test_a_later_release_than_the_context_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            self.pairs("release/19/plan-79", carried_from=(16, 19))
+
+    def test_another_plans_number_is_refused_even_when_carried(self):
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            self.pairs("release/16/plan-80")
+
+    def test_an_uncarried_plan_naming_an_earlier_release_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            self.pairs("release/16/plan-79", carried_from=())
+
+    def test_a_carry_from_another_release_does_not_admit_this_one(self):
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            self.pairs("release/15/plan-79", carried_from=(16,))
+
+
 class DevWorkflowTransitionsTests(unittest.TestCase):
     REPOSITORY = "banodoco/astrid-dev"
     LEAD = "lead-wf3-test"
