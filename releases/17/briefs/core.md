@@ -74,7 +74,7 @@ Plan 122's manager owns `items.md` and SW-1 with up to four rolling slots within
 | Manager check-in | every 30 min, at its minutes below | STATUS on material changes or actionable flags | lane closes |
 | Zoom-out | off | none | — |
 
-Post STATUS on #2686 and escalations to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
+Each manager posts its STATUS on its own plan board only; the orchestrator posts its STATUS on #2686; escalations, not copies of STATUS, go to `release-17-lead` on #2696. Lead checks at :37 and answers questions at :07. Proceed within lane authority. [Check-in procedure](../../../agent/shared/workstreams/check-in.md)
 
 Managers update their existing automation and confirm `slot: :MM/:MM` on their board. Send through Chrome at your slot as [Share Chrome](../../../agent/shared/workstreams/codex-app.md#share-chrome) says: no lease, the Chrome extension only, in tabs your thread opened. Read replies at the next slot. First dispatch follows GO at the next tick. [Owner-approved schedule, 5 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7436774299)
 
@@ -106,6 +106,7 @@ For an astrid-dev task, use the plan's named `release/17/plan-<PP>` branch in as
 
 ## Standing rulings
 
+- **Records and branches (Lead, 7 Dec 2026, [deep audit](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7480732193)):** each plan's manager opens its own plan's `tasks.md` progress PRs, one per closed or claimed card, before its next dispatch; once a deployer runs the lane, the deployer does. No session deletes branches: close with `--branch-retained`. A row whose Focused proof is hosted needs no machine booking and is dispatched as READY.
 - **Keep going:** Managers decide and proceed within their plan outcome and the run contract. Escalate high-stakes calls: scope or completion changes beyond a bounded fix, a seventh project, dropping or weakening a supported route or check, credentials, or publication. The orchestrator makes every decision it can (owner: it “should be equipped to make as many decisions as possible”), including approving bounded fixes within one of the six plans that add no capability, weaken no check and take about a day or less, extra review rounds within the pre-approved spare, splitting, restarting or re-routing tasks, and sequencing. Only the high-stakes calls above go to the Lead. The orchestrator unblocks managers; the Lead unblocks the orchestrator. Answer on the manager board by its next check-in. If stuck or repeating a failure for two check-ins, split the task, restart in a fresh thread, or decide; tell the owner afterwards. Owner: “figure out how to get it unblocked.”
 - **No live GPU, no spend:** Budget $0; no live GPU tasks, real-GPU runs or paid venues in Release 17. Prove GPU and paid dependencies with no-spend negatives, CPU, fixtures, recorded evidence and code paths. Mark live-only proof not live-tested (unqualified-live); it does not block completion. Run every plan to completion on this basis. Owner: “we shouldn't spend anything”.
 - **ChatGPT Pro availability:** A usage limit, or a refusal or withheld response that is not a safety block, moves the same work to ChatGPT Extra High immediately. A safety block moves the card to a Codex worker on Sol ([run contract](../../../agent/shared/run-contract.md#chatgpt-session-modes); owner, 5 Dec 2026). Record the selected mode and reason in the dispatch or STATUS under the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Keep the card, reviewer independence and review counts. Use Pro for new chats once available again. [Owner decision recorded by the Lead, 4 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7424486846)
@@ -126,7 +127,7 @@ Never slip: no harm on supported install, update or save journeys. Coordinate 09
 
 ## Machine booking
 
-Coordinate bookings with Plan 124, reuse Release 16 receipts where inputs are unchanged, then qualify the frozen candidate. Owner authorizes applicable non-GPU machines separately; GPU and paid venues are not used in Release 17.
+Coordinate bookings with Plan 124, reuse Release 16 receipts where inputs are unchanged, then qualify the frozen candidate. Owner authorizes applicable non-GPU machines separately; GPU and paid venues are not used in Release 17. Book only rows whose proof names a real machine; a row proved on hosted runners (for example 38-10, "Hosted, each OS") needs no booking.
 
 | Machine | Work to batch | Booking |
 | --- | --- | --- |
