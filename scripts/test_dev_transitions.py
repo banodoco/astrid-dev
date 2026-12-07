@@ -465,8 +465,13 @@ elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path
     common = comparison.stdout.strip()
     status = ("identical" if base == head else "ahead" if common == base
               else "behind" if common == head else "diverged")
+    count = subprocess.run(["git", "rev-list", "--count", f"{base}..{head}"],
+                           cwd=file.parent / "repo", text=True, capture_output=True).stdout.strip()
+    changed = subprocess.run(["git", "diff", "--name-only", base, head],
+                             cwd=file.parent / "repo", text=True, capture_output=True).stdout.split()
     result = {"status": status, "base_commit": {"sha": base},
-              "merge_base_commit": {"sha": common}}
+              "merge_base_commit": {"sha": common}, "ahead_by": int(count or 0),
+              "files": [{"filename": name} for name in changed]}
 else:
     raise SystemExit(f"unexpected REST endpoint {method} {endpoint}")
 if method != "GET":
@@ -2012,6 +2017,46 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(
             lane="releases/17/briefs/dp.md", free=0))[-1], "0 held, 0 open; cap 3, free 0, 0 admitted")
 
+    def test_task_flow_lane_shows_working_ready_free_and_idle_slots_end_to_end(self):
+        from datetime import datetime, timezone
+        from task_flow import task_flow_lines
+
+        self.two_plan_lane()
+        now = datetime.now(timezone.utc)
+        lines = task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now))
+        text = "\n".join(lines)
+        self.assertIn("cap 3", text)
+        self.assertIn("working 0", text)
+        self.assertIn("free now 3  IDLE SLOTS", text)
+        self.assertRegex(text, r"ready 2 \(")
+        self.assertIn("last start none; last accept none", text)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
+        self.assertIn("working 1 (unstarted 1, active 0", text)
+        self.assertIn("free now 2  IDLE SLOTS", text)
+        self.assertRegex(text, rf"plan {self.plan}: working 1, idle-held 0, proof 0, ready \d")
+        self.assertIn("total: 1 lane(s), open 1,", text)
+        # Cap met: no free slot, no flag.
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace("At most 3 open", "At most 1 open"),
+                         encoding="utf-8")
+        text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
+        self.assertIn("free now 0\n", text)
+        self.assertNotIn("IDLE SLOTS", text)
+        # The command prints the same lines, and a release's account cap is shown when recorded.
+        import contextlib
+        import io
+        from astrid_dev import _run_task_flow
+
+        release = self.releases / "17.md"
+        release.write_text(release.read_text(encoding="utf-8") + "\n**ChatGPT account:** at most 6 open writers.\n",
+                           encoding="utf-8")
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(_run_task_flow(self.root, ["--lane", "dp"]), 0)
+        self.assertIn("free now 0", printed.getvalue())
+        self.assertIn("account cap 6, account open 1", printed.getvalue())
+
     def test_task_ready_lane_free_never_admits_a_row_carried_to_a_later_release(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -2187,6 +2232,43 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.base)
         self.refused_accept("is not the tip")
+
+    def test_accept_takes_a_run_on_a_proof_only_child_the_ready_proof_names(self):
+        # Plan 94 RS1.5 (#2696 7491116003): the approved proof workflow lives on a one-commit child of
+        # the task tip that changes only .github/workflows/, so the run's head is the child.
+        def child(path, parent):
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("name: proof\n", encoding="utf-8")
+            self.git("read-tree", parent)
+            self.git("add", path)
+            tree = self.git("write-tree")
+            self.git("read-tree", "HEAD")
+            file.unlink()
+            return self.git("commit-tree", tree, "-p", parent, "-m", "proof only")
+
+        self.accept_setup()
+        workflow = child(".github/workflows/proof.yml", self.head)
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = workflow
+        self.set_state(state)
+        # Not named in the READY-PROOF: refused as before.
+        self.refused_accept(f"ran on {workflow}")
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {self.head} proof child {workflow} "
+                     f"{self.ACCEPT_REPLY} claims left: none", "ready-accept-D-1-child")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        state = self.state()
+        source = child("wf3-other.py", self.head)
+        state["runs"]["9"]["head_sha"] = source
+        self.set_state(state)
+        self.refused_accept(f"ran on {source}")
+        state["runs"]["9"]["head_sha"] = workflow
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_lists_a_red_run_and_claims_left_together_each_with_who_acts(self):
         self.accept_setup("Windows not run")
@@ -3798,6 +3880,47 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                          {"A-1": "unstarted", "A-2": "active", "A-3": "stale", "A-4": "blocked",
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
+
+    def test_task_flow_counts_and_medians_over_a_synthetic_board(self):
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats
+
+        # A-1: claimed 100 min ago, started at 98, proof at 60, accepted at 40.
+        self.reserve("A-1", "h-a1", minutes_ago=100)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=60)
+        self.post("MERGED", self.DEPLOYER, body="MERGED A-1\n", minutes_ago=40)
+        # A-2: blocked.  A-3: stale (claimed 300 min ago, silent).  A-4: released.
+        self.reserve("A-2", "h-a2", minutes_ago=50)
+        self.post("BLOCKED", "h-a2", body="BLOCKED A-2 need a ruling", minutes_ago=20)
+        self.reserve("A-3", "h-a3", minutes_ago=300)
+        self.reserve("A-4", "h-a4", minutes_ago=30, chat=False)
+        self.post("RELEASE", self.DEPLOYER, body="RELEASE A-4 holder: h-a4", minutes_ago=5)
+        # A-5: proof posted 30 min ago, unanswered.
+        self.reserve("A-5", "h-a5", minutes_ago=45)
+        self.post("READY-PROOF", "h-a5", body="READY-PROOF", minutes_ago=30)
+        posts = _dev_board_posts(self.comments)
+        out = flow_stats(posts, self.PLAN, {self.ORCH}, self.now, hours=24)
+        self.assertEqual({s["card"]: s["state"] for s in out["states"]},
+                         {"A-2": "blocked", "A-3": "stale", "A-5": "proof"})
+        # Starts (start ACK posted): A-1, A-2, A-3 and A-5; A-4 never started.
+        self.assertEqual((out["started"], out["proofs"], out["accepted"], out["released"]), (4, 2, 1, 1))
+        self.assertEqual(out["last_start"]["card"], "A-5")
+        self.assertEqual((self.now - out["last_start"]["at"]).total_seconds() / 60, 44)
+        self.assertEqual((out["last_accept"]["card"], (self.now - out["last_accept"]["at"]).total_seconds() / 60),
+                         ("A-1", 40))
+        self.assertEqual(out["claim_to_proof"], [40])
+        self.assertEqual(out["proof_to_merge"], [20])
+        # A-1's proof waited 20 min for its MERGED; A-5's has waited 30 min so far.
+        self.assertEqual(sorted(out["proof_waits"]), [20, 30])
+        # A 45-minute window drops A-1's start (99) and proof (60) but keeps its merge (40).
+        short = flow_stats(posts, self.PLAN, {self.ORCH}, self.now, hours=0.75)
+        self.assertEqual((short["started"], short["proofs"], short["accepted"], short["released"]), (1, 1, 1, 1))
+        self.assertEqual(short["claim_to_proof"], [40])
+        # An orchestrator's RESUME answers a proof; a stranger's does not.
+        self.post("RESUME", "someone-else", to="h-a5", body="go", minutes_ago=10)
+        self.post("RESUME", self.ORCH, to="h-a5", body="go", minutes_ago=4)
+        again = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now)
+        self.assertEqual(sorted(again["proof_waits"]), [20, 26])
 
     def test_task_ready_held_reads_a_start_ack_that_names_its_chat_as_a_link(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
