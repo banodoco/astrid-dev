@@ -223,21 +223,34 @@ def quiet(ctx: Context) -> list[Finding]:
     return out
 
 
+LEAD_ASK_HOURS = 72
+
+
+def _addressed_to_lead(ask: Post, lead_names) -> bool:
+    return any(name in lead_names for name in re.split(r"[,\s]+", ask.to or "") if name)
+
+
 def unanswered(ctx: Context) -> list[Finding]:
     """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post replies to
     or cites by id. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
-    (a brief's deployer, MERGED only). A lane may answer in its mailbox: check there before chasing."""
+    (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the Lead, and stays
+    listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
+    7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
     deployer_names = deployers(ctx.root, ctx.release)
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
+        to_lead = _addressed_to_lead(ask, ctx.lead_names)
         age = (ctx.now - ask.at).total_seconds() / 60
-        if age < 60 or age > 12 * 60:
+        if age < 60 or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
-        if not _answered(ask, ctx.posts[i + 1:], deployer_names):
+        later = ctx.posts[i + 1:]
+        if to_lead:
+            later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
+        if not _answered(ask, later, deployer_names):
             to = ask.to or "?"
-            lead = " (the Lead)" if to in ctx.lead_names else ""
+            lead = " (the Lead)" if to_lead else ""
             out.append(Finding("unanswered", f"{ask.sender} -> {to}{lead}", f"{ask.type} open {age:.0f} min on #{ask.board}",
                                [str(ask.id)]))
     return out
@@ -590,6 +603,16 @@ def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
     return sorted(posts, key=lambda p: (p.at, p.id))
 
 
+def release_number(release: str) -> str:
+    """`16` for `16`, `release-16` or `r16`."""
+    return re.sub(r"^(?:release-|r)", "", str(release).strip())
+
+
+def lead_names(release: str) -> tuple[str, ...]:
+    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`."""
+    return (f"release-{release_number(release)}-lead", "h3-lead")
+
+
 def render(findings: list[Finding]) -> str:
     if not findings:
         return "health: no findings"
@@ -608,12 +631,19 @@ def main(args) -> int:
     if unknown:
         print(f"unknown signal(s): {', '.join(sorted(unknown))}; choose from {', '.join(SIGNALS)}")
         return 2
+    args.release = release_number(args.release)
     needs_boards = not only or bool(set(only) & BOARD_SIGNALS)
-    posts = collect(args.release) if needs_boards else []
+    if needs_boards and not health_boards(args.release):
+        # Reading no board finds nothing to report; that must never pass as "no findings"
+        # (`health release-17` read zero boards all of 7 Dec 2026).
+        print(f"health: no boards found for release {args.release}; nothing was checked")
+        return 1
+    # Three days, so an ask to the Lead stays visible until the Lead answers it (LEAD_ASK_HOURS).
+    posts = collect(args.release, days=LEAD_ASK_HOURS / 24) if needs_boards else []
     flags_since = datetime.fromisoformat(args.flags_since.replace("Z", "+00:00")) if args.flags_since else None
     closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
     ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,
-                  (f"release-{args.release}-lead", "h3-lead"))
+                  lead_names(args.release))
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
     return 0

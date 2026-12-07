@@ -105,6 +105,40 @@ class SignalTest(unittest.TestCase):
         ruling = c(12, 10, mailbox("release-17-lead", "core-orchestrator", "RULING", "A", "m-3", reply_to="m-1"))
         self.assertEqual(bh.unanswered(ctx([ask, addendum, ruling])), [])
 
+    def test_an_ask_to_the_lead_is_answered_only_by_the_lead_and_stays_listed_for_three_days(self):
+        # The 2084 bring-in REQUEST (#2696 7484286673) read as answered when Plan 122's manager replied
+        # to it, and an ask older than 12 hours dropped out, so the Lead never placed it.
+        ask = c(10, 20 * 60, mailbox("2084-bring-in", "release-16-lead", "REQUEST", "place these", "m-1"))
+        other = c(11, 19 * 60, mailbox("r16-p122-manager", "2084-bring-in", "ANSWER", "I take two", "m-2", reply_to="m-1"))
+        found = bh.unanswered(ctx([ask, other]))
+        self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
+        # Past three days it is no longer listed.
+        self.assertEqual(bh.unanswered(ctx([c(10, 73 * 60, ask["body"])])), [])
+        ruling = c(12, 10, mailbox("release-16-lead", "2084-bring-in", "RULING", "placed", "m-3", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([ask, other, ruling])), [])
+        # An ask to the Lead and others together is still the Lead's to answer.
+        both = c(13, 90, mailbox("x-orchestrator", "release-16-lead, h3-orchestrator", "REQUEST", "q", "m-4"))
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([both, c(14, 30, mailbox(
+            "h3-orchestrator", "x-orchestrator", "ANSWER", "a", "m-5", reply_to="m-4"))]))], [["13"]])
+
+    def test_lead_names_accept_each_spelling_of_the_release(self):
+        for release in ("17", "release-17", "r17"):
+            self.assertEqual(bh.lead_names(release)[0], "release-17-lead")
+            self.assertEqual(bh.release_number(release), "17")
+
+    def test_health_that_finds_no_board_refuses_instead_of_reporting_no_findings(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(release="release-99", only="unanswered", flags_since=None, closed_since=None,
+                               hours=2.0, json=False)
+        out = io.StringIO()
+        with patch.object(bh, "health_boards", return_value=[]) as boards, redirect_stdout(out):
+            self.assertEqual(bh.main(args), 1)
+        boards.assert_called_with("99")
+        self.assertIn("no boards found for release 99; nothing was checked", out.getvalue())
+
     def test_load_counts_asks_per_sender_hour(self):
         many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
         self.assertEqual(len(bh.load(ctx(many, hours=2))), 1)
