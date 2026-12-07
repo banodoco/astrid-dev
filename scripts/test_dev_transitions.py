@@ -2188,6 +2188,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", self.base)
         self.refused_accept("is not the tip")
 
+    def test_accept_lists_a_red_run_and_claims_left_together_each_with_who_acts(self):
+        self.accept_setup("Windows not run")
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        ref = self.plan_ref()
+        for dry_run in (True, False):
+            with self.subTest(dry_run=dry_run):
+                result = self.invoke("task-accept", *self.accept_args(), dry_run=dry_run)
+                self.assertFalse(result.ok, result.render())
+                text = result.render()
+                self.assertIn("not a green completed run", text)
+                self.assertIn("— worker: ", text)
+                self.assertIn("claims left 'Windows not run' is not none", text)
+                self.assertIn("— orchestrator: ", text)
+        self.assertEqual(self.plan_ref(), ref)
+
     def test_accept_refuses_a_former_holders_proof_even_with_a_ruling(self):
         self.accept_setup()
         self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
@@ -2245,6 +2262,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
         self.assertNotIn("Signed: worker", self.tasks.read_text(encoding="utf-8"))
+
+    def test_accept_reads_claims_left_that_start_on_the_next_line(self):
+        # Plan 126 TS-1 (#3149 7486506967): "claims left:" alone on its line, the claims below it.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF {repo} {branch} {head}\n\n"
+            "Tests run: {tests}, terminal SUCCESS.\n\n"
+            "claims left:\n{claims}\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
 
     def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
         # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
@@ -3785,6 +3816,26 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("STATUS", self.ORCH, to="h-a1", body="noted", minutes_ago=3)
         self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=2)
         self.assertEqual(self.states()["A-1"]["state"], "proof")
+
+    def test_task_ready_held_a_delivered_ruling_on_a_blocked_card_is_active_again(self):
+        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the deployer's
+        # `delivered:` ACK confirmed it in the chat, yet the card still read blocked.
+        self.reserve("A-1", "h-a1")
+        blocked = self.post("BLOCKED", "h-a1", body="BLOCKED need a ruling", minutes_ago=9)
+        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, reply_to=blocked,
+                           body="RULING A-1: refuse the case", minutes_ago=7)
+        self.post("RULING", "someone-else", to=self.DEPLOYER, reply_to=blocked, body="RULING", minutes_ago=7)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        # Admitted is not delivered, and a delivery of another post does not count.
+        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
+        self.post("ACK", self.DEPLOYER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        delivered = self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["deliver"], found["ref"]), ("active", None, delivered))
+        # A later BLOCKED blocks the card again.
+        self.post("BLOCKED", "h-a1", body="BLOCKED again", minutes_ago=2)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
 
     def test_task_ready_held_goes_stale_after_sixty_minutes(self):
         from otto_dev import _DEV_STALE_MINUTES

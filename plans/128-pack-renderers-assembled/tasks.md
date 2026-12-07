@@ -8,7 +8,7 @@ This file is the manager's master document ([manager](../../agent/roles/manager.
 
 **Critical path:** CR-1 → CR-2 → CR-3 → RS1 → CR-5 → CR-6 → CR-9 → R. After RS1, CR-4 runs beside CR-5. CR-7 runs from the start. CR-8 follows CR-4 and CR-7. CR-9 waits for all of them.
 
-**Test inventory** (re-check against the code at dispatch). In astrid-agent `tests/packs/rendering/`:
+**Test inventory:** in astrid-agent `tests/packs/rendering/` (re-check against the code at dispatch):
 - `test_ffmpeg_elements.py` (window grouping, cache and `choose_renderer`)
 - `test_python_element_adapter.py`
 - `test_ffmpeg_support.py`
