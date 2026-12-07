@@ -2,107 +2,110 @@
 
 **Project:** Pack renderers, assembled by FFmpeg
 
-**Goal:** A pack can add a renderer for its own clip types, and every final render draws each clip with the renderer that owns it, then FFmpeg assembles the film with a proper audio mix.
+**Goal:** Anyone can add a renderer for a clip type in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** About 15–20 engineering days: phase 1 about 8–10, phase 2 about 4–6, phase 3 about 3–4.
+**Estimate:** About 11–14 engineering days.
 
-**Waiting on:** Owner decisions D1–D4 in [inputs](inputs.md#owner-decisions); Plan 125 stage 1 landing in Release 17.
+**Waiting on:** Owner decisions D1–D4 in [inputs](inputs.md#owner-decisions).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
-**Vision gaps:** [F-004 — Pack lifecycle](../../vision/gaps/F-004-pack-lifecycle.md) (primary), [LS-004 — Cross-modal foundations](../../vision/gaps/LS-004-cross-modal-foundations.md), [LS-003 — Full-stack contributions](../../vision/gaps/LS-003-full-stack-contributions.md).
+**Vision gaps:** [F-004 — Pack lifecycle](../../vision/gaps/F-004-pack-lifecycle.md) (primary), [LS-003 — Full-stack contributions](../../vision/gaps/LS-003-full-stack-contributions.md), [LS-004 — Cross-modal foundations](../../vision/gaps/LS-004-cross-modal-foundations.md).
 
 ## Outcome and scope
 
-Today a render picks one engine for the whole film (`rendering.remotion` or `rendering.ffmpeg`). Only two kinds of clip can be pre-rendered as pieces: Remotion-drawn and Python elements, through the FFmpeg element pass (astrid-agent#741, Plan 125 stage 1). Any other engine, such as three.js worlds, falls back to rendering the whole film, so it cannot be cached or mixed with other engines. After this plan:
+Today FFmpeg is already the default render whenever a timeline is structurally supported (`choose_renderer`, astrid-agent `astrid/core/rendering/routing.py:46-59`). Its element pass already renders pieces with other engines and overlays them: Remotion-drawn elements and, since Plan 125 stage 1, Python elements (`ffmpeg/elements.py`). But the engines that can draw a piece are a closed list of two in core (`elements.py:511-516`). A three.js world can only be rendered as a whole film by `rendering.threejs`, so a film that mixes a world with a Python element cannot render at all. And a clip the browser cannot draw, such as a Python element, has no way to show in the editor.
 
-- **One renderer contract that packs implement.** A pack declares a *window renderer*: the clip types or elements it draws, what it needs (binaries, Node, Python), whether it produces alpha, and an entry point. The core gives it a window: the clips it owns, shifted to start at zero, plus canvas, fps, frame count and assets. It returns exactly that many frames in the written intermediate format. The two built-in adapters (`remotion`, `python`) become the first two registrations of this contract, not a closed list in core.
-- **Ownership by lookup.** For each clip, the render asks "which registered renderer draws this clip type or element?" instead of checking hard-coded exclusions (`_NON_ELEMENT_CLIP_TYPES`, the `remotion`/`python` allowlist).
-- **The assembler is the default render.** When every clip is plain media or owned by an eligible window renderer, `timelines render` (with no backend named) assembles with FFmpeg: it renders or reuses each window, composites in layer order, and mixes audio. Whole-film Remotion remains the fallback for what cannot be windowed (D3), and an explicit `--backend` still works.
-- **A proper audio mix.** FFmpeg mixes overlapping audio clips with per-clip volume, fades and track volume, instead of refusing them. A window renderer may also return an audio stem, which is mixed at its position.
-- **What the browser cannot draw still shows in the editor.**
-  - Clips the browser can draw live (Remotion compositions and pack clip types with a live preview) stay live.
-  - Any other clip shows a placeholder saying "Render to see this clip".
-  - When a render produces its window, a browser-playable copy is captured against the window's cache key. From then on the editor plays that copy for as long as the clip is unchanged.
-  - After an edit, the clip goes back to the placeholder, marked out of date.
-  - Rendering previews automatically on every change is [Plan 129](../129-preview-every-renderer/plan.md).
-- **Three.js worlds as the first non-element renderer.** The world clip type is registered as a window renderer (drawn through `ThreeTimelineComposition`), which proves the contract on a clip type rather than an element. A film with a world, narration and a title renders in one command, and an unchanged world is reused from cache.
+After this plan:
+
+- **A renderer is a pack contribution.** A pack registers a *window renderer*: which clip types or element runtimes it draws, and an entry point. The core hands it a window, meaning its clips shifted to start at zero plus the canvas, fps, frame count and assets, and gets back exactly that many frames in the written intermediate format. The built-in `remotion` and `python` adapters become the first two registrations. A clip type that a registered renderer owns counts as supported in the existing FFmpeg routing; nothing else about routing changes.
+- **Mixed films render in one command.** The three.js world clip type is the first registration that is not an element. A film with a world, a Python element, a Remotion element and a title renders with `timelines render` and no backend named. An unchanged world is reused from cache.
+- **Any clip can be rendered on its own.** `astrid timelines render --clip <id>` renders that one clip alone, through its owning renderer, and keeps a browser-playable copy for it. An agent uses it to see what a clip looks like. The editor uses the same path:
+  - A clip the browser can draw live stays live, as Remotion clips and the reviewed three.js live editor do today.
+  - Any other clip shows "Render to see this clip", with a button that starts the same clip render.
+  - Once rendered, the editor plays the copy for as long as the clip is unchanged.
+  - After an edit, the clip shows the old copy marked out of date, until it is rendered again.
+- **A short author guide** shows how to add a renderer, with a tiny example pack.
+
+Automatic preview renders after every change stay with [Plan 125](../125-element-runtime-adapters/plan.md)'s EA-2 (preview proxies) and EA-3 (transparency in browsers), in Release 18. They reuse this plan's clip render and copy. See D1.
 
 Included:
-- the contract and its schema
-- the registry lookup
-- routing, host and task-adapter changes, so a registered renderer is reachable without naming it
-- the audio mix
-- the window cache key and an on-disk store with a size limit
-- capturing rendered windows as playable copies, and the editor placeholder
-- one author guide
+- the window-renderer registration and its lookup
+- the two built-in adapters on it
+- three.js worlds as a registered window renderer
+- routing that counts owned clip types as supported, across the CLI, host, export task and app export gate
+- the single-clip render, its copy and the editor's placeholder, out-of-date state and render button
+- the author guide
 
 Deferred:
-- Automatic preview renders on every change, at preview quality, with cancelling and progress: [Plan 129](../129-preview-every-renderer/plan.md).
-- Running untrusted or installed (non-source) pack code: Plans 15 and 47; this plan keeps Plan 125's trusted-local rule.
-- GPU or remote renderers.
-- Stream-copy joining and a whole-segment cache: banodoco/astrid-dev#2294 stays an idea.
-- Cross-renderer transitions inside one window: D3.
-- Blender as a real renderer: a pack can follow once the contract is public.
+- Automatic previews, preview quality, the cache's move to the runtime data root with eviction, and Safari alpha: Plan 125 EA-2 and EA-3.
+- An audio mix for overlapping audio in FFmpeg (D3).
+- Running untrusted or installed (non-source) pack code: Plans 15 and 47. This plan keeps Plan 125's trusted-local rule.
+- Audio stems from window renderers; GPU and remote renderers.
+- Cross-renderer transitions inside one window.
+- Stream-copy joining and segment caching: banodoco/astrid-dev#2294 stays an idea.
+- Moving three.js into its own pack: [Plan 11](../11-threejs-pack/plan.md) (D2).
 
 ## Existing work and decision
 
-This builds on the element pass and Plan 125's adapter seam: the same window grouping, ProRes 4444 alpha intermediates, content-keyed cache and FFmpeg overlay (`astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py`). It generalises the seam rather than adding a second mechanism.
+This generalises the element pass and Plan 125's adapter seam rather than adding a second mechanism: the same window grouping, ProRes 4444 intermediates, content-keyed cache and FFmpeg overlay. Routing keeps `choose_renderer` and its structural checks, so what renders today keeps its route.
 
 Rejected:
+- **A new default-backend mechanism.** FFmpeg is already the default for supported timelines; widening what counts as supported is enough.
 - **Pack whole-film renderers.** They cannot mix engines in one film.
-- **A segment planner** (removed in 026ffe18; owner decision 21 Oct, `docs/development/testing-plan.md:380`). It joins spans end to end but cannot stack layers from different engines at the same moment.
-- **A shared MP4 output contract** (#3278). Windows are internal intermediates, so the contract that matters is the intermediate one, which this plan writes down.
+- **A segment planner.** Removed in 026ffe18 (31 Aug). The owner's 21 Oct entry in astrid-agent `docs/development/testing-plan.md:380` kept host renderer selection and said per-segment mixing would need a new planner. A planner joins spans end to end; it cannot by itself stack layers from different engines at the same moment.
+- **A shared MP4 output contract** (#3278) as the fix for mixing. Windows are internal intermediates, so the contract that matters here is the intermediate one. #3271 and #3278 stay open as compatibility issues for final output.
 
 Evidence and alternatives: [inputs](inputs.md#planning-evidence).
 
 ## Sequence and readiness
 
-Phase 1 holds most of the value: contract, lookup, built-in adapters migrated, three.js registered, and default routing. A review stop follows the contract (RS1), because every later card and every future pack builds on it. Phase 2 adds the audio mix, the cache store and the author guide. Phase 3 shows rendered windows in the editor: the captured copy and the placeholder. Cards and the critical path are in [tasks.md](tasks.md). Planning authorizes no run.
+1. The registration, with the built-in adapters moved onto it (CR-1), and a proof of how a clip's copy is stored and found (CR-2).
+2. A review stop (RS1) on both, since every later card and every future renderer pack builds on them.
+3. Three.js worlds registered and routing across every entry point (CR-3), alongside the single-clip render with its copy (CR-4).
+4. The editor display (CR-5), the author guide (CR-6), the joined proof (CR-7), then the final review.
+
+Cards are in [tasks.md](tasks.md). Planning authorizes no run.
 
 Overlaps:
-- **Plan 125.** It owns the element pass in Release 17. This plan starts after Plan 125 stage 1 lands and absorbs its EA-4 (D1).
-- **Plan 11.** It becomes the packaging of three.js on this contract (D2).
-- **Plans 13 and 83.** They edit `generic_host.py`. This plan changes only the renderer-selection function there (`_renderer_selection`), so it is ordered with them by release placement.
-- **Plan 87.** Its real-render CI gate is this plan's regression net.
+- **Plan 125.** Its stage 1 is merged (astrid-agent#745, `d4904ca60`); its RS1 stays its own. This plan takes over EA-4 (pack-contributed adapters), and EA-2 and EA-3 build on CR-4 (D1).
+- **Plan 11.** It keeps the three.js pack move, public capture host and compatibility alias. CR-3 registers the world renderer where three.js lives today and uses its existing capture entry (D2).
+- **Plans 13 and 83.** They edit `generic_host.py`. CR-3 changes only the renderer selection there, so release placement orders them.
+- **Plan 87.** Its real-render harness is reused for CR-7.
 
 ## Interfaces and handoff
 
 **Consumes:**
-- astrid-agent `release/<N>/main` after Plan 125 stage 1 (astrid-agent#745).
-- The element pass (astrid-agent#741).
+- astrid-agent `release/<N>/main` with Plan 125 stage 1 (astrid-agent#741, #745).
 - `docs/contracts/render-backend-v1.md`.
+- The app's per-clip dispatch in `TimelineRenderer.tsx` and the material states in `VisualClip.tsx`.
 
 **Produces:**
-- **The `window-renderer` contribution** in the pack manifest schema, with versioned fields.
-- **A written intermediate contract:** ProRes 4444 `yuva444p10le` for alpha windows, an opaque format for full-frame windows, exact frame count, canvas fps.
-- **A registry lookup** `renderer_for(clip)`.
-- **The assembler as the default `timelines render` path.**
-- **An FFmpeg audio mix stage.**
-- **An author guide** with a tiny example window renderer.
-- **A captured playable copy per rendered window**, keyed by its cache key, and the editor's "Render to see this clip" placeholder.
+- The `window-renderer` pack contribution, with a versioned schema and a written intermediate contract.
+- `renderer_for(clip)`.
+- `astrid timelines render --clip <id>` and the clip's playable copy, stored and found by the contract CR-2 proves.
+- The editor's placeholder, out-of-date state and render button.
+- "Add a renderer to Astrid", with an example pack.
 
-Plan 129 renders those copies automatically, at preview quality, using the same contract, key and display path.
+Plan 125 EA-2 runs the same clip render automatically and at preview quality.
 
 ## Completion
 
-On a generated fixture timeline holding a three.js world, a Python element, a Remotion-drawn element, overlapping narration and music, and a text title, `timelines render` with no backend produces one film:
+On a generated fixture timeline holding a three.js world, a Python element, a Remotion element, narration with no overlapping audio (D3), and a text title:
 
-- **Picture:** each piece is drawn by its registered renderer. It matches each renderer's own whole-film output within the agreed PSNR.
-- **Audio:** the overlap is mixed, not refused.
-- **Cache:** a second render with only an audio change re-renders no window.
+- **One command.** `timelines render` with no backend produces the film. Each piece comes from its registered renderer, and the world region matches `rendering.threejs` within the bar set in CR-3.
+- **Reuse.** A second render after a text-only change re-renders no world or element window.
+- **One clip.** `timelines render --clip <python element>` produces a playable copy. The editor plays it after reopening the project. After an edit, it shows the copy marked out of date, and the button re-renders it.
+- **Live stays live.** The world clip keeps its live preview and never shows the placeholder.
 
 Negative cases:
-- A clip type no renderer owns falls back to whole-film Remotion and says why.
-- A window renderer that returns the wrong frame count fails the render with its name.
-- A pack origin that is not execution-eligible is refused, with the reason.
-- In the editor:
-  - Before any render, the world clip shows "Render to see this clip".
-  - After the render, it plays the captured copy.
-  - After an edit to the world, it shows the placeholder again, marked out of date.
+- A clip type no renderer owns, in a film that no backend fully supports, is refused before rendering. The refusal names the clip, the missing renderer and the recovery.
+- A window renderer that returns the wrong frame count, size or format fails the render, naming the renderer.
+- A renderer from a pack origin that is not execution-eligible is refused, with the reason.
+- A failed clip render leaves the export result and the last good copy untouched, and the clip shows the error.
 
-Limits: Linux and macOS workers, trusted local packs only. The joined proof across repositories and operating systems is a release qualification row, not a card proof.
+Limits: Linux and macOS workers, trusted local packs only, software GL timing. The joined proof runs on Linux; macOS is the release's qualification row.
