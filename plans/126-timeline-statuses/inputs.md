@@ -64,7 +64,7 @@ One review stop after the contract tasks (RS1) protects all three repositories f
 - **No backward compatibility (owner rule).** `role` is replaced by `status`, not aliased. Old shapes (`role: source`, `role: output`) are refused, not read.
 - RS1 and R are at most 1 round each; both confirmed.
 
-**Readiness:** 2026-12-07 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:1281c15d3adbfe3e0ee673670bde22ec3b025f60759db135d134f3032d764145
+**Readiness:** 2026-12-07 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:be4bde7450c6025207c1c639aa8d4f9cc24184d29bbd547cf83989ba17a32bca
 - **Board:** https://github.com/banodoco/astrid-dev/issues/3162
 
 ## Owner decisions
