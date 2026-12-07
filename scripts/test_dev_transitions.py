@@ -2577,6 +2577,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
+    def test_release_keeps_the_notes_written_after_the_holder(self):
+        from otto_dev import _dev_rows
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        held = f"[ ] holder: {self.WORKER}"
+        self.assertIn(held, text)
+        # Plan 09 09-B1: a ruling and a report recorded after the holder, naming a merged tree.
+        note = "Lead ruling #2696; proof on the merged tree outstanding, no READY-PROOF yet"
+        self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
+        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress, f"[ ] — {note}")
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        self.assertTrue(claim.ok, claim.render())
+
     def test_release_frees_a_card_held_only_by_its_board_reservation(self):
         self.lane_plan()
         card = (self.plan, "D-1")
