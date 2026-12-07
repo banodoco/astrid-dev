@@ -2262,7 +2262,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_accept_closes_a_two_repository_card_with_one_ready_proof_per_repository(self):
         # Plan 116's CS-12, CS-14 and CS-16 change astrid-agent and VibeComfy. Accept took one
-        # repository, so the second READY-PROOF met an already closed card.
+        # repository, so the second READY-PROOF met an already closed card. A card depending on
+        # it is then claimable.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
         self.accept_setup()
         agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
         brief = self.releases / "17" / "briefs" / "dp.md"
@@ -2292,6 +2295,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       self.tasks.read_text(encoding="utf-8"))
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none", merged)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
+        # Dependents read the MERGED post that task close writes; accept writes its own
+        # closed line, so D-2 met "MERGED closed line does not match" after D-1 was accepted.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        self.accepted("task-accept", *self.accept_args())
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
 
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message

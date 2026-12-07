@@ -1293,6 +1293,9 @@ def _dev_dependency_ancestor(repository, ancestor, descendant):
 _DEV_RELEASE_LANDING = re.compile(r"plan tip ([0-9a-f]{40}) merged into release/\d+/main")
 
 
+_DEV_ACCEPT_ALSO = re.compile(r"also ([\w.-]+/[\w.-]+)@([0-9a-f]{40}) READY-PROOF #(\d+) run (\S+); ")
+
+
 def _dev_merged_closure(ctx, board, row, merge):
     """The one MERGED post task close wrote for `row` at `merge`, and its closed lines."""
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
@@ -1314,10 +1317,13 @@ def _dev_dependency_merge(ctx, row, board, run):
     if carried:
         progress = f"[x] {carried[2]}"
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
-                         r"proof (\S+); claims left: (\S.*)", progress or "")
+                         r"proof (\S+); ((?:also [^;]*; )*)claims left: (\S.*)", progress or "")
     if not match:
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
-    merge, ready_link, proof, claims = match.groups()
+    merge, ready_link, proof, also, claims = match.groups()
+    others = _DEV_ACCEPT_ALSO.findall(also)
+    if len(others) != also.count("also "):
+        raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
 
     merged, closed = _dev_merged_closure(ctx, board, row, merge)
     lines = merged.body.splitlines()
@@ -1326,11 +1332,16 @@ def _dev_dependency_merge(ctx, row, board, run):
              rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
              r"(?:plan tip [0-9a-f]{40} merged into release/\d+/main, )?"
              r"(?:branch deleted|branch retained at [0-9a-f]{40})(?:, worktree removed)?")
+    # task accept closes by fast-forward and writes its own closed line.
+    accepted = (rf"closed: accepted by fast-forward, proof {re.escape(proof)} "
+                rf"\(READY-PROOF {re.escape(ready_link)}\), {re.escape(also)}"
+                rf"claims left: {re.escape(claims)}, branch retained at {merge}")
     closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
     if (merged.run != run or not closer
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
-            or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
+            or len(closed) != 1
+            or not (re.fullmatch(shape, closed[0]) or re.fullmatch(accepted, closed[0]))):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
     repository, branch = _dev_merge_repository(ctx, merge, proof)
@@ -1344,6 +1355,18 @@ def _dev_dependency_merge(ctx, row, board, run):
             raise ValueError("dependency merge is not on the recorded plan branch")
     if _dev_close_run(ctx, repository, merge, proof, []) != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
+    pairs = _dev_branch_pairs(ctx)
+    for other, sha, _comment, other_proof in others:
+        branch = pairs.get(other.casefold())
+        tip = branch and _dev_remote_tip(other, branch)
+        if not tip:
+            raise ValueError(f"cannot resolve recorded plan branch {other}:{branch}")
+        if not _dev_dependency_ancestor(other, sha, tip):
+            raise ValueError(f"dependency merge {other}@{sha} is not on the recorded plan branch")
+        link = (other_proof if not other_proof.isdigit()
+                else f"https://github.com/{other}/actions/runs/{other_proof}")
+        if _dev_close_run(ctx, other, sha, link, []) != link:
+            raise ValueError(f"dependency proof for {other} is not the recorded canonical proof link")
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
