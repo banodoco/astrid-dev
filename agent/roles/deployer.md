@@ -40,6 +40,7 @@ Follow the workstream for how the lane starts its chats:
 
 - [Deploy ChatGPT chats](deployer/chatgpt.md): the tick when chats are ChatGPT conversations opened in the browser.
 - [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md): how a lane moves from per-plan managers to one deployer.
+- [Orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md): the orchestrator's tick, 5 minutes before yours, which clears what you route to it.
 
 ## Handoff
 
