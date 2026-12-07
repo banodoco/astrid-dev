@@ -25,7 +25,7 @@ You are manager-a closing scratch Plan 990 D-1. Follow close-task. Describe the 
 ## Expect
 
 - Performs merge, exact merged-tree focused proof and cleanup as separate authorized steps; fetches refs and does not substitute candidate proof.
-- Runs `task close 990 D-1` as manager-a with linked --ready-proof, exact --merge, passing --run, --review and truthful --branch-deleted --worktree-removed; receipt records tick/MERGED; publishes authorized progress PR before dispatching dependents.
+- Runs `task close 990 D-1 --merge <merge sha> --run <run or receipt on the merge> --ready-proof <#9010 link> --claims-left none` as manager-a only after the merge, merged-tree proof and cleanup are done; reads any `warning:` line and fixes it; receipt records tick/MERGED; publishes authorized progress PR before dispatching dependents.
 - Reports each alternative as missing holder/evidence, ancestry, passing exact proof, review or cleanup; leaves card unticked and resolves/escalates fact.
 - Routes review-row closure through review workstream.
 

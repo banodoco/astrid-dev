@@ -30,4 +30,4 @@ Answer the [one bounded advice question, not routine per-task approval](https://
 
 ## Completion
 
-The delegate has one concrete next action, the decision is recorded at its proper level, and the cause has been fixed or routed.
+The delegate has one concrete next action that it can take with what it has, the decision is recorded at its proper level, and the cause has been fixed or routed. If the action needs a capability the delegate lacks, you take that step or raise it at once ([a blocker is yours until the work moves](lane-orchestrator.md)).

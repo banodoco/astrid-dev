@@ -508,6 +508,25 @@ def lane_brief(text: str, path: str) -> dict:
             "go": fields["Go"], "plans": plans, "errors": errors}
 
 
+LANE_DEPLOYER_LINE = re.compile(r"^[-*]\s+\*\*Deployer:\*\*\s*(.*)$", re.M)
+LANE_DEPLOYER_PLANS = re.compile(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)")
+
+
+def lane_deployer(text: str) -> dict | None:
+    """A lane brief's one `**Deployer:**` line in Roles: the first backticked name is the deployer
+    session and `Plans: 66, 67 and 70` lists the plans it deploys. None when the lane has no such
+    line, or the line names no session or no plans (such a line authorizes nobody)."""
+    roles = section(text, "Roles", missing="none") or ""
+    lines = LANE_DEPLOYER_LINE.findall(roles)
+    if len(lines) != 1:
+        return None
+    session = re.search(r"`([A-Za-z0-9][A-Za-z0-9_.:/-]*)`", lines[0])
+    plans = LANE_DEPLOYER_PLANS.search(lines[0])
+    if not session or not plans:
+        return None
+    return {"session": session[1], "plans": {int(number) for number in re.findall(r"\d+", plans[1])}}
+
+
 def run_start_briefs(text: str, path: str) -> list[str]:
     """Root-relative paths that the first **Run start:** line of an inputs.md links to."""
     line = next((found for found in text.splitlines() if found.startswith("**Run start:**")), "")

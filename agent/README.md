@@ -46,6 +46,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Prepare a release](shared/workstreams/scope-release.md)
 - [Sense check a proposal](shared/workstreams/sense-check.md)
 - [Start a session](shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](shared/workstreams/switch-to-deployer.md)
 - [Triage a set of issues](shared/workstreams/triage.md)
 <!-- shared-workstreams:end -->
 
