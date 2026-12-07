@@ -51,6 +51,8 @@
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
 
+**Plan board:** [board: lane dependable plan 79](https://github.com/banodoco/astrid-dev/issues/3232). Use for Plan 79 task traffic, including LM-6 and review; lane-level STATUS stays on [#2795](https://github.com/banodoco/astrid-dev/issues/2795).
+
 ## Owner decisions
 
 - **D1 — the limit.** (a) The Runtime's limit is the only limit, and the Runtime refuses by the declared size. (b) The Agent keeps a lower limit of its own. (c) As (a), and the Runtime also reports its limit in the handshake so clients can refuse earlier; this is a protocol change. Recommendation: (a); a second number is how #1237 happened, and (c) can follow if the late refusal proves annoying. **Decided 21 November 2026: (a).** The owner agreed with the Lead's recommendation in the Release 15 Lead session (`session_011EzfW1gtAhRQwk8pgJMzhG`): "Yes, I agree with your recommendations."
