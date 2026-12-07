@@ -165,6 +165,78 @@ Inventory exact source revisions and current Plan 125/128 adapter interfaces bef
 
 The design and later separately authorized implementation should exercise an opaque or transparent seven-second script with no custom controls, the same class of source with one editable scalar and one or multiple media slots, a Mink-like trajectory/cue element, a Three.js source with exposed camera/world-time, and an independently contributed pack element/effect. Demonstrate ordinary timeline edits, placement/compositing and local-time behavior without modifying implementation code, and generic controls generated from declarations. Test that changing only a media binding or trajectory does not alter unrelated fields. Verify exact dependency resolution, missing required inputs, incompatible media, invalid units or curves, unsupported renderer/seek, unknown parameters/versions, and explicit refusal of unauthorized executable code. A reader without the renderer still parses, inspects, formats and preserves the declaration; it reports inability to render when needed. A source must never execute merely because a person or agent opens, validates, searches, or formats a document.
 
+## Resource references and flexible element arguments
+
+Owner direction, 2026-12-07: support both ordinary local project files (including raw JavaScript and Python sources) and stable managed IDs in hosts such as Astrid. Element authors may expose no arguments, a few defaulted controls, named media inputs or richer data. Keep the invocation lightweight and language-neutral; do not make a local creator set up a media database, pack registry or full UI schema merely to use a script.
+
+### Identity is separate from location
+
+Distinguish (1) the stable identity of an element occurrence on a timeline, (2) the identity/reference of the media or executable source it consumes, and (3) the resolved immutable artifact or file content at a particular revision. A path is a locator, not necessarily a stable identity; a managed media ID is not a filesystem path. A reference can resolve through an explicitly typed local-file, managed-resource or package resolver. Hosts must not infer that a string is an ID merely because it looks like one, or pass arbitrary paths as managed IDs.
+
+Illustrative equivalent forms (notation and locator syntax are not settled):
+
+```text
+track picture:
+  background: file("./media/street.mp4") 0s..7s
+track foreground:
+  swing: js("./elements/swing.js") 0s..7s
+  mink: python("./elements/mink.py") 0s..7s
+    sprite: file("./media/mink.png")
+```
+
+```text
+track picture:
+  background: media("media_abc") 0s..7s
+track foreground:
+  swing: element("element_xyz") 0s..7s
+  mink: element("element_mink") 0s..7s
+    sprite: media("media_def")
+```
+
+The same logical composition and operation model applies to both. A managed host can resolve resource IDs through its own authorized resolver and retain revision/digest pins; standalone tooling can resolve paths without the host. A script source may also be a managed/versioned resource; keep the script reference distinct from the media input and from the occurrence ID. A reusable named resource alias is optional, not a prerequisite for the simplest local document.
+
+```text
+resources:
+  portrait: file("./images/portrait.png")
+  grain: media("media_grain")
+  reveal: file("./effects/reveal.js")
+
+track foreground:
+  reveal-one: run($reveal, picture=$portrait, texture=$grain) 0s..7s
+  reveal-two: run($reveal, picture=$portrait, intensity=0.3) 7s..14s
+```
+
+Proposed default: resolve relative paths from the declaring document (or an explicitly declared project/package root), not from whichever terminal directory happens to invoke the renderer. The CLI may accept the document path relative to the shell or an explicit base for stdin; nested files must retain an unambiguous resolution base. Moving the whole project should not break internal relative links. Distinguish portable relative references, explicitly external absolute references and managed IDs. Define packaging/export of dependencies, relocation, resolver permissions, missing references, path traversal/symlinks and pinning. Never silently upload, fetch, execute, or rewrite an external reference. Publication or reproducible render records the exact resolved dependencies; editing a source can remain live in a working document.
+
+### Lightweight argument binding with optional declarations
+
+Investigate Python-like positional and keyword arguments, or a single named property map with equivalent shorthand. No custom arguments is a valid invocation; omit empty parameter sections. A component can expose a small argument declaration independent of its execution language. A richer schema can be supplied when a creator needs media pickers, sliders, trajectory editors, animation or validation. Prefer a single calling/binding model rather than separate frameworks for Python, JavaScript and packs.
+
+```text
+element reveal:
+  source: file("./effects/reveal.js")
+  arguments:
+    picture: image
+    texture: image? = null
+    intensity: number = 0.6
+    direction: string = "east"
+    trajectory: trajectory2d? = null
+  output: rgba
+
+track foreground:
+  a: reveal($portrait) 0s..7s
+  b: reveal($portrait, intensity=0.3) 7s..14s
+  c: reveal(picture=$portrait, texture=$grain, direction="west") 14s..21s
+```
+
+Arguments without defaults can be required; explicitly nullable/optional slots may be omitted or supplied as null only as declared. Omitted values use declared defaults; an explicit null, zero, false or empty list must not be mistaken for omission. Named arguments can be supplied in any order. If positional shorthand is retained, bind it only against an explicit stable order; reject duplicate positional/named binding, extra/unknown arguments and missing required arguments. Define versioning if parameter names or positional order change. Evaluate whether a named-only core with optional positional sugar is simpler. Values may be scalars, arrays, structured values, typed resource references or time-dependent curves/trajectories as declared. The host can discover names, defaults, required media slots and supported controls without executing the script. Do not make Python signature reflection or JavaScript module evaluation the normative way to discover defaults.
+
+A completely raw local script can be referenced directly with no custom manifest when it conforms to a documented minimal adapter calling/output convention (or a small explicit wrapper). The renderer receives host context such as local time, frame window, size, FPS and admitted input bindings separately from user arguments. A script can ignore optional host features. It must not be assumed that any arbitrary JS/Python file can render frames; document entry selection, e.g. a standard export/function, or explicit entry, without fixing syntax prematurely. Imported modules must not execute during parse, format or validation. Optional declarations can live alongside the script, in the document or in a registered pack manifest if the design proves these equivalent; avoid competing default sources.
+
+### Required proof additions
+
+Use a standalone folder with a relative media file and raw JS and Python element sources, and the same logical fixture resolved through a mock or actual authorized managed-ID provider. Move the folder and invoke the CLI from another working directory; equivalent references still resolve. Verify no-argument invocation, omitted defaults, named overrides, positional shorthand if adopted, one and multiple media slots, invalid argument names/types, duplicate binding, null versus omitted, absent paths/IDs, wrong locator kind, untrusted script and revoked resource access. Verify ID/alias/occurrence distinction, immutable publication pins and equivalent normalized binding semantics from Python and TypeScript tooling. A read-only validator can report structural validity and unresolved capabilities without executing any user code.
+
 ## Interchange and open stewardship
 
 Review OpenTimelineIO and other relevant editor/renderer interchange before choosing a new standard. Document which semantics translate losslessly, which need extension metadata and which cannot be represented; provide explicit degradation reports. Reuse existing primitives and libraries when they meet the outcome. Define public spec versioning, a suitable open license, transparent change proposals, compatibility/deprecation policy, independent implementation tests and examples. Package layout and governance details are decisions to review, not assumed standards-body acceptance.
