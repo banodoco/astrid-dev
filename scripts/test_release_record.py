@@ -302,6 +302,17 @@ class FinalRecordTests(unittest.TestCase):
         old["source"]["sha"] = "0b92279147d42f8d3b9300cbf0fef6534d54db63"
         raw = json.dumps(old, indent=2, ensure_ascii=False) + "\n"
         self.assertEqual(rr._git_blob(raw), rr.R16_ORIGINAL_MANIFEST)
+        rr._require_r16_manifest_correction(raw, expected)
+        for tampered in (
+            dict(expected, agent={"sha": "a" * 40}),
+            dict(expected, required={"release": 16, "reason": "changed"}),
+            dict(expected, versions=dict(expected["versions"], **{"15": "0.0.14"})),
+            dict(expected, version="0.1.0"),
+        ):
+            with self.assertRaises(ValueError):
+                rr._require_r16_manifest_correction(raw, tampered)
+        with self.assertRaises(ValueError):
+            rr._require_r16_manifest_correction(raw + "\n", expected)
 
     def test_one_way_blob_bound_exception(self):
         corrected = step_record("patch", "0.0.16")
