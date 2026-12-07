@@ -26,31 +26,48 @@ No card has two writers at any point.
 
 ## Procedure
 
-1. **Brief (the Lead, by PR).** In the lane brief's Roles:
-   - name the deployer and its deployer rows;
-   - name its deployer board: a new issue titled `board: lane <lane> deployer` that takes its STATUS and its own problems;
-   - give the orchestrator task-merge authority (the Roles text "merge tasks into their plan branch", which `task close --as orchestrator` checks);
-   - mark each plan manager as stopping.
+Five stages. **Prepare** can be done days ahead and touches no running manager; the rest happens on switch day.
 
-   Until the Plan 127 tools exist, the deployer is also recorded as each plan's **Manager** line, so `task claim` accepts it. In the release roster, replace the managers' rows with one deployer row, every 10 minutes.
-2. **Hand over (each retiring manager).** Follow [hand over work](hand-over.md): one post on its plan board listing each open chat with holder, card, conversation link and branch head. Then it opens no new chat. The owner pauses its automation; the thread is kept, not deleted.
-3. **Launch the deployer (the owner).** Paste the deployer launch message from the brief into a new Codex-app thread that can use the browser. Its first STATUS gives its 10-minute automation and the account's chat limit.
-4. **Adopt (the deployer).** For each open chat from step 2, post `ACK` replying to that chat's RESERVATION, with its link and head. From now on its replies go through the deployer. Its first tick starts nothing until every handed-over chat is adopted.
-5. **Switch the orchestrator (the Lead posts it on the lane board).** It now does the following:
+1. **Prepare (the Lead, in advance).**
+   - **Deployer board:** a new issue titled `board: lane <lane> deployer` that takes the deployer's STATUS and its own problems.
+   - **Standby deployer:** launch the [deployer](../../roles/deployer.md) now, in a new Codex-app thread that can use the browser, with the launch message from the brief. It runs [on standby](../../roles/deployer/chatgpt.md#standby) until the Lead activates it, so it starts nothing and touches no plan board.
+   - **Lane brief PR, left open until switch day.** It carries:
+     - the `**Deployer:**` line, which authorizes the deployer for `task claim`, `task release` and `task accept` on its plans (do not also record it as a plan's Manager). On one line it carries the session in backticks, `Plans: <numbers>`, the deployer rows, the cards whose READY-PROOFs always go to the orchestrator, and the limits in the words `At most <max_active> open writers and <new_per_tick> new starts`, which `task ready --free` and `--lane` read;
+     - an `**Accepted claims left:**` line, only if the lane accepts claims-left phrases beside `none`: each phrase in backticks, which `task accept` reads;
+     - a `Plan board, Plan N` line for each plan;
+     - a Stopped plan managers line naming each manager that is switching off;
+     - the orchestrator's task-merge authority (the Roles text "merge tasks into their plan branch", which `task close --as orchestrator` checks);
+     - the Check-ins rows: the managers' rows replaced with one deployer row, every 10 minutes.
+2. **Take over (the Lead).** Post one `RULING` on every plan board of the lane, addressed to its manager, whose first body line is `TAKEOVER Plan <N>`. It tells the manager to:
+   - post its HANDOVER, following [hand over work](hand-over.md): each open chat with holder, card, conversation link and branch head;
+   - open no new chat;
+   - switch off its own check-in automation (pause it, do not delete it or the thread), and say `check-ins off` in the HANDOVER;
+   - then stop.
+
+   The owner pauses any manager automation still running after that manager's next slot.
+3. **Activate (the Lead).** When every manager has posted its HANDOVER, or one hour after the TAKEOVER rulings, whichever is first:
+   - merge the lane brief PR;
+   - post a `RULING` on the deployer board whose first body line is `ACTIVATE`;
+   - message the lane orchestrator that the lane is switched.
+
+   TAKEOVER and ACTIVATE are RULING posts; there is no new board type.
+4. **Adopt (the deployer).** On ACTIVATE it leaves standby, reads its brief, and for each open chat in the HANDOVERs posts `ACK` replying to that chat's RESERVATION, with `chat:` and `base:` lines. From now on that chat's replies go through the deployer. Check with `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`: every handed-over chat shows with its link and a state. Its first tick starts nothing until every one does. The orchestrator now does the following:
    - takes READY-PROOF and BLOCKED from the plan boards;
    - merges, proves the merged tree, and runs `task close <plan> <card> --as orchestrator`, or posts a RESUME to the holder;
    - keeps each plan's queue full, by finding why a plan has no READY card and fixing its rows;
-   - releases dead chats;
+   - releases dead chats (`task release`), and rules on a second death of the same card;
+   - rewrites prose Depends cells in its plans into card ids, so `task ready` resolves them (Plans 67 and 116 first);
    - starts reviews and opens plan PRs.
 
-   Reviews are started through the deployer's recorded manager identity until Plan 127's DP-1.
-6. **Watch (the Lead).** Check every :07 and :37 against the cap, deliveries within a tick, READY-PROOF answered within an hour, silent chats nudged, and holders left without an owner.
-7. **Move back if needed.** If the pilot leaves a card without a writer or an answer for two ticks, the Lead stops the deployer. The owner resumes the managers' automations, and the brief's Roles revert by PR. Each manager re-adopts its chats from the deployer's last STATUS.
+   The orchestrator passes the manager checks for a lane with a Deployer line, so reviews and plan activation need no manager identity.
+5. **Watch (the Lead).** Run `task ready --lane <the lane brief> --held` every :07 and :37 and check it against the cap, deliveries within a tick, READY-PROOF answered within an hour, silent chats nudged, and holders left without an owner.
+
+**Move back if needed.** If the pilot leaves a card without a writer or an answer for two ticks, the Lead stops the deployer (a `RULING` on the deployer board whose first body line is `STANDBY`, which returns it to standby, or the owner pauses its automation). The owner resumes the managers' automations, and the brief's Roles revert by PR. Each manager re-adopts its chats from the deployer's last STATUS and the `--held` list.
 
 ## Completion
 
 One STATUS from the Lead on the lane board:
-- the switch time;
+- the switch time (the ACTIVATE post);
 - the adopted chats;
 - the first deployer STATUS;
 - either "managers stopped" or the move back with its reason.

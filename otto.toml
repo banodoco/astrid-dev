@@ -20,6 +20,7 @@ ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use S
 READY-PROOF = "Present an exact task candidate with proof and remaining claims."
 RESUME = "Direct an authorized session to continue a bounded task."
 MERGED = "Record a merged unit and its closure evidence."
+RELEASE = "Hand a held card back to READY with its reason."
 ACCEPT = "Record an independent review acceptance."
 HOLD = "Record an independent review hold and its findings."
 REVIEW = "Report or hand off a review."

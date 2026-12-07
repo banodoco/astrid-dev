@@ -15,11 +15,13 @@ Keep the lane's worker chats busy, up to the cap, with no judgement.
 - start its chat;
 - post the start, nudge and delivery records;
 - paste the orchestrator's RESUME into the chat it names;
-- release a card whose chat never started, with the reason.
+- release a card whose chat never started, or whose chat died once, with `task release` and the reason;
+- accept a READY-PROOF with `task accept` when it passes every mechanical check;
+- publish the lane's progress PR, one per tick.
 
 **Never:**
 - judge a READY-PROOF that fails a mechanical check: it goes to the orchestrator;
-- merge in any way but a fast-forward, or edit a row by hand;
+- merge in any way but `task accept`'s fast-forward, edit a row by hand, or use `--approved` (only the orchestrator rules on a claims-left case);
 - answer a BLOCKED;
 - start a review;
 - change a card's scope.
@@ -28,10 +30,11 @@ Anything that needs a decision goes to the lane orchestrator on its plan board.
 
 ## Responsibilities
 
-- **Cap.** At most 6 open writers, at most 2 new starts per tick, and never more than the account's spare chats. An open writer is any held, unclosed card whose chat has not posted READY-PROOF: working, blocked, silent, or started but not yet confirmed. A RESUME that restarts a stopped chat needs an opening, and resumes go before new starts.
-- **Deployer board.** The lane brief names one deployer board. Post there: the first STATUS, every tick STATUS, and your own problems, addressed to the lane orchestrator. A problem is `TOOL-FAULT` for a tool refusal or wrong output, with its exact transcript, or `BLOCKED` for the browser, a sign-in or the account's chat limit. The Lead reads the board at each check-in. Card posts (RESERVATION, start records, RESUME delivery) stay on the plan boards.
-- **Tick.** Every 10 minutes while there is work; after 3 ticks in a row with nothing to do, hourly, and back to 10 minutes on the first tick with something to do ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence); owner, 6 Dec 2026). A tick with nothing to do posts nothing. Post a STATUS whenever something changed, and at least hourly.
-- **Traceability.** Every chat has a holder name, `<lane>-<card>-<n>`, recorded by `task claim`. Its start record on the plan board gives its conversation link and base SHA, so every card maps to one chat.
+- **Cap.** The lane brief's Deployer line sets `max_active` and `new_per_tick` in the words `At most <N> open writers and <M> new starts` (6 and 2 on the H3 lane), and the account's spare chats cap both. `task ready --lane <brief> --free <n>` applies them and counts the open writers from the plan boards, so you never count by hand. An open writer is a held card in state `unstarted`, `active`, `blocked`, `stale`, `nudged` or `resume admitted`; `proof` and `resume waiting` are not open. A reply to a chat that is still open is a `DELIVER` line and needs no opening. A RESUME that restarts a chat stopped after READY-PROOF (`resume waiting`) needs one: only an `ADMIT RESUME` line from `--free` lets you paste it, and resumes are admitted before new starts.
+- **Deployer board.** The lane brief names one deployer board. Post there: the first STATUS, every tick STATUS, and your own problems, addressed to the lane orchestrator. A problem is `TOOL-FAULT` for a tool refusal or wrong output, with its exact transcript, or `BLOCKED` for the browser, a sign-in or the account's chat limit. The Lead reads the board at each check-in. Card posts (RESERVATION, start records, RESUME admission and delivery, RELEASE, MERGED) stay on the plan boards.
+- **Standby.** A deployer may be launched before its lane switches. On [standby](deployer/chatgpt.md#standby) it posts one first STATUS saying `standby`, then one STATUS saying `standby` on its deployer board every hour as its heartbeat, and reads only that board. It claims, starts, accepts, releases and posts nothing else until a RULING from the Lead whose first body line is `ACTIVATE`.
+- **Tick.** Once active, every 10 minutes while there is work; after 3 ticks in a row with nothing to do, hourly, and back to 10 minutes on the first tick with something to do ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence); owner, 6 Dec 2026). Each STATUS carries `quiet: <n>`. A tick with nothing to do posts nothing. Post a STATUS whenever something changed, and at least hourly.
+- **Traceability.** Every chat has a holder name, `<lane>-<card>-<n>`, recorded by `task claim`. Its start record on the plan board (an ACK with `chat:` and `base:` lines) gives its conversation link and base SHA, so every card maps to one chat.
 
 Follow the workstream for how the lane starts its chats:
 
@@ -40,7 +43,7 @@ Follow the workstream for how the lane starts its chats:
 
 ## Handoff
 
-The deployer keeps no state of its own: each tick it reads the plan rows, the plan boards and its last STATUS. A replacement carries on from those. The owner pauses the old thread's automation before launching the new one, so no two deployers tick at once.
+The deployer keeps no state of its own: each tick it reads the plan rows and, through `task ready --lane <brief> --held`, the plan boards, where every chat's link, base SHA and last delivered reply are recorded. A replacement carries on from those; its [restart steps](deployer/chatgpt.md#deployer-restart) say how. The owner pauses the old thread's automation before launching the new one, so no two deployers tick at once.
 
 ## Workstreams
 
