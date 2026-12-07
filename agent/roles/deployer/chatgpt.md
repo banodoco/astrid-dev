@@ -80,7 +80,7 @@ After every send into a chat (a start message, a RESUME, a nudge), reopen the ch
 
 A chat is dead when it will not load after one reload, shows a limit warning, or the orchestrator confirms it stopped. A send that showed on screen but is gone when you reopen the chat in a fresh tab counts as "will not load" the second time it happens, so two such sends in a row make the chat dead (Lead ruling on #3149, 7467189467). The deployer never decides this alone: it posts the evidence to the orchestrator, who confirms. Then a first death is `task release` plus one restart, and a second death goes as `FLAG`:
 
-1. **First death.** Release the card with the reason (`task release ... --reason "chat died: <what showed>"`), which posts a RELEASE giving the branch head. Claim it again under the next holder name and start a new chat that continues `task/<PP>/<card>` at that head, naming the open findings. Nothing is lost: the branch is kept.
+1. **First death.** Release the card with the reason (`task release <plan> <card> --session <your name> --expected-holder <holder> --reason "chat died: <what showed>"`), which posts a RELEASE replying to the card's RESERVATION. This works the same when the holder is on the board only (a RESERVATION whose progress change has not reached `main`): the Progress cell is left unchanged. The RELEASE's `branch:` line names the head in the plan's code repository, written `<owner>/<repo>:task/<PP>/<card>` when that is not astrid-dev. Claim the card again under the next holder name and start a new chat that continues the branch the RELEASE names, in that repository, at that head, naming the open findings. Nothing is lost: the branch is kept.
 2. **Second death of the same card.** Do not restart it. Release it if it is still held, and post `FLAG` to the orchestrator, who decides: a smaller card, another route, or the owner. A card never goes round a third time.
 
 A dead chat's late READY-PROOF is refused by `task accept` because it comes from a holder who no longer holds the card.
@@ -93,6 +93,10 @@ A dead chat's late READY-PROOF is refused by `task accept` because it comes from
 ## Completion
 
 The tick's STATUS lists every open writer with its state, and the counts in it never exceed the cap. Nothing is left half-done: a claim without a start record, or a reply without a `delivered:` ACK, is named in the STATUS for the next tick; `--held` lists both.
+
+## Dry runs
+
+`task accept` and `task release` take `--dry-run`, which shows the edits and posts without applying them. A dry run still checks the role, so it needs the real recorded session (the lane brief's Deployer, or its orchestrator); any other name is refused as not recorded for the role.
 
 ## Deployer restart
 
