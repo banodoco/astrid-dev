@@ -3135,6 +3135,55 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         row, used, maximum = _dev_review_row(ctx, "R16-1-R")
         self.assertEqual(row.task_id, "R16-1-R")
 
+    def review_by_hand(self, card, *, accept_link=True):
+        """The R row, renamed to card, records its one round by hand before review start existed
+        (Plan 31's R16-31-R, #2696 7491028325). Returns the ACCEPT receipt, written to the file."""
+        self.define()
+        self.claim()
+        hold = self.append_receipt("HOLD — two findings on the original heads.")
+        body = ("REVIEW RECEIPT — same-review disposition, round 1/1\n"
+                "The original reviewer returned **ACCEPT for R1.1** after the fix merged.")
+        receipt = self.append_receipt(body)
+        recorded = f"[#{self.board}]({receipt})" if accept_link else "the lane board"
+        progress = (f"[ ] Round 1/1; original [HOLD]({hold}), then same-review disposition "
+                    f"**ACCEPT for R1.1** recorded on {recorded}. No new review round was run.")
+        text = self.tasks.read_text(encoding="utf-8")
+        carried = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                         lambda hit: f"| {card} {hit[1]}| {progress} |", text)
+        self.assertNotEqual(carried, text)
+        self.tasks.write_text(carried, encoding="utf-8")
+        self.document.write_text(body + "\n", encoding="utf-8")
+        return receipt
+
+    def test_review_verdict_closes_a_carried_row_recorded_by_hand_on_its_receipt(self):
+        # #2696 7491755265: R16-31-R ran its round before review start; it closes on its receipt.
+        receipt = self.review_by_hand("R16-1-R")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R16-1-R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        claim = ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.refused("unmerged dependencies R16-1-R", *claim)
+        verdict = ("review-verdict", self.plan, "R16-1-R", self.document,
+                   "--session", self.MANAGER, "--as", "manager")
+        body = self.document.read_text(encoding="utf-8")
+        self.document.write_text("ACCEPT — a verdict nobody recorded.\n", encoding="utf-8")
+        self.refused(f"the file must be the text of the ACCEPT receipt {receipt}", *verdict)
+        self.document.write_text(body, encoding="utf-8")
+        result = self.accepted(*verdict)
+        self.assertEqual(result.posted, ())
+        self.assertIn(f"| [x] Round 1/1; verdict: ACCEPT {receipt} |",
+                      self.tasks.read_text(encoding="utf-8"))
+        self.accepted(*claim)
+
+    def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):
+        self.review_by_hand("R16-1-R", accept_link=False)
+        self.refused("R16-1-R: invalid rounds used counter", "review-verdict", self.plan, "R16-1-R",
+                     self.document, "--session", self.MANAGER, "--as", "manager")
+
+    def test_review_verdict_refuses_a_round_recorded_by_hand_on_a_row_not_carried(self):
+        self.review_by_hand("R")
+        self.refused("R: invalid rounds used counter", "review-verdict", self.plan, "R",
+                     self.document, "--session", self.MANAGER, "--as", "manager")
+
     def test_review_start_treats_a_card_a_closed_stop_covered_as_order_only(self):
         self.define()
         self.claim()
