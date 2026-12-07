@@ -4,7 +4,7 @@
 
 **Goal:** An agent steers a shot softly with an image, clip or sound at any frame, and pins exact stills at any frame, including start and end images.
 
-**Status:** active
+**Status:** done
 
 **Owner:** session_011EzfW4exucHx4FeFWbexak
 
@@ -55,3 +55,5 @@ CPU tests prove each of these:
 - Every new recipe fills, dry-runs and compiles; the skill guards pass.
 
 The owner's live check after this plan judges guide adherence and visible holds.
+
+**Completion evidence:** https://github.com/banodoco/VibeComfy/pull/233; https://github.com/banodoco/astrid-agent/pull/746

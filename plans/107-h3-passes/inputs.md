@@ -29,6 +29,8 @@
 
 None open. Recorded: 28 Nov 2026, the owner placed this project in Release 17 and confirmed that licensing is settled (all components used are open source).
 
+**Open question carried from Plan 66 (U4-R17.1 to U4-R17.3):** Release 16 does not carry three v1 behaviours: per-edit dialogue appended to the prompt, audio stem delivery and separate audio output. Does Plan 107 restore any of them? Default: no.
+
 ## Source identities
 
 Planning snapshot: Agent `release/16/main` `4a2bad187f12e7b0d1ba5bd1164b4a076787516a`; ComfyUI-MAINodes `e019112ad20cdec3b1483c68fc1aefff401d2452`; ComfyUI-Dials `a0a8a8f6ebe3f2b78904a6a106501f1bfdcb3a0c`; ComfyUI-MiniMaxH3-Experiment `14cc4824d965f7c900b427b4d2d0241c8e7df58c`. At dispatch, record the Release 17 base and cut `release/17/plan-107` in astrid-agent.
