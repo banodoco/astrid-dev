@@ -3786,6 +3786,26 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=2)
         self.assertEqual(self.states()["A-1"]["state"], "proof")
 
+    def test_task_ready_held_a_delivered_ruling_on_a_blocked_card_is_active_again(self):
+        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the deployer's
+        # `delivered:` ACK confirmed it in the chat, yet the card still read blocked.
+        self.reserve("A-1", "h-a1")
+        blocked = self.post("BLOCKED", "h-a1", body="BLOCKED need a ruling", minutes_ago=9)
+        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, reply_to=blocked,
+                           body="RULING A-1: refuse the case", minutes_ago=7)
+        self.post("RULING", "someone-else", to=self.DEPLOYER, reply_to=blocked, body="RULING", minutes_ago=7)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        # Admitted is not delivered, and a delivery of another post does not count.
+        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
+        self.post("ACK", self.DEPLOYER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        delivered = self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["deliver"], found["ref"]), ("active", None, delivered))
+        # A later BLOCKED blocks the card again.
+        self.post("BLOCKED", "h-a1", body="BLOCKED again", minutes_ago=2)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+
     def test_task_ready_held_goes_stale_after_sixty_minutes(self):
         from otto_dev import _DEV_STALE_MINUTES
 

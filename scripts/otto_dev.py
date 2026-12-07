@@ -2276,7 +2276,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block but
-    keeps an undelivered RESUME pending. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
+    keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER to the BLOCKED ends
+    it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered)."""
@@ -2289,7 +2290,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
                               "base": None, "stop": None, "ref": post["id"], "resume": None,
-                              "last": post["at"], "nudged": False}
+                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set()}
             continue
         if kind in ("RELEASE", "MERGED"):
             for card in [c for c in held if _dev_card_answer(kind, c).search(body)]:
@@ -2303,6 +2304,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
                     entry["stop"] = ("blocked", post["id"])
+                    entry["blocked_ids"], entry["answers"] = _dev_post_ids(post), set()
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
@@ -2323,6 +2325,16 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                 elif re.search(r"(?m)^admitted:", body):
                     entry["resume"]["admitted"] = True
+            elif (kind in ("RULING", "ANSWER") and post["sender"] in orchestrators
+                  and post["reply_to"] in entry["blocked_ids"]):
+                entry["answers"] |= _dev_post_ids(post)
+            elif (kind == "ACK" and post["reply_to"] in entry["answers"]
+                  and re.search(r"(?m)^delivered:", body)
+                  and entry["stop"] and entry["stop"][0] == "blocked"):
+                # The orchestrator's answer to the BLOCKED reached the chat: the card is the
+                # holder's again, so nothing waits on the deployer (Plan 67 CS-3, #3149).
+                entry["stop"], entry["answers"], entry["ref"] = None, set(), post["id"]
+                entry["last"], entry["nudged"] = post["at"] or entry["last"], False
             elif kind == "MESSAGE" and holder in post["to"]:
                 entry["nudged"] = True
     result = []
