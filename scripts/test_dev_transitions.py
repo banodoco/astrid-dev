@@ -2011,7 +2011,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
-    def accept_setup(self, claims="none", *, extra_commit=False):
+    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None):
         """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
         branch, a green run on that commit and the worker's READY-PROOF on the board."""
         self.lane_plan()
@@ -2029,8 +2029,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.actions_job(state, "9", self.head)
         self.set_state(state)
         self.message("READY-PROOF", self.WORKER, "worker",
-                     f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {self.head} "
-                     f"{self.ACCEPT_REPLY} claims left: {claims}", "ready-accept-D-1")
+                     (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
+                         repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
+                         tests=self.ACCEPT_REPLY, claims=claims), "ready-accept-D-1")
         self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
                       "--card", "D-1", "--as", "worker", "--session", self.WORKER)
         self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
@@ -2152,6 +2153,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
 
+    def test_accept_reads_a_ready_proof_whose_tests_and_claims_left_follow_on_later_lines(self):
+        # The close-task page asks for the fields, not one line: a worker that writes the run and
+        # "Claims left:" as their own paragraphs has still named them.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF {repo} {branch} {head} — D-1. Exact task head verified.\n\n"
+            "Proof: {tests}, terminal SUCCESS.\n\n"
+            "Claims left: {claims}\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+        self.assertNotIn("Signed: worker", self.tasks.read_text(encoding="utf-8"))
+
+    def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
+        # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
+        # lower-cased card id in the branch name are form, not substance (Plan 94's 94-L2).
+        self.accept_setup()
+        lower = f"task/{self.plan}/d-1"
+        self.git("update-ref", f"refs/remotes/origin/{lower}", self.head)
+        state = self.state()
+        proof = state["comments"][str(self.board)][-1]
+        header, body = proof["body"].split("\n\n", 1)
+        proof["body"] = re.sub(r"(?m)^run: .*$", "run: another-label", header) + "\n\n" + body.replace(
+            f"task/{self.plan}/D-1", lower, 1)
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_accept_takes_a_claims_left_phrase_the_lane_brief_lists(self):
         self.accept_setup("Windows not run")
         brief = self.releases / "17" / "briefs" / "dp.md"
@@ -2208,6 +2240,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(reposted["body"], merged["body"])
         self.assertEqual(parse_message(reposted["body"], extra_types=extra).reply_to, reservation.message_id)
         self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_with_a_ruling_keeps_long_claims_left_out_of_the_progress_cell(self):
+        # 94-L2: a ruling approved claims left of several hundred characters, and accept refused
+        # because the Progress cell would pass 600. The cell and MERGED post point at the READY-PROOF.
+        claims = "native Windows power-loss and physical install " * 12
+        self.accept_setup(claims.strip())
+        approved = self.ruling()
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines() if line.startswith("| D-1"))
+        self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", row)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", merged)
+        self.assertIn(f"READY-PROOF {self.ready}", merged)
 
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message

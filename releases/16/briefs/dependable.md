@@ -92,6 +92,7 @@ The orchestrator reconciles Plan 93’s one-off evidence. The owner shares the W
 
 ## Standing rulings
 
+- **Records and branches (Lead, 7 Dec 2026, [deep audit](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7480732193)):** each plan's manager opens its own plan's `tasks.md` progress PRs, one per closed or claimed card, before its next dispatch; the orchestrator opens them for cards it closes itself, and the deployer once one runs the lane. No session deletes branches: close with `--branch-retained`.
 - **Scope:** Release 16 is CPU/Linux. Desktop and Windows remain unqualified. Only the owner restores rows marked Release 17. No automatic paid rental. (Owner and Lead, 28 Nov)
 - **Release 17 handoff:** the [owner moved unshipped work to the Release 17 Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855). The [Lead assigned the dependable carry](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413487073) and [authorized the Plan 35, 87 and 93 managers](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902). This work does not gate the freeze or Plan 124. Spend and live GPU are out. Maintain one writer per function across lanes.
 - **Plan 93:** The owner restored CD-3L and CD-4L for pre-freeze evidence, and CD-5 and CD-0L for the published Windows build. The orchestrator owns follow-up. The owner shares the request and the orchestrator records the reports on [#2414](https://github.com/banodoco/astrid-dev/issues/2414). (Owner, 30 Nov)
