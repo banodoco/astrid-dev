@@ -287,6 +287,35 @@ class FinalRecordTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source"):
             rr.render(16, RECORD, "A" * 40)
 
+    def test_exact_r16_correction_and_legacy_anchor(self):
+        actual = (rr.ROOT / "releases/16.md").read_text(encoding="utf-8")
+        self.assertEqual(rr._git_blob(actual), rr.R16_CORRECTION_AFTER)
+        self.assertEqual(rr.final_errors(16, actual, "0.0.13"), [])
+        self.assertEqual(rr.final_errors(16, actual, "0.0.15"), [])
+        self.assertEqual(rr.final_version(actual), "0.0.16")
+        self.assertEqual(release_brief(actual)["kind"], "patch")
+        self.assertTrue(rr.final_errors(16, actual, "0.1.0"))
+        expected = json.loads(rr.render(16, actual, SOURCE, "0.0.13"))
+        old = json.loads(json.dumps(expected))
+        old["version"] = "0.1.0"
+        old["versions"]["16"] = "0.1.0"
+        old["source"]["sha"] = "0b92279147d42f8d3b9300cbf0fef6534d54db63"
+        raw = json.dumps(old, indent=2, ensure_ascii=False) + "\n"
+        self.assertEqual(rr._git_blob(raw), rr.R16_ORIGINAL_MANIFEST)
+
+    def test_one_way_blob_bound_exception(self):
+        corrected = step_record("patch", "0.0.16")
+        # A small fixture exercises the exact-byte exception without copying
+        # the historical R16 record into a second maintained source.
+        with patch.object(rr, "R16_CORRECTION_BEFORE", rr._git_blob(RECORD)), \
+                patch.object(rr, "R16_CORRECTION_AFTER", rr._git_blob(corrected)):
+            self.assertTrue(rr.is_r16_version_correction(RECORD, corrected))
+            self.assertEqual(rr.change_errors(16, RECORD.encode(), corrected.encode()), [])
+            self.assertTrue(rr.change_errors(17, RECORD, corrected))
+            self.assertTrue(rr.change_errors(16, corrected, RECORD))
+            self.assertTrue(rr.change_errors(16, RECORD, corrected + "\n"))
+            self.assertTrue(rr.change_errors(16, RECORD, None))
+
     def test_final_immutability_including_legacy_boundary(self):
         draft = RECORD.replace("**State:** Final", "**State:** Draft")
         self.assertEqual(rr.change_errors(16, draft, RECORD), [])
