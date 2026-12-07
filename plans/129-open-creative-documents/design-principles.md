@@ -4,6 +4,8 @@ Owner direction, 2026-12-07. Governing design intent for Plan 129; exact v0 gram
 
 **Standardize composition, not creation.** The open timeline format describes what is placed in time, how it combines with other material, and which inputs it receives. It does not prescribe how image or sound is created. Anything that can produce compatible audiovisual output should have a path into a composition, including a tool or language not yet invented. The route may be ordinary rendered media, an independent adapter or an optional richer interface; this ambition does not mean every host executes every implementation or every internal operation is editable.
 
+**Independence is a completion condition.** Plan 129 builds and proves the specification, tools and reference rendering path outside Astrid. No Astrid runtime, database, pack, editor or release is required. Astrid will adopt and migrate to the independently versioned contract in [Plan 130](../130-adopt-open-timeline-format/plan.md), not co-own the standard's implementation.
+
 ## Rules for keeping the core small
 
 1. **Simple at the bottom, unbounded above.** A file and its placement must be enough for an ordinary timeline. A conforming executable source can have no exposed controls. Additional creative parameters, media slots, trajectories and tool-specific abstractions are opt-in. Do not require a pack, UI, database, or custom schema for basic use.

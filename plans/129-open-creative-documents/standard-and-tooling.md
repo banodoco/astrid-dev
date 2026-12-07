@@ -4,6 +4,10 @@
 
 The concise [design principles](design-principles.md) govern this investigation: standardize composition, not creation. Any compatible audiovisual producer can participate through materialized media or a generic adapter, and optional pack abstractions do not become mandatory format dependencies.
 
+## Project boundary
+
+The owner separated independent format development from Astrid adoption. The standard, tools, adapters, conformance corpus and reference renderer must work without Astrid; existing Astrid contracts are research and compatibility inputs, not dependencies. No Astrid integration, migration, production parity or release qualification is in Plan 129. [Plan 130](../130-adopt-open-timeline-format/plan.md) consumes the standalone versioned outputs and owns the later adoption. Where this brief describes integrated authority, it specifies the future consumer boundary, not a Plan 129 implementation task.
+
 ## Adoption test
 
 Someone who has never installed Astrid can write a timeline in a text editor, validate it, inspect it at different depths, programmatically modify it and render its declared portable subset. Another implementation can consume the same document without importing Banodoco private code. Astrid must not be required for the specification, parser, validator, formatter or standalone editing tools. Aim for Markdown-like ease at the simple end and precise compositional semantics at the complex end.
