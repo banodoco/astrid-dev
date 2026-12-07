@@ -346,6 +346,11 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
         raise SystemExit("Otto source evidence unavailable")
     print(json.dumps(source[path]))
     raise SystemExit(0)
+# A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
+if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/)",
+                                  target.path):
+    target = target._replace(path=target.path.replace("/repos/banodoco/astrid-agent/",
+                                                      "/repos/banodoco/astrid-dev/", 1))
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -2254,6 +2259,56 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"claims left: as listed in the READY-PROOF (approved by {approved})", merged)
         self.assertIn(f"READY-PROOF {self.ready}", merged)
+
+    def test_accept_closes_a_two_repository_card_with_one_ready_proof_per_repository(self):
+        # Plan 116's CS-12, CS-14 and CS-16 change astrid-agent and VibeComfy. Accept took one
+        # repository, so the second READY-PROOF met an already closed card. A card depending on
+        # it is then claimable.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", self.base)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.set_state(state)
+
+        def proof(identity):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                         f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                         "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", identity)
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+            return self.state()["comments"][str(self.board)][-1]["html_url"]
+
+        other = proof("ready-accept-D-1-agent")
+        self.refused_accept("one READY-PROOF per repository", "--also-ready-proof", self.ready)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
+        comment = other.rsplit("-", 1)[1]
+        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none", merged)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
+        # Dependents read the MERGED post that task close writes; accept writes its own
+        # closed line, so D-2 met "MERGED closed line does not match" after D-1 was accepted.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        self.accepted("task-accept", *self.accept_args())
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
 
     def test_accept_takes_a_ruling_that_replies_by_the_proof_comment_id(self):
         from otto.boards import BoardMessage, format_message
