@@ -3456,13 +3456,15 @@ def _dev_accept_state(workspace, args):
     that failure is already listed. `state` holds the facts the effects need, or is None when the
     card cannot be read or is already closed. Nothing here writes."""
     problems = []
+    state = None
     try:
-        return _dev_accept_checks(workspace, args, problems), problems
+        state = _dev_accept_checks(workspace, args, problems)
     except _DevProblem as error:
         problems.append(error.line())
     except ValueError as error:
         problems.append(_dev_problem(str(error), _DEV_TOOL_FAULT))
-    return None, problems
+    # The red-run and claims-left checks both read --approved; a bad ruling is listed once.
+    return state, list(dict.fromkeys(problems))
 
 
 def _dev_accept_checks(workspace, args, problems):
@@ -3545,7 +3547,10 @@ def _dev_accept_checks(workspace, args, problems):
                                          f"deployer: wait for the verdict on {other.task_id}, then rerun"))
     run_id = None
     if proof is not None:
-        run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems)
+        def inherited(red):
+            return bool(_dev_accept_check(problems, _dev_accept_inherited, workspace, ctx, board, args,
+                                          message, comment, red))
+        run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited)
     also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
@@ -3574,9 +3579,10 @@ def _dev_accept_checks(workspace, args, problems):
                 claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also)
 
 
-def _dev_accept_proved(row, repository, task_branch, sha, text, problems):
+def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False):
     """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
-    branch tip. Each failed check joins `problems`; the checks after the tip check still run."""
+    branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
+    failures from the base. Each failed check joins `problems`; the checks after the tip check still run."""
     tip = _dev_remote_tip(repository, task_branch)
     if tip != sha:
         problems.append(_dev_problem(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
@@ -3603,12 +3609,32 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
                                      f"worker: run the proof on {sha[:12]}, or on a proof-only child the "
                                      "READY-PROOF names, and post a READY-PROOF naming that run"))
-    if run.get("status") != "completed" or run.get("conclusion") != "success":
+    if run.get("status") != "completed" or (run.get("conclusion") != "success" and not inherited(run_id)):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is {run.get('status')}/"
                                      f"{run.get('conclusion')}, not a green completed run",
                                      "worker: fix the failing proof, push, run it on the tip, then post a "
-                                     "READY-PROOF naming the green run"))
+                                     "READY-PROOF naming the green run; or, when every failure also fails on "
+                                     "the base, the orchestrator posts a RULING on the READY-PROOF that says "
+                                     "`0 new failures by id` and names the base run, then --approved <ruling>"))
     return run_id
+
+
+# A RULING's by-id verdict on a red proof run: every failure is inherited from the base run it names.
+_DEV_NO_NEW_FAILURES = re.compile(r"(?i)\b0 new failures by (?:test )?ids?\b")
+_DEV_RULING_RUNS = re.compile(r"actions/runs/(\d+)|\b[Rr]un (\d+)\b")
+
+
+def _dev_accept_inherited(workspace, ctx, board, args, proof_message, proof_comment, red):
+    """Whether --approved is the orchestrator's RULING on this READY-PROOF that compared the red
+    run `red` with a base run by test id: it says `0 new failures by id` and names a run other
+    than `red`. The bar is no new failures by test id; inherited red never blocks."""
+    if not proof_message or not getattr(args, "approved", None):
+        return False
+    if not _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment):
+        return False
+    body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    runs = {found for pair in _DEV_RULING_RUNS.findall(body) for found in pair if found}
+    return bool(_DEV_NO_NEW_FAILURES.search(body)) and bool(runs - {str(red)})
 
 
 def _dev_proof_child(repository, sha, head, text):
@@ -3859,7 +3885,8 @@ def _dev_task_accept_args(parser):
                         help="a two-repository card: the same holder's READY-PROOF for another recorded "
                              "plan repository; repeat for each")
     parser.add_argument("--approved", help="the orchestrator's RULING post replying to the READY-PROOF; "
-                                           "replaces only the claims-left check")
+                                           "replaces the claims-left check, and passes a red run when it "
+                                           "says `0 new failures by id` and names the base run")
 
 
 def _dev_actor_args(parser):
