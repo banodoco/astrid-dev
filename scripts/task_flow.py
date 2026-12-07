@@ -34,8 +34,13 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
 
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
     tracked, proofs = {}, []
-    out = {"started": 0, "proofs": 0, "accepted": 0, "released": 0, "last_start": None,
-           "last_accept": None, "claim_to_proof": [], "proof_to_merge": [], "proof_waits": []}
+    out = {"started": 0, "proofs": 0, "accepted": 0, "released": 0, "blocked": 0, "answered": 0,
+           "last_start": None, "last_accept": None, "claim_to_proof": [], "proof_to_merge": [],
+           "proof_waits": [], "events": []}
+
+    def event(at, card, what):
+        if inside(at):
+            out["events"].append({"at": at, "card": card, "what": what})
 
     def answer(entry, at):
         for proof in entry["proofs"]:
@@ -47,7 +52,8 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
         found = marker.search(body)
         if found and kind == "STATUS":
             tracked[found[1]] = {"holder": found[2], "claim": at, "ids": _dev_post_ids(post),
-                                 "started": False, "proofs": []}
+                                 "started": False, "proofs": [], "stops": set()}
+            event(at, found[1], f"claimed by {found[2]}")
             continue
         if kind in ("RELEASE", "MERGED"):
             for card in [c for c in tracked if _dev_card_answer(kind, c).search(body)]:
@@ -55,7 +61,9 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
                 answer(entry, at)
                 if kind == "RELEASE":
                     out["released"] += inside(at)
+                    event(at, card, "released")
                     continue
+                event(at, card, "merged")
                 out["last_accept"] = {"at": at, "card": card, "holder": entry["holder"]}
                 if inside(at):
                     out["accepted"] += 1
@@ -67,20 +75,32 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
                             out["proof_to_merge"].append((at - last).total_seconds() / 60)
             continue
         for card, entry in tracked.items():
-            if post["sender"] == entry["holder"]:
+            if (kind == "ACK" and not entry["started"] and post["reply_to"] in entry["ids"]
+                    and (re.search(r"(?m)^chat:", body) or re.search(r"https://chatgpt\.com/c/[A-Za-z0-9-]+", body))):
+                # The start ACK names the chat; a deployer posts it, or (in a manager lane) the chat.
+                entry["started"] = True
+                out["last_start"] = {"at": at, "card": card, "holder": entry["holder"]}
+                out["started"] += inside(at)
+                event(at, card, "started")
+            elif post["sender"] == entry["holder"]:
                 if kind == "READY-PROOF":
                     proof = {"at": at, "ids": _dev_post_ids(post), "answered": None}
                     entry["proofs"].append(proof)
                     proofs.append(proof)
                     out["proofs"] += inside(at)
-            elif (kind == "ACK" and not entry["started"] and post["reply_to"] in entry["ids"]
-                  and (re.search(r"(?m)^chat:", body) or re.search(r"https://chatgpt\.com/c/[A-Za-z0-9-]+", body))):
-                entry["started"] = True
-                out["last_start"] = {"at": at, "card": card, "holder": entry["holder"]}
-                out["started"] += inside(at)
+                    entry["stops"] |= proof["ids"]
+                    event(at, card, "READY-PROOF")
+                elif kind == "BLOCKED":
+                    out["blocked"] += inside(at)
+                    entry["stops"] |= _dev_post_ids(post)
+                    event(at, card, "BLOCKED")
             elif ((kind == "RESUME" and entry["holder"] in post["to"] and post["sender"] in orchestrators)
-                  or any(post["reply_to"] in proof["ids"] for proof in entry["proofs"])):
+                  or any(post["reply_to"] in proof["ids"] for proof in entry["proofs"])
+                  or (kind in ("RULING", "ANSWER") and post["reply_to"] in entry["stops"])):
                 answer(entry, at)
+                if post["sender"] in orchestrators and kind in ("RESUME", "RULING", "ANSWER"):
+                    out["answered"] += inside(at)
+                    event(at, card, f"{kind} from the orchestrator")
     out["proof_waits"] = [((proof["answered"] or now) - proof["at"]).total_seconds() / 60
                           for proof in proofs if proof["at"] and inside(proof["at"])]
     out["states"] = _dev_holder_states(posts, plan, orchestrators, now, pushes)
@@ -134,6 +154,7 @@ def lane_flow(workspace, name, text, now, hours):
     per_plan, lane = {}, {"states": [], "ready": 0, "started": 0, "proofs": 0, "accepted": 0, "released": 0,
                           "claim_to_proof": [], "proof_to_merge": [], "proof_waits": [],
                           "last_start": None, "last_accept": None}
+    lane["blocked"] = lane["answered"] = 0
     for number in plans:
         ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
         board = _dev_board(ctx)
@@ -152,7 +173,7 @@ def lane_flow(workspace, name, text, now, hours):
         per_plan[number] = stats
         lane["states"] += stats["states"]
         lane["ready"] += stats["ready"]
-        for key in ("started", "proofs", "accepted", "released"):
+        for key in ("started", "proofs", "accepted", "released", "blocked", "answered"):
             lane[key] += stats[key]
         for key in ("claim_to_proof", "proof_to_merge", "proof_waits"):
             lane[key] += stats[key]
@@ -270,3 +291,75 @@ def task_flow_lines(workspace, args):
     if cap is not None:
         total += f"; account cap {cap}, account open {opens}"
     return lines + [total]
+
+
+# `task pulse`: what happened in a window, at release, lane and plan level, with red flags.
+PULSE_KEYS = ("started", "proofs", "accepted", "blocked", "answered", "released")
+PROOF_OVERDUE, BLOCK_OVERDUE = 60, 60
+
+
+def _pulse_counts(item):
+    return ", ".join(f"{key} {item[key]}" for key in PULSE_KEYS)
+
+
+def lane_flags(lane, hours):
+    """The lane's red flags: each names a fault to find this hour, not a number to admire."""
+    flags = []
+    if lane["open"] > lane["cap"]:
+        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']}")
+    if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
+        flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h")
+    held = len(lane["states"])
+    if held and lane["accepted"] == 0:
+        flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h")
+    waiting = [wait for wait in lane["proof_waits"] if wait > PROOF_OVERDUE]
+    if waiting:
+        flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min")
+    stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
+    if stale:
+        flags.append(f"SILENT CHATS: {', '.join(stale)}")
+    if lane["ready"] == 0 and lane["free"] > 0:
+        flags.append("EMPTY QUEUE: no READY card for a free slot")
+    return flags
+
+
+def render_pulse(lanes, now, hours, cap=None, events=12):
+    """Release, then each lane, then each plan: counts for the window, flags, and the plan's events."""
+    def at(value):
+        return value.strftime("%H:%M") if value else "--:--"
+
+    total = {key: sum(lane[key] for lane in lanes) for key in PULSE_KEYS}
+    opens = sum(lane["open"] for lane in lanes)
+    since = now - timedelta(hours=hours)
+    lines = [f"pulse {at(since)}-{at(now)}Z ({hours}h)",
+             f"release: {_pulse_counts(total)}; open {opens}" + (f" of {cap}" if cap is not None else "")
+             + f", ready {sum(lane['ready'] for lane in lanes)}"]
+    flagged = [(lane["name"], flag) for lane in lanes for flag in lane_flags(lane, hours)]
+    if cap is not None and opens > cap:
+        lines.append(f"  FLAG over the account cap: {opens} open of {cap}")
+    lines += [f"  FLAG {name}: {flag}" for name, flag in flagged]
+    for lane in lanes:
+        lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
+                     f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        for plan, stats in lane["plans"].items():
+            held = ", ".join(f"{state['card']} {state['state']}" for state in stats["states"]) or "none"
+            lines.append(f"  plan {plan}: {_pulse_counts(stats)}; ready {stats['ready']}; held: {held}")
+            happened = sorted(stats["events"], key=lambda item: item["at"])
+            for item in happened[-events:]:
+                lines.append(f"    {at(item['at'])} {item['card']} {item['what']}")
+            if len(happened) > events:
+                lines.append(f"    ({len(happened) - events} earlier)")
+    return lines
+
+
+def task_pulse_lines(workspace, args):
+    now = getattr(args, "now", None) or datetime.now(timezone.utc)
+    hours = getattr(args, "hours", None) or 3
+    release = getattr(args, "release", None) or current_release(workspace)
+    briefs = lane_briefs(workspace, release)
+    if getattr(args, "lane", None):
+        briefs = [(path, text) for path, text in briefs if path.stem == args.lane or path.as_posix() == args.lane]
+    if not briefs:
+        raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+    lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
+    return render_pulse(lanes, now, hours, account_cap(workspace, release))
