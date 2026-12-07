@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. The end state and decisions D1–D4 are not yet accepted. Next: the owner reviews this draft, the sense check and the decisions.
+**Scope decision:** Pending — The owner set the direction on 7 Dec 2026 in a Claude Code session: "packs that contribute different renderers and then for them to be assembled in whatever way actually makes sense", "as simple as possible", aiming at an end state where anyone can contribute a renderer. For clips the browser cannot draw, the editor says to render the clip, keeps the render and shows it; automatic previews follow. The owner also asked for a way for the agent to render one clip to see what it looks like. On 7 Dec the owner accepted the direction and decided D2 (three.js as a renderer), D3 (the audio mix is in this plan), D4 (Release 17) and two review rounds. D1 is open. Next: the owner decides D1, and a fresh session re-checks the second round of fixes.
 
 **Prior art:**
 - **How a render chooses its engine** (astrid-agent release/17/main 84602b4d):
@@ -12,14 +12,14 @@
   - The FFmpeg element pass renders Remotion and Python element windows to cached ProRes 4444 and overlays them (astrid-agent#741, #745; `ffmpeg/elements.py:58-161`).
   - The window adapters are a closed check in core (`elements.py:511-516`), and element-ness is decided by a fixed exclusion list (`ffmpeg/support.py:146-160`).
   - A world can only be rendered whole, by `rendering.threejs`; the app names that renderer for world timelines and refuses mixed ones before admission (astrid-app `renderRouter.ts:684-700`).
-- **Every entry point has its own selector rules:** the CLI passes `--backend` as a selector (`timeline/cli.py:2398`); the generic host refines a host-chosen selection (`host_render_support.py:46`); the render export task owns its selection and refuses a caller backend (`actions/render/task_adapter.py:335`).
+- **Every entry point has its own selector rules:** the CLI passes `--backend` as a selector (`timeline/cli.py:2405`); the generic host refines a host-chosen selection (`host_render_support.py:46`); the render export task owns its selection and refuses a caller backend (`actions/render/task_adapter.py:335`).
 - **Segment planners were removed** in 026ffe18 (31 Aug). The owner's 21 Oct entry (`docs/development/testing-plan.md:380`) kept host renderer selection and said per-segment mixing would need a new planner.
-- **Audio:** the FFmpeg path applies clip volume, track volume and track mute, and refuses overlapping audio, clip mute, speed and audio fades with named recoveries (`ffmpeg/support.py:272-330, 593-605`).
-- **Window cache:** a machine-wide temp folder with no eviction. Its key covers the sub-timeline (canvas included), element sources, theme and renderer.
+- **Audio:** the FFmpeg path applies clip volume, track volume and track mute, and refuses overlapping audio, clip mute, speed and audio fades with named recoveries (`ffmpeg/support.py:272-330, 593-605`). Whole-film Remotion and `rendering.threejs` (through the Remotion capture host) mix overlapping audio today.
+- **Window cache:** the default cache root is a machine-wide temp folder (overridable with `ASTRID_TIMELINE_FRAME_CACHE`) with no eviction. Its key covers the sub-timeline (canvas included), referenced asset digests, element sources, theme and renderer.
 - **Rendering one clip today:** `timelines render --range START END` renders a time window of the whole film to MP4; `timelines show --clip` and `timelines visualize` capture exact frames. Nothing renders one clip on its own, or keeps a copy the editor can show.
 - **App:** one Remotion Player (`RemotionPreview.tsx:737`). The reviewed three.js live editor draws worlds live (`vendor/astrid-browser/.../threejs-live-editor/extension.tsx:125-133`, admitted by `extensionReleaseControls.ts:4-8`). `VisualClip` chooses placeholders from material states, but no producer feeds them preview status. `buildDerivedProxyAssetEntry` has only test callers. `TimelineRenderer` has separate branches for missing sources, worker-only elements, inactive extensions and unknown types (`TimelineRenderer.tsx:1507`).
 - **Runtime:** a media relation links two distinct stored objects in the project (`service.py:6693-6720`); worlds and procedural elements have no single source object.
-- **Spike** (7 Dec): a three.js world rendered as an element window with +43 lines. The world region matched `rendering.threejs` at PSNR 43.5 dB (the full frame differs at the text card, 25.1 dB, because the two engines draw text differently). The window was reused from cache. Cold 64 s against cached 31 s on a three-second fixture; about 0.36 s a frame on software GL; 12.4 MB/s of ProRes (`yuva444p12le`).
+- **Spike** (7 Dec): a three.js world rendered as an element window with +43 lines. The world region matched `rendering.threejs` at PSNR 43.5 dB (the full frame differs at the text card, 25.1 dB, because the two engines draw text differently). The window was reused from cache. Cold 64 s against cached 31 s on a three-second fixture; about 0.36 s a frame on software GL; 12.4 MB/s of ProRes, which decoded as `yuva444p12le` for the world window (the Python adapter requests `yuva444p10le`).
 
   Details: [findings](evidence/2026-12-07-00-findings-so-far.md), [app preview](evidence/2026-12-07-h1-app-preview.md), [prior plans](evidence/2026-12-07-h2-plans-prior-art.md), [audio](evidence/2026-12-07-h3-audio.md) (its absence claims cover the FFmpeg timeline mix only; `delivery_audio.py` uses `loudnorm`), [pack execution](evidence/2026-12-07-h4-pack-execution.md), [cache](evidence/2026-12-07-h5-cache-intermediates.md), [spike](evidence/2026-12-07-spike-threejs-element-window.md).
 
@@ -56,17 +56,34 @@
 24. Evidence wording. *Adopted:* the planner date, #2294, #3278 and the H3 claim are corrected.
 25. Draft state. *Adopted:* review caps marked proposed; exact proofs pinned before dispatch.
 
-Next: a fresh session re-checks these fixes without reopening settled questions, and its report is added to `evidence/`.
+A fresh Codex session [re-checked](evidence/2026-12-07-sense-check-recheck.md) the revision at `775d08dd7`: **HOLD**. It resolved findings 1, 4, 5, 7, 9, 10, 13, 15–18, 21, 22 and 24, left 14 and 25 as non-blocking remainders, held 2, 3, 6, 8, 11, 12, 19, 20 and 23, and added N1–N5. Outcomes, in the current cards:
+- 2. *Adopted:* CR-3 spells out the choice with no backend named (FFmpeg, then `rendering.threejs` for its subset, then Remotion, then refusal) and keeps explicit selectors.
+- 3. *Adopted:* the host and the export task both ask the chosen renderers what they need (CR-3).
+- 6. *Adopted:* CR-2's contract states what a copy contains and how the editor places it, proved with a trim and a scaled clip.
+- 8. *Adopted:* CR-2 proves a real managed clip render through the Runtime's fenced task completion, a late result being ignored, and a retry after missing bytes.
+- 11. *Adopted:* CR-1 names the allowed origins and checks the code actually run at launch with the existing custody checks, including an element behind the `python` adapter.
+- 12. *Adopted:* cross-owner overlap on one track is refused; cross-track overlays stay supported (CR-1).
+- 19. *Adopted:* the manual path claims alpha in Chrome and Firefox; Safari shows a checkerboard until Plan 125 EA-3 (CR-5).
+- 20. *Left to the owner:* D1. Once decided, the transfer is recorded on Plan 125 too.
+- 23. *Adopted:* CR-7 adds app export admission, the button re-render and an explicit-selector regression, with pinned commits.
+- N1. *Adopted:* `--clip` also renders native media and text through FFmpeg, refuses clips that need their neighbours, and prints a command to inspect the frames (CR-4).
+- N2. *Adopted:* the app learns which clip types have a window renderer (CR-2, CR-5), and the example pack proves a new clip type shows with no app change (CR-6).
+- N3. *Adopted:* CR-2 uses the real managed request; CR-4 names the pack manifest's input and output declarations.
+- N4. *Adopted:* CR-2 now follows CR-1.
+- N5. *Adopted:* the cache, format and CLI references are corrected.
+
+The audio mix (CR-8) was added back after the re-check, by the owner's D3. Next: a fresh session checks this second round of fixes and CR-8, without reopening settled questions.
 
 **Proof and limits:**
 - The fixture film in [Completion](plan.md#completion) renders with no backend named, then re-renders after a text-only change with every window reused.
 - `--clip` on a Python element produces a copy the editor plays after reopening, marked out of date after an edit.
+- Overlapping narration and music are mixed, matching Remotion's mix.
 - Negative cases: an unowned clip in an unsupported film is refused; a wrong frame count fails naming the renderer; an ineligible origin is refused; a failed clip render keeps the last good copy.
 - Limits: trusted local packs only; Linux and macOS workers; software GL timing; no GPU.
 
-**Review rounds:** Pending — The recommendation is 2 rounds in total. RS1 (at most 1) follows CR-1 and CR-2: every renderer pack and both editor paths build on the registration and the clip copy contract, so a late finding would redo CR-3 to CR-5 and Plan 125 EA-2. R (at most 1) is at the end. Next: the owner confirms.
+**Review rounds:** 2 rounds in total, agreed by the owner on 7 Dec 2026. RS1 (at most 1) follows CR-1 and CR-2: every renderer pack and both editor paths build on the registration and the clip render contract, so a late finding would redo CR-3 to CR-6 and Plan 125 EA-2. R (at most 1) is at the end.
 
-**Run start:** Pending — No run is authorized. Next: placement in a release and the owner's go.
+**Run start:** Pending — No run is authorized. Next: the Lead places the plan in Release 17, and the owner gives the go.
 
 ## Owner decisions
 
@@ -76,20 +93,10 @@ Next: a fresh session re-checks these fixes without reopening settled questions,
     - (b) Widen Plan 125 in place to cover all of this.
     - (c) Keep both plans as they are and coordinate.
   - Recommendation: (a). EA-4 is the same seam this plan generalises, and moving it once avoids two registrations. Automatic previews stay where they were already planned, so only one card changes owner.
-  - Default if not decided by Release 18 planning: (c), recorded on both plans.
-- **D2 — Route for three.js.**
-  - Options:
-    - (a) Worlds are a window renderer on this contract (CR-3), and a world-only timeline keeps `rendering.threejs`. Plan 11 keeps the pack move, public capture host and alias.
-    - (b) Keep worlds outside assembly.
-  - Recommendation: (a). The spike shows the window route works with a small change, and Plan 11's own scope review says the clip-type choice "opens the way to mixed timelines later".
-  - Default: (a) for CR-3 only. Plan 11's text is left to its planner.
-- **D3 — Overlapping audio in assembled films.** Today FFmpeg refuses overlapping audio (music under narration). A mixed film with overlapping audio is refused, because no single backend can draw it.
-  - Options:
-    - (a) Keep this plan picture-only and file the FFmpeg audio mix as its own issue, placed in the same release. It also helps plain FFmpeg films.
-    - (b) Add the mix to this plan (about 3 days).
-  - Recommendation: (a). The mix is independent of renderers and has its own gain, headroom and sync decisions. Real films need it, so it should be placed alongside this plan, not later.
-  - Default: (a).
-- **D4 — Placement.** Recommendation: Release 18, with Plan 11 and Plan 125's later stages. The default is unplaced until the owner or the Lead places it.
+  - Default if not decided before the plan starts: (c), recorded on both plans.
+- **D2 — Route for three.js.** *Decided by the owner on 7 Dec 2026:* worlds are a window renderer on this contract (CR-3), and a world-only timeline keeps `rendering.threejs`. Plan 11 keeps the pack move, public capture host and alias; its text is left to its planner.
+- **D3 — Overlapping audio.** *Decided by the owner on 7 Dec 2026:* the FFmpeg audio mix is part of this plan (CR-8), so mixed films can have music under narration.
+- **D4 — Placement.** *Decided by the owner on 7 Dec 2026:* Release 17. The Lead records the placement in the release file.
 
 ## Source identities
 

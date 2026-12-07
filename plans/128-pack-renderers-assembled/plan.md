@@ -2,15 +2,15 @@
 
 **Project:** Pack renderers, assembled by FFmpeg
 
-**Goal:** Anyone can add a renderer for a clip type in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
+**Goal:** Anyone can add a renderer for a clip type in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg with a proper audio mix; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** About 11–14 engineering days.
+**Estimate:** About 14–17 engineering days.
 
-**Waiting on:** Owner decisions D1–D4 in [inputs](inputs.md#owner-decisions).
+**Waiting on:** Owner decision D1 in [inputs](inputs.md#owner-decisions); the sense-check re-check; placement in Release 17 by the Lead.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -24,12 +24,13 @@ After this plan:
 
 - **A renderer is a pack contribution.** A pack registers a *window renderer*: which clip types or element runtimes it draws, and an entry point. The core hands it a window, meaning its clips shifted to start at zero plus the canvas, fps, frame count and assets, and gets back exactly that many frames in the written intermediate format. The built-in `remotion` and `python` adapters become the first two registrations. A clip type that a registered renderer owns counts as supported in the existing FFmpeg routing; nothing else about routing changes.
 - **Mixed films render in one command.** The three.js world clip type is the first registration that is not an element. A film with a world, a Python element, a Remotion element and a title renders with `timelines render` and no backend named. An unchanged world is reused from cache.
-- **Any clip can be rendered on its own.** `astrid timelines render --clip <id>` renders that one clip alone, through its owning renderer, and keeps a browser-playable copy for it. An agent uses it to see what a clip looks like. The editor uses the same path:
+- **Any clip can be rendered on its own.** `astrid timelines render --clip <id>` renders that one clip alone, through its owning renderer (or FFmpeg for plain media and text), and keeps a browser-playable copy for it. An agent uses it to see what a clip looks like. The editor uses the same path:
   - A clip the browser can draw live stays live, as Remotion clips and the reviewed three.js live editor do today.
   - Any other clip shows "Render to see this clip", with a button that starts the same clip render.
   - Once rendered, the editor plays the copy for as long as the clip is unchanged.
   - After an edit, the clip shows the old copy marked out of date, until it is rendered again.
-- **A short author guide** shows how to add a renderer, with a tiny example pack.
+- **A proper audio mix.** FFmpeg mixes overlapping audio (music under narration), with clip volume, mute and fades, instead of refusing it, and sums the same way Remotion does.
+- **A short author guide** shows how to add a renderer, with a tiny example pack whose clip type shows in the editor with no app change.
 
 Automatic preview renders after every change stay with [Plan 125](../125-element-runtime-adapters/plan.md)'s EA-2 (preview proxies) and EA-3 (transparency in browsers), in Release 18. They reuse this plan's clip render and copy. See D1.
 
@@ -38,14 +39,14 @@ Included:
 - the two built-in adapters on it
 - three.js worlds as a registered window renderer
 - routing that counts owned clip types as supported, across the CLI, host, export task and app export gate
+- the FFmpeg audio mix
 - the single-clip render, its copy and the editor's placeholder, out-of-date state and render button
 - the author guide
 
 Deferred:
 - Automatic previews, preview quality, the cache's move to the runtime data root with eviction, and Safari alpha: Plan 125 EA-2 and EA-3.
-- An audio mix for overlapping audio in FFmpeg (D3).
 - Running untrusted or installed (non-source) pack code: Plans 15 and 47. This plan keeps Plan 125's trusted-local rule.
-- Audio stems from window renderers; GPU and remote renderers.
+- Audio from window renderers (stems); GPU and remote renderers.
 - Cross-renderer transitions inside one window.
 - Stream-copy joining and segment caching: banodoco/astrid-dev#2294 stays an idea.
 - Moving three.js into its own pack: [Plan 11](../11-threejs-pack/plan.md) (D2).
@@ -64,9 +65,9 @@ Evidence and alternatives: [inputs](inputs.md#planning-evidence).
 
 ## Sequence and readiness
 
-1. The registration, with the built-in adapters moved onto it (CR-1), and a proof of how a clip's copy is stored and found (CR-2).
+1. The registration, with the built-in adapters moved onto it (CR-1), then a proof of one real clip render from request to stored copy (CR-2).
 2. A review stop (RS1) on both, since every later card and every future renderer pack builds on them.
-3. Three.js worlds registered and routing across every entry point (CR-3), alongside the single-clip render with its copy (CR-4).
+3. Three.js worlds registered and routing across every entry point (CR-3), alongside the single-clip render with its copy (CR-4). The audio mix (CR-8) runs in parallel from the start.
 4. The editor display (CR-5), the author guide (CR-6), the joined proof (CR-7), then the final review.
 
 Cards are in [tasks.md](tasks.md). Planning authorizes no run.
@@ -95,9 +96,10 @@ Plan 125 EA-2 runs the same clip render automatically and at preview quality.
 
 ## Completion
 
-On a generated fixture timeline holding a three.js world, a Python element, a Remotion element, narration with no overlapping audio (D3), and a text title:
+On a generated fixture timeline holding a three.js world, a Python element, a Remotion element, narration over music, and a text title:
 
 - **One command.** `timelines render` with no backend produces the film. Each piece comes from its registered renderer, and the world region matches `rendering.threejs` within the bar set in CR-3.
+- **Sound.** The narration and music are both heard at their authored gains, matching a Remotion render of the same audio.
 - **Reuse.** A second render after a text-only change re-renders no world or element window.
 - **One clip.** `timelines render --clip <python element>` produces a playable copy. The editor plays it after reopening the project. After an edit, it shows the copy marked out of date, and the button re-renders it.
 - **Live stays live.** The world clip keeps its live preview and never shows the placeholder.
