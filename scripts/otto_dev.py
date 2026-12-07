@@ -751,8 +751,10 @@ _DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.
 #   [ ] — staged-admission repair closed: Agent 6a4ff66c; full card open
 #   [ ] unblocked by #2941; validate original publication evidence
 # A note without the dash may not record a merge or a READY-PROOF.
+# A recorded hold ("[ ] blocked: <reason>", agent/shared/pipeline.md; "[ ] waiting on X") is not open.
+_DEV_RECORDED_HOLD = re.compile(r"\[ \] (blocked:|waiting on)\s*([^;]+)")
 _DEV_OPEN_NOTE = re.compile(
-    r"\[ \] (?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
+    r"\[ \] (?!blocked:|waiting on\b)(?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
 
 def _dev_carried_marker(progress):
@@ -2112,6 +2114,10 @@ def _dev_claim_problems(ctx, row, holder):
     held = _DEV_HOLDER.search(row.progress)
     if held and held[1] != holder:
         return [f"{row.task_id}: already held by {held[1]}; resolve its reservation"]
+    hold = None if held else _DEV_RECORDED_HOLD.match(row.progress)
+    if hold:
+        return [f"{row.task_id}: Progress records a hold ({hold[1]} {hold[2].strip()}); "
+                "whoever writes the plan's tasks.md clears it to [ ] before a claim"]
     if not held and not _dev_unclaimed_progress(row.progress):
         return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
     return []
@@ -2229,10 +2235,12 @@ def _dev_task_ready_lines(workspace, args):
                     and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))):
                 add("WAITING", f"{row.task_id} on Release {carried[1]}")
                 continue
-            # A recorded wait ("[ ] waiting on X") is not a card to dispatch yet.
-            waiting = re.match(r"\[ \] waiting on ([^;]+)", row.progress)
-            if waiting:
-                add("WAITING", f"{row.task_id} on {waiting[1].strip()}")
+            # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
+            # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
+            hold = _DEV_RECORDED_HOLD.match(row.progress)
+            if hold:
+                add("WAITING", f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
+                               f"{hold[2].strip()}")
                 continue
             try:
                 problems = _dev_claim_problems(ctx, row, None)
