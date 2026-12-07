@@ -53,7 +53,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence | End condition |
 | --- | --- | --- |
-| Dependable orchestrator | Hourly at :20; every 10 min while active ([adaptive cadence](../../../agent/shared/workstreams/check-in.md#adaptive-cadence)) | Lane complete or owner stops it |
+| Dependable orchestrator | Hourly at :20; every 10 min only while a decision is pending, with `CADENCE UP` and `CADENCE DOWN` ([adaptive cadence](../../../agent/shared/workstreams/check-in.md#adaptive-cadence)) | Lane complete or owner stops it |
 | Deployer | Every 10 min while there is work, hourly after 3 quiet ticks ([adaptive cadence](../../../agent/shared/workstreams/check-in.md#adaptive-cadence)); STATUS on #3192 when something changed, at least hourly | Lane complete or owner stops it |
 
 The orchestrator reconciles Plan 93's one-off evidence. Urgent issues for the orchestrator go to the owner.
