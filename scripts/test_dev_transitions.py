@@ -3301,6 +3301,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
 
+    def test_accept_takes_a_ruling_from_an_orchestrator_recorded_by_a_bare_session_uuid(self):
+        """The H3 orchestrator on the owner's Mac (#2090 7534366486): the brief's Orchestrator line
+        records its session as a bare UUID, and its RULING is the recorded orchestrator's."""
+        self.accept_setup("Windows not run")
+        local = "01a257d2-96ea-7000-913a-a4cb5b862afd"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        brief.write_text(text.replace(f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`",
+                                      f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`: session `{local}`"),
+                         encoding="utf-8")
+        self.refused_accept("not a recorded orchestrator", "--approved",
+                            self.ruling(sender="01a257d2-96ea-7000-913a-a4cb5b862aff"))
+        self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=local)))
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_accept_claims_left_needs_none_a_listed_phrase_or_a_ruling(self):
         self.accept_setup("Windows not run")
         self.refused_accept("Accepted claims left")
