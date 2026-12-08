@@ -1152,6 +1152,27 @@ class _DevProblem(ValueError):
         return _dev_problem(str(self), self.action)
 
 
+# A run of cards written as its two ends: "38-01 to 38-09", "SR-1 through SR-7", "P1.1–P1.3".
+# Both ends share a prefix and end in a number; the zero-padding of the ends is kept.
+_DEV_DEPENDS_RANGE = re.compile(
+    r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9.-]*?)(?<![0-9])([0-9]+)"
+    r"(?: (?:to|through) | ?\u2013 ?)\1([0-9]+)(?![\w-]|\.\w)")
+
+
+def _dev_expand_ranges(ctx, text):
+    """Spell each range in `text` out as the ids in it that this plan's table has.
+    A range whose ends are not both cards here is left as written (prose)."""
+    def expand(match):
+        prefix, low, high = match[1], match[2], match[3]
+        width = len(low) if len(low) == len(high) else 0
+        ids = [f"{prefix}{number:0{width}d}" for number in range(int(low), int(high) + 1)]
+        present = [card for card in ids if sum(other.task_id == card for other in ctx.rows) == 1]
+        if int(low) > int(high) or ids[0] not in present or ids[-1] not in present:
+            return match[0]
+        return " ".join(present)
+    return _DEV_DEPENDS_RANGE.sub(expand, text)
+
+
 def _dev_dependencies(ctx, row, ignored=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
     left to the manager and, when `ignored` is a list, appended to it."""
@@ -1231,7 +1252,7 @@ def _dev_dependencies(ctx, row, ignored=None):
         else:
             # Card ids are read out of the clause; every other word is prose that
             # the manager confirms by hand (an owner's go, a note on the card).
-            prose = clause
+            prose = _dev_expand_ranges(ctx, clause)
             for found in re.finditer(rf"\bPlan ([0-9]+) ({_DEV_PLAN_CARD})", clause):
                 check_cross_plan(found[1], found[2], cross_plan_rows(found[1], found[2]))
                 prose = prose.replace(found[0], " ", 1)

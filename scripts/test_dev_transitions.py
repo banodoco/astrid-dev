@@ -615,6 +615,40 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
+class DevDependsRangeTests(unittest.TestCase):
+    # Plan 38's landing card depends on "38-01 to 38-09": "to" was read as prose, so the card
+    # stayed READY "(check by hand: to)" and the cards between the ends were never checked.
+    def dependencies(self, depends, ids):
+        from otto_dev import _dev_dependencies
+
+        rows = [SimpleNamespace(task_id=card, depends_on="—") for card in ids]
+        row = SimpleNamespace(task_id="X-L", depends_on=depends)
+        ctx = SimpleNamespace(rows=rows + [row])
+        prose = []
+        cards = [dep.task_id for dep in _dev_dependencies(ctx, row, prose)]
+        return cards, prose
+
+    def test_a_range_names_every_card_between_its_ends(self):
+        ids = ["38-00", "38-01", "38-02", "38-03", "38-05", "38-09", "38-10", "38-RS", "38-L1"]
+        self.assertEqual(self.dependencies("38-01 to 38-09", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09"], []))
+        self.assertEqual(self.dependencies("38-01 to 38-09, 38-RS, 38-L1", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09", "38-RS", "38-L1"], []))
+        self.assertEqual(self.dependencies("SR-1 through SR-3", ["SR-1", "SR-2", "SR-3", "SR-4"]),
+                         (["SR-1", "SR-2", "SR-3"], []))
+        self.assertEqual(self.dependencies("R1.2\u2013R1.4", ["R1.1", "R1.2", "R1.3", "R1.4"]),
+                         (["R1.2", "R1.3", "R1.4"], []))
+        self.assertEqual(self.dependencies("SP-9 to SP-11", ["SP-9", "SP-10", "SP-11", "SP-12"]),
+                         (["SP-9", "SP-10", "SP-11"], []))
+        self.assertEqual(self.dependencies("R1.1 to R1.2 where they receive an item", ["R1.1", "R1.2"]),
+                         (["R1.1", "R1.2"], ["where they receive an item"]))
+
+    def test_a_range_whose_ends_are_not_cards_stays_prose(self):
+        self.assertEqual(self.dependencies("RN-1 to RN-3", ["RN-1", "RN-2"]),
+                         (["RN-1"], ["to RN-3"]))
+        self.assertEqual(self.dependencies("lines 1 to 9", ["RN-1"]), ([], ["lines 1 to 9"]))
+
+
 class DevLaneBoardTitleTests(unittest.TestCase):
     """A plan that joined a lane keeps the release board it started on, through its recorded link."""
 
