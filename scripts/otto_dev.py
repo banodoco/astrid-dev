@@ -2873,6 +2873,19 @@ def _dev_lane_limits(text):
 
 _DEV_ACCOUNT_LINE = re.compile(
     r"(?m)^[-*]\s+\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers\b", re.I)
+_DEV_EMBER_HOLDER = re.compile(r"-e\d+$")
+_DEV_EMBER_LINE = re.compile(r"(?im)^(?:[-*]\s+)?(?:\*\*)?Ember:(?:\*\*)?\s*on\b(?:,\s*at most (\d+) workers\b)?")
+
+
+def _dev_is_ember_holder(holder):
+    return bool(holder and _DEV_EMBER_HOLDER.search(holder))
+
+
+def _dev_lane_ember(text):
+    """The lane brief's Ember switch: (False, None) without an `Ember: on` line, (True, None) for
+    `Ember: on` (no cap; owner, 8 Dec 2026), (True, k) for `Ember: on, at most <k> workers`."""
+    found = _DEV_EMBER_LINE.search(text)
+    return (True, int(found[1]) if found[1] else None) if found else (False, None)
 
 
 def _dev_account_cap(release_text):
@@ -2902,7 +2915,10 @@ def _dev_account_open(workspace, release, now, counted):
         failure = exc
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), numbers)
     for number, outcome in zip(numbers, holders):
-        counted[number] = sum(s["state"] in _DEV_OPEN_STATES for s in outcome.result()[1])
+        counted[number] = sum(
+            s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
+            for s in outcome.result()[1]
+        )
     if failure is not None:
         raise failure
     return sum(counted.values())
@@ -2983,14 +2999,16 @@ def _dev_task_holder_lines(workspace, args):
             path = found[0].relative_to(workspace.root)
         text = _dev_read(workspace, path)
         plans, cap, per_tick, line = _dev_lane_limits(text)
+        ember, ember_cap = _dev_lane_ember(text)
         prefixed = True
     else:
         ctx = _dev_context(workspace, args)
-        plans, prefixed = [ctx.number], False
+        plans, prefixed, ember, ember_cap = [ctx.number], False, False, None
         if free is not None:
             if not ctx.lane:
                 raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
+            ember, ember_cap = _dev_lane_ember(ctx.lane_text)
             plans, prefixed = lane_plans, True
     lines, states, opens, posts = [], [], 0, {}
     # Each plan's board and branches are read together; results are taken in lane order.
@@ -3017,9 +3035,11 @@ def _dev_task_holder_lines(workspace, args):
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
     held_cards = {(state["plan"], state["card"]) for state in states}
-    summary = f"{len(states)} held, {opens} open"
     if free is None:
-        return lines + [summary]
+        return lines + [f"{len(states)} held, {opens} open"]
+    chatgpt_opens = sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"]) for s in states)
+    ember_opens = sum(s["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(s["holder"]) for s in states)
+    summary = f"{len(states)} held, chatgpt open {chatgpt_opens} of {cap}, ember running {ember_opens}"
     # Each lane plan's READY cards are checked while the account's other lanes are read.
     readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
         workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
@@ -3028,7 +3048,11 @@ def _dev_task_holder_lines(workspace, args):
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
     account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
     if account_cap is not None:
-        counted = {n: sum(s["state"] in _DEV_OPEN_STATES for s in states if s["plan"] == n) for n in plans}
+        counted = {
+            n: sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
+                   for s in states if s["plan"] == n)
+            for n in plans
+        }
         account_open = _dev_account_open(workspace, release, now, counted)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates, checks = [], []
@@ -3050,9 +3074,10 @@ def _dev_task_holder_lines(workspace, args):
                 continue
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
-                candidates.append((number, card[1]))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room)
-    return lines + checks + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
+                candidates.append((number, card[1], row.route.strip().upper()))
+    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
+    return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two
@@ -3061,20 +3086,44 @@ def _dev_task_holder_lines(workspace, args):
 _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None):
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
     """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
-    writers, when the release page has one. Reads only; the deployer records an admitted resume
+    writers, when the release page has one. Holders named `-e<n>` count only against
+    `ember_cap`, never against ChatGPT caps. With the brief's `Ember: on` line (`ember`), N-route
+    cards are admitted to Ember (`ADMIT EMBER`), uncapped unless the line sets `ember_cap`; without
+    it they start in ChatGPT like any card. Reads only; the deployer records an admitted resume
     with its ACK."""
-    opens = sum(state["state"] in _DEV_OPEN_STATES for state in states)
+    opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
+    ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
+    ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else None
     waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
                      key=lambda s: int(s["resume"]))
-    admits = [f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}"
-              for s in waiting[:openings]]
-    starts = min(openings - len(admits), per_tick)
-    admits += [f"ADMIT START [{plan}] {card}" for plan, card in candidates[:max(starts, 0)]]
+    admits = []
+    for s in waiting:
+        if _dev_is_ember_holder(s["holder"]):
+            if ember_openings is None or ember_openings > 0:
+                admits.append(f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}")
+                if ember_openings is not None:
+                    ember_openings -= 1
+        elif openings > 0:
+            admits.append(f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}")
+            openings -= 1
+    starts = max(0, min(openings, per_tick))
+    for item in candidates:
+        plan, card = item[:2]
+        route = item[2] if len(item) > 2 else ""
+        if ember and route == "N":
+            if ember_openings is None or ember_openings > 0:
+                admits.append(f"ADMIT EMBER [{plan}] {card}")
+                if ember_openings is not None:
+                    ember_openings -= 1
+        elif starts > 0 and openings > 0:
+            admits.append(f"ADMIT START [{plan}] {card}")
+            starts -= 1
+            openings -= 1
     return admits
 
 
