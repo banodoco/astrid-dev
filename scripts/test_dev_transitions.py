@@ -2114,6 +2114,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
 
+    def record_agent_branch(self):
+        """Record an astrid-agent plan branch beside astrid-dev's for each plan of the lane brief."""
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(re.sub(rf"({re.escape(self.REPOSITORY)}: (project/\S+)) \|",
+                                     r"\1; banodoco/astrid-agent: \2 |",
+                                     brief_path.read_text(encoding="utf-8")), encoding="utf-8")
+
+    def board_post(self, kind, sender, reply_to="none", body=""):
+        """A mailbox post on this plan's board; its comment id."""
+        identity = self.state()["next_comment"]
+        self.append_receipt(f"run: r\nmessage_id: m{identity}\nfrom: worker\nfrom_session: {sender}\n"
+                            f"to: all\nto_session: all\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
+        return str(identity)
+
     def test_task_ready_lane_and_free_read_the_deployer_line_end_to_end(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -2327,6 +2341,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
+        self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
             tasks.write_text(tasks.read_text(encoding="utf-8").replace(
@@ -2343,6 +2358,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
+        self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
             tasks.write_text(tasks.read_text(encoding="utf-8").replace(
@@ -2359,6 +2375,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
+        self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
             tasks.write_text(tasks.read_text(encoding="utf-8").replace(
@@ -2367,6 +2384,97 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 "| demo.py in astrid-agent |"), encoding="utf-8")
         args = SimpleNamespace(lane="dp", free=5)
         self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
+
+    def test_task_ready_checks_a_card_naming_a_repository_with_no_recorded_plan_branch(self):
+        """Plan 128 CR-3 (#3345 7505674245): a card naming astrid-runtime was admitted, though the
+        lane brief records the plan's branch only in Agent and App; nothing was there to start from."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane(". It starts every two-repository card as one chat")
+        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
+            tasks = folder / "tasks.md"
+            tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+                "| D-1 Build demo | N | — | demo.py |",
+                "| D-1 Build demo (astrid-dev#3031) | N | — | demo.py in astrid-dev and astrid-agent |"),
+                encoding="utf-8")
+        check = (f"CHECK [{self.other}] D-1: names astrid-agent, where the plan records no plan branch; "
+                 f"orchestrator: cut release/17/plan-{self.other} in astrid-agent and record it in "
+                 "releases/17/briefs/dp.md Plans and order")
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(check, free)
+        self.assertFalse([line for line in free if line.startswith("ADMIT")], free)
+        self.assertIn(check.replace(f" [{self.other}]", "", 1),
+                      _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.other)))
+        # Recorded, the card is admitted; an issue reference names no repository the card writes.
+        self.record_agent_branch()
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("CHECK")], free)
+        self.assertIn(f"ADMIT START [{self.other}] D-1", free)
+
+    def test_task_ready_free_never_resumes_a_card_deferred_to_a_later_release(self):
+        """Plan 94 94-G (#3191 7505608045): deferred to Release 18 with its holder released, its
+        BLOCKED's answered RULING was admitted as a RESUME."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=None)
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            f"Plans: {self.plan}.", f"Plans: {self.plan}. At most 3 open writers and 1 new starts per tick."),
+            encoding="utf-8")
+        self.invoke("plan-ready", self.plan)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
+        ruling = self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: defer it")
+        args = SimpleNamespace(lane="dp", free=5)
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {ruling}",
+                      _dev_task_ready_lines(self.workspace, args))
+        text = self.tasks.read_text(encoding="utf-8")
+        for progress in ("deferred to Release 18 with Plan 90; holder released; continue fresh",
+                         "Release 18 (owner, 5 Dec 2026) — [ ] after the cut"):
+            with self.subTest(progress=progress):
+                self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", progress, 1), encoding="utf-8")
+                lines = _dev_task_ready_lines(self.workspace, args)
+                self.assertFalse([line for line in lines if line.startswith(("HELD", "ADMIT RESUME"))], lines)
+                self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True)),
+                                 ["0 held, 0 open"])
+
+    def test_a_board_reservation_progress_no_longer_names_is_released_then_claimed_by_progress_holder(self):
+        """Plan 63 US-1 (#3191 7505773715): Progress was re-pointed by hand to another holder with no
+        RELEASE, so the board kept the old RESERVATION, `--held` read none of the new holder's posts,
+        and neither holder could be released."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", "[ ] retained; holder: worker-2", 1),
+                              encoding="utf-8")
+        held = SimpleNamespace(plan=self.plan, held=True)
+        self.assertIn(f"CHECK D-1: the board RESERVATION names {self.WORKER}, Progress names worker-2; "
+                      f"orchestrator: task release {self.plan} D-1 --expected-holder {self.WORKER}, then task "
+                      f"claim {self.plan} D-1 --holder worker-2", _dev_task_ready_lines(self.workspace, held))
+        self.refused("held by worker-2, not worker-3", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", "worker-3", "--reason", "re-point")
+        self.refused("no open RESERVATION by worker-2", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", "worker-2", "--reason", "re-point")
+        progress = self.tasks.read_text(encoding="utf-8")
+        release = (self.plan, "D-1", "--session", self.ORCHESTRATOR, "--expected-holder", self.WORKER,
+                   "--reason", "holder re-pointed to worker-2")
+        result = self.invoke("task-release", *release)
+        self.assertTrue(result.ok, result.render())
+        # The RELEASE answers the board's RESERVATION; Progress, which names worker-2, is kept.
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), progress)
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+        self.refused(f"held by worker-2, not {self.WORKER}", "task-release", *release)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", "worker-2")
+        lines = _dev_task_ready_lines(self.workspace, held)
+        self.assertTrue(lines[0].startswith("HELD D-1 by worker-2 "), lines)
+        self.assertFalse([line for line in lines if line.startswith("CHECK")], lines)
 
     def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
         self.define()
