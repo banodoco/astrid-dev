@@ -24,7 +24,6 @@ class ContinuationClaimTests(unittest.TestCase):
              patch.object(dev, "_dev_check_dependencies"), \
              patch.object(dev, "_dev_38_main_progress", return_value=canonical), \
              patch.object(dev, "_dev_reservation_problems", return_value=[]), \
-             patch.object(dev, "_dev_released_holder_problems", return_value=[]), \
              patch.object(dev, "_dev_plan_closures", return_value={}), \
              patch.object(dev, "_dev_38_source_evidence") as source:
             result = dev._dev_task_claim_guard(None, SimpleNamespace(card=row.task_id, holder=holder))
@@ -169,6 +168,7 @@ class ContinuationClaimTests(unittest.TestCase):
                      patch.object(dev, "_dev_task_row", return_value=task), \
                      patch.object(dev, "_dev_board", return_value={"number": 2693}), \
                      patch.object(dev, "_dev_38_main_progress", return_value=claimed), \
+                     patch.object(dev, "_dev_comments", return_value=[]), \
                      patch.object(dev, "_dev_post", return_value="one-post") as post:
                     effects = dev._dev_task_claim_effects(SimpleNamespace(root=root),
                         SimpleNamespace(card=card, session="manager", holder="author-a"))

@@ -2693,6 +2693,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("claims left: Windows not run", text)
         self.assertNotIn("acted on", text)
 
+    def test_accept_reads_claims_left_on_their_line_and_not_the_line_under_it(self):
+        # TS-12 (#3149 7505312617): `claims left: screenshot` then an explanation on the next line.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 {repo} {branch} {head} {tests}\n"
+            "claims left: {claims}\nWindows is owned by another card."))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("claims left: Windows not run", text)
+        self.assertNotIn("owned by another card", text)
+
     def test_accept_refuses_a_ready_proof_that_names_another_card_first(self):
         # Plan 38 38-10 (#2693 7505622848) names its card before the short repository name.
         self.accept_setup(ready_body="READY-PROOF D-2 astrid-dev {branch} {head} {tests} claims left: {claims}")
@@ -2988,31 +3002,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 f"{kind} D-1.1 {'a' * 40}")
             self.refused("RESERVATION by worker-a", "task-claim", *card, "--holder", "worker-b")
 
-    def test_a_released_holder_cannot_claim_the_card_again(self):
-        # R1.2: its RESERVATION marker is already on the board, so a second claim would post
-        # nothing and leave the card looking free. A restart takes a new holder name.
+    def test_a_released_holder_can_claim_the_card_again(self):
+        # H3 TS-M-agent (#2090 7506835181): the lane orchestrator's own claim was refused as
+        # "already released". The holder's first RESERVATION marker is on the board, so the new
+        # RESERVATION is keyed by the RELEASE it follows: it is posted and holds the card.
         from types import SimpleNamespace
         from otto_dev import _dev_task_ready_lines
 
         self.lane_plan()
+
+        def posts(text):
+            return sum(text in c["body"] for c in self.state()["comments"][str(self.board)])
+
+        def held():
+            return _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
+
         card = (self.plan, "D-1", "--session", self.DEPLOYER)
-        before = self.tasks.read_text(encoding="utf-8")
+        release = (*card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
         self.accepted("task-claim", *card, "--holder", "h-d1-1")
-        claimed = self.tasks.read_text(encoding="utf-8")
-        released = self.invoke("task-release", *card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
+        for rounds in (1, 2):
+            released = self.invoke("task-release", *release)
+            self.assertTrue(released.ok, released.render())
+            self.assertEqual(posts("RELEASE D-1 holder: h-d1-1\n"), rounds)
+            self.assertEqual(held(), ["0 held, 0 open"])
+            self.accepted("task-claim", *card, "--holder", "h-d1-1")
+            self.assertEqual(posts("RESERVATION D-1 holder: h-d1-1"), rounds + 1)
+            self.assertTrue(held()[0].startswith("HELD D-1 by h-d1-1 "), held())
+            self.refused("RESERVATION by h-d1-1", "task-claim", *card, "--holder", "h-d1-9")
+        # The lane orchestrator holding a card with no code to write, released and claimed again.
+        self.assertTrue(self.invoke("task-release", *release).ok)
+        mine = (self.plan, "D-1", "--session", self.ORCHESTRATOR)
+        self.accepted("task-claim", *mine, "--holder", self.ORCHESTRATOR)
+        released = self.invoke("task-release", *mine, "--expected-holder", self.ORCHESTRATOR, "--reason", "proof")
         self.assertTrue(released.ok, released.render())
-        self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
-        # A checkout that has not caught up with the release, or with the claim, refuses too.
-        for text in (claimed, before):
-            self.tasks.write_text(text, encoding="utf-8")
-            self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
-        self.tasks.write_text(before, encoding="utf-8")
-        self.accepted("task-claim", *card, "--holder", "h-d1-2")
-        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
-        self.assertTrue(any(line.startswith("HELD D-1 by h-d1-2 ") for line in held), held)
-        # A fresh checkout's claim by another holder still meets the new RESERVATION.
-        self.tasks.write_text(before, encoding="utf-8")
-        self.refused("RESERVATION by h-d1-2", "task-claim", *card, "--holder", "h-d1-9")
+        self.accepted("task-claim", *mine, "--holder", self.ORCHESTRATOR)
+        self.assertTrue(held()[0].startswith(f"HELD D-1 by {self.ORCHESTRATOR} "), held())
 
     def test_two_holders_released_at_the_same_head_each_get_a_release(self):
         # R1.3: two failed starts in a row (no task branch, `head: none`) are both released.

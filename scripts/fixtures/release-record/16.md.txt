@@ -20,6 +20,13 @@ Use the pinned Release 15 install tuple with Release 16 version metadata.
 
 - [Plan 31](../plans/31-releases-from-astrid-dev/plan.md) — Render the manifest.
 
+## Branches
+
+| Repository | Branch | Role | Cut at | State |
+| --- | --- | --- | --- | --- |
+| astrid-dev | `release/16/main` | release | not yet cut | open |
+| astrid-dev | `release/16/plan-31` | plan 31 | not yet cut | open |
+
 ## Publication
 
 ```json
