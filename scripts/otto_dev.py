@@ -2293,11 +2293,14 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    closures = _dev_plan_closures(ctx)
+    posts = _dev_plan_posts(ctx)
+    closures = _dev_board_closures(posts, ctx.number)
     closure = closures.get(row.task_id)
     if closure:
         return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
                 "its tick is not on main yet: land the progress PR instead of claiming it again"]
+    # A holder the board released no longer holds the card, though main still names it.
+    row = _dev_admission_row(ctx, row, posts)
     # A holder released from this card may claim it again: the new RESERVATION takes its own
     # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
     return (_dev_claim_problems(ctx, row, args.holder, closures)
@@ -2423,6 +2426,8 @@ def _dev_task_ready_run(workspace, args):
             return "CHECK", (f"{row.task_id}: closed on the board ({closure['url'] or 'comment ' + closure['id']}); "
                              "its tick is not on main yet — land the progress PR")
         try:
+            # A holder released on the board holds nothing, though main's Progress still names it.
+            row = _dev_admission_row(ctx, row, posts)
             if _dev_is_38_continuation(ctx, row):
                 holder = _dev_38_continuation_state(row)[1]
             else:
@@ -2632,6 +2637,42 @@ def _dev_board_closed_row(ctx, row, closures):
         return None
     progress = _dev_closure_progress(closure)
     return replace(row, progress=progress) if progress else None
+
+
+def _dev_board_released(posts, plan, card, holder):
+    """Whether the plan board released `holder` from `card`: a RELEASE post whose line reads
+    `RELEASE <card> holder: <holder>` (as `task release` writes it, a re-point included) after that
+    holder's latest RESERVATION of the card. Another holder's RELEASE, or one older than the
+    RESERVATION, releases nothing; with no RESERVATION by the holder there is nothing it answers."""
+    marker = f"<!-- otto:plan:{plan}:task:{card}:holder:{holder} -->"
+    release = re.compile(rf"(?m)^RELEASE {re.escape(card)} holder: {re.escape(holder)}[ \t]*$")
+    released = None
+    for post in posts or ():
+        if post["kind"] == "STATUS" and marker in post["body"].splitlines():
+            released = False
+        elif released is False and post["kind"] == "RELEASE" and release.search(post["body"]):
+            released = True
+    return bool(released)
+
+
+def _dev_admission_row(ctx, row, posts):
+    """`row` as admission reads it: when main's Progress names `holder: X` and the plan board
+    released X (`_dev_board_released`), the row with the Progress `task release` writes, so the
+    card is READY, `--free` can admit it and `task claim` takes a new holder before the records PR
+    that clears `holder: X` reaches main (Lead, 8 Dec 2026; Plan 63 US-1 stayed HELD until #3582).
+    Otherwise `row` itself."""
+    from dataclasses import replace
+
+    if getattr(row, "rowless", False) or _dev_is_38_continuation(ctx, row):
+        return row
+    held = _DEV_HOLDER.search(row.progress)
+    if not held or not _dev_board_released(posts, ctx.number, row.task_id, held[1]):
+        return row
+    try:
+        return replace(row, progress=_dev_released_progress(row.progress, held[1]))
+    except ValueError:
+        # No unclaimed form once released: the recorded state stays for its writer to resolve.
+        return row
 
 
 def _dev_start_ack(body):
@@ -2873,10 +2914,12 @@ def _dev_branch_push(ctx, card, repositories=None):
 
 
 def _dev_progress_holder(ctx, card):
-    """The holder the card's Progress on this checkout names, or None."""
+    """The holder the card's Progress on this checkout names, or None; None too when the plan
+    board (`ctx.posts`, when read) released that holder."""
     row = next((row for row in ctx.rows if row.task_id == card), None)
     if row is None:
         return None
+    row = _dev_admission_row(ctx, row, getattr(ctx, "posts", None))
     if _dev_is_38_continuation(ctx, row):
         return _dev_38_continuation_state(row)[1]
     found = _DEV_HOLDER.search(row.progress)
@@ -3018,8 +3061,9 @@ def _dev_task_claim_effects(workspace, args):
     from otto.effects import record_from_template
 
     ctx = _dev_context(workspace, args)
-    row = _dev_task_row(ctx, args.card)
     board = _dev_board(ctx)
+    # The new holder replaces one the board released: the record clears it and names the new one.
+    row = _dev_admission_row(ctx, _dev_task_row(ctx, args.card), _dev_board_posts(_dev_comments(ctx, board)))
     if _dev_is_38_continuation(ctx, row):
         original, holder, closed = _dev_38_continuation_state(row)
         if closed or (holder and holder != args.holder):
