@@ -4022,9 +4022,11 @@ def _dev_accept_checks(workspace, args, problems):
             claims = " / ".join(f"{name}: {left}" for name, left in
                                 [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
         if forward is not None and branch is not None:
-            forward_run = _dev_accept_forward(row, repository, branch, sha, forward,
-                                              getattr(args, "forward_run", None), problems,
-                                              proof_run=run_id)
+            forward_run = _dev_accept_forward(
+                row, repository, branch, sha, forward, getattr(args, "forward_run", None), problems,
+                proof_run=run_id,
+                inherited=lambda red: bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                                             ctx, board, args, message, comment, red)))
             if forward_run is not None:
                 run_id = forward_run
                 contained = _dev_accept_contained(row, repository, branch, forward, problems)
@@ -4105,6 +4107,21 @@ def _dev_accept_inherited(workspace, ctx, board, args, proof_message, proof_comm
     return bool(_DEV_NO_NEW_FAILURES.search(body)) and bool(runs - {str(red)})
 
 
+def _dev_accept_forward_inherited(workspace, ctx, board, args, proof_message, proof_comment, forward_run):
+    """Whether --approved is the orchestrator's RULING on this READY-PROOF that compared the red
+    forward-merge run itself by test id: it says `0 new failures by id`, names `forward_run`, and
+    names a base run besides it. Failures the plan base already has don't block a forward-merge any
+    more than a proof (H3 RS1.1, #3149: four base-red ids on every newer plan head)."""
+    if not proof_message or not getattr(args, "approved", None):
+        return False
+    if not _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment):
+        return False
+    body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    runs = {found for pair in _DEV_RULING_RUNS.findall(body) for found in pair if found}
+    return (bool(_DEV_NO_NEW_FAILURES.search(body)) and str(forward_run) in runs
+            and bool(runs - {str(forward_run)}))
+
+
 _DEV_REPAIRED_BY = re.compile(r"(?i)\brepaired by forward-merge ([0-9a-f]{12,40})\b")
 
 
@@ -4161,12 +4178,14 @@ def _dev_accept_contained(row, repository, branch, sha, problems):
     return contained
 
 
-def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems, proof_run=None):
+def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems, proof_run=None,
+                        inherited=lambda red: False):
     """The id of the green Actions run on `merge`, the orchestrator's forward-merge of the proven tip
     `sha` onto the current plan head, after checking it exactly: `merge` has two parents, the first
     the plan branch's tip now and the second `sha`; the run is in `repository`, its head_sha is
-    `merge`, and it completed green (Lead, 8 Dec 2026). Each failed check joins `problems`, and
-    None comes back when any did."""
+    `merge`, and it completed green (Lead, 8 Dec 2026), or red with `inherited(run_id)` finding the
+    orchestrator's ruling that compared this run by test id with a base run (H3 RS1.1, #3149). Each
+    failed check joins `problems`, and None comes back when any did."""
     found = len(problems)
     if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
         problems.append(_dev_problem("--forward-merge must name the forward-merge's full 40-character SHA",
@@ -4236,7 +4255,9 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
                                          f"{run.get('name')!r}, not the READY-PROOF run's {proved.get('name')!r}",
                                          f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, then the "
                                          "deployer reruns with that run"))
-        if run.get("status") != "completed" or run.get("conclusion") != "success":
+        inherited_red = (run.get("status") == "completed" and run.get("conclusion") == "failure"
+                         and inherited(run_id))
+        if not inherited_red and (run.get("status") != "completed" or run.get("conclusion") != "success"):
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is {run.get('status')}/"
                                          f"{run.get('conclusion')}, not a green completed run",
                                          "orchestrator: fix the forward-merge, push, run the proof on it, then "
