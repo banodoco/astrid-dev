@@ -2224,7 +2224,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
 
-    def two_plan_lane(self, deployer_extra=""):
+    def two_plan_lane(self, deployer_extra="", claim_other=True):
         """A lane whose Deployer line covers this plan and a copy of it, in that order."""
         import shutil
         self.define(two_tasks=True)
@@ -2242,7 +2242,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         (self.projects / other / "inputs.md").write_text(self.inputs.read_text(encoding="utf-8"), encoding="utf-8")
         self.invoke("plan-ready", self.other)
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
-        self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
+        if claim_other:
+            self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
 
     def record_agent_branch(self):
         """Record an astrid-agent plan branch beside astrid-dev's for each plan of the lane brief."""
@@ -2424,6 +2425,70 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         patch = mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders)
         patch.start()
         self.addCleanup(patch.stop)
+
+    def test_task_ready_and_pulse_lane_skip_a_listed_plan_that_is_not_active(self):
+        """A lane plan nobody has claimed yet has no board: it is skipped and flagged once, and the
+        lane's other plans still admit (Plan 128 CR-5, CR-8 stopped by plan 132)."""
+        from datetime import datetime, timezone
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import lane_flags, task_pulse_lines
+
+        self.two_plan_lane(claim_other=False)
+        flag = (f"FLAG dp: PLAN NOT ACTIVE: {self.other} — orchestrator: run plan claim {self.other} "
+                "(or remove it from the lane)")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual(lines[0], flag, lines)
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"], lines)
+        self.assertEqual(sum("PLAN NOT ACTIVE" in line for line in lines), 1)
+        # The same through a plan of the lane, and for --held.
+        self.assertIn(flag, _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5)))
+        self.assertIn(flag, _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True)))
+        # Single-plan mode still refuses.
+        with self.assertRaisesRegex(ValueError, "requires an active authorized plan"):
+            _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.other))
+        pulse = task_pulse_lines(self.workspace, SimpleNamespace(
+            lane="dp", hours=1, release="17", now=datetime.now(timezone.utc)))
+        flagged = [line for line in pulse if "PLAN NOT ACTIVE" in line]
+        self.assertEqual(len(flagged), 1, pulse)
+        self.assertIn(f"PLAN NOT ACTIVE: {self.other} — orchestrator: run plan claim {self.other}", flagged[0])
+        self.assertTrue(lane_flags({"open": 0, "cap": 3, "free": 0, "ready": 0, "started": 0, "states": [],
+                                    "accepted": 0, "proof_waits": [], "inactive": [7]}, 1)[0]
+                        .startswith("PLAN NOT ACTIVE: 7"))
+
+    def test_task_ready_free_account_count_skips_a_plan_another_lane_has_not_activated(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane(claim_other=False)
+        briefs = self.releases / "17" / "briefs"
+        text = (briefs / "dp.md").read_text(encoding="utf-8")
+        (briefs / "dq.md").write_text(text.replace("**Lane:** dp", "**Lane:** dq").replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.plan}."), encoding="utf-8")
+        (briefs / "dp.md").write_text(text.replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.other}."), encoding="utf-8")
+        page = self.releases / "17.md"
+        page.write_text(re.sub(r"(?m)^- \*\*ChatGPT account:\*\*.*\n\n", "", page.read_text(encoding="utf-8")),
+                        encoding="utf-8")
+        page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
+            "## Lanes\n\n- **ChatGPT account:** at most 9 open writers across every lane "
+            "with a Deployer line.\n"), 1), encoding="utf-8")
+        import otto_dev
+        from unittest import mock
+
+        # The workspace also holds the repository's own lanes: read their plans as holding nothing.
+        real = otto_dev._dev_plan_holders
+
+        def holders(workspace, number, now):
+            if str(number) in (self.plan, self.other):
+                return real(workspace, number, now)
+            return otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number))), []
+
+        with mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders):
+            lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dq", free=4))
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 4, 1 admitted"
+                                      ", account cap 9, account open 0"], lines)
+        self.assertFalse([line for line in lines if "PLAN NOT ACTIVE" in line], lines)
 
     def test_task_ready_free_account_cap_reached_by_two_lanes_admits_nothing(self):
         from otto_dev import _dev_task_ready_lines
