@@ -2365,6 +2365,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
                       "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
 
+    def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.refused_role("not recorded for role deployer", "task-claim", *card,
+                     "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.ORCHESTRATOR,
+                      "--holder", self.ORCHESTRATOR)
+
     def test_deployer_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
         self.define(two_tasks=True)
         self.lane(plans="999")
