@@ -161,6 +161,9 @@ def lane_flow(workspace, name, text, now, hours):
                           "claim_to_proof": [], "proof_to_merge": [], "proof_waits": [],
                           "last_start": None, "last_accept": None}
     lane["blocked"] = lane["answered"] = 0
+    # A listed plan not yet activated has no board: skipped, and flagged once for its owner.
+    from otto_dev import _dev_split_active_plans
+    plans, lane["inactive"] = _dev_split_active_plans(workspace, plans)
     for number in plans:
         ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
         board = _dev_board(ctx)
@@ -314,6 +317,10 @@ def lane_flags(lane, hours):
     """The lane's red flags: each names a fault to find this hour, not a number to admire, and
     ends with who clears it and how (Lead, 8 Dec 2026: flags without an owner repeated for hours)."""
     flags = []
+    if lane.get("inactive"):
+        names = ", ".join(str(number) for number in lane["inactive"])
+        fix = (f"plan claim {names}" if len(lane["inactive"]) == 1 else f"plan claim each of {names}")
+        flags.append(f"PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)")
     if lane["open"] > lane["cap"]:
         flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:

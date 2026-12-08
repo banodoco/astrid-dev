@@ -2919,7 +2919,7 @@ def _dev_account_open(workspace, release, now, counted):
             if not (is_lane_brief(text) and lane_deployer(text)
                     and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
                 continue
-            numbers += [number for number in _dev_lane_limits(text)[0]
+            numbers += [number for number in _dev_split_active_plans(workspace, _dev_lane_limits(text)[0])[0]
                         if number not in counted and number not in numbers]
     except Exception as exc:
         # Raised after the plans read before it, as a brief-by-brief walk would.
@@ -2933,6 +2933,25 @@ def _dev_account_open(workspace, release, now, counted):
     if failure is not None:
         raise failure
     return sum(counted.values())
+
+
+def _dev_split_active_plans(workspace, plans):
+    """A lane brief can list a plan that `plan claim` has not activated yet (no board exists for
+    it). Such a plan is skipped for admission and counts rather than stopping the whole lane:
+    returns (active plan numbers, inactive plan numbers), in lane order. A plan that is active
+    keeps every guard, so a missing or duplicate board of it still refuses."""
+    active, inactive = [], []
+    for number in plans:
+        status = _dev_context(workspace, SimpleNamespace(plan=str(number))).fields["Status"]
+        (active if status == "active" else inactive).append(number)
+    return active, inactive
+
+
+def _dev_inactive_plan_flag(lane, inactive):
+    """The one flag line naming the lane's listed plans that are not active, and who clears it."""
+    names = ", ".join(str(number) for number in inactive)
+    fix = f"plan claim {names}" if len(inactive) == 1 else f"plan claim each of {names}"
+    return f"FLAG {lane}: PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)"
 
 
 def _dev_plan_holders(workspace, number, now):
@@ -3011,7 +3030,7 @@ def _dev_task_holder_lines(workspace, args):
         text = _dev_read(workspace, path)
         plans, cap, per_tick, line = _dev_lane_limits(text)
         ember, ember_cap = _dev_lane_ember(text)
-        prefixed = True
+        prefixed, lane_name = True, path.stem
     else:
         ctx = _dev_context(workspace, args)
         plans, prefixed, ember, ember_cap = [ctx.number], False, False, None
@@ -3020,8 +3039,14 @@ def _dev_task_holder_lines(workspace, args):
                 raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
             ember, ember_cap = _dev_lane_ember(ctx.lane_text)
-            plans, prefixed = lane_plans, True
+            plans, prefixed, lane_name = lane_plans, True, ctx.lane["lane"]
     lines, states, opens, posts = [], [], 0, {}
+    if prefixed:
+        plans, inactive = _dev_split_active_plans(workspace, plans)
+        if inactive:
+            lines.append(_dev_inactive_plan_flag(lane_name, inactive))
+        if not plans:
+            raise ValueError(f"lane {lane_name!r} has no active plan (start-session)")
     # Each plan's board and branches are read together; results are taken in lane order.
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), plans)
     for number, outcome in zip(plans, holders):

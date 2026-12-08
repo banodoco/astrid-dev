@@ -4,9 +4,9 @@
 
 **Goal:** A warm take on a rented machine drops from about 290 seconds to about 130–150 seconds, by changing only how Astrid moves files to and from the machine and what it re-checks between jobs.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
 
 **Estimate:** About 3–4 engineering days.
 
