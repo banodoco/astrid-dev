@@ -72,6 +72,7 @@ Every plan gets one before `plan ready`, whatever its size, and its orchestrator
    - A function another card also changes has a recorded order.
    - Each open choice has a default written down.
 4. **They can do it where it runs.** A ChatGPT or Codex task chat has the access, repositories, tools and venue the work and its test need, or the card names where that part runs, within what the release lets it spend.
+5. **Its route is no higher than the work needs.** A card above `N` names its reason in the row, one the [plan's route rule](plan.md#write-the-task-list) accepts; importance, risk or size is not one. If more than about a third of a plan's build cards are `X` or `S`, re-read each against that rule. A card rated too high is a `FIX`.
 
 Write one line per card in the plan's `evidence/card-check.md`:
 

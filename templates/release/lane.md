@@ -26,7 +26,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## How it runs
 
-**Option:** <hosted or chatgpt>
+**Option:** <hosted or chatgpt> <A `chatgpt` lane run by one deployer keeps `chatgpt` here and adds the Deployer and Ember lines under Roles ([switch a lane to a deployer](../../agent/shared/workstreams/switch-to-deployer.md)).>
 
 `hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan, on Luna or Terra ([manager model](../../agent/shared/run-contract.md#cheapest-model-first)), runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
 
@@ -50,6 +50,8 @@ Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
 
 - **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)); signs its comments `<lane>-orchestrator`. <Only this lane's additions to what it may do without asking.>
 - **Manager or chat sessions:** as their role pages say ([manager](../../agent/roles/manager.md)); each manager's board. <Only this lane's differences.>
+- **Deployer:** <Only in a lane run by one deployer instead of a manager per plan; otherwise delete this line.> `<lane>-deployer-manager`. Plans: <PP, PP and PP>. It follows [deployer](../../agent/roles/deployer.md) and [deploy ChatGPT chats](../../agent/roles/deployer/chatgpt.md). `task ready` reads this line.
+- **Ember:** <on or off; delete with the Deployer line.> When on, `N` cards run as Muse Ember workers by [deploy Muse Ember workers](../../agent/roles/deployer/ember.md), and `X`, `S` and `T` cards and every review stay in ChatGPT ([Muse Ember route](../../agent/shared/run-contract.md#muse-ember-route-for-n)).
 - **Reviewer:** started by each plan's manager, one per review ([review workstream](../../agent/roles/manager/review.md)).
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
