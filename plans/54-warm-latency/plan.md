@@ -76,6 +76,8 @@ So Phase 1 begins with a decision, not a build: which execution boundary on the 
 
 Phase 4's small tasks and Phase 3's independent tasks can start as soon as a run is authorized; they do not wait for Phase 1's design. Phase 1 runs design, review stop, build, custody review, live proof. Phase 2 follows Phase 1. Two tasks need a change in another repository (VibeComfy for completion by push, the Runtime for admission by push) and are sequenced around those pins. Tasks, routes and the critical path are in [tasks.md](tasks.md).
 
+A proposed meter for running this plan as a speed plan (a warm 4-second H3 take on a claimed RTX 5090; budget: the model's time plus 5 seconds) and its round 0 of 8 December 2026 (about 290 seconds, 36 of them the model) are on [costs.md](costs.md); adopting them is the owner's decision at run start.
+
 Constraints: custody and money bounds do not move. Paid live runs are the orchestrator's.
 
 ## Interfaces and handoff
