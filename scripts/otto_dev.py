@@ -3038,7 +3038,7 @@ def _dev_task_holder_lines(workspace, args):
         return lines + [f"{len(states)} held, {opens} open"]
     chatgpt_opens = sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"]) for s in states)
     ember_opens = sum(s["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(s["holder"]) for s in states)
-    summary = f"{len(states)} held, {chatgpt_opens} open"
+    summary = f"{len(states)} held, chatgpt open {chatgpt_opens} of {cap}, ember running {ember_opens}"
     # Each lane plan's READY cards are checked while the account's other lanes are read.
     readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
         workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
@@ -3075,8 +3075,8 @@ def _dev_task_holder_lines(workspace, args):
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
     admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember_cap=ember_cap)
-    ember_note = f", ember cap {ember_cap}, ember open {ember_opens}" if ember_cap is not None else ""
-    return lines + checks + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}{ember_note}"]
+    ember_note = f", ember cap {ember_cap}" if ember_cap is not None else ""
+    return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two
@@ -3096,26 +3096,28 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
     ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
-    ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else 0
+    ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else None
     waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
                      key=lambda s: int(s["resume"]))
     admits = []
     for s in waiting:
-        if _dev_is_ember_holder(s["holder"]) and ember_cap is not None:
-            if ember_openings > 0:
+        if _dev_is_ember_holder(s["holder"]):
+            if ember_openings is None or ember_openings > 0:
                 admits.append(f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}")
-                ember_openings -= 1
-        elif not _dev_is_ember_holder(s["holder"]) and openings > 0:
+                if ember_openings is not None:
+                    ember_openings -= 1
+        elif openings > 0:
             admits.append(f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}")
             openings -= 1
     starts = max(0, min(openings, per_tick))
     for item in candidates:
         plan, card = item[:2]
         route = item[2] if len(item) > 2 else ""
-        if ember_cap is not None and route == "N":
-            if ember_openings > 0:
-                admits.append(f"ADMIT START [{plan}] {card}")
-                ember_openings -= 1
+        if route == "N":
+            if ember_openings is None or ember_openings > 0:
+                admits.append(f"ADMIT EMBER [{plan}] {card}")
+                if ember_openings is not None:
+                    ember_openings -= 1
         elif starts > 0 and openings > 0:
             admits.append(f"ADMIT START [{plan}] {card}")
             starts -= 1
