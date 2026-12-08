@@ -4240,6 +4240,8 @@ def _dev_review_ranges(workspace, ctx, args):
             raise ValueError("--range must be owner/repo=base...head=/checkout")
         raw.append((match[1].casefold(), match[2], match[3], match[4]))
     ranges = {}
+    # Repositories whose plan branch the release record says was never cut: their range is on main.
+    ctx.review_uncut = set()
     for repository, base, head, checkout in raw:
         if not repository or not _DEV_SHA.fullmatch(base) or not _DEV_SHA.fullmatch(head):
             raise ValueError("review requires repository and exact base/head SHAs")
@@ -4247,11 +4249,44 @@ def _dev_review_ranges(workspace, ctx, args):
             raise ValueError("duplicate review range for repository")
         root = _dev_git_root(workspace, ctx, SimpleNamespace(checkout=checkout), repository)
         branch = _dev_branch(ctx, repository)
-        tip = _dev_branch_tip(root, branch)
+        try:
+            tip = _dev_branch_tip(root, branch)
+        except ValueError:
+            if not _dev_plan_branch_uncut(workspace, ctx, repository, branch):
+                raise
+            # The release record says this repository's plan branch was never cut, so the plan's
+            # work there landed on main (Plan 121 R, astrid-dev, #2696 7507604226): review the
+            # given range on the fetched main.
+            main = _dev_branch_tip(root, "main")
+            if not (_dev_ancestor(root, head, main) and _dev_ancestor(root, base, head)):
+                raise ValueError(f"{repository}: {branch} is not yet cut; review a head on fetched "
+                                 "origin/main and an ancestor base") from None
+            ranges[repository] = (base, head, root)
+            ctx.review_uncut.add(repository)
+            continue
         if head != tip or not _dev_ancestor(root, base, head):
             raise ValueError(f"{repository}: review exact fetched plan branch head and ancestor base")
         ranges[repository] = (base, head, root)
     return ranges
+
+
+def _dev_plan_branch_uncut(workspace, ctx, repository, branch):
+    """Whether the release record's Branches table records this plan's `branch` in `repository`
+    as `not yet cut`."""
+    import release_carry
+
+    text = release_carry.open_pages(workspace.root).get(ctx.release)
+    if text is None:
+        return False
+    try:
+        _, rows, _ = _dev_release_branch_rows(text)
+    except ValueError:
+        return False
+    owner = ctx.repository.split("/")[0]
+    return any(cells[1].strip(chr(96)) == branch and cells[2] == f"plan {ctx.number}"
+               and cells[3] == "not yet cut"
+               and (ctx.repository if cells[0] == "astrid-dev" else f"{owner}/{cells[0]}").casefold()
+               == repository.casefold() for _, cells in rows)
 
 
 def _dev_review_ranges_holding(ranges, commit):
@@ -4259,6 +4294,33 @@ def _dev_review_ranges_holding(ranges, commit):
     return [(repository, ranges[repository]) for repository in ranges
             if _dev_ancestor(ranges[repository][2], commit, ranges[repository][1])
             and not _dev_ancestor(ranges[repository][2], commit, ranges[repository][0])]
+
+
+def _dev_review_squash_landing(ctx, row, merge, ranges):
+    """In a repository whose plan branch was never cut, the card's recorded merge (made on a task
+    or local branch) reached main as a squashed pull request: the commit in the reviewed range
+    with the same patch as the merge's change from its first parent, and that range. Plan 121
+    R17-0's merge bd74d015 landed on astrid-dev main as #2717 65289b07 (#2696 7507604226)."""
+    import subprocess
+
+    for repository in sorted(getattr(ctx, "review_uncut", ())):
+        base, head, root = ranges[repository]
+        if _dev_git(root, "cat-file", "-e", f"{merge}^{{commit}}").returncode:
+            continue  # another repository's merge, or not fetched: the caller's refusal says which
+
+        def patch_ids(log):
+            found = subprocess.run(["git", "patch-id", "--stable"], cwd=root, text=True, input=log,
+                                   capture_output=True, timeout=120, check=False)
+            return [line.split() for line in found.stdout.splitlines() if len(line.split()) == 2]
+
+        change = _dev_git(root, "diff", f"{merge}^1", merge)
+        wanted = {pid for pid, _ in patch_ids(change.stdout)} if not change.returncode else set()
+        log = subprocess.run(["git", "log", "--no-merges", "-p", f"{base}..{head}"], cwd=root,
+                             text=True, capture_output=True, timeout=120, check=False)
+        squashed = [commit for pid, commit in patch_ids(log.stdout) if pid in wanted]
+        if wanted and squashed:
+            return squashed[-1], [(repository, ranges[repository])]
+    return merge, []
 
 
 def _dev_review_release_landing(workspace, ctx, board, row, merge, ranges):
@@ -4318,12 +4380,19 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             # reviewed range holds the plan tip named in the closed line.
             landed, found = _dev_review_release_landing(
                 workspace, ctx, board, other, merged[1], ranges)
+        squashed = False
+        if not found:
+            landed, found = _dev_review_squash_landing(ctx, other, merged[1], ranges)
+            squashed = bool(found)
         if proof is not None:
             found = [item for item in found if item[0] == proof[1].casefold()]
         if not found:
-            raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range")
+            raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range: {merged[1]} "
+                             "(name a --range for its repository; where the plan branch was never cut, "
+                             "git fetch origin <merge> into that checkout)")
         repository, (base, head, root) = found[0]
-        if proof is not None and not _dev_ancestor(root, proof[3], landed):
+        # A squashed landing holds the READY-PROOF head through the recorded merge it repeats.
+        if proof is not None and not _dev_ancestor(root, proof[3], merged[1] if squashed else landed):
             raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the merge")
     for repository, (base, head, root) in ranges.items():
         result = _dev_git(root, "log", "--format=%B", f"{base}..{head}")
