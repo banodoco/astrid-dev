@@ -4548,6 +4548,34 @@ def _dev_review_by_hand_state(workspace, args):
     return ctx, row, progress
 
 
+def _dev_deployer_relay(workspace, ctx, board, message, reviewer):
+    """Whether a verdict post is the lane deployer's relay of the recorded reviewer's verdict.
+    A ChatGPT reviewer chat cannot post: on the orchestrator's REQUEST the deployer opens it and
+    relays its verdict, which the orchestrator records (deployer.md; Plan 121 R, #2691 7510052992).
+    The relay must name the recorded reviewer, and this plan's board must hold the orchestrator's
+    REQUEST to the deployer naming that reviewer. The deployer posts under its own run, so the
+    REQUEST, not the run line, ties the relay to this round. False for any other sender."""
+    deployer = _dev_role_ids(workspace, ctx, "deployer")
+    if (message.from_session not in deployer
+            or message.from_role not in {"deployer", message.from_session}):
+        return False
+    named = re.compile(rf"(?<![\w-]){re.escape(reviewer)}(?![\w-])")
+    if not named.search(message.body):
+        raise ValueError(f"a deployer's relayed verdict must name the recorded reviewer {reviewer}")
+    orchestrator = _dev_role_ids(workspace, ctx, "orchestrator")
+    for item in _dev_comments(ctx, board):
+        try:
+            request = _dev_parse_message(workspace, item.get("body") or "")
+        except ValueError:
+            continue
+        if (request.message_type == "REQUEST" and request.from_session in orchestrator
+                and message.from_session in {request.to_role, request.to_session}
+                and named.search(request.body)):
+            return True
+    raise ValueError(f"a deployer's relayed verdict needs the orchestrator's REQUEST to "
+                     f"{message.from_session} naming reviewer {reviewer} on this plan's board")
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -4566,10 +4594,13 @@ def _dev_review_verdict_state(workspace, args):
     document = _dev_document_file(args.file)
     message, verdict, findings = _dev_verdict_document(workspace, document)
     board = _dev_board(ctx)
-    if message.run != _dev_board_run(workspace, board):
+    relayed = _dev_deployer_relay(workspace, ctx, board, message, reviewer)
+    if not relayed and message.run != _dev_board_run(workspace, board):
         raise ValueError("verdict is for a different run")
-    if message.from_session != reviewer or message.from_role not in {"reviewer", reviewer}:
-        raise ValueError("verdict must name the recorded reviewer; manager may relay verbatim")
+    if not relayed and (message.from_session != reviewer
+                        or message.from_role not in {"reviewer", reviewer}):
+        raise ValueError("verdict must name the recorded reviewer; manager may relay verbatim "
+                         "the reviewer's own post or the lane deployer's relay of it")
     reviewed = re.findall(r"\breviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})", row.progress)
     if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body) for head in reviewed):
         raise ValueError("verdict must identify every exact reviewed head")
