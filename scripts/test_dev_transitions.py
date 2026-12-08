@@ -1795,6 +1795,33 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(_dev_task_ready_lines(self.workspace, args)[1].startswith("CHECK D-2:"))
         self.tasks.write_text(original, encoding="utf-8")
 
+    def test_task_ready_reads_a_dependency_id_that_ends_its_sentence(self):
+        # A Depends cell copied from a review finding ends its sentence ("…, PC-1.", Plan 121 R1.1,
+        # #2691 7510052992): the stop is not part of the last id, in this plan or another.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        other = self.projects / "99-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        row = "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |"
+        (other / "tasks.md").write_text(TASKS.replace(row, row.replace("D-1", "CC-5") + "\n"
+                                                      + row.replace("D-1", "CC-6").replace("[ ]", "[x]")),
+                                        encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        for depends, waiting in (("D-1.", "D-1"), ("D-1;", "D-1"), ("Plan 99 CC-5.", "Plan 99 CC-5"),
+                                 ("Plan 99 CC-6, CC-5.", "Plan 99 CC-5")):
+            with self.subTest(depends=depends):
+                self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                                       f"| D-2 Finish demo | N | {depends} |"), encoding="utf-8")
+                self.assertEqual(_dev_task_ready_lines(self.workspace, args)[1], f"WAITING D-2 on {waiting}")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |", "| D-2 Finish demo | N | D-9. |"),
+                              encoding="utf-8")
+        self.assertIn("D-9", _dev_task_ready_lines(self.workspace, args)[1])
+        self.tasks.write_text(original, encoding="utf-8")
+
     def test_merge_with_its_own_changes_closes_on_exact_merged_proof(self):
         self.define()
         self.claim()
@@ -2508,6 +2535,51 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "--base", self.base, "--head", merge)
         self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
                       "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
+
+    def test_review_verdict_records_the_deployers_relay_on_the_orchestrators_request(self):
+        """A ChatGPT reviewer chat cannot post: the deployer relays its verdict under its own run and
+        the orchestrator records it (deployer.md; Plan 121 R, #2691 7510052992 was refused)."""
+        from otto.boards import BoardMessage, format_message
+
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
+
+        def post(kind, sender, body, *, role=None, to="core-orchestrator", name="m"):
+            return format_message(BoardMessage(
+                run="dp-deployer-run", message_id=name, from_role=role or sender, to_role=to,
+                message_type=kind, reply_to=None, body=body, from_session=sender, to_session="all"),
+                extra_types=self.workspace.config.board_type_extensions)
+
+        body = (f"HOLD — reviewer `{self.REVIEWER}`, exact reviewed head {merge}.\n\n"
+                "## Finding 1. Fix the edge\n"
+                "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n")
+        verdict = ("review-verdict", self.plan, "R", self.document,
+                   "--session", self.ORCHESTRATOR, "--as", "manager")
+        self.document.write_text(post("HOLD", self.WORKER, body), encoding="utf-8")
+        self.refused("verdict is for a different run", *verdict)
+        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
+        self.refused(f"REQUEST to {self.DEPLOYER} naming reviewer {self.REVIEWER}", *verdict)
+        # Only the orchestrator's REQUEST to the deployer counts.
+        ask = f"REQUEST: start one fresh reviewer chat as {self.REVIEWER} for row R. Signed"
+        self.append_receipt(post("REQUEST", self.WORKER, ask, to=self.DEPLOYER, name="q1"))
+        self.refused("naming reviewer", *verdict)
+        self.append_receipt(post("REQUEST", self.ORCHESTRATOR, ask, role="core-orchestrator",
+                                 to=self.DEPLOYER, name="q2"))
+        self.document.write_text(post("HOLD", self.DEPLOYER, body.replace(f"`{self.REVIEWER}`", "x")),
+                                 encoding="utf-8")
+        self.refused(f"must name the recorded reviewer {self.REVIEWER}", *verdict)
+        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
+        self.accepted(*verdict)
+        self.assertRegex(self.tasks.read_text(encoding="utf-8"),
+                         r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
+        self.assertIn("| R1.1 Fix the edge (blocking) | N | D-1 |", self.tasks.read_text(encoding="utf-8"))
 
     def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
         self.lane_plan()
@@ -4117,6 +4189,38 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("[x] rounds used: 1 of 1;", self.tasks.read_text(encoding="utf-8"))
         self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
         self.check()
+
+    def test_verdict_reads_a_dependency_id_that_ends_its_sentence(self):
+        # Plan 121 R (#2691 7510052992): "Depends on: CC-4, RS1, CC-13D, CC-13-14, PC-1." was read
+        # as the unknown card `PC-1.`. The stop ends the sentence; it is not part of the id.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+
+        def write_verdict(*dependencies):
+            findings = "\n\n".join(
+                f"## Finding {n}. Fix edge {n}\nOutcome: Fix edge {n}\nRoute: N\nScope: demo.py\n"
+                f"Depends on: {depends}\nFocused proof: python3 -m unittest test_demo\nBlocking: yes"
+                for n, depends in enumerate(dependencies, 1))
+            self.message("HOLD", self.REVIEWER, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n{findings}", "review-dependency-stop")
+
+        # A stop does not hide an unknown id or a finding that depends on itself.
+        for depends in ("D-9.", "R1.1;"):
+            with self.subTest(depends=depends):
+                write_verdict(depends)
+                self.refused("unknown or circular review dependency", "review-verdict", *args)
+        write_verdict("D-1.", "D-1, R1.1.", "None.")
+        self.accepted("review-verdict", *args)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("| R1.2 Fix edge 2 (blocking) | N | D-1, R1.1. |", recorded)
+        self.assertIn("| R1.3 Fix edge 3 (blocking) | N | None. |", recorded)
 
     def test_verdict_refuses_finding_cycles_before_any_effect(self):
         self.define()
