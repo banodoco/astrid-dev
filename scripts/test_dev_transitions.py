@@ -2254,10 +2254,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         # Lane order is the Deployer line's (the copy first); one start, the line's per-tick limit.
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.other}] D-1",
@@ -2288,10 +2284,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
         send, lock = otto.effects._api, threading.Lock()
 
@@ -2333,10 +2325,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 lane="dp", hours=24, now=datetime.now(timezone.utc))))
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
         held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
         self.assertEqual(held[-1], "1 held, 1 open", held)
@@ -2360,10 +2348,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from task_flow import task_flow_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         now = datetime.now(timezone.utc)
         lines = task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now))
         text = "\n".join(lines)
@@ -2406,10 +2390,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         briefs = self.releases / "17" / "briefs"
         text = (briefs / "dp.md").read_text(encoding="utf-8")
         (briefs / "dq.md").write_text(text.replace("**Lane:** dp", "**Lane:** dq").replace(
@@ -2475,7 +2455,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         dp_brief = briefs / "dp.md"
         dp_brief.write_text(
             dp_brief.read_text(encoding="utf-8").replace(
-                "## Roles\n", "## Roles\n\n- **Ember:** at most 2 workers.\n", 1),
+                "## Roles\n", "## Roles\n\n- **Ember:** on, at most 2 workers.\n", 1),
             encoding="utf-8",
         )
         # Make D-1 N-route and D-2 an independent X-route card on self.other so we test both N (Ember) and X (ChatGPT).
@@ -2529,9 +2509,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 "3 held, chatgpt open 1 of 3, ember running 2; free 5, 0 admitted, account cap 9, account open 9, ember cap 2",
                 lines_full,
             )
-            # Without an Ember: line in the brief, N cards have no cap and still get ADMIT EMBER.
+            # `Ember: on` with no cap (owner, 8 Dec 2026): N cards go to Ember however many run.
             dp_brief.write_text(
-                dp_brief.read_text(encoding="utf-8").replace("- **Ember:** at most 2 workers.\n\n", ""),
+                dp_brief.read_text(encoding="utf-8").replace("- **Ember:** on, at most 2 workers.\n", "- **Ember:** on\n"),
                 encoding="utf-8",
             )
             lines_uncapped = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=0))
@@ -2542,7 +2522,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             )
             self.assertEqual(
                 lines_uncapped[-1],
-                "3 held, chatgpt open 1 of 3, ember running 2; free 0, 1 admitted, account cap 9, account open 9",
+                "3 held, chatgpt open 1 of 3, ember running 2; free 0, 1 admitted, account cap 9, account open 9, ember on",
                 lines_uncapped,
             )
 
@@ -2550,10 +2530,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         tasks = self.projects / f"{self.other}-wf3-scratch-two" / "tasks.md"
         text = tasks.read_text(encoding="utf-8")
         lines = text.splitlines(keepends=True)
@@ -2569,10 +2545,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
@@ -2590,10 +2562,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
@@ -2611,10 +2579,6 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
-        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
-            t = folder / "tasks.md"
-            t.write_text(t.read_text(encoding="utf-8").replace("| D-1 Build demo | N |", "| D-1 Build demo | X |"),
-                         encoding="utf-8")
         self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
@@ -2751,7 +2715,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
                          ["READY D-1", "1 ready, 0 held, 0 waiting, 0 to check"])
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
-        self.assertEqual(lines[-2:], [f"ADMIT EMBER [{self.plan}] D-1",
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
                                       "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"],
                          lines)
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", "worker-2")

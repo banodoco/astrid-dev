@@ -2874,17 +2874,18 @@ def _dev_lane_limits(text):
 _DEV_ACCOUNT_LINE = re.compile(
     r"(?m)^[-*]\s+\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers\b", re.I)
 _DEV_EMBER_HOLDER = re.compile(r"-e\d+$")
-_DEV_EMBER_LINE = re.compile(r"(?im)^(?:[-*]\s+)?(?:\*\*)?Ember:(?:\*\*)?\s*at most (\d+) workers\b")
+_DEV_EMBER_LINE = re.compile(r"(?im)^(?:[-*]\s+)?(?:\*\*)?Ember:(?:\*\*)?\s*on\b(?:,\s*at most (\d+) workers\b)?")
 
 
 def _dev_is_ember_holder(holder):
     return bool(holder and _DEV_EMBER_HOLDER.search(holder))
 
 
-def _dev_lane_ember_cap(text):
-    """The lane brief's `Ember: at most <k> workers` cap, or None when absent."""
+def _dev_lane_ember(text):
+    """The lane brief's Ember switch: (False, None) without an `Ember: on` line, (True, None) for
+    `Ember: on` (no cap; owner, 8 Dec 2026), (True, k) for `Ember: on, at most <k> workers`."""
     found = _DEV_EMBER_LINE.search(text)
-    return int(found[1]) if found else None
+    return (True, int(found[1]) if found[1] else None) if found else (False, None)
 
 
 def _dev_account_cap(release_text):
@@ -2998,16 +2999,16 @@ def _dev_task_holder_lines(workspace, args):
             path = found[0].relative_to(workspace.root)
         text = _dev_read(workspace, path)
         plans, cap, per_tick, line = _dev_lane_limits(text)
-        ember_cap = _dev_lane_ember_cap(text)
+        ember, ember_cap = _dev_lane_ember(text)
         prefixed = True
     else:
         ctx = _dev_context(workspace, args)
-        plans, prefixed, ember_cap = [ctx.number], False, None
+        plans, prefixed, ember, ember_cap = [ctx.number], False, False, None
         if free is not None:
             if not ctx.lane:
                 raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
-            ember_cap = _dev_lane_ember_cap(ctx.lane_text)
+            ember, ember_cap = _dev_lane_ember(ctx.lane_text)
             plans, prefixed = lane_plans, True
     lines, states, opens, posts = [], [], 0, {}
     # Each plan's board and branches are read together; results are taken in lane order.
@@ -3074,8 +3075,8 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember_cap=ember_cap)
-    ember_note = f", ember cap {ember_cap}" if ember_cap is not None else ""
+    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
     return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
 
 
@@ -3085,13 +3086,14 @@ def _dev_task_holder_lines(workspace, args):
 _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember_cap=None):
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
     """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
     writers, when the release page has one. Holders named `-e<n>` count only against
-    `ember_cap` (the brief's `Ember:` line), never against ChatGPT caps; when `ember_cap` is set,
-    N-route cards admit into Ember openings. Reads only; the deployer records an admitted resume
+    `ember_cap`, never against ChatGPT caps. With the brief's `Ember: on` line (`ember`), N-route
+    cards are admitted to Ember (`ADMIT EMBER`), uncapped unless the line sets `ember_cap`; without
+    it they start in ChatGPT like any card. Reads only; the deployer records an admitted resume
     with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
@@ -3113,7 +3115,7 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     for item in candidates:
         plan, card = item[:2]
         route = item[2] if len(item) > 2 else ""
-        if route == "N":
+        if ember and route == "N":
             if ember_openings is None or ember_openings > 0:
                 admits.append(f"ADMIT EMBER [{plan}] {card}")
                 if ember_openings is not None:
