@@ -969,9 +969,15 @@ def _dev_accountable_role(ctx, args):
 
 
 def _dev_task_claim_role(ctx, args):
-    """A deployer's plans take cards only from the named deployer; any other plan keeps the
-    manager guard."""
-    return "deployer" if _dev_deployer_plan(ctx) else "manager"
+    """A deployer's plans take cards from the named deployer, or from the lane orchestrator
+    holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
+    any other plan keeps the manager guard."""
+    if not _dev_deployer_plan(ctx):
+        return "manager"
+    orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    if args.session in orchestrator and getattr(args, "holder", None) in orchestrator:
+        return "orchestrator"
+    return "deployer"
 
 
 def _dev_claim_role(ctx, args):
