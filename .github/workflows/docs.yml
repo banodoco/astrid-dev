@@ -98,7 +98,13 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
-          python3 scripts/ci_records_only.py classify HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+          # Decide with main's classifier, never the candidate's (Otto CI-5T): a PR that edits
+          # the classifier is not records-only, and main without one takes the full path.
+          if git show HEAD^1:scripts/ci_records_only.py > "$RUNNER_TEMP/classify.py" 2>/dev/null; then
+            python3 -I "$RUNNER_TEMP/classify.py" classify HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'records_only=false\nplans=\n' | tee -a "$GITHUB_OUTPUT"
+          fi
 
   documentation-tests:
     # Full discovery on every runner; partition only execution, never selection.

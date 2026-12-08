@@ -41,7 +41,10 @@ class RecordsOnlyWorkflowTests(unittest.TestCase):
         self.assertIn("if: needs.classify.outputs.records_only != 'true'", tests)
         classify = self.workflow.split("  classify:\n", 1)[1].split("  documentation-tests:\n", 1)[0]
         self.assertIn("if: github.event_name == 'pull_request'", classify)
-        self.assertIn("scripts/ci_records_only.py classify", classify)
+        # The decision comes from main's copy of the classifier, not the candidate's.
+        self.assertIn("git show HEAD^1:scripts/ci_records_only.py", classify)
+        self.assertIn('"$RUNNER_TEMP/classify.py" classify HEAD^1 HEAD', classify)
+        self.assertIn("records_only=false", classify)
 
     def test_the_aggregate_accepts_skipped_shards_only_for_records(self):
         aggregate = self.workflow.split("  documentation:\n", 1)[1].split("  refresh-generated:\n", 1)[0]
