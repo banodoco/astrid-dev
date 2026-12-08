@@ -84,6 +84,7 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 - **A card names a repository with no plan branch.** Cut `release/<N>/plan-NNN` there yourself from that repository's `release/<N>/main` head. Add its row to the release page's Branches table and the plan's line in one PR, then give the deployer the branch and base sha. It is git-only, so you may hold it yourself.
 - **The tool leaves out a message you already ruled.** When `task ready` doesn't admit a RESUME or ruling you posted, tell the deployer in the same tick to deliver it into the chat by its comment id, and post the TOOL-FAULT to the Lead. Never change the card's records to get round the tool.
 - **A plan with nothing left for this release.** When every remaining row has moved to the next release by a recorded decision, the plan is complete for this one. Record the move on the rows and run `plan complete` yourself in the same PR.
+- **A card's full outcome needs files another area owns.** Ship the card's own part with a typed refusal where the missing piece would be, and write the rest in `claims left:`. Card the missing seam for the next release, with an owner from that area. Don't widen the card's scope.
 - **Something only the owner can fix:** a session's permissions, a browser, a sign-in, or spend. Send it to the Lead once, as a REQUEST naming what the owner must change. Meanwhile, keep the lane's other cards moving.
 
 ## Limits
