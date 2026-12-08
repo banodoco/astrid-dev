@@ -121,6 +121,45 @@ class SignalTest(unittest.TestCase):
         self.assertEqual([f.refs for f in bh.unanswered(ctx([both, c(14, 30, mailbox(
             "h3-orchestrator", "x-orchestrator", "ANSWER", "a", "m-5", reply_to="m-4"))]))], [["13"]])
 
+    def test_a_later_ask_from_the_same_sender_to_the_same_recipient_supersedes_and_a_status_does_not(self):
+        # Five dependable-deployer-manager BLOCKEDs to dependable-orchestrator on #3192 stayed listed after
+        # newer ones (8 Dec 2026). The newest ask is the live one.
+        def blocked(id, minutes_ago, reply_to="none"):
+            return c(id, minutes_ago, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", f"ask {id}", f"m-{id}", reply_to))
+        asks = [blocked(10, 200), blocked(11, 150, "m-10"), blocked(12, 90, "m-11")]
+        self.assertEqual([f.refs for f in bh.unanswered(ctx(asks))], [["12"]])
+        # A deployer posts a STATUS every tick: it never supersedes a live ask.
+        status = c(15, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "next tick", "m-15"))
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([blocked(10, 200), status]))], [["10"]])
+        self.assertEqual([f.refs for f in bh.unanswered(ctx(asks + [status]))], [["12"]])
+
+    def test_a_later_post_to_a_different_recipient_or_board_does_not_supersede(self):
+        ask = c(10, 90, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "ask", "m-10"))
+        other_recipient = c(11, 30, mailbox("dd-deployer-manager", "release-16-lead", "BLOCKED", "other", "m-11"))
+        other_sender = c(12, 30, mailbox("dd-p35-manager", "dd-orchestrator", "BLOCKED", "other", "m-12"))
+        other_board = ctx([ask, c(13, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "s", "m-13"))])
+        other_board.posts[1].board = 2
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([ask, other_recipient, other_sender]))], [["10"]])
+        self.assertEqual([f.refs for f in bh.unanswered(other_board)], [["10"]])
+
+    def test_an_ask_is_answered_once_every_card_it_names_is_closed_or_released(self):
+        ask = c(10, 90, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED",
+                                "CR-3b and S35-2dR are not admitted; task ready admits 0.", "m-10"))
+        before = c(9, 120, mailbox("dd-orchestrator", "all", "RELEASE",
+                                   "RELEASE CR-3b holder: x\n<!-- otto:plan:128:task:CR-3b:release:x -->", "m-9"))
+        merged = c(11, 40, mailbox("dd-orchestrator", "all", "MERGED",
+                                   "MERGED CR-3b abc\n<!-- otto:plan:128:task:CR-3b:merge:abc -->", "m-11"))
+        released = c(12, 30, mailbox("dd-orchestrator", "all", "RELEASE",
+                                     "RELEASE S35-2dR holder: y\n<!-- otto:plan:35:task:S35-2dR:release:y -->", "m-12"))
+        # Card ids come from tasks.md when the plan is at hand, else from the board's markers.
+        held = c(8, 180, mailbox("dd-orchestrator", "all", "RESERVATION",
+                                 "<!-- otto:plan:35:task:S35-2dR:holder:y -->", "m-8"))
+        # A card closed before the ask, or only one of the two named, leaves it open.
+        with patch("board_health.included_plans", return_value=[]):
+            self.assertEqual([f.refs for f in bh.unanswered(ctx([held, before, ask]))], [["10"]])
+            self.assertEqual([f.refs for f in bh.unanswered(ctx([held, ask, merged]))], [["10"]])
+            self.assertEqual(bh.unanswered(ctx([held, ask, merged, released])), [])
+
     def test_lead_names_accept_each_spelling_of_the_release(self):
         for release in ("17", "release-17", "r17"):
             self.assertEqual(bh.lead_names(release)[0], "release-17-lead")
