@@ -271,9 +271,25 @@ def _duty_name(p: Post) -> str:
     return p.sender
 
 
+# A role in the release's Lane slots table checks in every 30 minutes; two missed slots is quiet.
+SLOT_QUIET_HOURS = 65 / 60
+
+
+def slot_roles(root: Path, release: str) -> set[str]:
+    """The backticked roles in `releases/<release>.md`'s `### Lane slots` table."""
+    page = root / "releases" / f"{release}.md"
+    if not page.is_file():
+        return set()
+    section = page.read_text(encoding="utf-8").partition("### Lane slots")[2].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    return set(re.findall(r"^\| `(" + NAME + r")` \|", section, re.M))
+
+
 def quiet(ctx: Context) -> list[Finding]:
-    """A session with an hourly duty that has not posted for more than two hours (one silent for over
-    12 hours is taken as stood down; `boards.py roster` shows it)."""
+    """A session with an hourly duty that has not posted for more than two hours, or, for a role in
+    the Lane slots table, for two of its 30-minute slots (owner, 8 Dec 2026: the core and dependable
+    deployers sat silent for three hours before this fired). One silent for over 12 hours is taken as
+    stood down; `boards.py roster` shows it."""
+    slotted = slot_roles(ctx.root, ctx.release)
     last: dict[str, Post] = {}
     for p in ctx.posts:
         name = _duty_name(p)
@@ -283,7 +299,7 @@ def quiet(ctx: Context) -> list[Finding]:
     out = []
     for name, p in sorted(last.items()):
         age = (ctx.now - p.at).total_seconds() / 3600
-        if 2 < age <= 12 and name not in stopped:
+        if (SLOT_QUIET_HOURS if name in slotted else 2) < age <= 12 and name not in stopped:
             out.append(Finding("quiet", name, f"last post {age:.1f} h ago on #{p.board}", [str(p.id)]))
     return out
 

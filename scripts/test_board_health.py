@@ -78,6 +78,22 @@ class SignalTest(unittest.TestCase):
                               c(3, 20 * 60, "STATUS r16-lead to: all")]))
         self.assertEqual([f.subject for f in found], ["r16-qualifier"])
 
+    def test_quiet_flags_a_slotted_role_after_two_missed_slots(self):
+        """A role in the Lane slots table checks in every 30 minutes, so 70 minutes silent is quiet;
+        an unslotted manager still has two hours."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "releases").mkdir()
+            (root / "releases" / "16.md").write_text(
+                "### Lane slots\n\n| Role | Plans | Lane | Minutes past the hour |\n| --- | --- | --- | --- |\n"
+                "| `h3-deployer-manager` | 66 | H3 | :20 and :50 |\n\n## Rulings\n", encoding="utf-8")
+            posts = [c(1, 70, mailbox("h3-deployer-manager", "h3-orchestrator", "STATUS", "slot: :20/:50", "m-1")),
+                     c(2, 70, "STATUS a-manager to: b-orchestrator")]
+            self.assertEqual([f.subject for f in bh.quiet(ctx(posts, root=root))], ["h3-deployer-manager"])
+            posts[0] = c(1, 50, mailbox("h3-deployer-manager", "h3-orchestrator", "STATUS", "slot: :20/:50", "m-1"))
+            self.assertEqual(bh.quiet(ctx(posts, root=root)), [])
+
     def test_quiet_names_a_bare_role_by_its_from_session(self):
         body = mailbox("manager", "orchestrator", "STATUS", "ok", "m-1").replace(
             "\nto:", "\nfrom_session: r17-p09-manager\nto:", 1)
