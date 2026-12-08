@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -969,9 +970,15 @@ def _dev_accountable_role(ctx, args):
 
 
 def _dev_task_claim_role(ctx, args):
-    """A deployer's plans take cards only from the named deployer; any other plan keeps the
-    manager guard."""
-    return "deployer" if _dev_deployer_plan(ctx) else "manager"
+    """A deployer's plans take cards from the named deployer, or from the lane orchestrator
+    holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
+    any other plan keeps the manager guard."""
+    if not _dev_deployer_plan(ctx):
+        return "manager"
+    orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    if args.session in orchestrator and getattr(args, "holder", None) in orchestrator:
+        return "orchestrator"
+    return "deployer"
 
 
 def _dev_claim_role(ctx, args):
@@ -1475,6 +1482,7 @@ def _dev_legacy_38_01(ctx, row, board, run):
         7263351095: ("MERGED 38-01 mocked-broker fixture", fixture,
                      "46309111694", "closed:", "claims left:"),
     }
+    _dev_prefetch(f"/repos/banodoco/astrid-dev/issues/comments/{identity}" for identity in receipts)
     for identity, required in receipts.items():
         item = _dev_api("GET", f"/repos/banodoco/astrid-dev/issues/comments/{identity}")
         if (not isinstance(item, dict) or item.get("id") != identity
@@ -1667,6 +1675,35 @@ def _dev_check_dependencies(ctx, row, closures=None):
 
 
 def _dev_api(method, endpoint, payload=None):
+    # Inside a read-only command (`_dev_reads_once`) each identical GET is sent once per run.
+    reads = _DEV_READS
+    if reads is None or method != "GET" or payload is not None:
+        return _dev_api_send(method, endpoint, payload)
+    import copy
+
+    # Every caller gets its own copy, so one caller's edits never reach another's read.
+    return copy.deepcopy(_dev_read_once(reads, endpoint).result())
+
+
+def _dev_read_once(reads, endpoint):
+    """The outcome of GET `endpoint` in `reads`: the first caller sends it, concurrent and later
+    callers wait for and share its result or its failure."""
+    from concurrent.futures import Future
+
+    with _DEV_READS_LOCK:
+        outcome, first = reads.get(endpoint), endpoint not in reads
+        if first:
+            outcome = reads[endpoint] = Future()
+    if first:
+        try:
+            with _DEV_SENDS:
+                outcome.set_result(_dev_api_send("GET", endpoint))
+        except BaseException as exc:
+            outcome.set_exception(exc)
+    return outcome
+
+
+def _dev_api_send(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
     # Reads go through the conditional-request cache, where an unchanged read
     # is free; a test that replaces Otto's transport keeps its fake.
@@ -1679,16 +1716,80 @@ def _dev_api(method, endpoint, payload=None):
     return _api(method, endpoint, payload)
 
 
+# Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
+# each a `gh` process of about half a second; one after another they took 40-80 s (#2696).
+# `_dev_reads_once` sends each identical GET once and lets `_dev_concurrently` overlap
+# independent reads, at most `_DEV_SENDS` at a time.
+_DEV_READS = None
+_DEV_READS_LOCK = threading.Lock()
+_DEV_SENDS = threading.BoundedSemaphore(16)
+
+
+class _dev_reads_once:
+    """Context manager: within it, `_dev_api` GETs are read once per endpoint and
+    `_dev_concurrently` runs its calls together. Nested uses share the outermost's reads."""
+
+    def __enter__(self):
+        global _DEV_READS
+        with _DEV_READS_LOCK:
+            self.outer = _DEV_READS is None
+            if self.outer:
+                _DEV_READS = {}
+        return self
+
+    def __exit__(self, *exc):
+        global _DEV_READS
+        if self.outer:
+            with _DEV_READS_LOCK:
+                _DEV_READS = None
+        return False
+
+
+def _dev_concurrently(function, items):
+    """One outcome per item, whose `.result()` returns or raises `function(item)`. Inside
+    `_dev_reads_once` the calls start together on threads; outside, each runs when its result
+    is asked for, so a caller that takes the results in order behaves as a plain loop would."""
+    items = list(items)
+    if _DEV_READS is None or len(items) < 2:
+        return [SimpleNamespace(result=lambda item=item: function(item)) for item in items]
+    from concurrent.futures import ThreadPoolExecutor
+
+    pool = ThreadPoolExecutor(max_workers=min(len(items), 8), thread_name_prefix="dev-read")
+    try:
+        return [pool.submit(function, item) for item in items]
+    finally:
+        pool.shutdown(wait=False)
+
+
+def _dev_prefetch(endpoints):
+    """Start the GETs of `endpoints` together, inside `_dev_reads_once` only. Their callers then
+    read each one (its result or its failure) from the cache, in their own order."""
+    reads = _DEV_READS
+    if reads is None:
+        return
+    with _DEV_READS_LOCK:
+        endpoints = [endpoint for endpoint in dict.fromkeys(endpoints) if endpoint not in reads]
+
+    # A failure is kept with the read, for its own caller to see.
+    for outcome in _dev_concurrently(lambda endpoint: _dev_read_once(reads, endpoint), endpoints):
+        outcome.result()
+
+
 def _dev_pages(endpoint, *, issues=False):
+    def url(page):
+        return endpoint + "?" + ("state=all&" if issues else "") + f"per_page=100&page={page}"
+
     for page in range(1, 10001):
-        query = ("state=all&" if issues else "") + f"per_page=100&page={page}"
-        result = _dev_api("GET", endpoint + "?" + query)
+        result = _dev_api("GET", url(page))
         if (not isinstance(result, list) or len(result) > 100
                 or any(not isinstance(item, dict) for item in result)):
             raise ValueError("GitHub REST returned a malformed evidence page")
         yield from result
         if len(result) < 100:
             return
+        # A full page: inside `_dev_reads_once`, read the next few together (a page past the
+        # end is an empty list, read and never used).
+        _dev_prefetch(url(ahead) for ahead in range(page + 1, page + 5))
     raise ValueError("GitHub REST evidence pagination did not terminate")
 
 
@@ -1732,8 +1833,13 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
 
 
 def _dev_comments(ctx, board):
-    return tuple(_dev_pages(
-        f"/repos/{ctx.repository}/issues/{board['number']}/comments"))
+    endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
+    count = board.get("comments")
+    if type(count) is int and count >= 0:
+        # The board says how many pages there are: read them together. `_dev_pages` still walks
+        # them in order and goes on past the last if comments arrived since the board was read.
+        _dev_prefetch(f"{endpoint}?per_page=100&page={page}" for page in range(1, count // 100 + 2))
+    return tuple(_dev_pages(endpoint))
 
 
 def _dev_parse_message(workspace, body):
@@ -2211,6 +2317,12 @@ def _dev_reservation_problems(ctx, row, holder):
 
 def _dev_task_ready_lines(workspace, args):
     """Read-only: one READY/HELD/WAITING/CHECK line per open non-review card."""
+    # One run reads each GitHub endpoint once and overlaps independent reads (#2696).
+    with _dev_reads_once():
+        return _dev_task_ready_run(workspace, args)
+
+
+def _dev_task_ready_run(workspace, args):
     if getattr(args, "held", False) or getattr(args, "lane", None) or getattr(args, "free", None) is not None:
         return _dev_task_holder_lines(workspace, args)
     ctx = _dev_context(workspace, args)
@@ -2227,21 +2339,21 @@ def _dev_task_ready_lines(workspace, args):
         # Guard messages already lead with the card id.
         lines.append(f"{kind} {text.replace(': ' + text.split(':')[0] + ': ', ': ', 1)}")
 
-    for row in ctx.rows:
+    def card(row):
+        """The (kind, text) line of one row, or None when the row is not a card to list."""
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
         if (_DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx)
                 or row.progress.startswith(("[~]", "declined: "))
                 or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
                 # An observation row ("Open") is carried to a review, not a card.
                 or row.progress == "Open"):
-            continue
+            return None
         closure = closures.get(row.task_id)
         if closure:
             # Closed by task close or accept, whose tick is still only in a progress checkout:
             # not a card to offer or hold, and the debt stays visible until the progress PR lands.
-            add("CHECK", f"{row.task_id}: closed on the board ({closure['url'] or 'comment ' + closure['id']}); "
-                         "its tick is not on main yet — land the progress PR")
-            continue
+            return "CHECK", (f"{row.task_id}: closed on the board ({closure['url'] or 'comment ' + closure['id']}); "
+                             "its tick is not on main yet — land the progress PR")
         try:
             if _dev_is_38_continuation(ctx, row):
                 holder = _dev_38_continuation_state(row)[1]
@@ -2249,26 +2361,22 @@ def _dev_task_ready_lines(workspace, args):
                 found = _DEV_HOLDER.search(row.progress)
                 holder = found[1] if found else None
             if holder:
-                add("HELD", f"{row.task_id} by {holder}")
-                continue
+                return "HELD", f"{row.task_id} by {holder}"
             # A row carried to a later release is not a card to offer in this one.
             carried = re.match(r"Release (\d+) \(", row.progress)
             if (carried and int(carried[1]) > int(ctx.release)
                     and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))):
-                add("WAITING", f"{row.task_id} on Release {carried[1]}")
-                continue
+                return "WAITING", f"{row.task_id} on Release {carried[1]}"
             # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
             # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
             hold = _DEV_RECORDED_HOLD.match(row.progress)
             if hold:
-                add("WAITING", f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
-                               f"{hold[2].strip()}")
-                continue
+                return "WAITING", (f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
+                                   f"{hold[2].strip()}")
             try:
                 problems = _dev_claim_problems(ctx, row, None, closures)
             except _DevWaiting as exc:
-                add("WAITING", f"{row.task_id} on {exc.waiting}")
-                continue
+                return "WAITING", f"{row.task_id} on {exc.waiting}"
             except ValueError as exc:
                 try:
                     unclosed = [d.task_id for d in _dev_dependencies(ctx, row)
@@ -2276,21 +2384,24 @@ def _dev_task_ready_lines(workspace, args):
                 except ValueError:
                     unclosed = []
                 if unclosed:
-                    add("WAITING", f"{row.task_id} on {', '.join(unclosed)}")
-                else:
-                    add("CHECK", f"{row.task_id}: {exc}")
-                continue
+                    return "WAITING", f"{row.task_id} on {', '.join(unclosed)}"
+                return "CHECK", f"{row.task_id}: {exc}"
             if problems:
-                add("CHECK", f"{row.task_id}: {'; '.join(problems)}")
-            else:
-                prose = []
-                _dev_dependencies(ctx, row, prose)
-                note = ", ".join(prose)
-                if len(note) > 80:
-                    note = note[:79].rstrip() + "…"
-                add("READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id)
+                return "CHECK", f"{row.task_id}: {'; '.join(problems)}"
+            prose = []
+            _dev_dependencies(ctx, row, prose)
+            note = ", ".join(prose)
+            if len(note) > 80:
+                note = note[:79].rstrip() + "…"
+            return "READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id
         except (ValueError, OSError, RuntimeError) as exc:
-            add("CHECK", f"{row.task_id}: {exc}")
+            return "CHECK", f"{row.task_id}: {exc}"
+
+    # Each card's checks read GitHub on their own; run them together, list them in row order.
+    for outcome in _dev_concurrently(card, ctx.rows):
+        line = outcome.result()
+        if line:
+            add(*line)
     lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
                  f"{counts['WAITING']} waiting, {counts['CHECK']} to check")
     return lines
@@ -2551,15 +2662,23 @@ def _dev_account_open(workspace, release, now, counted):
     from records import is_lane_brief, lane_brief, lane_deployer
 
     base = get_workspace().relative_path("releases").as_posix()
-    for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
-        text = _dev_read(workspace, path.relative_to(workspace.root))
-        if not (is_lane_brief(text) and lane_deployer(text)
-                and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
-            continue
-        for number in _dev_lane_limits(text)[0]:
-            if number not in counted:
-                counted[number] = sum(s["state"] in _DEV_OPEN_STATES
-                                      for s in _dev_plan_holders(workspace, number, now)[1])
+    numbers, failure = [], None
+    try:
+        for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
+            text = _dev_read(workspace, path.relative_to(workspace.root))
+            if not (is_lane_brief(text) and lane_deployer(text)
+                    and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
+                continue
+            numbers += [number for number in _dev_lane_limits(text)[0]
+                        if number not in counted and number not in numbers]
+    except Exception as exc:
+        # Raised after the plans read before it, as a brief-by-brief walk would.
+        failure = exc
+    holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), numbers)
+    for number, outcome in zip(numbers, holders):
+        counted[number] = sum(s["state"] in _DEV_OPEN_STATES for s in outcome.result()[1])
+    if failure is not None:
+        raise failure
     return sum(counted.values())
 
 
@@ -2572,9 +2691,13 @@ def _dev_plan_holders(workspace, number, now):
     posts = _dev_board_posts(_dev_comments(ctx, board))
     # `task ready --free` reads the same posts for the plan's board closes.
     ctx.posts = posts
-    held = {m[1] for post in posts if post["kind"] == "STATUS"
-            for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$", post["body"])] if m}
+    # A push only bears on a card the board still holds: one whose RESERVATION a RELEASE or MERGED
+    # answered has no state left for it to change. Every card ever reserved, each in every code
+    # repository, was most of this read's GitHub calls (#2696).
+    held = [state["card"] for state in _dev_holder_states(posts, ctx.number, orchestrators, now)]
     repositories = _dev_push_repositories(ctx)
+    _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
+                  for card in held for repository in repositories)
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
     return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes)
 
@@ -2630,8 +2753,10 @@ def _dev_task_holder_lines(workspace, args):
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
             plans, prefixed = lane_plans, True
     lines, states, opens, posts = [], [], 0, {}
-    for number in plans:
-        ctx, found = _dev_plan_holders(workspace, number, now)
+    # Each plan's board and branches are read together; results are taken in lane order.
+    holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), plans)
+    for number, outcome in zip(plans, holders):
+        ctx, found = outcome.result()
         posts[number] = getattr(ctx, "posts", None)
         for state in found:
             state["plan"], state["ctx"] = number, ctx
@@ -2647,6 +2772,9 @@ def _dev_task_holder_lines(workspace, args):
     summary = f"{len(states)} held, {opens} open"
     if free is None:
         return lines + [summary]
+    # Each lane plan's READY cards are checked while the account's other lanes are read.
+    readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
+        workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
     room, account = None, ""
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
@@ -2656,10 +2784,10 @@ def _dev_task_holder_lines(workspace, args):
         account_open = _dev_account_open(workspace, release, now, counted)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates = []
-    for number in plans:
+    for number, ready_lines in zip(plans, readies):
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
-        for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))):
+        for ready in ready_lines.result():
             card = re.fullmatch(r"READY (\S+)", ready)
             if not card or (number, card[1]) in held_cards:
                 continue

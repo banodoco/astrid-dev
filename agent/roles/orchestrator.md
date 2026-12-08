@@ -121,6 +121,7 @@ Choose the workstream that fits the environment and assignment; these are **path
 - [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
+- [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md) — Run a lane's judgement when a deployer runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the deployer's next tick can fill every slot.
 - [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
 - [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
 <!-- workstreams:end -->
@@ -158,7 +159,6 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
-- [Orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
