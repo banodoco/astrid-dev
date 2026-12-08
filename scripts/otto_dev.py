@@ -3994,6 +3994,10 @@ def _dev_accept_checks(workspace, args, problems):
     run_id = None
     if proof is not None:
         def inherited(red):
+            if forward is not None and _dev_accept_check(problems, _dev_accept_repaired, workspace, ctx, board,
+                                                         args, message, comment, forward):
+                # The forward-merge's own run, checked green by `_dev_accept_forward`, is the proof.
+                return True
             return bool(_dev_accept_check(problems, _dev_accept_inherited, workspace, ctx, board, args,
                                           message, comment, red))
         run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
@@ -4076,7 +4080,10 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
                                      "worker: fix the failing proof, push, run it on the tip, then post a "
                                      "READY-PROOF naming the green run; or, when every failure also fails on "
                                      "the base, the orchestrator posts a RULING on the READY-PROOF that says "
-                                     "`0 new failures by id` and names the base run, then --approved <ruling>"))
+                                     "`0 new failures by id` and names the base run, then --approved <ruling>; "
+                                     "or, when the orchestrator's forward-merge repairs the failures, a RULING "
+                                     "saying `repaired by forward-merge <sha>` with --forward-merge and a green "
+                                     "--forward-run"))
     return run_id
 
 
@@ -4096,6 +4103,22 @@ def _dev_accept_inherited(workspace, ctx, board, args, proof_message, proof_comm
     body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
     runs = {found for pair in _DEV_RULING_RUNS.findall(body) for found in pair if found}
     return bool(_DEV_NO_NEW_FAILURES.search(body)) and bool(runs - {str(red)})
+
+
+_DEV_REPAIRED_BY = re.compile(r"(?i)\brepaired by forward-merge ([0-9a-f]{12,40})\b")
+
+
+def _dev_accept_repaired(workspace, ctx, board, args, proof_message, proof_comment, merge):
+    """Whether --approved is the orchestrator's RULING on this READY-PROOF saying `repaired by
+    forward-merge <sha>` for this `merge`: the proof run is red only on a step the orchestrator owns
+    (a regenerated manifest, vendor or pin) that the forward-merge repairs, and the forward run, checked
+    green on the merge itself, is the proof (H3 RS1.4, #3149 7522337240)."""
+    if not proof_message or not getattr(args, "approved", None):
+        return False
+    if not _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment):
+        return False
+    body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    return any(merge.startswith(found) for found in _DEV_REPAIRED_BY.findall(body))
 
 
 def _dev_proof_child(repository, sha, head, text):

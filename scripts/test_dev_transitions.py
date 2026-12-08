@@ -2982,6 +2982,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"MERGED D-1 {merge}", merged)
         self.assertIn(f"forward-merge {merge}: proof tip {self.head} onto the plan head", merged)
 
+    def test_accept_takes_a_red_proof_the_orchestrators_forward_merge_repaired(self):
+        """H3 RS1.4 (#3149 7522337240): the proof run is red only on a manifest the worker could not
+        regenerate; the orchestrator regenerated it in the forward-merge, whose run is green. Its
+        RULING `repaired by forward-merge <sha>` lets that green run stand for the red proof."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("not a green completed run", *forward)
+        # A ruling naming another merge repairs nothing.
+        self.refused_accept("not a green completed run", *forward, "--approved",
+                            self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {moved[:12]}"))
+        approved = self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {merge[:12]}")
+        # The repair needs the forward run green.
+        state = self.state()
+        state["runs"]["11"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward, "--approved", approved)
+        state["runs"]["11"]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
     def test_accept_refuses_a_forward_merge_run_from_another_workflow(self):
         # The forward run is the same proof re-run: any other green workflow on the merge is no proof.
         self.accept_setup()
