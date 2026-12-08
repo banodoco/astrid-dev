@@ -3620,6 +3620,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", *self.review_args(self.REVIEWER, plan_tip))
         self.assertIn(f"reviewed: {self.base}...{plan_tip}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_review_start_reads_main_where_the_plan_branch_was_never_cut(self):
+        """Plan 121 R (#2696 7507604226): astrid-dev's release/17/plan-121 was never cut; R17-0's
+        recorded merge lives on no branch and its change reached main squashed as #2717."""
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        # The plan branch is gone; main holds the same change as one squashed commit.
+        squash = self.git("commit-tree", f"{merge}^{{tree}}", "-p", self.base, "-m", "squash D-1 (#1)")
+        self.git("update-ref", "refs/remotes/origin/main", squash)
+        self.git("update-ref", "-d", f"refs/remotes/origin/{self.plan_branch}")
+        self.refused(f"fetch recorded plan branch origin/{self.plan_branch}", "review-start",
+                     *self.review_args(self.REVIEWER, squash))
+        release = self.releases / "17.md"
+        body, rows = re.subn(r"(?m)^(\| astrid-dev \| \x60release/17/main\x60 \| release \| [^\n]*\n)",
+                             lambda found: f"{found[1]}| astrid-dev | `{self.plan_branch}` | plan {int(self.plan)} | "
+                             "not yet cut | open |\n", release.read_text(encoding="utf-8"))
+        self.assertEqual(rows, 1)
+        release.write_text(body, encoding="utf-8")
+        # A head that is not on main is refused.
+        other = self.git("commit-tree", f"{self.base}^{{tree}}", "-p", self.base, "-m", "elsewhere")
+        self.refused("is not yet cut; review a head on fetched origin/main", "review-start",
+                     *self.review_args(self.REVIEWER, other))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, squash))
+        self.assertIn(f"reviewed: {self.base}...{squash}", self.tasks.read_text(encoding="utf-8"))
+
     def test_accept_review_dependency_uses_verdict_not_merge(self):
         self.define()
         self.claim()
