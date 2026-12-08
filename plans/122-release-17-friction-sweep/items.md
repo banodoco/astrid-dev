@@ -226,27 +226,27 @@ SW-0b turns unresolved distinct causes into one existing or new `idea` note apie
 
 | Entry | Evidence | Why later | Disposition at close |
 | --- | --- | --- | --- |
-| I1 / #2585 | SW-1 accepted source | Installed no-enqueue and shared guard unproved | Core lexical-guard owner decision; Q6/Q10 |
+| I1 / #2585 | SW-1 accepted source | Installed no-enqueue and shared guard unproved | Release 18 shared lexical-guard owner unresolved (Core coordination); Q6/Q10 |
 | I2 / #2584 | Existing restart/time error reports | No new down authority | 38/09 existing owners; Q3/Q6/Q7/Q10 |
 | I3 / #2579 | Joined 47575053792 green | Actual installed long-root render unproved | Q6/Q10 existing rendering owner |
 | I4 / #1433 | Preview timeout/retry report | Installed retry witness absent | Existing App/Runtime preview owner; Q6/Q10 |
 | I5 / #1397 | Prior in-process repair | No no-egress witness | Existing action errors owner; Q12, Q7/Q9 if supported recovery/billing affected |
 | I6 / #1408 | Parity symptom 3 joined | CLI/root/traceback residual | Existing owner; Q2/Q4/Q10 |
 | I7 / #2586 | Lead #2696/7447732221 | Explicitly removed from 122 to Retake | Retake joined source; Q2/Q10 launcher |
-| I8 / #1253 | Fresh #1253/7482681525 | Missing validation path; source diagnostic not structural repair | Core/Lead RN-3 correlation and owner decision; Q6/Q10 |
+| I8 / #1253 | Fresh #1253/7482681525 | Missing validation path; source diagnostic not structural repair | Existing Plan 87 RN-3 contract owner; correlation receipt left; Q6/Q10 |
 | I9 / #2578 | Core #2690/7473212668 | Installed refusal and strict audit red | 87-I9, existing Lead Chrome hold; Q6/Q10 not waived |
 | I10 / #1262 | Native paused seek | No installed witness | Plan 124 Q6/Q10 |
 | I11 / #746 | Core verify-and-route; #3082 | Multi-sink attribution and strict checker red | VibeComfy R18 producer; Q4/Q6/Q10 existing support; only new OpenShell Q8 deferred |
 | I12 / #581 | Setup cause | Producer witness | 94/R16 90 existing producer; Q2/Q4/Q10 |
 | I13 / #2811 | Reviewed #3160 Vision cause; 47705943733 | Pointer/follow-up claims left; non-freeze historical intake | Vision owner via Lead, App #372/#323 coordination; Q1/Q12 |
-| I14 / #2812 | I14-D exact Mac/Darwin proof | Same historical refusal, current head not covered | Core/Lead RN-3 correlation with #1253; Q6/Q10 |
+| I14 / #2812 | I14-D exact Mac/Darwin proof | Same historical refusal, current head not covered | Existing Plan 87 RN-3 contract owner; correlation with #1253 left; Q6/Q10 |
 | I15 / #3274 | Exact joined 47953584905 green | No installed claim | Q12/Q10; source joined |
 | I16 / #3277 | Six docs edits joined | Item 7 explicitly excluded by Lead #2696/7485480581 | Q12, Q6/Q10 if supported build; existing docs owner |
 | App-intro #3288–3298 | Lead placement/owner decisions | Exact join and vendor-lock receipts pending | Existing contributor / Lead / 126 TS-18; rows in evidence |
 | 2084 #3420 and linked issues | Lead #2696/7498875534 | Combined Agent/Runtime join receipt and label reconciliation | Existing Lead/contributor; per-issue qualification routes in evidence |
-| Final comparison | Exact SHA/run inventory in evidence | No matching full plan comparator; no local checkout | BLOCKED: Core supplies matching by-ID proof; Q1; structural check outstanding |
+| Final comparison | Exact SHA/run inventory in evidence | No matching full plan comparator; no local checkout | Plan 124/Qualifier Q1 matched by-ID proof (claim left); structural check run by core-orchestrator |
 
-**SW-2 partial closeout, 8 Dec:** [SW-2 closeout evidence](evidence/sw-2-closeout.md) records the exact 92 live release-labelled issue dispositions, 28 historical direct-read exclusions, additional accepted bring-ins, and scoped versus final regression comparison. Rows above retain outstanding supported claims and explicitly routed decisions; no owner waiver, issue closure or final qualification is implied. SW-2 remains BLOCKED on the matched final comparison and unresolved owner/receipt decisions.
+**SW-2 closeout, 8 Dec:** [SW-2 closeout evidence](evidence/sw-2-closeout.md) records the exact 92 live release-labelled issue dispositions, 28 historical direct-read exclusions, additional accepted bring-ins, and scoped versus final regression comparison. Rows above retain outstanding supported claims and explicitly routed decisions; no owner waiver, issue closure or final qualification is implied. Per [Core ruling #2690/7501939231](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7501939231), the ledger is ready for review; Q1 comparison belongs to Plan 124/qualification, residual routes go to existing owners or explicitly named Release 18 entries in the ledger, and installed qualification stays open. No new failure IDs inferred; check run by core-orchestrator.
 
 
 **R16 carry intake, 5 Dec:** Lead assigned [#2811 and #2812](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413487073) as non-freeze-gating sweep intake. I13: the current App copy push recorded App copy push has 16 explicit failed `public-astrid-vision-roadmap.spec.ts` IDs across two projects; its test intercepts the feed with a fixture, so the exact fixture and published-feed causes must be distinguished. See [comparison and run links](https://github.com/banodoco/astrid-dev/blob/main/releases/17/evidence/forward-baseline-2026-12-04/app-copy/README.md). I14: `tests/integrations/test_r14_builtin_transitions.py::test_new_builtin_transition_choices_commit_and_visualize` is recorded as failing on the Darwin source route in [R16 dry-run evidence](https://github.com/banodoco/astrid-dev/blob/main/releases/16/evidence/dry-run-2026-12-02/1a-ci/README.md); recheck the exact live base before deciding the fix. Neither historical result proves current installed behaviour. No new writer or code change is authorized by these intake rows; coordinate overlapping functions with their existing owners.
