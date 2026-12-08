@@ -2387,7 +2387,7 @@ def _dev_task_ready_run(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] != "active":
         raise ValueError("task ready requires an active authorized plan (start-session)")
-    lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK"), 0)
+    lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK", "REVIEW"), 0)
     # The board's MERGED posts close cards before their ticks reach main, and its RESERVATIONs
     # hold cards before main shows a holder; read the board once.
     posts = getattr(args, "posts", None)
@@ -2407,8 +2407,10 @@ def _dev_task_ready_run(workspace, args):
 
     def card(row):
         """The (kind, text) line of one row, or None when the row is not a card to list."""
+        if _DEV_REVIEW.fullmatch(row.task_id):
+            return _dev_review_due(ctx, row, closures)
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
-        if (_DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx)
+        if (_dev_closed(row, ctx)
                 or row.progress.startswith(("[~]", "declined: "))
                 or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
                 # An observation row ("Open") is carried to a review, not a card.
@@ -2479,6 +2481,28 @@ def _dev_task_ready_run(workspace, args):
     lines.append(f"{counts['READY']} ready, {counts['HELD']} held, "
                  f"{counts['WAITING']} waiting, {counts['CHECK']} to check")
     return lines
+
+
+def _dev_review_due(ctx, row, closures):
+    """("REVIEW", text) when a review row has no round yet and every row it names is closed.
+
+    A review row is never a card to claim, so it used to go unlisted; Plan 128 RS1 then sat
+    unstarted after CR-3 closed until the Lead noticed it (8 Dec 2026)."""
+    if (_dev_closed(row, ctx) or row.progress.startswith(("[~]", "declined: "))
+            or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)):
+        return None
+    used = _DEV_USED.search(row.progress)
+    if used and int(used[1]) > 0:
+        return None
+    try:
+        dependencies = _dev_dependencies(ctx, row)
+    except ValueError:
+        return None
+    if not dependencies or any(not _dev_closed(d, ctx) and not _dev_board_closed_row(ctx, d, closures)
+                               for d in dependencies):
+        return None
+    return "REVIEW", (f"{row.task_id} due: {', '.join(d.task_id for d in dependencies)} closed; "
+                      "start round 1 with `review start` this tick")
 
 
 _DEV_STALE_MINUTES = 60

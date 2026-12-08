@@ -3864,6 +3864,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
         self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
 
+    def test_task_ready_names_a_review_row_due_once_its_rows_close(self):
+        # Plan 128 RS1 sat unstarted after CR-3 closed because review rows were never listed
+        # (Lead, zoom-out 8 Dec 2026). A due round now reads "REVIEW RS1 due".
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.claim()
+        stop = ("| RS1 Review stop (at most 1 round) | S | D-1 | read-only | "
+                "Inspect candidate and focused proof | [ ] rounds used: 0 of 1 |\n")
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| R Review rounds", stop + "| R Review rounds", 1),
+                              encoding="utf-8")
+
+        def review_lines():
+            return [line for line in _dev_task_ready_lines(
+                self.workspace, SimpleNamespace(plan=self.plan, posts=[])) if line.startswith("REVIEW")]
+
+        self.assertEqual(review_lines(), [])  # D-1 is still open
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertEqual(review_lines(),
+                         ["REVIEW RS1 due: D-1 closed; start round 1 with `review start` this tick"])
+        # A round already started is not due again.
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("[ ] rounds used: 0 of 1 |", "rounds used: 1 of 1; reviewer: r |", 1),
+                              encoding="utf-8")
+        self.assertEqual(review_lines(), [])
+
     def test_review_start_covers_a_card_closed_through_its_plan_merged_into_release(self):
         self.define()
         self.claim()
