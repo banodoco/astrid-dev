@@ -1112,6 +1112,9 @@ def _dev_38_main_holder(ctx, row):
 
 # A card whose own row says it pushes nothing (a rehearsal) has no merge to name: it closes on its
 # accepted receipt instead. The words are the row's own; there is no separate flag.
+# A row that runs on the owner's computer is the owner's, not a deployer card (#3149 7515706965:
+# Plan 126 TS-25 was admitted though its scope says a ChatGPT task chat does not run it).
+_DEV_OWNER_COMPUTER = re.compile(r"\bruns on the owner's computer\b", re.I)
 _DEV_PUSHES_NOTHING = re.compile(r"\bnothing is pushed\b|\bpushes nothing\b", re.I)
 _DEV_PROOF_ONLY = re.compile(r"\[x\] proof-only, nothing pushed; accepted receipt (\S+); "
                              r"READY-PROOF (\S+); claims left: (\S.*)")
@@ -2474,6 +2477,9 @@ def _dev_task_ready_run(workspace, args):
             if hold:
                 return "WAITING", (f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
                                    f"{hold[2].strip()}")
+            if _DEV_OWNER_COMPUTER.search(f"{row.outcome} {row.scope}"):
+                return "WAITING", (f"{row.task_id} on the owner: it runs on the owner's computer; "
+                                   "the orchestrator routes it to the Lead's owner list")
             try:
                 problems = _dev_claim_problems(ctx, row, None, closures)
             except _DevWaiting as exc:
