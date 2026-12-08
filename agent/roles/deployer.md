@@ -79,7 +79,6 @@ Use these within the deployer's authority; selecting one does not grant new perm
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
-- [Orchestrate a deployer lane](../shared/workstreams/orchestrate-deployer-lane.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
