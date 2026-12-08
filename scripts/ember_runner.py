@@ -19,7 +19,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from workspace import ROOT  # noqa: E402
+from workspace import ROOT, get_workspace  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
@@ -118,7 +118,8 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     if brief_path and not brief_text:
         candidate = root / brief_path
         if not candidate.is_file():
-            found = sorted(root.glob(f"releases/*/briefs/{brief_path}.md"))
+            releases = get_workspace(root).relative_path("releases").as_posix()
+            found = sorted(root.glob(f"{releases}/*/briefs/{brief_path}.md"))
             if found:
                 candidate = found[0]
                 brief_path = candidate.relative_to(root).as_posix()
@@ -289,7 +290,7 @@ def run_ember_card(
     if not base_repo.is_dir():
         raise FileNotFoundError(f"Base clone not found: {base_repo}")
 
-    plan_folders = sorted((root / "plans").glob(f"{spec.plan}-*"))
+    plan_folders = sorted(get_workspace(root).paths["projects"].glob(f"{spec.plan}-*"))
     plan_folder = plan_folders[0].name if plan_folders else f"{spec.plan}-plan"
 
     worktree_dir.mkdir(parents=True, exist_ok=True)
