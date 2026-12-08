@@ -3553,12 +3553,13 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
 
 def _dev_author(message):
     """The holder a board message speaks for: its session, except for an orchestrator holding a card as
-    its own holder (#3455), whose holder is its mailbox name and whose session is a real session id
-    (Plan 94 ER-P1b, #2686 7529367727)."""
+    its own holder (#3455), whose holder is its mailbox name and whose session is its own session id, in
+    whatever form its host gives (a cloud `session_…` id or a local Claude Code id; Plan 94 ER-P1b,
+    #2686 7529367727; the H3 orchestrator on the owner's Mac, 8 Dec 2026)."""
     if message is None:
         return None
     role = message.from_role or ""
-    if role.endswith("-orchestrator") and (message.from_session or "").startswith("session_"):
+    if role.endswith("-orchestrator") and message.from_session:
         return role
     return message.from_session
 
