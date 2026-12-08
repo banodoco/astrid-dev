@@ -2107,6 +2107,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
 
+    def test_a_dependency_closed_line_with_an_unknown_cleanup_clause_still_counts(self):
+        # Plan 38's 38-02 MERGED post ends its closed line with a cleanup clause task close never
+        # writes, so 38-L1 met "MERGED closed line does not match" though 38-02 had landed.
+        # The dependency check asks whether the card landed; branch cleanup is not part of that.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        written = post["body"]
+
+        def closed_line(edit):
+            post["body"] = "\n".join(edit(line) if line.startswith("closed:") else line
+                                      for line in written.splitlines())
+            self.assertNotEqual(post["body"], written)
+            self.set_state(state)
+
+        # 38-02's real tail (#2693 7449754761), in place of task close's branch clause.
+        closed_line(lambda line: re.sub(r"branch (?:deleted|retained at [0-9a-f]{40})$",
+                                        "original task ref retained (verified); "
+                                        "worker worktree cleanup unverified", line))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # The merge evidence itself is still checked.
+        closed_line(lambda line: line.replace(f"proof {proof} ", f"proof {ready} ", 1))
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
         before = self.snapshot()
