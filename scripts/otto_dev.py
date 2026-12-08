@@ -763,11 +763,17 @@ def _dev_carried_marker(progress):
              or _DEV_CARRIED_NOTE.fullmatch(progress))
     return match[1] if match else None
 # The header line names repository, branch and SHA; the tests run and `claims left:` may follow on
-# later lines, in any case. Claims left run to a blank line or the signature.
+# later lines, in any case. Claims left run to a blank line or the signature. A chat may name the
+# card before the repository (`READY-PROOF TS-12 banodoco/astrid-app task/126/TS-12 <sha>`: Plan 126
+# TS-12 on #3149, Plan 38 38-10 on #2693). A card id has no `/`, so it is never read as the
+# repository; `_dev_worker_ready` checks it names the card accepted (`_DEV_READY_PROOF_CARD`).
+# The SHA may end its sentence (`<sha>. Contains …`, TS-12): the stop is not part of it. Claims left
+# also end at the post's `acted on:` or `cursor:` line, which follow it in a chat's reply.
+_DEV_READY_PROOF_CARD = re.compile(r"READY-PROOF\s+([A-Za-z0-9][A-Za-z0-9.-]*)[ \t]+[A-Za-z0-9_.-]+/")
 _DEV_READY_PROOF = re.compile(
-    r"(?ms)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
+    r"(?ms)^READY-PROOF\s+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})[.,;:]?\s+(.+?)\s+(?i:claims left):[ \t]*(?:\n[ \t]*)?"
-    r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:))[^\n]*)*)")
+    r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:|(?i:acted on|cursor):))[^\n]*)*)")
 _DEV_COMMENT_LINK = re.compile(
     r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/"
     r"([1-9]\d*)#issuecomment-([1-9]\d*)")
@@ -3156,7 +3162,7 @@ def _dev_ready_document(workspace, text):
         raise _DevProblem(str(error), "worker: re-post the READY-PROOF as a board comment") from error
     # A chat names the repository by its short name ("astrid-app"): every plan repository is under
     # banodoco, so read it as banodoco/astrid-app instead of refusing a proof that is exact otherwise.
-    body = re.sub(r"(?m)^(READY-PROOF[ \t]+)(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)(?=[ \t])",
+    body = re.sub(r"(?m)^(READY-PROOF[ \t]+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?)(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)(?=[ \t])",
                   r"\1banodoco/\2", message.body)
     match = _DEV_READY_PROOF.search(body)
     if not match or message.message_type != "READY-PROOF":
@@ -3177,6 +3183,10 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
                           f"task/{ctx.number}/{row.task_id}",
                           f"worker: re-post the READY-PROOF for task/{ctx.number}/{row.task_id}, pushed to "
                           "that branch")
+    card = _DEV_READY_PROOF_CARD.match(ready[0])
+    if card and card[1].casefold() != row.task_id.casefold():
+        raise _DevProblem(f"{row.task_id}: READY-PROOF names card {card[1]}, not {row.task_id}",
+                          f"deployer: pass the READY-PROOF posted for {row.task_id}, then rerun")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
         _dev_38_main_holder(ctx, row)

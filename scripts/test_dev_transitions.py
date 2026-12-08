@@ -2677,6 +2677,27 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
 
+    def test_accept_reads_a_ready_proof_that_names_its_card_first_and_ends_the_sha_sentence(self):
+        # Plan 126 TS-12 (#3149 7504850227): `READY-PROOF TS-12 <repo> <branch> <sha>. Contains …`,
+        # its claims left followed by the chat's `acted on:` and `cursor:` lines.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 {repo} {branch} {head}. Contains the plan head; {tests}, terminal SUCCESS.\n"
+            "claims left: {claims}\nacted on: RULING 7504618137\ncursor: 7504762541"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("claims left: Windows not run", text)
+        self.assertNotIn("acted on", text)
+
+    def test_accept_refuses_a_ready_proof_that_names_another_card_first(self):
+        # Plan 38 38-10 (#2693 7505622848) names its card before the short repository name.
+        self.accept_setup(ready_body="READY-PROOF D-2 astrid-dev {branch} {head} {tests} claims left: {claims}")
+        self.refused_accept("READY-PROOF names card D-2, not D-1")
+
     def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
         # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
         # lower-cased card id in the branch name are form, not substance (Plan 94's 94-L2).

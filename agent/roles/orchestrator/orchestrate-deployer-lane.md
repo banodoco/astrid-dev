@@ -82,6 +82,7 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 - **Land the green part.** When part of a card is green and part is red, land the green part with `claims left:` and keep the red tests on their task branch for a follow-up card. Never land a new failing test id.
 - **A card with no code to write:** a forward-merge, a generate, a repost or a trailer-only commit. Do it yourself, or have the tool do it. Never give it to a chat: a chat has no checkout and costs an account slot.
 - **A card names a repository with no plan branch.** Cut `release/<N>/plan-NNN` there yourself from that repository's `release/<N>/main` head. Add its row to the release page's Branches table and the plan's line in one PR, then give the deployer the branch and base sha. It is git-only, so you may hold it yourself.
+- **The tool leaves out a message you already ruled.** When `task ready` doesn't admit a RESUME or ruling you posted, tell the deployer in the same tick to deliver it into the chat by its comment id, and post the TOOL-FAULT to the Lead. Never change the card's records to get round the tool.
 - **Something only the owner can fix:** a session's permissions, a browser, a sign-in, or spend. Send it to the Lead once, as a REQUEST naming what the owner must change. Meanwhile, keep the lane's other cards moving.
 
 ## Limits
