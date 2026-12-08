@@ -50,7 +50,7 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
    - an open dependency;
    - a vague card;
    - a card that spans two repositories;
-   - a prose Depends cell: rewrite it into card ids, which `task ready` resolves;
+   - a prose Depends cell, which `task ready` prints as `CHECK <card>: check by hand: …`: rewrite it into card ids, which `task ready` resolves. A condition no card id can name (the owner's go, a booked machine) you check yourself: when it holds, add `checked by hand (<your name>, <date>: <evidence>)` to the Depends cell, and the card is READY;
    - a hold.
 
    Fix the rows by progress PR. Split, unblock or record the wait. Cards are ready by default.

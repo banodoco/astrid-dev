@@ -127,13 +127,18 @@ def _median(values):
     return _minutes(statistics.median(values)) if values else "n/a"
 
 
-def _ready_candidates(workspace, number, ctx, held_cards, line):
+def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
     """The READY cards of plan `number` that `task ready --free` would offer: not held, not a
-    two-repository card the Deployer line leaves out, with no open RESERVATION on the board."""
+    two-repository card the Deployer line leaves out, with no open RESERVATION on the board.
+    With `hand`, a list, the cards waiting only on a prose condition the orchestrator has not
+    confirmed are appended to it, so an empty queue can name them."""
     from otto_dev import (_dev_board, _dev_card_repositories, _dev_open_reservation, _dev_task_ready_lines)
 
     cards = []
     for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
+        unconfirmed = re.match(r"CHECK (\S+): check by hand: ", ready)
+        if unconfirmed and hand is not None and (number, unconfirmed[1]) not in held_cards:
+            hand.append(unconfirmed[1])
         card = re.fullmatch(r"READY (\S+)", ready)
         if not card or (number, card[1]) in held_cards:
             continue
@@ -170,7 +175,9 @@ def lane_flow(workspace, name, text, now, hours):
         pushes = {card: push for card in reserved if (push := _dev_branch_push(ctx, card, repositories))}
         stats = flow_stats(posts, ctx.number, orchestrators, now, hours, pushes, _dev_done_cards(ctx))
         held = {(number, state["card"]) for state in stats["states"]}
-        stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line))
+        hand = []
+        stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line, hand))
+        lane.setdefault("hand", []).extend(hand)
         per_plan[number] = stats
         lane["states"] += stats["states"]
         lane["ready"] += stats["ready"]
@@ -304,23 +311,32 @@ def _pulse_counts(item):
 
 
 def lane_flags(lane, hours):
-    """The lane's red flags: each names a fault to find this hour, not a number to admire."""
+    """The lane's red flags: each names a fault to find this hour, not a number to admire, and
+    ends with who clears it and how (Lead, 8 Dec 2026: flags without an owner repeated for hours)."""
     flags = []
     if lane["open"] > lane["cap"]:
-        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']}")
+        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
-        flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h")
+        flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h "
+                     "— deployer: start them this tick; if it repeats, orchestrator: TOOL-FAULT (step 7)")
     held = len(lane["states"])
     if held and lane["accepted"] == 0:
-        flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h")
+        flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h — orchestrator: answer every proof "
+                     "and BLOCKED this tick (steps 2 and 3)")
     waiting = [wait for wait in lane["proof_waits"] if wait > PROOF_OVERDUE]
     if waiting:
-        flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min")
+        flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min "
+                     "— orchestrator: accept or RESUME each (step 2)")
     stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
     if stale:
-        flags.append(f"SILENT CHATS: {', '.join(stale)}")
+        flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
     if lane["ready"] == 0 and lane["free"] > 0:
-        flags.append("EMPTY QUEUE: no READY card for a free slot")
+        hand = lane.get("hand") or []
+        flags.append("EMPTY QUEUE: no READY card for a free slot"
+                     + (f"; waiting only on a hand check: {', '.join(hand)}" if hand else "")
+                     + " — orchestrator: card check (step 4)"
+                     + ("; rewrite each prose condition into card ids, or confirm it with "
+                        "`checked by hand (...)` in its Depends cell" if hand else ""))
     return flags
 
 
