@@ -1420,11 +1420,13 @@ def _dev_dependency_merge(ctx, row, board, run):
 
     merged, closed = _dev_merged_closure(ctx, board, row, merge)
     lines = merged.body.splitlines()
-    # Older closed lines also carry "tree matches" and "worktree removed".
+    # A dependency asks whether the card landed: the proof, READY-PROOF and claims must match.
+    # What follows the claims says how the branch was cleaned up ("branch deleted", "branch
+    # retained at <sha>", or a hand-written clause such as 38-02's "original task ref retained
+    # (verified); worker worktree cleanup unverified"); it is not landing evidence, so any
+    # clause is accepted. A recorded release landing in it is still read below.
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
-             rf"review \S.*?(?:, tree matches)?, claims left: {re.escape(claims)}, "
-             r"(?:plan tip [0-9a-f]{40} merged into release/\d+/main, )?"
-             r"(?:branch deleted|branch retained at [0-9a-f]{40})(?:, worktree removed)?")
+             rf"review \S.*?, claims left: {re.escape(claims)}, \S.*")
     # task accept closes by fast-forward and writes its own closed line.
     accepted = (rf"closed: accepted by fast-forward, proof {re.escape(proof)} "
                 rf"\(READY-PROOF {re.escape(ready_link)}\), {re.escape(also)}"
