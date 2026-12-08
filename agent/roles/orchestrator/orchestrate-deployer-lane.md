@@ -78,6 +78,9 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 - **Carry the rest of a card to the next release.** When the remaining work needs something that has already moved there, land what's done with `claims left:`, record "carried to R<N+1>" on the row, and rule it on the plan board. Tell the Lead in your STATUS. The Lead rules only on dropping a release outcome, a change to another lane's plan, or what the owner reserved.
 - **A proof that misses a mechanical check.** Send the author a RESUME naming the check, so the next READY-PROOF passes plain `task accept` and the deployer lands it. Keep `--approved` for claims left that need your judgement.
 - **The account is full.** `--free` prints `account open` at the account cap while your lane is under its own cap. Run `task ready --lane <brief> --held` on the other lanes' briefs. For each holder there in state `unstarted` or `stale`, post to that lane's orchestrator on its lane board, naming the card and asking them to release it this tick. Ask the Lead only if the account is still full an hour later.
+- **A default you've stated.** When you ask the Lead, give your default and an hour. If nobody overrules it by then, it applies: act on it. Don't wait for a yes.
+- **Land the green part.** When part of a card is green and part is red, land the green part with `claims left:` and keep the red tests on their task branch for a follow-up card. Never land a new failing test id.
+- **A card with no code to write:** a forward-merge, a generate, a repost or a trailer-only commit. Do it yourself, or have the tool do it. Never give it to a chat: a chat has no checkout and costs an account slot.
 - **Something only the owner can fix:** a session's permissions, a browser, a sign-in, or spend. Send it to the Lead once, as a REQUEST naming what the owner must change. Meanwhile, keep the lane's other cards moving.
 
 ## Limits
