@@ -2339,6 +2339,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             "per tick", "per tick. Two-repository cards listed: D-1"), encoding="utf-8")
         self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
 
+    def test_task_ready_lane_free_admits_every_two_repository_card_when_the_line_says_so(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
+            tasks = folder / "tasks.md"
+            tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+                "| D-1 Build demo | N | — | demo.py |",
+                "| D-1 Build demo | N | — | demo.py in astrid-dev and astrid-agent |"), encoding="utf-8")
+        args = SimpleNamespace(lane="dp", free=5)
+        self.assertNotIn("D-1", " ".join(_dev_task_ready_lines(self.workspace, args)))
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            "per tick", "per tick. It starts every two-repository card as one chat"), encoding="utf-8")
+        self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
+
     def test_task_ready_lane_free_admits_a_card_whose_only_other_repository_is_a_link(self):
         from otto_dev import _dev_task_ready_lines
 
