@@ -169,6 +169,25 @@ class EmberRunnerTests(unittest.TestCase):
             comment_calls = [c for c in seen["gh_calls"] if c[0][:3] == ["gh", "issue", "comment"]]
             self.assertEqual(len(comment_calls), 1)
 
+    def test_load_card_spec_board_number_is_int_not_issue_dict(self):
+        import otto_dev
+        import otto.config
+        row = mock.Mock(outcome="o", scope="s", proof="p", route="N")
+        ctx = mock.Mock(lane=None, lane_text="**Lane:** h3\n", release=17, run_id=None, path=Path("plans/126-x"))
+        board = {"number": 3192, "title": "board", "state": "open"}
+        import records
+        with mock.patch.object(otto.config, "load_workspace", return_value=mock.Mock()), \
+             mock.patch.object(records, "source_repository", return_value="banodoco/astrid-dev"), \
+             mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+             mock.patch.object(otto_dev, "_dev_task_row", return_value=row), \
+             mock.patch.object(otto_dev, "_dev_board", return_value=board), \
+             mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={}):
+            spec = ember_runner.load_card_spec(Path("/nonexistent"), "126", "CT-1", repo_override="astrid-agent",
+                                               branch_override="release/17/plan-126")
+        self.assertIsInstance(spec.board_number, int)
+        self.assertEqual(spec.board_number, 3192)
+        self.assertTrue(spec.board_url.endswith("/issues/3192"))
+
 
 if __name__ == "__main__":
     unittest.main()
