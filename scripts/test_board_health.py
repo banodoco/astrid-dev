@@ -144,6 +144,13 @@ class SignalTest(unittest.TestCase):
         found = bh.unanswered(ctx([to_lead, to_lane]))
         self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
 
+    def test_a_tool_fault_to_the_lead_is_an_ask(self):
+        # H3's RS1.7 TOOL-FAULT to the Lead (#2696 7527975335, 8 Dec 2026) sat two hours unlisted.
+        fault = c(10, 120, mailbox("h3-orchestrator", "release-16-lead", "TOOL-FAULT", "accept refuses", "m-1"))
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([fault]))], [["10"]])
+        answer = c(11, 5, mailbox("release-16-lead", "h3-orchestrator", "ANSWER", "fixed", "m-2", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([fault, answer])), [])
+
     def test_a_later_ask_from_the_same_sender_to_the_same_recipient_supersedes_and_a_status_does_not(self):
         # Five dependable-deployer-manager BLOCKEDs to dependable-orchestrator on #3192 stayed listed after
         # newer ones (8 Dec 2026). The newest ask is the live one.

@@ -1176,6 +1176,11 @@ def _dev_expand_ranges(ctx, text):
     return _DEV_DEPENDS_RANGE.sub(expand, text)
 
 
+# The orchestrator's record that a Depends cell's prose conditions hold (Lead, 8 Dec 2026).
+_DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
+_DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
+
+
 def _dev_dependencies(ctx, row, ignored=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
     left to the manager and, when `ignored` is a list, appended to it."""
@@ -2504,10 +2509,16 @@ def _dev_task_ready_run(workspace, args):
                                  f"{', '.join(unbranched)} and record it in {record}")
             prose = []
             _dev_dependencies(ctx, row, prose)
+            prose = [clause for clause in prose if not _DEV_HAND_CHECKED.search(clause)]
+            if not prose or _DEV_HAND_CHECKED.search(row.depends_on):
+                return "READY", row.task_id
+            # One meaning of READY for every reader (`--free`, the pulse, the orchestrator): a prose
+            # condition nobody has confirmed is not READY (Plan 67 CS-4 sat startable for 15 h, H3).
             note = ", ".join(prose)
             if len(note) > 80:
                 note = note[:79].rstrip() + "…"
-            return "READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id
+            return "CHECK", (f"{row.task_id}: check by hand: {note}; orchestrator: rewrite it into card ids, "
+                             f"or confirm it and add `{_DEV_HAND_CHECKED_FORM}` to its Depends cell")
         except (ValueError, OSError, RuntimeError) as exc:
             return "CHECK", f"{row.task_id}: {exc}"
 
@@ -3481,10 +3492,23 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     # A proof from an earlier holder on the board's holder chain is judged by task accept's holder
     # check (Lead, 8 Dec 2026): it counts once the current holder or the orchestrator accepts it.
     chain = {holder for holder, _ in _dev_holder_chain(ctx, board, row.task_id)} if holder else set()
-    if holder and holder[1] != message.from_session and not {holder[1], message.from_session} <= chain:
+    author = _dev_author(message)
+    if holder and holder[1] != author and not {holder[1], author} <= chain:
         raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
                           f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
+
+
+def _dev_author(message):
+    """The holder a board message speaks for: its session, except for an orchestrator holding a card as
+    its own holder (#3455), whose holder is its mailbox name and whose session is a real session id
+    (Plan 94 ER-P1b, #2686 7529367727)."""
+    if message is None:
+        return None
+    role = message.from_role or ""
+    if role.endswith("-orchestrator") and (message.from_session or "").startswith("session_"):
+        return role
+    return message.from_session
 
 
 _DEV_ACTIONS_RUN = re.compile(
@@ -3953,7 +3977,7 @@ def _dev_accept_checks(workspace, args, problems):
     board = _dev_board(ctx)
     parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, args.ready_proof)
     comment, message, proof = parsed or (None, None, None)
-    author = message.from_session if message else None
+    author = _dev_author(message)
     sha = proof[3] if proof else None
     repository = proof[1].casefold() if proof else None
     task_branch = proof[2] if proof else None
@@ -4055,8 +4079,11 @@ def _dev_accept_checks(workspace, args, problems):
                 return True
             return bool(_dev_accept_check(problems, _dev_accept_inherited, workspace, ctx, board, args,
                                           message, comment, red))
+        def repaired():
+            return bool(forward is not None and _dev_accept_check(
+                problems, _dev_accept_repaired, workspace, ctx, board, args, message, comment, forward))
         run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
-                                    forward=forward)
+                                    forward=forward, repaired=repaired)
     also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
@@ -4101,12 +4128,15 @@ def _dev_accept_checks(workspace, args, problems):
 
 
 def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False,
-                       forward=None):
+                       forward=None, repaired=lambda: False):
     """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
     branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
     failures from the base. Each failed check joins `problems`; the checks after the tip check still run.
     With `forward`, the forward-merge of the proven tip (`_dev_accept_forward`), the task branch may
-    also point at that merge exactly, as it does once the orchestrator pushes it there."""
+    also point at that merge exactly, as it does once the orchestrator pushes it there. When `repaired()`
+    finds the orchestrator's `repaired by forward-merge` RULING for it, the forward run, checked green on
+    the merge whose second parent is the tip, is the proof, so the proof run may have run on another
+    commit (Plan 38 38-10W, #2686 7529367727)."""
     tip = _dev_remote_tip(repository, task_branch)
     if tip != sha and not (forward and tip == forward):
         problems.append(_dev_problem(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
@@ -4129,7 +4159,8 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is missing in {repository}",
                                      "worker: run the proof on the tip, then post a READY-PROOF naming that run"))
         return None
-    if run.get("head_sha") != sha and not _dev_proof_child(repository, sha, run.get("head_sha"), text):
+    if (run.get("head_sha") != sha and not _dev_proof_child(repository, sha, run.get("head_sha"), text)
+            and not (forward and repaired())):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
                                      f"worker: run the proof on {sha[:12]}, or on a proof-only child the "
                                      "READY-PROOF names, and post a READY-PROOF naming that run"))
@@ -4337,12 +4368,26 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     return run_id if len(problems) == found else None
 
 
+_DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40})@(\S+)")
+
+
 def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
     """A two-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
     recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
+    # One forward-merge per other repository (H3 RS1.7 TOOL-FAULT, #2696 7527975335): the second
+    # repository's plan branch moves too, and only its own forward-merge can land it.
+    forwards = {}
+    for value in getattr(args, "also_forward", None) or ():
+        given = _DEV_ALSO_FORWARD.fullmatch(value.strip())
+        if not given:
+            problems.append(_dev_problem(f"--also-forward {value!r} is not `<owner/repo>=<40-character merge SHA>@"
+                                         "<run URL or id>`",
+                                         "deployer: pass --also-forward in that form, then rerun"))
+            continue
+        forwards[given[1].casefold()] = (given[2], given[3])
     for link in getattr(args, "also_ready_proof", None) or ():
         parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, link)
         if parsed is None:
@@ -4359,14 +4404,24 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
                                          "deployer: pass one --also-ready-proof per repository, then rerun"))
             continue
         seen.add(other)
-        if author is not None and message.from_session != author:
-            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {message.from_session}, "
+        if author is not None and _dev_author(message) != author:
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {_dev_author(message)}, "
                                          f"not {author}",
                                          f"deployer: pass the READY-PROOF that {author} posted for {other}, then rerun"))
             continue
-        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems)
-        found.append(dict(repository=other, branch=pairs[other], sha=sha, comment=comment.get("id"),
+        merge, reference = forwards.pop(other, (None, None))
+        landing = sha
+        if merge:
+            if _dev_accept_forward(row, other, pairs[other], sha, merge, reference, problems) is not None:
+                landing = merge
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
+        found.append(dict(repository=other, branch=pairs[other], sha=landing, comment=comment.get("id"),
                           run=run_id, claims=" ".join(proof[5].split())))
+    for other in forwards:
+        problems.append(_dev_problem(f"{row.task_id}: --also-forward names {other}, which has no "
+                                     "--also-ready-proof",
+                                     f"deployer: pass the READY-PROOF for {other} with --also-ready-proof, or drop "
+                                     "its --also-forward, then rerun"))
     return found
 
 
@@ -4575,6 +4630,10 @@ def _dev_task_accept_args(parser):
                                                 "second parent the READY-PROOF's tip; the plan branch "
                                                 "fast-forwards to it")
     parser.add_argument("--forward-run", help="with --forward-merge: the green hosted Actions run on the merge")
+    parser.add_argument("--also-forward", action="append", default=[],
+                        help="a two-repository card whose other repository's plan branch moved: "
+                             "`<owner/repo>=<forward-merge SHA>@<green run URL or id>`, checked against that "
+                             "repository as --forward-merge is; repeat for each")
 
 
 def _dev_actor_args(parser):
