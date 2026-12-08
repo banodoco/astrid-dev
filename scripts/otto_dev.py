@@ -4032,7 +4032,9 @@ def _dev_accept_checks(workspace, args, problems):
                 row, repository, branch, sha, forward, getattr(args, "forward_run", None), problems,
                 proof_run=run_id,
                 inherited=lambda red: bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
-                                                             ctx, board, args, message, comment, red)))
+                                                             ctx, board, args, message, comment, red)),
+                named=lambda run: bool(_dev_accept_check(problems, _dev_accept_forward_named, workspace,
+                                                         ctx, board, args, message, comment, run)))
             if forward_run is not None:
                 run_id = forward_run
                 contained = _dev_accept_contained(row, repository, branch, forward, problems)
@@ -4128,6 +4130,18 @@ def _dev_accept_forward_inherited(workspace, ctx, board, args, proof_message, pr
             and bool(runs - {str(forward_run)}))
 
 
+def _dev_accept_forward_named(workspace, ctx, board, args, proof_message, proof_comment, forward_run):
+    """Whether --approved is the orchestrator's RULING on this READY-PROOF that names `forward_run`, so a
+    forward-merge run from another workflow than the proof's stands for the merge: the orchestrator has
+    judged that it covers the card's proof (Plan 38 38-10W, #2696 7527103322)."""
+    if not proof_message or not getattr(args, "approved", None):
+        return False
+    if not _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment):
+        return False
+    body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    return str(forward_run) in {found for pair in _DEV_RULING_RUNS.findall(body) for found in pair if found}
+
+
 _DEV_REPAIRED_BY = re.compile(r"(?i)\brepaired by forward-merge ([0-9a-f]{12,40})\b")
 
 
@@ -4185,7 +4199,7 @@ def _dev_accept_contained(row, repository, branch, sha, problems):
 
 
 def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems, proof_run=None,
-                        inherited=lambda red: False):
+                        inherited=lambda red: False, named=lambda run: False):
     """The id of the green Actions run on `merge`, the orchestrator's forward-merge of the proven tip
     `sha` onto the current plan head, after checking it exactly: `merge` has two parents, the first
     the plan branch's tip now and the second `sha`; the run is in `repository`, its head_sha is
@@ -4250,17 +4264,20 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
                                          f"{run.get('head_sha')}, not the merge {merge}",
                                          f"orchestrator: run the proof on {merge[:12]}, then the deployer "
                                          "reruns with that run"))
-        # The same proof, re-run: the forward run comes from the READY-PROOF run's own workflow.
+        # The same proof, re-run: the forward run comes from the READY-PROOF run's own workflow, unless
+        # the orchestrator's RULING names this run (Plan 38 38-10W, #2696 7527103322: a fourth hosted
+        # Windows run is over the limit, and the Focused proof run on the merge covers the card's ids).
         try:
             proved = _dev_api("GET", f"/repos/{repository}/actions/runs/{proof_run}") if proof_run else None
         except ValueError:
             proved = None
         wanted = proved.get("workflow_id") if isinstance(proved, dict) else None
-        if wanted is not None and run.get("workflow_id") != wanted:
+        if wanted is not None and run.get("workflow_id") != wanted and not named(run_id):
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is workflow "
                                          f"{run.get('name')!r}, not the READY-PROOF run's {proved.get('name')!r}",
-                                         f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, then the "
-                                         "deployer reruns with that run"))
+                                         f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, or name "
+                                         f"run {run_id} in a RULING on the READY-PROOF, then the deployer reruns "
+                                         "with --approved"))
         inherited_red = (run.get("status") == "completed" and run.get("conclusion") == "failure"
                          and inherited(run_id))
         if not inherited_red and (run.get("status") != "completed" or run.get("conclusion") != "success"):
