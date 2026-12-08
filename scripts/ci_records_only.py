@@ -16,16 +16,17 @@ owns the general one.
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-RECORDS = re.compile(r"plans/(\d+)-[^/]+/tasks\.md")
 
-
-def records_plans(paths):
-    """The changed plans' numbers when every path is a plan's tasks.md; None otherwise."""
+def records_plans(paths, projects):
+    """The changed plans' numbers when every path is a plan's tasks.md under the declared
+    projects folder (otto.toml paths.projects); None otherwise."""
+    records = re.compile(re.escape(projects) + r"/(\d+)-[^/]+/tasks\.md")
     plans = []
     for path in paths:
-        match = RECORDS.fullmatch(path)
+        match = records.fullmatch(path)
         if not match:
             return None
         plans.append(match[1])
@@ -37,6 +38,12 @@ def added_faults(base_lines, head_lines):
     added = [line for line in head_lines if line not in set(base_lines)]
     return ([line for line in added if line.startswith("ERROR")],
             [line for line in added if line.startswith("CHECK")])
+
+
+def _projects(revision):
+    """paths.projects from otto.toml at `revision`: the decision reads the base's declaration."""
+    text = subprocess.check_output(["git", "show", f"{revision}:otto.toml"], text=True)
+    return tomllib.loads(text)["paths"]["projects"]
 
 
 def _changed(base, head):
@@ -70,7 +77,7 @@ def _ready_at(root, plan):
 
 def main(argv):
     if len(argv) == 3 and argv[0] == "classify":
-        plans = records_plans(_changed(argv[1], argv[2]))
+        plans = records_plans(_changed(argv[1], argv[2]), _projects(argv[1]))
         print(f"records_only={'true' if plans else 'false'}")
         print(f"plans={' '.join(plans or [])}")
         return 0

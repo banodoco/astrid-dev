@@ -6,10 +6,10 @@ from ci_records_only import added_faults, records_plans
 
 class RecordsOnlyClassifierTests(unittest.TestCase):
     def test_only_plan_task_lists_are_records(self):
-        self.assertEqual(records_plans(["plans/128-pack-renderers-assembled/tasks.md"]), ["128"])
+        self.assertEqual(records_plans(["plans/128-pack-renderers-assembled/tasks.md"], "plans"), ["128"])
         self.assertEqual(records_plans(["plans/38-one-process-identity/tasks.md",
                                         "plans/09-x/tasks.md",
-                                        "plans/38-one-process-identity/tasks.md"]), ["09", "38"])
+                                        "plans/38-one-process-identity/tasks.md"], "plans"), ["09", "38"])
 
     def test_anything_else_takes_the_full_census(self):
         for paths in ([],
@@ -20,7 +20,11 @@ class RecordsOnlyClassifierTests(unittest.TestCase):
                       [".github/workflows/docs.yml"],
                       ["releases/17.md"]):
             with self.subTest(paths=paths):
-                self.assertIsNone(records_plans(paths))
+                self.assertIsNone(records_plans(paths, "plans"))
+
+    def test_the_declared_projects_folder_decides(self):
+        self.assertEqual(records_plans(["work/7-x/tasks.md"], "work"), ["7"])
+        self.assertIsNone(records_plans(["plans/7-x/tasks.md"], "work"))
 
     def test_only_faults_the_change_adds_count(self):
         base = ["READY A", "CHECK P1: old", "ERROR plan has no recorded release placement"]
