@@ -2923,7 +2923,6 @@ def _dev_task_claim_effects(workspace, args):
             progress = f"[ ] holder: {args.holder}"
         main_progress = progress
     holder_marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
-    marker = _dev_reservation_key(ctx, board, row.task_id, args.holder)
     # Main, not an unmerged checkout or board post, serializes the two carried
     # cards. The first call prepares the record; retry after its checked PR has
     # merged to main to publish the normal reservation marker.
@@ -2931,6 +2930,7 @@ def _dev_task_claim_effects(workspace, args):
                                   _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks)
     if _dev_is_38_continuation(ctx, row) and main_progress != progress:
         return (record,)
+    marker = _dev_reservation_key(ctx, board, row.task_id, args.holder)
     body = f"RESERVATION {row.task_id} holder: {args.holder}"
     if marker != holder_marker:
         body += f"\n\n{holder_marker}"
