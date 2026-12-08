@@ -2265,7 +2265,13 @@ def _dev_claim_problems(ctx, row, holder, closures=None):
         return [f"{row.task_id}: Progress records a hold ({hold[1]} {hold[2].strip()}); "
                 "whoever writes the plan's tasks.md clears it to [ ] before a claim"]
     if not held and not _dev_unclaimed_progress(row.progress):
-        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first"]
+        hint = ""
+        if (row.progress.startswith("[ ] ") and not row.progress.startswith("[ ] — ")
+                and _DEV_OPEN_NOTE.fullmatch("[ ] — " + row.progress[4:])):
+            # An open note that names a merge or a READY-PROOF must say it is history.
+            hint = ("; a note that names a merge or READY-PROOF is written "
+                    "'[ ] — <note>' (with the dash)")
+        return [f"{row.task_id}: Progress is not an unclaimed cell; resolve recorded state first{hint}"]
     return []
 
 

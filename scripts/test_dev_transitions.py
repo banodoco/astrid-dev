@@ -1594,6 +1594,19 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"{note}; holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_an_open_note_naming_a_merge_without_the_dash_names_the_dash(self):
+        # Plan 128 CR-3b, 8 Dec: "[ ] The route … (CR-3 merged b45d7ce2) …" was CHECK with no
+        # reason; the refusal now names the one-character fix.
+        self.define(two_tasks=True)
+        self.claim()
+        self.set_progress("D-1", "[ ] route is on the plan branch (CR-3 merged b45d7ce2)")
+        self.refused("written '[ ] — <note>' (with the dash)", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| [ ] route is on", "| [ ] — route is on", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+
     def test_a_recorded_hold_is_neither_ready_nor_claimable(self):
         # dependable deployer, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
         # Progress said "[ ] blocked: receiving interface and writer reservation".
