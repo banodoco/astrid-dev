@@ -2846,11 +2846,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
-    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None):
+    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False):
         """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
-        branch, a green run on that commit and the worker's READY-PROOF on the board."""
+        branch, a green run on that commit and the worker's READY-PROOF on the board. With
+        `orchestrator`, the orchestrator holds D-1 as its own holder and posts the READY-PROOF from its
+        real session id under its mailbox name."""
         self.lane_plan()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        if orchestrator:
+            self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                          "--holder", self.ORCHESTRATOR)
+        else:
+            self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
         file = self.root / "wf3-demo.py"
         file.write_text("# accept\n", encoding="utf-8")
         self.git("add", "wf3-demo.py")
@@ -2863,12 +2869,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         self.actions_job(state, "9", self.head)
         self.set_state(state)
-        self.message("READY-PROOF", self.WORKER, "worker",
+        sender, role = ("session_0orchestrator", self.ORCHESTRATOR) if orchestrator else (self.WORKER, "worker")
+        self.message("READY-PROOF", sender, role,
                      (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
                          repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
                          tests=self.ACCEPT_REPLY, claims=claims), "ready-accept-D-1")
-        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
-                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        if orchestrator:
+            # An orchestrator posts to the board directly, under its mailbox name (#2686 7529367727).
+            self.append_receipt(self.document.read_text(encoding="utf-8"))
+        else:
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
         self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
 
     def accept_args(self, *extra, session=None):
@@ -3093,6 +3104,32 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
         self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_takes_a_proof_run_on_another_commit_the_orchestrators_forward_merge_repaired(self):
+        """Plan 38 38-10W (#2686 7529367727): the counted proof ran red on a wrapper commit, not the tip.
+        The orchestrator's forward-merge of the tip has a green run and a RULING `repaired by
+        forward-merge <sha>`, so that run is the proof and the wrapper's commit no longer matters."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "9", moved, conclusion="failure")
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        forward = ("--forward-merge", merge, "--forward-run",
+                   f"https://github.com/{self.REPOSITORY}/actions/runs/11")
+        self.refused_accept(f"Actions run 9 ran on {moved}", *forward)
+        approved = self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {merge[:12]}")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_takes_the_proof_of_an_orchestrator_holding_the_card_as_its_own_holder(self):
+        """Plan 94 ER-P1b (#2686 7529367727): the orchestrator holds the card under its mailbox name and
+        posts the READY-PROOF from its real session id; the deployer accepts it."""
+        self.accept_setup(orchestrator=True)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_takes_a_red_forward_merge_run_ruled_with_no_new_failures_by_id(self):
         """H3 RS1.1 (#3149): the proof and every forward-merge run are red on the same base-red ids.
