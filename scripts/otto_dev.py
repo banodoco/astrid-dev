@@ -1176,6 +1176,11 @@ def _dev_expand_ranges(ctx, text):
     return _DEV_DEPENDS_RANGE.sub(expand, text)
 
 
+# The orchestrator's record that a Depends cell's prose conditions hold (Lead, 8 Dec 2026).
+_DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
+_DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
+
+
 def _dev_dependencies(ctx, row, ignored=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
     left to the manager and, when `ignored` is a list, appended to it."""
@@ -2504,10 +2509,16 @@ def _dev_task_ready_run(workspace, args):
                                  f"{', '.join(unbranched)} and record it in {record}")
             prose = []
             _dev_dependencies(ctx, row, prose)
+            prose = [clause for clause in prose if not _DEV_HAND_CHECKED.search(clause)]
+            if not prose or _DEV_HAND_CHECKED.search(row.depends_on):
+                return "READY", row.task_id
+            # One meaning of READY for every reader (`--free`, the pulse, the orchestrator): a prose
+            # condition nobody has confirmed is not READY (Plan 67 CS-4 sat startable for 15 h, H3).
             note = ", ".join(prose)
             if len(note) > 80:
                 note = note[:79].rstrip() + "…"
-            return "READY", f"{row.task_id} (check by hand: {note})" if prose else row.task_id
+            return "CHECK", (f"{row.task_id}: check by hand: {note}; orchestrator: rewrite it into card ids, "
+                             f"or confirm it and add `{_DEV_HAND_CHECKED_FORM}` to its Depends cell")
         except (ValueError, OSError, RuntimeError) as exc:
             return "CHECK", f"{row.task_id}: {exc}"
 

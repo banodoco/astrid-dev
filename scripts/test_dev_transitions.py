@@ -1819,9 +1819,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                                f"| D-2 Finish demo | N | {d2} |"), encoding="utf-8")
             return _dev_task_ready_lines(self.workspace, args)
 
-        # Prose alone: READY with a note to check by hand, and claimable.
+        # Prose alone is not READY: every reader (`--free`, the pulse, the orchestrator) sees one
+        # state, CHECK, naming the orchestrator's step (Plan 67 CS-4, 8 Dec 2026).
         lines = depends("the owner's go")
-        self.assertEqual(lines[0], "READY D-1 (check by hand: the owner's go)")
+        self.assertTrue(lines[0].startswith("CHECK D-1: check by hand: the owner's go; orchestrator: "),
+                        lines[0])
+        # The orchestrator's stamp confirms it: READY, with no note.
+        lines = depends("the owner's go; checked by hand (dp-orchestrator, 8 Dec 2026: #1 1)")
+        self.assertEqual(lines[0], "READY D-1")
+        # A stamp does not hide a card id: D-2 still waits on D-1.
+        self.assertEqual(depends("None", "D-1, the owner's go; checked by hand (x, 8 Dec: y)")[1],
+                         "WAITING D-2 on D-1")
         claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", "worker-1")
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertNotIn("expected exactly one card", result.render())
@@ -5077,7 +5085,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
     def test_task_pulse_lists_what_happened_per_plan_and_flags_each_level(self):
         from otto_dev import _dev_board_posts
-        from task_flow import flow_stats, render_pulse
+        from task_flow import flow_stats, lane_flags, render_pulse
 
         # A-1: claimed, started, blocked, answered, proof, merged, all inside the 3 h window.
         a1 = self.reserve("A-1", "h-a1", minutes_ago=170)
@@ -5114,6 +5122,12 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         # A free slot beside ready work with no start is the idle-capacity fault.
         lane.update(open=0, free=1, started=0)
         self.assertIn("IDLE SLOTS: 1 free and 2 ready", "\n".join(render_pulse([lane], self.now, 3)))
+        # Every flag names who clears it; an empty queue names the cards waiting on a hand check.
+        self.assertTrue(all(" — orchestrator: " in flag or " — deployer: " in flag
+                            for flag in lane_flags(lane, 3)), lane_flags(lane, 3))
+        lane.update(ready=0, hand=["CS-4"])
+        self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
+                      "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
         # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
