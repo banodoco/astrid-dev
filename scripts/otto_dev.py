@@ -3123,6 +3123,12 @@ def _dev_task_claim_effects(workspace, args):
         else:
             progress = f"[ ] holder: {args.holder}"
         main_progress = progress
+    # Notes too long for the cell (Plan 63 US-1's hand-written 1,708 characters, #3191) move whole
+    # onto the RESERVATION post, and the cell points there, as `task release` does (#3343).
+    notes = None
+    if len(progress) > 600 and not _DEV_HOLDER.search(row.progress) and not _dev_is_38_continuation(ctx, row):
+        notes = row.progress[len("[ ] — "):] if row.progress.startswith("[ ] — ") else row.progress[len("[ ] "):]
+        progress = main_progress = f"[ ] — notes before claim are on the RESERVATION post; holder: {args.holder}"
     holder_marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
     # Main, not an unmerged checkout or board post, serializes the two carried
     # cards. The first call prepares the record; retry after its checked PR has
@@ -3132,7 +3138,7 @@ def _dev_task_claim_effects(workspace, args):
     if _dev_is_38_continuation(ctx, row) and main_progress != progress:
         return (record,)
     marker = _dev_reservation_key(ctx, board, row.task_id, args.holder)
-    body = f"RESERVATION {row.task_id} holder: {args.holder}"
+    body = f"RESERVATION {row.task_id} holder: {args.holder}" + (f"\nnotes: {notes}" if notes else "")
     if marker != holder_marker:
         body += f"\n\n{holder_marker}"
     return (record, _dev_post(workspace, ctx, board, args, "STATUS", body, marker))

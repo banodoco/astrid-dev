@@ -3600,6 +3600,30 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
+    def test_claim_moves_notes_too_long_for_the_cell_onto_the_reservation_post(self):
+        from otto_dev import _dev_rows
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = {row.task_id: row for row in _dev_rows(text)}
+        # Plan 63 US-1: an open card with a hand-written note far past 600 characters.
+        note = "R17 cut: ordered presses unqualified; " + "step one only, claims left carried; " * 20
+        note = note.strip()
+        self.assertGreater(len(note), 600)
+        old = rows["D-1"].progress
+        self.tasks.write_text(text.replace(f"| {old} |", f"| [ ] — {note} |", 1), encoding="utf-8")
+        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.assertTrue(claim.ok, claim.render())
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress,
+                         f"[ ] — notes before claim are on the RESERVATION post; holder: {self.WORKER}")
+        posted = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"RESERVATION D-1 holder: {self.WORKER}\nnotes: {note}", posted)
+        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+
     def test_release_frees_a_card_held_only_by_its_board_reservation(self):
         self.lane_plan()
         card = (self.plan, "D-1")
