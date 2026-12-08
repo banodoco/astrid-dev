@@ -6,11 +6,38 @@ Status: closeout ledger ready for review under [Core ruling #2690/7501939231](ht
 
 | Repository | Exact comparison | Observation |
 | --- | --- | --- |
-| Agent | release/17/main ce4b4e3e9f61df73cd258545fed5e4e00bdd5abe vs plan 50c70d48b7c72cf35a939b3b49f8b1fc9d1d83bd | diverged: plan 22 ahead/2 behind; merge base 84602b4d3dc2978f15691ace1acf5449fbe2b5d9; API returned 300 files, not a complete diff guarantee |
+| Agent | release/17/main `cbf0d324440a92734e20706ebd139127c8cd3822` vs forward-merged plan `f3a1f271215f8fd2c337fa35c622f0ed27a63e44` | main is the merge base; plan 25 ahead/0 behind; 21 files, +1230/-26, all Plan 122's intended paths (I1, I3, I6, SW-1a, I15, I16) |
 | Runtime | R17 cut d4274c6be12eda6662d64c164490edc742fdda34 vs main def73d7c7042cda2d533c5a0756cdd20d897c5cc | 9 ahead, 0 behind, 8 files |
 | App | R17 cut 3d3fbe07163083e1b5237842da9e3e387bc8cfe2 vs main bf30631f044350cb0d787000d384cd15fe1775af | 26 ahead, 0 behind, 59 files |
 
-Exact Agent plan push has focused run 47953584905 green; not a matching full regression run. Agent main CI 47877129365 and Lanes 47877129642 failed, focused 47920605340 failed. Runtime main CI 47583632605 and focused 47634430760 failed. App main Tests 47846647411, Lanes 47846647262 and E2E 47846647282 failed. These are run-level observations, not new-failure ID classification. No comparable full plan run found. Q1 remains open (not an SW-2 gate): unmatched: Agent plan 50c70d48 has focused run 47953584905 green only; Runtime/App exact-main runs red; by-ID comparison routed to release qualification (Plan 124). No new failure IDs inferred. DNS prevents local checkout (git ls-remote github.com failed); structural check run by core-orchestrator under the ruling (assigned to Core; result not asserted by this author). No executable selector on SW-2; no push run needed.
+**Corrected Agent tree comparison (R1.2, 8 Dec 2026).** The [R review findings 1 and 2](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7518621597) supersede the earlier 22-ahead/2-behind comparison (main `ce4b4e3e9f61df73cd258545fed5e4e00bdd5abe`, plan `50c70d48b7c72cf35a939b3b49f8b1fc9d1d83bd`, merge base `84602b4d3dc2978f15691ace1acf5449fbe2b5d9`, API capped at 300 files): the I15/I16 merge trees discarded main changes despite recording their ancestry. The review measured 310 files, +5387/-23134 against that old merge base; this was a release-main reversion, not an acceptable scoped delta. [Core's R1.1 receipt](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7520023591) records a real three-way forward merge with the R17 cut as explicit base and `git diff --shortstat origin/release/17/main..f3a1f271` returning **21 files changed, 1230 insertions(+), 26 deletions(-)**, all intended paths. Reproduce in Agent with `git diff --stat cbf0d324440a92734e20706ebd139127c8cd3822 f3a1f271215f8fd2c337fa35c622f0ed27a63e44` (unfiltered, so unrelated paths cannot be hidden). The [exact SHA comparison](https://github.com/banodoco/astrid-agent/compare/cbf0d324440a92734e20706ebd139127c8cd3822...f3a1f271215f8fd2c337fa35c622f0ed27a63e44) independently returns the following complete per-file insertion/deletion counts; its merge base is the named main SHA, and the 21 entries sum to Core's git receipt. Local git is unavailable (DNS), so the per-file figures below are connector comparison data, not a locally executed git command.
+
+```text
+.github/workflows/ci.yml                                                    +2/-1
+.github/workflows/focused-proof.yml                                         +175/-4
+astrid/core/cli/domain_runs.py                                              +7/-3
+astrid/core/pack/validate.py                                                +36/-0
+astrid/packs/rendering/rendering/renderers/remotion/run.py                  +27/-2
+astrid/packs/timeline/cli.py                                                +17/-1
+astrid/packs/timeline/docs/SKILL.md                                         +1/-0
+astrid/packs/timeline/docs/editing/SKILL.md                                 +1/-1
+astrid/packs/timeline/docs/narrated/SKILL.md                                +1/-1
+astrid/packs/timeline/docs/references/timeline-cookbook.md                  +5/-0
+docs/reference/threejs-renderer.md                                          +8/-4
+docs/setup/run-from-source.md                                               +4/-0
+docs/timeline-editing-guide.md                                              +4/-2
+tests/ci/test_focused_runtime_binding.py                                    +464/-0
+tests/core/rendering/test_production_callers.py                             +209/-4
+tests/core/test_project_packs.py                                            +52/-0
+tests/lanes.py                                                              +1/-0
+tests/packs/rendering/test_remotion_attempt_temp.py                         +158/-0
+tests/sdk/test_timeline_editing_acceptance_runtime.py                       +9/-3
+tests/v10/test_domain_cli_projects_timelines.py                             +10/-0
+tests/v10/test_domain_cli_tasks_runs.py                                     +39/-0
+21 files changed, 1230 insertions(+), 26 deletions(-)
+```
+
+The corrected Agent exact-tip [focused push run 48075593020](https://github.com/banodoco/astrid-agent/actions/runs/48075593020) succeeded: `tests/v10/test_domain_cli_projects_timelines.py` (119), `tests/v10/test_domain_cli_tasks_runs.py` (111), `tests/core/rendering/test_production_callers.py` (24), per Core's R1.1 receipt; not a matching full regression run. The earlier Agent plan run 47953584905 was green on superseded `50c70d48`; historical Agent main CI 47877129365 and Lanes 47877129642 failed, focused 47920605340 failed. Runtime main CI 47583632605 and focused 47634430760 failed. App main Tests 47846647411, Lanes 47846647262 and E2E 47846647282 failed. These are run-level observations, not new-failure ID classification. No comparable full plan run found. Q1 remains open (not an SW-2 gate): matched by-ID comparison remains routed to release qualification (Plan 124). No new failure IDs inferred. The earlier SW-2 structural check exited 0 per [Core receipt](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7517847662); the R1.2 exact-tip structural check (`python3 scripts/astrid_dev.py check`) remains for Core because local checkout is unavailable and Dev's documentation workflow runs on main pushes or PRs, not task-branch pushes. No installed qualification is implied.
 
 Prior scoped evidence: I6 red 47419208911, candidate 47420988061 seven parity/control passes; two broader failure IDs match base 47426277721; sweep-check 47435654448 zero mapped-file regressions, ten pre-existing failing files (file-level only); joined 47509200786 at bd3e310976ffcaca7caf631a9f52a98a432e4269. I3 red 47569876361, candidate 47571501001 green, joined 47575053792 one pass at c185e96f6cb369faaa85e8e21f0c8f8f2d2330a6. I1 joined 807ea0a8d769eb2c43eac7cd7d204791d25f2fa5 run 47603667930: 47 card plus 20 lane passes, same inherited skip-policy red and 80 findings; Core accepted (#2690/7450716820, 7466298597, 7498095738; SW-1 merged 7500685266). Installed no-enqueue and shared guard ownership are not proved. I15 candidate a029a912ae47a40cd8a20eb696e806ae0caa8464 base 2 failed/228 passed, candidate 230 passed/1 deselected; exact joined run 47953584905 success at 50c70d48b7c72cf35a939b3b49f8b1fc9d1d83bd (#2690/7500718752,7500729240). I16 joined e66558db37a98785320386d821ba4dc2948e496a, docs only seven paths +24/-8, six edits, no tests (#2690/7498586216,7497556353). Item 7 explicitly excluded, not fixed.
 
