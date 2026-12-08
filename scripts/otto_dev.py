@@ -2818,13 +2818,20 @@ def _dev_task_holder_lines(workspace, args):
                 continue
             row = next(r for r in ctx.rows if r.task_id == card[1])
             repositories = _dev_card_repositories(row)
-            if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
+            if len(repositories) > 1 and not (_DEV_EVERY_TWO_REPOSITORY.search(line)
+                                              or re.search(rf"\b{re.escape(card[1])}\b", line)):
                 continue
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1]))
     admits = _dev_admissions(states, cap, per_tick, free, candidates, room)
     return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
+
+
+# A Deployer line that says `every two-repository card` lets the deployer start any card naming two
+# repositories, as one chat whose start message names both (Lead, 8 Dec 2026); otherwise each such
+# card must be named on the line.
+_DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
 def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None):
