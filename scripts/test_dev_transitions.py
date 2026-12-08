@@ -1668,6 +1668,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(result[-1], "1 held, 1 open")
         self.assertEqual(self.snapshot(), before)
 
+    def test_task_ready_plan_view_holds_a_board_reservation_main_does_not_show(self):
+        """`task ready <plan>` lists what `task claim` would accept: a card the board reserves,
+        whose Progress cell on main does not name the holder yet, is HELD, not READY (#3162
+        TS-4 by h3-ts4-2; Plan 121 CC-13R, which the lane's `--held` already listed)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        before = self.tasks.read_text(encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        # The claim's progress PR has not reached main: the record shows no holder, the board does.
+        self.tasks.write_text(before, encoding="utf-8")
+        snapshot = self.snapshot()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         [f"HELD D-1 by {self.WORKER}", "WAITING D-2 on D-1",
+                          "0 ready, 1 held, 1 waiting, 0 to check"])
+        self.refused("RESERVATION by " + self.WORKER, "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", "worker-other")
+        self.assertEqual(self.snapshot(), snapshot)
+
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
 
