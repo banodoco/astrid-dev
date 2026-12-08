@@ -1,7 +1,9 @@
 name: Documentation integrity
 
 # Validate every PR, and refresh the derived public feed after every main push.
-# No path allowlist can silently skip a Markdown or metadata change.
+# No path allowlist can silently skip a Markdown or metadata change. One exception, decided
+# from the merge itself: a PR that changes only plans/<plan>/tasks.md skips the unittest
+# census (scripts/ci_records_only.py); every push to main still runs it (owner, 8 Dec 2026).
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -76,8 +78,39 @@ jobs:
         if: github.event_name != 'pull_request'
         run: python3 scripts/astrid_dev.py check
 
+  classify:
+    # Runs on every event so the jobs that need it are never skipped with it.
+    runs-on: ubuntu-latest
+    outputs:
+      records_only: ${{ steps.records.outputs.records_only }}
+      plans: ${{ steps.records.outputs.plans }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: Classify a records-only pull request from its merge
+        id: records
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
+          # Decide with main's classifier, never the candidate's (Otto CI-5T): a PR that edits
+          # the classifier is not records-only, and main without one takes the full path.
+          if git show HEAD^1:scripts/ci_records_only.py > "$RUNNER_TEMP/classify.py" 2>/dev/null; then
+            python3 -I "$RUNNER_TEMP/classify.py" classify HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'records_only=false\nplans=\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   documentation-tests:
     # Full discovery on every runner; partition only execution, never selection.
+    # Skipped only for a records-only pull request (classify).
+    needs: classify
+    if: needs.classify.outputs.records_only != 'true'
     # CI-2's authorized draft PR also runs an unpartitioned serial control.
     strategy:
       fail-fast: false
@@ -192,17 +225,23 @@ jobs:
     # Keep the existing required check name and fail closed even if dependencies
     # fail, are cancelled, or are skipped. Publication still depends on this job.
     if: always()
-    needs: [workspace-validation, documentation-tests, vision-consumer-contract]
+    needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]
     runs-on: ubuntu-latest
     steps:
       - name: Require all independent jobs to succeed
         env:
+          CLASSIFY_RESULT: ${{ needs.classify.result }}
+          RECORDS_ONLY: ${{ needs.classify.outputs.records_only }}
           WORKSPACE_RESULT: ${{ needs.workspace-validation.result }}
           TEST_RESULT: ${{ needs.documentation-tests.result }}
           CONSUMER_RESULT: ${{ needs.vision-consumer-contract.result }}
         run: |
           set -euo pipefail
-          for result in "$WORKSPACE_RESULT" "$TEST_RESULT" "$CONSUMER_RESULT"; do
+          if [ "$RECORDS_ONLY" = true ] && [ "$TEST_RESULT" = skipped ]; then
+            echo "Records-only pull request: unittest census skipped by classify."
+            TEST_RESULT=success
+          fi
+          for result in "$CLASSIFY_RESULT" "$WORKSPACE_RESULT" "$TEST_RESULT" "$CONSUMER_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required job did not succeed: $result" >&2
               exit 1
@@ -214,11 +253,22 @@ jobs:
           fetch-depth: 0
       - name: Install pinned Otto
         run: bash env/otto-setup.sh
+      - name: Records-only - no task ready error added at the changed plans
+        if: needs.classify.outputs.records_only == 'true'
+        env:
+          PLANS: ${{ needs.classify.outputs.plans }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          # shellcheck disable=SC2086
+          python3 scripts/ci_records_only.py compare "$RUNNER_TEMP/base" . $PLANS
       - uses: actions/download-artifact@v4
+        if: needs.classify.outputs.records_only != 'true'
         with:
           pattern: docs-shard-${{ github.run_attempt }}-*
           path: ${{ runner.temp }}/docs-shards
       - name: Require exact, successful and complete shard census
+        if: needs.classify.outputs.records_only != 'true'
         env:
           WORKSPACE_TREE: ${{ needs.workspace-validation.outputs.tree }}
           CONSUMER_TREE: ${{ needs.vision-consumer-contract.outputs.tree }}

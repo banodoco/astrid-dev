@@ -336,7 +336,7 @@ class WorkflowShadowContractTests(unittest.TestCase):
     def test_required_aggregate_and_consumer_remain_full(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/docs.yml").read_text(encoding="utf-8")
-        self.assertIn("needs: [workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
+        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
         self.assertIn('if [ "$result" != success ]; then', workflow)
         self.assertIn('loader.discover("scripts", pattern="test_*.py")', workflow)
         self.assertIn("Require exact, successful and complete shard census", workflow)
