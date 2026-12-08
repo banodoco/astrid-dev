@@ -3936,7 +3936,8 @@ def _dev_accept_checks(workspace, args, problems):
                                 [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
         if forward is not None and branch is not None:
             forward_run = _dev_accept_forward(row, repository, branch, sha, forward,
-                                              getattr(args, "forward_run", None), problems)
+                                              getattr(args, "forward_run", None), problems,
+                                              proof_run=run_id)
             if forward_run is not None:
                 run_id = forward_run
                 contained = _dev_accept_contained(row, repository, branch, forward, problems)
@@ -4054,7 +4055,7 @@ def _dev_accept_contained(row, repository, branch, sha, problems):
     return contained
 
 
-def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems):
+def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems, proof_run=None):
     """The id of the green Actions run on `merge`, the orchestrator's forward-merge of the proven tip
     `sha` onto the current plan head, after checking it exactly: `merge` has two parents, the first
     the plan branch's tip now and the second `sha`; the run is in `repository`, its head_sha is
@@ -4118,6 +4119,17 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
                                          f"{run.get('head_sha')}, not the merge {merge}",
                                          f"orchestrator: run the proof on {merge[:12]}, then the deployer "
                                          "reruns with that run"))
+        # The same proof, re-run: the forward run comes from the READY-PROOF run's own workflow.
+        try:
+            proved = _dev_api("GET", f"/repos/{repository}/actions/runs/{proof_run}") if proof_run else None
+        except ValueError:
+            proved = None
+        wanted = proved.get("workflow_id") if isinstance(proved, dict) else None
+        if wanted is not None and run.get("workflow_id") != wanted:
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is workflow "
+                                         f"{run.get('name')!r}, not the READY-PROOF run's {proved.get('name')!r}",
+                                         f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, then the "
+                                         "deployer reruns with that run"))
         if run.get("status") != "completed" or run.get("conclusion") != "success":
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is {run.get('status')}/"
                                          f"{run.get('conclusion')}, not a green completed run",

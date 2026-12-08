@@ -2900,6 +2900,24 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"MERGED D-1 {merge}", merged)
         self.assertIn(f"forward-merge {merge}: proof tip {self.head} onto the plan head", merged)
 
+    def test_accept_refuses_a_forward_merge_run_from_another_workflow(self):
+        # The forward run is the same proof re-run: any other green workflow on the merge is no proof.
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"].update(workflow_id=101, name="Focused proof")
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"].update(workflow_id=202, name="execution-size")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.refused_accept("is workflow 'execution-size', not the READY-PROOF run's 'Focused proof'",
+                            "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"].update(workflow_id=101, name="Focused proof")
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+
     def test_accept_refuses_a_forward_merge_whose_second_parent_is_not_the_proven_tip(self):
         self.accept_setup()
         moved = self.other_plan_commit()
