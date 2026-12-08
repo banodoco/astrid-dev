@@ -31,8 +31,8 @@ def block(branch, sha="1a2b3c4d", repo="astrid-agent", issues="#3264 #3265", key
 class Stub:
     """GitHub reads: pushed branches, PRs into release/17/main per repository, finished CI."""
 
-    def __init__(self, branches=(), pulls=None, finished=()):
-        self.branches, self.finished = set(branches), set(finished)
+    def __init__(self, branches=(), pulls=None, finished=(), contained=()):
+        self.branches, self.finished, self.in_main = set(branches), set(finished), set(contained)
         self.by_repo = pulls or {}
 
     def branch_exists(self, repo, branch):
@@ -46,6 +46,9 @@ class Stub:
 
     def ci_finished(self, repo, sha):
         return (repo, sha) in self.finished
+
+    def contained(self, repo, branch):
+        return (repo, branch) in self.in_main
 
 
 def pr(number, branch, state="open", merged=False, sha="feed01", body=""):
@@ -124,6 +127,24 @@ class ContributionStateTests(unittest.TestCase):
                   ("astrid-agent", "release/17/acp-dev-local")]
         request = self.one([legacy, lane, ruling], Stub(pushed, pulls))
         self.assertEqual(set(request.branches), set(pushed))
+        self.assertEqual(request.state, "landed")
+
+    def test_a_branch_already_in_the_release_main_has_landed_and_one_with_its_own_commits_has_not(self):
+        # The 2084 bring-in (#2696 7484286673) read "pushed" after agent#760 and runtime#158 merged: its
+        # session and helper branches were already in release/17/main, and one docs branch had a commit of its own.
+        ask = post(7484286673, 300, "2084-frictions-bring-in", "REQUEST", block("release/17/2084-frictions"))
+        ruling = post(11, 200, LEAD, "ANSWER", "Placed.", reply_to="7484286673")
+        helper = post(12, 190, "2084-frictions-bring-in", "STATUS", block("release/17/docs-2084-frictions") + "\n"
+                      + block("claude/nifty-lamport-1fbr9h"))
+        pulls = {"astrid-agent": [pr(760, "release/17/2084-frictions", merged=True),
+                                  pr(759, "claude/nifty-lamport-1fbr9h", state="closed")]}
+        pushed = [("astrid-agent", b) for b in ("release/17/2084-frictions", "claude/nifty-lamport-1fbr9h",
+                                                "release/17/docs-2084-frictions")]
+        request = self.one([ask, ruling, helper], Stub(pushed, pulls, contained=[pushed[1]]))
+        self.assertEqual(request.state, "pushed")
+        self.assertIn("not yet landed: astrid-agent release/17/docs-2084-frictions)", request.next_action)
+        self.assertNotIn("nifty-lamport", request.next_action)
+        request = self.one([ask, ruling, helper], Stub(pushed, pulls, contained=pushed[1:]))
         self.assertEqual(request.state, "landed")
 
     def test_a_pr_that_names_the_request_is_its_pr_even_from_another_branch(self):
