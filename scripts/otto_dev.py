@@ -2516,8 +2516,17 @@ def _dev_start_ack(body):
     return chat or link[0], (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
 
 
-def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
+def _dev_done_cards(ctx):
+    """The plan's cards whose row on main is closed (`[x]`, or a declined finding)."""
+    return {row.task_id for row in ctx.rows if _dev_closed(row, ctx)}
+
+
+def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=()):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
+
+    A card in `done` (its row on main is closed) is not held, whatever the board says: a card
+    closed with no MERGED post answering its RESERVATION is not an open writer (Plan 128 CR-7,
+    ticked by #3444, held a dependable slot as stale).
 
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
@@ -2594,6 +2603,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None):
                 entry["nudged"] = True
     result = []
     for entry in held.values():
+        if entry["card"] in done:
+            continue
         stop, resume = entry["stop"], entry["resume"]
         # A stopped chat is idle. The orchestrator's reply to it (a RESUME, or for a block a RULING
         # or ANSWER) needs a slot: an ADMIT line from `--free` before it is delivered.
@@ -2688,12 +2699,13 @@ def _dev_plan_holders(workspace, number, now):
     # A push only bears on a card the board still holds: one whose RESERVATION a RELEASE or MERGED
     # answered has no state left for it to change. Every card ever reserved, each in every code
     # repository, was most of this read's GitHub calls (#2696).
-    held = [state["card"] for state in _dev_holder_states(posts, ctx.number, orchestrators, now)]
+    done = _dev_done_cards(ctx)
+    held = [state["card"] for state in _dev_holder_states(posts, ctx.number, orchestrators, now, done=done)]
     repositories = _dev_push_repositories(ctx)
     _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
                   for card in held for repository in repositories)
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
-    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes)
+    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done)
 
 
 def _dev_push_repositories(ctx):

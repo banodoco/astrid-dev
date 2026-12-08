@@ -17,7 +17,7 @@ _MERGED = re.compile(r"(?m)^MERGED (\S+)")
 _ACCOUNT_CAP = re.compile(r"\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers", re.I)
 
 
-def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
+def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=()):
     """Counts, last events and durations for one plan board's posts, as of `now`.
 
     Only cards with a RESERVATION on the board count. `starts` and the other counters cover the
@@ -103,7 +103,8 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None):
                     event(at, card, f"{kind} from the orchestrator")
     out["proof_waits"] = [((proof["answered"] or now) - proof["at"]).total_seconds() / 60
                           for proof in proofs if proof["at"] and inside(proof["at"])]
-    out["states"] = _dev_holder_states(posts, plan, orchestrators, now, pushes)
+    # A card whose row on main is closed holds no writer, whatever the board says.
+    out["states"] = _dev_holder_states(posts, plan, orchestrators, now, pushes, done)
     return out
 
 
@@ -147,8 +148,8 @@ def _ready_candidates(workspace, number, ctx, held_cards, line):
 
 def lane_flow(workspace, name, text, now, hours):
     """Numbers for one lane brief: per plan from `flow_stats`, plus ready cards and cap."""
-    from otto_dev import (_dev_board, _dev_board_posts, _dev_branch_push, _dev_comments,
-                          _dev_context, _dev_lane_limits, _dev_push_repositories, _dev_role_ids)
+    from otto_dev import (_dev_board, _dev_board_posts, _dev_branch_push, _dev_comments, _dev_context,
+                          _dev_done_cards, _dev_lane_limits, _dev_push_repositories, _dev_role_ids)
 
     plans, cap, _per_tick, line = _dev_lane_limits(text)
     per_plan, lane = {}, {"states": [], "ready": 0, "started": 0, "proofs": 0, "accepted": 0, "released": 0,
@@ -167,7 +168,7 @@ def lane_flow(workspace, name, text, now, hours):
                                         post["body"])] if m}
         repositories = _dev_push_repositories(ctx)
         pushes = {card: push for card in reserved if (push := _dev_branch_push(ctx, card, repositories))}
-        stats = flow_stats(posts, ctx.number, orchestrators, now, hours, pushes)
+        stats = flow_stats(posts, ctx.number, orchestrators, now, hours, pushes, _dev_done_cards(ctx))
         held = {(number, state["card"]) for state in stats["states"]}
         stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line))
         per_plan[number] = stats

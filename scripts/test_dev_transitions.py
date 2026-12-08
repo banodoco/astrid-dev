@@ -2156,6 +2156,36 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             if getattr(args, "free", None) is not None:
                 self.assertGreater(sum(again.values()), sum(reads.values()))
 
+    def test_task_ready_held_skips_a_card_closed_on_main_with_its_reservation_unanswered(self):
+        """A card whose row on main is `[x]` holds no writer, though no MERGED post answers its
+        board RESERVATION (Plan 128 CR-7, ticked by #3444, held a dependable slot as stale)."""
+        from datetime import datetime, timezone
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import task_flow_lines
+
+        def flow():
+            return "\n".join(task_flow_lines(self.workspace, SimpleNamespace(
+                lane="dp", hours=24, now=datetime.now(timezone.utc))))
+
+        self.two_plan_lane()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertEqual(held[-1], "1 held, 1 open", held)
+        self.assertIn("working 1 (unstarted 1", flow())
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", text)
+        # Closed on main; the board's RESERVATION has no MERGED or RELEASE reply.
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", "[x] merged " + "a" * 40, 1),
+                              encoding="utf-8")
+        self.assertNotIn("type: MERGED", "\n".join(
+            comment["body"] for comments in self.state()["comments"].values() for comment in comments))
+        for args in (SimpleNamespace(lane="dp", held=True), SimpleNamespace(plan=self.plan, held=True)):
+            self.assertEqual(_dev_task_ready_lines(self.workspace, args), ["0 held, 0 open"], args)
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("HELD")], free)
+        self.assertTrue(free[-1].startswith("0 held, 0 open; cap 3, free 5, "), free)
+        self.assertIn("working 0", flow())
+
     def test_task_flow_lane_shows_working_ready_free_and_idle_slots_end_to_end(self):
         from datetime import datetime, timezone
         from task_flow import task_flow_lines
