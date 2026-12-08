@@ -1702,6 +1702,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                           "0 ready, 1 held, 1 waiting, 0 to check"])
         self.assertEqual(self.snapshot(), before)
 
+    def test_task_ready_leaves_a_row_that_runs_on_the_owners_computer_to_the_owner(self):
+        # Plan 126 TS-25 was admitted to a deployer though its scope says it runs on the
+        # owner's computer (#3149 7515706965).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| demo.py |", "| demo.py; runs on the owner's computer |", 1),
+                              encoding="utf-8")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["WAITING D-1 on the owner: it runs on the owner's computer; "
+                          "the orchestrator routes it to the Lead's owner list",
+                          "0 ready, 0 held, 1 waiting, 0 to check"])
+
     def test_task_ready_held_lists_a_board_reservation_main_does_not_show(self):
         from otto_dev import _dev_task_ready_lines
 
