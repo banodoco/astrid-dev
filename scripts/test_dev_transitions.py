@@ -2444,6 +2444,72 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dq", free=5))
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1", "0 held, 0 open; cap 3, free 5, 1 admitted"])
 
+    def test_task_ready_free_ember_holders_count_only_against_ember_cap(self):
+        from unittest import mock
+        import otto_dev
+
+        self.account_lanes(9, (0, 0))
+        briefs = self.releases / "17" / "briefs"
+        dp_brief = briefs / "dp.md"
+        dp_brief.write_text(
+            dp_brief.read_text(encoding="utf-8").replace(
+                "## Roles\n", "## Roles\n\n- **Ember:** at most 2 workers.\n", 1),
+            encoding="utf-8",
+        )
+        # Make D-2 an independent X-route card on self.other so we test both N (Ember) and X (ChatGPT) routing.
+        other_tasks = self.projects / f"{self.other}-wf3-scratch-two" / "tasks.md"
+        other_tasks.write_text(
+            other_tasks.read_text(encoding="utf-8").replace(
+                "| D-2 Finish demo | N | D-1 |",
+                "| D-2 Finish demo | X | none |",
+            ),
+            encoding="utf-8",
+        )
+
+        ember_count = [1]
+
+        def holders(workspace, number, now):
+            ctx = otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number)))
+            if str(number) == self.other:
+                states = [
+                    {"card": "A-1", "holder": "dp-A-1-1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now},
+                ] + [
+                    {"card": f"E-{n}", "holder": f"dp-E-{n}-e1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now}
+                    for n in range(ember_count[0])
+                ]
+            elif str(number) == self.plan:
+                states = [
+                    {"card": f"C-{n}", "holder": f"dq-C-{n}-1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now}
+                    for n in range(8)
+                ]
+            else:
+                states = []
+            return ctx, states
+
+        with mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders):
+            # Account ChatGPT cap (9) is full (1 in dp + 8 in dq), so X-route D-2 is not admitted,
+            # while Ember has 1 of 2 open so N-route D-1 is admitted even with free=0.
+            lines = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=0))
+            admits = [line for line in lines if line.startswith("ADMIT")]
+            self.assertEqual(admits, [f"ADMIT START [{self.other}] D-1"], lines)
+            self.assertEqual(
+                lines[-1],
+                "2 held, 1 open; cap 3, free 0, 1 admitted, account cap 9, account open 9, ember cap 2, ember open 1",
+                lines,
+            )
+            # With 2 Ember holders open, Ember is at cap (2/2), so D-1 is not admitted.
+            ember_count[0] = 2
+            lines_full = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+            self.assertFalse([line for line in lines_full if line.startswith("ADMIT")], lines_full)
+            self.assertEqual(
+                lines_full[-1],
+                "3 held, 1 open; cap 3, free 5, 0 admitted, account cap 9, account open 9, ember cap 2, ember open 2",
+                lines_full,
+            )
+
     def test_task_ready_lane_free_never_admits_a_row_carried_to_a_later_release(self):
         from otto_dev import _dev_task_ready_lines
 
