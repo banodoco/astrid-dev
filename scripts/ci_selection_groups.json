@@ -253,6 +253,7 @@
         "scripts/test_auto_merge_author.py",
         "scripts/test_claim_project.py",
         "scripts/test_issue_intake.py",
+        "scripts/test_records_conflicts.py",
         "scripts/test_release_gate.py",
         "scripts/test_review_intake.py",
         "strategy.md",

@@ -85,11 +85,59 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
     return None
 
 
+def required_checks_reason(rules, check_run_pages, status, sha):
+    """Return None if every required check is green on exactly ``sha``.
+
+    ``rules`` is GET /repos/{repo}/rules/branches/{base}; ``check_run_pages`` is
+    the slurped, paginated GET /commits/{sha}/check-runs; ``status`` is GET
+    /commits/{sha}/status. Only a "success" conclusion counts as green.
+    """
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return "head sha unavailable"
+    required = [check for rule in rules if rule.get("type") == "required_status_checks"
+                for check in (rule.get("parameters") or {}).get("required_status_checks") or []]
+    if not required:
+        return "no required status checks"
+    runs = [run for page in check_run_pages for run in page.get("check_runs") or []]
+    totals = {page.get("total_count") for page in check_run_pages}
+    if len(totals) > 1 or (check_run_pages and len(runs) != totals.pop()):
+        return "incomplete check run list"
+    if status.get("sha") != sha:
+        return "commit status is for another sha"
+    statuses = {entry.get("context"): entry.get("state") for entry in status.get("statuses") or []}
+    for check in required:
+        context, app = check.get("context"), check.get("integration_id")
+        matches = [run for run in runs if run.get("name") == context and run.get("head_sha") == sha
+                   and (app is None or (run.get("app") or {}).get("id") == app)]
+        if matches:
+            # A re-run adds a check run; GitHub gates on the newest one.
+            latest = max(matches, key=lambda run: (run.get("started_at") or "", run.get("id") or 0))
+            if latest.get("status") != "completed" or latest.get("conclusion") != "success":
+                return f"required check {context} is not green"
+        elif app is not None or statuses.get(context) != "success":
+            return f"required check {context} is not green"
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pr", required=True, type=Path)
-    parser.add_argument("--files", required=True, type=Path)
+    parser.add_argument("--pr", type=Path)
+    parser.add_argument("--files", type=Path)
+    # Direct-merge gate: every required check green on the pinned head.
+    parser.add_argument("--sha")
+    parser.add_argument("--rules", type=Path)
+    parser.add_argument("--check-runs", type=Path)
+    parser.add_argument("--status", type=Path)
     args = parser.parse_args()
+    if args.rules or args.check_runs or args.status or args.sha:
+        if args.pr or args.files or not (args.rules and args.check_runs and args.status and args.sha):
+            parser.error("checks mode takes exactly --sha, --rules, --check-runs and --status")
+        read = lambda path: json.loads(path.read_text(encoding="utf-8"))
+        reason = required_checks_reason(read(args.rules), read(args.check_runs), read(args.status), args.sha)
+        print(reason or "green")
+        return
+    if not (args.pr and args.files):
+        parser.error("--pr and --files are required")
     pr = json.loads(args.pr.read_text(encoding="utf-8"))
     pages = json.loads(args.files.read_text(encoding="utf-8"))
     files = [file for page in pages for file in page]
