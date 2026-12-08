@@ -193,6 +193,75 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
     return None
 
 
+SUPERSEDERS = {"BLOCKED", "REQUEST", "STATUS"}
+SAME_TICK = timedelta(minutes=5)
+CARD_TOKEN = re.compile(r"(?<![\w.#-])([A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)(?![\w-])")
+CARD_END = re.compile(r"(?m)^<!-- otto:plan:(\d+):task:(\S+?):(?:merge|release):")
+CARD_END_LINE = re.compile(r"(?m)^(?:MERGED|RELEASE) (\S+)")
+
+
+def _superseded(ask: Post, later: list[Post]) -> Post | None:
+    """The same sender's later BLOCKED, REQUEST or STATUS to the same recipient on the same board: the newest
+    ask is the live one (Lead, 8 Dec 2026; five dependable-deployer BLOCKEDs on #3192 stayed listed after it
+    moved on). A STATUS that replies to the ask is its addendum, and one posted in the same tick was written
+    alongside it; neither says the situation moved on."""
+    keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
+    for post in later:
+        if (post.board != ask.board or post.type not in SUPERSEDERS or post.to != ask.to
+                or _duty_name(post) != _duty_name(ask)):
+            continue
+        if post.type == "STATUS" and (post.reply_to in keys or post.at - ask.at < SAME_TICK):
+            continue
+        return post
+    return None
+
+
+def _ended(post: Post) -> set[str]:
+    """Card ids (casefolded, bare and `<plan>-<id>`) a MERGED or RELEASE post closes or releases."""
+    if post.type not in {"MERGED", "RELEASE"}:
+        return set()
+    out = set()
+    for plan, card in CARD_END.findall(post.body):
+        out |= {card.casefold(), f"{plan}-{card}".casefold()}
+    out |= {card.casefold() for card in CARD_END_LINE.findall(post.body)}
+    return out
+
+
+def known_cards(ctx: Context) -> set[str]:
+    """Card ids (casefolded) of the release's plans: tasks.md ids, bare and `<plan>-<id>`, plus every card a
+    board marker names (`<!-- otto:plan:<N>:task:<card>:...`)."""
+    out: set[str] = set()
+    try:
+        paths = included_plans(ctx.root, ctx.release)
+    except (OSError, ValueError):
+        paths = []
+    for path in paths:
+        number = path.parent.name.split("-")[0]
+        for card in plan_rows(path):
+            out |= {card.casefold(), f"{number}-{card}".casefold()}
+    for p in ctx.posts:
+        for plan, card in re.findall(r"<!-- otto:plan:(\d+):task:([^\s:]+):", p.body):
+            out |= {card.casefold(), f"{plan}-{card}".casefold()}
+    return out
+
+
+def _cards_named(ask: Post, known: set[str]) -> set[str]:
+    """The cards an ask names: tokens of its body (past the mailbox header) that are known card ids. A token
+    needs a letter and a digit or hyphen, so a word or a number is never a card."""
+    text = ask.body.split("\n\n", 1)[1] if ask.message_id or ask.reply_to else ask.body
+    return {t.casefold() for t in CARD_TOKEN.findall(text)
+            if t.casefold() in known and re.search(r"[A-Za-z]", t) and re.search(r"[\d-]", t)}
+
+
+def _cards_ended(ask: Post, later: list[Post], known: set[str]) -> bool:
+    """Every card the ask names has since been closed, merged or released on its plan board."""
+    named = _cards_named(ask, known)
+    if not named:
+        return False
+    ended = set().union(*(_ended(post) for post in later))
+    return named <= ended
+
+
 # --- signals: each takes the Context and returns Findings ---------------------------------------
 
 def _duty_name(p: Post) -> str:
@@ -233,13 +302,17 @@ def _addressed_to_lead(ask: Post, lead_names) -> bool:
 
 
 def unanswered(ctx: Context) -> list[Finding]:
-    """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post replies to
-    or cites by id. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
-    (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the Lead, and stays
-    listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
+    """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post answers or supersedes.
+    Answered: a later post replies to it or cites it by id. Superseded (REQUEST and BLOCKED only): the same sender
+    later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed) or
+    a STATUS (not an addendum replying to the ask, nor one from the same tick); or every card it names has since
+    been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
+    manager or the Lead (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the
+    Lead, and stays listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
     7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
     deployer_names = deployers(ctx.root, ctx.release)
+    known = None
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
@@ -248,6 +321,12 @@ def unanswered(ctx: Context) -> list[Finding]:
         if age < 60 or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
         later = ctx.posts[i + 1:]
+        if ask.type != "READY-PROOF":
+            if _superseded(ask, later):
+                continue
+            known = known_cards(ctx) if known is None else known
+            if _cards_ended(ask, later, known):
+                continue
         if to_lead:
             later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
         if not _answered(ask, later, deployer_names):
