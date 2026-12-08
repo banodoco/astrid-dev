@@ -2396,6 +2396,13 @@ def _dev_task_ready_run(workspace, args):
                 return "CHECK", f"{row.task_id}: {exc}"
             if problems:
                 return "CHECK", f"{row.task_id}: {'; '.join(problems)}"
+            unbranched = _dev_unbranched_repositories(ctx, row)
+            if unbranched:
+                record = (ctx.lane_path.as_posix() + " Plans and order" if ctx.lane_path
+                          else (ctx.path / "inputs.md").as_posix() + " Release and landing")
+                return "CHECK", (f"{row.task_id}: names {', '.join(unbranched)}, where {_DEV_NO_PLAN_BRANCH}; "
+                                 f"orchestrator: cut release/{ctx.release}/plan-{ctx.number} in "
+                                 f"{', '.join(unbranched)} and record it in {record}")
             prose = []
             _dev_dependencies(ctx, row, prose)
             note = ", ".join(prose)
@@ -2423,9 +2430,28 @@ _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-ru
 
 
 def _dev_card_repositories(row):
-    """The repositories a card's outcome and scope name. A link (a board comment, a run) names
-    where evidence is, not where the card writes, so URLs are left out."""
-    return set(_DEV_REPOSITORIES.findall(re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")))
+    """The repositories a card's outcome and scope name. A link (a board comment, a run) or an
+    issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
+    both are left out."""
+    text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    return set(_DEV_REPOSITORIES.findall(re.sub(r"\b[A-Za-z0-9_.-]+#\d+", "", text)))
+
+
+# The CHECK `task ready` gives a card naming a repository its plan records no plan branch for;
+# `--free` lists these too, so the orchestrator cuts the branch (#3345, Plan 128 CR-3).
+_DEV_NO_PLAN_BRANCH = "the plan records no plan branch"
+
+
+def _dev_unbranched_repositories(ctx, row):
+    """The repositories the card names (`_dev_card_repositories`) for which the plan's branch
+    declaration (the lane brief's Plans and order Branches cell, or inputs' Release and landing)
+    records no plan branch. A deployer cannot start a card in a repository with no plan branch to
+    cut its task branch from. A plan with no readable declaration is left to the claim checks."""
+    try:
+        recorded = {repository.rsplit("/", 1)[-1].casefold() for repository in _dev_branch_pairs(ctx)}
+    except ValueError:
+        return []
+    return sorted(name for name in _dev_card_repositories(row) if name.casefold() not in recorded)
 
 
 def _dev_board_posts(comments):
@@ -2535,9 +2561,21 @@ def _dev_start_ack(body):
     return chat or link[0], (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
 
 
+def _dev_later_release(row, ctx):
+    """Whether the row's Progress takes it out of this release: `moved to …` or `deferred to …`,
+    or a carry marker (`Release N (…) — …`) naming a later release than the plan's."""
+    if re.match(r"(?:moved|deferred) to\b", row.progress, re.I):
+        return True
+    carried = re.match(r"Release (\d+) \(", row.progress)
+    return bool(carried and int(carried[1]) > int(ctx.release)
+                and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress)))
+
+
 def _dev_done_cards(ctx):
-    """The plan's cards whose row on main is closed (`[x]`, or a declined finding)."""
-    return {row.task_id for row in ctx.rows if _dev_closed(row, ctx)}
+    """The plan's cards no writer holds in this release: their row on main is closed (`[x]`, or a
+    declined finding) or moved, deferred or carried to a later release (Plan 94 94-G, deferred to
+    Release 18 with its holder released, was admitted to RESUME on its BLOCKED's answer, #3191)."""
+    return {row.task_id for row in ctx.rows if _dev_closed(row, ctx) or _dev_later_release(row, ctx)}
 
 
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=()):
@@ -2751,6 +2789,17 @@ def _dev_branch_push(ctx, card, repositories=None):
     return latest
 
 
+def _dev_progress_holder(ctx, card):
+    """The holder the card's Progress on this checkout names, or None."""
+    row = next((row for row in ctx.rows if row.task_id == card), None)
+    if row is None:
+        return None
+    if _dev_is_38_continuation(ctx, row):
+        return _dev_38_continuation_state(row)[1]
+    found = _DEV_HOLDER.search(row.progress)
+    return found[1] if found else None
+
+
 def _dev_task_holder_lines(workspace, args):
     """Read-only: `task ready --held`, `--lane <brief>` and `--free <n>`."""
     now = getattr(args, "now", None) or datetime.now(timezone.utc)
@@ -2790,6 +2839,14 @@ def _dev_task_holder_lines(workspace, args):
         mark = f"[{state['plan']}] " if prefixed else ""
         lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
                      f"base: {state['base'] or 'none'} state: {state['state']} act-on: {state['ref']}")
+        named = _dev_progress_holder(state["ctx"], state["card"])
+        if named and named != state["holder"]:
+            # The board follows only its RESERVATION's holder, so posts from the holder Progress
+            # names are not read for the card until the two agree (Plan 63 US-1, #3191).
+            lines.append(f"CHECK {mark}{state['card']}: the board RESERVATION names {state['holder']}, "
+                         f"Progress names {named}; orchestrator: task release {state['plan']} {state['card']} "
+                         f"--expected-holder {state['holder']}, then task claim {state['plan']} "
+                         f"{state['card']} --holder {named}")
         if state["deliver"]:
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
@@ -2808,11 +2865,15 @@ def _dev_task_holder_lines(workspace, args):
         counted = {n: sum(s["state"] in _DEV_OPEN_STATES for s in states if s["plan"] == n) for n in plans}
         account_open = _dev_account_open(workspace, release, now, counted)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
-    candidates = []
+    candidates, checks = [], []
     for number, ready_lines in zip(plans, readies):
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
         for ready in ready_lines.result():
+            if ready.startswith("CHECK ") and _DEV_NO_PLAN_BRANCH in ready:
+                # Not admitted, and shown: only the orchestrator can cut the missing branch.
+                checks.append(f"CHECK [{number}] {ready.removeprefix('CHECK ')}")
+                continue
             card = re.fullmatch(r"READY (\S+)", ready)
             if not card or (number, card[1]) in held_cards:
                 continue
@@ -2825,7 +2886,7 @@ def _dev_task_holder_lines(workspace, args):
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1]))
     admits = _dev_admissions(states, cap, per_tick, free, candidates, room)
-    return lines + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
+    return lines + checks + admits + [f"{summary}; cap {cap}, free {free}, {len(admits)} admitted{account}"]
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two
@@ -2980,11 +3041,14 @@ def _dev_task_release_guard(workspace, args):
         if reserved != args.expected_holder:
             return [f"{row.task_id}: held by {reserved} on the plan board, not {args.expected_holder}; "
                     "name the recorded holder"]
-    elif held[1] != args.expected_holder:
+    elif held[1] != args.expected_holder and reserved != args.expected_holder:
         return [f"{row.task_id}: held by {held[1]}, not {args.expected_holder}; name the recorded holder"]
+    # Progress may name another holder than the board's open RESERVATION (Plan 63 US-1, #3191: a
+    # hand-edited Progress re-pointed it with no RELEASE). Releasing the board's holder answers its
+    # RESERVATION and leaves Progress as it is; the holder Progress names then claims the card.
     if not args.reason.strip() or re.search(r"[\r\n]", args.reason):
         return [f"{row.task_id}: release needs --reason on one line"]
-    if held:
+    if held and held[1] == args.expected_holder:
         _dev_released_progress(row.progress, args.expected_holder)
     if reserved != args.expected_holder:
         return [f"{row.task_id}: the plan board has no open RESERVATION by {args.expected_holder} to release"]
@@ -3026,7 +3090,9 @@ def _dev_task_release_effects(workspace, args):
     # The branch is only read: its name and head go on the RELEASE, and no ref moves.
     heads = _dev_release_branch_head(ctx, row)
     # A hold only the board shows has no Progress to clear; the RELEASE alone answers it.
-    released = _dev_released_progress(row.progress, holder) if _DEV_HOLDER.search(row.progress) else None
+    # A board RESERVATION whose holder Progress does not name leaves Progress as it is.
+    named = _DEV_HOLDER.search(row.progress)
+    released = _dev_released_progress(row.progress, holder) if named and named[1] == holder else None
     # Notes too long for the cell (a hand-written 09-B1 cell of 1,115 characters, #2696) move whole
     # onto the RELEASE post, and the cell points there.
     notes = released[len("[ ] — "):] if released and len(released) > 600 and released.startswith("[ ] — ") else None
