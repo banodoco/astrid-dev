@@ -3011,6 +3011,27 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
         self.assertEqual(self.plan_ref(), merge)
 
+    def test_accept_takes_a_red_forward_merge_run_ruled_with_no_new_failures_by_id(self):
+        """H3 RS1.1 (#3149): the proof and every forward-merge run are red on the same base-red ids.
+        The orchestrator's RULING compares the forward run itself by id with a base run; then it stands."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"]["conclusion"] = "failure"
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward)
+        # A ruling on the proof alone, naming base run 7, does not cover the forward run.
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward, "--approved",
+                            self.ruling(body="RULING D-1 accept: 0 new failures by id against run 7"))
+        approved = self.ruling(body="RULING D-1 accept: forward run 11 has 0 new failures by id against base run 7")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
     def test_accept_refuses_a_forward_merge_run_from_another_workflow(self):
         # The forward run is the same proof re-run: any other green workflow on the merge is no proof.
         self.accept_setup()
