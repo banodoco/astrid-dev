@@ -71,6 +71,8 @@ They apply in every workstream. Only the named Otto rules are incorporated; the 
 
 A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
 
+To add a plan to a lane that is already running, follow [add a plan to a running lane](leader/add-a-plan-to-a-running-lane.md).
+
 ## Workstreams
 
 A [workstream](../README.md) adds situation-specific steps **under this role**, not another role or approval system.
