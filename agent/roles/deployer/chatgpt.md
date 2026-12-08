@@ -110,7 +110,7 @@ A dead chat's late READY-PROOF is refused by `task accept` because it comes from
 **Problems.** When the deployer itself is stuck, post at once on the deployer board, to the lane orchestrator, and carry on with what still works:
 
 - `TOOL-FAULT` when a command refuses or gives wrong output, with the exact command and output. Do not edit records to get round it.
-- `BLOCKED` when the browser, a sign-in or the account's chat limit stops a start or a delivery, naming the cards affected. A "Temporary limit" on one chat is not a BLOCKED: wait a tick, then replace that chat. Post the BLOCKED when new chats hit the limit too.
+- `BLOCKED` when the browser, a sign-in or the account's chat limit stops a start or a delivery, naming the cards affected. A "Temporary limit" on one chat is not a BLOCKED: wait a tick, then replace that chat. A new chat that hits the limit is the same: wait a tick. Post the BLOCKED only when new chats still hit the limit at your next tick, because nobody can lift a temporary limit sooner (Lead, 8 Dec 2026).
 
 ## Completion
 
