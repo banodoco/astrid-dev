@@ -21,12 +21,14 @@ from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
 
-ASKS = {"REQUEST", "BLOCKED"}
+ASKS = {"REQUEST", "BLOCKED", "READY-PROOF"}
+PROOF_ANSWERS = {"RESUME", "MERGED", "RULING"}  # what answers a READY-PROOF: never a FLAG or STATUS
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
-HOURLY = re.compile(r"(lead|orchestrator|manager|qualifier)$")
+HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")
+FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
-UNIT = re.compile(r"\b(?:\d{2}-[A-Z]{1,3}\d*[a-z]?|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
+UNIT = re.compile(r"\b(?:(?<!-)\d{2}-[A-Z]{1,3}\d*[a-z]?(?!\.\d)|LM-\d+[a-z]?|\d{2}-\d{2}[A-Z]?|U\d+[a-z]?|R\d+\.\d+|CC-\d+(?:\.\d+)?[a-z]?)\b")
 
 
 @dataclass
@@ -40,6 +42,7 @@ class Post:
     reply_to: str
     message_id: str
     body: str
+    malformed: str = ""  # why a header-shaped post did not parse; empty otherwise
 
 
 @dataclass
@@ -71,7 +74,7 @@ def parse(comment: dict, board: int) -> Post:
     body = comment.get("body") or ""
     first = next((line for line in body.splitlines() if line.strip()), "")
     config = get_workspace().config
-    sender, to, kind, reply_to, message_id = "?", "", "", "", ""
+    sender, to, kind, reply_to, message_id, malformed = "?", "", "", "", "", ""
     if first.partition(":")[0] in (*REQUIRED_HEADER_FIELDS, "from_session", "to_session"):
         text = body.lstrip("\r\n")
         # Old mailbox posts could leave message_id blank. Keep that legacy
@@ -90,8 +93,8 @@ def parse(comment: dict, board: int) -> Post:
                     text = header + text[separator.start():]
         try:
             message = parse_message(text, extra_types=config.board_type_extensions)
-        except BoardFormatError:
-            pass  # Keep the raw comment, but do not infer a type or sender.
+        except BoardFormatError as exc:
+            malformed = str(exc)  # Keep the raw comment, but do not infer a type or sender.
         else:
             sender, to, kind = message.from_role, message.to_role, message.message_type
             reply_to = message.reply_to or "none"
@@ -108,47 +111,148 @@ def parse(comment: dict, board: int) -> Post:
         names = [n for n in re.findall(NAME, first.split("to:")[0]) if n != to]
         sender = signed.group(1) if signed else (names[0] if names else "?")
     return Post(int(comment.get("id") or 0), board, datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")),
-                sender, to, kind, reply_to, message_id, body)
+                sender, to, kind, reply_to, message_id, body, malformed)
 
 
-def _answered(ask: Post, later: list[Post]) -> Post | None:
+def _release_briefs(root: Path, release: str) -> list[Path]:
+    """The briefs a release record links (a lane may live under an earlier release's folder, such as
+    releases/16/briefs/h3.md for Release 17) plus any brief in the release's own briefs folder."""
+    releases = root / get_workspace().relative_path("releases")
+    paths = set()
+    record = releases / f"{release}.md"
+    if record.is_file():
+        for target in re.findall(r"\]\(([^)\s#]*briefs/[^)\s#]+\.md)\)", record.read_text(encoding="utf-8")):
+            paths.add((releases / target).resolve())
+    folder = releases / release / "briefs"
+    if folder.is_dir():
+        paths |= {path.resolve() for path in folder.glob("*.md")}
+    return sorted(path for path in paths if path.is_file())
+
+
+def _brief_lines(root: Path, release: str, label: str) -> list[str]:
+    """The text after `- **<label>:**` on each lane brief line of a release's briefs."""
+    prefix = f"- **{label}:**"
+    out = []
+    for path in _release_briefs(root, release):
+        out += [line[len(prefix):] for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    return out
+
+
+def stopped_managers(root: Path, release: str) -> set[str]:
+    """Plan managers a lane brief's `**Stopped plan managers:**` line records as stopped (their threads kept, paused)."""
+    names: set[str] = set()
+    for text in _brief_lines(root, release, "Stopped plan managers"):
+        names.update(re.findall(NAME, re.split(r"\s(?:hand over|stop on|stopped)\b", text)[0]))
+    return names
+
+
+def deployers(root: Path, release: str) -> set[str]:
+    """Each lane brief's `**Deployer:**` session, the first backticked name on its line."""
+    out = set()
+    for text in _brief_lines(root, release, "Deployer"):
+        hit = re.search(r"`(" + NAME + r")`", text)
+        if hit:
+            out.add(hit[1])
+    return out
+
+
+def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
+    """Whether a post answers a READY-PROOF: a RESUME, MERGED or RULING from the orchestrator, a manager or the
+    Lead; a brief's deployer counts for MERGED only."""
+    if post.type not in PROOF_ANSWERS:
+        return False
+    name = _duty_name(post)
+    if name in deployer_names:
+        return post.type == "MERGED"
+    return bool(re.search(r"(?:^|-)(?:lead|orchestrator|manager)$", name))
+
+
+def _proof_card_marker(ask: Post) -> str | None:
+    """The merge marker prefix of the card a READY-PROOF names (`task/<plan>/<card>`), or None."""
+    named = re.search(r"\btask/(\d+)/([A-Za-z0-9][A-Za-z0-9.-]*)", ask.body)
+    return f"<!-- otto:plan:{named[1]}:task:{named[2]}:merge:" if named else None
+
+
+def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset()) -> Post | None:
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
+    merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
-        if post.reply_to in keys or any(k in post.body for k in keys if k and post.sender != ask.sender):
+        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h). The one
+        # exception is the close of a card the orchestrator held itself (#3455): its own MERGED answers
+        # its own READY-PROOF (H3 CS-J, #2822 7502304471).
+        if post.sender == ask.sender and not (ask.type == "READY-PROOF" and post.type == "MERGED"):
+            continue
+        if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
+            continue
+        if post.reply_to in keys or any(k in post.body for k in keys if k):
+            return post
+        # A close's MERGED for the same card answers its proof, even when the close named no READY-PROOF.
+        # Card ids compare without case: a branch may spell them lower case (`task/94/94-l2`).
+        if merged and post.type == "MERGED" and merged.casefold() in post.body.casefold():
             return post
     return None
 
 
 # --- signals: each takes the Context and returns Findings ---------------------------------------
 
+def _duty_name(p: Post) -> str:
+    """The session with the duty behind a post. A post signed with a bare role ("from: manager") names its
+    session in from_session; a post whose header did not parse names it on its `Signed:` line."""
+    session = FROM_SESSION.search(p.body)
+    if session and HOURLY.search(session[1]):
+        return session[1]
+    if p.sender == "?" or p.sender in {"lead", "orchestrator", "manager", "qualifier"}:
+        signed = re.search(r"(?m)^Signed:\s*(" + NAME + r")", p.body)
+        if signed and HOURLY.search(signed[1]):
+            return signed[1]
+    return p.sender
+
+
 def quiet(ctx: Context) -> list[Finding]:
     """A session with an hourly duty that has not posted for more than two hours (one silent for over
     12 hours is taken as stood down; `boards.py roster` shows it)."""
     last: dict[str, Post] = {}
     for p in ctx.posts:
-        if HOURLY.search(p.sender):
-            last[p.sender] = p
+        name = _duty_name(p)
+        if HOURLY.search(name):
+            last[name] = p
+    stopped = stopped_managers(ctx.root, ctx.release)
     out = []
     for name, p in sorted(last.items()):
         age = (ctx.now - p.at).total_seconds() / 3600
-        if 2 < age <= 12:
+        if 2 < age <= 12 and name not in stopped:
             out.append(Finding("quiet", name, f"last post {age:.1f} h ago on #{p.board}", [str(p.id)]))
     return out
 
 
+LEAD_ASK_HOURS = 72
+
+
+def _addressed_to_lead(ask: Post, lead_names) -> bool:
+    return any(name in lead_names for name in re.split(r"[,\s]+", ask.to or "") if name)
+
+
 def unanswered(ctx: Context) -> list[Finding]:
     """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post replies to
-    or cites by id. A lane may answer in its mailbox: check there before chasing."""
+    or cites by id. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
+    (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the Lead, and stays
+    listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
+    7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
+    deployer_names = deployers(ctx.root, ctx.release)
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
+        to_lead = _addressed_to_lead(ask, ctx.lead_names)
         age = (ctx.now - ask.at).total_seconds() / 60
-        if age < 60 or age > 12 * 60:
+        if age < 60 or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
-        if not _answered(ask, ctx.posts[i + 1:]):
+        later = ctx.posts[i + 1:]
+        if to_lead:
+            later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
+        if not _answered(ask, later, deployer_names):
             to = ask.to or "?"
-            lead = " (the Lead)" if to in ctx.lead_names else ""
+            lead = " (the Lead)" if to_lead else ""
             out.append(Finding("unanswered", f"{ask.sender} -> {to}{lead}", f"{ask.type} open {age:.0f} min on #{ask.board}",
                                [str(ask.id)]))
     return out
@@ -221,6 +325,60 @@ def closed_line(ctx: Context) -> list[Finding]:
         return []
     return [Finding("closed-line", p.sender, f"MERGED on #{p.board} without a closed: line", [str(p.id)])
             for p in ctx.posts if p.type == "MERGED" and p.at >= ctx.closed_since and not re.search(r"(?mi)^\s*closed:", p.body)]
+
+
+# A full `from:` name beats `from_session`, which may be a copied or opaque id.
+SIGNER = (re.compile(r"(?m)^Signed:[ \t]*(\S+)"), re.compile(r"(?m)^from:[ \t]*(\S+)"), FROM_SESSION)
+BARE_ROLES = {"lead", "orchestrator", "manager", "qualifier"}
+
+
+def _malformed_reason(p: Post) -> str:
+    """A short, fixable name for why a header-shaped post did not parse."""
+    if "\\n" in p.body.split("\n", 1)[0]:
+        return r"literal \n"
+    field = re.search(r"field '([^']+)'", p.malformed)
+    kind = re.search(r"type '([^']*)'", p.malformed)
+    if p.malformed.startswith("unknown board message type") and kind:
+        return f"undeclared type {kind[1]}"
+    if p.malformed.startswith("missing board header field") and field:
+        return f"missing {field[1]}"
+    if p.malformed.startswith("unknown board header field") and field:
+        return f"extra field {field[1]}:"
+    if p.malformed.startswith("invalid board header field") and field:
+        return f"empty or multi-line {field[1]}"
+    if p.malformed.startswith("duplicate board header field") and field:
+        return f"duplicate {field[1]}"
+    if p.malformed.startswith("missing blank line"):
+        return "no blank line after header"
+    if p.malformed.startswith("malformed board header line"):
+        return "non-header line in header"
+    return p.malformed
+
+
+def _malformed_sender(p: Post) -> str:
+    """The session to tell: `_duty_name` where it can; else Signed:, a non-role from:, from_session (through literal \n)."""
+    name = _duty_name(p)
+    if name != "?" and name not in BARE_ROLES:
+        return name
+    text = p.body.replace("\\n", "\n")
+    return next((m[1] for rx in SIGNER if (m := rx.search(text)) and m[1] not in BARE_ROLES), name)
+
+
+def malformed_header(ctx: Context) -> list[Finding]:
+    """Senders of posts in the window whose first line starts like a mailbox header but does not parse, with
+    the count and reasons. `boards.py post` builds a header that parses."""
+    since = ctx.now - timedelta(hours=ctx.hours)
+    by: dict[str, list[Post]] = defaultdict(list)
+    for p in ctx.posts:
+        if p.malformed and p.at >= since:
+            by[_malformed_sender(p)].append(p)
+    out = []
+    for name, posts in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        reasons = Counter(_malformed_reason(p) for p in posts)
+        boards = ", ".join(f"#{b}" for b in sorted({p.board for p in posts}))
+        why = "; ".join(f"{r} x{n}" for r, n in sorted(reasons.items(), key=lambda rn: (-rn[1], rn[0])))
+        out.append(Finding("malformed-header", name, f"{len(posts)} on {boards}: {why}", [str(p.id) for p in posts[:2]]))
+    return out
 
 
 # Otto 0.2.0's TaskRow does not expose its source header. Reuse its
@@ -316,8 +474,9 @@ def silence(ctx: Context) -> list[Finding]:
     were silent at the same moment, one host or scheduler is the likelier cause: look there first."""
     by: dict[str, list[Post]] = defaultdict(list)
     for p in ctx.posts:
-        if HOURLY.search(p.sender):
-            by[p.sender].append(p)
+        name = _duty_name(p)
+        if HOURLY.search(name):
+            by[name].append(p)
     gaps = []
     for name, posts in sorted(by.items()):
         for a, b in zip(posts, posts[1:]):
@@ -400,12 +559,14 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "flags-line": flags_line,
     "merged-without-accept": merged_without_accept,
     "closed-line": closed_line,
+    "malformed-header": malformed_header,
     "moved-dependency": moved_dependency,
     "silence": silence,
     "output": output,
     "no-output": no_output,
 }
-BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "silence"}
+BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
+                 "silence"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
@@ -416,13 +577,24 @@ def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
     return found
 
 
+def health_boards(release: str, root: Path = ROOT) -> list[dict]:
+    """The release's open boards and each lane's deployer board (`board: lane <lane> deployer`), where a
+    deployer posts its tick STATUS and, on standby, its hourly `standby` STATUS."""
+    from boards import find_boards, lane_names, search_boards
+    found = find_boards(release, root)
+    for lane in lane_names(release, root):
+        found += search_boards(f"board: lane {lane} deployer", re.compile(rf"^board: lane {re.escape(lane)} deployer$"),
+                               root=root)
+    return sorted({board["number"]: board for board in found}.values(), key=lambda board: board["number"])
+
+
 def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
-    """Every post on the release's open boards in the last `days`, oldest first."""
-    from boards import api, find_boards, planning_repository
+    """Every post on the release's open boards and its lanes' deployer boards in the last `days`, oldest first."""
+    from boards import api, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
     repository = planning_repository(root)
-    for board in find_boards(release, root):
+    for board in health_boards(release, root):
         page = 1
         while True:
             chunk = api(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
@@ -431,6 +603,16 @@ def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
                 break
             page += 1
     return sorted(posts, key=lambda p: (p.at, p.id))
+
+
+def release_number(release: str) -> str:
+    """`16` for `16`, `release-16` or `r16`."""
+    return re.sub(r"^(?:release-|r)", "", str(release).strip())
+
+
+def lead_names(release: str) -> tuple[str, ...]:
+    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`."""
+    return (f"release-{release_number(release)}-lead", "h3-lead")
 
 
 def render(findings: list[Finding]) -> str:
@@ -451,12 +633,19 @@ def main(args) -> int:
     if unknown:
         print(f"unknown signal(s): {', '.join(sorted(unknown))}; choose from {', '.join(SIGNALS)}")
         return 2
+    args.release = release_number(args.release)
     needs_boards = not only or bool(set(only) & BOARD_SIGNALS)
-    posts = collect(args.release) if needs_boards else []
+    if needs_boards and not health_boards(args.release):
+        # Reading no board finds nothing to report; that must never pass as "no findings"
+        # (`health release-17` read zero boards all of 7 Dec 2026).
+        print(f"health: no boards found for release {args.release}; nothing was checked")
+        return 1
+    # Three days, so an ask to the Lead stays visible until the Lead answers it (LEAD_ASK_HOURS).
+    posts = collect(args.release, days=LEAD_ASK_HOURS / 24) if needs_boards else []
     flags_since = datetime.fromisoformat(args.flags_since.replace("Z", "+00:00")) if args.flags_since else None
     closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
     ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,
-                  (f"release-{args.release}-lead", "h3-lead"))
+                  lead_names(args.release))
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
     return 0

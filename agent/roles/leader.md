@@ -41,7 +41,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
+Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Each check-in reads `python3 scripts/astrid_dev.py task pulse` and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
@@ -54,15 +54,16 @@ Prepare a release with [Prepare a release](../shared/workstreams/scope-release.m
 5. **Own release integration.** For a whole-plan move that the owner has ruled, use `plan move` as the recorded source Lead (see [move-to-release](../shared/workstreams/move-to-release.md)); row moves keep their documented procedure. After authorized landing, ensure the accountable manager or orchestrator runs `plan complete` (see [Land](../shared/workstreams/land.md)); the Lead does not run it solely by virtue of release authority. Follow [Release](../shared/workstreams/release.md) for landing order, branch health, qualification and a separate owner's go to publish.
 6. **Tell an environment block from slow work.** Use Otto's [environment-block diagnosis and repair rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities).
 7. **Decide once, at decision level.** Waiting between sessions, not the work itself, is what makes a release slow. Use Otto's [conditional-ruling, pre-authorized merge and settle-once rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) within existing merge authority.
-8. **Ship when safe.**
+8. **Answer so the question doesn't come back.** With every answer to a REQUEST or BLOCKED, say what lets the asker decide it next time without you: the rule, the command or the route to the person who can fix it. Put that rule in the page the asker follows, in the same hour, by [create or update a workstream](../shared/workstreams/create-or-update-workstream.md). A question that reaches you twice is a missing rule. Fix the tool when a tool caused it.
+9. **Ship when safe.**
    - **What blocks:** only harm. That is lost or corrupted work; a broken install, update or rollback; wrong output on a real path; a project that won't open or save; or a broken promise of this release.
    - **Everything else:** file it as an issue and move on. At the go it is fixed or on the known ledger, which only the owner accepts ([harm decides](../shared/workstreams/release.md#what-a-release-must-show)). Issues that can be fixed and checked one at a time join the release's sweep through [Triage](../shared/workstreams/triage.md). Classify each finding within the hour, without holding a landing while you decide.
    - **Reviews are the plan's rows only.** Order no extra round and no review of a card outside them ([orchestrator rule](orchestrator.md), [review workstream](manager/review.md)); at a limit, rule, cut scope or go to the owner.
    - **Raise the bar where the record says to.** Code that deletes or replaces users' files, or whose reviews keep finding harm, gets a full hosted run before it lands.
    - **Freezing:** apply the [freeze procedure](../shared/workstreams/release.md#freeze-the-candidate).
-9. **At release open, sweep known issues and frictions** using [release open](../shared/workstreams/release.md#how-a-release-runs).
-10. **When most release work has landed, qualify the candidate** using [release qualification](../shared/workstreams/release-qualification.md).
-11. **After publishing, run the [retrospective](leader/retrospective.md)** before your session retires: what the release taught about the process, filed where it gets fixed, and every unshipped item handed to a live owner.
+10. **At release open, sweep known issues and frictions** using [release open](../shared/workstreams/release.md#how-a-release-runs).
+11. **When most release work has landed, qualify the candidate** using [release qualification](../shared/workstreams/release-qualification.md).
+12. **After publishing, run the [retrospective](leader/retrospective.md)** before your session retires: what the release taught about the process, filed where it gets fixed, and every unshipped item handed to a live owner.
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
@@ -96,12 +97,12 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 
 <!-- shared-workstreams:start -->
 <!-- Generated by Astrid Dev view: shared-workstream-index-leader; sources: agent/shared/workstreams/*.md. Do not edit. -->
-- [Bring finished work into a release](../shared/workstreams/bring-in.md)
 - [Bug fixing](../shared/workstreams/bugfix.md)
 - [Check-in](../shared/workstreams/check-in.md)
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)
 - [Work on an Astrid vision gap](../shared/workstreams/gap.md)
@@ -115,10 +116,12 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
 <!-- shared-workstreams:end -->

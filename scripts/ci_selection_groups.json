@@ -140,6 +140,7 @@
         "scripts/test_project_source_ownership.py",
         "scripts/test_release_branches.py",
         "scripts/test_release_carry.py",
+        "scripts/test_release_contributions.py",
         "scripts/test_release_issues.py",
         "scripts/test_release_record.py",
         "scripts/test_release_status.py",

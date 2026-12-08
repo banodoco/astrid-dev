@@ -1,3 +1,4 @@
+import re
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -77,6 +78,14 @@ class SignalTest(unittest.TestCase):
                               c(3, 20 * 60, "STATUS r16-lead to: all")]))
         self.assertEqual([f.subject for f in found], ["r16-qualifier"])
 
+    def test_quiet_names_a_bare_role_by_its_from_session(self):
+        body = mailbox("manager", "orchestrator", "STATUS", "ok", "m-1").replace(
+            "\nto:", "\nfrom_session: r17-p09-manager\nto:", 1)
+        found = bh.quiet(ctx([c(1, 180, "STATUS r17-p09-manager to: orchestrator"), c(2, 20, body)]))
+        self.assertEqual(found, [])
+        found = bh.quiet(ctx([c(2, 180, body)]))
+        self.assertEqual([f.subject for f in found], ["r17-p09-manager"])
+
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
                 c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
@@ -86,6 +95,49 @@ class SignalTest(unittest.TestCase):
         found = bh.unanswered(ctx(asks + answers))
         self.assertEqual([f.refs for f in found], [["12"]])
         self.assertIn("(the Lead)", found[0].subject)
+
+    def test_an_askers_own_addendum_does_not_answer_its_ask(self):
+        # core-orchestrator's addendum replying to its own REQUEST hid it for 2.5 h (#2696 7486851585).
+        ask = c(10, 150, mailbox("core-orchestrator", "release-17-lead", "REQUEST", "stop rule", "m-1"))
+        addendum = c(11, 120, mailbox("core-orchestrator", "release-17-lead", "STATUS", "addendum", "m-2", reply_to="m-1"))
+        found = bh.unanswered(ctx([ask, addendum]))
+        self.assertEqual([f.refs for f in found], [["10"]])
+        ruling = c(12, 10, mailbox("release-17-lead", "core-orchestrator", "RULING", "A", "m-3", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([ask, addendum, ruling])), [])
+
+    def test_an_ask_to_the_lead_is_answered_only_by_the_lead_and_stays_listed_for_three_days(self):
+        # The 2084 bring-in REQUEST (#2696 7484286673) read as answered when Plan 122's manager replied
+        # to it, and an ask older than 12 hours dropped out, so the Lead never placed it.
+        ask = c(10, 20 * 60, mailbox("2084-bring-in", "release-16-lead", "REQUEST", "place these", "m-1"))
+        other = c(11, 19 * 60, mailbox("r16-p122-manager", "2084-bring-in", "ANSWER", "I take two", "m-2", reply_to="m-1"))
+        found = bh.unanswered(ctx([ask, other]))
+        self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
+        # Past three days it is no longer listed.
+        self.assertEqual(bh.unanswered(ctx([c(10, 73 * 60, ask["body"])])), [])
+        ruling = c(12, 10, mailbox("release-16-lead", "2084-bring-in", "RULING", "placed", "m-3", reply_to="m-1"))
+        self.assertEqual(bh.unanswered(ctx([ask, other, ruling])), [])
+        # An ask to the Lead and others together is still the Lead's to answer.
+        both = c(13, 90, mailbox("x-orchestrator", "release-16-lead, h3-orchestrator", "REQUEST", "q", "m-4"))
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([both, c(14, 30, mailbox(
+            "h3-orchestrator", "x-orchestrator", "ANSWER", "a", "m-5", reply_to="m-4"))]))], [["13"]])
+
+    def test_lead_names_accept_each_spelling_of_the_release(self):
+        for release in ("17", "release-17", "r17"):
+            self.assertEqual(bh.lead_names(release)[0], "release-17-lead")
+            self.assertEqual(bh.release_number(release), "17")
+
+    def test_health_that_finds_no_board_refuses_instead_of_reporting_no_findings(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(release="release-99", only="unanswered", flags_since=None, closed_since=None,
+                               hours=2.0, json=False)
+        out = io.StringIO()
+        with patch.object(bh, "health_boards", return_value=[]) as boards, redirect_stdout(out):
+            self.assertEqual(bh.main(args), 1)
+        boards.assert_called_with("99")
+        self.assertIn("no boards found for release 99; nothing was checked", out.getvalue())
 
     def test_load_counts_asks_per_sender_hour(self):
         many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
@@ -97,6 +149,41 @@ class SignalTest(unittest.TestCase):
         found = bh.flags_line(ctx(posts, flags_since=NOW - timedelta(minutes=60)))
         self.assertEqual([(f.subject, f.refs) for f in found], [("a-manager", ["2"])])
         self.assertEqual(bh.flags_line(ctx(posts)), [])
+
+
+class MalformedHeaderTest(unittest.TestCase):
+    def test_one_finding_per_sender_with_count_and_reasons(self):
+        good = mailbox("h3-p66-manager", "h3-orchestrator", "STATUS", "fine", "m-1")
+        literal = "run: h3-lane\\nmessage_id: m-2\\nfrom: manager\\nfrom_session: r17-p87-manager-1\\nto: all\\n\\nhi"
+        no_reply = mailbox("manager", "all", "STATUS", "text\n\nSigned: r17-p87-manager-1", "m-3").replace("reply_to: none\n", "")
+        slot = mailbox("r17-p87-manager-1", "all", "STATUS", "x", "m-4").replace("type:", "slot: 11\ntype:")
+        unknown = mailbox("r17-audit", "all", "NOPE", "x", "m-5")
+        session = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-6").replace("from: r17-p90-manager-2\n",
+                                                                                       "from: r17-p90-manager-2\nfrom_session: s-1\n")
+        multi = mailbox("r17-p90-manager-2", "all", "STATUS", "x", "m-7", reply_to="").replace("reply_to: \n", "reply_to:\nmore\n")
+        old = c(8, 60 * 5, mailbox("h3-a-manager", "all", "NOPE", "x", "m-8"))
+        legacy = c(9, 5, "STATUS h3-p66-manager to: all — fine")
+        posts = [c(1, 5, good), c(2, 6, literal), c(3, 5, no_reply), c(4, 4, slot), c(5, 5, unknown),
+                 c(6, 5, session), c(7, 4, multi), old, legacy]
+        found = bh.malformed_header(ctx(posts))
+        self.assertEqual([(f.subject, f.detail, f.refs) for f in found], [
+            ("r17-p87-manager-1", "3 on #1: extra field slot: x1; literal \\n x1; missing reply_to x1", ["2", "3"]),
+            ("r17-p90-manager-2", "2 on #1: missing to_session x1; non-header line in header x1", ["6", "7"]),
+            ("r17-audit", "1 on #1: undeclared type NOPE x1", ["5"]),
+        ])
+        self.assertEqual(bh.parse(c(1, 5, good), 1).malformed, "")
+        self.assertEqual(bh.parse(legacy, 1).malformed, "")
+
+    def test_listed_as_a_board_signal(self):
+        self.assertIn("malformed-header", bh.SIGNALS)
+        self.assertIn("malformed-header", bh.BOARD_SIGNALS)
+        text = bh.render(bh.malformed_header(ctx([c(1, 5, "from: manager\nhi")])))
+        self.assertTrue(text.startswith("malformed-header (1): Senders of posts in the window"))
+
+    def test_declared_dev_types_parse(self):
+        for kind in ("ANSWER", "CORRECTION", "FINDING", "FLAG", "RESPONSE", "MESSAGE", "PROGRESS", "ESCALATION", "RULING", "NOTE"):
+            with self.subTest(kind=kind):
+                self.assertEqual(bh.parse(c(1, 5, mailbox("r17-lead", "all", kind, "x", "m-1")), 1).type, kind)
 
 
 class ClosedLineTest(unittest.TestCase):
@@ -205,6 +292,10 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual([f.subject for f in found], ["38-RS"])
         posts = [c(1, 50, "ACCEPT — 38-RS reviewed"), c(2, 40, "MERGED 38-RS on plan-38")]
         self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        # A review-fix row such as R16-31-R1.10 is its own row, not the review stop 31-R1.
+        posts = [c(2, 40, "MERGED R16-31-R1.10 e18a8412"), c(2, 30, "MERGED R16-31-R1.3 a9b97bc9")]
+        self.assertEqual(bh.merged_without_accept(ctx(posts, self.root)), [])
+        self.assertEqual(bh.UNIT.findall("MERGED R16-31-R1.10 and 38-RS"), ["R1.10", "38-RS"])
 
 
 class SilenceTest(unittest.TestCase):
@@ -227,6 +318,16 @@ class SilenceTest(unittest.TestCase):
                  c(5, 120, "STATUS c-manager to: x"), c(6, 30, "STATUS c-manager to: x")]
         found = bh.silence(ctx(posts))
         self.assertEqual(sorted(f.subject for f in found), ["a-manager", "b-manager"])
+
+
+    def test_bare_role_and_signed_posts_name_their_session(self):
+        # A manager posting "from: manager" with its from_session, or a post whose header does not parse but
+        # is signed, keeps its own session's posting record: no false silence between them.
+        withsession = "run: r\nmessage_id: m{n}\nfrom: manager\nfrom_session: a-manager\nto: all\nto_session: all\ntype: STATUS\nreply_to: none\n\nok"
+        posts = [c(1, 600, "STATUS a-manager to: x")]
+        posts += [c(10 + h, h * 60, withsession.format(n=h)) for h in range(2, 10)]
+        posts += [c(30, 90, "progress only\nSigned: a-manager"), c(31, 30, "STATUS a-manager to: x")]
+        self.assertEqual(bh.silence(ctx(posts)), [])
 
 
 class NoOutputTest(unittest.TestCase):
@@ -280,6 +381,133 @@ class NoOutputTest(unittest.TestCase):
         self.assertEqual([(f.subject, f.detail) for f in bh.output(c)], [
             ("38-x", "none done; 1 open"), ("66-y", "done CC-1; 1 open"),
             ("total", "1 cards done in 6 h across 2 active plans; 1 plans moved")])
+
+
+class AnswerSignalTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        brief = self.root / "releases" / "16" / "briefs"
+        brief.mkdir(parents=True)
+        (brief / "h3.md").write_text(
+            "**Lane:** h3\n\n- **Deployer:** `h3-deployer-manager` (pilot)\n"
+            "- **Stopped plan managers:** h3-p66-chat-manager, h3-p67-manager and h3-p116-manager hand over by "
+            "[switch a lane](../../../agent/shared/workstreams/switch-to-deployer.md) and stop on 6 Dec 2026.\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ctx(self, comments):
+        posts = sorted((bh.parse(x, 1) for x in comments), key=lambda p: (p.at, p.id))
+        return bh.Context("16", NOW, posts, self.root, lead_names=("release-16-lead",))
+
+    def proof(self, id, minutes_ago, sender="h3-p70-manager"):
+        return c(id, minutes_ago, mailbox(sender, "h3-orchestrator", "READY-PROOF", "card DP-5, head abc", f"m-{id}"))
+
+    def test_ready_proof_is_an_ask_and_only_a_resume_answers_it(self):
+        flag = c(21, 30, mailbox("h3-orchestrator", "h3-p70-manager", "FLAG", "noted", "m-21", reply_to="m-10"))
+        found = bh.unanswered(self.ctx([self.proof(10, 90), flag]))
+        self.assertEqual([f.refs for f in found], [["10"]])
+        resume = c(22, 30, mailbox("h3-orchestrator", "h3-p70-manager", "RESUME", "ok", "m-22", reply_to="m-10"))
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), resume])), [])
+
+    def test_ready_proof_status_citing_it_does_not_answer(self):
+        status = c(21, 30, mailbox("h3-orchestrator", "h3-p70-manager", "STATUS", "seen", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), status]))], [["10"]])
+
+    def test_ready_proof_answer_must_come_from_orchestrator_manager_or_lead(self):
+        from_qualifier = c(21, 30, mailbox("r16-qualifier", "h3-p70-manager", "RESUME", "ok", "m-21", reply_to="m-10"))
+        from_lead = c(22, 30, "RULING release-16-lead to: h3-p70-manager, answering 10.")
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), from_qualifier]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), from_lead])), [])
+
+    def test_deployer_answers_a_ready_proof_only_with_merged(self):
+        resume = c(21, 30, mailbox("h3-deployer-manager", "h3-p70-manager", "RESUME", "ok", "m-21", reply_to="m-10"))
+        merged = c(22, 30, mailbox("h3-deployer-manager", "all", "MERGED", "accepted", "m-22", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), resume]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), merged])), [])
+
+    def test_a_merged_close_of_the_same_card_answers_its_proof(self):
+        proof = c(10, 90, mailbox("h3-p70-author", "h3-p70-manager", "READY-PROOF",
+                                  "READY-PROOF banodoco/astrid-agent task/70/DP-5 abc", "m-10"))
+        close = c(22, 30, mailbox("h3-p70-manager", "all", "MERGED",
+                                  "MERGED DP-5 def\n<!-- otto:plan:70:task:DP-5:merge:def -->\nclosed: READY-PROOF none",
+                                  "m-22"))
+        self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+        other_card = c(23, 30, mailbox("h3-p70-manager", "all", "MERGED",
+                                       "MERGED DP-5.1 def\n<!-- otto:plan:70:task:DP-5.1:merge:def -->", "m-23"))
+        other_plan = c(24, 30, mailbox("h3-p70-manager", "all", "MERGED",
+                                       "MERGED DP-5 def\n<!-- otto:plan:71:task:DP-5:merge:def -->", "m-24"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, other_card, other_plan]))], [["10"]])
+
+    def test_an_orchestrators_own_merged_answers_the_proof_of_a_card_it_held_itself(self):
+        # H3 CS-J: the orchestrator held the card itself (#3455), posted its READY-PROOF and closed it.
+        proof = c(10, 90, mailbox("h3-orchestrator", "h3-orchestrator", "READY-PROOF",
+                                  "READY-PROOF banodoco/astrid-agent task/67/CS-J abc", "m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof]))], [["10"]])
+        status = c(21, 40, mailbox("h3-orchestrator", "all", "STATUS", "working", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, status]))], [["10"]])
+        close = c(22, 30, mailbox("h3-orchestrator", "all", "MERGED",
+                                  "MERGED CS-J abc\n<!-- otto:plan:67:task:CS-J:merge:abc -->", "m-22"))
+        self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+
+    def test_a_merged_close_answers_a_proof_that_spells_the_card_in_lower_case(self):
+        # Plan 94's 94-L2 proof named `task/94/94-l2`; its MERGED marker names 94-L2.
+        proof = c(10, 90, mailbox("r17-p94-l2-author", "r17-p94-manager", "READY-PROOF",
+                                  "READY-PROOF banodoco/astrid-agent task/94/94-l2 abc", "m-10"))
+        close = c(22, 30, mailbox("r17-p94-manager", "all", "MERGED",
+                                  "MERGED 94-L2 abc\n<!-- otto:plan:94:task:94-L2:merge:abc -->", "m-22"))
+        self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+
+    def test_request_and_blocked_keep_their_answer_rule(self):
+        decision = c(21, 30, "DECISION release-16-lead to: x-orchestrator, answering 10.")
+        found = bh.unanswered(self.ctx([c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"), decision]))
+        self.assertEqual(found, [])
+
+    def test_stopped_manager_is_not_quiet_and_a_running_one_is(self):
+        stopped = self.ctx([c(1, 180, "STATUS h3-p67-manager to: h3-orchestrator")])
+        self.assertEqual(bh.quiet(stopped), [])
+        running = self.ctx([c(2, 180, "STATUS h3-p68-manager to: h3-orchestrator")])
+        self.assertEqual([f.subject for f in bh.quiet(running)], ["h3-p68-manager"])
+
+    def test_standby_deployer_with_its_hourly_heartbeat_is_not_quiet(self):
+        """Health reads the lane's deployer board, where a standby deployer posts its hourly `standby` STATUS."""
+        ack = c(1, 180, mailbox("h3-deployer-manager", "h3-orchestrator", "ACK", "chat: https://chatgpt.com/c/x", "m-1"))
+        heartbeat = c(2, 50, mailbox("h3-deployer-manager", "h3-orchestrator", "STATUS", "standby\nquiet: 4", "m-2"))
+        boards = {2821: ("board: lane h3 plan 66", [ack]), 3149: ("board: lane h3 deployer", [heartbeat]),
+                  3150: ("board: lane h3 deployers", [])}
+
+        def search(title, pattern, *, root=None):
+            return [{"number": n, "title": name} for n, (name, _) in boards.items() if pattern.match(name)]
+
+        def api(path):
+            return boards[int(re.search(r"/issues/(\d+)/comments", path)[1])][1]
+
+        with patch("boards.find_boards", return_value=[{"number": 2821, "title": "board: lane h3 plan 66"}]), \
+                patch("boards.lane_names", return_value=["h3"]), patch("boards.search_boards", side_effect=search), \
+                patch("boards.planning_repository", return_value="banodoco/astrid-dev"), \
+                patch("boards.api", side_effect=api):
+            self.assertEqual([b["number"] for b in bh.health_boards("16", self.root)], [2821, 3149])
+            posts = bh.collect("16", self.root)
+        self.assertEqual([(p.board, p.type) for p in posts], [(2821, "ACK"), (3149, "STATUS")])
+        self.assertEqual(bh.quiet(bh.Context("16", NOW, posts, self.root)), [])
+        plan_boards_only = [p for p in posts if p.board != 3149]
+        self.assertEqual([f.subject for f in bh.quiet(bh.Context("16", NOW, plan_boards_only, self.root))],
+                         ["h3-deployer-manager"])
+
+    def test_brief_lines_name_stopped_managers_and_the_deployer(self):
+        self.assertEqual(bh.stopped_managers(self.root, "16"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
+        self.assertEqual(bh.deployers(self.root, "16"), {"h3-deployer-manager"})
+        self.assertEqual(bh.stopped_managers(self.root, "17"), set())
+
+    def test_stopped_and_deployer_lines_come_from_briefs_the_release_links(self):
+        (self.root / "releases" / "17.md").write_text(
+            "| H3 | 66 | [Release 16 H3 brief](16/briefs/h3.md) |\n", encoding="utf-8")
+        self.assertEqual(bh.stopped_managers(self.root, "17"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
+        self.assertEqual(bh.deployers(self.root, "17"), {"h3-deployer-manager"})
+        posts = [bh.parse(c(1, 180, "STATUS h3-p67-manager to: h3-orchestrator"), 1)]
+        self.assertEqual(bh.quiet(bh.Context("17", NOW, posts, self.root)), [])
+        self.assertEqual(bh.stopped_managers(self.root, "18"), set())
 
 
 if __name__ == "__main__":

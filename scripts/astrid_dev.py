@@ -6,8 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from otto.checks import list_registry, run_registry
-from otto.ids import LocatedError
+try:
+    from otto.checks import list_registry, run_registry
+    from otto.ids import LocatedError
+except ModuleNotFoundError as exc:
+    if exc.name != "otto":
+        raise
+    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                     "bash env/otto-setup.sh") from None
 
 try:
     import checks
@@ -25,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # effects, dry-run handling and receipt rendering.
 _TRANSITION_COMMANDS = {
     "plan": {action: f"plan-{action}" for action in ("new", "ready", "claim", "complete", "move")},
-    "task": {action: f"task-{action}" for action in ("claim", "close")},
+    "task": {action: f"task-{action}" for action in ("claim", "close", "accept", "release")},
     "review": {action: f"review-{action}" for action in ("start", "verdict")},
     "manager": {"launch": "plan-claim"},
 }
@@ -46,17 +52,69 @@ def _run_workflow_transition(root, name, arguments):
 
 
 def _run_task_ready(root, arguments):
-    """Read-only: list a plan's ready, held, waiting and to-check task cards."""
+    """Read-only: list a plan's ready, held, waiting and to-check task cards, or its holders."""
     from types import SimpleNamespace
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
-    if len(arguments) != 1 or arguments[0].startswith("-"):
-        print("usage: astrid_dev.py task ready <plan>", file=sys.stderr)
+    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
+             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
+    options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
+    rest = list(arguments)
+    try:
+        while rest:
+            word = rest.pop(0)
+            if word == "--held":
+                options.held = True
+            elif word in ("--lane", "--free") and rest and options.__dict__[word[2:]] is None:
+                value = rest.pop(0)
+                options.__dict__[word[2:]] = int(value) if word == "--free" else value
+            elif not word.startswith("-") and options.plan is None:
+                options.plan = word
+            else:
+                raise ValueError(usage)
+        if options.plan is None and options.lane is None:
+            raise ValueError(usage)
+    except ValueError:
+        print(usage, file=sys.stderr)
         return 2
     try:
         workspace = load_workspace(Path(root), validate_registrations=False)
-        lines = _dev_task_ready_lines(workspace, SimpleNamespace(plan=arguments[0]))
+        lines = _dev_task_ready_lines(workspace, options)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
+def _run_task_flow(root, arguments, pulse=False):
+    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
+    from types import SimpleNamespace
+    from otto.config import load_workspace
+    from task_flow import task_flow_lines, task_pulse_lines
+
+    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
+    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
+    rest = list(arguments)
+    try:
+        while rest:
+            word = rest.pop(0)
+            if word == "--lane" and rest and options.lane is None:
+                options.lane = rest.pop(0)
+            elif word == "--hours" and rest:
+                options.hours = int(rest.pop(0))
+                if options.hours < 1:
+                    raise ValueError(usage)
+            else:
+                raise ValueError(usage)
+    except ValueError:
+        print(usage, file=sys.stderr)
+        return 2
+    try:
+        workspace = load_workspace(Path(root), validate_registrations=False)
+        lines = (task_pulse_lines if pulse else task_flow_lines)(workspace, options)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -123,6 +181,16 @@ def main(argv=None, *, root=ROOT, registry=None):
     # (including flags before positionals and --help) to Otto's parser.
     if argv[:2] == ["task", "ready"]:
         return _run_task_ready(root, argv[2:])
+    if argv[:2] == ["task", "flow"]:
+        return _run_task_flow(root, argv[2:])
+    if argv[:2] == ["task", "pulse"]:
+        return _run_task_flow(root, argv[2:], pulse=True)
+    if argv[:2] == ["release", "contributions"]:
+        from release_contributions import main_list
+        return main_list(root, argv[2:])
+    if argv[:2] == ["release", "contribution-request"]:
+        from release_contributions import main_request
+        return main_request(root, argv[2:])
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])

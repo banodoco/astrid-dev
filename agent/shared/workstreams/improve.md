@@ -7,7 +7,7 @@ skill: true
 
 ## When to use
 
-When changing an Astrid Dev rule, term, skill, template, check or generated document; when auditing them; or when testing that a role's documents make a fresh session do the right thing.
+When changing an Astrid Dev rule, term, skill, template, check or generated document; when auditing them; or when testing that a role's documents make a fresh session do the right thing. To add or change a procedure, follow [create or update a workstream](create-or-update-workstream.md).
 
 ## Outcome
 
