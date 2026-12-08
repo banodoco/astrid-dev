@@ -24,7 +24,6 @@ class ContinuationClaimTests(unittest.TestCase):
              patch.object(dev, "_dev_check_dependencies"), \
              patch.object(dev, "_dev_38_main_progress", return_value=canonical), \
              patch.object(dev, "_dev_reservation_problems", return_value=[]), \
-             patch.object(dev, "_dev_released_holder_problems", return_value=[]), \
              patch.object(dev, "_dev_plan_closures", return_value={}), \
              patch.object(dev, "_dev_38_source_evidence") as source:
             result = dev._dev_task_claim_guard(None, SimpleNamespace(card=row.task_id, holder=holder))
