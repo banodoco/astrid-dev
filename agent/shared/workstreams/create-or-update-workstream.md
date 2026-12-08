@@ -39,7 +39,7 @@ One page per procedure, in the right folder, under a name a reader recognises wi
    - Point the lane briefs and other pages that cite the old place at the new one: `grep -rn "<old path or anchor>"`.
    - **Don't hand-edit the generated workstream lists** on the role pages. They refresh themselves on main after merge, and `check` refuses hand edits.
    - Run `python3 scripts/astrid_dev.py check`. If the page changes behaviour that matters, add or update an agent test ([improve astrid-dev](improve.md)).
-6. **Updating an existing page.** Change it in place and delete what the change replaces. To rename or move it, update every link in the same PR and leave nothing pointing at the old path.
+6. **Updating an existing page.** Change it in place and delete what the change replaces. To rename or move it, update every link in the same PR, run `python3 scripts/astrid_dev.py views generate`, and commit its output for the generated lists, so nothing points at the old path. Main does not refresh a moved page's entry: #3440 left main's `check` failing until #3449.
 7. **Land it and tell the roles.** Open the PR and merge it once its checks pass. Then post one message on each affected role's board. Point them at the page and say what changes at their next tick. A page nobody was told about changes nothing.
 
 ## Completion
