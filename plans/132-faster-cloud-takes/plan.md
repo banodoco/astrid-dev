@@ -43,6 +43,18 @@ This project takes the changes from that round's ranked list that need no change
 - each file left on the pod is recorded as `not_fetched` with its digest;
 - `terminal["machine"]` keeps the manifest sha and the file list.
 
+## Existing work and decision
+
+Round 0 ([evidence](../54-warm-latency/evidence/2026-12-08-h3-remote-round0/README.md)) measured the phases and ranked the changes; [Plan 54](../54-warm-latency/plan.md) held them as rows SP-35 to SP-40 inside its resident design. The owner judged that design too much for this need on 8 Dec 2026 and asked for the cloud changes alone, as their own project in this release ([inputs](inputs.md#planning-evidence)). The attestation stamp is the owner's D2 of 14 Nov 2026, approved and not yet built.
+
+## Sequence and readiness
+
+CT-1 first, since a failed fetch must leave nothing before the fetch changes; CT-2 follows it. CT-3 to CT-9 are independent and can run side by side. CT-10 follows CT-4. Card R reviews the set; card M, the measured round, needs the owner's go on spend. [Tasks](tasks.md) holds the cards; the [dependable lane brief](../../releases/16/briefs/dependable.md) says when they start.
+
+## Interfaces and handoff
+
+All changes are in astrid-agent's remote runpod path, on `release/17/plan-132`. Nothing changes the agent running on the rented machine, so no re-pin is needed. The custody chain above is the interface every card keeps. The changes left out stay in Plan 54.
+
 ## Completion
 
 - Every card is merged on `release/17/plan-132` with its focused proof, and the runpod test inventory shows no new failures by test id against the base.
