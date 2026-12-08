@@ -2583,6 +2583,73 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("HELD D-1 by worker-2 "), lines)
         self.assertFalse([line for line in lines if line.startswith("CHECK")], lines)
 
+    def released_on_board_only(self, release_holder=None, reclaim=False):
+        """A lane plan whose D-1 `task claim` gave to the worker, then a RELEASE of
+        `release_holder` (default the worker) on the board, with main's Progress still
+        `[ ] holder: <worker>`: the records PR that clears it has not landed. With `reclaim`
+        the worker claims D-1 again after its RELEASE, so that RELEASE is older than the
+        RESERVATION main's holder stands on."""
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        held = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", held)
+        holder = release_holder or self.WORKER
+        if release_holder:
+            # Another holder's RESERVATION and RELEASE of the card on the board.
+            self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {holder}\n\n"
+                            f"<!-- otto:plan:{self.plan}:task:D-1:holder:{holder} -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body=f"RELEASE D-1 holder: {holder}\nreason: stopped\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:release:{holder} -->")
+        if reclaim:
+            self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {self.WORKER}\n\n"
+                            f"<!-- otto:plan:{self.plan}:task:D-1:holder:{self.WORKER} -->")
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), held)
+
+    def test_task_ready_a_board_release_of_mains_holder_frees_the_card(self):
+        """Plan 63 US-1 stayed HELD after its holder's RELEASE until a records PR cleared
+        `holder:` on main (#2696 7514295576). A RELEASE of main's holder, later than its
+        RESERVATION, frees the card: READY, admitted by `--free`, claimable (Lead, 8 Dec 2026)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["READY D-1", "1 ready, 0 held, 0 waiting, 0 to check"])
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1", "0 held, 0 open; cap 3, free 5, 1 admitted"],
+                         lines)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", "worker-2")
+        # The claim's record clears the released holder and names the new one.
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("[ ] holder: worker-2 |", text)
+        self.assertNotIn(f"holder: {self.WORKER}", text)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         "HELD D-1 by worker-2")
+
+    def test_task_ready_another_holders_board_release_frees_nothing(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only(release_holder="worker-3")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         f"HELD D-1 by {self.WORKER}")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
+        self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
+                     "--session", self.DEPLOYER, "--holder", "worker-2")
+
+    def test_task_ready_a_board_release_older_than_the_holders_reservation_frees_nothing(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only(reclaim=True)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         f"HELD D-1 by {self.WORKER}")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
+        self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
+                     "--session", self.DEPLOYER, "--holder", "worker-2")
+
     def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
         self.define()
         self.lane()
