@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -105,6 +106,14 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
     if [value for key, value in fields if key == "Kind"] != [kind]:
         errors.append("kind must match **Kind**")
     previous = _version(previous_version)
+    # The published legacy map already assigned 15 -> 0.0.15; the historical
+    # R15 Draft receipt remains unmodified. Bind the predecessor to the exact
+    # corrected publication payload, not the surrounding Markdown: the scratch
+    # workspace relocation test legitimately rewrites local links. The actual
+    # Final-to-Final transition remains bound to the entire record below.
+    if (number == 16 and _git_blob(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+            == R16_CORRECTION_PAYLOAD and (previous is None or previous <= (0, 0, 15))):
+        previous = (0, 0, 15)
     if previous is not None and version is not None and kind in ("patch", "minor", "major"):
         x, y, z = previous
         expected = {"patch": (x, y, z + 1), "minor": (x, y + 1, 0),
@@ -148,6 +157,27 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
     return errors
 
 
+# Owner's bounded R16 metadata correction, #3336. Git blob identities bind every
+# byte of both the published original and the corrected record; no future edit,
+# reversal, deletion or other Final transition is authorized by this exception.
+R16_CORRECTION_BEFORE = "976480551df927fa905a61adac3e69f5ee208c51"
+R16_CORRECTION_AFTER = "e5399656448d315d8965862c0133ab03bd7ce6eb"
+R16_CORRECTION_PAYLOAD = "60dd4529bf57bdb29996e46d7bdf7c14b5abe087"
+R16_ORIGINAL_MANIFEST = "8bda86fdf260d379dcd4a1834103ec7d3c8c0efb"
+
+
+def _git_blob(value):
+    if value is None:
+        return None
+    raw = value.encode("utf-8") if isinstance(value, str) else value
+    return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+
+
+def is_r16_version_correction(before, after):
+    return (_git_blob(before) == R16_CORRECTION_BEFORE
+            and _git_blob(after) == R16_CORRECTION_AFTER)
+
+
 def change_errors(number: int, before: str | bytes | None,
                   after: str | bytes | None) -> list[str]:
     """A Final R16+ record on the base is immutable, including deletion."""
@@ -155,6 +185,8 @@ def change_errors(number: int, before: str | bytes | None,
         return []
     body = before.decode("utf-8") if isinstance(before, bytes) else before
     if release_brief(body, strict=False)["state"] == "Final" and before != after:
+        if number == 16 and is_r16_version_correction(before, after):
+            return []
         return ["Final release record cannot be changed or deleted"]
     return []
 
@@ -230,14 +262,37 @@ def _require_manifest(raw, expected, label):
         raise ValueError(f"{label} manifest differs from render")
 
 
+R16_CORRECTION_APP_FILES = {
+    MANIFEST_PATH, "scripts/installer/release-guard.mjs", "scripts/installer/release.test.mjs",
+    "scripts/installer/fixtures/release16-before-correction.json",
+}
+
+
+def _require_r16_manifest_correction(raw, expected):
+    if _git_blob(raw) != R16_ORIGINAL_MANIFEST:
+        raise ValueError("R16 correction base must have the exact originally published manifest")
+    original = _manifest_json(raw)
+    source = expected.get("source")
+    if (not isinstance(source, dict) or not _matches(SHA, source.get("sha"))
+            or source["sha"] == original["source"]["sha"]):
+        raise ValueError("R16 correction requires a new exact source SHA")
+    original["version"] = "0.0.16"
+    original["versions"]["16"] = "0.0.16"
+    original["source"]["sha"] = source["sha"]
+    if json.dumps(original, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("R16 correction must change only the version mapping and source SHA")
+
+
 def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
-           served_url: str | None = None):
+           served_url: str | None = None, r16_correction_base: str | None = None):
     """Read back the generated copy and/or served manifest without changing either."""
     if (app is None) != (ref is None) or ref == "":
         raise ValueError("--app and --ref must be supplied together")
     if app is None and not served_url:
         raise ValueError("verify requires --app with --ref and/or --served-url")
     expected = _manifest_json(rendered)
+    if r16_correction_base is not None and (app is None or not _matches(SHA, r16_correction_base)):
+        raise ValueError("R16 correction verification requires --app, --ref and an exact served App base SHA")
     if app is not None:
         # Resolve once so a moving ref cannot mix different commits across checks.
         resolved = git_result(app, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
@@ -251,9 +306,19 @@ def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
         ancestor = git_result(app, "merge-base", "--is-ancestor", pinned, head)
         if ancestor.returncode:
             raise ValueError("record's app is not an ancestor of App ref (or ancestry unavailable)")
-        changed = git_result(app, "diff", "--no-renames", "--name-only", "-z", pinned, head, "--")
-        if changed.returncode or changed.stdout.split("\0") != [MANIFEST_PATH, ""]:
-            raise ValueError("App diff must change only " + MANIFEST_PATH)
+        if r16_correction_base is not None:
+            base = r16_correction_base
+            for left, right in ((pinned, base), (base, head)):
+                if git_result(app, "merge-base", "--is-ancestor", left, right).returncode:
+                    raise ValueError("R16 correction App base/head ancestry is unavailable or divergent")
+            _require_r16_manifest_correction(git_show(app, base, MANIFEST_PATH), expected)
+            changed = git_result(app, "diff", "--no-renames", "--name-only", "-z", base, head, "--")
+            if changed.returncode or set(changed.stdout.split("\0")) != R16_CORRECTION_APP_FILES | {""}:
+                raise ValueError("R16 correction App diff must contain only the manifest, guard and its test evidence")
+        else:
+            changed = git_result(app, "diff", "--no-renames", "--name-only", "-z", pinned, head, "--")
+            if changed.returncode or changed.stdout.split("\0") != [MANIFEST_PATH, ""]:
+                raise ValueError("App diff must change only " + MANIFEST_PATH)
         _require_manifest(git_show(app, head, MANIFEST_PATH), expected, "App")
     if served_url is not None:
         if urlsplit(served_url).scheme not in ("http", "https"):
@@ -339,6 +404,7 @@ def main(argv=None, *, root=ROOT):
     verifier.add_argument("--app", type=Path)
     verifier.add_argument("--ref")
     verifier.add_argument("--served-url")
+    verifier.add_argument("--r16-correction-base", help="exact previously served App SHA for #3336 only")
     args = parser.parse_args(argv)
     try:
         source = args.source if args.command in ("render", "verify") else None
@@ -358,7 +424,8 @@ def main(argv=None, *, root=ROOT):
         else:
             rendered = render(number, body, source, previous)
             if args.command == "verify":
-                verify(rendered, app=args.app, ref=args.ref, served_url=args.served_url)
+                verify(rendered, app=args.app, ref=args.ref, served_url=args.served_url,
+                       r16_correction_base=args.r16_correction_base)
             elif args.out:
                 args.out.write_bytes(rendered.encode("utf-8"))
             else:

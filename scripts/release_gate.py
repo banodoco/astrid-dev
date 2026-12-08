@@ -56,7 +56,9 @@ def patch_states(patch, marker):
     return field_values(changed, "State")
 
 
-def approval(repo, pr, release, owner):
+def approval(repo, pr, release, owner, *, r16_version_correction=False):
+    if r16_version_correction and (repo.lower() != "banodoco/astrid-dev" or release != 16):
+        raise Refused("R16 version correction is only for banodoco/astrid-dev Release 16")
     root = f"repos/{repo}"
     pull = f"{root}/pulls/{pr}"
     info = api(pull)
@@ -66,11 +68,12 @@ def approval(repo, pr, release, owner):
     path = f"releases/{release}.md"
     files = api(f"{pull}/files?per_page=100", pages=True)
     matches = [f for f in files if f["filename"] == path]
-    failure = f"PR does not finalize {path}"
+    failure = (f"PR does not make the exact R16 version correction to {path}" if r16_version_correction
+               else f"PR does not finalize {path}")
     if len(files) != info["changed_files"] or len(matches) != 1 or matches[0]["status"] != "modified":
         raise Refused(failure)
     patch = matches[0].get("patch", "")
-    if (patch_states(patch, "-").count("Draft") != 1
+    if not r16_version_correction and (patch_states(patch, "-").count("Draft") != 1
             or patch_states(patch, "+").count("Final") != 1):
         raise Refused(failure)
     head = sha(info["head"]["sha"])
@@ -82,7 +85,13 @@ def approval(repo, pr, release, owner):
     def record(ref):
         return api(f"{root}/contents/{path}?ref={ref}", raw=True)
     before, after, approved = record(parent), record(merged), record(head)
-    if after != approved or state(before, release) != "Draft" or state(after, release) != "Final":
+    if after != approved or state(after, release) != "Final":
+        raise Refused(failure)
+    if r16_version_correction:
+        from release_record import is_r16_version_correction
+        if state(before, release) != "Final" or not is_r16_version_correction(before, after):
+            raise Refused(failure)
+    elif state(before, release) != "Draft":
         raise Refused(failure)
     # GitHub returns reviews in chronological order; retain every owner review,
     # including comments and dismissals, rather than searching for any approval.
@@ -103,12 +112,14 @@ def main(argv=None):
     check.add_argument("--pr", required=True, type=int)
     check.add_argument("--release", required=True, type=int)
     check.add_argument("--owner", required=True)
+    check.add_argument("--r16-version-correction", action="store_true", help="only the exact #3336 Final-to-Final transition")
     args = parser.parse_args(argv)
     if (not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo)
             or not re.fullmatch(r"[A-Za-z0-9-]+", args.owner) or min(args.pr, args.release) < 1):
         parser.error("invalid repository, owner, PR or release")
     try:
-        print(approval(args.repo, args.pr, args.release, args.owner))
+        print(approval(args.repo, args.pr, args.release, args.owner,
+                       r16_version_correction=args.r16_version_correction))
     except (Refused, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"approval refused: {exc}", file=sys.stderr)
         return 1
