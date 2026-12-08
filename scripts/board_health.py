@@ -21,7 +21,8 @@ from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
 
-ASKS = {"REQUEST", "BLOCKED", "READY-PROOF"}
+# A TOOL-FAULT asks the Lead to fix a tool: H3's RS1.7 fault (#2696 7527975335) went unanswered for two hours.
+ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
 PROOF_ANSWERS = {"RESUME", "MERGED", "RULING"}  # what answers a READY-PROOF: never a FLAG or STATUS
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")

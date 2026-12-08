@@ -4,6 +4,8 @@
 
 **Task ids:** `SP-n`. **Critical path:** SP-1 → SP-2 → RS1 → SP-22 → SP-3 → SP-4 → SP-5 → SP-6 → SP-25 → SP-21 → SP-26 → R. **Test inventory:** `tests/packs/runpod/test_job_on_claimed_machine.py`, `tests/packs/runpod/test_machine.py`, `tests/packs/runpod/test_generation_preparation.py`, `tests/packs/runpod/test_remote_placement.py`, `tests/core/generation/test_engine_runner.py`, `tests/core/generation/test_engine_endpoint_transport.py`, `tests/core/generation/test_job_engine_evidence.py`, `tests/core/generation/backends/test_comfy_target.py`, and VibeComfy `tests/` for the session and schema provider. Re-check every path, symbol and pinned test against the code at dispatch: Release 13's first tier moves some of them.
 
+**Moved to [Plan 132](../132-faster-cloud-takes/plan.md) (owner, 8 Dec 2026):** SP-35, SP-36, SP-37, SP-38, SP-39 and SP-40, and the agent-side parts of SP-4 (one upload archive), SP-6 (settle first), SP-7 (one liveness call) and SP-22 (the attestation stamp). Those rows here are done when Plan 132's are; Plan 54 keeps the resident design.
+
 Every budget test asserts **valid outputs and a job record as well as counts**; a count alone does not prove a job ran.
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
