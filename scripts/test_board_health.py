@@ -137,6 +137,13 @@ class SignalTest(unittest.TestCase):
         self.assertEqual([f.refs for f in bh.unanswered(ctx([both, c(14, 30, mailbox(
             "h3-orchestrator", "x-orchestrator", "ANSWER", "a", "m-5", reply_to="m-4"))]))], [["13"]])
 
+    def test_an_ask_to_the_lead_is_listed_at_any_age_and_others_after_an_hour(self):
+        # H3's RS1.1 REQUEST to the Lead (#3149, 8 Dec 2026) was under an hour old at both of the Lead's sweeps.
+        to_lead = c(10, 22, mailbox("h3-orchestrator", "release-16-lead", "REQUEST", "RS1.1: a or b?", "m-1"))
+        to_lane = c(11, 22, mailbox("h3-deployer-manager", "h3-orchestrator", "REQUEST", "q", "m-2"))
+        found = bh.unanswered(ctx([to_lead, to_lane]))
+        self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
+
     def test_a_later_ask_from_the_same_sender_to_the_same_recipient_supersedes_and_a_status_does_not(self):
         # Five dependable-deployer-manager BLOCKEDs to dependable-orchestrator on #3192 stayed listed after
         # newer ones (8 Dec 2026). The newest ask is the live one.
@@ -151,7 +158,7 @@ class SignalTest(unittest.TestCase):
 
     def test_a_later_post_to_a_different_recipient_or_board_does_not_supersede(self):
         ask = c(10, 90, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "ask", "m-10"))
-        other_recipient = c(11, 30, mailbox("dd-deployer-manager", "release-16-lead", "BLOCKED", "other", "m-11"))
+        other_recipient = c(11, 30, mailbox("dd-deployer-manager", "h3-orchestrator", "BLOCKED", "other", "m-11"))
         other_sender = c(12, 30, mailbox("dd-p35-manager", "dd-orchestrator", "BLOCKED", "other", "m-12"))
         other_board = ctx([ask, c(13, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "s", "m-13"))])
         other_board.posts[1].board = 2
