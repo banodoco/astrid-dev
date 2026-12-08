@@ -34,7 +34,7 @@ The details are settled on the machine that runs the deployer. Whatever they are
 3. **Shared package caches** (uv for Python, the pnpm store for Node), so a workspace links dependencies rather than downloading them again.
 4. **A runner** that, given a card, does steps 3 to 5 of the procedure below and exits. It is a script in this repository with a test, and it never decides anything about the card.
 5. **Separate counts in the tools.** `task ready --free` leaves holders named `-e<n>` out of every ChatGPT count (the lane's open writers, the per-tick starts and the account's 9). It admits every READY `N` card for Ember on its own `ADMIT EMBER` line, with no cap unless the brief sets one, and prints the two counts separately: `chatgpt open <m> of <cap>`, `ember running <r>`.
-6. **A dry run** of a closed `N` card from each lane before the lane's brief gets its `Ember:` line. Post the result on the deployer board to the Lead: the card, its run, and its new failures by id against the base.
+6. **A dry run** of a closed `N` card on the machine before the first lane's brief gets its `Ember:` line (done 8 Dec 2026: Plan 126 TS-2, #2696 7527261406). Post the result on the deployer board to the Lead: the card, its run, and its new failures by id against the base.
 
 ## Procedure
 
