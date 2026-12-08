@@ -2329,10 +2329,17 @@ def _dev_task_ready_run(workspace, args):
     if ctx.fields["Status"] != "active":
         raise ValueError("task ready requires an active authorized plan (start-session)")
     lines, counts = [], dict.fromkeys(("READY", "HELD", "WAITING", "CHECK"), 0)
-    # The board's MERGED posts close cards before their ticks reach main; read the board once.
+    # The board's MERGED posts close cards before their ticks reach main, and its RESERVATIONs
+    # hold cards before main shows a holder; read the board once.
     posts = getattr(args, "posts", None)
-    closures = (_dev_board_closures(posts, ctx.number) if posts is not None
-                else _dev_plan_closures(ctx))
+    if posts is None:
+        posts = _dev_plan_posts(ctx)
+    closures = _dev_board_closures(posts, ctx.number)
+    # The holders `--held` lists: a RESERVATION no RELEASE or MERGED answers holds its card, so
+    # `task claim` refuses it, though main's Progress cell does not name the holder yet (#3162
+    # TS-4, Plan 121 CC-13R). Only which cards are held is used here, not their states.
+    board_holders = {state["card"]: state["holder"]
+                     for state in _dev_holder_states(posts, ctx.number, set(), None)}
 
     def add(kind, text):
         counts[kind] += 1
@@ -2360,6 +2367,7 @@ def _dev_task_ready_run(workspace, args):
             else:
                 found = _DEV_HOLDER.search(row.progress)
                 holder = found[1] if found else None
+            holder = holder or board_holders.get(row.task_id)
             if holder:
                 return "HELD", f"{row.task_id} by {holder}"
             # A row carried to a later release is not a card to offer in this one.
@@ -2460,14 +2468,19 @@ def _dev_board_closures(posts, plan):
     return closures
 
 
+def _dev_plan_posts(ctx):
+    """`_dev_board_posts` of the plan's own board; none when the board cannot be read, so the
+    board then closes and holds nothing, as before the board was consulted."""
+    try:
+        return _dev_board_posts(_dev_comments(ctx, _dev_board(ctx)))
+    except (ValueError, OSError, RuntimeError):
+        return []
+
+
 def _dev_plan_closures(ctx):
     """`_dev_board_closures` of the plan's own board; none when the board cannot be read, so a
     dependency then reads as unclosed, as it did before the board was consulted."""
-    try:
-        posts = _dev_board_posts(_dev_comments(ctx, _dev_board(ctx)))
-    except (ValueError, OSError, RuntimeError):
-        return {}
-    return _dev_board_closures(posts, ctx.number)
+    return _dev_board_closures(_dev_plan_posts(ctx), ctx.number)
 
 
 # The closed lines task accept and task close write on their MERGED post (see
