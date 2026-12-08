@@ -2293,14 +2293,14 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    posts = _dev_plan_posts(ctx)
-    closures = _dev_board_closures(posts, ctx.number)
+    closures = _dev_plan_closures(ctx)
     closure = closures.get(row.task_id)
     if closure:
         return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
                 "its tick is not on main yet: land the progress PR instead of claiming it again"]
     # A holder the board released no longer holds the card, though main still names it.
-    row = _dev_admission_row(ctx, row, posts)
+    if _dev_names_releasable_holder(ctx, row):
+        row = _dev_admission_row(ctx, row, _dev_plan_posts(ctx))
     # A holder released from this card may claim it again: the new RESERVATION takes its own
     # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
     return (_dev_claim_problems(ctx, row, args.holder, closures)
@@ -2653,6 +2653,13 @@ def _dev_board_released(posts, plan, card, holder):
         elif released is False and post["kind"] == "RELEASE" and release.search(post["body"]):
             released = True
     return bool(released)
+
+
+def _dev_names_releasable_holder(ctx, row):
+    """Whether main's Progress names a holder a board RELEASE could free (`_dev_admission_row`):
+    claim reads the board for that only then (Plan 38's continuation rows keep their own holder)."""
+    return (not getattr(row, "rowless", False) and bool(_DEV_HOLDER.search(row.progress))
+            and not _dev_is_38_continuation(ctx, row))
 
 
 def _dev_admission_row(ctx, row, posts):
@@ -3063,7 +3070,9 @@ def _dev_task_claim_effects(workspace, args):
     ctx = _dev_context(workspace, args)
     board = _dev_board(ctx)
     # The new holder replaces one the board released: the record clears it and names the new one.
-    row = _dev_admission_row(ctx, _dev_task_row(ctx, args.card), _dev_board_posts(_dev_comments(ctx, board)))
+    row = _dev_task_row(ctx, args.card)
+    if _dev_names_releasable_holder(ctx, row):
+        row = _dev_admission_row(ctx, row, _dev_board_posts(_dev_comments(ctx, board)))
     if _dev_is_38_continuation(ctx, row):
         original, holder, closed = _dev_38_continuation_state(row)
         if closed or (holder and holder != args.holder):
