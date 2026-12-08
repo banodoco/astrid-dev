@@ -2365,6 +2365,33 @@ def _dev_open_reservation(ctx, board, card):
     return holder
 
 
+def _dev_holder_chain(ctx, board, card):
+    """The card's holder chain on the plan board: one (holder, comment id) per RESERVATION post,
+    oldest first. A RELEASE ends a holder's hold and a later RESERVATION re-points the card; the
+    current holder is `_dev_open_reservation`, every other name here held the card before it."""
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
+    chain = []
+    for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
+        body = item.get("body") or ""
+        reservation = marker.search(body)
+        if reservation and re.search(r"(?m)^type: STATUS$", body.split("\n\n", 1)[0]):
+            chain.append((reservation[1], item.get("id") or 0))
+    return chain
+
+
+def _dev_earlier_holder(chain, name, current, posted):
+    """Whether `name` held the card before `current` (None: nobody holds it now) on the board's
+    holder chain, by a RESERVATION posted before comment `posted`, its READY-PROOF."""
+    if not name or name == current:
+        return False
+    since = [found for holder, found in chain if holder == name and found < posted]
+    if not since:
+        return False
+    if current is None:
+        return True
+    return any(holder == current and found > since[0] for holder, found in chain)
+
+
 def _dev_reservation_problems(ctx, row, holder):
     reserved = _dev_open_reservation(ctx, _dev_board(ctx), row.task_id)
     # The same holder asking again is the retry of its own claim, not a second claimant.
@@ -3337,7 +3364,10 @@ def _dev_worker_ready(workspace, ctx, board, row, reference):
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
         _dev_38_main_holder(ctx, row)
-    if holder and holder[1] != message.from_session:
+    # A proof from an earlier holder on the board's holder chain is judged by task accept's holder
+    # check (Lead, 8 Dec 2026): it counts once the current holder or the orchestrator accepts it.
+    chain = {holder for holder, _ in _dev_holder_chain(ctx, board, row.task_id)} if holder else set()
+    if holder and holder[1] != message.from_session and not {holder[1], message.from_session} <= chain:
         raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
                           f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
@@ -3823,9 +3853,13 @@ def _dev_accept_checks(workspace, args, problems):
             problems.append(_dev_problem(f"{row.task_id}: READY-PROOF repository {repository} has no recorded "
                                          f"plan branch ({', '.join(pairs)})",
                                          "worker: re-post the READY-PROOF for a repository this plan records"))
+    # A forward-merge of the proven tip onto the moved plan head lands in its place (--forward-merge).
+    forward = getattr(args, "forward_merge", None)
+    landing = forward if isinstance(forward, str) and _DEV_SHA.fullmatch(forward) else sha
     if _dev_closed(row, ctx):
-        if sha and f"merged {sha}; READY-PROOF {proof_link};" in row.progress:
-            return dict(ctx=ctx, row=row, board=board, done=True, sha=sha, proof=proof_link)
+        if landing and f"merged {landing}; READY-PROOF {proof_link};" in row.progress:
+            return dict(ctx=ctx, row=row, board=board, done=True, sha=landing, proof=proof_link,
+                        proved=sha if forward else None)
         problems.append(_dev_problem(f"{row.task_id}: already closed ({row.progress[:120]})",
                                      "deployer: pass the --card of an open task on this plan, then rerun"))
         return None
@@ -3835,17 +3869,41 @@ def _dev_accept_checks(workspace, args, problems):
     cell = _DEV_HOLDER.search(row.progress)
     reserved = _dev_open_reservation(ctx, board, row.task_id)
     released = _dev_released_holder(ctx, board, row.task_id)
-    if cell and not reserved and cell[1] == released:
+    # A READY-PROOF from an earlier holder of the card on the board's holder chain (released, or
+    # re-pointed by a later RESERVATION) counts once the current holder or the orchestrator accepts
+    # it (Lead, 8 Dec 2026; TS-5, #2090 7513556896).
+    chain = _dev_holder_chain(ctx, board, row.task_id)
+    posted = (comment or {}).get("id") or 0
+
+    def accepted_by(current):
+        if args.session in _dev_role_ids(workspace, ctx, "orchestrator"):
+            return True
+        if getattr(args, "approved", None) and _dev_accept_check(
+                problems, _dev_accept_ruling, workspace, ctx, board, args, message, comment):
+            return True
+        return bool(current) and _dev_holder_acknowledged(workspace, ctx, board, current, message, comment)
+
+    if cell and not reserved and cell[1] == released and not (
+            author == released and _dev_earlier_holder(chain, author, None, posted) and accepted_by(None)):
         # The board's RELEASE is newer than a Progress cell whose release has not reached main.
         problems.append(_dev_problem(f"{row.task_id}: {released} was released on the plan board (RELEASE); "
                                      "its READY-PROOF closes nothing, even though Progress still names it",
                                      f"worker: {released} is released; the card's new holder claims it under "
                                      "a new session (task claim) and posts a READY-PROOF from that session"))
     if message is not None:
-        merged = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(row.task_id)}:merge:{sha} -->$",
+        merged = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(row.task_id)}:merge:{landing} -->$",
                            "\n".join(item.get("body") or "" for item in _dev_comments(ctx, board)))
         answered = _dev_reservation_comment(workspace, ctx, board, row.task_id) if merged else None
         holders = {name for name in (reserved, cell and cell[1], answered and answered[0]) if name}
+        # A Progress cell that still names a holder the board re-pointed or released before the
+        # open RESERVATION is behind the board, not a second holder (CR-3, S35-2c3, #2795 7512746831).
+        if reserved and cell and cell[1] != reserved and _dev_earlier_holder(chain, cell[1], reserved,
+                                                                            float("inf")):
+            holders.discard(cell[1])
+        current = next(iter(holders)) if len(holders) == 1 else None
+        if (author != current and _dev_earlier_holder(chain, author, current, posted)
+                and (current or not holders) and accepted_by(current)):
+            holders = {author}
         if len(holders) != 1:
             if holders:
                 problems.append(_dev_problem(f"{row.task_id}: holders disagree ({', '.join(sorted(holders))})",
@@ -3857,9 +3915,17 @@ def _dev_accept_checks(workspace, args, problems):
                                              f"deployer: have {author} claim the card (task claim), then rerun"))
         elif author != next(iter(holders)):
             holder = next(iter(holders))
-            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds the card",
-                                         f"deployer: pass the READY-PROOF that {holder} posted for this card, "
-                                         "then rerun"))
+            if _dev_earlier_holder(chain, author, holder, posted):
+                problems.append(_dev_problem(
+                    f"{row.task_id}: READY-PROOF is from {author}, an earlier holder, but {holder} holds the "
+                    "card; it counts once the current holder or the orchestrator accepts it",
+                    f"orchestrator: run task accept yourself, or post a RULING replying to the READY-PROOF and "
+                    f"the deployer reruns with it as --approved; or {holder} posts an ACK replying to it"))
+            else:
+                problems.append(_dev_problem(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds "
+                                             "the card",
+                                             f"deployer: pass the READY-PROOF that {holder} posted for this card, "
+                                             "then rerun"))
     for other in ctx.rows:
         if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
                 and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
@@ -3871,7 +3937,8 @@ def _dev_accept_checks(workspace, args, problems):
         def inherited(red):
             return bool(_dev_accept_check(problems, _dev_accept_inherited, workspace, ctx, board, args,
                                           message, comment, red))
-        run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited)
+        run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
+                                    forward=forward)
     also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
@@ -3891,21 +3958,35 @@ def _dev_accept_checks(workspace, args, problems):
         if any(item["claims"] != claims for item in also):
             claims = " / ".join(f"{name}: {left}" for name, left in
                                 [(repository, claims)] + [(item["repository"], item["claims"]) for item in also])
-        if branch is not None:
+        if forward is not None and branch is not None:
+            forward_run = _dev_accept_forward(row, repository, branch, sha, forward,
+                                              getattr(args, "forward_run", None), problems,
+                                              proof_run=run_id)
+            if forward_run is not None:
+                run_id = forward_run
+                contained = _dev_accept_contained(row, repository, branch, forward, problems)
+        elif getattr(args, "forward_run", None):
+            problems.append(_dev_problem("--forward-run needs --forward-merge <the merge SHA>",
+                                         "deployer: pass both --forward-merge and --forward-run, then rerun"))
+        elif branch is not None:
             contained = _dev_accept_contained(row, repository, branch, sha, problems)
     for item in also:
         _dev_accept_contained(row, item["repository"], item["branch"], item["sha"], problems)
-    return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=sha,
+    return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=landing,
+                proved=sha if forward else None,
                 proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
                 claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also)
 
 
-def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False):
+def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False,
+                       forward=None):
     """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
     branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
-    failures from the base. Each failed check joins `problems`; the checks after the tip check still run."""
+    failures from the base. Each failed check joins `problems`; the checks after the tip check still run.
+    With `forward`, the forward-merge of the proven tip (`_dev_accept_forward`), the task branch may
+    also point at that merge exactly, as it does once the orchestrator pushes it there."""
     tip = _dev_remote_tip(repository, task_branch)
-    if tip != sha:
+    if tip != sha and not (forward and tip == forward):
         problems.append(_dev_problem(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
                                      f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF",
                                      f"worker: push {task_branch} and run the proof on its tip, then post a new "
@@ -3990,9 +4071,95 @@ def _dev_accept_contained(row, repository, branch, sha, problems):
                                      f"{sha[:12]} does not contain it; the worker merges origin/{branch} and "
                                      "posts a new READY-PROOF",
                                      f"worker: merge origin/{branch} into the task branch, push, run the proof, "
-                                     "then post a new READY-PROOF"))
+                                     "then post a new READY-PROOF; or the orchestrator forward-merges the proven "
+                                     f"tip onto {plan_tip[:12]} (first parent the plan head), its hosted run goes "
+                                     "green, and the deployer reruns with --forward-merge <merge> --forward-run "
+                                     "<run>"))
         return None
     return contained
+
+
+def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems, proof_run=None):
+    """The id of the green Actions run on `merge`, the orchestrator's forward-merge of the proven tip
+    `sha` onto the current plan head, after checking it exactly: `merge` has two parents, the first
+    the plan branch's tip now and the second `sha`; the run is in `repository`, its head_sha is
+    `merge`, and it completed green (Lead, 8 Dec 2026). Each failed check joins `problems`, and
+    None comes back when any did."""
+    found = len(problems)
+    if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
+        problems.append(_dev_problem("--forward-merge must name the forward-merge's full 40-character SHA",
+                                     "deployer: pass --forward-merge <merge SHA>, then rerun"))
+        return None
+    actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
+    run_id = actions[2] if actions else reference if re.fullmatch(r"[1-9]\d*", reference or "") else None
+    if not run_id:
+        problems.append(_dev_problem(f"{row.task_id}: --forward-merge needs --forward-run, the Actions run "
+                                     f"URL on {merge[:12]}",
+                                     "deployer: pass --forward-run <the hosted run on the merge>, then rerun"))
+        return None
+    if actions and actions[1].casefold() != repository:
+        problems.append(_dev_problem(f"{row.task_id}: the forward-merge run belongs to {actions[1]}, not "
+                                     f"{repository}",
+                                     f"deployer: pass the forward-merge's run in {repository}, then rerun"))
+    plan_tip = _dev_remote_tip(repository, branch)
+    try:
+        commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
+    except ValueError:
+        commit = None
+    parents = commit.get("parents") if isinstance(commit, dict) else None
+    shas = [parent.get("sha") if isinstance(parent, dict) else None for parent in parents or ()]
+    if not isinstance(commit, dict) or commit.get("sha") != merge:
+        problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]} is not a commit in {repository}",
+                                     "orchestrator: push the forward-merge, then the deployer reruns"))
+    elif len(shas) != 2:
+        problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]} has {len(shas)} parents, "
+                                     "not two (the plan head, then the proven tip)",
+                                     f"orchestrator: merge {sha[:12]} onto origin/{branch} with the plan head "
+                                     "as first parent, push it, run the proof on it, then the deployer reruns"))
+    else:
+        if shas[1] != sha:
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]}'s second parent is "
+                                         f"{(shas[1] or 'unreadable')[:12]}, not the proven tip {sha[:12]}",
+                                         f"orchestrator: merge the READY-PROOF's tip {sha[:12]} onto "
+                                         f"origin/{branch}, push it, run the proof on it, then the deployer "
+                                         "reruns"))
+        if shas[0] != plan_tip:
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]}'s first parent is "
+                                         f"{(shas[0] or 'unreadable')[:12]}, not the plan head "
+                                         f"{(plan_tip or 'unreadable')[:12]} of {repository}:{branch}",
+                                         f"orchestrator: forward-merge {sha[:12]} onto the current "
+                                         f"origin/{branch}, push it, run the proof on it, then the deployer "
+                                         "reruns"))
+    try:
+        run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    except ValueError:
+        run = None
+    if not isinstance(run, dict):
+        problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is missing in {repository}",
+                                     "orchestrator: run the proof on the forward-merge, then the deployer reruns"))
+    else:
+        if run.get("head_sha") != merge:
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} ran on "
+                                         f"{run.get('head_sha')}, not the merge {merge}",
+                                         f"orchestrator: run the proof on {merge[:12]}, then the deployer "
+                                         "reruns with that run"))
+        # The same proof, re-run: the forward run comes from the READY-PROOF run's own workflow.
+        try:
+            proved = _dev_api("GET", f"/repos/{repository}/actions/runs/{proof_run}") if proof_run else None
+        except ValueError:
+            proved = None
+        wanted = proved.get("workflow_id") if isinstance(proved, dict) else None
+        if wanted is not None and run.get("workflow_id") != wanted:
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is workflow "
+                                         f"{run.get('name')!r}, not the READY-PROOF run's {proved.get('name')!r}",
+                                         f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, then the "
+                                         "deployer reruns with that run"))
+        if run.get("status") != "completed" or run.get("conclusion") != "success":
+            problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is {run.get('status')}/"
+                                         f"{run.get('conclusion')}, not a green completed run",
+                                         "orchestrator: fix the forward-merge, push, run the proof on it, then "
+                                         "the deployer reruns with the green run"))
+    return run_id if len(problems) == found else None
 
 
 def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
@@ -4049,6 +4216,22 @@ def _dev_released_holder(ctx, board, card):
         elif holder and re.search(r"(?m)^type: RELEASE$", header) and answer.search(body):
             released = True
     return holder if released else None
+
+
+def _dev_holder_acknowledged(workspace, ctx, board, holder, proof_message, proof_comment):
+    """Whether `holder` accepted the READY-PROOF on the plan board: an ACK from its session that
+    replies to the proof by its message_id or its comment id."""
+    if not proof_message or not proof_comment:
+        return False
+    keys = {proof_message.message_id, str(proof_comment.get("id"))}
+    for item in _dev_comments(ctx, board):
+        try:
+            post = _dev_parse_message(workspace, item.get("body") or "")
+        except ValueError:
+            continue
+        if post.message_type == "ACK" and post.from_session == holder and post.reply_to in keys:
+            return True
+    return False
 
 
 def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None):
@@ -4191,12 +4374,16 @@ def _dev_accept_merged_post(workspace, args, state):
         run, also, claims = found[1], found[2], found[3]
     closed = (f"closed: accepted by fast-forward, proof {run} (READY-PROOF {state['proof']}), {also}"
               f"claims left: {claims}, branch retained at {sha}")
+    # The closed line keeps the shape dependencies read; a forward-merge is named on its own line.
+    forward = (f"forward-merge {sha}: proof tip {state['proved']} onto the plan head\n"
+               if state.get("proved") else "")
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
     head = f"MERGED {row.task_id} {sha}"
     session = args.session
     sender = session if _dev_closer_mailbox(session) else _dev_accept_role(ctx, args)
     return _dev_merged_post(workspace, ctx, board, args,
-                            f"{head}\nREADY-PROOF {state['proof']}\n{marker}\n{closed}", marker, sender, head)
+                            f"{head}\nREADY-PROOF {state['proof']}\n{forward}{marker}\n{closed}", marker, sender,
+                            head)
 
 
 def _dev_task_accept_args(parser):
@@ -4208,6 +4395,11 @@ def _dev_task_accept_args(parser):
     parser.add_argument("--approved", help="the orchestrator's RULING post replying to the READY-PROOF; "
                                            "replaces the claims-left check, and passes a red run when it "
                                            "says `0 new failures by id` and names the base run")
+    parser.add_argument("--forward-merge", help="when the plan branch moved after the proof: the full SHA of the "
+                                                "orchestrator's forward-merge, first parent the plan head and "
+                                                "second parent the READY-PROOF's tip; the plan branch "
+                                                "fast-forwards to it")
+    parser.add_argument("--forward-run", help="with --forward-merge: the green hosted Actions run on the merge")
 
 
 def _dev_actor_args(parser):

@@ -2835,20 +2835,105 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertIn("— orchestrator: ", text)
         self.assertEqual(self.plan_ref(), ref)
 
-    def test_accept_refuses_a_former_holders_proof_even_with_a_ruling(self):
+    def holder_post(self, kind, sender, reply_to, body):
+        from otto.boards import BoardMessage, format_message
+
+        return self.append_receipt(format_message(BoardMessage(
+            run="x", message_id=f"{kind.lower()}-{len(self.state()['comments'][str(self.board)])}",
+            from_role=sender, to_role="orchestrator", message_type=kind, reply_to=reply_to, body=body,
+            from_session=sender, to_session=self.ORCHESTRATOR),
+            extra_types=self.workspace.config.board_type_extensions))
+
+    def test_accept_takes_an_earlier_holders_proof_the_current_holder_or_orchestrator_accepts(self):
+        """Lead, 8 Dec 2026 (TS-5, #2090 7513556896; CR-3, #2795 7512746831): a READY-PROOF from an
+        earlier holder of the card, released or re-pointed on the plan board, counts once the current
+        holder or the orchestrator accepts it. Progress still naming the earlier holder is the board's
+        lag, not a second holder."""
         self.accept_setup()
-        self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
-        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
-            f"holder: {self.WORKER}", "holder: worker-b"), encoding="utf-8")
+        self.append_receipt("run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
         self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
                             "RESERVATION D-1 holder: worker-b\n"
                             f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-b -->")
-        self.refused_accept("recorded holder")
-        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
-            "holder: worker-b", "[ ]"), encoding="utf-8")
+        self.refused_accept(f"READY-PROOF is from {self.WORKER}, an earlier holder, but worker-b holds the card")
+        # The orchestrator's RULING replying to the proof accepts it, as does the orchestrator's own accept.
+        for extra, session in ((("--approved", self.ruling()), None), ((), self.ORCHESTRATOR)):
+            result = self.invoke("task-accept", *self.accept_args(*extra, session=session), dry_run=True)
+            self.assertEqual(result.status, "dry-run", result.render())
+        # So does the current holder's ACK replying to it; an ACK from anyone else does not.
+        proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
+        self.holder_post("ACK", "worker-c", proof.message_id, "ACK D-1 proof")
         self.refused_accept("worker-b holds the card")
-        ruling = self.ruling()
-        self.refused_accept("worker-b holds the card", "--approved", ruling)
+        self.holder_post("ACK", "worker-b", proof.message_id, "ACK D-1 proof")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head}; READY-PROOF {self.ready};", self.tasks.read_text(encoding="utf-8"))
+
+    def forward_merge(self, first, second):
+        """A two-parent commit with the proven tree, as the orchestrator's forward-merge pushes it."""
+        return self.git("commit-tree", f"{self.head}^{{tree}}", "-p", first, "-p", second, "-m", "forward-merge")
+
+    def test_accept_takes_a_green_run_on_the_forward_merge_of_the_proof_onto_the_moved_plan_head(self):
+        """Lead, 8 Dec 2026 (TS-13, #3162 7511024233): the plan branch moved after the proof, so a green
+        hosted run on the orchestrator's forward-merge of the proven tip onto the current plan head counts
+        as the proof, and the plan branch fast-forwards to that merge."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        self.refused_accept("behind")
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "11", merge, conclusion="failure")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.refused_accept("needs --forward-run", "--forward-merge", merge)
+        self.refused_accept("forward-merge run 11 is completed/failure", "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"].update(conclusion="success", head_sha=self.head)
+        self.set_state(state)
+        self.refused_accept(f"ran on {self.head}, not the merge {merge}", "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"]["head_sha"] = merge
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+        self.assertEqual(self.plan_ref(), merge)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {self.ready}; proof {run}; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 {merge}", merged)
+        self.assertIn(f"forward-merge {merge}: proof tip {self.head} onto the plan head", merged)
+
+    def test_accept_refuses_a_forward_merge_run_from_another_workflow(self):
+        # The forward run is the same proof re-run: any other green workflow on the merge is no proof.
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"].update(workflow_id=101, name="Focused proof")
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"].update(workflow_id=202, name="execution-size")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.refused_accept("is workflow 'execution-size', not the READY-PROOF run's 'Focused proof'",
+                            "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"].update(workflow_id=101, name="Focused proof")
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+
+    def test_accept_refuses_a_forward_merge_whose_second_parent_is_not_the_proven_tip(self):
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        other = self.git("commit-tree", f"{self.head}^{{tree}}", "-p", self.base, "-m", "not the proven tip")
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        for merge, diagnostic in (
+                (self.forward_merge(moved, other), f"second parent is {other[:12]}, not the proven tip {self.head[:12]}"),
+                (self.forward_merge(self.head, moved), f"first parent is {self.head[:12]}, not the plan head {moved[:12]}"),
+                (self.git("commit-tree", f"{self.head}^{{tree}}", "-p", self.head, "-m", "one parent"),
+                 "has 1 parents, not two")):
+            with self.subTest(diagnostic=diagnostic):
+                state = self.state()
+                self.actions_job(state, "11", merge)
+                self.set_state(state)
+                self.refused_accept(diagnostic, "--forward-merge", merge, "--forward-run", run)
+                self.assertNotIn("[x] merged", self.tasks.read_text(encoding="utf-8"))
 
     def ruling(self, sender=None, body="RULING D-1 accept"):
         from otto.boards import BoardMessage, format_message
