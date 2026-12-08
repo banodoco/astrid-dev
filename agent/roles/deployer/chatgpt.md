@@ -79,6 +79,7 @@ The deployer's own last STATUS is a courtesy to the reader, not its state: holde
 
    Never start a card that still has a chat holding it: one in a `HELD` line, adopted from a handover, or with a start record on its plan board, even if the plan's `task ready` says READY (a claim may not have reached `main` yet). After `task release` the card no longer has one, so it may be started again. For each new card you start:
    - Claim it: `python3 scripts/astrid_dev.py task claim <plan> <card> --session <your name> --holder <lane>-<card>-<n>`, where `<n>` is 1 for the card's first chat and one more than its last holder's after any release: a released holder never claims the card again, and `task claim` refuses it. Publish the progress change as step 7 says.
+   - The composer draft is shared by every tab on the account, other deployers' included. Send what you paste in the same step, and never leave an unsent draft. If a new chat's composer already holds text you didn't write, it's another deployer's unsent start: clear it, note its first line in your STATUS, and go on. Its deployer re-sends at its next tick, because a start nobody saw in a fresh tab isn't delivered (Lead, 8 Dec 2026).
    - Open a new chat in the card's route mode. Paste the [task start message](../../roles/manager/chatgpt-chats.md#task-start-message), filled from the row, with:
      - `created by` your name;
      - the board set to the plan board;
