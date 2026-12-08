@@ -18,7 +18,7 @@
 
 **Proof and limits:** See [plan.md completion](plan.md#completion). The 130–150 s target is round 0's estimate from its phase timings, not a measurement; card M measures it and needs the owner's spend go. Line numbers come from install `f948327b3f89` and are re-checked at dispatch.
 
-**Review rounds:** One round in total: card R (at most 1 round) comes after the code cards and before the measured round. It protects the custody chain, the stamp's void events (CT-5) and the deferred reset (CT-6).
+**Review rounds:** 1 round in total. R (at most 1) runs after the code cards and before the measured round. It protects the custody chain, the stamp's void events (CT-5) and the deferred reset (CT-6).
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner asked for this project on 8 Dec 2026 from round 0's ranked changes and gave the go to include it; the Lead placed it in Release 17's dependable lane, non-gating. No paid GPU without the owner's go (card M).
 
@@ -26,7 +26,7 @@
 
 Plan 54 rows SP-35, SP-36, SP-37, SP-38, SP-39 and SP-40 are carried here as CT-1, CT-2, CT-3, CT-7, CT-10 and CT-9, with the agent-side parts of SP-4 (CT-4, one upload archive), SP-6 (CT-6, settle first), SP-7 (CT-9, one liveness call) and SP-22 (CT-5, the stamp). Plan 54 keeps its rows for the resident design; each one notes this plan.
 
-**Readiness:** 2026-12-08 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:4ea9085578fed171a882ce950353773b8ac952365f4bab414c316bba794749c1
+**Readiness:** 2026-12-08 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:a5ec880c239599cbd949757f601426352a68d67e1f71306eb9e87d1d8319036c
 ## Owner decisions
 
 Inherits the dependable lane brief. This plan adds one: the measured round (card M) runs only with the owner's go on GPU spend.

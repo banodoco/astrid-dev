@@ -5101,6 +5101,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.check()
 
 
+class DevBulletedReadyProofTests(unittest.TestCase):
+    """CR-4 and CR-3d (Plan 128) posted a two-repository READY-PROOF as one comment with a bullet per
+    repository; accept read one repository per comment and refused it (#2696 TOOL-FAULT)."""
+
+    BODY = (
+        "READY-PROOF CR-3d\n"
+        "- banodoco/astrid-runtime task/128/CR-3d " + "b" * 40 + " \u2014 [CI 1](https://github.com/banodoco/astrid-runtime/actions/runs/1), 1,391 passed.\n"
+        "- banodoco/astrid-agent task/128/CR-3d " + "a" * 40 + " \u2014 [CI 2](https://github.com/banodoco/astrid-agent/actions/runs/2), 27 passed.\n\n"
+        "claims left: merged-tree proof.\n")
+
+    def test_each_repository_takes_its_own_block_in_turn(self):
+        import otto_dev
+
+        first = otto_dev._dev_ready_bulleted(self.BODY)
+        self.assertTrue(first.startswith("READY-PROOF CR-3d banodoco/astrid-runtime task/128/CR-3d " + "b" * 40))
+        self.assertTrue(otto_dev._DEV_READY_PROOF.search(first))
+        second = otto_dev._dev_ready_bulleted(self.BODY, ("banodoco/astrid-runtime",))
+        self.assertTrue(second.startswith("READY-PROOF CR-3d banodoco/astrid-agent task/128/CR-3d " + "a" * 40))
+        match = otto_dev._DEV_READY_PROOF.search(second)
+        self.assertEqual(match[3], "a" * 40)
+        self.assertIn("merged-tree proof", match[5])
+        self.assertIsNone(otto_dev._dev_ready_bulleted(
+            self.BODY, ("banodoco/astrid-runtime", "banodoco/astrid-agent")))
+
+    def test_a_single_block_proof_is_not_rewritten(self):
+        import otto_dev
+
+        self.assertIsNone(otto_dev._dev_ready_bulleted(
+            "READY-PROOF banodoco/astrid-agent task/1/X " + "a" * 40 + " 1 passed claims left: none"))
+
+
 class DevTaskReadyHoldersTests(unittest.TestCase):
     """`task ready --held/--free/--lane` reads: holder states from plan-board posts, and capacity."""
     PLAN, ORCH, DEPLOYER = 66, "h3-orchestrator", "h3-deployer"
