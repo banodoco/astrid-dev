@@ -2509,6 +2509,51 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
                       "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
 
+    def test_review_verdict_records_the_deployers_relay_on_the_orchestrators_request(self):
+        """A ChatGPT reviewer chat cannot post: the deployer relays its verdict under its own run and
+        the orchestrator records it (deployer.md; Plan 121 R, #2691 7510052992 was refused)."""
+        from otto.boards import BoardMessage, format_message
+
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
+
+        def post(kind, sender, body, *, role=None, to="core-orchestrator", name="m"):
+            return format_message(BoardMessage(
+                run="dp-deployer-run", message_id=name, from_role=role or sender, to_role=to,
+                message_type=kind, reply_to=None, body=body, from_session=sender, to_session="all"),
+                extra_types=self.workspace.config.board_type_extensions)
+
+        body = (f"HOLD — reviewer `{self.REVIEWER}`, exact reviewed head {merge}.\n\n"
+                "## Finding 1. Fix the edge\n"
+                "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n")
+        verdict = ("review-verdict", self.plan, "R", self.document,
+                   "--session", self.ORCHESTRATOR, "--as", "manager")
+        self.document.write_text(post("HOLD", self.WORKER, body), encoding="utf-8")
+        self.refused("verdict is for a different run", *verdict)
+        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
+        self.refused(f"REQUEST to {self.DEPLOYER} naming reviewer {self.REVIEWER}", *verdict)
+        # Only the orchestrator's REQUEST to the deployer counts.
+        ask = f"REQUEST: start one fresh reviewer chat as {self.REVIEWER} for row R. Signed"
+        self.append_receipt(post("REQUEST", self.WORKER, ask, to=self.DEPLOYER, name="q1"))
+        self.refused("naming reviewer", *verdict)
+        self.append_receipt(post("REQUEST", self.ORCHESTRATOR, ask, role="core-orchestrator",
+                                 to=self.DEPLOYER, name="q2"))
+        self.document.write_text(post("HOLD", self.DEPLOYER, body.replace(f"`{self.REVIEWER}`", "x")),
+                                 encoding="utf-8")
+        self.refused(f"must name the recorded reviewer {self.REVIEWER}", *verdict)
+        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
+        self.accepted(*verdict)
+        self.assertRegex(self.tasks.read_text(encoding="utf-8"),
+                         r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
+        self.assertIn("| R1.1 Fix the edge (blocking) | N | D-1 |", self.tasks.read_text(encoding="utf-8"))
+
     def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
         self.lane_plan()
         card = (self.plan, "D-1")
