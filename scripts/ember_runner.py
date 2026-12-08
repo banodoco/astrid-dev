@@ -105,10 +105,8 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     from types import SimpleNamespace
     from records import source_repository
 
-    ws = otto_dev._dev_workspace(root) if hasattr(otto_dev, "_dev_workspace") else None
-    if ws is None:
-        from otto.workspace import Workspace
-        ws = Workspace(root)
+    from otto.config import load_workspace
+    ws = load_workspace(root, validate_registrations=False)
     ctx = otto_dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
     row = otto_dev._dev_task_row(ctx, card)
     board_number = otto_dev._dev_board(ctx)
@@ -127,7 +125,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         if candidate.is_file():
             brief_text = candidate.read_text(encoding="utf-8")
 
-    pairs = []
+    pairs = {}
     try:
         pairs = otto_dev._dev_branch_pairs(ctx)
     except ValueError:
@@ -135,12 +133,18 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     if repo_override:
         repo = repo_override if "/" in repo_override else f"banodoco/{repo_override}"
     elif pairs:
-        repo = pairs[0]
+        hint = f"{row.scope}\n{row.proof}"
+        matched = next((r for r in pairs if r.split("/", 1)[-1] in hint), None)
+        repo = matched or next(iter(pairs))
     else:
         repo = "banodoco/astrid-agent"
 
     repo_short = repo.split("/", 1)[-1]
-    plan_branch = branch_override or _extract_plan_branch(root / ctx.path, brief_text, str(plan), repo_short)
+    plan_branch = (
+        branch_override
+        or pairs.get(repo)
+        or _extract_plan_branch(root / ctx.path, brief_text, str(plan), repo_short)
+    )
     orchestrator = _extract_orchestrator(brief_text)
     lane_name = _extract_lane_name(brief_text, brief_path)
     run_id = getattr(ctx, "run_id", None) or f"r{ctx.release or '17'}-p{plan}"
@@ -203,7 +207,9 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
 
 
 def parse_muse_json_steps(stdout: str) -> int:
-    steps = 0
+    usage_calls = 0
+    proposed = 0
+    legacy_steps = 0
     for line in stdout.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -212,11 +218,31 @@ def parse_muse_json_steps(stdout: str) -> int:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
-        etype = str(event.get("type", "")).lower()
-        if etype in ("step_start", "model_step", "turn_start", "assistant_message") or "step" in event:
-            if etype in ("step_start", "model_step", "turn_start"):
-                steps += 1
-    return steps
+        ptype = event.get("payload_type", "")
+        payload = event.get("payload") or {}
+        if ptype == "run.usage":
+            usage_calls = max(usage_calls, int(payload.get("completed_calls") or payload.get("calls") or 0))
+        elif ptype == "task.lifecycle.proposed":
+            proposed += 1
+        elif str(event.get("type", "")).lower() in ("step_start", "model_step", "turn_start"):
+            legacy_steps += 1
+    return usage_calls or proposed or legacy_steps
+
+
+def parse_muse_terminal_reason(stdout: str) -> str:
+    for line in reversed(stdout.splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("payload_type") == "run.terminal.failed":
+            reason = (event.get("payload") or {}).get("reason")
+            if reason:
+                return str(reason)
+    return ""
 
 
 def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
@@ -316,7 +342,10 @@ def run_ember_card(
         commit_msg = _run(["git", "-C", str(worktree_path), "log", "-1", "--format=%B"]).stdout
 
         if muse_proc.returncode != 0 or head_sha == base_sha:
+            terminal_reason = parse_muse_terminal_reason(muse_proc.stdout)
             reason = f"muse exec exited {muse_proc.returncode} (steps={steps}, head==base={head_sha == base_sha})"
+            if terminal_reason:
+                reason = f"{reason}: {terminal_reason}"
             body = (f"BLOCKED {spec.card} {reason}\n"
                     f"decision: retry or escalate {spec.card}\n"
                     f"recommendation: release and retry in Ember once or escalate to ChatGPT X\n"
