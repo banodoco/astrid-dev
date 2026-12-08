@@ -69,6 +69,7 @@ class Request:
     owner: str = ""
     ready: list = field(default_factory=list)      # (repo, number): CI finished, waiting on the Lead's gate
     pushed: dict = field(default_factory=dict)     # (repo, branch) -> bool
+    contained: set = field(default_factory=set)    # (repo, branch) whose head is already in release/<N>/main
 
 
 def parse_post(comment: dict) -> Post:
@@ -164,6 +165,15 @@ class GitHub:
         except Exception:
             return None
 
+    def contained(self, repo: str, branch: str) -> bool:
+        """The branch's head is already in `release/<N>/main` (it landed through another branch's PR)."""
+        base = urllib.parse.quote(f"release/{self.release}/main", safe="")
+        try:
+            compare = self._api(f"/repos/{OWNER}/{repo}/compare/{base}...{urllib.parse.quote(branch, safe='')}")
+        except Exception:
+            return False
+        return compare.get("status") in ("behind", "identical")
+
     def ci_finished(self, repo: str, sha: str) -> bool:
         try:
             runs = self._api(f"/repos/{OWNER}/{repo}/commits/{sha}/check-runs?per_page=100")
@@ -235,6 +245,11 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             request.ready.append((repo, number))
     pushed_unlanded = [key for key, there in request.pushed.items() if there and not any(
         (pull.get("head") or {}).get("ref") == key[1] and key[0] == repo for (repo, _), pull in merged.items())]
+    # A branch whose head is already in release/<N>/main landed through another branch's PR (the 2084
+    # bring-in's session and helper branches, 8 Dec 2026); only a branch with commits of its own is unlanded.
+    if merged:
+        request.contained = {key for key in pushed_unlanded if github.contained(*key)}
+        pushed_unlanded = [key for key in pushed_unlanded if key not in request.contained]
     carried = next((m for post in lead for m in _CARRIED.findall(post.body)), None)
     if any(_DECLINED.search(post.body) for post in lead):
         request.state, request.next_action, request.owner = "declined", "none", "-"
@@ -257,6 +272,8 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
     elif any(request.pushed.values()):
         request.state = "pushed"
         request.next_action = ("open one PR per repository into release/%d/main, led by the base comparison" % release)
+        if merged:
+            request.next_action += " (not yet landed: " + ", ".join(f"{repo} {branch}" for repo, branch in pushed_unlanded) + ")"
         request.owner = "contributor"
     elif request.handed and not request.branches:
         plans = ", ".join(f"Plan {plan}" for plan in request.handed)
@@ -297,7 +314,8 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
             lines.append(f"  issues: {' '.join('#' + issue for issue in request.issues[:15])}"
                          + (" …" if len(request.issues) > 15 else ""))
         for (repo, branch), sha in sorted(request.branches.items()):
-            there = "pushed" if request.pushed.get((repo, branch)) else "not on GitHub"
+            there = ("in the release main branch" if (repo, branch) in request.contained
+                     else "pushed" if request.pushed.get((repo, branch)) else "not on GitHub")
             row = "row" if f"`{branch}`" in rows and branch != "release/" else "no Branches row"
             lines.append(f"  {repo} {branch}{(' ' + sha[:9]) if sha else ''}: {there}, {row}")
         for (repo, number), pull in sorted(request.prs.items()):

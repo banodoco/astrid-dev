@@ -33,6 +33,13 @@ When a task runs in a ChatGPT session (ChatGPT web sessions only: a fresh chat a
 
 A chat takes the mode of its task's hardest card (a legacy packet file names it in `**Route:**`). `T` work follows the run's brief; this table sets nothing for it. A mode that is not offered on the account is resolved explicitly (the next mode up, or the owner), never silently substituted. **ChatGPT Pro at its limit or not offered:** the chat runs at ChatGPT Extra High instead, and the chat's first post names the substitution (owner, 3 Dec 2026). **A ChatGPT safety block** (a response withheld or refused by the safety system, for example as a possible cybersecurity risk) is the one case that leaves ChatGPT: the plan's manager reruns the same card, from its last pushed head, as a Codex worker by `codex exec` on the newest Sol model that host's Codex lists (read the list; never pin a model id), and names the block and the run in its next STATUS. That rerun is the owner's authorized route for the block, not a way around it: the worker does the card, and stops only if Sol itself refuses. Never reword the card to get past the block, retry it in ChatGPT, or drop to Extra High for it (owner, 5 Dec 2026). Moving a card up a route moves its session up a mode, on the same evidence as [Cheapest model first](#cheapest-model-first).
 
+### Muse Ember route for N
+
+In a deployer lane whose brief has an `Ember:` line, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code), and every other route stays on ChatGPT (owner, 8 Dec 2026). The deployer runs them by [Deploy Muse Ember workers](../roles/deployer/ember.md).
+- **Free window:** free until 11:59pm PT on 15 Dec 2026, then billed automatically. Paid use needs the owner's go.
+- **Rate limits:** 150 requests and 3M tokens a minute, shared by every lane. Ember has no lane or account cap of its own, and its workers never count toward the ChatGPT caps (the account's 9).
+- **Escalation:** a card that dies twice in Ember moves one band up, to `X` on ChatGPT.
+
 ### Cheapest model first
 
 Use Otto's [difficulty judgment and N-default rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#cheapest-model-first). A release brief may set a different starting model for its run (for example, a mid-tier default for everything that is not plain fact-finding); follow the brief.

@@ -3169,6 +3169,28 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
 
+    def test_accept_takes_a_forward_merge_run_from_another_workflow_the_ruling_names(self):
+        """Plan 38 38-10W (#2696 7527103322): the proof is a Windows CI run, and a fourth Windows run is over
+        the limit. The orchestrator's RULING names the Focused proof run on the merge, so that run stands."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"].update(workflow_id=101, name="CI")
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"].update(workflow_id=202, name="Focused proof")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("or name run 11 in a RULING", *forward)
+        # A ruling naming another run does not cover this one.
+        self.refused_accept("is workflow 'Focused proof'", *forward, "--approved",
+                            self.ruling(body="RULING D-1 accept: forward check is run 12"))
+        approved = self.ruling(body="RULING D-1 accept: forward check is Focused proof run 11 on the merge")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
     def test_accept_refuses_a_forward_merge_whose_second_parent_is_not_the_proven_tip(self):
         self.accept_setup()
         moved = self.other_plan_commit()
