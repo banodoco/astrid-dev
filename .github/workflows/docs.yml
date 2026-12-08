@@ -289,6 +289,14 @@ jobs:
               if path.parent != root / f"docs-shard-{attempt}-{receipt['shard']}":
                   raise SystemExit(f"Unexpected receipt artifact: {path}")
               receipts.append(receipt)
+          missing = sorted(set(expected) - {receipt["shard"] for receipt in receipts})
+          if missing and attempt != "1":
+              # A "re-run failed jobs" attempt uploads receipts only for the shards it
+              # re-ran; the census accepts one whole attempt, never a mix of attempts.
+              raise SystemExit(
+                  f"Partial re-run: attempt {attempt} has no receipt for shards {missing}. "
+                  f"The census needs every shard from one attempt: re-run all jobs "
+                  f"(gh run rerun {run}, without --failed).")
           combined = validate(receipts)
           if serial:
               # Attack the actual aggregate with copies of the real receipts.

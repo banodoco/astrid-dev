@@ -615,6 +615,40 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
+class DevDependsRangeTests(unittest.TestCase):
+    # Plan 38's landing card depends on "38-01 to 38-09": "to" was read as prose, so the card
+    # stayed READY "(check by hand: to)" and the cards between the ends were never checked.
+    def dependencies(self, depends, ids):
+        from otto_dev import _dev_dependencies
+
+        rows = [SimpleNamespace(task_id=card, depends_on="—") for card in ids]
+        row = SimpleNamespace(task_id="X-L", depends_on=depends)
+        ctx = SimpleNamespace(rows=rows + [row])
+        prose = []
+        cards = [dep.task_id for dep in _dev_dependencies(ctx, row, prose)]
+        return cards, prose
+
+    def test_a_range_names_every_card_between_its_ends(self):
+        ids = ["38-00", "38-01", "38-02", "38-03", "38-05", "38-09", "38-10", "38-RS", "38-L1"]
+        self.assertEqual(self.dependencies("38-01 to 38-09", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09"], []))
+        self.assertEqual(self.dependencies("38-01 to 38-09, 38-RS, 38-L1", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09", "38-RS", "38-L1"], []))
+        self.assertEqual(self.dependencies("SR-1 through SR-3", ["SR-1", "SR-2", "SR-3", "SR-4"]),
+                         (["SR-1", "SR-2", "SR-3"], []))
+        self.assertEqual(self.dependencies("R1.2\u2013R1.4", ["R1.1", "R1.2", "R1.3", "R1.4"]),
+                         (["R1.2", "R1.3", "R1.4"], []))
+        self.assertEqual(self.dependencies("SP-9 to SP-11", ["SP-9", "SP-10", "SP-11", "SP-12"]),
+                         (["SP-9", "SP-10", "SP-11"], []))
+        self.assertEqual(self.dependencies("R1.1 to R1.2 where they receive an item", ["R1.1", "R1.2"]),
+                         (["R1.1", "R1.2"], ["where they receive an item"]))
+
+    def test_a_range_whose_ends_are_not_cards_stays_prose(self):
+        self.assertEqual(self.dependencies("RN-1 to RN-3", ["RN-1", "RN-2"]),
+                         (["RN-1"], ["to RN-3"]))
+        self.assertEqual(self.dependencies("lines 1 to 9", ["RN-1"]), ([], ["lines 1 to 9"]))
+
+
 class DevLaneBoardTitleTests(unittest.TestCase):
     """A plan that joined a lane keeps the release board it started on, through its recorded link."""
 
@@ -2072,6 +2106,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.accepted("task-claim", *claim)
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
+
+    def test_a_dependency_closed_line_with_an_unknown_cleanup_clause_still_counts(self):
+        # Plan 38's 38-02 MERGED post ends its closed line with a cleanup clause task close never
+        # writes, so 38-L1 met "MERGED closed line does not match" though 38-02 had landed.
+        # The dependency check asks whether the card landed; branch cleanup is not part of that.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        written = post["body"]
+
+        def closed_line(edit):
+            post["body"] = "\n".join(edit(line) if line.startswith("closed:") else line
+                                      for line in written.splitlines())
+            self.assertNotEqual(post["body"], written)
+            self.set_state(state)
+
+        # 38-02's real tail (#2693 7449754761), in place of task close's branch clause.
+        closed_line(lambda line: re.sub(r"branch (?:deleted|retained at [0-9a-f]{40})$",
+                                        "original task ref retained (verified); "
+                                        "worker worktree cleanup unverified", line))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # The merge evidence itself is still checked.
+        closed_line(lambda line: line.replace(f"proof {proof} ", f"proof {ready} ", 1))
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
 
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
