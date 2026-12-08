@@ -1199,7 +1199,8 @@ def _dev_dependencies(ctx, row, ignored=None):
         # "Plans 59, 64, 65" and "Plans 89 and 94" name whole plans, which must be done.
         plan, plans = None, False
         for clause in group.split(","):
-            clause = " ".join(clause.split())
+            # A stop ending the cell's sentence ("…, PC-1.") is not part of the last id (#3516).
+            clause = " ".join(clause.split()).rstrip(".,;:")
             whole = re.fullmatch(r"Plans? ([0-9]+(?:(?:,| and) [0-9]+)*)", clause)
             if whole or (plans and re.fullmatch(r"(?:and )?[0-9]+", clause)):
                 plans = True
@@ -4628,8 +4629,10 @@ def _dev_review_verdict_state(workspace, args):
     known = {other.task_id for other in ctx.rows} | finding_ids
     graph = TopologicalSorter()
     for identity, finding in zip(ids, findings):
-        dependencies = re.split(r"[\s,;]+", finding["depends on"].replace("\x60", ""))
-        if finding["depends on"] in {"—", "-", "none"}:
+        # A stop ending the field's sentence ("…, PC-1.", Plan 121 R) is not part of the id (#3516).
+        dependencies = [dep.rstrip(".,;:") for dep in
+                        re.split(r"[\s,;]+", finding["depends on"].replace("\x60", ""))]
+        if finding["depends on"].rstrip(".,;:").casefold() in {"—", "-", "none"}:
             graph.add(identity)
         else:
             if any(dep not in known or dep in {card, identity}
