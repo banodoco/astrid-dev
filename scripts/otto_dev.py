@@ -766,7 +766,7 @@ def _dev_carried_marker(progress):
 # later lines, in any case. Claims left run to a blank line or the signature.
 _DEV_READY_PROOF = re.compile(
     r"(?ms)^READY-PROOF\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
-    r"(\S+)\s+([0-9a-f]{40})\s+(.+?)\s+(?i:claims left):[ \t]*(?:\n[ \t]*)?"
+    r"(\S+)\s+([0-9a-f]{40})[.,;:]?\s+(.+?)\s+(?i:claims left):[ \t]*(?:\n[ \t]*)?"
     r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:))[^\n]*)*)")
 _DEV_COMMENT_LINK = re.compile(
     r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/"
