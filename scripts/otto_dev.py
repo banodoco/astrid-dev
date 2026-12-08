@@ -3443,7 +3443,33 @@ def _dev_branch_tip(root, branch):
     return result.stdout.strip()
 
 
-def _dev_ready_document(workspace, text):
+_DEV_READY_BULLET = re.compile(
+    r"(?m)^[ \t]*[-*][ \t]+(?:banodoco/)?(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)"
+    r"[ \t]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)[ \t]+([0-9a-f]{40})[.,;:]?[ \t]+([^\n]+)")
+_DEV_READY_HEAD = re.compile(r"(?m)^READY-PROOF[ \t]+([A-Za-z0-9][A-Za-z0-9.-]*)[ \t]*$")
+_DEV_READY_CLAIMS = re.compile(r"(?i)\bclaims left:[ \t]*(\S[^\n]*(?:\n(?![ \t]*\n)[^\n]*)*)")
+
+
+def _dev_ready_bulleted(body, skip=()):
+    """A two-repository READY-PROOF written as one comment: `READY-PROOF <card>`, one
+    `- <repo> <branch> <sha> <tests and run>` line per repository, then one `claims left:`.
+    Returns the one-repository block for the first repository not in `skip` (so the primary proof
+    takes the first and each --also-ready-proof the next), or None for any other shape."""
+    head, claims = _DEV_READY_HEAD.search(body), _DEV_READY_CLAIMS.search(body)
+    bullets = list(_DEV_READY_BULLET.finditer(body))
+    if not head or not claims or len(bullets) < 2:
+        return None
+    skipped = {str(item).casefold() for item in skip}
+    for bullet in bullets:
+        repository = f"banodoco/{bullet[1]}"
+        if repository.casefold() in skipped:
+            continue
+        return (f"READY-PROOF {head[1]} {repository} {bullet[2]} {bullet[3]} {bullet[4].strip()} "
+                f"claims left: {' '.join(claims[1].split())}")
+    return None
+
+
+def _dev_ready_document(workspace, text, skip=()):
     try:
         message = _dev_parse_message(workspace, text)
     except ValueError as error:
@@ -3452,6 +3478,7 @@ def _dev_ready_document(workspace, text):
     # banodoco, so read it as banodoco/astrid-app instead of refusing a proof that is exact otherwise.
     body = re.sub(r"(?m)^(READY-PROOF[ \t]+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?)(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)(?=[ \t])",
                   r"\1banodoco/\2", message.body)
+    body = _dev_ready_bulleted(body, skip) or body
     match = _DEV_READY_PROOF_ONE_LINE.search(body) or _DEV_READY_PROOF.search(body)
     if not match or message.message_type != "READY-PROOF":
         raise _DevProblem("READY-PROOF needs repository, branch, exact SHA, tests run and "
@@ -3461,9 +3488,9 @@ def _dev_ready_document(workspace, text):
     return message, match
 
 
-def _dev_worker_ready(workspace, ctx, board, row, reference):
+def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
     comment = _dev_linked_comment(ctx, board, reference)
-    message, ready = _dev_ready_document(workspace, comment.get("body") or "")
+    message, ready = _dev_ready_document(workspace, comment.get("body") or "", skip)
     # The proof is a comment on this plan's own board (_dev_linked_comment), so its `run:`
     # header adds nothing: a hand-typed run label no longer refuses an otherwise exact proof.
     if not _dev_names_task_branch(ctx, row, ready[2]):
@@ -4344,7 +4371,7 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
     for link in getattr(args, "also_ready_proof", None) or ():
-        parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, link)
+        parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, link, tuple(seen))
         if parsed is None:
             continue
         comment, message, proof = parsed
