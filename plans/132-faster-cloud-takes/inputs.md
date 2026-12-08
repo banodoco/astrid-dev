@@ -5,8 +5,16 @@
 ## Planning evidence
 
 - **Round 0 (8 Dec 2026):** [evidence/2026-12-08-h3-remote-round0](../54-warm-latency/evidence/2026-12-08-h3-remote-round0/README.md) in Plan 54. Its tables give the phase timings and the ranked changes; its line numbers were read in astrid-agent install `f948327b3f89`, so re-check them at dispatch.
-- **Owner decision D2 (14 Nov 2026):** the warm attestation is approved and not built. See [Plan 54 inputs](../54-warm-latency/inputs.md#owner-decisions), and "Why two Release 13 speed cards failed review" in the same file: the failed card tried to inventory everything the engine could import. CT-3 uses a stamp that voids on named events instead.
+- **Owner decision D2 (14 Nov 2026):** the warm attestation is approved and not built. See [Plan 54 inputs](../54-warm-latency/inputs.md#owner-decisions), and "Why two Release 13 speed cards failed review" in the same file: the failed card tried to inventory everything the engine could import. CT-5 uses a stamp that voids on named events instead.
 - **The reset:** Plan 32 T5f. Deferring the reset until after the task settles needs none of the five requirements in Plan 54's inputs; skipping it does, and this project does not skip it.
+
+**Prior art:** Round 0's evidence above, Plan 54's rows SP-4, SP-6, SP-7, SP-22 and SP-35 to SP-40 (see "Moved from Plan 54" below), and Plan 32 T5f for the reset.
+
+**Approach:** Take only round 0's ranked changes to the cloud path, each one a small change in the current pipeline, and measure them together in one round. Doing more was considered and declined: the owner judged the whole of Plan 54 over-engineered for this need (8 Dec 2026), so the resident design stays in Plan 54.
+
+**Challenge:** Not needed before dispatch. Each card is one bounded change with its own focused proof, and card R reviews the set before the measured round. The risky parts R covers are the stamp's void events (CT-5) and deferring the reset (CT-6).
+
+**Proof and limits:** See [plan.md completion](plan.md#completion). The 130–150 s target is round 0's estimate from its phase timings, not a measurement; card M measures it and needs the owner's spend go. Line numbers come from install `f948327b3f89` and are re-checked at dispatch.
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner asked for this project on 8 Dec 2026 from round 0's ranked changes and gave the go to include it; the Lead placed it in Release 17's dependable lane, non-gating. No paid GPU without the owner's go (card M).
 
