@@ -177,8 +177,10 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
     merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
-        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h).
-        if post.sender == ask.sender:
+        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h). The one
+        # exception is the close of a card the orchestrator held itself (#3455): its own MERGED answers
+        # its own READY-PROOF (H3 CS-J, #2822 7502304471).
+        if post.sender == ask.sender and not (ask.type == "READY-PROOF" and post.type == "MERGED"):
             continue
         if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
             continue

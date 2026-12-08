@@ -440,6 +440,17 @@ class AnswerSignalTest(unittest.TestCase):
                                        "MERGED DP-5 def\n<!-- otto:plan:71:task:DP-5:merge:def -->", "m-24"))
         self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, other_card, other_plan]))], [["10"]])
 
+    def test_an_orchestrators_own_merged_answers_the_proof_of_a_card_it_held_itself(self):
+        # H3 CS-J: the orchestrator held the card itself (#3455), posted its READY-PROOF and closed it.
+        proof = c(10, 90, mailbox("h3-orchestrator", "h3-orchestrator", "READY-PROOF",
+                                  "READY-PROOF banodoco/astrid-agent task/67/CS-J abc", "m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof]))], [["10"]])
+        status = c(21, 40, mailbox("h3-orchestrator", "all", "STATUS", "working", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, status]))], [["10"]])
+        close = c(22, 30, mailbox("h3-orchestrator", "all", "MERGED",
+                                  "MERGED CS-J abc\n<!-- otto:plan:67:task:CS-J:merge:abc -->", "m-22"))
+        self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+
     def test_a_merged_close_answers_a_proof_that_spells_the_card_in_lower_case(self):
         # Plan 94's 94-L2 proof named `task/94/94-l2`; its MERGED marker names 94-L2.
         proof = c(10, 90, mailbox("r17-p94-l2-author", "r17-p94-manager", "READY-PROOF",
