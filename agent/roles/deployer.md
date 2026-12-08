@@ -39,6 +39,7 @@ Anything that needs a decision goes to the lane orchestrator on its plan board.
 Follow the workstream for how the lane starts its chats:
 
 - [Deploy ChatGPT chats](deployer/chatgpt.md): the tick when chats are ChatGPT conversations opened in the browser.
+- [Deploy Muse Ember workers](deployer/ember.md): in a lane whose brief has an `Ember:` line, its `N` cards run as headless workers in disposable workspaces, in the same tick and before the ChatGPT starts.
 - [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md): how a lane moves from per-plan managers to one deployer.
 - [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md): the orchestrator's tick, 5 minutes before yours, which clears what you route to it.
 
