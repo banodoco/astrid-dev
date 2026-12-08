@@ -2116,6 +2116,46 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(
             lane="releases/17/briefs/dp.md", free=0))[-1], "0 held, 0 open; cap 3, free 0, 0 admitted")
 
+    def test_task_ready_held_and_free_send_each_identical_read_once(self):
+        """One `task ready --held` or `--free` run sends each GitHub read at most once and lists
+        the same lines as reading one at a time (H3 deployer, #2696: 42 s past its 25 s limit)."""
+        import contextlib
+        import threading
+        from collections import Counter
+        from unittest import mock
+        import otto.effects
+        import otto_dev
+
+        self.two_plan_lane()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        send, lock = otto.effects._api, threading.Lock()
+
+        def run(args, scope=otto_dev._dev_reads_once):
+            reads = Counter()
+
+            def api(method, endpoint, payload=None):
+                with lock:
+                    reads[method, endpoint] += 1
+                return send(method, endpoint, payload)
+
+            with mock.patch.object(otto.effects, "_api", api), \
+                    mock.patch.object(otto_dev, "_dev_reads_once", scope):
+                return otto_dev._dev_task_ready_lines(self.workspace, args), reads
+
+        for args in (SimpleNamespace(lane="dp", held=True), SimpleNamespace(plan=self.plan, held=True),
+                     SimpleNamespace(lane="dp", free=5)):
+            lines, reads = run(args)
+            self.assertTrue(any(line.startswith(f"HELD [{self.plan}] D-1 by {self.WORKER} ") or
+                                line.startswith(f"HELD D-1 by {self.WORKER} ") for line in lines), lines)
+            self.assertEqual({method for method, _ in reads}, {"GET"})
+            self.assertEqual({read: count for read, count in reads.items() if count > 1}, {}, args)
+            # Without the read-once scope the run reads one at a time, repeating board reads.
+            sequential, again = run(args, contextlib.nullcontext)
+            self.assertEqual(sequential, lines)
+            self.assertEqual(set(again), set(reads))
+            if getattr(args, "free", None) is not None:
+                self.assertGreater(sum(again.values()), sum(reads.values()))
+
     def test_task_flow_lane_shows_working_ready_free_and_idle_slots_end_to_end(self):
         from datetime import datetime, timezone
         from task_flow import task_flow_lines
