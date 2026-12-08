@@ -193,26 +193,20 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
     return None
 
 
-SUPERSEDERS = {"BLOCKED", "REQUEST", "STATUS"}
-SAME_TICK = timedelta(minutes=5)
+SUPERSEDERS = {"BLOCKED", "REQUEST"}
 CARD_TOKEN = re.compile(r"(?<![\w.#-])([A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)(?![\w-])")
 CARD_END = re.compile(r"(?m)^<!-- otto:plan:(\d+):task:(\S+?):(?:merge|release):")
 CARD_END_LINE = re.compile(r"(?m)^(?:MERGED|RELEASE) (\S+)")
 
 
 def _superseded(ask: Post, later: list[Post]) -> Post | None:
-    """The same sender's later BLOCKED, REQUEST or STATUS to the same recipient on the same board: the newest
-    ask is the live one (Lead, 8 Dec 2026; five dependable-deployer BLOCKEDs on #3192 stayed listed after it
-    moved on). A STATUS that replies to the ask is its addendum, and one posted in the same tick was written
-    alongside it; neither says the situation moved on."""
-    keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
+    """The same sender's later BLOCKED or REQUEST to the same recipient on the same board: the newest ask is
+    the live one (Lead, 8 Dec 2026; five dependable-deployer BLOCKEDs on #3192 stayed listed after newer ones).
+    A STATUS never supersedes: a deployer posts one every tick, which would drop a live ask before it is listed."""
     for post in later:
-        if (post.board != ask.board or post.type not in SUPERSEDERS or post.to != ask.to
-                or _duty_name(post) != _duty_name(ask)):
-            continue
-        if post.type == "STATUS" and (post.reply_to in keys or post.at - ask.at < SAME_TICK):
-            continue
-        return post
+        if (post.board == ask.board and post.type in SUPERSEDERS and post.to == ask.to
+                and _duty_name(post) == _duty_name(ask)):
+            return post
     return None
 
 
@@ -304,9 +298,8 @@ def _addressed_to_lead(ask: Post, lead_names) -> bool:
 def unanswered(ctx: Context) -> list[Finding]:
     """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post answers or supersedes.
     Answered: a later post replies to it or cites it by id. Superseded (REQUEST and BLOCKED only): the same sender
-    later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed) or
-    a STATUS (not an addendum replying to the ask, nor one from the same tick); or every card it names has since
-    been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
+    later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed; a
+    STATUS does not supersede); or every card it names has since been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
     manager or the Lead (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the
     Lead, and stays listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
     7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""

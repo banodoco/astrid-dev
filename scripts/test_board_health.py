@@ -121,25 +121,23 @@ class SignalTest(unittest.TestCase):
         self.assertEqual([f.refs for f in bh.unanswered(ctx([both, c(14, 30, mailbox(
             "h3-orchestrator", "x-orchestrator", "ANSWER", "a", "m-5", reply_to="m-4"))]))], [["13"]])
 
-    def test_a_later_ask_or_status_from_the_same_sender_to_the_same_recipient_supersedes(self):
+    def test_a_later_ask_from_the_same_sender_to_the_same_recipient_supersedes_and_a_status_does_not(self):
         # Five dependable-deployer-manager BLOCKEDs to dependable-orchestrator on #3192 stayed listed after
-        # the deployer had moved on (8 Dec 2026). The newest ask is the live one.
+        # newer ones (8 Dec 2026). The newest ask is the live one.
         def blocked(id, minutes_ago, reply_to="none"):
             return c(id, minutes_ago, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", f"ask {id}", f"m-{id}", reply_to))
         asks = [blocked(10, 200), blocked(11, 150, "m-10"), blocked(12, 90, "m-11")]
         self.assertEqual([f.refs for f in bh.unanswered(ctx(asks))], [["12"]])
-        # An addendum replying to the ask, or a STATUS from the same tick, does not say it moved on.
-        addendum = c(13, 60, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "still", "m-13", reply_to="m-12"))
-        same_tick = c(14, 89, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "tick", "m-14"))
-        self.assertEqual([f.refs for f in bh.unanswered(ctx(asks + [addendum, same_tick]))], [["12"]])
+        # A deployer posts a STATUS every tick: it never supersedes a live ask.
         status = c(15, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "next tick", "m-15"))
-        self.assertEqual(bh.unanswered(ctx(asks + [status])), [])
+        self.assertEqual([f.refs for f in bh.unanswered(ctx([blocked(10, 200), status]))], [["10"]])
+        self.assertEqual([f.refs for f in bh.unanswered(ctx(asks + [status]))], [["12"]])
 
     def test_a_later_post_to_a_different_recipient_or_board_does_not_supersede(self):
         ask = c(10, 90, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "ask", "m-10"))
         other_recipient = c(11, 30, mailbox("dd-deployer-manager", "release-16-lead", "BLOCKED", "other", "m-11"))
-        other_sender = c(12, 30, mailbox("dd-p35-manager", "dd-orchestrator", "STATUS", "other", "m-12"))
-        other_board = ctx([ask, c(13, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "s", "m-13"))])
+        other_sender = c(12, 30, mailbox("dd-p35-manager", "dd-orchestrator", "BLOCKED", "other", "m-12"))
+        other_board = ctx([ask, c(13, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", "s", "m-13"))])
         other_board.posts[1].board = 2
         self.assertEqual([f.refs for f in bh.unanswered(ctx([ask, other_recipient, other_sender]))], [["10"]])
         self.assertEqual([f.refs for f in bh.unanswered(other_board)], [["10"]])
