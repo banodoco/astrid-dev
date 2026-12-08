@@ -4962,7 +4962,15 @@ def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
         raise ValueError("plan complete requires an active or already completed plan")
-    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row, ctx)]
+    # A row the plan's own record carries to a later release ("Release 18 (who, when) — ...") is
+    # not open in this one: the plan is complete for this release when only such rows remain
+    # (Lead rule #2795/7508572647). The same carried-row shape `task ready` reads as WAITING.
+    def carried(row):
+        found = re.match(r"Release (\d+) \(", row.progress)
+        return bool(found and int(found[1]) > int(ctx.release)
+                    and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress)))
+
+    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row, ctx) and not carried(row)]
     if not ctx.rows or open_rows:
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
     board = _dev_board(ctx, allow_closed=True)
