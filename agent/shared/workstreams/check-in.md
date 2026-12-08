@@ -36,6 +36,8 @@ A lane run by a deployer has two roles that check in often: its orchestrator and
 - **Scheduling:**
   - A Claude session can't schedule under an hour, so it keeps two hourly scheduled tasks, 30 minutes apart.
   - A Codex-app deployer sets its automation to its two minutes (`BYMINUTE=<a>,<b>`).
+  - An Antigravity deployer sets one scheduled task with cron `<a>,<b> * * * *`.
+  - Nothing checks in between its two minutes: a heartbeat every 10 minutes lands on other roles' minutes and shares their Chrome. A deployer uses the browser only during its own slot, in its own tabs (owner, 8 Dec 2026).
 - **Each STATUS** names its `slot: :MM/:MM`.
 - **Wake:** a message sent to the session (`send_message`, the Lead or owner in chat) still wakes it at once.
 
