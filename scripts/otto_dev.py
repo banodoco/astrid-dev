@@ -3134,7 +3134,11 @@ def _dev_ready_document(workspace, text):
         message = _dev_parse_message(workspace, text)
     except ValueError as error:
         raise _DevProblem(str(error), "worker: re-post the READY-PROOF as a board comment") from error
-    match = _DEV_READY_PROOF.search(message.body)
+    # A chat names the repository by its short name ("astrid-app"): every plan repository is under
+    # banodoco, so read it as banodoco/astrid-app instead of refusing a proof that is exact otherwise.
+    body = re.sub(r"(?m)^(READY-PROOF[ \t]+)(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)(?=[ \t])",
+                  r"\1banodoco/\2", message.body)
+    match = _DEV_READY_PROOF.search(body)
     if not match or message.message_type != "READY-PROOF":
         raise _DevProblem("READY-PROOF needs repository, branch, exact SHA, tests run and "
                           "claims left: (close-task step 2)",
