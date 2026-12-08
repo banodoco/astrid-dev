@@ -277,7 +277,7 @@ SLOT_QUIET_HOURS = 65 / 60
 
 def slot_roles(root: Path, release: str) -> set[str]:
     """The backticked roles in `releases/<release>.md`'s `### Lane slots` table."""
-    page = root / "releases" / f"{release}.md"
+    page = root / get_workspace().relative_path("releases") / f"{release}.md"
     if not page.is_file():
         return set()
     section = page.read_text(encoding="utf-8").partition("### Lane slots")[2].split("\n## ", 1)[0].split("\n### ", 1)[0]
