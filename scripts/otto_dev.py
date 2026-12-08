@@ -774,6 +774,10 @@ _DEV_READY_PROOF = re.compile(
     r"(?ms)^READY-PROOF\s+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})[.,;:]?\s+(.+?)\s+(?i:claims left):[ \t]*(?:\n[ \t]*)?"
     r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:|(?i:acted on|cursor):))[^\n]*)*)")
+# Claims left written on the label's own line are that line: a line under it explains them
+# (TS-12: `claims left: screenshot` then `Screenshot owned by TS-19 per card.`, #3149 7505312617).
+_DEV_READY_PROOF_ONE_LINE = re.compile(
+    _DEV_READY_PROOF.pattern.split(r"(?i:claims left)")[0] + r"(?i:claims left):[ \t]*(\S[^\n]*)")
 _DEV_COMMENT_LINK = re.compile(
     r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/"
     r"([1-9]\d*)#issuecomment-([1-9]\d*)")
@@ -2264,9 +2268,10 @@ def _dev_task_claim_guard(workspace, args):
     if closure:
         return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
                 "its tick is not on main yet: land the progress PR instead of claiming it again"]
+    # A holder released from this card may claim it again: the new RESERVATION takes its own
+    # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
     return (_dev_claim_problems(ctx, row, args.holder, closures)
-            + _dev_reservation_problems(ctx, row, args.holder)
-            + _dev_released_holder_problems(ctx, row, args.holder))
+            + _dev_reservation_problems(ctx, row, args.holder))
 
 
 def _dev_card_answer(kind, card):
@@ -2275,23 +2280,41 @@ def _dev_card_answer(kind, card):
     return re.compile(rf"(?m)^{kind} {re.escape(card)}(?=[ \t]|$)")
 
 
-def _dev_released_holder_problems(ctx, row, holder):
-    """Refuse a claim by a holder whose own RESERVATION has been answered. Its RESERVATION marker
-    is already on the board, so a second claim would post nothing and the card would look free; a
-    restarted chat takes a new holder name."""
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{holder} -->"
-    release = re.compile(rf"(?m)^RELEASE {re.escape(row.task_id)} holder: {re.escape(holder)}$")
-    reservation = None
-    for item in sorted(_dev_comments(ctx, _dev_board(ctx)), key=lambda found: found.get("id") or 0):
+def _dev_holder_reservations(ctx, board, card, holder):
+    """`holder`'s RESERVATION posts for `card` on the plan board, oldest first, each as
+    (comment, answer id or None): the id of the RELEASE or MERGED post that answers it."""
+    marker = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
+    release = re.compile(rf"(?m)^RELEASE {re.escape(card)} holder: {re.escape(holder)}$")
+    found, ids = [], set()
+    for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
         fields = dict(_DEV_HEADER_FIELD.findall(body.split("\n\n", 1)[0]))
         if fields.get("type") == "STATUS" and marker in body.splitlines():
-            reservation = {str(item.get("id") or 0), fields.get("message_id", "")} - {""}
-        elif reservation and fields.get("type") in ("RELEASE", "MERGED") and (
-                fields.get("reply_to") in reservation or release.search(body)):
-            return [f"{row.task_id}: holder {holder} was released from this card on the plan board; "
-                    "claim it under a new holder name"]
-    return []
+            found.append([item, None])
+            ids = {str(item.get("id") or 0), fields.get("message_id", "")} - {""}
+        elif found and found[-1][1] is None and fields.get("type") in ("RELEASE", "MERGED") and (
+                fields.get("reply_to") in ids or release.search(body)):
+            found[-1][1] = str(item.get("id") or 0)
+    return [tuple(pair) for pair in found]
+
+
+def _dev_reservation_key(ctx, board, card, holder):
+    """The idempotency marker of `holder`'s claim of `card`. The first claim's is the RESERVATION
+    marker itself. Once a RELEASE or MERGED post answers a holder's RESERVATION, that marker is
+    on the board already, so claiming the card again under the same name would post nothing and
+    the card would look free; the new RESERVATION carries the plain marker line in its body and
+    is keyed by the answer it follows, `<!-- otto:plan:<N>:task:<card>:reclaim:<holder>:<id> -->`.
+    A retry while that RESERVATION is open reuses its key."""
+    plain = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
+    reservations = _dev_holder_reservations(ctx, board, card, holder)
+    if not reservations:
+        return plain
+    latest, answer = reservations[-1]
+    if answer is None:
+        key = re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:reclaim:"
+                        rf"{re.escape(holder)}:\d+ -->$", latest.get("body") or "")
+        return key[0] if key else plain
+    return f"<!-- otto:plan:{ctx.number}:task:{card}:reclaim:{holder}:{answer} -->"
 
 
 def _dev_open_reservation(ctx, board, card):
@@ -2960,7 +2983,7 @@ def _dev_task_claim_effects(workspace, args):
         else:
             progress = f"[ ] holder: {args.holder}"
         main_progress = progress
-    marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
+    holder_marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:holder:{args.holder} -->"
     # Main, not an unmerged checkout or board post, serializes the two carried
     # cards. The first call prepares the record; retry after its checked PR has
     # merged to main to publish the normal reservation marker.
@@ -2968,8 +2991,11 @@ def _dev_task_claim_effects(workspace, args):
                                   _dev_progress_record(ctx.tasks, row, progress), previous=ctx.tasks)
     if _dev_is_38_continuation(ctx, row) and main_progress != progress:
         return (record,)
-    return (record, _dev_post(workspace, ctx, board, args, "STATUS",
-                             f"RESERVATION {row.task_id} holder: {args.holder}", marker))
+    marker = _dev_reservation_key(ctx, board, row.task_id, args.holder)
+    body = f"RESERVATION {row.task_id} holder: {args.holder}"
+    if marker != holder_marker:
+        body += f"\n\n{holder_marker}"
+    return (record, _dev_post(workspace, ctx, board, args, "STATUS", body, marker))
 
 
 def _dev_release_role(workspace, ctx, session):
@@ -2996,13 +3022,11 @@ def _dev_released_progress(progress, holder):
 
 
 def _dev_reservation_message_id(workspace, ctx, board, card, holder):
-    """The message ID of the one RESERVATION post holding `card` for `holder`: the RELEASE's reply."""
-    marker = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
-    posts = [item for item in _dev_comments(ctx, board)
-             if marker in (item.get("body") or "").splitlines()]
-    if len(posts) != 1:
-        raise ValueError(f"{card}: expected exactly one RESERVATION post for {holder} on the plan board")
-    return _dev_parse_message(workspace, posts[0].get("body") or "").message_id
+    """The message ID of `holder`'s latest RESERVATION post for `card`: the RELEASE's reply."""
+    reservations = _dev_holder_reservations(ctx, board, card, holder)
+    if not reservations:
+        raise ValueError(f"{card}: expected a RESERVATION post for {holder} on the plan board")
+    return _dev_parse_message(workspace, reservations[-1][0].get("body") or "").message_id
 
 
 def _dev_task_release_role_guard(workspace, args):
@@ -3110,13 +3134,16 @@ def _dev_task_release_effects(workspace, args):
     # One RELEASE per holder: two holders released at the same head (`none` after two failed
     # starts) each get their own post.
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder} -->"
+    reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
+    if len(_dev_holder_reservations(ctx, board, row.task_id, holder)) > 1:
+        # A holder that claimed the card again gets one RELEASE per RESERVATION.
+        marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder}:{reply_to} -->"
     body = (f"RELEASE {row.task_id} holder: {holder}\n"
             f"reason: {args.reason.strip()}\n"
             + "".join(f"branch: {branch}\nhead: {head}\n" for branch, head in heads)
             + (f"notes: {notes}\n" if notes else "") + marker)
     role = _dev_release_role(workspace, ctx, args.session)
     sender = args.session if _dev_closer_mailbox(args.session, role) else role
-    reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
     post = _dev_post(workspace, ctx, board, args, "RELEASE", body, marker, role=sender, reply_to=reply_to)
     return (record, post) if record is not None else (post,)
 
@@ -3230,7 +3257,7 @@ def _dev_ready_document(workspace, text):
     # banodoco, so read it as banodoco/astrid-app instead of refusing a proof that is exact otherwise.
     body = re.sub(r"(?m)^(READY-PROOF[ \t]+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?)(astrid-dev|astrid-agent|astrid-app|astrid-runtime|VibeComfy|astrid-pinokio)(?=[ \t])",
                   r"\1banodoco/\2", message.body)
-    match = _DEV_READY_PROOF.search(body)
+    match = _DEV_READY_PROOF_ONE_LINE.search(body) or _DEV_READY_PROOF.search(body)
     if not match or message.message_type != "READY-PROOF":
         raise _DevProblem("READY-PROOF needs repository, branch, exact SHA, tests run and "
                           "claims left: (close-task step 2)",

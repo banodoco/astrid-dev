@@ -506,5 +506,43 @@ class LedgerTests(unittest.TestCase):
             self.assertTrue(any('frozen entry changed beyond its Resolved by field' in error
                                 for error in ledger_errors(root)))
 
+class PublishStepFourTests(unittest.TestCase):
+
+    def test_deployment_identity_is_independent_of_build_and_manifest(self):
+        import subprocess
+
+        source = (ROOT / "agent/shared/workstreams/release.md").read_text(encoding="utf-8")
+        step = source.split("4. **Verify what is served.**", 1)[1].split(
+            "5. **Announce and release the hold.**", 1)[0]
+        guard = 'test -n "$deployed_sha" && test "$deployed_sha" = "$intended_sha"'
+        self.assertIn("successful current deployment record", step)
+        self.assertIn("recorded landed App SHA", step)
+        self.assertIn("github.event.deployment.sha", step)
+        self.assertIn("a nonzero exit stops publication verification", step)
+        self.assertIn("Do not populate either variable from `build.json`", step)
+        self.assertIn("its `app` value may be a build UUID", step)
+        self.assertIn("its `release` integer to equal N", step)
+        self.assertIn("release_record.py verify <N> --source <source> --served-url", step)
+        self.assertIn("served manifest's SHA-256 equals the bytes", step)
+        self.assertIn("Any refusal or mismatch blocks announcement", step)
+        self.assertLess(step.index(guard), step.index("Separately fetch"))
+        self.assertLess(step.index("Separately fetch"), step.index("Separately run"))
+
+        # Publication receipt #2030/7420634161 supplies the landed SHA.
+        # The alternate SHA and UUID are negative/independence controls,
+        # not claims about the historical production build.json bytes.
+        intended = "3fa332aceb546bbae3a71a951b899c724e66c014"
+        build_app = "12345678-1234-4234-8234-123456789abc"
+        for deployed, expected in ((intended, 0), ("a" * 40, 1), ("", 1), (build_app, 1)):
+            with self.subTest(deployed=deployed):
+                result = subprocess.run(
+                    ["sh", "-c", guard],
+                    env={"deployed_sha": deployed, "intended_sha": intended,
+                         "build_app": build_app},
+                    check=False,
+                )
+                self.assertEqual(result.returncode, expected)
+
+
 if __name__ == '__main__':
     unittest.main()
