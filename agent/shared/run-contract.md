@@ -37,7 +37,7 @@ A chat takes the mode of its task's hardest card (a legacy packet file names it 
 
 In a deployer lane whose brief has an `Ember:` line, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code), and every other route stays on ChatGPT (owner, 8 Dec 2026). The deployer runs them by [Deploy Muse Ember workers](../roles/deployer/ember.md).
 - **Free window:** free until 11:59pm PT on 15 Dec 2026, then billed automatically. Paid use needs the owner's go.
-- **Rate limits:** 150 requests and 3M tokens a minute, shared by every lane.
+- **Rate limits:** 150 requests and 3M tokens a minute, shared by every lane. Ember has no lane or account cap of its own, and its workers never count toward the ChatGPT caps (the account's 9).
 - **Escalation:** a card that dies twice in Ember moves one band up, to `X` on ChatGPT.
 
 ### Cheapest model first

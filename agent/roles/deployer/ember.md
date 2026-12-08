@@ -14,11 +14,13 @@ Two ideas cover the cases the steps don't:
 
 ## Outcome
 
-Every READY `N` card in the lane is running in an Ember worker or waiting for an Ember opening, and every `X`, `S` and `T` card goes through ChatGPT. No more workspaces exist on the machine than workers running. The ChatGPT account cap (9) counts no Ember worker.
+Every READY `N` card in the lane is running in an Ember worker, and every `X`, `S` and `T` card goes through ChatGPT. No more workspaces exist on the machine than workers running.
+
+**Two separate counts (owner, 8 Dec 2026).** ChatGPT keeps its caps unchanged: the lane's open writers, 4 new starts per tick, and the account's 9. Ember has no lane cap and no per-tick limit. Only the machine (free disk) and the API's rate limit stop it. An Ember worker never counts toward a ChatGPT cap, and a ChatGPT chat never counts toward Ember.
 
 ## Inputs
 
-- The lane brief's `Ember:` line, in the words `Ember: at most <k> workers`. Without it, the lane runs every card in ChatGPT.
+- The lane brief's `Ember: on` line. Without it, the lane runs every card in ChatGPT. A brief may add a cap (`Ember: on, at most <k> workers`) only to protect a small machine.
 - The machine's Ember set-up (below), checked at the first tick.
 - `task ready --lane <brief> --held` and `--free`, as in [Deploy ChatGPT chats](chatgpt.md#procedure).
 - The [task start message](../manager/chatgpt-chats.md#task-start-message), filled from the card's row. It is the worker's prompt, unchanged.
@@ -31,7 +33,7 @@ The details are settled on the machine that runs the deployer. Whatever they are
 2. **Base clones**, one per repository the lane's plans use, in one directory (for example `~/ember/base/<repo>`). Each is fetched at the start of every tick. They are the only long-lived copies.
 3. **Shared package caches** (uv for Python, the pnpm store for Node), so a workspace links dependencies rather than downloading them again.
 4. **A runner** that, given a card, does steps 3 to 5 of the procedure below and exits. It is a script in this repository with a test, and it never decides anything about the card.
-5. **Separate caps in the tools.** `task ready --free` counts holders named `-e<n>` against the `Ember:` line only, and the ChatGPT caps (the lane's open writers and the account's 9) against the rest.
+5. **Separate counts in the tools.** `task ready --free` leaves holders named `-e<n>` out of every ChatGPT count (the lane's open writers, the per-tick starts and the account's 9). It admits every READY `N` card for Ember on its own `ADMIT EMBER` line, with no cap unless the brief sets one, and prints the two counts separately: `chatgpt open <m> of <cap>`, `ember running <r>`.
 6. **A dry run** of a closed `N` card from each lane before the lane's brief gets its `Ember:` line. Post the result on the deployer board to the Lead: the card, its run, and its new failures by id against the base.
 
 ## Procedure
@@ -45,20 +47,20 @@ Run this at your slot, before [Deploy ChatGPT chats](chatgpt.md) step 5, so Embe
    - **Exited with no post, or over its step budget:** the worker died. Release the card with `task release ... --reason "ember worker died: <exit>"` and start it once more in Ember from the branch head the RELEASE names. After a second death, release it and start it in ChatGPT one band up, at `X`, as the [sweep rule](../manager/sweep.md) says. A card never goes back to Ember after that.
 
    Then delete its workspace, in all four cases.
-3. **Start N cards.** Admit with `--free` as in the ChatGPT tick's step 5. For each admitted card whose route is `N`, that runs on this machine and needs no browser, GPU or owner's computer:
+3. **Start N cards.** Run `--free` as in the ChatGPT tick's step 5. Start an Ember worker for each `ADMIT EMBER` line: a READY card whose route is `N`, that runs on this machine and needs no browser, GPU or owner's computer.
    - Claim it with holder `<lane>-<card>-e<n>`.
    - Create a fresh workspace from the base clone: a `git worktree` on the card's task branch, or a new task branch from the plan branch.
    - Start the runner on it, with `muse exec` headless, the start message as the prompt file, and a step budget.
    - Post the start record (an ACK replying to the RESERVATION) with `chat: ember:<run id>` and `base: <full SHA>`.
 
-   Start at most the `Ember:` line's `<k>` workers in the lane. Every other admitted card goes to ChatGPT as before.
+   There is no Ember cap unless the brief sets one. Every `ADMIT START` line goes to ChatGPT as before, within the ChatGPT caps.
 4. **The worker's own run.** The runner pushes the task branch, runs the card's named proof as a hosted run (the same proof a ChatGPT worker names), and posts READY-PROOF or BLOCKED on the plan board, signed by its holder. It posts nothing else.
 5. **Clean up.** After every worker exits, delete its worktree, its temporary files and any process it left. Then check the machine: if workspaces outnumber running workers, delete the extras, and start nothing this tick if free disk is low. Name both in your STATUS.
 6. **STATUS.** Add an `ember:` line to the tick's STATUS: running workers, starts, deaths, workspaces on disk, free disk.
 
 ## Completion
 
-Each `N` card is in a worker, waiting for an Ember opening, or back in ChatGPT after two deaths. The machine holds one workspace per running worker and none for finished ones. The STATUS has the `ember:` line.
+Each `N` card is in a worker or back in ChatGPT after two deaths. The machine holds one workspace per running worker and none for finished ones. The STATUS has the `ember:` line.
 
 ## Limits
 
