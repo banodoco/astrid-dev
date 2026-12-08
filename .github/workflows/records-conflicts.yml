@@ -1,0 +1,54 @@
+name: Resolve adjacent-row conflicts in records pull requests
+
+# Trusted main code only. Pull request contents are merged as data with git,
+# never executed; checkout credentials are not persisted.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    if: vars.AUTO_MERGE_APP_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Otto
+        run: bash env/otto-setup.sh
+      # The planning auto-merge App: its pushes trigger checks and auto-merge
+      # reconciliation on the updated pull request, unlike GITHUB_TOKEN's.
+      - name: Create dedicated auto-merge App token
+        id: merge-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.AUTO_MERGE_APP_ID }}
+          private-key: ${{ secrets.AUTO_MERGE_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: read
+          permission-contents: write
+      - name: Merge main into records-only pull requests with disjoint row conflicts
+        env:
+          GH_TOKEN: ${{ steps.merge-token.outputs.token }}
+          APP_SLUG: ${{ steps.merge-token.outputs.app-slug }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          # gh hands GH_TOKEN to git as a credential helper; the token is never written to disk.
+          gh auth setup-git
+          bot_id="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          python3 scripts/records_conflicts.py --repo "$GITHUB_REPOSITORY" sweep
