@@ -313,6 +313,8 @@ def _addressed_to_lead(ask: Post, lead_names) -> bool:
 
 def unanswered(ctx: Context) -> list[Finding]:
     """A REQUEST or BLOCKED from the last 12 hours, older than an hour, that no later post answers or supersedes.
+    An ask addressed to the Lead is listed at any age: the Lead sweeps every 30 minutes, and H3's RS1.1 REQUEST
+    (#3149, 16:45 on 8 Dec 2026) was 22 minutes old at the :07 sweep and 52 at the :37, so neither showed it.
     Answered: a later post replies to it or cites it by id. Superseded (REQUEST and BLOCKED only): the same sender
     later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed; a
     STATUS does not supersede); or every card it names has since been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
@@ -327,7 +329,7 @@ def unanswered(ctx: Context) -> list[Finding]:
             continue
         to_lead = _addressed_to_lead(ask, ctx.lead_names)
         age = (ctx.now - ask.at).total_seconds() / 60
-        if age < 60 or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
+        if age < (0 if to_lead else 60) or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
         later = ctx.posts[i + 1:]
         if ask.type != "READY-PROOF":
