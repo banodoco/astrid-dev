@@ -356,7 +356,7 @@ if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.pat
         and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
     raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
 # A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
-if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/)",
+if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/|commits/)",
                                   target.path):
     target = target._replace(path=target.path.replace("/repos/banodoco/astrid-agent/",
                                                       "/repos/banodoco/astrid-dev/", 1))
@@ -3455,6 +3455,40 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_lands_each_repository_of_a_two_repository_card_on_its_own_forward_merge(self):
+        # H3 RS1.7 (TOOL-FAULT #2696 7527975335): both plan branches moved after the proof, and
+        # --forward-merge checks only the primary repository, so the App half could not land.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                         "-m", "another card in the other repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, self.head)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.actions_job(state, "12", merge)
+        self.set_state(state)
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", "ready-accept-D-1-agent")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        self.refused_accept("does not contain", "--also-ready-proof", other)
+        self.refused_accept("is not `<owner/repo>=", "--also-ready-proof", other, "--also-forward", "nonsense")
+        self.refused_accept("has no --also-ready-proof", "--also-forward", f"{agent}={merge}@12")
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other,
+                                                       "--also-forward", f"{agent}={merge}@12"))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
+        self.assertIn(f"also {agent}@{merge} READY-PROOF", self.tasks.read_text(encoding="utf-8"))
 
     def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
         # Dependents read the MERGED post that task close writes; accept writes its own

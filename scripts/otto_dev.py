@@ -4357,12 +4357,26 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     return run_id if len(problems) == found else None
 
 
+_DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40})@(\S+)")
+
+
 def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
     """A two-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
     recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
+    # One forward-merge per other repository (H3 RS1.7 TOOL-FAULT, #2696 7527975335): the second
+    # repository's plan branch moves too, and only its own forward-merge can land it.
+    forwards = {}
+    for value in getattr(args, "also_forward", None) or ():
+        given = _DEV_ALSO_FORWARD.fullmatch(value.strip())
+        if not given:
+            problems.append(_dev_problem(f"--also-forward {value!r} is not `<owner/repo>=<40-character merge SHA>@"
+                                         "<run URL or id>`",
+                                         "deployer: pass --also-forward in that form, then rerun"))
+            continue
+        forwards[given[1].casefold()] = (given[2], given[3])
     for link in getattr(args, "also_ready_proof", None) or ():
         parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, link)
         if parsed is None:
@@ -4379,14 +4393,24 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
                                          "deployer: pass one --also-ready-proof per repository, then rerun"))
             continue
         seen.add(other)
-        if author is not None and message.from_session != author:
-            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {message.from_session}, "
+        if author is not None and _dev_author(message) != author:
+            problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {_dev_author(message)}, "
                                          f"not {author}",
                                          f"deployer: pass the READY-PROOF that {author} posted for {other}, then rerun"))
             continue
-        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems)
-        found.append(dict(repository=other, branch=pairs[other], sha=sha, comment=comment.get("id"),
+        merge, reference = forwards.pop(other, (None, None))
+        landing = sha
+        if merge:
+            if _dev_accept_forward(row, other, pairs[other], sha, merge, reference, problems) is not None:
+                landing = merge
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
+        found.append(dict(repository=other, branch=pairs[other], sha=landing, comment=comment.get("id"),
                           run=run_id, claims=" ".join(proof[5].split())))
+    for other in forwards:
+        problems.append(_dev_problem(f"{row.task_id}: --also-forward names {other}, which has no "
+                                     "--also-ready-proof",
+                                     f"deployer: pass the READY-PROOF for {other} with --also-ready-proof, or drop "
+                                     "its --also-forward, then rerun"))
     return found
 
 
@@ -4595,6 +4619,10 @@ def _dev_task_accept_args(parser):
                                                 "second parent the READY-PROOF's tip; the plan branch "
                                                 "fast-forwards to it")
     parser.add_argument("--forward-run", help="with --forward-merge: the green hosted Actions run on the merge")
+    parser.add_argument("--also-forward", action="append", default=[],
+                        help="a two-repository card whose other repository's plan branch moved: "
+                             "`<owner/repo>=<forward-merge SHA>@<green run URL or id>`, checked against that "
+                             "repository as --forward-merge is; repeat for each")
 
 
 def _dev_actor_args(parser):
