@@ -33,6 +33,8 @@ Every Ready card in the lane's deployer rows is either started or waiting for an
 
 The deployer's own last STATUS is a courtesy to the reader, not its state: holders, chat links, base SHAs and resume deliveries are read from the plan boards by the commands.
 
+For every browser action and relay recovery, follow [Drive ChatGPT through the OMP browser relay](../../shared/workstreams/chatgpt-browser-relay.md). A missing relay target triggers that workstream's recovery before a chat can be treated as unavailable or dead.
+
 ## Procedure
 
 1. **Read.** Run `git pull --ff-only`. Then run `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`. It prints one `HELD` line per held card, a `DELIVER` line after a held card that has a reply to deliver, and a last summary line, `<n> held, <n> open`:
