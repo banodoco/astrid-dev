@@ -20,7 +20,7 @@ The role's master document and its Check-ins section.
 
 The container is temporary: anything not pushed, posted or scheduled is lost when it is reclaimed.
 
-1. **Check-ins** are scheduled tasks that fire into the session that created them. Create one per depth, each holding only the [one-line pointer](check-in.md#schedule-and-resume). On taking over, disable the previous session's tasks.
+1. **Check-ins** are scheduled tasks that fire into the session that created them. Create and verify one per depth using the [Claude Code setup](check-in.md#claude-code), each holding only the one-line pointer. On taking over, recreate from the master document and disable the previous session's tasks; never assume a missed fire was caught up.
 2. **GitHub is REST only** (GraphQL is blocked): open pull requests with `gh api repos/<owner>/<repo>/pulls -F body=@<file>`, never as drafts (REST can't mark one ready), and without auto-merge. Merge on green with [`env/merge-when-green.sh`](../../../env/merge-when-green.sh) `<owner/repo> <number>`, run in the background; it stops when the container does, so restart it for every open pull request after a restart.
 3. **Run the check CI runs**, not the bare one: with the pinned Otto from `otto.toml`, `python3 scripts/astrid_dev.py check --base $(git rev-parse origin/main) --event <file holding {}>`.
 4. **Post to boards** with `python3 scripts/boards.py post`, after setting your identity once with `boards.py whoami`.

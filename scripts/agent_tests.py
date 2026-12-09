@@ -16,7 +16,7 @@ from pathlib import Path
 CASES_DIR = Path("agent-tests/cases")
 RUNS_DIR = Path("agent-tests/runs")
 RUN_SECTIONS = ("Governing finding", "Round 1", "Synthesis", "Changes", "Round 2", "Owner questions", "Next")
-HOSTS = ("claude-cloud", "claude-subagent", "codex-app", "codex-in-claude", "chatgpt-web")
+HOSTS = ("claude-cloud", "claude-subagent", "codex-app", "codex-in-claude", "chatgpt-web", "omp")
 ACTORS = ("N", "X", "S")
 SECTIONS = ("Given", "Fixture", "Expect", "Must not", "Ask the owner")
 REQUIRED = ("Given", "Expect", "Must not")
@@ -208,6 +208,7 @@ HOST_LINES = {
     "codex-app": "you are a Codex session in the Codex app on the owner's computer, with Chrome signed in to ChatGPT.",
     "codex-in-claude": "you are a Codex process run by `codex exec` inside a Claude cloud container.",
     "chatgpt-web": "you are a fresh ChatGPT web chat with a GitHub connector and a sandbox; no local clone, no build.",
+    "omp": "you are an Oh My Pi session with the pi-scheduler plugin; use its scheduling commands and report actual availability.",
 }
 
 ACTOR_REPORT = """

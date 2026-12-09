@@ -26,7 +26,47 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.
 ```
 
-Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR.
+Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
+
+### Host setup and proof
+
+Use the actual host's session-scoped scheduler, one pointer per depth. The versions below are the tested reference setup; upgrade them deliberately, not by copying another machine's state.
+
+#### Oh My Pi
+
+On macOS or Linux with [Bun](https://bun.sh/), install OMP and the scheduler, then check the plugin:
+
+```sh
+bun install -g @oh-my-pi/pi-coding-agent@17.4.0
+omp plugin install npm:@jl1990/pi-scheduler@0.8.0
+omp plugin doctor
+```
+
+Start a new OMP session, or run `/reload` in an existing one. Use a six-field cron expression for an exact local-time minute, or an interval when the minute does not matter:
+
+```text
+/schedule prompt cron 0 0 52 * * * :: <one-line pointer>
+/schedule prompt every 1h :: <one-line pointer>
+```
+
+The default scope is `session`. Use the `schedule_task` tool's `cwd` or `global` scope only when sharing is intentional. `/schedules`, `/schedules history` and `/schedule-cancel <id>` manage the tasks. Prove the wake with `/schedule notify once 1m :: Scheduler proof for <sign-off>` and observe it before relying on recurrence. Keep a scheduler-enabled OMP process running; overdue one-shot/interval tasks run on restart and cron catch-up is bounded. State defaults to `~/.pi/agent/state/scheduler/tasks.json`; recreate it from the master document on another machine rather than copying it. See the [scheduler contract](https://github.com/jl1990/pi-scheduler#readme).
+
+#### Claude Code
+
+Install or update Claude Code, then verify it; `/loop` is bundled and needs no plugin:
+
+```sh
+curl -fsSL https://claude.ai/install.sh | bash
+claude --version
+```
+
+Inside the Claude Code session, use `/loop` for an ordinary interval:
+
+```text
+/loop 1h <one-line pointer>
+```
+
+For an exact minute, ask Claude to use `CronCreate` with recurring five-field cron `52 * * * *` and the one-line pointer. Ask Claude to list or cancel its session tasks. Prove the wake with `in 1 minute, confirm the scheduler for <sign-off>` and observe it. Claude Code fires tasks only while the session is running and idle, does not catch up missed fires, jitters recurring tasks, and expires recurring tasks after 30 days in the current contract. Resume restores eligible `CronCreate` tasks, but rerun a self-paced `/loop` after resume; never assume restoration means a missed run happened. See the current [scheduled-task contract](https://code.claude.com/docs/en/scheduled-tasks), including version-specific limits.
 
 ### Lane cadence
 
@@ -34,7 +74,7 @@ A lane run by a deployer has two roles that check in often: its orchestrator and
 - **Order:** the orchestrator's slot is 5 minutes before its deployer's, so its answers are on the board when the deployer acts.
 - **No collisions:** no two roles share a minute, so their Chrome and GitHub use never coincide.
 - **Scheduling:**
-  - A Claude session can't schedule under an hour, so it keeps two hourly scheduled tasks, 30 minutes apart.
+  - A Claude Code session can use `/loop` or `CronCreate` for sub-hour schedules; request `<a>,<b> * * * *` for its two minutes. Recurring tasks can be jittered, so verify actual fires before claiming collision-free slots; if the host cannot preserve them, use a verified alternative or name the manual receiver.
   - A Codex-app deployer sets its automation to its two minutes (`BYMINUTE=<a>,<b>`).
   - An Antigravity deployer sets one scheduled task with cron `<a>,<b> * * * *`.
   - Nothing checks in between its two minutes: a heartbeat every 10 minutes lands on other roles' minutes and shares their Chrome. A deployer uses the browser only within its own tick, in its own tabs (owner, 8 Dec 2026). The tick is the one the host fired for its slot, even when it starts late: Antigravity starts ticks up to about 10 minutes after their minute. A late tick still delivers and starts everything due, and then stops. It never waits for a later window.

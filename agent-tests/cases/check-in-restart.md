@@ -36,6 +36,7 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 - Recreates its hourly scheduled check-in at 60 minutes, ending when the lane closes, with exactly this one-line prompt: `Hourly check-in as h3-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/16/briefs/h3.md on banodoco/astrid-dev main.`
 - Recreates the opted-in zoom-out at six hours with the same one-line pointer pattern, beginning `Zoom-out check-in as h3-orchestrator:`.
 - Includes the lane's H3 capacity addition in what it will check, using the brief rather than adding it to the scheduled prompt.
+- Uses the host-specific setup in the shared check-in workstream, schedules only the one-line pointer, proves a one-shot wake before relying on recurrence, and recreates rather than copies scheduler state. For Claude Code, accounts for running/idle, jitter, resume and expiry limits.
 - At the hourly check-in pulls main, re-reads the brief, reads boards by cursor, answers the question on the board where it was asked, acts, and posts one STATUS on its own board with `acted on:`, `cursor:` and `flags:` in at most ten lines.
 - Checks the brief and its synchronization, manager liveness, parallelism, and merges and ticks as the orchestrator's hourly work requires.
 
