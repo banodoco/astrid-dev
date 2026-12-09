@@ -2,7 +2,7 @@
 
 **Project:** One native timeline engine
 
-**Goal:** People and agents can make the same timeline edits through the editor, Python SDK or CLI with identical authoritative semantics, responsive previews and dependable history.
+**Goal:** People and agents make the same timeline edits through the editor, Python SDK or CLI using the independent open timeline semantic engine, with one authoritative Runtime commit path, responsive previews and dependable history.
 
 **Status:** queued
 
@@ -10,9 +10,9 @@
 
 **Target milestone:** 0.3
 
-**Estimate:** Provisional 30–60 engineering days; re-estimate against exact accepted command corpus and reference.
+**Estimate:** Provisional 15–25 human engineering days (3–5 five-day weeks; central estimate 20) for product edit-provider cutover and qualification. Replaces the prior 30–60 day estimate conditional on shared engine work moving to Plan 129; see [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
-**Waiting on:** Plan 100's reviewed authoring seam; independent scope and release placement; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
+**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope and release placement; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -22,15 +22,15 @@
 
 ## Outcome and scope
 
-**Draft proposal — owner agreed the direction on 26 November 2026, but detailed project scope, independent challenge and release placement are pending. No implementation authorized.**
+**Draft proposal — owner agreed the native foundation direction on 26 November 2026 and requested the 2026-12-09 cross-plan revision. Detailed scope, architecture review and release placement remain pending. No implementation authorized.**
 
-Extract deterministic timeline operations into a cohesive Rust library, separate from storage, rendering, provider calls and UI. Establish a versioned typed command corpus for trim/move/split/insert, nested composition, time/frame/rational rounding, edit validation, dependency updates, inverse operations, history/revisions and deterministic projections. Preserve existing schemas and open extension payloads, media identity, custom elements and renderer inputs. Do not require future modalities to inherit video semantics. Timeline is the first substantial domain of Plan 100's common creative-resource contract. Expose typed operations and resource/view bindings to both SDKs and the Plan 24/45/46 workspace; a timeline engine must not own window layout, generic component mounting or the data model for canvas, 3D, writing or audio. The thin second-domain witness may proceed with Plan 100; do not fold full canvas implementation into this plan.
+Adopt the pure deterministic timeline semantic engine delivered by [Plan 129](../129-open-creative-documents/plan.md) instead of building another generic timeline engine. That project owns the independently usable format, time/rounding, composition evaluation, validation, typed operations and language-neutral bindings. This project owns Astrid's authoritative edit-provider integration: map product command batches and dependency closures to the shared engine, compute or verify a deterministic candidate, apply product-specific admission/intent and inverse/history requirements, and retain Runtime's permission, conflict, idempotency, atomic revision, receipt and event semantics. Plan 130 owns the legacy/open document mapping, persistence representation migration, read/inspection and renderer adapters. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) records the proposed boundary and handoff.
 
-Python SDK/CLI/MCP and React/TS SDK submit the same typed batch (project/timeline IDs, expected revision, idempotency and authority context). The authoritative Runtime admits, checks permission/conflict, computes or verifies the result, atomically commits one revision and emits a receipt/event. During transition the Python runtime may call the pure Rust kernel via a bounded binding; explicit immutable input/output or in-process native binding avoids per-leaf IPC. WASM/PyO3 pure previews/calculations are optional where measured useful; a preview never writes canonical state. Browser optimistically updates and reconciles authoritative outcomes, not a separate implementation of editing rules.
+Python SDK/CLI/MCP and React/TS SDK submit the same typed batch (project/timeline IDs, expected revision, idempotency and authority context). The authoritative Runtime commits; the shared engine is pure and must not own storage, grants, app workflow or provider calls. Use the existing Python provider seam initially if it preserves parity. If Plan 129 selects a Rust implementation, prefer its already-qualified Python binding and optional WASM for local previews where measured useful, or another reviewed coarse-grained ABI; do not build a parallel kernel, create a second writer or make per-clip IPC a requirement. Browser optimistically updates and reconciles authoritative outcomes, not a separate implementation of editing rules. Preserve existing editable fields and behavior, including open extension payloads, shot identity, status, custom elements and renderer inputs. Product-specific commands not expressible in the shared vocabulary must explicitly decompose, use a documented extension or raise an upstream compatibility issue.
 
 Reuse Plans 63/75/76/77/88/89 and Plan 18 behavior and timings. Preserve approved conflict/undo semantics and never weaken copy/compare bounds; profile current candidate and measure real commands/saves. Retire duplicate deterministic rules only after parity; leave Remotion, FFmpeg and dynamic custom rendering in their appropriate services.
 
-Out: all workspace DB authority (Plan 103), a new video renderer, full new editor, rewriting every creative pack, generic timeline semantics for music/3D before requirements exist.
+Out: a second generic timeline engine (Plan 129), legacy document migration or renderer adapter work (Plan 130), all workspace DB authority (Plan 103), a new video renderer, full new editor, rewriting every creative pack, generic timeline semantics for music/3D before requirements exist.
 
 ## Existing work and decision
 
@@ -38,17 +38,17 @@ Runtime dynamically loads astrid.sdk.timeline.commit.create_runtime_commit_servi
 
 ## Sequence and readiness
 
-Pin actual supported command/commit schemas and accepted reference, capture deterministic vectors and heavy timeline fixture; isolate pure rules and review semantics/rounding and transaction boundary; implement Rust kernel and adapters in bounded slices; differential test before swapping the reference provider. Plan 103 consumes the proven kernel for authoritative Rust commits; no independent DB writes from bindings. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+Pin actual supported command/commit schemas and accepted reference, capture deterministic vectors and heavy timeline fixture; consume the Plan 129 engine and Plan 130 reviewed mapping; review the product command/transaction adapter; implement provider and client-preview integration in bounded slices; differential test before swapping the reference provider. Prepare TE-1/TE-2 alongside Plan 130's mapping; TE-4 consumes AOT-4/AOT-5 candidate artifacts, TE-5 supplies the integrated edit/performance receipt to AOT-6. Coordinate final old-path deletion with AOT-7. Plan 103 consumes the proven shared engine and product commit boundary for future authority work; no independent DB writes from bindings. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
 
 ## Interfaces and handoff
 
-Consumes Plan 100 authoring boundary, pinned Agent edit-command schema, Runtime timeline-commit contract, timeline-schema package and corpus from Plans 63/75/76/77/88/89. Produces native pure library/ABI, deterministic cross-language fixtures, Python/TS clients and optional WASM preview, reference-provider parity receipts and installed save/preview/render evidence. Plan 103 consumes exact crate version and commit coordinator contract.
+Consumes Plan 100 authoring boundary, pinned Agent edit-command schema, Runtime timeline-commit contract, timeline-schema package and corpus from Plans 63/75/76/77/88/89. Also consumes Plan 129's versioned pure semantic engine, operation/evaluation oracles and Python/TS access, and Plan 130's approved mapping and staged migrated candidate. Produces Astrid commit-provider adapters, deterministic product command fixtures, wired Python/TS clients and reconciled previews, reference-provider parity receipts and installed save/preview/render evidence. Hand TE-5 candidate and proof to Plan 130 AOT-6. Plan 103 consumes the exact shared library version and commit coordinator contract.
 
 ## Completion
 
 - Python SDK, React editor and direct typed client apply identical command corpus against independent roots; compare authoritative projection, revision, inverse/undo, frame/time rounding, nested composition, extension preservation and renderer input/readback. Include real representative timeline edits and render evidence.
 - Invalid/stale/conflicting edits return documented outcomes; permission denied, crash during commit, retry with same key and concurrent disjoint writes preserve existing guarantees. Preview has no authority to commit.
 - Heavy timeline benchmark records current baseline and candidate, median/tail end-to-end edit/save plus CPU/memory and history growth; no regression against accepted Plans 75/86/89 gates. Do not promise a speedup solely from Rust.
-- Cross-language fixtures catch planted rounding or validation drift; verify no duplicate authoritative edit path after cutover. Existing undo/restore/custody tests remain meaningfully covered.
+- Cross-language fixtures catch planted rounding or validation drift; generic semantics are calculated by the shared Plan 129 engine, with no second authoritative edit path after cutover. Retire only proved redundant product edit paths; coordinate representation retirement with Plan 130. Existing undo/restore/custody tests remain meaningfully covered.
 
 Scope completion is contribution to LS-006, not automatic gap closure; qualify the integrated release separately and record limits.
