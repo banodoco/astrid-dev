@@ -4674,6 +4674,40 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       self.tasks.read_text(encoding="utf-8"))
         self.accepted(*claim)
 
+    def rs1_dependency_by_hand(self, *, maximum=1, recorded="1/1", used="1 of 1"):
+        """A Plan 93 RS1 historical ACCEPT cell and a dependent card ready to claim."""
+        self.define()
+        self.claim()
+        body = ("REVIEW RECEIPT — historical round\n"
+                "The Lead explicitly returned **ACCEPT** for the recorded round.")
+        receipt = self.append_receipt(body)
+        progress = (f"[x] Round {recorded}; verdict: ACCEPT {receipt} "
+                    "(the Lead's explicit ACCEPT receipt for this historical dependency). "
+                    "R16-P93-RS1 #675 at 1c15a85a9 on plan-93; "
+                    f"rounds used: {used}")
+        text = self.tasks.read_text(encoding="utf-8")
+        carried = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                         lambda hit: f"| RS1 {hit[1]}| {progress} |", text)
+        label = "round" if maximum == 1 else "rounds"
+        carried = carried.replace("RS1 Review rounds (at most 1 round)",
+                                  f"RS1 Review rounds (at most {maximum} {label})")
+        self.assertNotEqual(carried, text)
+        self.tasks.write_text(carried + "| D-2 After review | N | RS1 | demo.py | "
+                              "python3 -m unittest test_demo | [ ] |\n", encoding="utf-8")
+        return ("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                "--holder", "worker-2")
+
+    def test_review_dependency_accepts_a_carried_rs1_round_with_matching_counter(self):
+        # Plan 93 CD-3 (#3853): the verified historical RS1 ACCEPT and its matching
+        # trailing rounds-used metadata satisfy the dependency without rewriting the cell.
+        claim = self.rs1_dependency_by_hand()
+        self.accepted(*claim)
+
+    def test_review_dependency_refuses_a_carried_rs1_round_with_mismatched_counter(self):
+        # The counter's maximum agrees, but its used round differs from Round 1/2.
+        claim = self.rs1_dependency_by_hand(maximum=2, recorded="1/2", used="2 of 2")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
     def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):
         self.review_by_hand("R16-1-R", accept_link=False)
         self.refused("R16-1-R: invalid rounds used counter", "review-verdict", self.plan, "R16-1-R",
