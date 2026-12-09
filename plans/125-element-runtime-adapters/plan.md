@@ -56,7 +56,7 @@ Constraints the plan must keep (from the design record):
 - Install and trust: a pack runs only after an explicit install, and opening a project never runs pack code (Plan 06). Local pack code is trusted creator code with no sandbox (Plan 78). Isolating untrusted code is deferred to F-004, Plan 47 and Plan 15.
 - Renderer selection by declared capability, not by a hard-coded name (Plan 11 scope review).
 - Preview equals export: preview and export use one compiled artifact with one revision identity (Plans 69 and 87, RN-5b). Proxies are the same adapter and the same frames at a different quality; the owner's ruling is in [inputs](inputs.md#owner-decisions).
-- Content digests are verified by the Runtime, and caches are keyed by bytes plus versions (Plans 79, 80, 82, 110).
+- Content digests are verified by the Runtime, and caches are keyed by bytes plus versions (Plans 79, 80, 82, 110). The Python element cache is keyed more narrowly; see its limits in [inputs.md](inputs.md#source-identities) (review RS1.2, 9 Dec 2026).
 - Generation: one generation path and one placement decision; expensive or remote work needs consent and spend limits (Plans 25 and 32).
 - No cloud lock-in: no capability is cloud-only, and work never moves to the cloud without the creator choosing it.
 
@@ -76,7 +76,7 @@ Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`, merged into 
 
 ## Completion
 
-Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40; the comparison criteria are fixed in the stage 1 card at dispatch. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. A timeline with only Python elements renders without Remotion.
+Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40; the comparison criteria are fixed in the stage 1 card at dispatch. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. A timeline with only Python elements renders without Remotion on the FFmpeg backend; through the host the render still waits on Remotion validation (review RS1.1, 9 Dec 2026).
 
 Stage 2: editing an element clip produces a preview proxy automatically, shows a "rendering" badge while it renders, keeps the last good proxy on screen, and cancels a superseded proxy.
 
