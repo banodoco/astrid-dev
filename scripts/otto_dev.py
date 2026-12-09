@@ -743,7 +743,9 @@ _DEV_HOLDER = re.compile(r"(?:^|\[ \]\s+|;\s*)holder:\s*([^\s;]+)")
 #   Release 17 (owner, 2 Dec 2026; continue fresh) — [ ] not started
 #   Release 17 (owner, 2 Dec 2026; continue fresh) — [ ] not started; holder: w
 #   [x] Release 17 (owner, 2 Dec 2026; continue fresh) — merged <sha>; READY-PROOF …
-_DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^;|\[\]]*")
+# Semicolon-separated open notes are ordinary text ("; $0 CPU-only"). Brackets stay excluded so
+# a later [x]/[~] cannot turn a recorded close back into an unclaimed card; holders are read above.
+_DEV_CARRIED_OPEN = re.compile(r"(Release \d+ \([^()|]+\)) — \[ \][^|\[\]]*")
 _DEV_CARRIED_CLOSED = re.compile(r"\[x\] (Release \d+ \([^()|]+\)) — (merged .*)")
 # A carried row may hold notes on earlier partial work instead of "[ ]" (Lead, 5 Dec):
 #   Release 17 (owner, 2 Dec 2026; continue fresh) — partial trace; [run](url): 5 pass
@@ -753,7 +755,9 @@ _DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.
 #   [ ] unblocked by #2941; validate original publication evidence
 # A note without the dash may not record a merge or a READY-PROOF.
 # A recorded hold ("[ ] blocked: <reason>", agent/shared/pipeline.md; "[ ] waiting on X") is not open.
-_DEV_RECORDED_HOLD = re.compile(r"\[ \] (blocked:|waiting on)\s*([^;]+)")
+# A carried row keeps its move marker at the front, so the hold may follow it (Plan 125 EA-3b):
+#   Release 18 (Lead, 6 Dec 2026; continue fresh) — [ ] waiting on the owner: …
+_DEV_RECORDED_HOLD = re.compile(r"(?:Release \d+ \([^()|]+\) — )?\[ \] (blocked:|waiting on)\s*([^;]+)")
 _DEV_OPEN_NOTE = re.compile(
     r"\[ \] (?!blocked:|waiting on\b)(?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
@@ -1560,6 +1564,51 @@ def _dev_legacy_38_01(ctx, row, board, run):
 _DEV_REVIEW_LEGACY = re.compile(
     r"\[x\] rounds used: \d+ of \d+, over limit, closed before the 1 Dec 2026 rule; "
     r"closed on rows (RS\d+[a-z]?|R)\.(\d+)[–-](?:(RS\d+[a-z]?|R)\.)?(\d+)\b")
+# A blocking finding whose correction only changes this plan's canonical records has no product
+# merge or proof-only receipt. Its hand-written close names the record PR; the helper below verifies
+# that PR, its exact record-only file set and its landing instead of treating the prose as evidence.
+_DEV_RECORD_CORRECTION = re.compile(r"\[x\] record correction landed in astrid-dev#(\d+): .+")
+
+
+def _dev_dependency_record_correction(ctx, row):
+    """Whether a blocking review finding closed on a verified plan-record-only PR."""
+    found = _DEV_RECORD_CORRECTION.fullmatch(row.progress)
+    if not found:
+        return False
+    number = found[1]
+    pull = _dev_api("GET", f"/repos/{ctx.repository}/pulls/{number}")
+    merge = pull.get("merge_commit_sha") if isinstance(pull, dict) else None
+    base = pull.get("base") if isinstance(pull, dict) else None
+    base_repo = base.get("repo") if isinstance(base, dict) else None
+    branch = base.get("ref") if isinstance(base, dict) else None
+    if (not isinstance(pull, dict) or pull.get("merged") is not True
+            or not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge)
+            or not isinstance(base_repo, dict) or base_repo.get("full_name") != ctx.repository
+            or branch not in {"main", f"release/{ctx.release}/main"}):
+        raise ValueError(f"record correction PR #{number} is not merged into the canonical branch")
+
+    from urllib.parse import quote
+
+    ref = _dev_api("GET", f"/repos/{ctx.repository}/git/ref/heads/{quote(branch, safe='/')}")
+    obj = ref.get("object") if isinstance(ref, dict) else None
+    tip = obj.get("sha") if isinstance(obj, dict) else None
+    if (not isinstance(tip, str) or not _DEV_SHA.fullmatch(tip)
+            or not _dev_dependency_ancestor(ctx.repository, merge, tip)):
+        raise ValueError(f"record correction PR #{number} merge is not on {branch}")
+
+    items = _dev_api("GET", f"/repos/{ctx.repository}/pulls/{number}/files?per_page=100")
+    if not isinstance(items, list) or not items or len(items) >= 100:
+        raise ValueError(f"record correction PR #{number} needs a complete bounded file list")
+    changed = {item.get("filename") for item in items if isinstance(item, dict)}
+    allowed = {(ctx.path / name).as_posix() for name in ("plan.md", "inputs.md", "tasks.md")}
+    tasks = (ctx.path / "tasks.md").as_posix()
+    if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
+        raise ValueError(f"record correction PR #{number} has an invalid file list")
+    expected = {path for path in allowed - {tasks} if path in row.scope} | {tasks}
+    if changed != expected:
+        raise ValueError(
+            f"record correction PR #{number} files do not exactly match the finding's plan records")
+    return True
 
 
 def _dev_dependency_review(ctx, row, board, run):
@@ -1620,7 +1669,8 @@ def _dev_dependency_review(ctx, row, board, run):
             if not finding.outcome.endswith(" (nonblocking)"):
                 if not _dev_closed(finding, ctx):
                     raise ValueError(f"review dependency has open blocking finding {identity}")
-                if not finding.progress.startswith("declined: "):
+                if (not finding.progress.startswith("declined: ")
+                        and not _dev_dependency_record_correction(ctx, finding)):
                     _dev_dependency_merge(ctx, finding, board, run)
 
 
@@ -2497,7 +2547,8 @@ def _dev_task_ready_run(workspace, args):
             # A row carried to a later release is not a card to offer in this one.
             carried = re.match(r"Release (\d+) \(", row.progress)
             if (carried and int(carried[1]) > int(ctx.release)
-                    and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))):
+                    and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))
+                    and not _dev_authorized_continuation(row, ctx)):
                 return "WAITING", f"{row.task_id} on Release {carried[1]}"
             # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
             # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
@@ -2759,6 +2810,45 @@ def _dev_start_ack(body):
     return chat or link[0], (re.search(r"(?m)^base:[ \t]*(\S+)", body) or [None, None])[1]
 
 
+_DEV_CONTINUATION = re.compile(
+    r"(?ms)^\*\*Release (\d+) continuation in the existing lane \(owner directive, [^)]+\):\*\* "
+    r"(.+?)(?=^\*\*|\Z)")
+
+# The one exact owner authorization that continues a later release in this plan's existing lane.
+# Every field is pinned — repository, plan, current release, carried release, the card families it
+# names and the Lead-decision link — so the same prose copied into another repository, plan,
+# release or card family admits nothing (Plan 125 EA-2/EA-3, Lead #2795 7560166323).
+_DEV_CONTINUATIONS = (
+    {"repository": "banodoco/astrid-dev", "plan": 125, "release": 17, "carried": 18,
+     "families": ("EA-2", "EA-3"),
+     "decision": "https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7560166323"},
+)
+
+
+def _dev_authorized_continuation(row, ctx):
+    """Whether this exact, owner-authorized continuation admits the row here.
+
+    The carry marker still keeps the work out of the current release's cut. Only a row whose
+    repository, plan, current release, carried release and card family match `_DEV_CONTINUATIONS`,
+    and whose plan's inputs carry the pinned Lead-decision link in that release's `… continuation
+    in the existing lane …` section, may dispatch here; copied prose authorizes nothing (Plan 125
+    EA-2/EA-3, Lead #2795 7560166323).
+    """
+    carried = re.match(r"Release (\d+) \(", row.progress)
+    family = re.match(r"([A-Za-z]+-\d+)", row.task_id)
+    if not (carried and family):
+        return False
+    for entry in _DEV_CONTINUATIONS:
+        if (ctx.repository.casefold() != entry["repository"] or ctx.number != entry["plan"]
+                or ctx.release != entry["release"] or int(carried[1]) != entry["carried"]
+                or family[1] not in entry["families"]):
+            continue
+        for match in _DEV_CONTINUATION.finditer(ctx.inputs):
+            if int(match[1]) == entry["carried"] and entry["decision"] in match[2]:
+                return True
+    return False
+
+
 def _dev_later_release(row, ctx):
     """Whether the row's Progress takes it out of this release: `moved to …` or `deferred to …`,
     or a carry marker (`Release N (…) — …`) naming a later release than the plan's."""
@@ -2766,7 +2856,8 @@ def _dev_later_release(row, ctx):
         return True
     carried = re.match(r"Release (\d+) \(", row.progress)
     return bool(carried and int(carried[1]) > int(ctx.release)
-                and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress)))
+                and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))
+                and not _dev_authorized_continuation(row, ctx))
 
 
 def _dev_done_cards(ctx):
