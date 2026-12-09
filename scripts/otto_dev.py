@@ -1422,6 +1422,12 @@ def _dev_dependency_merge(ctx, row, board, run):
     if not match:
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
     merge, ready_link, proof, also, claims = match.groups()
+    # task accept records its approval at the end of the claims; whatever a hand adds after it
+    # ("; continue <branch> <sha> ...", "see HANDOVER ...") is a note, not a part of the claims
+    # the MERGED closed line carries.
+    approved = re.match(r"(.*? \(approved by https://github\.com/[^\s()]+\))(?:[;,]\s|\s|$)", claims)
+    if approved:
+        claims = approved[1]
     others = _DEV_ACCEPT_ALSO.findall(also)
     if len(others) != also.count("also "):
         raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
