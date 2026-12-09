@@ -890,6 +890,10 @@ def _dev_name_has_role(token, role):
 def _dev_named_identities(value, role=None):
     """Use only names/session IDs actually written in the role declaration."""
     ids = set(re.findall(r"\bsession_[A-Za-z0-9]+\b", value))
+    if role in {"orchestrator", "lead"}:
+        # A field that names one role may record a host's bare session UUID (a Claude Code session on
+        # the owner's Mac, 8 Dec 2026): the field, not the token, carries the role.
+        ids.update(re.findall(r"\x60([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\x60", value))
     ids.update(token for token in re.findall(r"\x60([^\x60]+)\x60", value)
                if _DEV_SESSION.fullmatch(token) and _dev_name_has_role(token, role))
     if role is None and not ids:
@@ -3553,12 +3557,13 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
 
 def _dev_author(message):
     """The holder a board message speaks for: its session, except for an orchestrator holding a card as
-    its own holder (#3455), whose holder is its mailbox name and whose session is a real session id
-    (Plan 94 ER-P1b, #2686 7529367727)."""
+    its own holder (#3455), whose holder is its mailbox name and whose session is its own session id, in
+    whatever form its host gives (a cloud `session_…` id or a local Claude Code id; Plan 94 ER-P1b,
+    #2686 7529367727; the H3 orchestrator on the owner's Mac, 8 Dec 2026)."""
     if message is None:
         return None
     role = message.from_role or ""
-    if role.endswith("-orchestrator") and (message.from_session or "").startswith("session_"):
+    if role.endswith("-orchestrator") and message.from_session:
         return role
     return message.from_session
 

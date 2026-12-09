@@ -2919,7 +2919,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
-    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False):
+    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False,
+                     orchestrator_session="session_0orchestrator"):
         """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
         branch, a green run on that commit and the worker's READY-PROOF on the board. With
         `orchestrator`, the orchestrator holds D-1 as its own holder and posts the READY-PROOF from its
@@ -2942,7 +2943,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         self.actions_job(state, "9", self.head)
         self.set_state(state)
-        sender, role = ("session_0orchestrator", self.ORCHESTRATOR) if orchestrator else (self.WORKER, "worker")
+        sender, role = (orchestrator_session, self.ORCHESTRATOR) if orchestrator else (self.WORKER, "worker")
         self.message("READY-PROOF", sender, role,
                      (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
                          repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
@@ -3204,6 +3205,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-accept", *self.accept_args())
         self.assertEqual(self.plan_ref(), self.head)
 
+    def test_accept_takes_the_proof_of_an_orchestrator_on_a_local_session_id(self):
+        """The H3 orchestrator moved to a Claude Code session on the owner's Mac (8 Dec 2026), whose id is
+        not a cloud `session_` id; its READY-PROOF as its own holder is accepted all the same."""
+        self.accept_setup(orchestrator=True, orchestrator_session="01a257d2-96ea-7000-913a-a4cb5b862afd")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_accept_takes_a_red_forward_merge_run_ruled_with_no_new_failures_by_id(self):
         """H3 RS1.1 (#3149): the proof and every forward-merge run are red on the same base-red ids.
         The orchestrator's RULING compares the forward run itself by id with a base run; then it stands."""
@@ -3292,6 +3300,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
+
+    def test_accept_takes_a_ruling_from_an_orchestrator_recorded_by_a_bare_session_uuid(self):
+        """The H3 orchestrator on the owner's Mac (#2090 7534366486): the brief's Orchestrator line
+        records its session as a bare UUID, and its RULING is the recorded orchestrator's."""
+        self.accept_setup("Windows not run")
+        local = "01a257d2-96ea-7000-913a-a4cb5b862afd"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        brief.write_text(text.replace(f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`",
+                                      f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`: session `{local}`"),
+                         encoding="utf-8")
+        self.refused_accept("not a recorded orchestrator", "--approved",
+                            self.ruling(sender="01a257d2-96ea-7000-913a-a4cb5b862aff"))
+        self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=local)))
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_claims_left_needs_none_a_listed_phrase_or_a_ruling(self):
         self.accept_setup("Windows not run")
