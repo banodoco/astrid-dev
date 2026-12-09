@@ -74,7 +74,7 @@ The orchestrator reconciles Plan 93's one-off evidence. Urgent issues for the or
 - **Plan board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/3168
 - **Plan board, Plan 79:** https://github.com/banodoco/astrid-dev/issues/3240
 - **Plan board, Plan 128:** https://github.com/banodoco/astrid-dev/issues/3345
-- **Plan board, Plan 132:** opened by the orchestrator at activation; record it here.
+- **Plan board, Plan 132:** https://github.com/banodoco/astrid-dev/issues/3696 (opened at activation, astrid-dev#3697).
 - **Lane coordination:** https://github.com/banodoco/astrid-dev/issues/2795
 - **Manager board, Plan 132:** https://github.com/banodoco/astrid-dev/issues/3696
 
