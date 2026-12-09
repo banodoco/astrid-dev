@@ -51,6 +51,12 @@ class TruncatedLog(ValueError):
     """A log with a short test summary section but no final result line after it."""
 
 
+def _is_test_id(rest):
+    """A test id (or a collection-error path like tests/x.py), not a logging line such as "ERROR    astrid.core...:"."""
+    head = rest.split(" - ", 1)[0].strip()
+    return "::" in head or "/" in head or head.endswith(".py")
+
+
 def _node_id(rest):
     """The node id at the start of a summary line's remainder; FAILED/ERROR lines append ' - message'."""
     head = rest.find("::")
@@ -157,7 +163,7 @@ def _result_lines(path):
     if not any(_SUMMARY.match(line) or _HEADER.match(line) or _STEP.match(line) for line in lines):
         for line in lines:
             m = _LINE.match(line)
-            if m and "::" in m.group(2):
+            if m and _is_test_id(m.group(2)):
                 yield m.group(1), _node_id(m.group(2))
         yield from _progress_lines(lines)
         return
@@ -171,7 +177,7 @@ def _result_lines(path):
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
-                if m:
+                if m and _is_test_id(m.group(2)):
                     yield m.group(1), _node_id(m.group(2))
         seen = set()
         for line in lines[begin:end]:

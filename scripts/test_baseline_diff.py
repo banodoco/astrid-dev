@@ -132,8 +132,6 @@ class FailOnMissingTests(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class StrictGateTests(unittest.TestCase):
@@ -285,3 +283,7 @@ class VerboseProgressTests(unittest.TestCase):
         log = (self.HEAD + "tests/a.py::test_ok PASSED [ 50%]\ntests/a.py::test_bad FAILED [100%]\n" + self.SUM
                + "PASSED tests/a.py::test_ok\nFAILED tests/a.py::test_bad - x\n= 1 failed, 1 passed in 0.1s =\n")
         self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::test_bad": "failed"})
+
+
+if __name__ == "__main__":
+    unittest.main()
