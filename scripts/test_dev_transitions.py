@@ -3630,6 +3630,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_accept_lands_each_repository_of_a_two_repository_card_on_its_own_forward_merge(self):
         # H3 RS1.7 (TOOL-FAULT #2696 7527975335): both plan branches moved after the proof, and
         # --forward-merge checks only the primary repository, so the App half could not land.
+        # TS-15 (#2090 7540182163): the secondary record must use forward run 12, not worker run 10.
         original = self.define
         self.define = lambda **_: original(two_tasks=True)
         self.accept_setup()
@@ -3659,7 +3660,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                                        "--also-forward", f"{agent}={merge}@12"))
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
-        self.assertIn(f"also {agent}@{merge} READY-PROOF", self.tasks.read_text(encoding="utf-8"))
+        comment = other.rsplit("-", 1)[1]
+        expected = f"also {agent}@{merge} READY-PROOF #{comment} run 12; claims left: none"
+        stale = f"also {agent}@{merge} READY-PROOF #{comment} run 10;"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(expected, text)
+        self.assertNotIn(stale, text)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(expected, merged)
+        self.assertNotIn(stale, merged)
 
     def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
         # Dependents read the MERGED post that task close writes; accept writes its own
