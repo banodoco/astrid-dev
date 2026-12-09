@@ -83,6 +83,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
+- [Run a role in a Claude Code cloud session](../shared/workstreams/run-in-claude-code-cloud.md)
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
