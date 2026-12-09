@@ -4190,12 +4190,15 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
     branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
     failures from the base. Each failed check joins `problems`; the checks after the tip check still run.
     With `forward`, the forward-merge of the proven tip (`_dev_accept_forward`), the task branch may
-    also point at that merge exactly, as it does once the orchestrator pushes it there. When `repaired()`
+    also point at that merge, or at any commit that contains the proven tip. When `repaired()`
     finds the orchestrator's `repaired by forward-merge` RULING for it, the forward run, checked green on
     the merge whose second parent is the tip, is the proof, so the proof run may have run on another
     commit (Plan 38 38-10W, #2686 7529367727)."""
     tip = _dev_remote_tip(repository, task_branch)
-    if tip != sha and not (forward and tip == forward):
+    # With a forward-merge the landing is the merge, checked exactly, so the task branch only has to
+    # still hold the proven tip: an orchestrator's mis-ordered merge pushed onto it, which only a force
+    # push could undo, does not void the proof (H3 TS-13, #3149 7518256874).
+    if tip != sha and not (forward and tip and (tip == forward or _dev_dependency_ancestor(repository, sha, tip))):
         problems.append(_dev_problem(f"{row.task_id}: READY-PROOF SHA {sha[:12]} is not the tip of {task_branch} "
                                      f"({(tip or 'branch missing')[:12]}); the worker posts a new READY-PROOF",
                                      f"worker: push {task_branch} and run the proof on its tip, then post a new "
