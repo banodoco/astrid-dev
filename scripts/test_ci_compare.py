@@ -107,7 +107,7 @@ class CiCompareTests(unittest.TestCase):
         gh = FakeGh({1: run_of("a" * 40, shards(2)), 2: run_of("b" * 40, shards(2)), 5: run_of("e" * 40, shards(2))},
                     {"b" * 40: ["a" * 40]})
         code, out, _ = self.go(gh, "2", "--base", "5")
-        self.assertIn("base 5 (eeeeeeee, --base)", out)
+        self.assertIn("base 5 (eeeeeeee, given with --base)", out)
 
     def test_refuses_a_base_that_ran_one_of_two_shards(self):
         gh = self.pair(shards(1), shards(2))
@@ -184,6 +184,79 @@ class CiCompareTests(unittest.TestCase):
             known.write_text("a.py::x\na.py::y\n")
             code, out, _ = self.go(self.pair(base, proof), "2", "--known", str(known))
         self.assertEqual(code, 0)
+
+    def _jobs(self, base, proof, *argv):
+        code, out, _ = self.go(self.pair(base, proof), "2", "--json", *argv)
+        return code, json.loads(out)
+
+    def test_new_and_missing_ids_list_their_jobs_and_a_by_job_table(self):
+        base = [("unit (ubuntu-latest)", "success", log(["a.py::x", "a.py::gone"])),
+                ("unit (macos-latest)", "success", log(["a.py::x", "a.py::mac"]))]
+        proof = [("unit (ubuntu-latest)", "success", log(["a.py::x"])),
+                 ("unit (macos-latest)", "failure", log(failed=["a.py::x", "a.py::mac"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(res["buckets"]["new"], ["a.py::mac", "a.py::x"])
+        self.assertEqual(res["buckets"]["jobs"]["new"]["a.py::x"], ["unit (macos-latest)"])
+        self.assertEqual(res["buckets"]["jobs"]["missing"], {"a.py::gone": ["unit (ubuntu-latest)"]})
+        self.assertEqual(res["buckets"]["new_by_job"], {"unit (macos-latest)": 2})
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertIn("new by job: unit (macos-latest): 2", out)
+        self.assertIn("a.py::x  [unit (macos-latest)]", out)
+        self.assertIn("a.py::gone  [unit (ubuntu-latest)]", out)
+
+    def test_already_failing_is_per_job_group(self):
+        # base failed a.py::t only on macOS; the proof fails it on ubuntu too, where the base passed: a regression there
+        base = [("unit (ubuntu-latest)", "success", log(["a.py::t"])),
+                ("unit (macos-latest)", "failure", log(failed=["a.py::t"]))]
+        proof = [("unit (ubuntu-latest)", "failure", log(failed=["a.py::t"])),
+                 ("unit (macos-latest)", "failure", log(failed=["a.py::t"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(code, 1)
+        self.assertEqual(res["buckets"]["regression"], ["a.py::t"])
+        self.assertEqual(res["buckets"]["jobs"]["new"]["a.py::t"], ["unit (macos-latest)", "unit (ubuntu-latest)"])
+        # failing on the same group on both sides is already failing
+        proof2 = [("unit (ubuntu-latest)", "success", log(["a.py::t"])),
+                  ("unit (macos-latest)", "failure", log(failed=["a.py::t"]))]
+        code, res = self._jobs(base, proof2)
+        self.assertEqual((code, res["buckets"]["already_failing"]), (0, ["a.py::t"]))
+
+    def test_a_test_may_move_between_shards(self):
+        base = shards(2, 2, {1: log(["a.py::x"]), 2: log(["b.py::y"])})
+        proof = shards(2, 2, {1: log(["b.py::y"]), 2: log(["a.py::x"])})
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertEqual(code, 0)
+        self.assertIn("missing 0", out)
+
+    def test_a_proof_only_group_uses_the_union_of_base_jobs(self):
+        base = [("tests", "success", log(["a.py::x"], failed=["a.py::red"]))]
+        proof = [("tests", "success", log(["a.py::x"], failed=["a.py::red"])),
+                 ("host-spawn (macos-latest)", "failure", log(failed=["a.py::x", "a.py::red", "a.py::fresh"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(res["buckets"]["new"], ["a.py::fresh", "a.py::x"])
+        self.assertEqual(res["buckets"]["already_failing"], ["a.py::red"])
+        self.assertEqual(res["buckets"]["jobs"]["new"]["a.py::x"], ["host-spawn (macos-latest)"])
+
+    def test_already_failing_elsewhere(self):
+        base = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"]))]
+        proof = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"])),
+                 ("host-spawn (ubuntu-latest)", "failure", log(failed=["a.py::spawn"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["buckets"]["already_failing"], ["a.py::spawn"])  # also failing in its own group
+        self.assertEqual(res["buckets"]["already_failing_elsewhere"], [])
+        proof = [proof[0], ("darwin-native", "success", log(["a.py::spawn"])), proof[2]]
+        base = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["buckets"]["already_failing"], [])
+        self.assertEqual(res["buckets"]["already_failing_elsewhere"], ["a.py::spawn"])
+        self.assertEqual(res["buckets"]["jobs"]["already_failing_elsewhere"]["a.py::spawn"],
+                         {"proof_jobs": ["host-spawn (ubuntu-latest)"], "base_jobs": ["darwin-native"]})
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertIn("a.py::spawn  proof: [host-spawn (ubuntu-latest)]  base: [darwin-native]", out)
+        self.assertTrue(out.strip().endswith("missing 0, already failing elsewhere 1"))
+        code, out, _ = self.go(self.pair(shards(1, 1), shards(1, 1)), "2")
+        self.assertNotIn("elsewhere", out)
 
     def test_proof_only_job_is_reported_not_refused(self):
         base = [("tests", "success", log(["a.py::x"]))]
