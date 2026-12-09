@@ -2176,6 +2176,38 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         closed_line(lambda line: line.replace(f"proof {proof} ", f"proof {ready} ", 1))
         self.refused("MERGED closed line does not match", "task-claim", *claim)
 
+    def test_a_dependency_row_note_after_the_approval_does_not_break_its_closed_line(self):
+        # RS1.3 of plan 126 carried "; continue <branch> <sha> ... see HANDOVER" after the claims
+        # and approval that task accept wrote; TS-14 then read RS1 as unmerged.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        approval = "(approved by https://github.com/o/r/issues/1#issuecomment-5)"
+        post["body"] = post["body"].replace("claims left: none,", f"claims left: none {approval},", 1)
+        self.assertIn(approval, post["body"])
+        self.set_state(state)
+        row = self.tasks.read_text(encoding="utf-8")
+        edited = row.replace("claims left: none", f"claims left: none {approval}", 1)
+        self.tasks.write_text(edited, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        noted = edited.replace(approval, f"{approval}; continue x/y task/1/D-1 {'a' * 40} (note); see HANDOVER", 1)
+        self.assertNotEqual(noted, edited)
+        self.tasks.write_text(noted, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # A note with no approval before it is still a claims mismatch.
+        bare = row.replace("claims left: none", "claims left: none; see HANDOVER", 1)
+        self.tasks.write_text(bare, encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
         before = self.snapshot()
