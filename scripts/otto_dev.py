@@ -1918,7 +1918,12 @@ def _dev_message(workspace, *, run, actor, role, kind, body, marker, to="all",
 
 
 def _dev_board_run(workspace, board):
-    return _dev_parse_message(workspace, board.get("body") or "").run
+    body = board.get("body") or ""
+    # A board opened by hand repeats its title as the body's first line, ahead of the header.
+    first, newline, rest = body.partition("\n")
+    if newline and first.rstrip("\r") == board.get("title"):
+        body = rest
+    return _dev_parse_message(workspace, body).run
 
 
 def _dev_post(workspace, ctx, board, args, kind, body, marker, role="manager", replace=None,
@@ -5892,7 +5897,12 @@ def _dev_move_effects(workspace, args):
     body = (f"Plan {ctx.number} moved from Release {source} to Release {destination} "
             f"(owner, {args.date}); continue {args.continue_ref}. Ruling: {args.ruling}")
     for release in (source, destination):
-        board = _dev_board(ctx, title=f"board: release {release} lead")
+        # A release with no Lead yet has no Lead board: the receiving page's Moved in table is
+        # its record until it has one (move-to-release). The source Lead's own board must exist.
+        board = _dev_board(ctx, title=f"board: release {release} lead",
+                           missing=release == destination)
+        if board is None:
+            continue
         effects.append(_dev_post(workspace, ctx, board, args, "STATUS", body,
                                  f"<!-- otto:plan:{ctx.number}:move:{source}:{destination}:{args.date}:release:{release} -->",
                                  role="lead"))
