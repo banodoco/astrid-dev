@@ -2208,6 +2208,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(bare, encoding="utf-8")
         self.refused("MERGED closed line does not match", "task-claim", *claim)
 
+    def test_a_dependency_postscript_cannot_change_the_closed_claims(self):
+        # CR-4's row gained a dated orchestrator postscript after its manual MERGED closure.
+        # The addition is later evidence; the original closed claims remain the dependency fact.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        row = self.tasks.read_text(encoding="utf-8")
+        postscript = row.replace(
+            "claims left: none",
+            "claims left: none Lanes run 123 confirmed the fixture-only repair "
+            "(orchestrator, 9 Dec 2026)", 1)
+        self.assertNotEqual(postscript, row)
+        self.tasks.write_text(postscript, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        altered = row.replace("claims left: none", "claims left: changed; none", 1)
+        self.assertNotEqual(altered, row)
+        self.tasks.write_text(altered, encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
         before = self.snapshot()
