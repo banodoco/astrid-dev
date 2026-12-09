@@ -109,7 +109,9 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     ws = load_workspace(root, validate_registrations=False)
     ctx = otto_dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
     row = otto_dev._dev_task_row(ctx, card)
-    board_number = otto_dev._dev_board(ctx)
+    board = otto_dev._dev_board(ctx)
+    # _dev_board returns the whole issue dict; the spec (and gh issue comment) need the number.
+    board_number = board["number"] if isinstance(board, dict) else board
     planning_repo = source_repository(root) or "banodoco/astrid-dev"
     board_url = f"https://github.com/{planning_repo}/issues/{board_number}"
 

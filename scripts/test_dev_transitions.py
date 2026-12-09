@@ -3150,6 +3150,24 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"MERGED D-1 {merge}", merged)
         self.assertIn(f"forward-merge {merge}: proof tip {self.head} onto the plan head", merged)
 
+    def test_accept_takes_a_forward_merge_while_the_task_branch_holds_a_misordered_merge_of_the_tip(self):
+        """H3 TS-13 (#3149 7518256874): the orchestrator first pushed a merge with its parents reversed onto
+        the task branch, which only a force push could undo. With the correct forward-merge, a task branch
+        that still contains the proven tip does not void the proof; without one, the exact tip is still
+        required."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        misordered = self.forward_merge(self.head, moved)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", misordered)
+        self.refused_accept("is not the tip of")
+        state = self.state()
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+        self.assertEqual(self.plan_ref(), merge)
+
     def test_accept_takes_a_red_proof_the_orchestrators_forward_merge_repaired(self):
         """H3 RS1.4 (#3149 7522337240): the proof run is red only on a manifest the worker could not
         regenerate; the orchestrator regenerated it in the forward-merge, whose run is green. Its
