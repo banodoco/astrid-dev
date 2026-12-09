@@ -22,6 +22,10 @@ jobs such as "unit" have no pytest output and are ignored.
 Buckets: new = a failure that passed on the base (regression) or ran on no base run (no-baseline), minus the --known
 list; already failing; fixed; missing (passed on the base, absent on the proof); known red (a new failure that is on
 the --known list: one test id per line, "#" comments allowed).
+Per-job: every new and missing id is listed with the proof jobs it failed on (missing: the base jobs it passed on),
+with a "new by job" count table, so OS-scoped failures show. Classification is per job group (job name with shard
+numbers dropped): a proof job is compared with the base jobs of the same group, so a test that fails on proof macOS is
+"already failing" only if it failed on base macOS; a proof-only group falls back to the union of all base test jobs.
 Exit 0: nothing new and nothing missing. Exit 1: new failures or missing tests. Exit 2: bad input or refusal.
 """
 import argparse
@@ -266,17 +270,71 @@ def read_known(path):
     return ids
 
 
+def job_key(name):
+    """What a job is compared against: its name with shard numbers dropped, so a test that moved between shards stays
+    in its group but "(macos-latest)" and "(ubuntu-latest)" stay apart."""
+    return SHARD.sub("shard", name)
+
+
+def _in(node, ids):
+    return node in ids or node.split(" SUBFAILED(")[0] in ids
+
+
 def classify(base_logs, proof_logs, known):
-    base = bd.parse([str(p) for p in base_logs.values()])
-    cand = bd.parse([str(p) for p in proof_logs.values()])
-    if not cand or not base:
+    """Sort per job group: a proof job group (job_key) is compared with the base jobs of the same group; a group the
+    base has no job for (a proof-only job) is compared with the union of all base test jobs. So a test that fails on
+    proof macOS is "already failing" only if it failed on base macOS, not merely on some other base job.
+    Also returns per-job detail: the proof jobs each id failed on, and for missing ids the base jobs it passed on."""
+    base_jobs = {n: bd.parse([str(p)]) for n, p in base_logs.items()}
+    proof_jobs = {n: bd.parse([str(p)]) for n, p in proof_logs.items()}
+    if not any(proof_jobs.values()) or not any(base_jobs.values()):
         raise Refusal("a side has no test results")
-    b = bd.sort_results({"base": base}, cand)
-    new = sorted(set(b["regression"]) | set(b["no-baseline"]))
-    red = [n for n in new if n in known or n.split(" SUBFAILED(")[0] in known]
-    new = [n for n in new if n not in red]
-    return {"new": new, "known_red": red, "already_failing": b["preexisting"], "fixed": b["fixed"],
-            "missing": b["missing"], "regression": b["regression"], "no_baseline": b["no-baseline"]}
+    groups = {}
+    for n in proof_jobs:
+        groups.setdefault(job_key(n), []).append(n)
+    bkeys = {}
+    for n in base_jobs:
+        bkeys.setdefault(job_key(n), []).append(n)
+
+    def union(names, by_job):
+        out = {}
+        for n in names:
+            for node, st in by_job[n].items():
+                if out.get(node) != bd.FAIL:
+                    out[node] = st
+        return out
+
+    pooled = {k: set() for k in ("regression", "no-baseline", "preexisting", "fixed", "missing")}
+    for key, names in groups.items():
+        base = union(bkeys.get(key) or list(base_jobs), base_jobs)
+        part = bd.sort_results({"base": base}, union(names, proof_jobs))
+        for k, v in part.items():
+            if k != "missing" or bkeys.get(key):  # a proof-only group cannot lose a test of the base
+                pooled[k].update(v)
+    regression = sorted(pooled["regression"])
+    nobase = sorted(pooled["no-baseline"] - pooled["regression"])
+    newall = sorted(set(regression) | set(nobase))
+    red = [n for n in newall if _in(n, known)]
+    new = [n for n in newall if n not in red]
+    failing = sorted(pooled["preexisting"] - set(newall))
+    fixed = sorted(pooled["fixed"] - set(newall) - set(failing))
+    missing = sorted(pooled["missing"])
+
+    def failed_on(node):
+        return sorted(n for n, r in proof_jobs.items() if r.get(node) == bd.FAIL)
+
+    def passed_on(node):
+        return sorted(n for n, r in base_jobs.items() if r.get(node) == bd.PASS)
+
+    jobs = {"new": {n: failed_on(n) for n in new}, "known_red": {n: failed_on(n) for n in red},
+            "already_failing": {n: failed_on(n) for n in failing}, "missing": {n: passed_on(n) for n in missing}}
+    by_job = {}
+    for n in new:
+        for j in jobs["new"][n]:
+            by_job[j] = by_job.get(j, 0) + 1
+    return {"new": new, "known_red": red, "already_failing": failing, "fixed": fixed, "missing": missing,
+            "regression": [n for n in regression if n in new], "no_baseline": [n for n in nobase if n in new],
+            "jobs": jobs, "new_by_job": dict(sorted(by_job.items(), key=lambda kv: (-kv[1], kv[0])))}
 
 
 def ruling_line(proof, base, reason, res, known_used):
@@ -289,18 +347,22 @@ def render(proof, base, reason, res, known_used):
     lines = [f"proof run {proof['id']} ({proof['name']}, {proof['sha'][:8]})",
              f"base run  {base['id']} ({base['sha'][:8]}): {reason}"]
     if res.get("proof_only_jobs"):
-        lines.append(f"proof-only jobs: {', '.join(res['proof_only_jobs'])} (their failures count as no-baseline)")
+        lines.append(f"proof-only jobs: {', '.join(res['proof_only_jobs'])} (compared with all the base's test jobs)")
     lines.append("")
     lines.append(f"new ({len(res['new'])}): regressions {len([n for n in res['new'] if n in res['regression']])}, "
                  f"no baseline {len([n for n in res['new'] if n in res['no_baseline']])}")
-    lines += [f"  {n}" for n in res["new"]]
+    if res["new_by_job"]:
+        lines.append("new by job: " + ", ".join(f"{j}: {c}" for j, c in res["new_by_job"].items()))
+    lines += [f"  {n}  [{', '.join(res['jobs']['new'][n])}]" for n in res["new"]]
     others = [("already failing", "already_failing"), ("fixed", "fixed"), ("missing", "missing")]
     if known_used:
         others.insert(0, ("known red", "known_red"))
     for title, key in others:
         ids = res[key]
         lines.append(f"{title} ({len(ids)})" + (f", first {SHOW}:" if len(ids) > SHOW else ":" if ids else ""))
-        lines += [f"  {n}" for n in ids[:SHOW]]
+        detail = res["jobs"].get(key, {})
+        lines += [f"  {n}" + (f"  [{', '.join(detail[n])}]" if key in ("missing", "known_red") and n in detail else "")
+                  for n in ids[:SHOW]]
     lines += ["", ruling_line(proof, base, reason, res, known_used)]
     return "\n".join(lines)
 
@@ -318,7 +380,7 @@ def run(args, gh, cache_root):
         gone = missing_jobs(names, base)
         if gone:
             raise Refusal(f"base run {base['id']} lacks the proof's test jobs: {', '.join(gone)}")
-        reason = "--base"
+        reason = "given with --base"
     else:
         base, reason = choose_base(gh, repo, proof, names)
         require_done(base, "base")
