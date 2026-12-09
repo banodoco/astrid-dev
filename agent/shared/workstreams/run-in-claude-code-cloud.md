@@ -1,0 +1,31 @@
+---
+description: Run a Lead or orchestrator in a Claude Code cloud session, where the container, the scheduler and GitHub access behave differently from a desktop host.
+---
+
+# Run a role in a Claude Code cloud session
+
+## When to use
+
+When a Lead or orchestrator runs in a Claude Code cloud session, at its start and when it takes over from another session.
+
+## Outcome
+
+The role's check-ins fire, its merges happen, and nothing it needs lives only in the container.
+
+## Inputs
+
+The role's master document and its Check-ins section.
+
+## Procedure
+
+The container is temporary: anything not pushed, posted or scheduled is lost when it is reclaimed.
+
+1. **Check-ins** are scheduled tasks that fire into the session that created them. Create one per depth, each holding only the [one-line pointer](check-in.md#schedule-and-resume). On taking over, disable the previous session's tasks.
+2. **GitHub is REST only** (GraphQL is blocked): open pull requests with `gh api repos/<owner>/<repo>/pulls -F body=@<file>`, never as drafts (REST can't mark one ready), and without auto-merge. Merge on green with [`env/merge-when-green.sh`](../../../env/merge-when-green.sh) `<owner/repo> <number>`, run in the background; it stops when the container does, so restart it for every open pull request after a restart.
+3. **Run the check CI runs**, not the bare one: with the pinned Otto from `otto.toml`, `python3 scripts/astrid_dev.py check --base $(git rev-parse origin/main) --event <file holding {}>`.
+4. **Post to boards** with `python3 scripts/boards.py post`, after setting your identity once with `boards.py whoami`.
+5. **A permission refusal stands.** Never retry it another way, or in another session; put the exact command on the release page's Waiting on the owner.
+
+## Completion
+
+The check-ins are scheduled from pointers, every open pull request has a waiter, and nothing the role needs is only in the container.

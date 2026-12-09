@@ -7,7 +7,7 @@
 **Freeze:** not set yet
 **Cut:** not set yet
 
-This page is the release's master document and the Lead's ([Lead](../../agent/roles/leader.md)). On taking over, the Lead first works through its **Moved in** table ([pick up](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release)). It holds current state only, at most 1,500 words of hand-written prose; the Moved in and out, Issues and Plan status sections are generated; history lives in git and on the boards.
+This page is the release's master document and the Lead's ([Lead](../../agent/roles/leader.md)); a new Lead starts here ([take over as Lead](../../agent/roles/leader/take-over-as-lead.md)). On taking over, the Lead first works through its **Moved in** table ([pick up](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release)). It holds current state only, at most 1,500 words of hand-written prose; the Moved in and out, Issues and Plan status sections are generated; history lives in git and on the boards.
 
 This is the release's master page: the owner, the Lead and a replacement Lead start here, and it links every other document of the release. Its hand-written prose, outside generated blocks, tables and code fences, has a budget of 1,500 words. Procedure lives in the skills under `agent/` and is linked, never restated; history lives in git and the boards. Delete this paragraph.
 
@@ -62,6 +62,10 @@ Write "Not set yet" until the release lead sets it. Live progress is on the boar
 Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this release adds or narrows.
 
 Release-wide decisions in force, current state only. One bullet each: `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`. When a ruling changes, rewrite the bullet and update who and when; delete a ruling that is done or expired. Never write "superseded" or "historical".
+
+## Waiting on the owner
+
+What only the owner can decide, current state only. One bullet each: `- **<topic>:** <the question, and the default if the owner says nothing> (asked <D Mon YYYY>[, <post link>])`. Delete a bullet once its answer is recorded under Rulings. Write `Nothing` when empty.
 
 ## Moved in and out
 

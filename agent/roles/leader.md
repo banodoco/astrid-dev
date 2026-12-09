@@ -43,6 +43,8 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Each check-in reads `python3 scripts/astrid_dev.py task pulse` and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
+To take over a running release, follow [take over as Lead](leader/take-over-as-lead.md).
+
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 
 ## Always: Lead responsibilities
@@ -64,6 +66,7 @@ Prepare a release with [Prepare a release](../shared/workstreams/scope-release.m
 10. **At release open, sweep known issues and frictions** using [release open](../shared/workstreams/release.md#how-a-release-runs).
 11. **When most release work has landed, qualify the candidate** using [release qualification](../shared/workstreams/release-qualification.md).
 12. **After publishing, run the [retrospective](leader/retrospective.md)** before your session retires: what the release taught about the process, filed where it gets fixed, and every unshipped item handed to a live owner.
+13. **Unblock it yourself.** When a tool refuses work that was proven, suspect the tool first: fix it by Dev PR with a test, never by editing the record to pass. When the fix is yours (a tool, a stamp, a record), make it and tell the lanes; don't hand the card back. Before calling a lane idle, read its deployer's latest STATUS: cards usually became ready after its last tick.
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
