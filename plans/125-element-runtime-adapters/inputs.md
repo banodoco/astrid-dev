@@ -18,6 +18,8 @@
 
 **Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. D1 (5 Dec 2026) authorizes stage 1, and the [Lead placement](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7459186579) assigns RS1 only to `r17-p87-manager`.
 
+**Release 18 continuation in the existing lane (owner directive, 9 Dec 2026):** EA-2 and EA-3 run in dependable without entering Release 17's cut, under [Lead decision #2795/7560166323](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7560166323). `r17-p87-manager` is the single Plan 125 manager for this continuation (or one named replacement if its chat cannot resume). The manager must rewrite the stage-level EA-2 and EA-3 rows into bounded cards with exact paths, dependencies and focused proofs before dispatch. Work remains $0 and CPU-only.
+
 **Readiness:** 2026-12-06 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:c4d25e6df534a5fe4c7578e6706b11be8a9e075f41a8117934744f36aecc08db
 
 ## Owner decisions
