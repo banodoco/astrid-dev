@@ -41,7 +41,7 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
    | `OVER CAP` | more open writers than the lane's cap | release dead chats (step 6) |
 
 2. **Answer every proof.** The deployer accepts the proofs that pass `task accept`'s checks. You get the ones its Deployer line routes to you, and the ones it refused, with the command's reason. For each:
-   - **accept**, with `task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling>`. The RULING replies to the READY-PROOF by its comment id or message_id. It accepts claims left you agree with. It also passes a red run when you have compared it with a base run by test id: say `0 new failures by id` and name the base run in the same RULING;
+   - **accept**, with `task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling>`. The RULING replies to the READY-PROOF by its comment id or message_id. It accepts claims left you agree with. It also passes a red run when you have compared it with a base run by test id, with `python3 -I scripts/ci_compare.py <proof run URL> [--base <run>] [--known <file>]` ([green 3A](../../shared/workstreams/green.md#3a-no-new-failures)): quote its final `ci compare: …` line and name the base run in the same RULING, and rule on every `new` id;
    - **or** post a RESUME to the holder that says what to fix.
 
    No READY-PROOF waits longer than one tick.
