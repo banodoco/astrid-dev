@@ -6,9 +6,9 @@
 
 **Goal:** One H3 request can run several sampling passes, with the frame and audio transforms between them, so de-rope, edit-then-extend, refine and repair are single, exact, explainable jobs.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** 01a257d2-96ea-7000-913a-a4cb5b862afd
 
 **Estimate:** 15–23 days (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
 
