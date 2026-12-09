@@ -26,6 +26,8 @@ Per-job: every new and missing id is listed with the proof jobs it failed on (mi
 with a "new by job" count table, so OS-scoped failures show. Classification is per job group (job name with shard
 numbers dropped): a proof job is compared with the base jobs of the same group, so a test that fails on proof macOS is
 "already failing" only if it failed on base macOS; a proof-only group falls back to the union of all base test jobs.
+A proof-only group's failure that the base had only on other jobs is "already failing elsewhere" (listed with both
+job lists, counted on the final line when non-zero, never blocking).
 Exit 0: nothing new and nothing missing. Exit 1: new failures or missing tests. Exit 2: bad input or refusal.
 """
 import argparse
@@ -305,9 +307,13 @@ def classify(base_logs, proof_logs, known):
         return out
 
     pooled = {k: set() for k in ("regression", "no-baseline", "preexisting", "fixed", "missing")}
+    elsewhere = set()
     for key, names in groups.items():
         base = union(bkeys.get(key) or list(base_jobs), base_jobs)
         part = bd.sort_results({"base": base}, union(names, proof_jobs))
+        if not bkeys.get(key):  # proof-only group: failing on the union means failing on some other base job group
+            elsewhere.update(part["preexisting"])
+            part = {**part, "preexisting": []}
         for k, v in part.items():
             if k != "missing" or bkeys.get(key):  # a proof-only group cannot lose a test of the base
                 pooled[k].update(v)
@@ -317,7 +323,8 @@ def classify(base_logs, proof_logs, known):
     red = [n for n in newall if _in(n, known)]
     new = [n for n in newall if n not in red]
     failing = sorted(pooled["preexisting"] - set(newall))
-    fixed = sorted(pooled["fixed"] - set(newall) - set(failing))
+    away = sorted(elsewhere - set(newall) - set(failing))
+    fixed = sorted(pooled["fixed"] - set(newall) - set(failing) - set(away))
     missing = sorted(pooled["missing"])
 
     def failed_on(node):
@@ -326,20 +333,26 @@ def classify(base_logs, proof_logs, known):
     def passed_on(node):
         return sorted(n for n, r in base_jobs.items() if r.get(node) == bd.PASS)
 
-    jobs = {"new": {n: failed_on(n) for n in new}, "known_red": {n: failed_on(n) for n in red},
+    def failed_base(node):
+        return sorted(n for n, r in base_jobs.items() if r.get(node) == bd.FAIL)
+
+    jobs = {"already_failing_elsewhere": {n: {"proof_jobs": failed_on(n), "base_jobs": failed_base(n)} for n in away},
+            "new": {n: failed_on(n) for n in new}, "known_red": {n: failed_on(n) for n in red},
             "already_failing": {n: failed_on(n) for n in failing}, "missing": {n: passed_on(n) for n in missing}}
     by_job = {}
     for n in new:
         for j in jobs["new"][n]:
             by_job[j] = by_job.get(j, 0) + 1
     return {"new": new, "known_red": red, "already_failing": failing, "fixed": fixed, "missing": missing,
-            "regression": [n for n in regression if n in new], "no_baseline": [n for n in nobase if n in new],
+            "already_failing_elsewhere": away, "regression": [n for n in regression if n in new], "no_baseline": [n for n in nobase if n in new],
             "jobs": jobs, "new_by_job": dict(sorted(by_job.items(), key=lambda kv: (-kv[1], kv[0])))}
 
 
 def ruling_line(proof, base, reason, res, known_used):
     line = (f"ci compare: proof {proof['id']} vs base {base['id']} ({base['sha'][:8]}, {reason}): new {len(res['new'])}, "
             f"already failing {len(res['already_failing'])}, fixed {len(res['fixed'])}, missing {len(res['missing'])}")
+    if res["already_failing_elsewhere"]:
+        line += f", already failing elsewhere {len(res['already_failing_elsewhere'])}"
     return line + (f", known red {len(res['known_red'])}" if known_used else "")
 
 
@@ -357,6 +370,12 @@ def render(proof, base, reason, res, known_used):
     others = [("already failing", "already_failing"), ("fixed", "fixed"), ("missing", "missing")]
     if known_used:
         others.insert(0, ("known red", "known_red"))
+    if res["already_failing_elsewhere"]:
+        ids = res["already_failing_elsewhere"]
+        lines.append(f"already failing elsewhere ({len(ids)}; failed only on other base jobs, not blocking):")
+        for n in ids:
+            d = res["jobs"]["already_failing_elsewhere"][n]
+            lines.append(f"  {n}  proof: [{', '.join(d['proof_jobs'])}]  base: [{', '.join(d['base_jobs'])}]")
     for title, key in others:
         ids = res[key]
         lines.append(f"{title} ({len(ids)})" + (f", first {SHOW}:" if len(ids) > SHOW else ":" if ids else ""))

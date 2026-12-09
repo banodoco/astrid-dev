@@ -236,6 +236,28 @@ class CiCompareTests(unittest.TestCase):
         self.assertEqual(res["buckets"]["already_failing"], ["a.py::red"])
         self.assertEqual(res["buckets"]["jobs"]["new"]["a.py::x"], ["host-spawn (macos-latest)"])
 
+    def test_already_failing_elsewhere(self):
+        base = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"]))]
+        proof = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"])),
+                 ("host-spawn (ubuntu-latest)", "failure", log(failed=["a.py::spawn"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["buckets"]["already_failing"], ["a.py::spawn"])  # also failing in its own group
+        self.assertEqual(res["buckets"]["already_failing_elsewhere"], [])
+        proof = [proof[0], ("darwin-native", "success", log(["a.py::spawn"])), proof[2]]
+        base = [("tests", "success", log(["a.py::x"])), ("darwin-native", "failure", log(failed=["a.py::spawn"]))]
+        code, res = self._jobs(base, proof)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["buckets"]["already_failing"], [])
+        self.assertEqual(res["buckets"]["already_failing_elsewhere"], ["a.py::spawn"])
+        self.assertEqual(res["buckets"]["jobs"]["already_failing_elsewhere"]["a.py::spawn"],
+                         {"proof_jobs": ["host-spawn (ubuntu-latest)"], "base_jobs": ["darwin-native"]})
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertIn("a.py::spawn  proof: [host-spawn (ubuntu-latest)]  base: [darwin-native]", out)
+        self.assertTrue(out.strip().endswith("missing 0, already failing elsewhere 1"))
+        code, out, _ = self.go(self.pair(shards(1, 1), shards(1, 1)), "2")
+        self.assertNotIn("elsewhere", out)
+
     def test_proof_only_job_is_reported_not_refused(self):
         base = [("tests", "success", log(["a.py::x"]))]
         proof = [("tests", "success", log(["a.py::x"])),
