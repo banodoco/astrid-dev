@@ -5171,15 +5171,26 @@ def _dev_review_by_hand(ctx, row):
     """A carried review row's hand-recorded round and its ACCEPT receipt (_DEV_REVIEW_BY_HAND), or
     None for any other row. The receipt must exist and say ACCEPT."""
     hand = _DEV_REVIEW_BY_HAND.match(row.progress)
-    if (not hand or not re.match(r"R\d+-\d+-", row.task_id) or not _DEV_REVIEW.fullmatch(row.task_id)
-            or _DEV_USED.search(row.progress)
+    used = _DEV_USED.search(row.progress)
+    matching_used = bool(
+        hand and used and row.progress.startswith("[x]")
+        and row.progress[:used.start()].rstrip().endswith(";")
+        and used.end() == len(row.progress.rstrip())
+        and tuple(map(int, used.groups())) == (int(hand[1]), int(hand[2])))
+    if (not hand
+            or not (re.match(r"R\d+-\d+-", row.task_id)
+                    or re.fullmatch(r"RS\d+", row.task_id))
+            or not _DEV_REVIEW.fullmatch(row.task_id)
+            or (used and not matching_used)
             or int(hand[1]) > int(hand[2]) or int(hand[2]) != _dev_maximum(row)):
         return None
     item, receipt = _dev_issue_comment(ctx, hand[3])
     body = (item.get("body") or "").replace("\r\n", "\n").strip()
     if not re.search(r"\bACCEPT\b", body):
         raise ValueError(f"{row.task_id}: receipt {receipt} does not record an ACCEPT")
-    return f"[x] Round {hand[1]}/{hand[2]}; verdict: ACCEPT {receipt}", body
+    progress = (row.progress if matching_used else
+                f"[x] Round {hand[1]}/{hand[2]}; verdict: ACCEPT {receipt}")
+    return progress, body
 
 
 def _dev_review_by_hand_state(workspace, args):
