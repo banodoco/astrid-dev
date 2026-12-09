@@ -19,6 +19,9 @@ runs' final result lines (sequential runs, such as a GitHub job's several pytest
 pytest output that a test prints from an inner run is not counted), plus the failed subtests, which
 pytest counts in "N failed" but gives no summary row; each is read from its SUBFAILED(...) progress line and keyed
 "<nodeid> SUBFAILED(<params>)". A failed subtest with no entry on a baseline takes its parent test's status there.
+Without -rA that section lists only failures, so each run's statuses also come from its verbose progress lines
+("<id> PASSED [ 2%]", xdist's "[gw0] [ 2%] PASSED <id>", or a bare "PASSED [ 2%]" after the id's line), read only
+before the FAILURES/ERRORS/summary sections; a failure anywhere wins.
 A log with such a section but no final result line is truncated: bad input. A log with no such section (bare
 PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored.
 Exit 0: nothing that blocks. Exit 1: regressions; also missing with --fail-on-missing, and no-baseline with
@@ -33,6 +36,13 @@ _LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (.+)$")
 _STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 _FINAL = re.compile(r"^=*\s*((?:\d+ (?:failed|passed|errors?|skipped|deselected|xfailed|xpassed)\b|no tests ran\b).*) in [\d.]+s\b")
 _SUMMARY = re.compile(r"^=+ short test summary info =+$")
+# Verbose (-v) progress lines: "tests/x.py::test_y PASSED  [ 2%]", xdist's "[gw0] [ 2%] PASSED tests/x.py::test_y",
+# and, when test output interrupts the line, a bare "PASSED  [ 2%]" with the id on the line before.
+_PROGRESS = re.compile(r"^(\S+::.*?)\s+(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+\[\s*\d+%\]$")
+_PROGRESS_XDIST = re.compile(r"^\[gw\d+\]\s+\[\s*\d+%\]\s+(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+(\S+::.*)$")
+_PROGRESS_BARE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+\[\s*\d+%\]$")
+_BARE_ID = re.compile(r"^[\w./-]+::\S+$")
+_SECTION_END = re.compile(r"^=+ (?:FAILURES|ERRORS|short test summary info|warnings summary) =+$")
 _SUBFAILED = re.compile(r"^(\S+::\S+) SUBFAILED(\(.*?\))\s+\[\s*\d+%\]$")
 PASS, FAIL = "passed", "failed"
 
@@ -117,6 +127,26 @@ def _top_level_runs(lines):
     return runs, problems
 
 
+def _progress_lines(lines):
+    """(status, node id) from the verbose progress lines of one run's lines. Only the part before the FAILURES/ERRORS/
+    summary sections is read, so output that a test prints from an inner pytest run is not counted; logging lines such
+    as "ERROR    astrid.core..." carry no "[ N%]" and never match."""
+    for i, line in enumerate(lines):
+        if _SECTION_END.match(line):
+            return
+        m = _PROGRESS.match(line)
+        if m:
+            yield m.group(2), _node_id(m.group(1))
+            continue
+        m = _PROGRESS_XDIST.match(line)
+        if m:
+            yield m.group(1), _node_id(m.group(2))
+            continue
+        m = _PROGRESS_BARE.match(line)
+        if m and i and _BARE_ID.match(lines[i - 1]):
+            yield m.group(1), lines[i - 1]
+
+
 def _result_lines(path):
     """(status, node id) for the lines of one log that count: each of the log's own runs' summary sections and failed
     subtests (see _top_level_runs), or every line of a log with no summary section at all (bare PASSED/FAILED lines)."""
@@ -127,14 +157,17 @@ def _result_lines(path):
     if not any(_SUMMARY.match(line) or _HEADER.match(line) or _STEP.match(line) for line in lines):
         for line in lines:
             m = _LINE.match(line)
-            if m:
+            if m and "::" in m.group(2):
                 yield m.group(1), _node_id(m.group(2))
+        yield from _progress_lines(lines)
         return
     runs, problems = _top_level_runs(lines)
     if problems or not runs:
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
+        # A summary without -rA lists only failures; passes come from the verbose progress lines.
+        yield from _progress_lines(lines[begin:end])
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
