@@ -3319,8 +3319,9 @@ def _dev_task_release_guard(workspace, args):
         return [f"{row.task_id}: release an open non-review task card"]
     held = _DEV_HOLDER.search(row.progress)
     if not held:
-        # A RESERVATION holds its card from its own post, before its progress PR reaches main.
-        if not (_dev_unclaimed_progress(row.progress) and reserved):
+        # The open RESERVATION is authoritative whether Progress is still unclaimed or records the
+        # work without parsing a holder; only its exact holder may be released.
+        if not reserved:
             return [f"{row.task_id}: no holder is recorded; nothing to release"]
         if reserved != args.expected_holder:
             return [f"{row.task_id}: held by {reserved} on the plan board, not {args.expected_holder}; "
@@ -4508,7 +4509,8 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
 
 def _dev_accept_also_text(also):
     """The Progress and MERGED words for a card's other repositories; empty for one repository."""
-    return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} run {item['run']}; "
+    return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} "
+                   f"run https://github.com/{item['repository']}/actions/runs/{item['run']}; "
                    for item in also)
 
 

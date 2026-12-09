@@ -3619,12 +3619,34 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
         comment = other.rsplit("-", 1)[1]
-        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none",
-                      self.tasks.read_text(encoding="utf-8"))
+        run = f"https://github.com/{agent}/actions/runs/10"
+        also = f"also {agent}@{self.head} READY-PROOF #{comment} run {run}; "
+        expected = also + "claims left: none"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(expected, text)
         merged = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none", merged)
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
-                             "--holder", "worker-two", dry_run=True)
+        self.assertIn(expected, merged)
+        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # CS-4 (#2822 7535915412): the malformed writer put the issue-comment URL where the
+        # dependency reader requires #id, and a bare run id where it requires the Actions URL.
+        malformed = f"also {agent}@{self.head} READY-PROOF {other} run 10; "
+        self.tasks.write_text(text.replace(also, malformed, 1), encoding="utf-8")
+        state = self.state()
+        comments = state["comments"][str(self.board)]
+        comments[-1]["body"] = comments[-1]["body"].replace(also, malformed, 1)
+        self.set_state(state)
+        self.refused("record each other repository", "task-claim", *claim)
+        # Normalizing only Progress is insufficient: the MERGED closed line is dependency evidence
+        # too. Rerunning accept rewrites that line from the corrected row through the marker upsert.
+        self.tasks.write_text(text, encoding="utf-8")
+        self.refused("MERGED closed line does not match the recorded dependency evidence",
+                     "task-claim", *claim)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other))
+        self.assertIn(expected, self.state()["comments"][str(self.board)][-1]["body"])
+        result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
     def test_accept_lands_each_repository_of_a_two_repository_card_on_its_own_forward_merge(self):
@@ -3661,7 +3683,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
         comment = other.rsplit("-", 1)[1]
-        expected = f"also {agent}@{merge} READY-PROOF #{comment} run 12; claims left: none"
+        run = f"https://github.com/{agent}/actions/runs/12"
+        expected = f"also {agent}@{merge} READY-PROOF #{comment} run {run}; claims left: none"
         stale = f"also {agent}@{merge} READY-PROOF #{comment} run 10;"
         text = self.tasks.read_text(encoding="utf-8")
         self.assertIn(expected, text)
@@ -3669,6 +3692,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(expected, merged)
         self.assertNotIn(stale, merged)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
 
     def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
         # Dependents read the MERGED post that task close writes; accept writes its own
@@ -4020,6 +4046,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
         claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
+
+    def test_release_of_a_reservation_only_stale_hold_unblocks_accept(self):
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.accept_setup()
+        stale = "worker-b"
+        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {stale}\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:{stale} -->")
+        text = self.tasks.read_text(encoding="utf-8")
+        progress = "[ ] fixed by the orchestrator; READY-PROOF is posted; the latest holder exited"
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", progress, 1), encoding="utf-8")
+        held = SimpleNamespace(plan=self.plan, held=True)
+        lines = _dev_task_ready_lines(self.workspace, held)
+        self.assertTrue(lines[0].startswith(f"HELD D-1 by {stale} "), lines)
+        self.refused_accept(f"READY-PROOF is from {self.WORKER}, an earlier holder, but {stale} "
+                            "holds the card")
+        release = (self.plan, "D-1", "--session", self.ORCHESTRATOR, "--reason", "holder exited")
+        self.refused(f"held by {stale} on the plan board", "task-release", *release,
+                     "--expected-holder", self.WORKER)
+        result = self.invoke("task-release", *release, "--expected-holder", stale)
+        self.assertTrue(result.ok, result.render())
+        # The reservation is authoritative even when Progress has neither a holder nor an unclaimed cell.
+        self.assertIn(progress, self.tasks.read_text(encoding="utf-8"))
+        self.assertEqual(_dev_task_ready_lines(self.workspace, held), ["0 held, 0 open"])
+        self.accepted("task-accept", *self.accept_args(session=self.ORCHESTRATOR))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head}; READY-PROOF {self.ready};",
+                      self.tasks.read_text(encoding="utf-8"))
 
     def test_release_frees_a_reservation_whose_row_no_longer_exists(self):
         # Plan 09 (#2687 7437235050): 09-B was split into 09-B1 and 09-B2 after its claim, and its
