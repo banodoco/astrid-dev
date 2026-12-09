@@ -1443,30 +1443,26 @@ def _dev_dependency_merge(ctx, row, board, run):
     # retained at <sha>", or a hand-written clause such as 38-02's "original task ref retained
     # (verified); worker worktree cleanup unverified"); it is not landing evidence, so any
     # clause is accepted. A recorded release landing in it is still read below.
+    # A later row postscript may add evidence after the claims closed on the board, but cannot
+    # remove or rewrite them. Try the complete claims first so commas inside them remain valid;
+    # shorter alternatives end only at a postscript boundary. CR-4 gained such a postscript.
+    claim_options = [claims] + [claims[:found.start()] for found in re.finditer(r"[; ]", claims)]
+    claim_pattern = "|".join(re.escape(option) for option in claim_options)
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
-             rf"review \S.*?, claims left: (?P<claims>\S.*), \S.*")
+             rf"review \S.*?, claims left: (?:{claim_pattern}), \S.*")
     # task accept closes by fast-forward and writes its own closed line.
     accepted = (rf"closed: accepted by fast-forward, proof {re.escape(proof)} "
                 rf"\(READY-PROOF {re.escape(ready_link)}\), {re.escape(also)}"
-                rf"claims left: (?P<claims>\S.*), branch retained at {merge}")
+                rf"claims left: (?:{claim_pattern}), branch retained at {merge}")
     ordinary = re.fullmatch(shape, closed[0]) if len(closed) == 1 else None
     fast_forward = re.fullmatch(accepted, closed[0]) if len(closed) == 1 else None
-
-    def claims_match(closed_line):
-        # A later postscript may add evidence, but cannot remove or rewrite the claims closed
-        # on the board. CR-4 gained such an orchestrator postscript after its manual closure.
-        if not closed_line:
-            return False
-        closed_claims = closed_line["claims"]
-        return (claims == closed_claims or claims.startswith(closed_claims + " ")
-                or claims.startswith(closed_claims + ";"))
 
     closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
     if (merged.run != run or not closer
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
             or len(closed) != 1
-            or not (claims_match(ordinary) or claims_match(fast_forward))):
+            or not (ordinary or fast_forward)):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
     repository, branch = _dev_merge_repository(ctx, merge, proof)
