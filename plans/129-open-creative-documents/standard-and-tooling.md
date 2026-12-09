@@ -4,6 +4,8 @@
 
 The concise [design principles](design-principles.md) govern this investigation: standardize composition, not creation. Any compatible audiovisual producer can participate through materialized media or a generic adapter, and optional pack abstractions do not become mandatory format dependencies.
 
+The 2026-12-09 planning refinement in [shared end-state and ownership](end-state.md) proposes a single independent semantic engine for these tools and for Astrid's eventual adoption; it does not freeze the grammar or implementation language.
+
 ## Project boundary
 
 The owner separated independent format development from Astrid adoption. The standard, tools, adapters, conformance corpus and reference renderer must work without Astrid; existing Astrid contracts are research and compatibility inputs, not dependencies. No Astrid integration, migration, production parity or release qualification is in Plan 129. [Plan 130](../130-adopt-open-timeline-format/plan.md) consumes the standalone versioned outputs and owns the later adoption. Where this brief describes integrated authority, it specifies the future consumer boundary, not a Plan 129 implementation task.

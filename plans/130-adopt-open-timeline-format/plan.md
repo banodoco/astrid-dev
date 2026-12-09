@@ -2,15 +2,15 @@
 
 **Project:** Adopt the open timeline format in Astrid
 
-**Goal:** Existing and new Astrid timelines use the independently developed open timeline format without losing editable work, resource identity, supported capabilities, revision history or rendering behavior.
+**Goal:** Astrid uses the independent open timeline semantic representation for existing and new projects, with lossless supported migration, interoperable text/visual/API views and compatible render adapters, preserving authoritative workspace identity, editable work, history and rendering behavior.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** TBD — assess the migration after the standalone specification and supported capability profiles are available.
+**Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the shared engine in Plan 129 and authoritative edit cutover in Plan 102. See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
-**Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; owner run authority and release placement.
+**Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and release placement.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
@@ -20,9 +20,9 @@
 
 ## Outcome and scope
 
-Adopt the released, independently usable output of [Plan 129](../129-open-creative-documents/plan.md) as Astrid's timeline format. Inventory all existing consumers, authored and compiled representations, media and code references, shot and occurrence revisions, pack rendering contracts, native editing and history paths. Establish exact mapping of supported existing semantics and extension fields, report any gaps, and plan a safe staged conversion for existing projects and tools. Use the independent parser, validation, formatting, operation and rendering contracts where appropriate; keep Astrid-specific storage, grants, commit authority and UX in Astrid. Preserve existing editable work and behavior; eliminate obsolete duplicate schema/serialization/operation paths only after verified migration and parity.
+Adopt the released, independently usable output of [Plan 129](../129-open-creative-documents/plan.md) as Astrid's timeline format. Inventory all existing consumers, authored and compiled representations, media and code references, shot and occurrence revisions, pack rendering contracts, native editing and history paths. Establish exact mapping of supported existing semantics and extension fields, report any gaps, and plan a safe staged conversion for existing projects and tools. Use the independent parser, validation, formatting, query/evaluation and rendering contracts through version-pinned bindings; preserve Astrid's storage, grants, commit authority and UX. Plan 130 owns read/inspection and representation adapters, migration and the renderer bridges; Plan 102 owns authoritative edit and optimistic edit-preview wiring to the same engine, not a second implementation. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) defines the boundary. Preserve existing editable work and behavior; eliminate obsolete duplicate schema/serialization/operation paths only after verified migration and parity.
 
-Out: owning or redesigning the independent standard, requiring Astrid for standalone implementation, unrelated modality editors, a speculative rewrite of Runtime or its authoritative commit infrastructure, silent loss of unsupported content, destructive migration or release authorization from this planning record. A missing standard capability is an explicit upstream compatibility question, not justification for a private incompatible dialect.
+Out: owning or redesigning the independent standard, requiring Astrid for standalone implementation, unrelated modality editors, a speculative rewrite of Runtime or its authoritative commit infrastructure, silent loss of unsupported content, destructive migration or release authorization from this planning record. A missing standard capability is an explicit upstream compatibility question, not justification for a private incompatible dialect. Keep the current Runtime as single writer; canonical payloads may remain structured, revisioned data rather than literal text files. Decide this only against exact semantics, digests and recovery evidence.
 
 ## Existing work and decision
 
@@ -30,15 +30,15 @@ Owner direction on 2026-12-07: first build the open timeline format independentl
 
 ## Sequence and readiness
 
-Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventory consumers and semantic mapping; challenge migration/cutover alternatives; qualify imports/exports and bridges on representative existing projects; migrate with backup, recovery and independently checked parity; route and retire superseded paths only after accepted evidence. [Tasks](tasks.md) are an outline, not dispatch authority. Resolve all unsupported data, capability and rollback decisions before write/cutover. No release or product run assigned.
+Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventory consumers and semantic mapping; challenge migration/cutover alternatives; prove export/import and read-only adapters on representative projects first; build reversible migration and client/renderer candidate adapters; integrate the Plan 102 authoritative edit-provider candidate before real-project migration, recovery and parity qualification; retire old representation paths only after accepted evidence. Prepare conversion, not destructive writes, before the jointly agreed cutover gate. [Tasks](tasks.md) are an outline, not dispatch authority. Resolve all unsupported data, capability and rollback decisions before write/cutover. No release or product run assigned.
 
 ## Interfaces and handoff
 
-Consumes exact independent specification/grammar, supported profiles, reference parser/validator/formatter/edit tools, renderer/adapter boundary, conformance corpus and compatibility reports from Plan 129. Consumes the actual Astrid Runtime/Agent/App/schema and pack revisions, current supported behavior and Plan 100/102/125/126/128 handoffs. Produces source-linked inventory and migration mapping, versioned conversion and compatibility tools, supported integrated candidate, data-preservation and rollback evidence, and a retirement ledger. Preserve one authoritative workspace writer. Product repository landing, release qualification and old-path removal require their separately authorized routes.
+Consumes exact independent specification/grammar, supported profiles, semantic engine/bindings, reference parser/validator/formatter/edit tools, renderer/adapter boundary, conformance corpus and compatibility reports from Plan 129. Provides the approved mapping and staged migration/adapter candidate to Plan 102; consumes its authoritative commit and preview parity receipt (TE-5) before AOT-6. Share one integrated baseline and review rather than count integration twice. Consumes the actual Astrid Runtime/Agent/App/schema and pack revisions, current supported behavior and Plan 100/102/125/126/128 handoffs. Produces source-linked inventory and migration mapping, versioned conversion and compatibility tools, host resource resolver and renderer adapters, supported integrated candidate, data-preservation and rollback evidence, and a retirement ledger. Preserve one authoritative workspace writer. Product repository landing, release qualification and old-path removal require their separately authorized routes.
 
 ## Completion
 
 - A representative set of real legacy Astrid projects converts and reopens in the open format; compare exact identities, timing, layer order, asset/variant references, shot definitions/occurrences, parameters, opaque extension fields, statuses, revision/history and render/audio behavior for the supported profiles. Document any unrepresentable material and its approved preservation or refusal; no silent drop.
 - The same migrated document is inspected/edited through text, visual editor and API with the existing authority, conflict/undo and publication semantics; independent tools can consume supported exported documents without Astrid. Verify rendering against agreed profile tolerances.
 - Exercise interrupted migration, duplicate identity, missing dependency, incompatible capability/version, unauthorized/stale writes, unknown extensions, backup and rollback. Existing publications remain reproducible; unresolved data remains accessible rather than corrupted.
-- Retire only proved superseded paths after parity and approved release integration. Record exact candidate, conformance/version pins, test results and limitations. This is contribution to LS-007, not automatic closure or authorization to change releases.
+- Retire only proved superseded representation and compatibility paths after parity and approved release integration; coordinate operation/provider retirement with Plan 102. Record the retained status of timeline-schema, vendored timeline-ops and timeline-composition rather than assuming every consumer can be deleted. Record exact candidate, conformance/version pins, test results and limitations. This is contribution to LS-007, not automatic closure or authorization to change releases.

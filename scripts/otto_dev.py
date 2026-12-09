@@ -1426,6 +1426,12 @@ def _dev_dependency_merge(ctx, row, board, run):
     if not match:
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
     merge, ready_link, proof, also, claims = match.groups()
+    # task accept records its approval at the end of the claims; whatever a hand adds after it
+    # ("; continue <branch> <sha> ...", "see HANDOVER ...") is a note, not a part of the claims
+    # the MERGED closed line carries.
+    approved = re.match(r"(.*? \(approved by https://github\.com/[^\s()]+\))(?:[;,]\s|\s|$)", claims)
+    if approved:
+        claims = approved[1]
     others = _DEV_ACCEPT_ALSO.findall(also)
     if len(others) != also.count("also "):
         raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
@@ -1912,7 +1918,12 @@ def _dev_message(workspace, *, run, actor, role, kind, body, marker, to="all",
 
 
 def _dev_board_run(workspace, board):
-    return _dev_parse_message(workspace, board.get("body") or "").run
+    body = board.get("body") or ""
+    # A board opened by hand repeats its title as the body's first line, ahead of the header.
+    first, newline, rest = body.partition("\n")
+    if newline and first.rstrip("\r") == board.get("title"):
+        body = rest
+    return _dev_parse_message(workspace, body).run
 
 
 def _dev_post(workspace, ctx, board, args, kind, body, marker, role="manager", replace=None,
@@ -5886,7 +5897,12 @@ def _dev_move_effects(workspace, args):
     body = (f"Plan {ctx.number} moved from Release {source} to Release {destination} "
             f"(owner, {args.date}); continue {args.continue_ref}. Ruling: {args.ruling}")
     for release in (source, destination):
-        board = _dev_board(ctx, title=f"board: release {release} lead")
+        # A release with no Lead yet has no Lead board: the receiving page's Moved in table is
+        # its record until it has one (move-to-release). The source Lead's own board must exist.
+        board = _dev_board(ctx, title=f"board: release {release} lead",
+                           missing=release == destination)
+        if board is None:
+            continue
         effects.append(_dev_post(workspace, ctx, board, args, "STATUS", body,
                                  f"<!-- otto:plan:{ctx.number}:move:{source}:{destination}:{args.date}:release:{release} -->",
                                  role="lead"))

@@ -2176,6 +2176,38 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         closed_line(lambda line: line.replace(f"proof {proof} ", f"proof {ready} ", 1))
         self.refused("MERGED closed line does not match", "task-claim", *claim)
 
+    def test_a_dependency_row_note_after_the_approval_does_not_break_its_closed_line(self):
+        # RS1.3 of plan 126 carried "; continue <branch> <sha> ... see HANDOVER" after the claims
+        # and approval that task accept wrote; TS-14 then read RS1 as unmerged.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        approval = "(approved by https://github.com/o/r/issues/1#issuecomment-5)"
+        post["body"] = post["body"].replace("claims left: none,", f"claims left: none {approval},", 1)
+        self.assertIn(approval, post["body"])
+        self.set_state(state)
+        row = self.tasks.read_text(encoding="utf-8")
+        edited = row.replace("claims left: none", f"claims left: none {approval}", 1)
+        self.tasks.write_text(edited, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        noted = edited.replace(approval, f"{approval}; continue x/y task/1/D-1 {'a' * 40} (note); see HANDOVER", 1)
+        self.assertNotEqual(noted, edited)
+        self.tasks.write_text(noted, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # A note with no approval before it is still a claims mismatch.
+        bare = row.replace("claims left: none", "claims left: none; see HANDOVER", 1)
+        self.tasks.write_text(bare, encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
         before = self.snapshot()
@@ -5146,7 +5178,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
-    def test_move_projects_release_carry_before_posting(self):
+    def move_fixture(self, boards=(17, 18)):
+        """Release 17 and 18 pages with the owner's ruling; a Lead board for each release in
+        `boards`. Release 17's is opened by hand, its title repeated ahead of the header."""
         from otto.boards import BoardMessage, format_message
 
         self.define()
@@ -5157,7 +5191,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             f"## Rulings\n\n- {ruling}\n", 1)
         source.write_text(text, encoding="utf-8")
         state = self.state()
-        for release in (17, 18):
+        for release in boards:
             number = state["next_issue"]
             state["next_issue"] += 1
             header = format_message(BoardMessage(
@@ -5166,12 +5200,29 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 reply_to=None, body="Scratch release board.",
                 from_session=self.LEAD, to_session="all"),
                 extra_types=self.workspace.config.board_type_extensions)
-            state["issues"].append({"number": number, "state": "open",
-                                    "title": f"board: release {release} lead", "body": header})
+            title = f"board: release {release} lead"
+            state["issues"].append({"number": number, "state": "open", "title": title,
+                                    "body": f"{title}\n{header}" if release == 17 else header})
             state["comments"][str(number)] = []
         self.set_state(state)
         args = (self.plan, "--session", self.LEAD, "--to", "18", "--date", "1 Dec 2026",
                 "--continue", "fresh")
+        return source, target, ruling, args
+
+    def test_move_posts_to_a_receiving_release_with_no_lead_board_yet(self):
+        _, target, ruling, args = self.move_fixture(boards=(17,))
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        self.assertIn(f"[Plan {self.plan}]", target.read_text(encoding="utf-8"))
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 1)
+        self.check()
+
+    def test_move_refuses_when_the_source_lead_board_is_missing(self):
+        _, _, ruling, args = self.move_fixture(boards=(18,))
+        self.refused_role("expected exactly one recorded board 'board: release 17 lead'",
+                          "plan-move", *args, "--ruling", ruling)
+
+    def test_move_projects_release_carry_before_posting(self):
+        source, target, ruling, args = self.move_fixture()
         self.refused("owner's dated ruling", "plan-move", *args, "--ruling", "not recorded")
         from records import release_branch_errors
         from release_carry import plan_lines
