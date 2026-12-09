@@ -1444,17 +1444,29 @@ def _dev_dependency_merge(ctx, row, board, run):
     # (verified); worker worktree cleanup unverified"); it is not landing evidence, so any
     # clause is accepted. A recorded release landing in it is still read below.
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
-             rf"review \S.*?, claims left: {re.escape(claims)}, \S.*")
+             rf"review \S.*?, claims left: (?P<claims>\S.*), \S.*")
     # task accept closes by fast-forward and writes its own closed line.
     accepted = (rf"closed: accepted by fast-forward, proof {re.escape(proof)} "
                 rf"\(READY-PROOF {re.escape(ready_link)}\), {re.escape(also)}"
-                rf"claims left: {re.escape(claims)}, branch retained at {merge}")
+                rf"claims left: (?P<claims>\S.*), branch retained at {merge}")
+    ordinary = re.fullmatch(shape, closed[0]) if len(closed) == 1 else None
+    fast_forward = re.fullmatch(accepted, closed[0]) if len(closed) == 1 else None
+
+    def claims_match(closed_line):
+        # A later postscript may add evidence, but cannot remove or rewrite the claims closed
+        # on the board. CR-4 gained such an orchestrator postscript after its manual closure.
+        if not closed_line:
+            return False
+        closed_claims = closed_line["claims"]
+        return (claims == closed_claims or claims.startswith(closed_claims + " ")
+                or claims.startswith(closed_claims + ";"))
+
     closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
     if (merged.run != run or not closer
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
             or len(closed) != 1
-            or not (re.fullmatch(shape, closed[0]) or re.fullmatch(accepted, closed[0]))):
+            or not (claims_match(ordinary) or claims_match(fast_forward))):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
     repository, branch = _dev_merge_repository(ctx, merge, proof)
