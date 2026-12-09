@@ -63,6 +63,7 @@ Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release
 This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 
 - **<topic>:** <ruling> (<who>, <D Mon YYYY>, <post link or id>)
+- **Known red:** `<test id>` fails on `<branch>` and is not this lane's to fix; pass it to `ci compare --known` (<who>, <D Mon YYYY>, <post link or id>)
 
 ## Context
 
