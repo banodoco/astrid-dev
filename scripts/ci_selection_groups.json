@@ -309,8 +309,10 @@
     "sweep-runtime": {
       "inputs": [
         "env/**",
+        "scripts/ci_compare.py",
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
+        "scripts/test_ci_compare.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_sweep_check.py"
       ]

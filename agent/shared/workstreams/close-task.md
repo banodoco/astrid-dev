@@ -41,7 +41,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
    - **Fast-forward.** If the task head contains the plan branch head (the worker merged it in and proved that commit), fast-forward the plan branch to the task head: `git push origin <task head>:refs/heads/<plan branch>`, never `--force`. Close with `--merge <task head> --run <the worker's focused-proof run>`. That run is on the exact merged commit, so there is no second proof. If the task head is already inside the plan branch, close the same way with no push.
    - **Behind.** If the plan branch has moved past the task head's base, don't merge. Send the card back: merge the current plan head in, push, re-prove.
    - **`--no-ff`** only when the worker cannot bring its branch up to date. Merge in a scratch worktree, run the task's focused proof on the merged tree, and push.
-   - The plan PR's full CI stays the quality gate: compare its failures with the base by test id; the bar is no new failures, never all green. Do not post a second MERGED by hand.
+   - The plan PR's full CI stays the quality gate: compare its failures with the base by test id with `python3 -I scripts/ci_compare.py <proof run URL> [--base <run>] [--known <file>]`, and quote its final `ci compare: …` line in the RULING or READY-PROOF; the bar is no new failures, never all green ([green 3A](green.md#3a-no-new-failures)). Do not post a second MERGED by hand.
    - At step 6, after cleanup, record the close:
 
      ```text

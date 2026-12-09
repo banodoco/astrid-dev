@@ -132,8 +132,6 @@ class FailOnMissingTests(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class StrictGateTests(unittest.TestCase):
@@ -210,3 +208,82 @@ class SequentialRunTests(unittest.TestCase):
                 p.write_text(log)
                 with self.assertRaises(bd.TruncatedLog):
                     bd.parse([str(p)])
+
+
+class VerboseProgressTests(unittest.TestCase):
+    """A summary section without -rA lists only failures; passes come from the verbose progress lines."""
+
+    HEAD = "============================= test session starts ==============================\n"
+    SUM = "=========================== short test summary info ============================\n"
+    STAMP = "2026-12-08T21:13:51.3428504Z "
+
+    def _parse(self, text):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t, "x.log")
+            p.write_text(text)
+            return bd.parse([str(p)])
+
+    def test_progress_lines_give_the_passes_next_to_a_failures_only_summary(self):
+        log = (self.HEAD + "tests/a.py::test_ok PASSED [ 50%]\ntests/a.py::test_bad FAILED [100%]\n"
+               + self.SUM + "FAILED tests/a.py::test_bad - assert 1\n= 1 failed, 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::test_bad": "failed"})
+
+    def test_timestamp_prefixes_and_padding_are_ignored(self):
+        log = "".join(self.STAMP + line + "\n" for line in (
+            "============================= test session starts ==============================",
+            "tests/a.py::test_ok PASSED  [  2%]",
+            "tests/a.py::T::test_p[a b] PASSED     [ 50%]",
+            "tests/a.py::test_err ERROR [100%]",
+            "=========================== short test summary info ============================",
+            "ERROR tests/a.py::test_err - boom",
+            "= 1 errors, 2 passed in 1.0s ="))
+        self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::T::test_p[a b]": "passed",
+                                            "tests/a.py::test_err": "failed"})
+
+    def test_logging_lines_are_not_results(self):
+        log = (self.HEAD + "tests/a.py::test_ok PASSED [100%]\n"
+               "ERROR    astrid.core.execution.generic_host:generic_host.py:18190 exiting after failure\n"
+               "FAILED   something that is not a test\n"
+               + self.SUM + "ERROR    astrid.core.x:y.py:1 noise\n= 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed"})
+        # and in a log with no summary section at all
+        self.assertEqual(self._parse("ERROR    astrid.core.x:y.py:1 noise\nPASSED tests/a.py::t\n"), {"tests/a.py::t": "passed"})
+
+    def test_bare_status_line_takes_the_id_from_the_line_before(self):
+        log = (self.HEAD + "tests/a.py::test_noisy\nsome printed output\n"
+               "tests/a.py::test_x\nPASSED [ 10%]\n" + self.SUM + "= 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::test_x": "passed"})
+
+    def test_xdist_lines(self):
+        log = (self.HEAD + "[gw0] [ 50%] PASSED tests/a.py::test_ok\n[gw1] [100%] FAILED tests/a.py::test_bad\n"
+               + self.SUM + "FAILED tests/a.py::test_bad - x\n= 1 failed, 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::test_bad": "failed"})
+
+    def test_subtest_progress_lines_and_inner_output_after_the_failures_header_are_not_tests(self):
+        log = (self.HEAD + "tests/a.py::T::test_s SUBPASSED(i=1) [ 50%]\ntests/a.py::T::test_s PASSED [100%]\n"
+               "=================================== FAILURES ===================================\n"
+               "tests/inner.py::test_printed FAILED [100%]\n"
+               + self.SUM + "= 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::T::test_s": "passed"})
+
+    def test_a_failing_test_with_a_failures_only_summary_is_a_regression(self):
+        base = self.HEAD + "tests/a.py::test_x PASSED [100%]\n" + self.SUM + "= 1 passed in 0.1s =\n"
+        cand = (self.HEAD + "tests/a.py::test_x FAILED [100%]\n" + self.SUM + "FAILED tests/a.py::test_x - e\n"
+                "= 1 failed in 0.1s =\n")
+        with tempfile.TemporaryDirectory() as t:
+            b, c, out = Path(t, "b.log"), Path(t, "c.log"), Path(t, "out")
+            b.write_text(base)
+            c.write_text(cand)
+            code = bd.main(["--baseline", f"main={b}", "--candidate", str(c), "--out", str(out)])
+            self.assertEqual((out / "regression.txt").read_text(), "tests/a.py::test_x\n")
+            self.assertEqual((out / "no-baseline.txt").read_text(), "")
+        self.assertEqual(code, 1)
+
+    def test_a_real_job_log_slice_with_rA_still_reads_the_same(self):
+        log = (self.HEAD + "tests/a.py::test_ok PASSED [ 50%]\ntests/a.py::test_bad FAILED [100%]\n" + self.SUM
+               + "PASSED tests/a.py::test_ok\nFAILED tests/a.py::test_bad - x\n= 1 failed, 1 passed in 0.1s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::test_bad": "failed"})
+
+
+if __name__ == "__main__":
+    unittest.main()
