@@ -4809,6 +4809,49 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-claim", *claim)
 
+    def test_fresh_review_ignores_closed_prior_findings_without_product_merges(self):
+        # Plan 125 RS1 round 2 (#2795 7578208842): record-only, carried and declined findings
+        # have no product merge, but must not prevent a fresh review of the integrated result.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        original = self.tasks.read_text(encoding="utf-8")
+        two_rounds = original.replace("Review rounds (at most 1 round)",
+                                      "Review rounds (at most 2 rounds)").replace(
+            "rounds used: 0 of 1", "rounds used: 0 of 2")
+        self.assertNotEqual(two_rounds, original)
+        self.tasks.write_text(two_rounds, encoding="utf-8")
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+
+        started = self.tasks.read_text(encoding="utf-8")
+        review_line = next(line for line in started.splitlines() if line.startswith("| R Review rounds"))
+        cells = review_line.split("|")
+        cells[3] = " D-1, R1.1, R1.2, R1.3 "
+        cells[-2] = (cells[-2].rstrip() + "; verdict: HOLD "
+                     "https://github.com/banodoco/astrid-dev/issues/3168#issuecomment-1; "
+                     "findings: R1.1,R1.2,R1.3 ")
+        findings = (
+            "| R1.1 Correct the record | N | D-1 | plans/01-demo/plan.md | Read the record | "
+            "[x] record correction landed in astrid-dev#17: plan corrected |\n"
+            "| R1.2 Carry the implementation | N | D-1 | demo.py | python3 -m unittest test_demo | "
+            "[x] carried to Release 18: exact finding and proof retained |\n"
+            "| R1.3 Decline existing coverage | N | D-1 | demo.py | python3 -m unittest test_demo | "
+            "[x] declined: existing coverage is sufficient |\n")
+        prior = started.replace(review_line, findings + "|".join(cells), 1)
+        self.tasks.write_text(prior.replace(
+            "[x] carried to Release 18: exact finding and proof retained |", "[ ] |"), encoding="utf-8")
+        self.refused("unmerged covered cards R1.2", "review-start",
+                     *self.review_args("reviewer-2", merge))
+
+        self.tasks.write_text(prior, encoding="utf-8")
+        self.accepted("review-start", *self.review_args("reviewer-2", merge))
+        self.assertIn("rounds used: 2 of 2; reviewer: reviewer-2;",
+                      self.tasks.read_text(encoding="utf-8"))
+
     def test_a_carried_review_row_keeps_its_release_and_plan_prefix(self):
         # Plan 31's R16-31-R (#2696 7487785989): review verdict refused "reviews exist only as R or
         # RS rows" for a review row carried from Release 16.
