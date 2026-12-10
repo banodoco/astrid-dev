@@ -64,33 +64,43 @@ jobs:
           ZXIpIGNsZWFyVGltZW91dChnLnRpbWVyKTsKICAgICBnLnRpbWVyID0gc2V0VGltZW91dCgoKSA9
           PiB7IGcudGltZXIgPSBudWxsOyB2b2lkIHRoaXMuZmx1c2hHcm91cChnKTsgfSwgZGVsYXkpOwog
           ICB9CmRpZmYgLS1naXQgYS90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMgYi90ZXN0cy9l
-          MmUvbG9jYWwvc3VwcG9ydC9hcHAudHMKaW5kZXggNzlhMDRkY2I2Li5iNDAyZGUxYTYgMTAwNjQ0
+          MmUvbG9jYWwvc3VwcG9ydC9hcHAudHMKaW5kZXggNzlhMDRkY2I2Li4wNGYzMjQyMDMgMTAwNjQ0
           Ci0tLSBhL3Rlc3RzL2UyZS9sb2NhbC9zdXBwb3J0L2FwcC50cworKysgYi90ZXN0cy9lMmUvbG9j
-          YWwvc3VwcG9ydC9hcHAudHMKQEAgLTE2OSw2ICsxNjksMjEgQEAgZXhwb3J0IGNvbnN0IHRlc3Qg
-          PSBiYXNlLmV4dGVuZDxvYmplY3QsIHsgaGFybmVzczogRGlyZWN0SGFybmVzczsgYnJvd3Nlcjog
-          QnJvd3MKICAgfSwgeyBzY29wZTogJ3dvcmtlcicgfV0sCiAgIGNvbnRleHQ6IGFzeW5jICh7IGJy
-          b3dzZXIsIGhhcm5lc3MgfSwgdXNlKSA9PiB7CiAgICAgY29uc3QgY29udGV4dCA9IGF3YWl0IGJy
-          b3dzZXIubmV3Q29udGV4dChoYXJuZXNzLmNvbnRleHRPcHRpb25zIGFzIFBhcmFtZXRlcnM8QnJv
-          d3NlclsnbmV3Q29udGV4dCddPlswXSk7CisgICAgLy8gVVMtUEkgcHJvb2Ytb25seSB0cmFjZTog
-          c2V0dGluZ3Mga2V5cywgZmllbGQgbmFtZXMsIHNjaGVkdWxlIGNhbGxlcnMgYW5kIHBhZ2UgdGlt
-          ZS4gTmV2ZXIgdmFsdWVzLgorICAgIGNvbnN0IHVzcGlUcmFjZURpciA9IHByb2Nlc3MuZW52LlJV
-          Tk5FUl9URU1QID8gcGF0aC5qb2luKHByb2Nlc3MuZW52LlJVTk5FUl9URU1QLCAndXMtcGktb2Jz
-          ZXJ2ZWQnKSA6IHVuZGVmaW5lZDsKKyAgICBpZiAodXNwaVRyYWNlRGlyKSB7CisgICAgICBhd2Fp
-          dCBjb250ZXh0LmFkZEluaXRTY3JpcHQoeyBjb250ZW50OiBgeworICAgICAgICBjb25zdCByb3dz
-          ID0gW107CisgICAgICAgICh3aW5kb3cgYXMgYW55KS5fX3VzcGlUcmFjZSA9IChyb3cpID0+IHsg
-          cm93cy5wdXNoKHJvdyk7IGlmIChyb3dzLmxlbmd0aCA9PT0gMSkgKHdpbmRvdyBhcyBhbnkpLl9f
-          dXNwaVRyYWNlQXQgPSBEYXRlLm5vdygpOyB9OworICAgICAgICAod2luZG93IGFzIGFueSkuX191
-          c3BpVHJhY2VSb3dzID0gKCkgPT4gcm93czsKKyAgICAgIH1gIH0pOworICAgICAgY29udGV4dC5v
-          bigncGFnZScsIChwYWdlKSA9PiB7CisgICAgICAgIHBhZ2Uub24oJ2NvbnNvbGUnLCAobWVzc2Fn
-          ZSkgPT4geworICAgICAgICAgIGNvbnN0IHRleHQgPSBtZXNzYWdlLnRleHQoKTsKKyAgICAgICAg
-          ICBpZiAodGV4dC5zdGFydHNXaXRoKCdfX1VTUElfVFJBQ0VfXycpKSByZXF1aXJlKCdub2RlOmZz
-          JykuYXBwZW5kRmlsZVN5bmModXNwaVRyYWNlRGlyICsgJy9zZXR0aW5ncy10cmFjZS5qc29ubCcs
-          IHRleHQuc2xpY2UoJ19fVVNQSV9UUkFDRV9fJy5sZW5ndGgpICsgJ1xuJyk7CisgICAgICAgIH0p
-          OworICAgICAgfSk7CisgICAgfQogICAgIHRyeSB7IGF3YWl0IHVzZShjb250ZXh0KTsgfSBmaW5h
-          bGx5IHsgYXdhaXQgY2xvc2VFbGVtZW50QXBwbHlEaWFnbm9zdGljQ29udGV4dChjb250ZXh0KTsg
-          fQogICB9LAogICBwYWdlOiBlbGVtZW50QXBwbHlEaWFnbm9zdGljUGFnZUZpeHR1cmUsCg==
+          YWwvc3VwcG9ydC9hcHAudHMKQEAgLTQsNyArNCw3IEBACiAgKi8KIGltcG9ydCB7IGNocm9taXVt
+          LCBleHBlY3QsIHRlc3QgYXMgYmFzZSwgdHlwZSBCcm93c2VyLCB0eXBlIEJyb3dzZXJDb250ZXh0
+          LCB0eXBlIFBhZ2UsIHR5cGUgUmVxdWVzdCwgdHlwZSBSZXNwb25zZSB9IGZyb20gJ0BwbGF5d3Jp
+          Z2h0L3Rlc3QnOwogaW1wb3J0IHR5cGUgeyBDaGlsZFByb2Nlc3MgfSBmcm9tICdub2RlOmNoaWxk
+          X3Byb2Nlc3MnOwotaW1wb3J0IHsgZXhpc3RzU3luYywgbWtkaXJTeW5jLCByZWFkZGlyU3luYyB9
+          IGZyb20gJ25vZGU6ZnMnOworaW1wb3J0IHsgYXBwZW5kRmlsZVN5bmMsIGV4aXN0c1N5bmMsIG1r
+          ZGlyU3luYywgcmVhZGRpclN5bmMgfSBmcm9tICdub2RlOmZzJzsKIGltcG9ydCBwYXRoIGZyb20g
+          J25vZGU6cGF0aCc7CiBpbXBvcnQgeyBEaXJlY3RIYXJuZXNzLCBET09SX1BPUlQsIHN0YXJ0RGly
+          ZWN0SGFybmVzcyB9IGZyb20gJy4vaGFybmVzcy50cyc7CiBpbXBvcnQgdHlwZSB7IFRpbWVsaW5l
+          Q29uZmlnIH0gZnJvbSAnLi4vLi4vLi4vLi4vc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci90eXBlcy9p
+          bmRleC50cyc7CkBAIC0xNjksNiArMTY5LDIxIEBAIGV4cG9ydCBjb25zdCB0ZXN0ID0gYmFzZS5l
+          eHRlbmQ8b2JqZWN0LCB7IGhhcm5lc3M6IERpcmVjdEhhcm5lc3M7IGJyb3dzZXI6IEJyb3dzCiAg
+          IH0sIHsgc2NvcGU6ICd3b3JrZXInIH1dLAogICBjb250ZXh0OiBhc3luYyAoeyBicm93c2VyLCBo
+          YXJuZXNzIH0sIHVzZSkgPT4gewogICAgIGNvbnN0IGNvbnRleHQgPSBhd2FpdCBicm93c2VyLm5l
+          d0NvbnRleHQoaGFybmVzcy5jb250ZXh0T3B0aW9ucyBhcyBQYXJhbWV0ZXJzPEJyb3dzZXJbJ25l
+          d0NvbnRleHQnXT5bMF0pOworICAgIC8vIFVTLVBJIHByb29mLW9ubHkgdHJhY2U6IHNldHRpbmdz
+          IGtleXMsIGZpZWxkIG5hbWVzLCBzY2hlZHVsZSBjYWxsZXJzIGFuZCBwYWdlIHRpbWUuIE5ldmVy
+          IHZhbHVlcy4KKyAgICBjb25zdCB1c3BpVHJhY2VEaXIgPSBwcm9jZXNzLmVudi5SVU5ORVJfVEVN
+          UCA/IHBhdGguam9pbihwcm9jZXNzLmVudi5SVU5ORVJfVEVNUCwgJ3VzLXBpLW9ic2VydmVkJykg
+          OiB1bmRlZmluZWQ7CisgICAgaWYgKHVzcGlUcmFjZURpcikgeworICAgICAgYXdhaXQgY29udGV4
+          dC5hZGRJbml0U2NyaXB0KHsgY29udGVudDogYHsKKyAgICAgICAgY29uc3Qgcm93cyA9IFtdOwor
+          ICAgICAgICAod2luZG93IGFzIGFueSkuX191c3BpVHJhY2UgPSAocm93KSA9PiB7IHJvd3MucHVz
+          aChyb3cpOyBpZiAocm93cy5sZW5ndGggPT09IDEpICh3aW5kb3cgYXMgYW55KS5fX3VzcGlUcmFj
+          ZUF0ID0gRGF0ZS5ub3coKTsgfTsKKyAgICAgICAgKHdpbmRvdyBhcyBhbnkpLl9fdXNwaVRyYWNl
+          Um93cyA9ICgpID0+IHJvd3M7CisgICAgICB9YCB9KTsKKyAgICAgIGNvbnRleHQub24oJ3BhZ2Un
+          LCAocGFnZSkgPT4geworICAgICAgICBwYWdlLm9uKCdjb25zb2xlJywgKG1lc3NhZ2UpID0+IHsK
+          KyAgICAgICAgICBjb25zdCB0ZXh0ID0gbWVzc2FnZS50ZXh0KCk7CisgICAgICAgICAgaWYgKHRl
+          eHQuc3RhcnRzV2l0aCgnX19VU1BJX1RSQUNFX18nKSkgYXBwZW5kRmlsZVN5bmModXNwaVRyYWNl
+          RGlyICsgJy9zZXR0aW5ncy10cmFjZS5qc29ubCcsIHRleHQuc2xpY2UoJ19fVVNQSV9UUkFDRV9f
+          Jy5sZW5ndGgpICsgJ1xuJyk7CisgICAgICAgIH0pOworICAgICAgfSk7CisgICAgfQogICAgIHRy
+          eSB7IGF3YWl0IHVzZShjb250ZXh0KTsgfSBmaW5hbGx5IHsgYXdhaXQgY2xvc2VFbGVtZW50QXBw
+          bHlEaWFnbm9zdGljQ29udGV4dChjb250ZXh0KTsgfQogICB9LAogICBwYWdlOiBlbGVtZW50QXBw
+          bHlEaWFnbm9zdGljUGFnZUZpeHR1cmUsCg==
           USPI_TRACE_PATCH
-          echo "fce97a98c2d87f79c19edbe19912c9bd590ee5581a31dcfa86ed624fc26067b0  /tmp/uspi-trace.patch" | sha256sum -c -
+          echo "ed2091969757af53212143953e3972e5069ab1cf7be880bac4a9d3fd0e980d92  /tmp/uspi-trace.patch" | sha256sum -c -
           git -C astrid-app apply --check /tmp/uspi-trace.patch
           git -C astrid-app apply /tmp/uspi-trace.patch
           git -C astrid-app diff --stat
@@ -301,6 +311,12 @@ jobs:
           print("Sanitized browser status counts:", dict(counts))
           assert counts, "No scoped browser requests"
           assert not (sink / "observer-error").exists(), "Door observation failed"
+          trace = sink / "settings-trace.jsonl"
+          assert trace.is_file() and trace.stat().st_size > 0, "Settings write trace was not collected"
+          with trace.open() as f:
+              trace_rows = [json.loads(line) for line in f]
+          assert all(set(r) <= {"kind", "key", "fields", "delay", "at", "stack"} for r in trace_rows), "Unexpected trace field"
+          print("Settings trace rows:", len(trace_rows))
           for phase in ("ingress", "headers-written", "body-written", "audit", "exit"):
               p = sink / ("door-" + phase + ".jsonl")
               assert p.is_file(), f"Missing required door observer stream: {phase}"
