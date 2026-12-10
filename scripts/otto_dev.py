@@ -5590,6 +5590,11 @@ def _dev_deployer_relay(workspace, ctx, board, message, reviewer):
                      f"{message.from_session} naming reviewer {reviewer} on this plan's board")
 
 
+def _dev_recorded_finding_disposition(row, number, link):
+    """Whether a manager's finding row explicitly links this numbered card in this verdict."""
+    return bool(link and f"[review finding {number}]({link})" in row.outcome)
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -5619,7 +5624,7 @@ def _dev_review_verdict_state(workspace, args):
     if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body) for head in reviewed):
         raise ValueError("verdict must identify every exact reviewed head")
     marker = f"<!-- otto:plan:{ctx.number}:review:{card}:round:{used}:verdict -->"
-    current = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+)", row.progress)
+    current = re.search(r"\bverdict: (ACCEPT|HOLD) ([^\s;,)<]+)", row.progress)
     if current and current[1] != verdict:
         raise ValueError("review already has a different verdict")
     if _dev_closed(row, ctx) and not current:
@@ -5640,12 +5645,25 @@ def _dev_review_verdict_state(workspace, args):
 
     finding_ids = set(ids)
     known = {other.task_id for other in ctx.rows} | finding_ids
+    by_id = {other.task_id: other for other in ctx.rows}
+    recorded_link = current[2] if current and used == maximum else None
     graph = TopologicalSorter()
-    for identity, finding in zip(ids, findings):
+    for number, (identity, finding) in enumerate(zip(ids, findings), 1):
+        existing = by_id.get(identity)
+        recorded = (existing and _dev_recorded_finding_disposition(
+            existing, number, recorded_link))
+        # At the round limit, a linked manager disposition supersedes the reviewer's prose
+        # dependency; its recorded row IDs are what the re-file must validate.
+        source_depends = existing.depends_on if recorded else finding["depends on"]
+        # Reviewer cards refer to one another by document number, not their generated row ids.
+        depends_on = re.sub(
+            r"\bFinding\s+(\d+)\b",
+            lambda match: (ids[int(match[1]) - 1]
+                           if 1 <= int(match[1]) <= len(ids) else match[0]),
+            source_depends.replace("\x60", ""))
         # A stop ending the field's sentence ("…, PC-1.", Plan 121 R) is not part of the id (#3516).
-        dependencies = [dep.rstrip(".,;:") for dep in
-                        re.split(r"[\s,;]+", finding["depends on"].replace("\x60", ""))]
-        if finding["depends on"].rstrip(".,;:").casefold() in {"—", "-", "none"}:
+        dependencies = [dep.rstrip(".,;:") for dep in re.split(r"[\s,;]+", depends_on)]
+        if depends_on.rstrip(".,;:").casefold() in {"—", "-", "none"}:
             graph.add(identity)
         else:
             if any(dep not in known or dep in {card, identity}
@@ -5667,17 +5685,22 @@ def _dev_verdict_record(workspace, state, link):
     ctx, row, used, maximum, _, _, verdict, findings, ids, _ = state
     lines = ctx.tasks.splitlines(keepends=True)
     by_id = {other.task_id: other for other in ctx.rows}
+    current = re.search(r"\bverdict: (ACCEPT|HOLD) ([^\s;,)<]+)", row.progress)
+    recorded_link = current[2] if current and used == maximum else None
     new_rows = []
     blocking_open = []
-    for identity, finding in zip(ids, findings):
+    for number, (identity, finding) in enumerate(zip(ids, findings), 1):
         blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
         outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
         existing = by_id.get(identity)
+        recorded = (existing and _dev_recorded_finding_disposition(
+            existing, number, recorded_link))
         if existing:
-            if (existing.outcome, existing.route, existing.depends_on,
-                    existing.scope, existing.proof) != (
-                    outcome, finding["route"], finding["depends on"],
-                    finding["scope"], finding["focused proof"]):
+            if (existing.route != finding["route"]
+                    or (not recorded and (existing.outcome, existing.depends_on,
+                                          existing.scope, existing.proof) != (
+                        outcome, finding["depends on"], finding["scope"],
+                        finding["focused proof"]))):
                 raise ValueError(f"finding {identity} already exists with different card fields")
         else:
             new_rows.append("| " + " | ".join((
@@ -5939,14 +5962,17 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     if ids != expected_ids:
         raise ValueError(f"{row.task_id}: recorded finding IDs differ from the linked verdict")
 
-    for identity, finding in zip(ids, findings):
+    for number, (identity, finding) in enumerate(zip(ids, findings), 1):
         existing = _dev_task_row(ctx, identity)
         blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
         outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
-        if (existing.outcome, existing.route, existing.depends_on,
-                existing.scope, existing.proof) != (
-                outcome, finding["route"], finding["depends on"],
-                finding["scope"], finding["focused proof"]):
+        recorded = (used == maximum and _dev_recorded_finding_disposition(
+            existing, number, link))
+        if (existing.route != finding["route"]
+                or (not recorded and (existing.outcome, existing.depends_on,
+                                      existing.scope, existing.proof) != (
+                    outcome, finding["depends on"], finding["scope"],
+                    finding["focused proof"]))):
             raise ValueError(f"{identity}: finding card fields differ from the linked verdict")
         if not _dev_closed(existing, ctx):
             raise ValueError(f"{identity}: finding needs a merged or declined disposition")
