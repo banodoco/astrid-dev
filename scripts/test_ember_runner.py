@@ -133,6 +133,10 @@ class EmberRunnerTests(unittest.TestCase):
                             stdout=json.dumps({"status": "completed", "conclusion": "success", "url": "https://github.com/banodoco/astrid-agent/actions/runs/99901"}),
                             stderr="",
                         )
+                    if cmd[:2] == ["gh", "api"]:
+                        return subprocess.CompletedProcess(
+                            cmd, 0, stdout=".github/workflows/focused-proof.yml\n", stderr=""
+                        )
                     return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
@@ -188,6 +192,101 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertEqual(spec.board_number, 3192)
         self.assertTrue(spec.board_url.endswith("/issues/3192"))
 
+
+    def test_run_ember_card_posts_blocked_when_the_repo_has_no_proof_workflow(self):
+        """A card in a repository without focused-proof.yml posts BLOCKED instead of crashing."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remote_repo = tmp_path / "remote" / "astrid-dev.git"
+            remote_repo.parent.mkdir(parents=True)
+            subprocess.run(["git", "init", "--bare", str(remote_repo)], check=True, capture_output=True)
+
+            seed = tmp_path / "seed"
+            subprocess.run(["git", "clone", str(remote_repo), str(seed)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.name", "Test"], check=True)
+            (seed / "inputs.md").write_text("record\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "inputs.md"], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "checkout", "-b", "release/17/plan-125"], check=True,
+                           capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push", "-u", "origin", "release/17/plan-125"], check=True,
+                           capture_output=True)
+
+            base_dir = tmp_path / "base"
+            base_dir.mkdir()
+            subprocess.run(["git", "clone", str(remote_repo), str(base_dir / "astrid-dev")], check=True,
+                           capture_output=True)
+
+            spec = ember_runner.CardSpec(
+                plan="125",
+                card="RS1.18",
+                outcome="Record the stage-1 evidence",
+                scope="`plans/125-element-runtime-adapters/inputs.md`",
+                proof="test_check_docs.py test_document_structure.py",
+                route="N",
+                repo="banodoco/astrid-dev",
+                plan_branch="release/17/plan-125",
+                board_number=3168,
+                board_url="https://github.com/banodoco/astrid-dev/issues/3168",
+                brief_path="releases/16/briefs/dependable.md",
+                lane="dependable",
+                orchestrator="dependable-orchestrator",
+                run_id="r17-dependable",
+            )
+
+            seen = {"gh_calls": []}
+            real_run = subprocess.run
+
+            def fake_subprocess_run(cmd, cwd=None, env=None, text=None, capture_output=None, timeout=None, check=False, input=None):
+                if cmd[0] == "git":
+                    return real_run(cmd, cwd=cwd, env=env, text=text, capture_output=capture_output,
+                                    timeout=timeout, check=check, input=input)
+                if cmd[0] == "muse":
+                    wt = Path(cwd)
+                    subprocess.run(["git", "-C", str(wt), "config", "user.email", "w@example.com"], check=True)
+                    subprocess.run(["git", "-C", str(wt), "config", "user.name", "Worker"], check=True)
+                    (wt / "inputs.md").write_text("record, corrected\n", encoding="utf-8")
+                    subprocess.run(["git", "-C", str(wt), "add", "inputs.md"], check=True)
+                    subprocess.run(["git", "-C", str(wt), "commit", "-m",
+                                    "RS1.18: record the stage-1 evidence\n\nProof: test_check_docs.py"],
+                                   check=True, capture_output=True)
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout=json.dumps({"type": "step_start", "step": 1}) + "\n", stderr=""
+                    )
+                seen["gh_calls"].append((cmd, input))
+                if cmd[:2] == ["gh", "api"]:
+                    # astrid-dev has no .github/workflows/focused-proof.yml.
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 404: Not Found")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.dict(os.environ, {"META_API_KEY": "secret-test-key"}), \
+                 mock.patch.object(ember_runner, "load_card_spec", return_value=spec), \
+                 mock.patch.object(ember_runner.subprocess, "run", side_effect=fake_subprocess_run):
+                result = ember_runner.run_ember_card(
+                    root=SCRIPTS_DIR.parent,
+                    plan="125",
+                    card="RS1.18",
+                    holder="dependable-RS1.18-e1",
+                    max_steps=40,
+                    base_dir=base_dir,
+                    worktree_dir=tmp_path / "worktrees",
+                    cache_dir=tmp_path / "cache",
+                    poll_interval=0,
+                )
+
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("banodoco/astrid-dev has no focused-proof.yml to dispatch", result["reason"])
+            self.assertIn("BLOCKED RS1.18", result["post"])
+            self.assertIn("task/125/RS1.18", result["post"])
+            self.assertNotIn("secret-test-key", result["post"])
+            self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])
+            comments = [c for c in seen["gh_calls"] if c[0][:3] == ["gh", "issue", "comment"]]
+            self.assertEqual(len(comments), 1)
+            # The pushed branch is kept, so the worker's work survives the death.
+            pushed = real_run(["git", "-C", str(remote_repo), "rev-parse", "refs/heads/task/125/RS1.18"],
+                              check=True, capture_output=True, text=True).stdout.strip()
+            self.assertEqual(pushed, result["head_sha"])
 
 if __name__ == "__main__":
     unittest.main()

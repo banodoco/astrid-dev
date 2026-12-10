@@ -63,6 +63,15 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     )
 
 
+def proof_workflow_path(repo: str, workflow: str) -> str | None:
+    """Return the proof workflow's path when the repository can dispatch it, else None."""
+    result = _run(
+        ["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}", "--jq", ".path"],
+        check=False,
+    )
+    return result.stdout.strip() or None
+
+
 def _extract_plan_branch(plan_dir: Path, brief_text: str | None, plan: str, repo: str) -> str:
     if brief_text:
         pattern = re.compile(
@@ -363,6 +372,23 @@ def run_ember_card(
 
         _run(["git", "-C", str(worktree_path), "push", "-u", "origin", f"HEAD:{task_branch}"])
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
+
+        if proof_workflow_path(spec.repo, proof_workflow) is None:
+            reason = (f"{spec.repo} has no {proof_workflow} to dispatch; "
+                      f"{task_branch} is pushed at {head_sha}")
+            body = (f"BLOCKED {spec.card} {reason}\n"
+                    f"decision: give this repository a proof venue, then restart the card\n"
+                    f"recommendation: a test-only workflow_dispatch proof taking ref and selectors, as "
+                    f"astrid-agent, astrid-runtime and astrid-app have, or rule that this repository proves "
+                    f"on the records PR its run opens\n"
+                    f"continuing work: none")
+            post_text = format_board_post(spec, holder, "BLOCKED", body)
+            if not no_post:
+                _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
+                      "--body-file", "-"], input_text=post_text)
+            return {"status": "BLOCKED", "reason": reason, "steps": steps, "base_sha": base_sha,
+                    "head_sha": head_sha, "selectors": selectors,
+                    "elapsed_seconds": round(time.monotonic() - start_time, 1), "post": post_text}
         dispatch_cmd = [
             "gh", "workflow", "run", proof_workflow,
             "--repo", spec.repo,
