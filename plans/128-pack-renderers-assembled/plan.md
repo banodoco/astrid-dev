@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
+**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
 
 **Estimate:** About 15–18 engineering days.
 

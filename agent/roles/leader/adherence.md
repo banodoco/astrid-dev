@@ -36,7 +36,7 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
 
 1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and the qualification plan's `checks.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
    - **Manager:** a STATUS on its cadence with `acted on:` and a cursor; runs its plan's reviews ([review workstream](../manager/review.md)); keeps or declines each finding; merges each task into the plan branch; reports the plan ready; never merges a plan.
-   - **Orchestrator:** runs each ready plan's full proof; answers PLAN READY within the brief's limit; records kept review rows; hands each ready plan to the Lead; never runs a review.
+   - **Orchestrator:** runs each ready plan's full proof; answers PLAN READY as its brief requires; records kept review rows; hands each ready plan to the Lead; never runs a review its brief does not assign to it.
    - **Qualifier:** works only through its named host; posts one line per landing; never fixes plan code.
    - **Lead:** answers every request addressed to it within the hour; merges plan PRs only after a by-id comparison; keeps its cursor on the last comment it read.
 
