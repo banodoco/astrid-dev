@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from agent_documents import SKILL_CONFIG
+from agent_documents import skill_config_for_root
 from otto.skills import installer
 from otto.skills.installer import (
     CommittedRetargetCleanupError,
@@ -17,4 +17,4 @@ from otto.skills.installer import (
 
 def install_packages(root: Path, destinations: list[Path] | None = None,
                      *, dry_run: bool = False) -> list[str]:
-    return installer.install_packages(root, SKILL_CONFIG, destinations, dry_run=dry_run)
+    return installer.install_packages(root, skill_config_for_root(root), destinations, dry_run=dry_run)
