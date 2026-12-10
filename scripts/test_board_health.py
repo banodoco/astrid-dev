@@ -397,6 +397,19 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])
         self.assertIn("via 38-RS", next(f.detail for f in found if f.subject.endswith("38-07")))
 
+    def test_moved_dependency_ignores_closed_later_release_rows(self):
+        path = self.root / "plans" / "38-x" / "tasks.md"
+        with path.open("a", encoding="utf-8") as tasks:
+            tasks.write(
+                "| 38-10 Merged move | S | none | a | b | [x] Release 17 (Lead, 6 Dec 2026; continue fresh) — merged |\n"
+                "| 38-11 Direct closed dependency | S | 38-10 | a | b | [ ] |\n"
+                "| 38-12 Closed intermediate | S | 38-10 | a | b | [ ] |\n"
+                "| 38-13 Transitive closed dependency | S | 38-12 | a | b | [ ] |\n")
+
+        found = bh.moved_dependency(ctx([], self.root))
+
+        self.assertEqual(sorted(f.subject for f in found), ["38-x 38-07", "38-x 38-RS"])
+
     def test_merged_without_accept_only_for_review_stops(self):
         # A unit's route never calls for a review: only a review stop (38-RS) needs an ACCEPT post.
         posts = [c(5, 45, "MERGED 38-02 on plan-38"), c(3, 30, "MERGED 38-01 on plan-38"), c(4, 20, "MERGED 38-07 on plan-38")]
