@@ -2,7 +2,7 @@ name: US-PI isolated history read fix (proof only)
 
 on:
   push:
-    branches: ['fix/63/US-PI-history-reuse']
+    branches: ['fix/63/US-PI-entry-reuse']
     paths: ['.github/workflows/us-pi-fix.yml']
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-runtime
-          ref: fix/63/US-PI-history-reuse
+          ref: fix/63/US-PI-entry-reuse
           # Full history, so the manifest pin below is present for the diff guard.
           fetch-depth: 0
           token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
@@ -184,10 +184,10 @@ jobs:
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
           APP_CHECKOUT_SHA: 05b8da78f2f961cda10ef3cab32d05ee05a0500b
-          RUNTIME_CHECKOUT_SHA: 83d48e45b49edc4c24107f34a0e3122b453adfc9
+          RUNTIME_CHECKOUT_SHA: 0ae60f7e80f8740f68db0e306a51afc56d11b433
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: 83d48e45b49edc4c24107f34a0e3122b453adfc9
+          TIMELINE_BUNDLE_RUNTIME_HEAD: 0ae60f7e80f8740f68db0e306a51afc56d11b433
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/us-pi-test.json
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-test-results
           NODE_OPTIONS: --max-old-space-size=4096
