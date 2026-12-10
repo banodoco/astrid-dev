@@ -191,6 +191,11 @@ def _keys(post: Post) -> set[str]:
     return {str(post.id)} | ({post.message_id} if post.message_id else set())
 
 
+def _pull_names_branch(pull: dict, repo: str, key: tuple[str, str]) -> bool:
+    """The PR explicitly carries a requested branch through a replacement head."""
+    return key[0] == repo and f"`{key[1]}`" in (pull.get("body") or "")
+
+
 def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -> list[Request]:
     """Every contribution REQUEST in `posts` (oldest first) with its state, next action and owner."""
     requests = [read_request(post, release) for post in posts if is_contribution(post)]
@@ -219,7 +224,8 @@ def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -
             for pull in github.pulls(repo):
                 head = (pull.get("head") or {}).get("ref")
                 body = pull.get("body") or ""
-                if (repo, head) in request.branches or any(key in body for key in keys if len(key) > 6):
+                if ((repo, head) in request.branches or any(key in body for key in keys if len(key) > 6)
+                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)):
                     request.prs[(repo, pull["number"])] = pull
                     if head:
                         request.branches.setdefault((repo, head), None)
@@ -249,10 +255,11 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             request.ready.append((repo, number))
     pushed_unlanded = [key for key, there in request.pushed.items() if there and not any(
         (pull.get("head") or {}).get("ref") == key[1] and key[0] == repo for (repo, _), pull in merged.items())]
-    # A branch whose head is already in release/<N>/main landed through another branch's PR (the 2084
-    # bring-in's session and helper branches, 8 Dec 2026); only a branch with commits of its own is unlanded.
+    # A branch landed when its head is in release/<N>/main or a merged replacement PR explicitly
+    # names it as the carried source; a squash merge need not contain the original commit.
     if merged:
-        request.contained = {key for key in pushed_unlanded if github.contained(*key)}
+        request.contained = {key for key in pushed_unlanded if any(
+            _pull_names_branch(pull, repo, key) for (repo, _), pull in merged.items()) or github.contained(*key)}
         pushed_unlanded = [key for key in pushed_unlanded if key not in request.contained]
     carried = next((m for post in lead for m in _CARRIED.findall(post.body)), None)
     if any(_DECLINED.search(post.body) for post in lead):
