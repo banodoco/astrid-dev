@@ -580,7 +580,10 @@ def moved_dependency(ctx: Context) -> list[Finding]:
     out = []
     for path in included_plans(ctx.root, ctx.release):
         rows = plan_rows(path)
-        later = {i for i, (_, prog) in rows.items() if (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
+        # A ticked row's later-release placement is historical, not an open dependency.
+        later = {i for i, (_, prog) in rows.items()
+                 if not re.match(r"^\s*\[x\](?:\s|$)", prog, re.I)
+                 and (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
         if not later:
             continue
         names = {i: re.compile(r"(?<![\w.-])" + re.escape(i) + r"(?![\w.-])") for i in rows}
