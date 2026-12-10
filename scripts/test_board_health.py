@@ -565,6 +565,18 @@ class AnswerSignalTest(unittest.TestCase):
                                   "MERGED CS-J abc\n<!-- otto:plan:67:task:CS-J:merge:abc -->", "m-22"))
         self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
 
+    def test_a_leads_own_ruling_answers_its_own_ready_proof(self):
+        # #3176: the Lead's RULING on its own READY-PROOF is a disposition, so it answers the proof.
+        proof = self.proof(10, 90, sender="release-16-lead")
+        ruling = c(21, 30, mailbox("release-16-lead", "h3-orchestrator", "RULING", "accepted", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([proof, ruling])), [])
+
+    def test_a_leads_own_addendum_does_not_answer_its_own_ready_proof(self):
+        proof = self.proof(10, 90, sender="release-16-lead")
+        addendum = c(21, 30, mailbox("release-16-lead", "h3-orchestrator", "STATUS", "addendum", "m-21", reply_to="m-10"))
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof, addendum]))], [["10"]])
+
     def test_a_merged_close_answers_a_proof_that_spells_the_card_in_lower_case(self):
         # Plan 94's 94-L2 proof named `task/94/94-l2`; its MERGED marker names 94-L2.
         proof = c(10, 90, mailbox("r17-p94-l2-author", "r17-p94-manager", "READY-PROOF",
