@@ -252,13 +252,37 @@ def _cards_named(ask: Post, known: set[str]) -> set[str]:
             if t.casefold() in known and re.search(r"[A-Za-z]", t) and re.search(r"[\d-]", t)}
 
 
-def _cards_ended(ask: Post, later: list[Post], known: set[str]) -> bool:
-    """Every card the ask names has since been closed, merged or released on its plan board."""
+def accepted_cards(ctx: Context) -> set[str]:
+    """Cards natively accepted into a release task record, bare and `<plan>-<id>`."""
+    out: set[str] = set()
+    try:
+        paths = included_plans(ctx.root, ctx.release)
+    except (OSError, ValueError):
+        paths = []
+    for path in paths:
+        number = path.parent.name.split("-")[0]
+        for card, (_, progress) in plan_rows(path).items():
+            if _done(progress):
+                out |= {card.casefold(), f"{number}-{card}".casefold()}
+    return out
+
+
+def _cards_ended(ask: Post, later: list[Post], known: set[str], accepted: set[str]) -> bool:
+    """Every named card was closed on a board or natively accepted in its task record."""
     named = _cards_named(ask, known)
     if not named:
         return False
     ended = set().union(*(_ended(post) for post in later))
-    return named <= ended
+    return named <= ended | accepted
+
+
+def _proof_accepted(ask: Post, known: set[str], accepted: set[str]) -> bool:
+    """The proof's exact plan/card is ticked in the task records; a same-named card in another plan is not enough."""
+    named = re.search(r"\btask/(\d+)/([A-Za-z0-9][A-Za-z0-9.-]*)", ask.body)
+    if named:
+        return f"{named[1]}-{named[2]}".casefold() in accepted
+    cards = _cards_named(ask, known)
+    return bool(cards) and cards <= accepted
 
 
 # --- signals: each takes the Context and returns Findings ---------------------------------------
@@ -322,13 +346,14 @@ def unanswered(ctx: Context) -> list[Finding]:
     (#3149, 16:45 on 8 Dec 2026) was 22 minutes old at the :07 sweep and 52 at the :37, so neither showed it.
     Answered: a later post replies to it or cites it by id. Superseded (REQUEST and BLOCKED only): the same sender
     later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed; a
-    STATUS does not supersede); or every card it names has since been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
-    manager or the Lead (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the
+    STATUS does not supersede); or every card it names has since been closed, merged, released or natively accepted
+    in its task record. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
+    (a brief's deployer, MERGED only), unless that native acceptance already closed the named card. An ask addressed to the Lead is answered only by the
     Lead, and stays listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
     7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
     deployer_names = deployers(ctx.root, ctx.release)
-    known = None
+    known = accepted = None
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
@@ -337,12 +362,15 @@ def unanswered(ctx: Context) -> list[Finding]:
         if age < (0 if to_lead else 60) or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
         later = ctx.posts[i + 1:]
-        if ask.type != "READY-PROOF":
-            if _superseded(ask, later):
+        if ask.type != "READY-PROOF" and _superseded(ask, later):
+            continue
+        known = known_cards(ctx) if known is None else known
+        accepted = accepted_cards(ctx) if accepted is None else accepted
+        if ask.type == "READY-PROOF":
+            if _proof_accepted(ask, known, accepted):
                 continue
-            known = known_cards(ctx) if known is None else known
-            if _cards_ended(ask, later, known):
-                continue
+        elif _cards_ended(ask, later, known, accepted):
+            continue
         if to_lead:
             later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
         if not _answered(ask, later, deployer_names):

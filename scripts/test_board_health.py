@@ -557,6 +557,21 @@ class AnswerSignalTest(unittest.TestCase):
                                   "MERGED 94-L2 abc\n<!-- otto:plan:94:task:94-L2:merge:abc -->", "m-22"))
         self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
 
+    def test_native_task_acceptance_answers_a_ready_proof_without_a_board_close(self):
+        # TS-26 and RS1.7 were accepted by `task accept`, which ticks the task record without a MERGED post.
+        for card in ("TS-26", "RS1.7"):
+            with self.subTest(card=card):
+                proof = c(10, 90, mailbox(
+                    "h3-deployer-manager", "h3-orchestrator", "READY-PROOF",
+                    f"READY-PROOF banodoco/astrid-agent task/126/{card} 10096a4", "m-10"))
+                path = Path("plans/126-timeline-statuses/tasks.md")
+                with patch("board_health.included_plans", return_value=[path]), patch(
+                        "board_health.plan_rows", return_value={card: ("", "[x] merged 10096a4")}):
+                    self.assertEqual(bh.unanswered(self.ctx([proof])), [])
+                with patch("board_health.included_plans", return_value=[path]), patch(
+                        "board_health.plan_rows", return_value={card: ("", "[ ] proving")}):
+                    self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof]))], [["10"]])
+
     def test_request_and_blocked_keep_their_answer_rule(self):
         decision = c(21, 30, "DECISION release-16-lead to: x-orchestrator, answering 10.")
         found = bh.unanswered(self.ctx([c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"), decision]))
