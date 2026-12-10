@@ -1136,6 +1136,9 @@ _DEV_LANDED = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})")
 _DEV_LANDED_ONLY = re.compile(
     r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on (release/\d+/main); "
     r"accepted receipt (\S+); READY-PROOF (\S+); claims left: (\S.*)")
+_DEV_RECORDS_LANDED_ONLY = re.compile(
+    r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on main; "
+    r"proof (\S+); accepted receipt (\S+); READY-PROOF (\S+); claims left: (\S.*)")
 
 
 def _dev_pushes_nothing(row):
@@ -1439,6 +1442,26 @@ def _dev_landed_dependency(ctx, row, board, run, repository, sha, branch, receip
     _dev_landing_receipt(ctx, row, receipt, sha)
 
 
+def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof, receipt,
+                                   ready_link, claims):
+    """An astrid-dev card counts as done on its merged records PR and green PR proof."""
+    identity = f"landed:{repository}@{sha}"
+    merged, closed = _dev_merged_closure(ctx, board, row, identity)
+    lines = merged.body.splitlines()
+    head, pull = _dev_records_landing(ctx, row, repository, sha)
+    shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
+             rf"review \S.*?, claims left: {re.escape(claims)}, records PR {re.escape(pull)} "
+             rf"on main; accepted receipt {re.escape(receipt)}")
+    closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+    if (merged.run != run or not closer
+            or f"MERGED {row.task_id} landed {repository}@{sha}" not in lines
+            or f"READY-PROOF {ready_link}" not in lines
+            or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
+        raise ValueError("MERGED closed line does not match the recorded dependency evidence")
+    _dev_records_landing_receipt(ctx, row, receipt)
+    _dev_close_run(ctx, repository, head, proof, [], require_green=True)
+
+
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
@@ -1451,6 +1474,10 @@ def _dev_dependency_merge(ctx, row, board, run):
     proof_only = _DEV_PROOF_ONLY.fullmatch(progress or "")
     if proof_only:
         _dev_proof_only_dependency(ctx, row, board, run, *proof_only.groups())
+        return
+    records_landed = _DEV_RECORDS_LANDED_ONLY.fullmatch(progress or "")
+    if records_landed:
+        _dev_records_landed_dependency(ctx, row, board, run, *records_landed.groups())
         return
     landed = _DEV_LANDED_ONLY.fullmatch(progress or "")
     if landed:
@@ -2781,6 +2808,9 @@ _DEV_CLOSED_LINE = re.compile(r"closed: proof (\S+) \(READY-PROOF (\S+)\), revie
 _DEV_LANDED_CLOSED_LINE = re.compile(
     r"closed: proof (\S+) \(READY-PROOF (\S+)\), review \S.*?, claims left: (\S.*), "
     r"prior landing (release/\d+/main)")
+_DEV_RECORDS_LANDED_CLOSED_LINE = re.compile(
+    r"closed: proof (\S+) \(READY-PROOF (\S+)\), review \S.*?, claims left: (\S.*), "
+    r"records PR (\S+) on main; accepted receipt (\S+)")
 
 
 def _dev_closure_progress(closure):
@@ -2789,6 +2819,11 @@ def _dev_closure_progress(closure):
     merge, line = closure["merge"], closure["closed"]
     landed = re.fullmatch(r"landed:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40})", merge)
     if landed:
+        records = _DEV_RECORDS_LANDED_CLOSED_LINE.fullmatch(line)
+        if records:
+            proof, ready, claims, _pull, receipt = records.groups()
+            return (f"[x] landed {landed[1]}@{landed[2]} on main; proof {proof}; "
+                    f"accepted receipt {receipt}; READY-PROOF {ready}; claims left: {claims}")
         closed = _DEV_LANDED_CLOSED_LINE.fullmatch(line)
         if not closed:
             return None
@@ -3889,12 +3924,78 @@ def _dev_landing_receipt(ctx, row, reference, sha):
     return receipt
 
 
-def _dev_close_run(ctx, repository, merge, reference, warnings):
+def _dev_records_landing(ctx, row, repository, sha):
+    """Verify an astrid-dev card's squash/merge landing and the head of its records PR on main."""
+    repository = repository.casefold()
+    if repository != "banodoco/astrid-dev" or repository != ctx.repository.casefold():
+        raise ValueError(f"records landing repository {repository} must be banodoco/astrid-dev")
+    if not _DEV_SHA.fullmatch(sha):
+        raise ValueError("records landing needs an exact 40-character commit SHA")
+    try:
+        commit = _dev_api("GET", f"/repos/{repository}/commits/{sha}")
+    except ValueError as exc:
+        raise ValueError(f"records landing {repository}@{sha} is not a commit in that repository") from exc
+    if not isinstance(commit, dict) or commit.get("sha") != sha:
+        raise ValueError(f"records landing {repository}@{sha} is not a commit in that repository")
+    tip = _dev_remote_tip(repository, "main")
+    if not tip or not _dev_dependency_ancestor(repository, sha, tip):
+        raise ValueError(f"records landing {repository}@{sha} is not an ancestor of main")
+    pulls = _dev_api("GET", f"/repos/{repository}/commits/{sha}/pulls?per_page=100")
+    if not isinstance(pulls, list) or len(pulls) >= 100:
+        raise ValueError("records landing needs a complete bounded associated-PR list")
+    candidates = []
+    for pull in pulls:
+        if not isinstance(pull, dict):
+            continue
+        base = pull.get("base") or {}
+        base_repo = base.get("repo") or {}
+        head = pull.get("head") or {}
+        merged = pull.get("merged") is True or bool(pull.get("merged_at"))
+        if (merged and pull.get("state") == "closed" and pull.get("merge_commit_sha") == sha
+                and base.get("ref") == "main"
+                and str(base_repo.get("full_name") or "").casefold() == repository
+                and isinstance(head.get("sha"), str) and _DEV_SHA.fullmatch(head["sha"])
+                and isinstance(pull.get("number"), int)):
+            candidates.append(pull)
+    if len(candidates) != 1:
+        raise ValueError(f"records landing {sha} does not identify one merged records PR on main")
+    pull = candidates[0]
+    text = f"{pull.get('title') or ''}\n{pull.get('body') or ''}"
+    if not re.search(rf"\b{re.escape(row.task_id)}\b", text):
+        raise ValueError(f"records PR #{pull['number']} does not name {row.task_id}")
+    return pull["head"]["sha"], f"https://github.com/{repository}/pull/{pull['number']}"
+
+
+def _dev_records_landing_receipt(ctx, row, reference):
+    """Require a recorded Lead or orchestrator RULING naming this card's records-PR proof venue."""
+    item, receipt = _dev_issue_comment(ctx, reference)
+    body = (item.get("body") or "").strip()
+    if not body:
+        raise ValueError(f"receipt {receipt} is empty")
+    try:
+        ruling = _dev_parse_message(ctx.workspace, body)
+        authorities = (_dev_release_leads(ctx.workspace, ctx.release)
+                       | _dev_role_ids(ctx.workspace, ctx, "orchestrator"))
+        authorized = (ruling.message_type == "RULING"
+                      and bool({ruling.from_session, ruling.from_role} & authorities))
+    except ValueError:
+        authorized = False
+    if not authorized:
+        raise ValueError(f"receipt {receipt} is not a RULING from the recorded orchestrator or "
+                         f"Release {ctx.release} Lead")
+    if (not re.search(rf"\b{re.escape(row.task_id)}\b", ruling.body)
+            or not re.search(r"\brecords? PR\b", ruling.body, re.I)):
+        raise ValueError(f"receipt {receipt} does not explicitly authorize {row.task_id} "
+                         "records-PR proof")
+    return receipt
+
+
+def _dev_close_run(ctx, repository, merge, reference, warnings, *, require_green=False):
     """Check --run shows tests ran on the merged tree; return its canonical link.
 
     An Actions run must be in the merge's repository with head_sha equal to the
-    merge or a descendant of it (warned); its conclusion is not judged here (the Lead compares by test id), it
-    only adds a warning. A receipt comment on astrid-dev must contain the merge.
+    merge or a descendant of it (warned). Its conclusion only warns unless require_green is set;
+    a receipt comment on astrid-dev must contain the merge and is not green-run evidence.
     """
     if not isinstance(reference, str):
         raise ValueError("--run needs an Actions run URL or a receipt comment URL")
@@ -3907,6 +4008,9 @@ def _dev_close_run(ctx, repository, merge, reference, warnings):
             if _DEV_COMMENT_LINK.fullmatch(reference):
                 raise
         else:
+            if require_green:
+                raise ValueError("--run for a records-PR landing must be its green Actions run, "
+                                 "not a receipt comment")
             if not re.search(rf"(?<![0-9a-fA-F]){merge}(?![0-9a-fA-F])", item.get("body") or ""):
                 raise ValueError(f"receipt {link} does not contain the exact merged SHA {merge}; "
                                  "post a receipt that names the full merge SHA and pass its URL")
@@ -3929,6 +4033,9 @@ def _dev_close_run(ctx, repository, merge, reference, warnings):
                              "comment that names the merge SHA")
         warnings.append(f"Actions run {run_id} ran on {head}, a descendant of the merge {merge}; "
                         f"check that {head[:12]} adds nothing but the workflow, and say so in --claims-left")
+    if require_green and (run.get("status") != "completed" or run.get("conclusion") != "success"):
+        raise ValueError(f"Actions run {run_id} is not a green completed run "
+                         f"(status {run.get('status')}, conclusion {run.get('conclusion')})")
     if run.get("status") != "completed":
         warnings.append(f"Actions run {run_id} has not completed (status {run.get('status')}); when it "
                         "finishes, compare its failures with the base by test id and confirm "
@@ -4013,8 +4120,10 @@ def _dev_close_evidence(workspace, args, warnings=None):
     Refuses unless: the plan is active and the card is one open non-review row;
     the merge is a commit in the plan's recorded repository and on its recorded
     plan branch, or is that branch's tip merged into release/<N>/main; the card's task commit is in the merge; and --run ran on the
-    merge or a descendant (Actions head_sha) or is an astrid-dev receipt naming it. Wording,
-    reviews, cleanup flags and roles are not judged; see warnings instead.
+    merge or a descendant (Actions head_sha) or is an astrid-dev receipt naming it. A --landed close
+    instead verifies a carried-from release landing, or an astrid-dev-only card's merged main records
+    PR, green PR-head run and Lead/orchestrator RULING. Wording, reviews, cleanup flags and roles are
+    not judged; see warnings instead.
     """
     warnings = [] if warnings is None else warnings
     ctx = _dev_context(workspace, args)
@@ -4094,16 +4203,22 @@ def _dev_close_evidence(workspace, args, warnings=None):
 
 
 def _dev_close_landed(workspace, ctx, row, args, warnings):
-    """Close a carried card on real work already landed in a release it was carried from."""
+    """Close a carried card on its prior landing, or an astrid-dev card on its main records PR."""
     carried = _dev_carried_marker(row.progress)
-    if not _dev_carried_card_releases(ctx, row):
+    carried_releases = _dev_carried_card_releases(ctx, row)
+    records = not carried_releases and _dev_card_repositories(row) == {"astrid-dev"}
+    if not carried_releases and not records:
         raise ValueError(f"{row.task_id}: --landed is only for a carried card; pass --merge")
     found = _DEV_LANDED.fullmatch(args.landed)
     if not found:
         raise ValueError("--landed must be <owner/repository>@<full 40-character commit SHA>")
     repository, sha = found.groups()
-    if getattr(args, "run", None):
+    run = getattr(args, "run", None)
+    if carried_releases and run:
         raise ValueError("--landed uses --receipt, not --run")
+    if records and not run:
+        raise ValueError(f"{row.task_id}: an astrid-dev records-PR landing requires --run "
+                         "<green Actions run>")
     receipt = getattr(args, "receipt", None)
     if not receipt:
         raise ValueError(f"{row.task_id}: --landed requires --receipt <accepted astrid-dev comment URL>")
@@ -4112,7 +4227,8 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
         closed_carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
         if closed_carried:
             progress = f"[x] {closed_carried[2]}"
-        recorded = _DEV_LANDED_ONLY.fullmatch(progress or "")
+        pattern = _DEV_RECORDS_LANDED_ONLY if records else _DEV_LANDED_ONLY
+        recorded = pattern.fullmatch(progress or "")
         if (not recorded or recorded[1].casefold() != repository.casefold()
                 or recorded[2] != sha):
             raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
@@ -4120,19 +4236,31 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
     if ready and not _DEV_COMMENT_LINK.fullmatch(ready):
         raise ValueError(f"--ready-proof must be a comment URL: "
                          f"https://github.com/{ctx.repository}/issues/<n>#issuecomment-<id>")
-    repository, sha, branch = _dev_prior_landing(ctx, row, repository, sha)
-    receipt = _dev_landing_receipt(ctx, row, receipt, sha)
+    if records:
+        head, pull = _dev_records_landing(ctx, row, repository, sha)
+        proof = _dev_close_run(ctx, repository, head, run, warnings, require_green=True)
+        receipt = _dev_records_landing_receipt(ctx, row, receipt)
+    else:
+        repository, sha, branch = _dev_prior_landing(ctx, row, repository, sha)
+        receipt = _dev_landing_receipt(ctx, row, receipt, sha)
+    repository = repository.casefold()
     args.landed = f"{repository}@{sha}"
     args.session = _dev_close_session(workspace, ctx, args, warnings)
     board = _dev_board(ctx)
     claims = _dev_one_line(getattr(args, "claims_left", None), "none stated")
     review = _dev_one_line(getattr(args, "review", None), "not recorded")
     ready = ready or "none"
-    closed = (f"closed: proof {receipt} (READY-PROOF {ready}), review {review}, "
-              f"claims left: {claims}, prior landing {branch}")
-    prefix = f"[x] {carried} — " if carried else "[x] "
-    progress = (f"{prefix}landed {repository}@{sha} on {branch}; accepted receipt {receipt}; "
-                f"READY-PROOF {ready}; claims left: {claims}")
+    if records:
+        closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
+                  f"claims left: {claims}, records PR {pull} on main; accepted receipt {receipt}")
+        progress = (f"[x] landed {repository}@{sha} on main; proof {proof}; "
+                    f"accepted receipt {receipt}; READY-PROOF {ready}; claims left: {claims}")
+    else:
+        closed = (f"closed: proof {receipt} (READY-PROOF {ready}), review {review}, "
+                  f"claims left: {claims}, prior landing {branch}")
+        prefix = f"[x] {carried} — " if carried else "[x] "
+        progress = (f"{prefix}landed {repository}@{sha} on {branch}; accepted receipt {receipt}; "
+                    f"READY-PROOF {ready}; claims left: {claims}")
     if len(progress) > 600:
         raise ValueError("Progress would exceed its 600-character cell limit; shorten --claims-left")
     return ctx, row, board, progress, closed
@@ -5035,10 +5163,10 @@ def _dev_task_close_args(parser):
     _dev_plan_args(parser)
     parser.add_argument("card")
     parser.add_argument("--merge", help="full SHA of the merge on the plan branch; omit only for a card whose row says it pushes nothing")
-    parser.add_argument("--landed", help="for a carried card whose work already landed: <owner/repository>@<full SHA>, verified on a carried-from release main")
+    parser.add_argument("--landed", help="for a carried card's prior-release landing or an astrid-dev-only card's records-PR merge on main: <owner/repository>@<full SHA>")
     parser.add_argument("--receipt", help="accepted astrid-dev receipt comment URL: required with --landed; otherwise only for a card whose row says it pushes nothing")
     parser.add_argument("--run",
-                        help="Actions run URL on the merge, or an astrid-dev receipt comment URL naming it")
+                        help="Actions run URL on the merge or records-PR head (required and green for a records-PR landing), or an astrid-dev receipt comment URL naming a plan merge")
     parser.add_argument("--ready-proof", help="the worker's READY-PROOF comment URL")
     parser.add_argument("--claims-left", help="what the close does not prove; one line")
     parser.add_argument("--task-sha", help="the card's commit in the merge; overrides the task "
