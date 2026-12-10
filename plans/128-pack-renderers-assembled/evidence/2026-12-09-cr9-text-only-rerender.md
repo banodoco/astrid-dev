@@ -1,8 +1,8 @@
 # CR-9: the text-only change re-renders no element window (9 December 2026)
 
-[Plan](../../plan.md) · [Inputs](../../inputs.md) · [Tasks](../../tasks.md)
+[Plan](../plan.md) · [Inputs](../inputs.md) · [Tasks](../tasks.md)
 
-**Source:** the card [CR-9](../../tasks.md) in Plan 128, measured on hosted Linux CI. Card row: [Plan 128 board](https://github.com/banodoco/astrid-dev/issues/3345), worker STATUS [7565361024](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7565361024) and READY-PROOF [7565361755](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7565361755).
+**Source:** the card [CR-9](../tasks.md) in Plan 128, measured on hosted Linux CI. Card row: [Plan 128 board](https://github.com/banodoco/astrid-dev/issues/3345), worker STATUS [7565361024](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7565361024) and READY-PROOF [7565361755](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7565361755).
 
 ## Setup
 
