@@ -5716,6 +5716,79 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.check()
 
 
+class DevTaskFlowReadTests(unittest.TestCase):
+    """Flow and pulse share the read-once scope used by task ready, across the whole command."""
+
+    def measure_reads(self, function):
+        import contextlib
+        from collections import Counter
+        from datetime import datetime, timezone
+        from unittest import mock
+        import otto_dev
+        import release_contributions
+        import task_flow
+
+        calls = Counter()
+        board_endpoint = "/repos/banodoco/astrid-dev/issues/10"
+        comments_endpoint = board_endpoint + "/comments?page=1"
+        board = {"number": 10, "comments": 0}
+        ctx = SimpleNamespace(number=1, lane={"lane": "core"}, rows=[])
+
+        def send(method, endpoint, payload=None):
+            calls[method, endpoint] += 1
+            return {}
+
+        def fake_board(context):
+            otto_dev._dev_api("GET", board_endpoint)
+            return board
+
+        def fake_comments(context, board):
+            otto_dev._dev_api("GET", comments_endpoint)
+            return ()
+
+        def fake_ready_run(workspace, args):
+            # The nested task-ready query needs the same board evidence as lane_flow.
+            nested_board = otto_dev._dev_board(ctx)
+            otto_dev._dev_comments(ctx, nested_board)
+            return []
+
+        with contextlib.ExitStack() as stack:
+            for patch in (
+                    mock.patch.object(task_flow, "lane_briefs", return_value=[(Path("core.md"), "brief")]),
+                    mock.patch.object(task_flow, "account_cap", return_value=None),
+                    mock.patch.object(release_contributions, "collect", return_value=[]),
+                    mock.patch.object(release_contributions, "flags", return_value=[]),
+                    mock.patch.object(otto_dev, "_dev_api_send", side_effect=send),
+                    mock.patch.object(otto_dev, "_dev_lane_limits", return_value=([1], 3, 1, "")),
+                    mock.patch.object(otto_dev, "_dev_split_active_plans", return_value=([1], [])),
+                    mock.patch.object(otto_dev, "_dev_context", return_value=ctx),
+                    mock.patch.object(otto_dev, "_dev_board", side_effect=fake_board),
+                    mock.patch.object(otto_dev, "_dev_comments", side_effect=fake_comments),
+                    mock.patch.object(otto_dev, "_dev_board_posts", return_value=[]),
+                    mock.patch.object(otto_dev, "_dev_role_ids", return_value=set()),
+                    mock.patch.object(otto_dev, "_dev_push_repositories",
+                                      return_value=["banodoco/astrid-dev"]),
+                    mock.patch.object(otto_dev, "_dev_done_cards", return_value=set()),
+                    mock.patch.object(otto_dev, "_dev_task_ready_run", side_effect=fake_ready_run)):
+                stack.enter_context(patch)
+            args = SimpleNamespace(lane=None, hours=24, now=datetime(2026, 12, 10, tzinfo=timezone.utc),
+                                   release=17)
+            function(SimpleNamespace(), args)
+        return calls
+
+    def test_flow_and_pulse_read_each_board_endpoint_once(self):
+        from collections import Counter
+        import task_flow
+
+        expected = Counter({
+            ("GET", "/repos/banodoco/astrid-dev/issues/10"): 1,
+            ("GET", "/repos/banodoco/astrid-dev/issues/10/comments?page=1"): 1,
+        })
+        for function in (task_flow.task_flow_lines, task_flow.task_pulse_lines):
+            with self.subTest(function=function.__name__):
+                self.assertEqual(self.measure_reads(function), expected)
+
+
 class DevBulletedReadyProofTests(unittest.TestCase):
     """CR-4 and CR-3d (Plan 128) posted a two-repository READY-PROOF as one comment with a bullet per
     repository; accept read one repository per comment and refused it (#2696 TOOL-FAULT)."""
