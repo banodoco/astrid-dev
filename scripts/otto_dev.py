@@ -771,11 +771,14 @@ def _dev_carried_marker(progress):
 # card before the repository (`READY-PROOF TS-12 banodoco/astrid-app task/126/TS-12 <sha>`: Plan 126
 # TS-12 on #3149, Plan 38 38-10 on #2693). A card id has no `/`, so it is never read as the
 # repository; `_dev_worker_ready` checks it names the card accepted (`_DEV_READY_PROOF_CARD`).
+# A retry may add one parenthetical qualifier between the card and repository (`D-1 (second try)`).
 # The SHA may end its sentence (`<sha>. Contains …`, TS-12): the stop is not part of it. Claims left
 # also end at the post's `acted on:` or `cursor:` line, which follow it in a chat's reply.
-_DEV_READY_PROOF_CARD = re.compile(r"READY-PROOF\s+([A-Za-z0-9][A-Za-z0-9.-]*)[ \t]+[A-Za-z0-9_.-]+/")
+_DEV_READY_PROOF_CARD = re.compile(
+    r"READY-PROOF\s+([A-Za-z0-9][A-Za-z0-9.-]*)[ \t]+(?:\([^()\n]+\)[ \t]+)?[A-Za-z0-9_.-]+/")
 _DEV_READY_PROOF = re.compile(
-    r"(?ms)^READY-PROOF\s+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+)?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
+    r"(?ms)^READY-PROOF\s+(?:[A-Za-z0-9][A-Za-z0-9.-]*[ \t]+(?:\([^()\n]+\)[ \t]+)?)?"
+    r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s+"
     r"(\S+)\s+([0-9a-f]{40})[.,;:]?\s+(.+?)\s+(?i:claims left):[ \t]*(?:\n[ \t]*)?"
     r"(\S[^\n]*(?:\n(?![ \t]*(?:\n|Signed:|(?i:acted on|cursor):))[^\n]*)*)")
 # Claims left written on the label's own line are that line: a line under it explains them

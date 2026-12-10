@@ -5816,6 +5816,64 @@ class DevTaskFlowReadTests(unittest.TestCase):
                 self.assertEqual(self.measure_reads(function), expected)
 
 
+class DevReadyProofParserTests(unittest.TestCase):
+    """The dependable EA-2a retry proof (#3192 comment 7570340183) keeps its evidence in prose."""
+
+    BODY = (
+        "READY-PROOF EA-2a (second try) banodoco/astrid-agent task/125/EA-2a "
+        "d2e2cbe914a6c47cff36a925434542dbef7fa66f; contains d7fce4e3 and d008045f; "
+        "direct child of 70192880. Cause: inherited black witness never authored black; "
+        "command.py uses resolved theme bg #050814. Local FFmpeg 7.1.5 reproduction of the "
+        "fixture's ProRes 4444 window, layered graph and H.264 encode: at (150,80), t=0.5s, "
+        "plain #050814 and square over #050814 both decode (4,7,18); plain #000000 and square "
+        "over #000000 both (0,0,0); decoded window RGBA (0,0,0,0). Explicit-black interior "
+        "(0,0,129), opaque green (3,254,0). Corrected only the one test's authored background; "
+        "threshold 12 and all other assertions retained, no production or adjacent edits in retry. "
+        "Local graph reproduction passed; full local pytest not run (GitHub DNS unavailable). "
+        "Prior run 48433392972: 44 pass/1 fail, 33 pass, 90 pass. Exact new tip Focused proof "
+        "[48438492458](https://github.com/banodoco/astrid-agent/actions/runs/48438492458) in "
+        "progress with all three required selectors in Proof trailer. claims left: exact-tip "
+        "hosted pytest completion and merged-tree proof. No green claim yet, no merge/PR.")
+
+    def test_retry_qualifier_and_prose_test_evidence(self):
+        from otto.boards import BoardMessage, format_message
+        from otto_dev import _DEV_READY_PROOF, _DEV_READY_PROOF_CARD, _dev_ready_document
+
+        workspace = get_workspace()
+        text = format_message(BoardMessage(
+            run="release-17-plan-125", message_id="ready-ea2a-retry",
+            from_role="dependable-EA-2a-1", from_session="dependable-EA-2a-1",
+            to_role="r17-p125-manager", to_session="r17-p125-manager",
+            message_type="READY-PROOF", reply_to="7570092857", body=self.BODY),
+            extra_types=workspace.config.board_type_extensions)
+        _, proof = _dev_ready_document(workspace, text)
+        self.assertEqual(proof[1], "banodoco/astrid-agent")
+        self.assertEqual(proof[2], "task/125/EA-2a")
+        self.assertEqual(proof[3], "d2e2cbe914a6c47cff36a925434542dbef7fa66f")
+        self.assertIn("Local graph reproduction passed; full local pytest not run", proof[4])
+        self.assertIn("all three required selectors in Proof trailer.", proof[4])
+        self.assertEqual(proof[5], "exact-tip hosted pytest completion and merged-tree proof. "
+                                   "No green claim yet, no merge/PR.")
+        self.assertEqual(_DEV_READY_PROOF_CARD.match(proof[0])[1], "EA-2a")
+        wrong_card = _DEV_READY_PROOF.search(self.BODY.replace("READY-PROOF EA-2a", "READY-PROOF EA-3a", 1))
+        self.assertEqual(_DEV_READY_PROOF_CARD.match(wrong_card[0])[1], "EA-3a")
+
+    def test_retry_qualifier_does_not_relax_required_fields(self):
+        from otto_dev import _DEV_READY_PROOF, _DEV_READY_PROOF_ONE_LINE
+
+        sha = "d2e2cbe914a6c47cff36a925434542dbef7fa66f"
+        invalid = {
+            "repository": self.BODY.replace("banodoco/astrid-agent ", "", 1),
+            "branch": self.BODY.replace("task/125/EA-2a ", "", 1),
+            "full SHA": self.BODY.replace(sha, sha[:12], 1),
+            "claims left": self.BODY.replace("claims left:", "claims left", 1),
+        }
+        for field, body in invalid.items():
+            with self.subTest(field=field):
+                self.assertIsNone(_DEV_READY_PROOF_ONE_LINE.search(body))
+                self.assertIsNone(_DEV_READY_PROOF.search(body))
+
+
 class DevBulletedReadyProofTests(unittest.TestCase):
     """CR-4 and CR-3d (Plan 128) posted a two-repository READY-PROOF as one comment with a bullet per
     repository; accept read one repository per comment and refused it (#2696 TOOL-FAULT)."""
