@@ -44,7 +44,7 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
    - **accept**, with `task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling>`. The RULING replies to the READY-PROOF by its comment id or message_id. It accepts claims left you agree with. It also passes a red run when you have compared it with a base run by test id, with `python3 -I scripts/ci_compare.py <proof run URL> [--base <run>] [--known <file>]` ([green 3A](../../shared/workstreams/green.md#3a-no-new-failures)): quote its final `ci compare: …` line and name the base run in the same RULING, and rule on every `new` id;
    - **or** post a RESUME to the holder that says what to fix.
 
-   No READY-PROOF waits longer than one tick.
+   No READY-PROOF waits longer than one tick. If a standing Lead fallback routes the proof to the recorded Release Lead, the Lead supplies the claims-left RULING and the deployer executes `task accept` with `--approved`; do not wait for a silent orchestrator.
 3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. Take every decision that is yours to take ([decide it yourself](#decide-it-yourself)). Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
 4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](../../shared/workstreams/sense-check.md#card-check):
    - an open dependency;

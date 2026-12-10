@@ -3808,13 +3808,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.refused_accept(diagnostic, "--forward-merge", merge, "--forward-run", run)
                 self.assertNotIn("[x] merged", self.tasks.read_text(encoding="utf-8"))
 
-    def ruling(self, sender=None, body="RULING D-1 accept"):
+    def ruling(self, sender=None, body="RULING D-1 accept", role="orchestrator"):
         from otto.boards import BoardMessage, format_message
 
         proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
         text = format_message(BoardMessage(
             run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
-            from_role="orchestrator", to_role="deployer", message_type="RULING", reply_to=proof.message_id,
+            from_role=role, to_role="deployer", message_type="RULING", reply_to=proof.message_id,
             body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
@@ -3832,6 +3832,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused_accept("not a recorded orchestrator", "--approved",
                             self.ruling(sender="01a257d2-96ea-7000-913a-a4cb5b862aff"))
         self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=local)))
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_lead_ruling_only_for_a_proof_routed_to_that_lead(self):
+        """A silent-orchestrator fallback routes the proof to the Release Lead; the Lead rules and
+        the recorded deployer still executes acceptance."""
+        self.accept_setup("Windows not run")
+        approved = self.ruling(sender="omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174", role=self.LEAD)
+        self.refused_accept("not a recorded orchestrator", "--approved", approved)
+        state = self.state()
+        proof = next(item for item in state["comments"][str(self.board)] if item["html_url"] == self.ready)
+        proof["body"] = re.sub(r"(?m)^to:.*$", f"to: {self.LEAD}", proof["body"])
+        proof["body"] = re.sub(r"(?m)^to_session:.*$", "to_session: all", proof["body"])
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_claims_left_needs_none_a_listed_phrase_or_a_ruling(self):

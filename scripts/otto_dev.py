@@ -5000,8 +5000,8 @@ def _dev_holder_acknowledged(workspace, ctx, board, holder, proof_message, proof
 
 
 def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None):
-    """Whether --approved is the orchestrator's RULING post replying to this READY-PROOF, by its
-    message_id or its comment id (the id `task ready --held` prints)."""
+    """Whether --approved is the orchestrator's RULING reply to this READY-PROOF, or the recorded
+    Release Lead's reply when the proof is routed to that Lead, by message_id or comment id."""
     link = getattr(args, "approved", None)
     if not link:
         return False
@@ -5015,11 +5015,15 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
         raise _DevProblem("--approved must be a RULING post that replies to the READY-PROOF",
                           "deployer: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
                           "then rerun")
-    if ruling.from_session not in _dev_role_ids(workspace, ctx, "orchestrator"):
+    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
+    leads = _dev_role_ids(workspace, ctx, "lead")
+    lead_fallback = bool({ruling.from_session, ruling.from_role} & leads) and proof_message.to_role in leads
+    if ruling.from_session not in orchestrators and not lead_fallback:
         raise _DevProblem(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
-                          f"({', '.join(sorted(_dev_role_ids(workspace, ctx, 'orchestrator'))) or 'none'}); "
-                          "the lane brief's Orchestrator line records the orchestrator's session",
-                          "orchestrator: post the RULING from a recorded orchestrator session, then the deployer "
+                          f"({', '.join(sorted(orchestrators)) or 'none'}) or the Release Lead for a proof "
+                          "routed to that Lead; the lane brief's Orchestrator line records the orchestrator's session",
+                          "orchestrator: post the RULING from a recorded orchestrator session; for a Lead fallback, "
+                          "route the READY-PROOF to the recorded Lead and use that Lead's RULING; then the deployer "
                           "reruns with its URL as --approved")
     return True
 
