@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
+**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
-**Waiting on:** RS1 review of stage 1 inside the Release 17 Agent train. Remaining stages carry to Release 18.
+**Waiting on:** EA-2a and its successors under the dependable lane's no-manager fallback; stage 1/RS1 landed in Release 16, and later stages carry to Release 18.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
