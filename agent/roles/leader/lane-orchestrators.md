@@ -99,7 +99,7 @@ A hosted orchestrator that also holds the manager role takes the **higher** of t
 **Each hour, in order:**
 1. **Pulse** each lane (`task pulse --lane <brief> --hours 1`); post each lane's flags on its board and one STATUS on yours with a row per lane: started, accepted, open of cap, READY, flags. Its **PROGRESS** report is the owner's hourly read: per lane, the card ids started and the card ids completed over the last 1 hour and the last 3 hours, then every current blocker with the one action that unblocks it. "Completed" is the task's own acceptance (`task accept`), never a READY-PROOF posted or a PR merged. **Delegate collection and drafting to DeepSeek Flash, then verify, post and act yourself:** one subagent gathers both windows and drafts the report; you check its card ids against the boards, post the report on the Lead board, and personally clear every blocker — the Lead always pushes unblocking and never leaves one as a follow-up.
    ```bash
-   python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=deepseek:deepseek-v4-flash --query-file=/tmp/progress.md
+   python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
    ```
    The brief has it run `python3 scripts/astrid_dev.py task pulse --lane <brief> --hours 1` and `--hours 3` and return, per lane, the started and accepted card ids and every blocker; the Lead confirms the ids before posting.
 2. **Asks:** `boards.py health <N> --only unanswered`; answer or route each, by rule 8 of [Lead](../leader.md).
