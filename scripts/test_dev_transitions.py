@@ -3188,6 +3188,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertFalse([line for line in free if line.startswith("CHECK")], free)
         self.assertIn(f"ADMIT START [{self.other}] D-1", free)
 
+    def test_task_ready_free_admits_a_recorded_release_lead_resume(self):
+        """Plan 128 RS1.3a (#3345 7603792555): the recorded Lead can resume its held holder."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        host_session = "omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174"
+        release = self.releases / "17.md"
+        release.write_text(re.sub(
+            r"(?m)^\*\*Release lead:\*\*.*$",
+            f"**Release lead:** OMP session `{host_session}`, signing `{self.LEAD}`",
+            release.read_text(encoding="utf-8")), encoding="utf-8")
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+                      "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
+        resume = self.state()["next_comment"]
+        self.append_receipt(
+            f"run: r\nmessage_id: m{resume}\nfrom: {self.LEAD}\nfrom_session: {host_session}\n"
+            f"to: worker\nto_session: {self.WORKER}\ntype: RESUME\nreply_to: {blocked}\n\n"
+            "RESUME D-1: continue with the recorded fallback")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {resume}", lines)
+
     def test_task_ready_free_never_resumes_a_card_deferred_to_a_later_release(self):
         """Plan 94 94-G (#3191 7505608045): deferred to Release 18 with its holder released, its
         BLOCKED's answered RULING was admitted as a RESUME."""

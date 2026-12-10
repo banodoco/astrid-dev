@@ -906,7 +906,7 @@ def _dev_named_identities(value, role=None):
         # the owner's Mac, 8 Dec 2026): the field, not the token, carries the role.
         ids.update(re.findall(r"\x60([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\x60", value))
     ids.update(token for token in re.findall(r"\x60([^\x60]+)\x60", value)
-               if _DEV_SESSION.fullmatch(token) and _dev_name_has_role(token, role))
+               if _DEV_SESSION.fullmatch(token) and (role == "lead" or _dev_name_has_role(token, role)))
     if role is None and not ids:
         first = value.strip().split(maxsplit=1)
         if first and _DEV_SESSION.fullmatch(first[0]) and first[0].casefold() not in {
@@ -2979,7 +2979,7 @@ def _dev_done_cards(ctx):
     return {row.task_id for row in ctx.rows if _dev_closed(row, ctx) or _dev_later_release(row, ctx)}
 
 
-def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=()):
+def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), leads=()):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
     A card in `done` (its row on main is closed) is not held, whatever the board says: a card
@@ -2988,7 +2988,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=()):
 
     A RESERVATION holds its card from its own post, before `main` shows it, until a later
     RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
-    from an orchestrator counts, and a holder's own STATUS after its BLOCKED ends the block but
+    from an orchestrator or recorded release Lead counts, and a holder's own STATUS after its BLOCKED ends the block but
     keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER to the BLOCKED ends
     it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
@@ -3032,7 +3032,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=()):
                     # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
                     # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
                     entry["chat"], entry["base"] = _dev_start_ack(body)
-            elif kind == "RESUME" and holder in post["to"] and post["sender"] in orchestrators:
+            elif (kind == "RESUME" and holder in post["to"]
+                  and (post["sender"] in orchestrators or post["sender"] in leads)):
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
             elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
                 entry["chat"], entry["base"] = _dev_start_ack(body)
@@ -3184,6 +3185,7 @@ def _dev_plan_holders(workspace, number, now):
     ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
     board = _dev_board(ctx)
     orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
+    leads = _dev_role_ids(workspace, ctx, "lead")
     if not ctx.lane:
         orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
     posts = _dev_board_posts(_dev_comments(ctx, board))
@@ -3193,12 +3195,13 @@ def _dev_plan_holders(workspace, number, now):
     # answered has no state left for it to change. Every card ever reserved, each in every code
     # repository, was most of this read's GitHub calls (#2696).
     done = _dev_done_cards(ctx)
-    held = [state["card"] for state in _dev_holder_states(posts, ctx.number, orchestrators, now, done=done)]
+    held = [state["card"] for state in _dev_holder_states(
+        posts, ctx.number, orchestrators, now, done=done, leads=leads)]
     repositories = _dev_push_repositories(ctx)
     _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
                   for card in held for repository in repositories)
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
-    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done)
+    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done, leads)
 
 
 def _dev_push_repositories(ctx):
