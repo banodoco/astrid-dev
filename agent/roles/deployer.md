@@ -21,7 +21,7 @@ Keep the lane's worker chats busy, up to the cap, with no judgement.
 
 **Never:**
 - judge a READY-PROOF that fails a mechanical check: it goes to the orchestrator;
-- merge in any way but `task accept`'s fast-forward, edit a row by hand, or use `--approved` (only the orchestrator rules on a claims-left case);
+- merge in any way but `task accept`'s fast-forward, edit a row by hand, or use `--approved` (the orchestrator rules on a claims-left case; under a standing Lead fallback that routes the proof to the Lead, the Lead rules and the deployer executes);
 - answer a BLOCKED;
 - start a review on your own. When the orchestrator posts a REQUEST naming the plan, the review row and the exact range, open that reviewer chat as it says (a fresh Pro chat that wrote none of the plan) and relay the reviewer's verdict to the orchestrator. The orchestrator records it (Lead, 8 Dec 2026);
 - change a card's scope.
