@@ -26,6 +26,8 @@ jobs:
         with:
           repository: banodoco/astrid-runtime
           ref: proof/63/US-PI-timing
+          # Full history, so the manifest pin below is present for the diff guard.
+          fetch-depth: 0
           token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
           path: astrid-runtime
           persist-credentials: false
