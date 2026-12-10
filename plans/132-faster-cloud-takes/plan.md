@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
+**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
 
 **Estimate:** About 3–4 engineering days.
 
-**Waiting on:** The dependable orchestrator activating it (owner's go, 8 Dec 2026).
+**Waiting on:** The dependable deployer's eligible cards; CT-1 and CT-9 are N (Ember), and M additionally waits for the owner's go on spend.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it.
 

@@ -838,7 +838,7 @@ class SharedBlockTests(unittest.TestCase):
         self.assertEqual(errors, [])
         documents = discover_documents(root)
         owners = {(Path("agent") / doc.relative).as_posix(): len(routing_table_headers(doc.body))
-                  for doc in documents if routing_table_headers(doc.body)}
+                  for doc in documents if doc.origin != "otto" and routing_table_headers(doc.body)}
         self.assertEqual(owners, {"agent/shared/run-contract.md": 1})
         consumers = {
             "shared/workstreams/codex-in-claude-cloud/manager-brief.md": "../../run-contract.md#routing-and-bindings",

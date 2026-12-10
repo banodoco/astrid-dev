@@ -26,6 +26,10 @@ ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
 PROOF_ANSWERS = {"RESUME", "MERGED", "RULING"}  # what answers a READY-PROOF: never a FLAG or STATUS
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")
+RESERVATION_RECEIPT = re.compile(
+    r"RESERVATION (\S+) holder: (\S+)\r?\n\r?\n"
+    r"<!-- otto:plan:\d+:task:\1:holder:\2 -->\s*"
+)
 FROM_SESSION = re.compile(r"(?m)^from_session:[ \t]*(\S+)")
 ID = re.compile(r"\b\d{10}\b")
 REVIEW_STOP = re.compile(r"(?:\d{2}-)?(?:RS\d*|R\d*)")  # a plan's review rows: RS1, 38-RS, R
@@ -157,6 +161,18 @@ def deployers(root: Path, release: str) -> set[str]:
     return out
 
 
+def duty_sessions(root: Path, release: str) -> dict[str, str]:
+    """Session id -> signed duty name for lane roles, so a bare role post is not a second session."""
+    out: dict[str, str] = {}
+    for path in _release_briefs(root, release):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            signs = re.search(r"Signs `(" + NAME + r")`", line)
+            session = re.search(r"\bsession `([^`]+)`", line)
+            if signs and session:
+                out[session[1]] = signs[1]
+    return out
+
+
 def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
     """Whether a post answers a READY-PROOF: a RESUME, MERGED or RULING from the orchestrator, a manager or the
     Lead; a brief's deployer counts for MERGED only."""
@@ -178,10 +194,12 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
     merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
-        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h). The one
-        # exception is the close of a card the orchestrator held itself (#3455): its own MERGED answers
-        # its own READY-PROOF (H3 CS-J, #2822 7502304471).
-        if post.sender == ask.sender and not (ask.type == "READY-PROOF" and post.type == "MERGED"):
+        # An asker's own addendum or reminder answers nothing (#2696 7486851585 hid for 2.5 h). Two
+        # READY-PROOF exceptions, both a disposition rather than an addendum: the close of a card the
+        # orchestrator held itself (#3455), its own MERGED (H3 CS-J, #2822 7502304471); and the Lead's
+        # own RULING on its own proof (#3176). A self STATUS, FLAG or RESUME still answers nothing;
+        # `_proof_answer` keeps the sender and deployer restrictions.
+        if post.sender == ask.sender and not (ask.type == "READY-PROOF" and post.type in {"MERGED", "RULING"}):
             continue
         if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
             continue
@@ -248,21 +266,47 @@ def _cards_named(ask: Post, known: set[str]) -> set[str]:
             if t.casefold() in known and re.search(r"[A-Za-z]", t) and re.search(r"[\d-]", t)}
 
 
-def _cards_ended(ask: Post, later: list[Post], known: set[str]) -> bool:
-    """Every card the ask names has since been closed, merged or released on its plan board."""
+def accepted_cards(ctx: Context) -> set[str]:
+    """Cards natively accepted into a release task record, bare and `<plan>-<id>`."""
+    out: set[str] = set()
+    try:
+        paths = included_plans(ctx.root, ctx.release)
+    except (OSError, ValueError):
+        paths = []
+    for path in paths:
+        number = path.parent.name.split("-")[0]
+        for card, (_, progress) in plan_rows(path).items():
+            if _done(progress):
+                out |= {card.casefold(), f"{number}-{card}".casefold()}
+    return out
+
+
+def _cards_ended(ask: Post, later: list[Post], known: set[str], accepted: set[str]) -> bool:
+    """Every named card was closed on a board or natively accepted in its task record."""
     named = _cards_named(ask, known)
     if not named:
         return False
     ended = set().union(*(_ended(post) for post in later))
-    return named <= ended
+    return named <= ended | accepted
+
+
+def _proof_accepted(ask: Post, known: set[str], accepted: set[str]) -> bool:
+    """The proof's exact plan/card is ticked in the task records; a same-named card in another plan is not enough."""
+    named = re.search(r"\btask/(\d+)/([A-Za-z0-9][A-Za-z0-9.-]*)", ask.body)
+    if named:
+        return f"{named[1]}-{named[2]}".casefold() in accepted
+    cards = _cards_named(ask, known)
+    return bool(cards) and cards <= accepted
 
 
 # --- signals: each takes the Context and returns Findings ---------------------------------------
 
-def _duty_name(p: Post) -> str:
+def _duty_name(p: Post, session_names: dict[str, str] | None = None) -> str:
     """The session with the duty behind a post. A post signed with a bare role ("from: manager") names its
-    session in from_session; a post whose header did not parse names it on its `Signed:` line."""
+    session in from_session; a post whose header did not parse names its session on its `Signed:` line."""
     session = FROM_SESSION.search(p.body)
+    if session and session_names and session[1] in session_names:
+        return session_names[session[1]]
     if session and HOURLY.search(session[1]):
         return session[1]
     if p.sender == "?" or p.sender in {"lead", "orchestrator", "manager", "qualifier"}:
@@ -291,9 +335,10 @@ def quiet(ctx: Context) -> list[Finding]:
     deployers sat silent for three hours before this fired). One silent for over 12 hours is taken as
     stood down; `boards.py roster` shows it."""
     slotted = slot_roles(ctx.root, ctx.release)
+    session_names = duty_sessions(ctx.root, ctx.release)
     last: dict[str, Post] = {}
     for p in ctx.posts:
-        name = _duty_name(p)
+        name = _duty_name(p, session_names)
         if HOURLY.search(name):
             last[name] = p
     stopped = stopped_managers(ctx.root, ctx.release)
@@ -318,13 +363,14 @@ def unanswered(ctx: Context) -> list[Finding]:
     (#3149, 16:45 on 8 Dec 2026) was 22 minutes old at the :07 sweep and 52 at the :37, so neither showed it.
     Answered: a later post replies to it or cites it by id. Superseded (REQUEST and BLOCKED only): the same sender
     later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed; a
-    STATUS does not supersede); or every card it names has since been closed, merged or released. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a
-    manager or the Lead (a brief's deployer, MERGED only). An ask addressed to the Lead is answered only by the
+    STATUS does not supersede); or every card it names has since been closed, merged, released or natively accepted
+    in its task record. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
+    (a brief's deployer, MERGED only), unless that native acceptance already closed the named card. An ask addressed to the Lead is answered only by the
     Lead, and stays listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
     7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
     deployer_names = deployers(ctx.root, ctx.release)
-    known = None
+    known = accepted = None
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
             continue
@@ -333,12 +379,15 @@ def unanswered(ctx: Context) -> list[Finding]:
         if age < (0 if to_lead else 60) or age > (LEAD_ASK_HOURS if to_lead else 12) * 60:
             continue
         later = ctx.posts[i + 1:]
-        if ask.type != "READY-PROOF":
-            if _superseded(ask, later):
+        if ask.type != "READY-PROOF" and _superseded(ask, later):
+            continue
+        known = known_cards(ctx) if known is None else known
+        accepted = accepted_cards(ctx) if accepted is None else accepted
+        if ask.type == "READY-PROOF":
+            if _proof_accepted(ask, known, accepted):
                 continue
-            known = known_cards(ctx) if known is None else known
-            if _cards_ended(ask, later, known):
-                continue
+        elif _cards_ended(ask, later, known, accepted):
+            continue
         if to_lead:
             later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
         if not _answered(ask, later, deployer_names):
@@ -357,6 +406,12 @@ def load(ctx: Context) -> list[Finding]:
     return [Finding("load", sender, f"{n} REQUEST/BLOCKED in the {hour}Z hour") for (sender, hour), n in sorted(per.items()) if n >= 8]
 
 
+def _machine_reservation_receipt(body: str) -> bool:
+    """The exact autogenerated RESERVATION payload, not a STATUS discussing one."""
+    separator = re.search(r"\r?\n\r?\n", body)
+    return bool(separator and RESERVATION_RECEIPT.fullmatch(body[separator.end():]))
+
+
 def flags_line(ctx: Context) -> list[Finding]:
     """An hourly STATUS without the `flags:` line (flags workstream, Counts), since the rule began."""
     since = max(ctx.flags_since or ctx.now, ctx.now - timedelta(hours=ctx.hours)) if ctx.flags_since else None
@@ -365,6 +420,8 @@ def flags_line(ctx: Context) -> list[Finding]:
     missing = defaultdict(list)
     for p in ctx.posts:
         if p.type == "STATUS" and HOURLY.search(p.sender) and p.at >= since and not re.search(r"(?mi)^\s*flags:", p.body):
+            if _machine_reservation_receipt(p.body):
+                continue
             missing[p.sender].append(str(p.id))
     return [Finding("flags-line", s, f"{len(ids)} STATUS without a flags: line", ids[-3:]) for s, ids in sorted(missing.items())]
 

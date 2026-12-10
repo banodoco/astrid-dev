@@ -147,6 +147,39 @@ class ContributionStateTests(unittest.TestCase):
         request = self.one([ask, ruling, helper], Stub(pushed, pulls, contained=pushed[1:]))
         self.assertEqual(request.state, "landed")
 
+    def test_a_merged_replacement_pr_lands_the_original_branch_it_names(self):
+        # agent#769 closed unmerged; its replacement agent#771 squash-merged the same 2084 docs
+        # change from a forward-merged branch, so commit containment cannot see the original head.
+        original = "release/17/docs-2084-frictions"
+        replacement = "release/17/docs-2084-frictions-fm"
+        ask = post(7484286673, 300, "2084-frictions-bring-in", "REQUEST", block(original))
+        ruling = post(11, 200, LEAD, "ANSWER", "Placed.", reply_to="7484286673")
+        body = f"Carries the existing contribution on `{original}` (commit ee928f10). Replaces #769."
+        pulls = {"astrid-agent": [pr(769, original, state="closed", body=body),
+                                  pr(771, replacement, merged=True, body=body)]}
+        pushed = [("astrid-agent", original), ("astrid-agent", replacement)]
+        request = self.one([ask, ruling], Stub(pushed, pulls))
+        self.assertEqual((request.state, request.next_action, request.owner), ("landed", "none", "-"))
+        self.assertIn(("astrid-agent", original), request.contained)
+        self.assertIn(("astrid-agent", 771), request.prs)
+        rendered = "\n".join(bi.render([request], NOW))
+        self.assertIn(f"{original} 1a2b3c4d: in the release main branch", rendered)
+        self.assertIn("astrid-agent#771 -> release/17/main: merged", rendered)
+
+    def test_a_topic_only_ruling_closes_the_remaining_branch_when_the_rest_landed(self):
+        # #2696 comment 7559573691: agent#760 landed the request's work and the Lead ruled the remaining
+        # docs branch a topic branch only. The reader called it "pushed" and asked for another PR.
+        ask = post(7484286673, 300, "2084-frictions-bring-in", "REQUEST",
+                   block("release/17/2084-frictions") + "\n" + block("release/17/docs-2084-frictions"))
+        ruling = post(11, 200, LEAD, "RULING",
+                      "Open no PR and add no Branches row for this branch; preserve it as a topic branch only. "
+                      "The rest of REQUEST 7484286673 landed through the combined trees.", reply_to="7484286673")
+        pulls = {"astrid-agent": [pr(760, "release/17/2084-frictions", merged=True)]}
+        pushed = [("astrid-agent", "release/17/2084-frictions"), ("astrid-agent", "release/17/docs-2084-frictions")]
+        request = self.one([ask, ruling], Stub(pushed, pulls))
+        self.assertEqual((request.state, request.next_action, request.owner), ("landed (remainder declined)", "none", "-"))
+        self.assertIn("REQUEST 7484286673: landed (remainder declined); next: none (-)", "\n".join(bi.render([request], NOW)))
+
     def test_a_pr_that_names_the_request_is_its_pr_even_from_another_branch(self):
         ask = post(7484286673, 300, "2084-frictions-bring-in", "REQUEST", block("release/17/2084-frictions"))
         ruling = post(11, 200, LEAD, "ANSWER", "Placed.", reply_to="7484286673")

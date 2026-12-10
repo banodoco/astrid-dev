@@ -55,7 +55,7 @@ One review stop after the contract tasks (RS1) protects all three repositories f
 
 **Proof and limits:** See [plan.md completion](plan.md#completion). The supported context is the installed Release 17 candidate on Linux, macOS and Windows editor preview. Custom statuses are not readable by older builds.
 
-**Review rounds:** RS1 is one round after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. A final R of at most 1 round follows TS-19. Both confirmed by the Release 17 Lead (6 Dec 2026).
+**Review rounds:** RS1 is at most 2 rounds after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. Round 1 used the H3-forbidden Opus route and is retained only as noncanonical evidence; the Release 17 Lead authorized one replacement on the H3 route under the release's pre-approved spare-round ruling on 10 Dec 2026. A final R of at most 1 round follows TS-19. The original budgets were confirmed by the Release 17 Lead (6 Dec 2026).
 
 **Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
 
