@@ -51,6 +51,14 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Start a session](shared/workstreams/start-session.md)
 - [Switch a lane to a deployer](shared/workstreams/switch-to-deployer.md)
 - [Triage a set of issues](shared/workstreams/triage.md)
+- [Coordinate a run](otto:workstreams/coordination)
+  - [Coordinate through boards](otto:workstreams/boards)
+  - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
+- [Find a workstream](otto:workstreams/find-workstream)
+- [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
+- [Release and lane delivery](otto:workstreams/release-lane-delivery)
+- [Review an exact candidate](otto:workstreams/review)
+- [Set up a workspace](otto:workstreams/workspace-setup)
 <!-- shared-workstreams:end -->
 
 ## Author a document

@@ -162,21 +162,21 @@ ROLE_INDEX_TARGETS = (
 
 def _agent_index(root: Path, target: str, *, shared: bool = False) -> str:
     """Render navigation from the same parsed documents used by skill builds."""
+    from otto.workstreams import role_sections
+
     root = root.resolve()
-    documents = discover_documents(root)
     shared = shared or target == f"{AGENT_SOURCE_ROOT}/README.md"
     region = "shared-workstreams" if shared else "workstreams"
-    source_folder = Path("shared/workstreams") if shared else Path("roles") / Path(target).stem
+    role = None if target == f"{AGENT_SOURCE_ROOT}/README.md" else Path(target).stem
     before, after = _index_parts((root / target).read_text(encoding="utf-8"), target, region)
-    rows = []
-    for document in documents:
-        if document.kind != "workstream" or document.relative.parent != source_folder:
-            continue
-        title = re.sub(r"([\\\[\]])", r"\\\1", document.title)
-        link = quote(Path(os.path.relpath(document.path, (root / target).parent)).as_posix(), safe="/")
-        row = f"- [{title}]({link})"
-        rows.append(row if shared else row + f" — {document.description}")
-    return before + f"<!-- {region}:start -->\n" + "\n".join(rows) + f"\n<!-- {region}:end -->" + after
+
+    def link(document):
+        if document.root == root:
+            return quote(Path(os.path.relpath(document.path, (root / target).parent)).as_posix(), safe="/")
+        return quote(document.canonical_id, safe=":/-._~")
+
+    content = role_sections(role, discover_documents(root), link=link)[region]
+    return before + f"<!-- {region}:start -->\n" + content + f"\n<!-- {region}:end -->" + after
 
 
 # A separately configured gaps root may lie outside the vision directory.
@@ -285,7 +285,7 @@ def _agent_routing_errors(root: Path, documents, blocks: tuple[_OttoView, ...] |
     """
     owner = f"{AGENT_SOURCE_ROOT}/shared/run-contract.md"
     texts = {(Path(AGENT_SOURCE_ROOT) / doc.relative).as_posix():
-             doc.path.read_text(encoding="utf-8") for doc in documents}
+             doc.path.read_text(encoding="utf-8") for doc in documents if doc.origin != "otto"}
     errors = []
     if len(routing_table_headers(texts.get(owner, ""))) != 1:
         errors.append(f"{owner}: route policy must have exactly one route-to-model-family table")
