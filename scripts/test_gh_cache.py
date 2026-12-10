@@ -15,11 +15,12 @@ ENDPOINT = "/repos/banodoco/astrid-dev/issues/2696"
 ETAG = 'W/"abc123"'
 
 
-def response(status, *, etag=None, body="", code=0):
+def response(status, *, etag=None, body="", code=0, headers=None):
     reason = {200: "OK", 304: "Not Modified", 404: "Not Found"}.get(status, "Error")
     head = [f"HTTP/1.1 {status} {reason}"]
     if etag:
         head.append(f"Etag: {etag}\r")
+    head += [f"{name}: {value}\r" for name, value in (headers or {}).items()]
     head.append("Content-Type: application/json\r")
     stdout = "\n".join(head) + "\n\r\n" + body
     return subprocess.CompletedProcess([], code, stdout=stdout, stderr="" if code == 0 else f"gh: HTTP {status}\n")
@@ -78,6 +79,23 @@ class GhCacheTests(unittest.TestCase):
         path.write_text(json.dumps({"endpoint": "/other", "etag": ETAG, "body": 1}))
         _, run = self.run_get(response(200, etag=ETAG, body="2"))
         self.assertNotIn("-H", run.call_args.args[0])
+
+    def test_rate_limit_retries_after_reset(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "400"})
+        with mock.patch.object(gh_cache.time, "time", return_value=100), \
+                mock.patch.object(gh_cache.time, "sleep") as sleep:
+            result, run = self.run_get(limited, response(200, body='{"ok": true}'))
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(301)
+
+    def test_rate_limit_honors_retry_after(self):
+        limited = response(429, code=1, headers={"Retry-After": "3"})
+        with mock.patch.object(gh_cache.time, "sleep") as sleep:
+            result, run = self.run_get(limited, response(200, body='{"ok": true}'))
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(3)
 
     def test_other_statuses_raise_the_api_message(self):
         with self.assertRaisesRegex(ValueError, rf"^gh api GET {ENDPOINT} failed \(exit 1\)$"):
