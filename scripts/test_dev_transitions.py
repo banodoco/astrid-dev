@@ -422,6 +422,11 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
         ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
+elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)) and method == "GET":
+    result = [dict(pull, number=int(number),
+                   html_url=f"https://github.com/banodoco/astrid-dev/pull/{number}")
+              for number, pull in state["pulls"].items()
+              if pull.get("merge_commit_sha") == match[1]]
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "GET":
     import subprocess
 
@@ -1448,6 +1453,131 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("--landed is only for a carried card; pass --merge", "task-close",
                      self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{'a' * 40}",
                      "--receipt", receipt)
+
+    def records_landing(self, *, two_tasks=False):
+        """An astrid-dev-only card with a merged main records PR and green proof on its PR head."""
+        self.define(two_tasks=two_tasks)
+        self.lane()
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        original = self.tasks.read_text(encoding="utf-8")
+        old = "| D-1 Build demo | N | — | demo.py |"
+        new = "| D-1 Correct demo records | N | — | astrid-dev plans/demo.md |"
+        self.assertIn(old, original)
+        self.tasks.write_text(original.replace(old, new, 1), encoding="utf-8")
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+                      "--holder", self.WORKER)
+        file = self.root / "wf3-records.md"
+        file.write_text("# corrected records\n", encoding="utf-8")
+        self.git("add", "wf3-records.md")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-records.md")
+        head = self.git("commit-tree", tree, "-p", self.base, "-m", "records PR head")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "records PR squash landing")
+        self.git("update-ref", "refs/remotes/origin/main", landed)
+        state = self.state()
+        state["pulls"]["17"] = {
+            "merged": True, "merged_at": "2026-12-10T11:31:21Z", "state": "closed",
+            "merge_commit_sha": landed, "title": "D-1 correct the demo records",
+            "body": "D-1 lands through this records PR.",
+            "head": {"ref": f"task/{self.plan}/D-1", "sha": head,
+                     "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        run = "48532272576"
+        self.actions_job(state, run, head)
+        self.set_state(state)
+        ruling = self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING D-1: this astrid-dev card proves on its records PR through Documentation integrity.",
+            "records-landing-ruling")
+        receipt = self.append_receipt(ruling)
+        return landed, head, receipt, run
+
+    def records_close_args(self, landed, receipt, run, repository=None):
+        return (self.plan, "D-1", "--landed", f"{repository or self.REPOSITORY}@{landed}",
+                "--receipt", receipt, "--run", run,
+                "--claims-left", "record correction only; no code and no film proof",
+                "--session", self.DEPLOYER)
+
+    def test_close_closes_an_astrid_dev_card_on_its_records_pr(self):
+        # RS1.18 (#3947): the green Documentation integrity run is on the PR head,
+        # while --landed names its distinct squash merge on main; the Lead's venue RULING is enough.
+        landed, _head, receipt, run = self.records_landing(two_tasks=True)
+        before = self.tasks.read_text(encoding="utf-8")
+        result = self.accepted("task-close", *self.records_close_args(landed, receipt, run))
+        self.assertEqual(len(result.posted), 1)
+        identity = f"{self.REPOSITORY}@{landed}"
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/{run}"
+        pull = f"https://github.com/{self.REPOSITORY}/pull/17"
+        self.assertIn(
+            f"[x] landed {identity} on main; proof {proof}; accepted receipt {receipt}; "
+            "READY-PROOF none; claims left: record correction only; no code and no film proof",
+            self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 landed {identity}", closed)
+        self.assertIn(f"closed: proof {proof} (READY-PROOF none), review not recorded, "
+                      "claims left: record correction only; no code and no film proof, "
+                      f"records PR {pull} on main; accepted receipt {receipt}", closed)
+        self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:landed:{identity} -->", closed)
+        self.assertIn(f"from_session: {self.DEPLOYER}", closed)
+        # The board-only close also satisfies a dependent card before its progress PR lands.
+        self.tasks.write_text(before, encoding="utf-8")
+        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                                "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dependent.ok, dependent.render())
+        self.assertNotIn("unmerged dependencies", dependent.render())
+
+    def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
+        landed, head, receipt, run = self.records_landing()
+        args = self.records_close_args(landed, receipt, run)
+        self.refused("records landing repository banodoco/astrid-agent must be banodoco/astrid-dev",
+                     "task-close", *self.records_close_args(
+                         landed, receipt, run, repository="banodoco/astrid-agent"))
+        without_run = tuple(part for part in args if part not in {run, "--run"})
+        self.refused("records-PR landing requires --run", "task-close", *without_run)
+        state = self.state()
+        state["runs"][run]["head_sha"] = landed
+        self.set_state(state)
+        self.refused("does not contain the exact merged SHA", "task-close", *args)
+        state["runs"][run].update(head_sha=head, conclusion="failure")
+        self.set_state(state)
+        self.refused("not a green completed run", "task-close", *args)
+        state["runs"][run]["conclusion"] = "success"
+        self.set_state(state)
+        ordinary = self.append_receipt("D-1 records PR accepted")
+        self.refused("not a RULING from the recorded orchestrator or Release 17 Lead",
+                     "task-close", *self.records_close_args(landed, ordinary, run))
+        manager = self.append_receipt(self.message(
+            "RULING", self.MANAGER, "manager",
+            "RULING D-1: prove this card on its records PR.", "manager-records-ruling"))
+        self.refused("not a RULING from the recorded orchestrator or Release 17 Lead",
+                     "task-close", *self.records_close_args(landed, manager, run))
+        unrelated = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING D-2: prove this card on its records PR.", "unrelated-records-ruling"))
+        self.refused("does not explicitly authorize D-1 records-PR proof",
+                     "task-close", *self.records_close_args(landed, unrelated, run))
+
+    def test_close_records_pr_requires_the_matching_main_landing(self):
+        landed, _head, receipt, run = self.records_landing()
+        args = self.records_close_args(landed, receipt, run)
+        state = self.state()
+        state["pulls"]["17"]["base"]["ref"] = "release/17/main"
+        self.set_state(state)
+        self.refused("does not identify one merged records PR on main", "task-close", *args)
+        state["pulls"]["17"]["base"]["ref"] = "main"
+        state["pulls"]["17"]["title"] = "D-2 correct other records"
+        state["pulls"]["17"]["body"] = "D-2 lands here."
+        self.set_state(state)
+        self.refused("records PR #17 does not name D-1", "task-close", *args)
+        state["pulls"]["17"]["title"] = "D-1 correct the demo records"
+        state["pulls"]["17"]["body"] = "D-1 lands through this records PR."
+        self.set_state(state)
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "unrelated main tip")
+        self.git("update-ref", "refs/remotes/origin/main", unrelated)
+        self.refused("is not an ancestor of main", "task-close", *args)
 
     def push_nothing_card(self):
         """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
