@@ -2,7 +2,7 @@ name: US-PI isolated history read timing (proof only)
 
 on:
   push:
-    branches: ['proof/63/US-PI-timing3']
+    branches: ['proof/63/US-PI-app-flush']
     paths: ['.github/workflows/us-pi-timing.yml']
   workflow_dispatch:
 
@@ -14,11 +14,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - name: Checkout the unchanged App
+      - name: Checkout the App with the settings flush
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-app
-          ref: 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          ref: proof/63/US-PI-app-flush-repro
           path: astrid-app
           persist-credentials: false
       - name: Checkout the observed Runtime
@@ -42,7 +42,7 @@ jobs:
       - name: Verify the exact reproduction tuple
         run: |
           set -euo pipefail
-          test "$(git -C astrid-app rev-parse HEAD)" = 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          test "$(git -C astrid-app rev-parse HEAD)" = 535f9dda13d4951d0e02c0e31c294949fd244101
           test "$(git -C astrid-runtime rev-parse HEAD)" != d4274c6be12eda6662d64c164490edc742fdda34
           test "$(git -C astrid-runtime rev-parse d4274c6be12eda6662d64c164490edc742fdda34)" = d4274c6be12eda6662d64c164490edc742fdda34
           test "$(git -C astrid-runtime diff --name-only d4274c6be12eda6662d64c164490edc742fdda34 HEAD)" = runtime_protocol/timeline_commit_store.py
@@ -189,7 +189,7 @@ jobs:
           ASTRID_REQUIRE_LANES: direct-journey
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
-          APP_CHECKOUT_SHA: 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
           RUNTIME_CHECKOUT_SHA: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
