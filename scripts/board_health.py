@@ -161,6 +161,18 @@ def deployers(root: Path, release: str) -> set[str]:
     return out
 
 
+def duty_sessions(root: Path, release: str) -> dict[str, str]:
+    """Session id -> signed duty name for lane roles, so a bare role post is not a second session."""
+    out: dict[str, str] = {}
+    for path in _release_briefs(root, release):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            signs = re.search(r"Signs `(" + NAME + r")`", line)
+            session = re.search(r"\bsession `([^`]+)`", line)
+            if signs and session:
+                out[session[1]] = signs[1]
+    return out
+
+
 def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
     """Whether a post answers a READY-PROOF: a RESUME, MERGED or RULING from the orchestrator, a manager or the
     Lead; a brief's deployer counts for MERGED only."""
@@ -287,10 +299,12 @@ def _proof_accepted(ask: Post, known: set[str], accepted: set[str]) -> bool:
 
 # --- signals: each takes the Context and returns Findings ---------------------------------------
 
-def _duty_name(p: Post) -> str:
+def _duty_name(p: Post, session_names: dict[str, str] | None = None) -> str:
     """The session with the duty behind a post. A post signed with a bare role ("from: manager") names its
-    session in from_session; a post whose header did not parse names it on its `Signed:` line."""
+    session in from_session; a post whose header did not parse names its session on its `Signed:` line."""
     session = FROM_SESSION.search(p.body)
+    if session and session_names and session[1] in session_names:
+        return session_names[session[1]]
     if session and HOURLY.search(session[1]):
         return session[1]
     if p.sender == "?" or p.sender in {"lead", "orchestrator", "manager", "qualifier"}:
@@ -319,9 +333,10 @@ def quiet(ctx: Context) -> list[Finding]:
     deployers sat silent for three hours before this fired). One silent for over 12 hours is taken as
     stood down; `boards.py roster` shows it."""
     slotted = slot_roles(ctx.root, ctx.release)
+    session_names = duty_sessions(ctx.root, ctx.release)
     last: dict[str, Post] = {}
     for p in ctx.posts:
-        name = _duty_name(p)
+        name = _duty_name(p, session_names)
         if HOURLY.search(name):
             last[name] = p
     stopped = stopped_managers(ctx.root, ctx.release)

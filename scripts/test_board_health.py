@@ -102,6 +102,19 @@ class SignalTest(unittest.TestCase):
         found = bh.quiet(ctx([c(2, 180, body)]))
         self.assertEqual([f.subject for f in found], ["r17-p09-manager"])
 
+    def test_quiet_resolves_a_bare_role_through_its_lane_session_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            brief = root / "releases" / "16" / "briefs"
+            brief.mkdir(parents=True)
+            (brief / "dependable.md").write_text(
+                "- **Orchestrator:** the dependable lane. Signs `dependable-orchestrator`; session `session-a`.\n",
+                encoding="utf-8")
+            old = mailbox("orchestrator", "all", "MERGED", "old", "m-1").replace(
+                "\nto:", "\nfrom_session: session-a\nto:", 1)
+            posts = [c(1, 180, old), c(2, 30, "STATUS dependable-orchestrator to: all")]
+            self.assertEqual(bh.quiet(ctx(posts, root=root)), [])
+
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
                 c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
