@@ -748,6 +748,21 @@ class DevCarriedPlanBranchTests(unittest.TestCase):
         with mock.patch.object(release_carry, "moves", return_value=(entries, [])):
             return otto_dev._dev_branch_pairs(ctx)
 
+    def test_a_rows_from_record_marks_only_its_named_cards_as_carried(self):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        folder = "93-comfyui-desktop-and-existing-environments"
+        page = ("# Release 17\n\n## Included plans\n\n"
+                f"- [Plan 93](../plans/{folder}/plan.md) — (rows from Release 16: CD-3, CD-4) carry\n")
+        ctx = SimpleNamespace(workspace=SimpleNamespace(root=Path("/repo")),
+                              path=Path("plans") / folder, release=17)
+        with mock.patch.object(release_carry, "moves", return_value=([], [])), \
+                mock.patch.object(release_carry, "open_pages", return_value={17: page}):
+            self.assertEqual(otto_dev._dev_carried_card_releases(ctx, SimpleNamespace(task_id="CD-3")), {16})
+            self.assertEqual(otto_dev._dev_carried_card_releases(ctx, SimpleNamespace(task_id="CD-5")), set())
+
     def test_a_carried_plan_names_the_plan_branch_of_the_release_it_came_from(self):
         self.assertEqual(self.pairs("release/16/plan-79"), {"banodoco/astrid-agent": "release/16/plan-79"})
 
@@ -1333,6 +1348,106 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         other = self.append_receipt(f"PROOF {unrelated}: 1 passed")
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
+
+    def carried_landing(self, *, two_tasks=False):
+        """An open carried row whose claimed commit is only on release/16/main."""
+        self.define(two_tasks=two_tasks)
+        self.claim()
+        note = "[ ] — prior accepted work; record-only close pending"
+        original = self.tasks.read_text(encoding="utf-8")
+        carried = original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1)
+        self.assertNotEqual(carried, original)
+        self.tasks.write_text(carried, encoding="utf-8")
+        release = self.releases / "17.md"
+        body = release.read_text(encoding="utf-8")
+        plan_line = f"- [Plan {self.plan}](../plans/{self.folder.name}/plan.md) — Scratch demo."
+        moved = (f"- [Plan {self.plan}](../plans/{self.folder.name}/plan.md) — "
+                 "(from Release 16, owner, 2 Dec 2026; continue fresh) Scratch demo.")
+        self.assertIn(plan_line, body)
+        release.write_text(body.replace(plan_line, moved, 1), encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        file = self.root / "wf3-prior.py"
+        file.write_text("# landed in the prior release\n", encoding="utf-8")
+        self.git("add", "wf3-prior.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-prior.py")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "prior release work")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", landed)
+        decision = self.message(
+            "DECISION", self.LEAD, "release-17-lead",
+            f"D-1: record-only close against its real Release 16 landing {landed[:8]}.",
+            "carried-landing-decision")
+        receipt = self.append_receipt(decision)
+        return note, landed, receipt
+
+    def test_close_closes_a_carried_card_on_its_verified_prior_landing(self):
+        _note, landed, receipt = self.carried_landing(two_tasks=True)
+        before = self.tasks.read_text(encoding="utf-8")
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}",
+                "--receipt", receipt, "--claims-left", "record only; landed in Release 16")
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        identity = f"{self.REPOSITORY}@{landed}"
+        self.assertIn(
+            f"[x] landed {identity} on release/16/main; accepted receipt {receipt}; "
+            "READY-PROOF none; claims left: record only; landed in Release 16",
+            self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 landed {identity}", closed)
+        self.assertIn(f"closed: proof {receipt} (READY-PROOF none), review not recorded, "
+                      "claims left: record only; landed in Release 16, prior landing release/16/main", closed)
+        self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:landed:{identity} -->", closed)
+        # The board-only close also satisfies a dependent card before its progress PR lands.
+        self.tasks.write_text(before, encoding="utf-8")
+        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                                "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dependent.ok, dependent.render())
+        self.assertNotIn("unmerged dependencies", dependent.render())
+
+    def test_close_landed_refuses_bad_repository_ancestry_and_receipt(self):
+        _marker, landed, receipt = self.carried_landing()
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}")
+        self.refused("--landed requires --receipt", "task-close", *args)
+        self.refused("--landed must be <owner/repository>@<full 40-character commit SHA>",
+                     "task-close", self.plan, "D-1", "--landed",
+                     f"{self.REPOSITORY}@{landed[:12]}", "--receipt", receipt)
+        self.refused("prior landing repository banodoco/astrid-agent is not one of the plan's recorded",
+                     "task-close", self.plan, "D-1", "--landed",
+                     f"banodoco/astrid-agent@{landed}", "--receipt", receipt)
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "unrelated release tip")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", unrelated)
+        self.refused("is not an ancestor of a carried-from release main", "task-close",
+                     *args, "--receipt", receipt)
+        self.git("update-ref", "refs/remotes/origin/release/16/main", landed)
+        empty = self.append_receipt("")
+        self.refused("is empty", "task-close", *args, "--receipt", empty)
+
+    def test_close_landed_requires_an_explicit_lead_disposition(self):
+        _marker, landed, _receipt = self.carried_landing()
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}")
+        body = f"D-1: record-only close against its real Release 16 landing {landed[:8]}."
+        ordinary = self.append_receipt(body)
+        diagnostic = "is not a DECISION from the recorded Release 17 Lead"
+        self.refused(diagnostic, "task-close", *args, "--receipt", ordinary)
+        non_lead = self.append_receipt(self.message(
+            "DECISION", self.MANAGER, "manager", body, "non-lead-landing-decision"))
+        self.refused(diagnostic, "task-close", *args, "--receipt", non_lead)
+        unrelated = self.append_receipt(self.message(
+            "DECISION", self.LEAD, "release-17-lead",
+            f"D-2: record-only close against its real Release 16 landing {landed[:8]}.",
+            "unrelated-landing-decision"))
+        self.refused("does not explicitly authorize D-1 record-only close", "task-close",
+                     *args, "--receipt", unrelated)
+
+    def test_close_landed_refuses_an_ordinary_card(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        receipt = self.append_receipt(f"Accepted landing {'a' * 40}.")
+        self.refused("--landed is only for a carried card; pass --merge", "task-close",
+                     self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{'a' * 40}",
+                     "--receipt", receipt)
 
     def push_nothing_card(self):
         """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
