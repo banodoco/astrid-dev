@@ -2,7 +2,7 @@ name: US-PI isolated history read timing (proof only)
 
 on:
   push:
-    branches: ['proof/63/US-PI-app-flush']
+    branches: ['proof/63/US-PI-app-writer-trace']
     paths: ['.github/workflows/us-pi-timing.yml']
   workflow_dispatch:
 
@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-app
-          ref: proof/63/US-PI-app-flush-repro
+          ref: proof/63/US-PI-app-writer-trace-repro
           path: astrid-app
           persist-credentials: false
       - name: Checkout the observed Runtime
@@ -39,6 +39,61 @@ jobs:
           token: ${{ secrets.ASTRID_READ_TOKEN || github.token }}
           path: astrid-agent
           persist-credentials: false
+      - name: Apply the local-only settings write trace (not committed)
+        run: |
+          set -euo pipefail
+          base64 -d > /tmp/uspi-trace.patch <<'USPI_TRACE_PATCH'
+          ZGlmZiAtLWdpdCBhL3NyYy9zaGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cyBiL3NyYy9z
+          aGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cwppbmRleCA4N2YzOGU4NGQuLmU0ODgyODIx
+          NSAxMDA2NDQKLS0tIGEvc3JjL3NoYXJlZC9zZXR0aW5ncy9zZXR0aW5nc1N0b3JlLnRzCisrKyBi
+          L3NyYy9zaGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cwpAQCAtMjY1LDYgKzI2NSw3IEBA
+          IGV4cG9ydCBjbGFzcyBTZXR0aW5nc1N0b3JlIHsKICAgICAgICAgICByZXR1cm47CiAgICAgICAg
+          IH0KICAgICAgICAgdHJ5IHsKKyAgICAgICAgICBjb25zb2xlLmRlYnVnKCdfX1VTUElfVFJBQ0Vf
+          XycgKyBKU09OLnN0cmluZ2lmeSh7IGtpbmQ6ICdwdXQtc2VudCcsIGtleTogZy5uYW1lLCBhdDog
+          bmV3IERhdGUoKS50b0lTT1N0cmluZygpLCBmaWVsZHM6IFsuLi5nLnBlbmRpbmcua2V5cygpXSB9
+          KSk7CiAgICAgICAgICAgY29uc3QgcmVjb3JkID0gYXdhaXQgdGhpcy5hcGkucHV0KGcubmFtZSwg
+          Ym9keSwgZy52ZXJzaW9uKTsKICAgICAgICAgICBnLnZlcnNpb24gPSByZWNvcmQudmVyc2lvbjsK
+          ICAgICAgICAgICBnLnNlcnZlciA9IHJlY29yZC5jb250ZW50ID8/IGJvZHk7CkBAIC0zODMsNiAr
+          Mzg0LDggQEAgZXhwb3J0IGNsYXNzIFNldHRpbmdzU3RvcmUgewogICB9CiAKICAgcHJpdmF0ZSBz
+          Y2hlZHVsZShnOiBHcm91cCwgZGVsYXk6IG51bWJlcik6IHZvaWQgeworICAgIGNvbnNvbGUuZGVi
+          dWcoJ19fVVNQSV9UUkFDRV9fJyArIEpTT04uc3RyaW5naWZ5KHsga2luZDogJ3NjaGVkdWxlZCcs
+          IGtleTogZy5uYW1lLCBmaWVsZHM6IFsuLi5nLnBlbmRpbmcua2V5cygpXSwgZGVsYXksCisgICAg
+          ICBhdDogbmV3IERhdGUoKS50b0lTT1N0cmluZygpLCBzdGFjazogbmV3IEVycm9yKCkuc3RhY2s/
+          LnNwbGl0KCdcbicpLnNsaWNlKDIsIDI2KS5tYXAobCA9PiBsLnJlcGxhY2UobG9jYXRpb24ub3Jp
+          Z2luLCAnJykucmVwbGFjZSgvWz8jXVteICldKiQvZywgJycpKSB9KSk7CiAgICAgaWYgKGcudGlt
+          ZXIpIGNsZWFyVGltZW91dChnLnRpbWVyKTsKICAgICBnLnRpbWVyID0gc2V0VGltZW91dCgoKSA9
+          PiB7IGcudGltZXIgPSBudWxsOyB2b2lkIHRoaXMuZmx1c2hHcm91cChnKTsgfSwgZGVsYXkpOwog
+          ICB9CmRpZmYgLS1naXQgYS90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMgYi90ZXN0cy9l
+          MmUvbG9jYWwvc3VwcG9ydC9hcHAudHMKaW5kZXggNzlhMDRkY2I2Li5iNDAyZGUxYTYgMTAwNjQ0
+          Ci0tLSBhL3Rlc3RzL2UyZS9sb2NhbC9zdXBwb3J0L2FwcC50cworKysgYi90ZXN0cy9lMmUvbG9j
+          YWwvc3VwcG9ydC9hcHAudHMKQEAgLTE2OSw2ICsxNjksMjEgQEAgZXhwb3J0IGNvbnN0IHRlc3Qg
+          PSBiYXNlLmV4dGVuZDxvYmplY3QsIHsgaGFybmVzczogRGlyZWN0SGFybmVzczsgYnJvd3Nlcjog
+          QnJvd3MKICAgfSwgeyBzY29wZTogJ3dvcmtlcicgfV0sCiAgIGNvbnRleHQ6IGFzeW5jICh7IGJy
+          b3dzZXIsIGhhcm5lc3MgfSwgdXNlKSA9PiB7CiAgICAgY29uc3QgY29udGV4dCA9IGF3YWl0IGJy
+          b3dzZXIubmV3Q29udGV4dChoYXJuZXNzLmNvbnRleHRPcHRpb25zIGFzIFBhcmFtZXRlcnM8QnJv
+          d3NlclsnbmV3Q29udGV4dCddPlswXSk7CisgICAgLy8gVVMtUEkgcHJvb2Ytb25seSB0cmFjZTog
+          c2V0dGluZ3Mga2V5cywgZmllbGQgbmFtZXMsIHNjaGVkdWxlIGNhbGxlcnMgYW5kIHBhZ2UgdGlt
+          ZS4gTmV2ZXIgdmFsdWVzLgorICAgIGNvbnN0IHVzcGlUcmFjZURpciA9IHByb2Nlc3MuZW52LlJV
+          Tk5FUl9URU1QID8gcGF0aC5qb2luKHByb2Nlc3MuZW52LlJVTk5FUl9URU1QLCAndXMtcGktb2Jz
+          ZXJ2ZWQnKSA6IHVuZGVmaW5lZDsKKyAgICBpZiAodXNwaVRyYWNlRGlyKSB7CisgICAgICBhd2Fp
+          dCBjb250ZXh0LmFkZEluaXRTY3JpcHQoeyBjb250ZW50OiBgeworICAgICAgICBjb25zdCByb3dz
+          ID0gW107CisgICAgICAgICh3aW5kb3cgYXMgYW55KS5fX3VzcGlUcmFjZSA9IChyb3cpID0+IHsg
+          cm93cy5wdXNoKHJvdyk7IGlmIChyb3dzLmxlbmd0aCA9PT0gMSkgKHdpbmRvdyBhcyBhbnkpLl9f
+          dXNwaVRyYWNlQXQgPSBEYXRlLm5vdygpOyB9OworICAgICAgICAod2luZG93IGFzIGFueSkuX191
+          c3BpVHJhY2VSb3dzID0gKCkgPT4gcm93czsKKyAgICAgIH1gIH0pOworICAgICAgY29udGV4dC5v
+          bigncGFnZScsIChwYWdlKSA9PiB7CisgICAgICAgIHBhZ2Uub24oJ2NvbnNvbGUnLCAobWVzc2Fn
+          ZSkgPT4geworICAgICAgICAgIGNvbnN0IHRleHQgPSBtZXNzYWdlLnRleHQoKTsKKyAgICAgICAg
+          ICBpZiAodGV4dC5zdGFydHNXaXRoKCdfX1VTUElfVFJBQ0VfXycpKSByZXF1aXJlKCdub2RlOmZz
+          JykuYXBwZW5kRmlsZVN5bmModXNwaVRyYWNlRGlyICsgJy9zZXR0aW5ncy10cmFjZS5qc29ubCcs
+          IHRleHQuc2xpY2UoJ19fVVNQSV9UUkFDRV9fJy5sZW5ndGgpICsgJ1xuJyk7CisgICAgICAgIH0p
+          OworICAgICAgfSk7CisgICAgfQogICAgIHRyeSB7IGF3YWl0IHVzZShjb250ZXh0KTsgfSBmaW5h
+          bGx5IHsgYXdhaXQgY2xvc2VFbGVtZW50QXBwbHlEaWFnbm9zdGljQ29udGV4dChjb250ZXh0KTsg
+          fQogICB9LAogICBwYWdlOiBlbGVtZW50QXBwbHlEaWFnbm9zdGljUGFnZUZpeHR1cmUsCg==
+          USPI_TRACE_PATCH
+          echo "fce97a98c2d87f79c19edbe19912c9bd590ee5581a31dcfa86ed624fc26067b0  /tmp/uspi-trace.patch" | sha256sum -c -
+          git -C astrid-app apply --check /tmp/uspi-trace.patch
+          git -C astrid-app apply /tmp/uspi-trace.patch
+          git -C astrid-app diff --stat
       - name: Verify the exact reproduction tuple
         run: |
           set -euo pipefail
@@ -155,7 +210,7 @@ jobs:
           PY
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
-          git -C astrid-app diff --exit-code
+          test "$(git -C astrid-app diff --name-only)" = $'src/shared/settings/settingsStore.ts\ntests/e2e/local/support/app.ts'
           git -C astrid-agent diff --exit-code
       - uses: actions/setup-node@v4
         with:
@@ -255,7 +310,7 @@ jobs:
               assert all(allowed.fullmatch(r["path"]) for r in rows)
               print("Door", phase, "rows:", len(rows))
           PY
-          git -C astrid-app diff --exit-code
+          test "$(git -C astrid-app diff --name-only)" = $'src/shared/settings/settingsStore.ts\ntests/e2e/local/support/app.ts'
           git -C astrid-agent diff --exit-code
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
@@ -269,6 +324,7 @@ jobs:
             ${{ runner.temp }}/us-pi-observed/door-*.jsonl
             ${{ runner.temp }}/us-pi-observed/browser.jsonl
             ${{ runner.temp }}/us-pi-observed/timing.jsonl
+            ${{ runner.temp }}/us-pi-observed/settings-trace.jsonl
             ${{ runner.temp }}/us-pi-observed/observer-error
           if-no-files-found: warn
           retention-days: 7
