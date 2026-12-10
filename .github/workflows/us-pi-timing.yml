@@ -299,11 +299,11 @@ jobs:
           test -s "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl"
           cp "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl" "$RUNNER_TEMP/us-pi-observed/settings-trace-light.jsonl"
           python3 - <<'PY'
-            import json, os
-            from pathlib import Path
-            rows = [json.loads(line) for line in (Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed" / "settings-trace-light.jsonl").open()]
-            for row in rows:
-                print("LIGHT_TRACE", json.dumps(row, sort_keys=True))
+          import json, os
+          from pathlib import Path
+          rows = [json.loads(line) for line in (Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed" / "settings-trace-light.jsonl").open()]
+          for row in rows:
+              print("LIGHT_TRACE", json.dumps(row, sort_keys=True))
           PY
       - name: Run the unchanged US-PH spec once
         working-directory: astrid-app
