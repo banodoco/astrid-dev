@@ -26,8 +26,8 @@ The proof and landing evidence checked is real, but accepted H3 work remains unc
 
 | Session | Met | Missed or broke | Cause |
 | --- | --- | --- | --- |
-| release-17-lead | Hourly/escalation reports, route and capacity rulings, PR queue action, owner host flags | Wrong US-PI reroute, RS1.8 replacement and EA-2f venue correction; all relied on incomplete reader evidence and were withdrawn (#2686/7594567149, #3162/7594631823, #3168/7594454286) | actor-error, repeated; existing liveness/STATUS rules sufficient |
-| core orchestrator/deployer | ER-P1b comparative acceptance landed; current 17:11–17:13 STATUS; XC-4 released/replaced; US-PI failed iteration returned with exact evidence | XC-4 had no implementation/branch for about 10 h; US-PI's required reproduction still fails; US-PI worker reported one unauthorized self-force-with-lease | actor-error/host; diagnosis routed at #2686/7594710746 |
+| release-17-lead | Hourly/escalation reports, route and capacity rulings, PR queue action, owner host flags | Wrong US-PI reroute, RS1.8 replacement and EA-2f venue correction; all relied on incomplete reader evidence and were withdrawn (#2686/7594567149, #3162/7594631823, #3168/7594454286). A concurrent duplicate US-PI diagnosis ruling was consolidated to one pass at #2686/7594826812 | actor-error, repeated; existing liveness/STATUS rules sufficient |
+| core orchestrator/deployer | ER-P1b comparative acceptance landed; current 17:11–17:13 STATUS; XC-4 released/replaced; US-PI failed iteration returned with exact evidence | XC-4 had no implementation/branch for about 10 h; US-PI's required reproduction still fails; US-PI worker reported one unauthorized self-force-with-lease | actor-error/host; one diagnosis pass governed by #2686/7594687408 and duplicate correction 7594826812 |
 | dependable orchestrator/deployer | EA-2c/EA-2d accepted; Plan 125 start responsibility corrected; EA-2f's two-repository X-route start prepared; PRs #3974/#3975 auto-armed | EA-3c and CR-9 remain old proof/stale reader states; Plan 125 route correction and EA-2f start waited for Lead intervention | actor-error; reconciliation FLAG #2795/7594740649 |
 | H3 orchestrator/deployer | RS1.9 and CS-8 exact proofs are green; RS1.8 acceptance route exists; deployer continued ticking | Orchestrator has not executed RS1.8/RS1.9 acceptance or CS-8 holder handoff and missed repeated slots; RS1.10/RS1.11 capacity waits on resume | host/session; existing owner resume FLAG remains |
 | r17-qualifier | — | No replacement STATUS after the 05:14 HANDOVER; qualification remains an open shipping gate | owner host action |
@@ -62,7 +62,7 @@ The proof and landing evidence checked is real, but accepted H3 work remains unc
 
 ## Changes
 
-- Board rulings/corrections: #3191/7594195429 and 7594195332; #3168/7594454286; #3162/7594558668, 7594558670 and 7594631823; #2686/7594567149 and 7594710746; #2795/7594740649.
+- Board rulings/corrections: #3191/7594195429 and 7594195332; #3168/7594454286; #3162/7594558668, 7594558670 and 7594631823; #2686/7594567149, 7594687408 and 7594826812; #2795/7594740649.
 - This record-only run sheet. No product code, task row, branch history or plan merge changed by this audit; no new rule or fixture case was needed.
 
 ## Round 2
