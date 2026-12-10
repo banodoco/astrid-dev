@@ -1744,10 +1744,17 @@ _DEV_LEGACY_REPOSITORIES = {"Agent": "banodoco/astrid-agent", "Runtime": "banodo
 
 
 def _dev_legacy_candidates(text):
-    """Standalone 7-40 hex tokens; digits inside a URL or a long decimal id are not commits."""
+    """Standalone 7-40 hex tokens; exclude URL, run and comment IDs, not numeric SHAs."""
     text = re.sub(r"https?://\S+", " ", text)
-    return [(label, sha) for label, sha in _DEV_LEGACY_COMMIT.findall(text)
-            if not (sha.isdecimal() and len(sha) >= 10)][:_DEV_LEGACY_CANDIDATES]
+    candidates = []
+    for match in _DEV_LEGACY_COMMIT.finditer(text):
+        label, sha = match.groups()
+        label = label or ""
+        prefix = text[:match.start(2)].rstrip().lower()
+        if sha.isdecimal() and len(sha) >= 10 and re.search(r"(?:^|\s)(?:run|comment)$", prefix):
+            continue
+        candidates.append((label, sha))
+    return candidates[:_DEV_LEGACY_CANDIDATES]
 
 
 def _dev_legacy_merge(ctx, row):

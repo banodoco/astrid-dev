@@ -4770,6 +4770,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_legacy_candidates
         self.assertEqual(_dev_legacy_candidates(f"landed at `{stray[:9]}` {url}; comment 7247124701")
                          , [("", stray[:9])])
+        self.assertEqual(_dev_legacy_candidates("run 47409139509; Dev merge `2132125031`"),
+                         [("", "2132125031")])
         # A commit on the repository's own main counts as merged (astrid-dev plan work
         # merges straight into main); one that is on no branch stays refused.
         self.tasks.write_text(original.replace(
