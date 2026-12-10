@@ -154,7 +154,10 @@ class SignalTest(unittest.TestCase):
         # H3's RS1.1 REQUEST to the Lead (#3149, 8 Dec 2026) was under an hour old at both of the Lead's sweeps.
         to_lead = c(10, 22, mailbox("h3-orchestrator", "release-16-lead", "REQUEST", "RS1.1: a or b?", "m-1"))
         to_lane = c(11, 22, mailbox("h3-deployer-manager", "h3-orchestrator", "REQUEST", "q", "m-2"))
-        found = bh.unanswered(ctx([to_lead, to_lane]))
+        # The synthetic RS1.1 card is accepted in the real plan records; use an empty
+        # workspace so native acceptance cannot suppress this routing test from repo root.
+        with tempfile.TemporaryDirectory() as tmp:
+            found = bh.unanswered(ctx([to_lead, to_lane], root=Path(tmp)))
         self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
 
     def test_a_tool_fault_to_the_lead_is_an_ask(self):
