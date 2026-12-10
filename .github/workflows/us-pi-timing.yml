@@ -1,6 +1,9 @@
 name: US-PI isolated history read timing (proof only)
 
 on:
+  push:
+    branches: ['proof/63/US-PI-timing']
+    paths: ['.github/workflows/us-pi-timing.yml']
   workflow_dispatch:
 
 permissions:
