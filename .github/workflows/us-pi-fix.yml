@@ -1,0 +1,267 @@
+name: US-PI isolated history read fix (proof only)
+
+on:
+  push:
+    branches: ['fix/63/US-PI-history-reuse']
+    paths: ['.github/workflows/us-pi-fix.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  observed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout the unchanged App
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-app
+          ref: 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          path: astrid-app
+          persist-credentials: false
+      - name: Checkout the observed Runtime
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-runtime
+          ref: fix/63/US-PI-history-reuse
+          # Full history, so the manifest pin below is present for the diff guard.
+          fetch-depth: 0
+          token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
+          path: astrid-runtime
+          persist-credentials: false
+      - name: Checkout the manifest Agent
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-agent
+          ref: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          token: ${{ secrets.ASTRID_READ_TOKEN || github.token }}
+          path: astrid-agent
+          persist-credentials: false
+      - name: Verify the exact reproduction tuple
+        run: |
+          set -euo pipefail
+          test "$(git -C astrid-app rev-parse HEAD)" = 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          test "$(git -C astrid-runtime rev-parse HEAD)" != d4274c6be12eda6662d64c164490edc742fdda34
+          test "$(git -C astrid-runtime rev-parse d4274c6be12eda6662d64c164490edc742fdda34)" = d4274c6be12eda6662d64c164490edc742fdda34
+          test "$(git -C astrid-runtime diff --name-only d4274c6be12eda6662d64c164490edc742fdda34 HEAD)" = runtime_protocol/timeline_commit_store.py
+          test "$(git -C astrid-agent rev-parse HEAD)" = d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          python3 - <<'PY'
+          import json
+          with open("astrid-app/public/install-manifest.json") as f:
+              m = json.load(f)
+          assert m["runtime"]["sha"] == "d4274c6be12eda6662d64c164490edc742fdda34"
+          assert m["agent"]["sha"] == "d6e0ef6334ec20598eb9a6d9c290989dde7bd727"
+          PY
+          mkdir -m 700 "$RUNNER_TEMP/us-pi-observed"
+          printf '%s\n' "ASTRID_DEV_PROOF=$GITHUB_SHA" "APP=$(git -C astrid-app rev-parse HEAD)" "RUNTIME=$(git -C astrid-runtime rev-parse HEAD)" "AGENT=$(git -C astrid-agent rev-parse HEAD)" > "$RUNNER_TEMP/us-pi-observed/tuple.txt"
+      - name: Install only observation in the disposable Runtime checkout
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ast
+          import os
+          from pathlib import Path
+          p = Path("astrid-runtime/runtime_protocol/door.py")
+          source = p.read_text()
+          sink = repr(str(Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed"))
+          def replace_once(old, new):
+              global source
+              assert source.count(old) == 1, "Pinned observer anchor missing or ambiguous"
+              source = source.replace(old, new, 1)
+          helper = '''
+              def _us_pi_note(self, phase, status, at=None):
+                  # Proof-only observation. No headers, payloads, query strings or credentials.
+                  if not getattr(self, "_us_pi_path", None):
+                      return
+                  try:
+                      record = {
+                          "method": self.command,
+                          "path": self._us_pi_path,
+                          "status": status,
+                          "at": at or datetime.now(timezone.utc).isoformat(),
+                          "connection": f"{self.client_address[0]}:{self.client_address[1]}->{self.server.server_port}",
+                      }
+                      line = (json.dumps(record, sort_keys=True) + "\\n").encode()
+                      fd = os.open(OBS_SINK + "/door-" + phase + ".jsonl",
+                                   os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+                      try:
+                          if os.write(fd, line) != len(line):
+                              raise OSError("short observation write")
+                      finally:
+                          os.close(fd)
+                  except Exception:
+                      # Observation must never change the request result. A failed
+                      # observation invalidates the run as causal-placement evidence.
+                      try:
+                          fd = os.open(OBS_SINK + "/observer-error",
+                                       os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+                          os.close(fd)
+                      except OSError:
+                          pass
+
+          '''.replace("OBS_SINK", sink)
+          replace_once("    def _door(self):\n        self._door_origin = self._single(\"Origin\")\n",
+                       helper + '''    def _door(self):
+                  # These are observer-only per-request fields, independent of the handler's state.
+                  raw = self.path.split("?", 1)[0]
+                  self._us_pi_path = raw if self.command in ("GET", "HEAD", "OPTIONS") and re.fullmatch(
+                      r"/api/(?:runtime|astrid)/v1/(?:objects/[A-Za-z0-9._:%-]+|health|projects/[A-Za-z0-9._:%-]+/timelines/[A-Za-z0-9._:%-]+/(?:commits|inspect|composition-revisions))",
+                      raw) else None
+                  self._us_pi_status = None
+                  self._us_pi_expected = None
+                  self._us_pi_body_start = None
+                  self._us_pi_note("ingress", None)
+                  self._door_origin = self._single("Origin")
+          ''')
+          replace_once("        finally:\n            self._audit()\n\n    def _admit(self):",
+                       '''        finally:
+                      self._audit()
+                      if self._us_pi_body_start is not None:
+                          expected = 0 if self.command == "HEAD" or self._us_pi_status in (204, 304) else self._us_pi_expected
+                          if expected is not None and self.wfile.count - self._us_pi_body_start == expected:
+                              self._us_pi_note("body-written", self._us_pi_status)
+                      self._us_pi_note("exit", self._us_pi_status)
+
+              def _admit(self):''')
+          replace_once("        self._door_status = code\n        self._door_cache_control",
+                       "        self._door_status = code\n        self._us_pi_status = code\n        self._door_cache_control")
+          replace_once("        name = keyword.lower()\n        if name == \"cache-control\":",
+                       '''        name = keyword.lower()
+                  if name == "content-length" and re.fullmatch(r"[0-9]+", str(value)):
+                      self._us_pi_expected = int(value)
+                  if name == "cache-control":''')
+          replace_once("        super().end_headers()\n        self.wfile.counting = True\n",
+                       '''        super().end_headers()
+                  self.wfile.counting = True
+                  self._us_pi_body_start = self.wfile.count
+                  self._us_pi_note("headers-written", getattr(self, "_us_pi_status", None))
+          ''')
+          replace_once("                os.close(descriptor)\n\n    # -- chat",
+                       '''                os.close(descriptor)
+                  # Keep the existing audit's timestamp/status in a separate,
+                  # redacted projection that survives the harness's teardown.
+                  self._us_pi_note("audit", entry["status"], entry["at"])
+
+              # -- chat''')
+          ast.parse(source, filename=str(p))
+          p.write_text(source)
+          PY
+          test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
+          test -z "$(git -C astrid-runtime ls-files --others --exclude-standard)"
+          git -C astrid-app diff --exit-code
+          git -C astrid-agent diff --exit-code
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the Runtime venv as in Direct Journey
+        working-directory: astrid-runtime
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e .
+          .venv/bin/python -m runtime_protocol.cli --help > /dev/null
+      - name: Build the Agent venv as in Direct Journey
+        working-directory: astrid-agent
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e .
+          .venv/bin/python -m pip install --no-deps -e ../astrid-runtime
+          .venv/bin/python -m astrid.core.dev.cross_client --help > /dev/null
+      - name: Install the original App dependencies
+        working-directory: astrid-app
+        run: |
+          npm ci --legacy-peer-deps
+          npx playwright install --with-deps chromium chrome
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Run the unchanged US-PH spec once
+        working-directory: astrid-app
+        env:
+          ASTRID_CHECKOUT: ${{ github.workspace }}/astrid-agent
+          ASTRID_REQUIRE_LANES: direct-journey
+          ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
+          ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
+          APP_CHECKOUT_SHA: 05b8da78f2f961cda10ef3cab32d05ee05a0500b
+          RUNTIME_CHECKOUT_SHA: 83d48e45b49edc4c24107f34a0e3122b453adfc9
+          AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          TIMELINE_BUNDLE_RUNTIME_HEAD: 83d48e45b49edc4c24107f34a0e3122b453adfc9
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/us-pi-test.json
+          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-test-results
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run test:e2e:three-products -- tests/e2e/local/undo-performance.spec.ts --trace on --reporter=json,list,./config/testing/playwrightSkipGuard.ts
+      - name: Preserve only sanitized browser and door metadata
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import collections
+          import datetime
+          import json
+          import os
+          import re
+          import zipfile
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          root = Path(os.environ["RUNNER_TEMP"])
+          sink = root / "us-pi-observed"
+          assert sink.is_dir(), "Reproduction tuple not established"
+          allowed = re.compile(r"/api/(?:runtime|astrid)/v1/(?:objects/[A-Za-z0-9._:%-]+|health|projects/[A-Za-z0-9._:%-]+/timelines/[A-Za-z0-9._:%-]+/(?:commits|inspect|composition-revisions))")
+          traces = list((root / "us-pi-test-results").rglob("trace.zip"))
+          assert len(traces) == 1, "Expected exactly one focused browser trace"
+          counts = collections.Counter()
+          with zipfile.ZipFile(traces[0]) as z, (sink / "browser.jsonl").open("w") as out:
+              for name in z.namelist():
+                  if not name.endswith("-trace.network"):
+                      continue
+                  for line in z.read(name).splitlines():
+                      event = json.loads(line)
+                      if event.get("type") != "resource-snapshot":
+                          continue
+                      row = event["snapshot"]
+                      req, resp = row["request"], row["response"]
+                      u = urlsplit(req["url"])
+                      if u.hostname != "127.0.0.1" or not allowed.fullmatch(u.path):
+                          continue
+                      if req["method"] not in ("GET", "HEAD", "OPTIONS"):
+                          continue
+                      at = datetime.datetime.fromisoformat(row["startedDateTime"].replace("Z", "+00:00"))
+                      elapsed = row.get("time", -1)
+                      end = (at + datetime.timedelta(milliseconds=elapsed)).isoformat() if elapsed >= 0 else None
+                      peer = row.get("serverIPAddress")
+                      port = row.get("_serverPort")
+                      record = {"method": req["method"], "path": u.path,
+                                "status": resp["status"], "at": at.isoformat(),
+                                "ended_at": end, "connection": f"{peer}:{port}" if peer and port else None}
+                      out.write(json.dumps(record, sort_keys=True) + "\n")
+                      counts[resp["status"]] += 1
+          print("Sanitized browser status counts:", dict(counts))
+          assert counts, "No scoped browser requests"
+          assert not (sink / "observer-error").exists(), "Door observation failed"
+          for phase in ("ingress", "headers-written", "body-written", "audit", "exit"):
+              p = sink / ("door-" + phase + ".jsonl")
+              assert p.is_file(), f"Missing required door observer stream: {phase}"
+              with p.open() as f:
+                  rows = [json.loads(line) for line in f]
+              assert rows and all(set(r) == {"method", "path", "status", "at", "connection"} for r in rows)
+              assert all(allowed.fullmatch(r["path"]) for r in rows)
+              print("Door", phase, "rows:", len(rows))
+          PY
+          git -C astrid-app diff --exit-code
+          git -C astrid-agent diff --exit-code
+          test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
+          test -z "$(git -C astrid-runtime ls-files --others --exclude-standard)"
+      - name: Upload only scoped observation metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: us-pi-fix
+          path: |
+            ${{ runner.temp }}/us-pi-observed/tuple.txt
+            ${{ runner.temp }}/us-pi-observed/door-*.jsonl
+            ${{ runner.temp }}/us-pi-observed/browser.jsonl
+            ${{ runner.temp }}/us-pi-observed/observer-error
+          if-no-files-found: warn
+          retention-days: 7
