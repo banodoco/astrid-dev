@@ -54,7 +54,9 @@ Run this at your slot, before [Deploy ChatGPT chats](chatgpt.md) step 5, so Embe
    - Post the start record (an ACK replying to the RESERVATION) with `chat: ember:<run id>` and `base: <full SHA>`.
 
    There is no Ember cap unless the brief sets one. Every `ADMIT START` line goes to ChatGPT as before, within the ChatGPT caps.
-4. **The worker's own run.** The runner pushes the task branch, runs the card's named proof as a hosted run (the same proof a ChatGPT worker names), and posts READY-PROOF or BLOCKED on the plan board, signed by its holder. It posts nothing else.
+4. **The worker's own run.** The runner pushes the task branch and posts READY-PROOF or BLOCKED on the plan board, signed by its holder. It posts nothing else.
+   - **Where the repository has a focused-proof workflow** (astrid-agent, astrid-runtime, astrid-app), it runs the card's named proof as a hosted run — the same proof a ChatGPT worker names — and posts the run id.
+   - **In `astrid-dev` itself**, which has no workflow to dispatch, the proof is the records PR the push is opened against: the runner posts READY-PROOF only once that PR's `documentation-tests` shards are green, and names the PR number and the run ids. A skipped dispatch is never a proof success (Lead, 10 Dec 2026).
 5. **Clean up.** After every worker exits, delete its worktree, its temporary files and any process it left. Then check the machine: if workspaces outnumber running workers, delete the extras, and start nothing this tick if free disk is low. Name both in your STATUS.
 6. **STATUS.** Add an `ember:` line to the tick's STATUS: running workers, starts, deaths, workspaces on disk, free disk.
 
