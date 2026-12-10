@@ -76,7 +76,7 @@ Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`, merged into 
 
 ## Completion
 
-Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40; the comparison criteria are fixed in the stage 1 card at dispatch. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. A timeline with only Python elements renders without Remotion on the FFmpeg backend; through the host the render still waits on Remotion validation (review RS1.1, 9 Dec 2026).
+Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40; the comparison criteria are fixed in the stage 1 card at dispatch. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. A timeline with only Python elements renders without Remotion on the FFmpeg backend; through the host the render still waits on Remotion validation (review RS1.1, 9 Dec 2026). On the joined stage 1 and Plan 128 head this promise is narrower: it holds for bundled clip renderers whose source digest is admitted, and a project-local pack such as this one is not rendered through the host (Lead DECISION [7581140493](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7581140493), 10 Dec 2026). The comparison with v40 was made at `d008045f` and is historical; no comparison on the current head is claimed.
 
 Stage 2: editing an element clip produces a preview proxy automatically, shows a "rendering" badge while it renders, keeps the last good proxy on screen, and cancels a superseded proxy.
 
