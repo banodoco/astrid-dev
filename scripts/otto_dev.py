@@ -4318,6 +4318,11 @@ def _dev_accept_state(workspace, args):
         problems.append(error.line())
     except ValueError as error:
         problems.append(_dev_problem(str(error), _DEV_TOOL_FAULT))
+    if state and not state.get("done") and not problems:
+        progress, _claims, _also = _dev_accept_progress(state)
+        if len(progress) > 600:
+            problems.append(_dev_problem("Progress would exceed its 600-character cell limit",
+                                         "deployer: shorten --claims-left, then rerun"))
     # The red-run and claims-left checks both read --approved; a bad ruling is listed once.
     return state, list(dict.fromkeys(problems))
 
@@ -4741,7 +4746,7 @@ _DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40}
 
 
 def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
-    """A two-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
+    """A multi-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
     recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
@@ -4797,10 +4802,29 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
 
 
 def _dev_accept_also_text(also):
-    """The Progress and MERGED words for a card's other repositories; empty for one repository."""
+    """The Progress and MERGED words for a card's other repositories; empty for one repository.
+    A run id is sufficient beside its repository and is the established compact record form."""
     return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} "
-                   f"run https://github.com/{item['repository']}/actions/runs/{item['run']}; "
-                   for item in also)
+                   f"run {item['run']}; " for item in also)
+
+
+def _dev_accept_progress(state):
+    """Build the compact Progress cell once for both validation and effects."""
+    row, sha = state["row"], state["sha"]
+    also = _dev_accept_also_text(state["also"])
+    approval = f" (approved by {state['approved']})" if state["approved"] else ""
+
+    def cell(claims_left):
+        text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; {also}"
+                f"claims left: {claims_left}{approval}")
+        carried = _dev_carried_marker(row.progress)
+        return f"[x] {carried} — {text.removeprefix('[x] ')}" if carried else text
+
+    # Long approved claims remain in full on the linked READY-PROOF; the cell points at it.
+    claims_left = state["claims"]
+    if len(cell(claims_left)) > 600:
+        claims_left = "as listed in the READY-PROOF"
+    return cell(claims_left), claims_left + approval, also
 
 
 def _dev_released_holder(ctx, board, card):
@@ -4936,22 +4960,7 @@ def _dev_task_accept_effects(workspace, args):
 
         return Effect(f"fast-forward {repository}:{branch} to {sha}", "change", needed, apply)
 
-    also = _dev_accept_also_text(state["also"])
-
-    approval = f" (approved by {state['approved']})" if state["approved"] else ""
-
-    def cell(claims_left):
-        text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; {also}"
-                f"claims left: {claims_left}{approval}")
-        carried = _dev_carried_marker(row.progress)
-        return f"[x] {carried} — {text.removeprefix('[x] ')}" if carried else text
-
-    # Claims left that a ruling approved can run long; the cell and the MERGED post then point at
-    # the READY-PROOF they link, which keeps them in full. A rerun rebuilds the post from the cell.
-    claims_left = state["claims"]
-    if len(cell(claims_left)) > 600:
-        claims_left = "as listed in the READY-PROOF"
-    progress, claims = cell(claims_left), claims_left + approval
+    progress, claims, also = _dev_accept_progress(state)
     if len(progress) > 600:
         raise ValueError("Progress would exceed its 600-character cell limit")
     return (

@@ -348,18 +348,18 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
     raise SystemExit(0)
 # What the session's token may do in a repository; state["no_push"] lists those it can't push to.
 no_push = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("no_push", [])
-if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent)", target.path):
+if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent|app)", target.path):
     name = target.path.removeprefix("/repos/")
     print(json.dumps({"full_name": name, "permissions": {"push": name not in no_push}}))
     raise SystemExit(0)
 if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.path
         and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
     raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
-# A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
-if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/|commits/)",
+# A multi-repository plan: secondary refs, runs and comparisons come from the same scratch DAG.
+if not target.netloc and re.match(r"/repos/banodoco/astrid-(?:agent|app)/(git/refs?/heads/|actions/runs/|compare/|commits/)",
                                   target.path):
-    target = target._replace(path=target.path.replace("/repos/banodoco/astrid-agent/",
-                                                      "/repos/banodoco/astrid-dev/", 1))
+    target = target._replace(path=re.sub(r"/repos/banodoco/astrid-(?:agent|app)/",
+                                        "/repos/banodoco/astrid-dev/", target.path, count=1))
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -3947,8 +3947,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
         comment = other.rsplit("-", 1)[1]
-        run = f"https://github.com/{agent}/actions/runs/10"
-        also = f"also {agent}@{self.head} READY-PROOF #{comment} run {run}; "
+        also = f"also {agent}@{self.head} READY-PROOF #{comment} run 10; "
         expected = also + "claims left: none"
         text = self.tasks.read_text(encoding="utf-8")
         self.assertIn(expected, text)
@@ -3959,8 +3958,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(result.status, "dry-run", result.render())
 
         # CS-4 (#2822 7535915412): the malformed writer put the issue-comment URL where the
-        # dependency reader requires #id, and a bare run id where it requires the Actions URL.
-        malformed = f"also {agent}@{self.head} READY-PROOF {other} run 10; "
+        # dependency reader requires #id; a non-reference run is malformed too.
+        malformed = f"also {agent}@{self.head} READY-PROOF {other} run not-a-run; "
         self.tasks.write_text(text.replace(also, malformed, 1), encoding="utf-8")
         state = self.state()
         comments = state["comments"][str(self.board)]
@@ -3976,6 +3975,91 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(expected, self.state()["comments"][str(self.board)][-1]["body"])
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_closes_a_three_repository_card_within_the_progress_limit(self):
+        # H3 RS1.9: full-size board, comment and run ids, an approval and the existing holder's
+        # RESERVATION all remain linked while each secondary run uses the compact RS1.7 form.
+        from otto.boards import parse_message
+
+        state = self.state()
+        state["next_issue"] = 3162
+        state["next_comment"] = 7520624757
+        self.set_state(state)
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        primary_run, agent_run, app_run = "48135214469", "48135214470", "48135214471"
+        state = self.state()
+        state["runs"][primary_run] = state["runs"].pop("9")
+        state["runs"][primary_run]["id"] = int(primary_run)
+        ready_id = int(self.ready.rsplit("-", 1)[1])
+        ready = next(c for c in state["comments"][str(self.board)] if c["id"] == ready_id)
+        ready["body"] = ready["body"].replace("run 9", f"run {primary_run}")
+        self.actions_job(state, agent_run, self.head)
+        self.actions_job(state, app_run, self.head)
+        self.set_state(state)
+
+        agent, app = "banodoco/astrid-agent", "banodoco/astrid-app"
+        agent_branch, app_branch = f"{self.plan_branch}-agent", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch}; {app}: {app_branch} |"),
+            encoding="utf-8")
+        for branch in (agent_branch, app_branch):
+            self.git("update-ref", f"refs/remotes/origin/{branch}", self.base)
+
+        def proof(repository, run_id, identity):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                         f"READY-PROOF {repository} task/{self.plan}/D-1 {self.head} "
+                         f"python3 -m unittest test_demo: 1 passed; run {run_id} claims left: none", identity)
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+            return self.state()["comments"][str(self.board)][-1]["html_url"]
+
+        other = proof(agent, agent_run, "ready-accept-D-1-agent")
+        third = proof(app, app_run, "ready-accept-D-1-app")
+        extra = self.workspace.config.board_type_extensions
+        reservation_comment = next(c for c in self.state()["comments"][str(self.board)]
+                                   if f"RESERVATION D-1 holder: {self.WORKER}" in c["body"])
+        reservation = parse_message(reservation_comment["body"], extra_types=extra)
+        self.assertIn(f"[ ] holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+        approved = self.ruling()
+        self.accepted("task-accept", *self.accept_args(
+            "--also-ready-proof", other, "--also-ready-proof", third, "--approved", approved))
+
+        primary = (f"[x] merged {self.head}; READY-PROOF {self.ready}; "
+                   f"proof https://github.com/{self.REPOSITORY}/actions/runs/{primary_run}; ")
+        also = "".join(
+            f"also {repository}@{self.head} READY-PROOF #{link.rsplit('-', 1)[1]} run {run_id}; "
+            for repository, link, run_id in ((agent, other, agent_run), (app, third, app_run)))
+        expected = f"{primary}{also}claims left: none (approved by {approved})"
+        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines()
+                   if line.startswith("| D-1"))
+        progress = row.rsplit("|", 2)[1].strip()
+        self.assertEqual(progress, expected)
+        self.assertLessEqual(len(progress), 600, progress)
+        for branch in (self.plan_branch, agent_branch, app_branch):
+            self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{branch}"), self.head)
+
+        merged = parse_message(self.state()["comments"][str(self.board)][-1]["body"], extra_types=extra)
+        self.assertEqual(merged.reply_to, reservation.message_id)
+        self.assertIn(f"closed: accepted by fast-forward, proof "
+                      f"https://github.com/{self.REPOSITORY}/actions/runs/{primary_run} "
+                      f"(READY-PROOF {self.ready}), {also}claims left: none (approved by {approved}), "
+                      f"branch retained at {self.head}", merged.body)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_still_refuses_progress_that_cannot_fit_after_compact_encoding(self):
+        self.accept_setup("Windows not run")
+        marker = f"Release 18 ({'x' * 560}) — [ ] not started"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}",
+                                           f"{marker}; holder: {self.WORKER}", 1), encoding="utf-8")
+        self.refused_accept("Progress would exceed its 600-character cell limit",
+                            "--approved", self.ruling())
 
     def test_accept_lands_each_repository_of_a_two_repository_card_on_its_own_forward_merge(self):
         # H3 RS1.7 (TOOL-FAULT #2696 7527975335): both plan branches moved after the proof, and
@@ -4011,8 +4095,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
         comment = other.rsplit("-", 1)[1]
-        run = f"https://github.com/{agent}/actions/runs/12"
-        expected = f"also {agent}@{merge} READY-PROOF #{comment} run {run}; claims left: none"
+        expected = f"also {agent}@{merge} READY-PROOF #{comment} run 12; claims left: none"
         stale = f"also {agent}@{merge} READY-PROOF #{comment} run 10;"
         text = self.tasks.read_text(encoding="utf-8")
         self.assertIn(expected, text)
