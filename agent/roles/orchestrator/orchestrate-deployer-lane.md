@@ -45,7 +45,7 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
    - **or** post a RESUME to the holder that says what to fix.
 
    No READY-PROOF waits longer than one tick. If a standing Lead fallback routes the proof to the recorded Release Lead, the Lead supplies the claims-left RULING and the deployer executes `task accept` with `--approved`; do not wait for a silent orchestrator.
-3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. Take every decision that is yours to take ([decide it yourself](#decide-it-yourself)). Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
+3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. The RESUME's declared `to:` must name the holder (`to: <holder>`), not only its body; `task ready --free` ignores a RESUME addressed to anyone else. Reply to the holder's BLOCKED by comment id. Take every decision that is yours to take ([decide it yourself](#decide-it-yourself)). Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
 4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](../../shared/workstreams/sense-check.md#card-check):
    - an open dependency;
    - a vague card;
