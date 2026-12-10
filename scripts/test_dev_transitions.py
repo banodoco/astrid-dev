@@ -1834,6 +1834,22 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                           "the orchestrator routes it to the Lead's owner list",
                           "0 ready, 0 held, 1 waiting, 0 to check"])
 
+    def test_task_ready_leaves_tester_and_windows_rows_to_the_owner(self):
+        # Plan 93 CD-5/CD-0L were repeatedly admitted although one needs a tester and the
+        # other a real Windows machine (#2795 TOOL-FAULT 7576918217).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        text = text.replace("| demo.py |", "| demo.py; run by a tester through a user test request |", 1)
+        text = text.replace("| demo.py |", "| demo.py; on a Windows machine with Desktop installed |", 1)
+        self.tasks.write_text(text, encoding="utf-8")
+        reason = "on the owner: it requires a tester or a Windows machine; the orchestrator routes it to the Lead's owner list"
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         [f"WAITING D-1 {reason}", f"WAITING D-2 {reason}",
+                          "0 ready, 0 held, 2 waiting, 0 to check"])
+
     def test_task_ready_held_lists_a_board_reservation_main_does_not_show(self):
         from otto_dev import _dev_task_ready_lines
 

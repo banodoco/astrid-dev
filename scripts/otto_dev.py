@@ -1126,6 +1126,9 @@ def _dev_38_main_holder(ctx, row):
 # A row that runs on the owner's computer is the owner's, not a deployer card (#3149 7515706965:
 # Plan 126 TS-25 was admitted though its scope says a ChatGPT task chat does not run it).
 _DEV_OWNER_COMPUTER = re.compile(r"\bruns on the owner's computer\b", re.I)
+# Tester-run and real-Windows rows also have no worker in this lane (#2795 7576918217:
+# Plan 93 CD-5/CD-0L were admitted on every tick despite the standing tester/Windows ruling).
+_DEV_TESTER_OR_WINDOWS = re.compile(r"\brun by a tester\b|\bon a Windows machine\b", re.I)
 _DEV_PUSHES_NOTHING = re.compile(r"\bnothing is pushed\b|\bpushes nothing\b", re.I)
 _DEV_PROOF_ONLY = re.compile(r"\[x\] proof-only, nothing pushed; accepted receipt (\S+); "
                              r"READY-PROOF (\S+); claims left: (\S.*)")
@@ -2605,6 +2608,9 @@ def _dev_task_ready_run(workspace, args):
                                    f"{hold[2].strip()}")
             if _DEV_OWNER_COMPUTER.search(f"{row.outcome} {row.scope}"):
                 return "WAITING", (f"{row.task_id} on the owner: it runs on the owner's computer; "
+                                   "the orchestrator routes it to the Lead's owner list")
+            if _DEV_TESTER_OR_WINDOWS.search(f"{row.outcome} {row.scope}"):
+                return "WAITING", (f"{row.task_id} on the owner: it requires a tester or a Windows machine; "
                                    "the orchestrator routes it to the Lead's owner list")
             try:
                 problems = _dev_claim_problems(ctx, row, None, closures)
