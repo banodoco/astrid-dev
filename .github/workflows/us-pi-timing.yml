@@ -44,63 +44,80 @@ jobs:
           set -euo pipefail
           base64 -d > /tmp/uspi-trace.patch <<'USPI_TRACE_PATCH'
           ZGlmZiAtLWdpdCBhL3NyYy9zaGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cyBiL3NyYy9z
-          aGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cwppbmRleCA4N2YzOGU4NGQuLmU0ODgyODIx
+          aGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cwppbmRleCA4N2YzOGU4NGQuLmM5ZWQ3NzZm
           NSAxMDA2NDQKLS0tIGEvc3JjL3NoYXJlZC9zZXR0aW5ncy9zZXR0aW5nc1N0b3JlLnRzCisrKyBi
           L3NyYy9zaGFyZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cwpAQCAtMjY1LDYgKzI2NSw3IEBA
           IGV4cG9ydCBjbGFzcyBTZXR0aW5nc1N0b3JlIHsKICAgICAgICAgICByZXR1cm47CiAgICAgICAg
-          IH0KICAgICAgICAgdHJ5IHsKKyAgICAgICAgICBjb25zb2xlLmRlYnVnKCdfX1VTUElfVFJBQ0Vf
-          XycgKyBKU09OLnN0cmluZ2lmeSh7IGtpbmQ6ICdwdXQtc2VudCcsIGtleTogZy5uYW1lLCBhdDog
-          bmV3IERhdGUoKS50b0lTT1N0cmluZygpLCBmaWVsZHM6IFsuLi5nLnBlbmRpbmcua2V5cygpXSB9
-          KSk7CiAgICAgICAgICAgY29uc3QgcmVjb3JkID0gYXdhaXQgdGhpcy5hcGkucHV0KGcubmFtZSwg
-          Ym9keSwgZy52ZXJzaW9uKTsKICAgICAgICAgICBnLnZlcnNpb24gPSByZWNvcmQudmVyc2lvbjsK
-          ICAgICAgICAgICBnLnNlcnZlciA9IHJlY29yZC5jb250ZW50ID8/IGJvZHk7CkBAIC0zODMsNiAr
-          Mzg0LDggQEAgZXhwb3J0IGNsYXNzIFNldHRpbmdzU3RvcmUgewogICB9CiAKICAgcHJpdmF0ZSBz
-          Y2hlZHVsZShnOiBHcm91cCwgZGVsYXk6IG51bWJlcik6IHZvaWQgeworICAgIGNvbnNvbGUuZGVi
-          dWcoJ19fVVNQSV9UUkFDRV9fJyArIEpTT04uc3RyaW5naWZ5KHsga2luZDogJ3NjaGVkdWxlZCcs
-          IGtleTogZy5uYW1lLCBmaWVsZHM6IFsuLi5nLnBlbmRpbmcua2V5cygpXSwgZGVsYXksCisgICAg
-          ICBhdDogbmV3IERhdGUoKS50b0lTT1N0cmluZygpLCBzdGFjazogbmV3IEVycm9yKCkuc3RhY2s/
-          LnNwbGl0KCdcbicpLnNsaWNlKDIsIDI2KS5tYXAobCA9PiBsLnJlcGxhY2UobG9jYXRpb24ub3Jp
-          Z2luLCAnJykucmVwbGFjZSgvWz8jXVteICldKiQvZywgJycpKSB9KSk7CiAgICAgaWYgKGcudGlt
-          ZXIpIGNsZWFyVGltZW91dChnLnRpbWVyKTsKICAgICBnLnRpbWVyID0gc2V0VGltZW91dCgoKSA9
-          PiB7IGcudGltZXIgPSBudWxsOyB2b2lkIHRoaXMuZmx1c2hHcm91cChnKTsgfSwgZGVsYXkpOwog
-          ICB9CmRpZmYgLS1naXQgYS90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMgYi90ZXN0cy9l
-          MmUvbG9jYWwvc3VwcG9ydC9hcHAudHMKaW5kZXggNzlhMDRkY2I2Li4wNGYzMjQyMDMgMTAwNjQ0
-          Ci0tLSBhL3Rlc3RzL2UyZS9sb2NhbC9zdXBwb3J0L2FwcC50cworKysgYi90ZXN0cy9lMmUvbG9j
-          YWwvc3VwcG9ydC9hcHAudHMKQEAgLTQsNyArNCw3IEBACiAgKi8KIGltcG9ydCB7IGNocm9taXVt
-          LCBleHBlY3QsIHRlc3QgYXMgYmFzZSwgdHlwZSBCcm93c2VyLCB0eXBlIEJyb3dzZXJDb250ZXh0
-          LCB0eXBlIFBhZ2UsIHR5cGUgUmVxdWVzdCwgdHlwZSBSZXNwb25zZSB9IGZyb20gJ0BwbGF5d3Jp
-          Z2h0L3Rlc3QnOwogaW1wb3J0IHR5cGUgeyBDaGlsZFByb2Nlc3MgfSBmcm9tICdub2RlOmNoaWxk
-          X3Byb2Nlc3MnOwotaW1wb3J0IHsgZXhpc3RzU3luYywgbWtkaXJTeW5jLCByZWFkZGlyU3luYyB9
-          IGZyb20gJ25vZGU6ZnMnOworaW1wb3J0IHsgYXBwZW5kRmlsZVN5bmMsIGV4aXN0c1N5bmMsIG1r
-          ZGlyU3luYywgcmVhZGRpclN5bmMgfSBmcm9tICdub2RlOmZzJzsKIGltcG9ydCBwYXRoIGZyb20g
-          J25vZGU6cGF0aCc7CiBpbXBvcnQgeyBEaXJlY3RIYXJuZXNzLCBET09SX1BPUlQsIHN0YXJ0RGly
-          ZWN0SGFybmVzcyB9IGZyb20gJy4vaGFybmVzcy50cyc7CiBpbXBvcnQgdHlwZSB7IFRpbWVsaW5l
-          Q29uZmlnIH0gZnJvbSAnLi4vLi4vLi4vLi4vc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci90eXBlcy9p
-          bmRleC50cyc7CkBAIC0xNjksNiArMTY5LDIxIEBAIGV4cG9ydCBjb25zdCB0ZXN0ID0gYmFzZS5l
-          eHRlbmQ8b2JqZWN0LCB7IGhhcm5lc3M6IERpcmVjdEhhcm5lc3M7IGJyb3dzZXI6IEJyb3dzCiAg
-          IH0sIHsgc2NvcGU6ICd3b3JrZXInIH1dLAogICBjb250ZXh0OiBhc3luYyAoeyBicm93c2VyLCBo
-          YXJuZXNzIH0sIHVzZSkgPT4gewogICAgIGNvbnN0IGNvbnRleHQgPSBhd2FpdCBicm93c2VyLm5l
-          d0NvbnRleHQoaGFybmVzcy5jb250ZXh0T3B0aW9ucyBhcyBQYXJhbWV0ZXJzPEJyb3dzZXJbJ25l
-          d0NvbnRleHQnXT5bMF0pOworICAgIC8vIFVTLVBJIHByb29mLW9ubHkgdHJhY2U6IHNldHRpbmdz
-          IGtleXMsIGZpZWxkIG5hbWVzLCBzY2hlZHVsZSBjYWxsZXJzIGFuZCBwYWdlIHRpbWUuIE5ldmVy
-          IHZhbHVlcy4KKyAgICBjb25zdCB1c3BpVHJhY2VEaXIgPSBwcm9jZXNzLmVudi5SVU5ORVJfVEVN
-          UCA/IHBhdGguam9pbihwcm9jZXNzLmVudi5SVU5ORVJfVEVNUCwgJ3VzLXBpLW9ic2VydmVkJykg
-          OiB1bmRlZmluZWQ7CisgICAgaWYgKHVzcGlUcmFjZURpcikgeworICAgICAgYXdhaXQgY29udGV4
-          dC5hZGRJbml0U2NyaXB0KHsgY29udGVudDogYHsKKyAgICAgICAgY29uc3Qgcm93cyA9IFtdOwor
-          ICAgICAgICAod2luZG93IGFzIGFueSkuX191c3BpVHJhY2UgPSAocm93KSA9PiB7IHJvd3MucHVz
-          aChyb3cpOyBpZiAocm93cy5sZW5ndGggPT09IDEpICh3aW5kb3cgYXMgYW55KS5fX3VzcGlUcmFj
-          ZUF0ID0gRGF0ZS5ub3coKTsgfTsKKyAgICAgICAgKHdpbmRvdyBhcyBhbnkpLl9fdXNwaVRyYWNl
-          Um93cyA9ICgpID0+IHJvd3M7CisgICAgICB9YCB9KTsKKyAgICAgIGNvbnRleHQub24oJ3BhZ2Un
-          LCAocGFnZSkgPT4geworICAgICAgICBwYWdlLm9uKCdjb25zb2xlJywgKG1lc3NhZ2UpID0+IHsK
-          KyAgICAgICAgICBjb25zdCB0ZXh0ID0gbWVzc2FnZS50ZXh0KCk7CisgICAgICAgICAgaWYgKHRl
-          eHQuc3RhcnRzV2l0aCgnX19VU1BJX1RSQUNFX18nKSkgYXBwZW5kRmlsZVN5bmModXNwaVRyYWNl
-          RGlyICsgJy9zZXR0aW5ncy10cmFjZS5qc29ubCcsIHRleHQuc2xpY2UoJ19fVVNQSV9UUkFDRV9f
-          Jy5sZW5ndGgpICsgJ1xuJyk7CisgICAgICAgIH0pOworICAgICAgfSk7CisgICAgfQogICAgIHRy
-          eSB7IGF3YWl0IHVzZShjb250ZXh0KTsgfSBmaW5hbGx5IHsgYXdhaXQgY2xvc2VFbGVtZW50QXBw
-          bHlEaWFnbm9zdGljQ29udGV4dChjb250ZXh0KTsgfQogICB9LAogICBwYWdlOiBlbGVtZW50QXBw
-          bHlEaWFnbm9zdGljUGFnZUZpeHR1cmUsCg==
+          IH0KICAgICAgICAgdHJ5IHsKKyAgICAgICAgICAod2luZG93IGFzIGFueSkuX191c3BpVHJhY2VP
+          dXQ/LignX19VU1BJX1RSQUNFX18nICsgSlNPTi5zdHJpbmdpZnkoeyBraW5kOiAncHV0LXNlbnQn
+          LCBrZXk6IGcubmFtZSwgYXQ6IG5ldyBEYXRlKCkudG9JU09TdHJpbmcoKSwgZmllbGRzOiBbLi4u
+          Zy5wZW5kaW5nLmtleXMoKV0gfSkpOwogICAgICAgICAgIGNvbnN0IHJlY29yZCA9IGF3YWl0IHRo
+          aXMuYXBpLnB1dChnLm5hbWUsIGJvZHksIGcudmVyc2lvbik7CiAgICAgICAgICAgZy52ZXJzaW9u
+          ID0gcmVjb3JkLnZlcnNpb247CiAgICAgICAgICAgZy5zZXJ2ZXIgPSByZWNvcmQuY29udGVudCA/
+          PyBib2R5OwpAQCAtMzgzLDYgKzM4NCw4IEBAIGV4cG9ydCBjbGFzcyBTZXR0aW5nc1N0b3JlIHsK
+          ICAgfQogCiAgIHByaXZhdGUgc2NoZWR1bGUoZzogR3JvdXAsIGRlbGF5OiBudW1iZXIpOiB2b2lk
+          IHsKKyAgICAod2luZG93IGFzIGFueSkuX191c3BpVHJhY2VPdXQ/LignX19VU1BJX1RSQUNFX18n
+          ICsgSlNPTi5zdHJpbmdpZnkoeyBraW5kOiAnc2NoZWR1bGVkJywga2V5OiBnLm5hbWUsIGZpZWxk
+          czogWy4uLmcucGVuZGluZy5rZXlzKCldLCBkZWxheSwKKyAgICAgIGF0OiBuZXcgRGF0ZSgpLnRv
+          SVNPU3RyaW5nKCksIHN0YWNrOiBuZXcgRXJyb3IoKS5zdGFjaz8uc3BsaXQoJ1xuJykuc2xpY2Uo
+          MiwgMjYpLm1hcChsID0+IGwucmVwbGFjZShsb2NhdGlvbi5vcmlnaW4sICcnKS5yZXBsYWNlKC9b
+          PyNdW14gKV0qJC9nLCAnJykpIH0pKSk7CiAgICAgaWYgKGcudGltZXIpIGNsZWFyVGltZW91dChn
+          LnRpbWVyKTsKICAgICBnLnRpbWVyID0gc2V0VGltZW91dCgoKSA9PiB7IGcudGltZXIgPSBudWxs
+          OyB2b2lkIHRoaXMuZmx1c2hHcm91cChnKTsgfSwgZGVsYXkpOwogICB9CmRpZmYgLS1naXQgYS90
+          ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMgYi90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9h
+          cHAudHMKaW5kZXggNzlhMDRkY2I2Li4xYjQ1MWMxZDUgMTAwNjQ0Ci0tLSBhL3Rlc3RzL2UyZS9s
+          b2NhbC9zdXBwb3J0L2FwcC50cworKysgYi90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMK
+          QEAgLTQsNyArNCw3IEBACiAgKi8KIGltcG9ydCB7IGNocm9taXVtLCBleHBlY3QsIHRlc3QgYXMg
+          YmFzZSwgdHlwZSBCcm93c2VyLCB0eXBlIEJyb3dzZXJDb250ZXh0LCB0eXBlIFBhZ2UsIHR5cGUg
+          UmVxdWVzdCwgdHlwZSBSZXNwb25zZSB9IGZyb20gJ0BwbGF5d3JpZ2h0L3Rlc3QnOwogaW1wb3J0
+          IHR5cGUgeyBDaGlsZFByb2Nlc3MgfSBmcm9tICdub2RlOmNoaWxkX3Byb2Nlc3MnOwotaW1wb3J0
+          IHsgZXhpc3RzU3luYywgbWtkaXJTeW5jLCByZWFkZGlyU3luYyB9IGZyb20gJ25vZGU6ZnMnOwor
+          aW1wb3J0IHsgYXBwZW5kRmlsZVN5bmMsIGV4aXN0c1N5bmMsIG1rZGlyU3luYywgcmVhZGRpclN5
+          bmMgfSBmcm9tICdub2RlOmZzJzsKIGltcG9ydCBwYXRoIGZyb20gJ25vZGU6cGF0aCc7CiBpbXBv
+          cnQgeyBEaXJlY3RIYXJuZXNzLCBET09SX1BPUlQsIHN0YXJ0RGlyZWN0SGFybmVzcyB9IGZyb20g
+          Jy4vaGFybmVzcy50cyc7CiBpbXBvcnQgdHlwZSB7IFRpbWVsaW5lQ29uZmlnIH0gZnJvbSAnLi4v
+          Li4vLi4vLi4vc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci90eXBlcy9pbmRleC50cyc7CkBAIC0xNjks
+          NiArMTY5LDE4IEBAIGV4cG9ydCBjb25zdCB0ZXN0ID0gYmFzZS5leHRlbmQ8b2JqZWN0LCB7IGhh
+          cm5lc3M6IERpcmVjdEhhcm5lc3M7IGJyb3dzZXI6IEJyb3dzCiAgIH0sIHsgc2NvcGU6ICd3b3Jr
+          ZXInIH1dLAogICBjb250ZXh0OiBhc3luYyAoeyBicm93c2VyLCBoYXJuZXNzIH0sIHVzZSkgPT4g
+          ewogICAgIGNvbnN0IGNvbnRleHQgPSBhd2FpdCBicm93c2VyLm5ld0NvbnRleHQoaGFybmVzcy5j
+          b250ZXh0T3B0aW9ucyBhcyBQYXJhbWV0ZXJzPEJyb3dzZXJbJ25ld0NvbnRleHQnXT5bMF0pOwor
+          ICAgIC8vIFVTLVBJIHByb29mLW9ubHkgdHJhY2Ugb2Ygc2V0dGluZ3Mgd3JpdGVzOiBrZXlzLCBm
+          aWVsZCBuYW1lcywgc2NoZWR1bGUgY2FsbGVycyBhbmQgcGFnZSB0aW1lLiBOZXZlciB2YWx1ZXMu
+          CisgICAgeworICAgICAgY29uc3QgZGlyID0gcHJvY2Vzcy5lbnYuUlVOTkVSX1RFTVAgPyBwYXRo
+          LmpvaW4ocHJvY2Vzcy5lbnYuUlVOTkVSX1RFTVAsICd1cy1waS1vYnNlcnZlZCcpIDogJy90bXAv
+          dXMtcGktb2JzZXJ2ZWQnOworICAgICAgY29uc3QgZmlsZSA9IHBhdGguam9pbihkaXIsICdzZXR0
+          aW5ncy10cmFjZS5qc29ubCcpOworICAgICAgYXBwZW5kRmlsZVN5bmMocGF0aC5qb2luKGRpciwg
+          Jy4uJywgJ3VzcGktdHJhY2UtbWFya2VyLnR4dCcpLCBwcm9jZXNzLmVudi5SVU5ORVJfVEVNUCA/
+          ICdydW5uZXJfdGVtcFxuJyA6ICdmYWxsYmFja1xuJyk7CisgICAgICBjb25zdCBrZWVwID0gKHRl
+          eHQ6IHVua25vd24pID0+IHsgY29uc3QgbGluZSA9IFN0cmluZyh0ZXh0KTsgaWYgKGxpbmUuc3Rh
+          cnRzV2l0aCgnX19VU1BJX1RSQUNFX18nKSkgYXBwZW5kRmlsZVN5bmMoZmlsZSwgbGluZS5zbGlj
+          ZSgnX19VU1BJX1RSQUNFX18nLmxlbmd0aCkgKyAnXG4nKTsgfTsKKyAgICAgIGNvbnRleHQub24o
+          J3BhZ2UnLCAocGFnZSkgPT4geworICAgICAgICBwYWdlLm9uKCdjb25zb2xlJywgKG1lc3NhZ2Up
+          ID0+IGtlZXAobWVzc2FnZS50ZXh0KCkpKTsKKyAgICAgICAgdm9pZCBwYWdlLmV4cG9zZUZ1bmN0
+          aW9uKCdfX3VzcGlUcmFjZU91dCcsICh0ZXh0OiBzdHJpbmcpID0+IGtlZXAodGV4dCkpLmNhdGNo
+          KCgpID0+IHt9KTsKKyAgICAgICAgcGFnZS5vbignY2xvc2UnLCAoKSA9PiBhcHBlbmRGaWxlU3lu
+          YyhwYXRoLmpvaW4oZGlyLCAnLi4nLCAndXNwaS10cmFjZS1tYXJrZXIudHh0JyksICdwYWdlLWNs
+          b3NlZFxuJykpOworICAgICAgfSk7CisgICAgfQogICAgIHRyeSB7IGF3YWl0IHVzZShjb250ZXh0
+          KTsgfSBmaW5hbGx5IHsgYXdhaXQgY2xvc2VFbGVtZW50QXBwbHlEaWFnbm9zdGljQ29udGV4dChj
+          b250ZXh0KTsgfQogICB9LAogICBwYWdlOiBlbGVtZW50QXBwbHlEaWFnbm9zdGljUGFnZUZpeHR1
+          cmUsCmRpZmYgLS1naXQgYS90ZXN0cy9lMmUvbG9jYWwvenotdXNwaS13cml0ZXItdHJhY2Uuc3Bl
+          Yy50cyBiL3Rlc3RzL2UyZS9sb2NhbC96ei11c3BpLXdyaXRlci10cmFjZS5zcGVjLnRzCm5ldyBm
+          aWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAwMC4uNTZkMTgzY2FmCi0tLSAvZGV2L251bGwK
+          KysrIGIvdGVzdHMvZTJlL2xvY2FsL3p6LXVzcGktd3JpdGVyLXRyYWNlLnNwZWMudHMKQEAgLTAs
+          MCArMSwxMSBAQAorLyoqIFVTLVBJIHByb29mLW9ubHksIG5ldmVyIGNvbW1pdHRlZDogbG9hZCB0
+          aGUgdGltZWxpbmUgcGFnZSBvbmNlIGFuZCBsZXQgdGhlIHNldHRpbmdzIHdyaXRlIHRyYWNlIGNv
+          bGxlY3QuICovCitpbXBvcnQgeyBleHBlY3RDb25uZWN0ZWQsIHRlc3QgfSBmcm9tICcuL3N1cHBv
+          cnQvYXBwLnRzJzsKKwordGVzdCgnVVMtUEkgdHJhY2U6IG1vdW50IHRoZSB0aW1lbGluZSBwYWdl
+          JywgYXN5bmMgKHsgcGFnZSwgaGFybmVzcyB9KSA9PiB7CisgIHRlc3Quc2V0VGltZW91dCg1ICog
+          NjBfMDAwKTsKKyAgY29uc3QgeyBwcm9qZWN0SWQsIHRpbWVsaW5lSWQgfSA9IGhhcm5lc3Muc2Vl
+          ZDsKKyAgYXdhaXQgcGFnZS5nb3RvKGhhcm5lc3Mub3JpZ2luICsgJy90b29scy92aWRlby1lZGl0
+          b3I/cHJvamVjdD0nICsgZW5jb2RlVVJJQ29tcG9uZW50KHByb2plY3RJZCkKKyAgICArICcmdGlt
+          ZWxpbmU9JyArIGVuY29kZVVSSUNvbXBvbmVudCh0aW1lbGluZUlkKSk7CisgIGF3YWl0IGV4cGVj
+          dENvbm5lY3RlZChwYWdlKTsKKyAgYXdhaXQgcGFnZS53YWl0Rm9yVGltZW91dCgyNV8wMDApOwor
+          fSk7Cg==
           USPI_TRACE_PATCH
-          echo "ed2091969757af53212143953e3972e5069ab1cf7be880bac4a9d3fd0e980d92  /tmp/uspi-trace.patch" | sha256sum -c -
+          echo "43b13c542876854e9110e71d3f455fd140ede1e3bc353cbeee00c83d7cd52bd4  /tmp/uspi-trace.patch" | sha256sum -c -
           git -C astrid-app apply --check /tmp/uspi-trace.patch
           git -C astrid-app apply /tmp/uspi-trace.patch
           git -C astrid-app diff --stat
@@ -220,7 +237,7 @@ jobs:
           PY
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
-          test "$(git -C astrid-app diff --name-only)" = $'src/shared/settings/settingsStore.ts\ntests/e2e/local/support/app.ts'
+          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M playwright.uspi-trace.config.ts| M src/shared/settings/settingsStore.ts| M tests/e2e/local/support/app.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
           git -C astrid-agent diff --exit-code
       - uses: actions/setup-node@v4
         with:
@@ -247,6 +264,34 @@ jobs:
           npm ci --legacy-peer-deps
           npx playwright install --with-deps chromium chrome
           sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Load the timeline page once and keep the settings write trace
+        working-directory: astrid-app
+        env:
+          ASTRID_CHECKOUT: ${{ github.workspace }}/astrid-agent
+          ASTRID_REQUIRE_LANES: direct-journey
+          ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
+          ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
+          APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
+          RUNTIME_CHECKOUT_SHA: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
+          TIMELINE_BUNDLE_RUNTIME_HEAD: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          NODE_OPTIONS: --max-old-space-size=4096
+          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-light-results
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl"
+          npx playwright test --config playwright.uspi-trace.config.ts --reporter=list --trace off
+          test -s "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl"
+          cp "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl" "$RUNNER_TEMP/us-pi-observed/settings-trace-light.jsonl"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          rows = [json.loads(line) for line in (Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed" / "settings-trace-light.jsonl").open()]
+          for row in rows:
+              print("LIGHT_TRACE", json.dumps(row, sort_keys=True))
+          PY
       - name: Run the unchanged US-PH spec once
         working-directory: astrid-app
         env:
@@ -326,7 +371,7 @@ jobs:
               assert all(allowed.fullmatch(r["path"]) for r in rows)
               print("Door", phase, "rows:", len(rows))
           PY
-          test "$(git -C astrid-app diff --name-only)" = $'src/shared/settings/settingsStore.ts\ntests/e2e/local/support/app.ts'
+          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M playwright.uspi-trace.config.ts| M src/shared/settings/settingsStore.ts| M tests/e2e/local/support/app.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
           git -C astrid-agent diff --exit-code
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
@@ -341,6 +386,8 @@ jobs:
             ${{ runner.temp }}/us-pi-observed/browser.jsonl
             ${{ runner.temp }}/us-pi-observed/timing.jsonl
             ${{ runner.temp }}/us-pi-observed/settings-trace.jsonl
+            ${{ runner.temp }}/us-pi-observed/settings-trace-light.jsonl
+            ${{ runner.temp }}/uspi-trace-marker.txt
             ${{ runner.temp }}/us-pi-observed/observer-error
           if-no-files-found: warn
           retention-days: 7
