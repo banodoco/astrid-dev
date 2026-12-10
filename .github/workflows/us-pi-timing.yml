@@ -2,7 +2,7 @@ name: US-PI isolated history read timing (proof only)
 
 on:
   push:
-    branches: ['perf/63/US-PI-history']
+    branches: ['perf/63/US-PI-history', 'proof/63/US-PI-diag-undo']
     paths: ['.github/workflows/us-pi-timing.yml']
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-runtime
-          ref: perf/63/US-PI-history-observe2
+          ref: proof/63/US-PI-diag-undo
           # Full history, so the manifest pin below is present for the diff guard.
           fetch-depth: 0
           token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
@@ -135,13 +135,197 @@ jobs:
           git -C astrid-app apply --check /tmp/uspi-trace.patch
           git -C astrid-app apply /tmp/uspi-trace.patch
           git -C astrid-app diff --stat
+      - name: Apply the local-only Undo path trace (not committed)
+        run: |
+          set -euo pipefail
+          base64 -d > /tmp/uspi-undo-trace.patch <<'USPI_UNDO_PATCH'
+          ZGlmZiAtLWdpdCBhL3NyYy90b29scy92aWRlby1lZGl0b3IvY29tbWFuZHMvY29tbWl0T3V0Ym94
+          LnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRPdXRib3gudHMKaW5k
+          ZXggNzgyZmJlYTA5Li5lMDUzYTdhZmIgMTAwNjQ0Ci0tLSBhL3NyYy90b29scy92aWRlby1lZGl0
+          b3IvY29tbWFuZHMvY29tbWl0T3V0Ym94LnRzCisrKyBiL3NyYy90b29scy92aWRlby1lZGl0b3Iv
+          Y29tbWFuZHMvY29tbWl0T3V0Ym94LnRzCkBAIC0xLDMgKzEsNSBAQAoraW1wb3J0IHsgX191c3Bp
+          VHJhY2VPdXQgfSBmcm9tICcuL3VzcGlVbmRvVHJhY2UudHMnOworCiAvLyBMb2NhbCBwZXJzaXN0
+          ZW5jZSBvbmx5LiBUaGUgUnVudGltZSBhZGFwdGVyIG93bnMgd2lyZSBEVE9zIGFuZCByZXNwb25z
+          ZSBkZWNvZGluZy4KIGV4cG9ydCB0eXBlIE91dGJveEpzb24gPSBudWxsIHwgYm9vbGVhbiB8IG51
+          bWJlciB8IHN0cmluZyB8IE91dGJveEpzb25bXSB8IHsgW2tleTogc3RyaW5nXTogT3V0Ym94SnNv
+          biB9OwogCkBAIC01ODcsMTEgKzU4OSwxMyBAQCBleHBvcnQgZnVuY3Rpb24gY3JlYXRlQ29tbWl0
+          T3V0Ym94KG9wdGlvbnM6IHsKICAgICAgICAgICAgIGFzc2VydEFjdGl2ZSgpOwogICAgICAgICAg
+          ICAgYXNzZXJ0Q3VycmVudD8uKCk7CiAgICAgICAgICAgICBsZXQgb3V0Y29tZTogT3V0Ym94T3V0
+          Y29tZTsKKyAgICAgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdvdXRib3hfdHJhbnNtaXRfYmVnaW4n
+          LCB7IGhhc1BlbmRpbmdSZXF1ZXN0OiB0cnVlIH0pOwogICAgICAgICAgICAgdHJ5IHsKICAgICAg
+          ICAgICAgICAgb3V0Y29tZSA9IGRldGFjaGVkKGF3YWl0IHRyYW5zbWl0KGRldGFjaGVkKHBlbmRp
+          bmcucmVxdWVzdCkpKTsKICAgICAgICAgICAgIH0gY2F0Y2ggewogICAgICAgICAgICAgICBvdXRj
+          b21lID0geyBraW5kOiAncmV0cnknLCBlcnJvcjogeyByZWFzb246ICd0cmFuc3BvcnRfZXJyb3In
+          IH0gfTsKICAgICAgICAgICAgIH0KKyAgICAgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdvdXRib3hf
+          dHJhbnNtaXRfZW5kJywgeyBraW5kOiBvdXRjb21lLmtpbmQgfSk7CiAgICAgICAgICAgICByZXR1
+          cm4gYXdhaXQgYWNjZXNzKCdyZWFkd3JpdGUnLCAocmVjb3JkKSA9PiB7CiAgICAgICAgICAgICAg
+          IC8vIFJldHJ5IGJvb2trZWVwaW5nIGtlZXBzIHRoZSBleGFjdCB1bmNlcnRhaW4gcmVxdWVzdDsg
+          b25seSBhIGxpdmUgaWRlbnRpdHkgbWF5IGNvbnN1bWUgaXQuCiAgICAgICAgICAgICAgIGlmIChv
+          dXRjb21lLmtpbmQgIT09ICdyZXRyeScpIGFzc2VydEN1cnJlbnQ/LigpOwpkaWZmIC0tZ2l0IGEv
+          c3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRTZXNzaW9uLnRzIGIvc3JjL3Rv
+          b2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRTZXNzaW9uLnRzCmluZGV4IDljYmU5Mjg1
+          Ni4uNDE2YzcwNGVmIDEwMDY0NAotLS0gYS9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2NvbW1hbmRz
+          L2NvbW1pdFNlc3Npb24udHMKKysrIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9j
+          b21taXRTZXNzaW9uLnRzCkBAIC0xLDYgKzEsNyBAQAogaW1wb3J0IHsgY3JlYXRlRWRpdG9ySW1h
+          Z2VQbGFjZW1lbnQsIHR5cGUgRWRpdG9ySW1hZ2VQbGFjZW1lbnRIb3N0IH0gZnJvbSAnLi9lZGl0
+          b3JJbWFnZVBsYWNlbWVudC50cyc7CiBpbXBvcnQgeyBjcmVhdGVTZXNzaW9uUGxhY2VtZW50UmVx
+          dWVzdGVyIH0gZnJvbSAnLi9zZXNzaW9uUGxhY2VtZW50LnRzJzsKIGltcG9ydCB0eXBlIHsgUGxh
+          Y2VtZW50UHJvZ3Jlc3MgfSBmcm9tICcuL3BsYWNlbWVudFJlcXVlc3Rlci50cyc7CitpbXBvcnQg
+          eyBfX3VzcGlUcmFjZU91dCB9IGZyb20gJy4vdXNwaVVuZG9UcmFjZS50cyc7CiBpbXBvcnQgdHlw
+          ZSB7IENvbW1pdFJlcXVlc3QsIERvY1BhdGNoQXJncywgRG9jdW1lbnRQaW4sIEVkaXRDb21tYW5k
+          LCBKU09OLCBNZWRpYVNlbGVjdGlvbiwgVmVyaWZpZWREb2N1bWVudCwgVmVyaWZpZWREb2N1bWVu
+          dE9iamVjdCwgVmVyaWZpZWRNZWRpYSB9IGZyb20gJ0AvaW50ZWdyYXRpb25zL3J1bnRpbWUvdGlt
+          ZWxpbmUtY29tbWl0LXR5cGVzLnRzJzsKIGltcG9ydCB7IGNsYXNzaWZ5UnVudGltZUNvbW1pdEZh
+          aWx1cmUsIGRlY29kZUNvbW1pdE91dGNvbWUgfSBmcm9tICdAL2ludGVncmF0aW9ucy9ydW50aW1l
+          L2NsaWVudC50cyc7CiBpbXBvcnQgeyBydW50aW1lR3JhcGhUb0NvbnRyYWN0RnJvbUNhbm9uaWNh
+          bERvY3VtZW50LCB2YWxpZGF0ZUFjY2VwdGVkQ2Fub25pY2FsRG9jdW1lbnQgfSBmcm9tICdAL2lu
+          dGVncmF0aW9ucy9ydW50aW1lL2RhdGFQcm92aWRlci50cyc7CkBAIC0yMzksOCArMjQwLDEwIEBA
+          IGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlv
+          bnM6IE9wdGlvbnMpIHsKICAgICB0cnkgewogICAgICAgaWYgKHN0b3BwZWQpIHRocm93IG5ldyBF
+          cnJvcignVGltZWxpbmUgY29tbWFuZCBzZXNzaW9uIGlzIGNsb3NlZCcpOwogICAgICAgaWYgKHBs
+          YWNlbWVudCkgYXNzZXJ0UGxhY2VtZW50Q3VycmVudCgpOworICAgICAgX191c3BpVHJhY2VPdXQo
+          J3Nlc3Npb25fdHJhbnNtaXRfYmVnaW4nLCB7IHBsYWNlbWVudCB9KTsKICAgICAgIGNvbnN0IHJl
+          c3VsdCA9IHBsYWNlbWVudCA/IGF3YWl0IG9wZXJhdGlvbiEudHJhbnNtaXQob3B0aW9ucy5zY29w
+          ZSwgcmVxdWVzdCkKICAgICAgICAgOiBhd2FpdCBvcHRpb25zLnNlbmQoSlNPTi5wYXJzZShyZXF1
+          ZXN0LmJvZHkpIGFzIENvbW1pdFJlcXVlc3QsIHJlcXVlc3Qua2V5KTsKKyAgICAgIF9fdXNwaVRy
+          YWNlT3V0KCdzZXNzaW9uX3RyYW5zbWl0X2VuZCcsIHsgcGxhY2VtZW50IH0pOwogICAgICAgaWYg
+          KHBsYWNlbWVudCkgYXNzZXJ0UGxhY2VtZW50Q3VycmVudCgpOwogICAgICAgcmV0dXJuIHsga2lu
+          ZDogJ2FjY2VwdGVkJywgaGVhZDogcmVzdWx0LmFjY2VwdGVkLCB2YWx1ZToganNvbihyZXN1bHQp
+          IH07CiAgICAgfSBjYXRjaCAoZXJyb3IpIHsKQEAgLTMzNiwxMSArMzM5LDEzIEBAIGV4cG9ydCBh
+          c3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlvbnM6IE9wdGlv
+          bnMpIHsKICAgfQogICBhc3luYyBmdW5jdGlvbiBwdW1wKGFsbG93UmV0cnkgPSB0cnVlKSB7CiAg
+          ICAgcmV0cnlQZW5kaW5nIHx8PSBhbGxvd1JldHJ5OwotICAgIGlmIChzZW5kaW5nKSByZXR1cm4g
+          c2VuZGluZzsKKyAgICBpZiAoc2VuZGluZykgeyBfX3VzcGlUcmFjZU91dCgncHVtcF9qb2luZWRf
+          c2VuZGluZycpOyByZXR1cm4gc2VuZGluZzsgfQogICAgIGNvbnN0IHdha2UgPSBwbGFjZW1lbnRX
+          YWtlOwogICAgIHNlbmRpbmcgPSAoYXN5bmMgKCkgPT4geworICAgICAgX191c3BpVHJhY2VPdXQo
+          J3B1bXBfYmVmb3JlX2NoYWluJyk7CiAgICAgICBhd2FpdCBjaGFpbjsKLSAgICAgIGlmIChzdG9w
+          cGVkIHx8IHJlc29sdmluZyB8fCBwZXJzaXN0ZW5jZUZhaWxlZCB8fCAhYm94KSByZXR1cm47Cisg
+          ICAgICBfX3VzcGlUcmFjZU91dCgncHVtcF9hZnRlcl9jaGFpbicpOworICAgICAgaWYgKHN0b3Bw
+          ZWQgfHwgcmVzb2x2aW5nIHx8IHBlcnNpc3RlbmNlRmFpbGVkIHx8ICFib3gpIHsgX191c3BpVHJh
+          Y2VPdXQoJ3B1bXBfbm90X3JlYWR5JywgeyBzdG9wcGVkLCByZXNvbHZpbmcsIHBlcnNpc3RlbmNl
+          RmFpbGVkLCBub0JveDogIWJveCB9KTsgcmV0dXJuOyB9CiAgICAgICByZWNvcmQgPSBhd2FpdCBi
+          b3gucmVhZCgpOwogICAgICAgaWYgKCFyZWNvcmQuaW50ZW50cy5sZW5ndGggJiYgcHJvamVjdGlv
+          blBlbmRpbmcpIHsKICAgICAgICAgY29uc3QgdGFyZ2V0ID0gcHJvamVjdGlvblBlbmRpbmc7CkBA
+          IC0zNjcsNyArMzcyLDkgQEAgZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIGNyZWF0ZVRpbWVsaW5lQ29t
+          bWFuZFNlc3Npb24ob3B0aW9uczogT3B0aW9ucykgewogICAgICAgICBwdWJsaXNoKCdzYXZpbmcn
+          KTsKICAgICAgICAgY29uc3QgcHJpb3JBY2NlcHRlZCA9IHJlY29yZC5hY2NlcHRlZD8uaW50ZW50
+          SWQ7CiAgICAgICAgIGNvbnN0IHBsYWNlbWVudCA9IHJlY29yZC5wbGFjZW1lbnRDb250aW51YXRp
+          b25zPy5zb21lKChpdGVtKSA9PiBpdGVtLnBsYWNlbWVudD8uaW50ZW50SWQgPT09IHJlY29yZCEu
+          aW50ZW50c1swXT8uaWQpOworICAgICAgICBfX3VzcGlUcmFjZU91dCgncHVtcF9kaXNwYXRjaF9i
+          ZWdpbicsIHsgaW50ZW50czogcmVjb3JkLmludGVudHMubGVuZ3RoLCBwZW5kaW5nOiAhIXJlY29y
+          ZC5wZW5kaW5nIH0pOwogICAgICAgICByZWNvcmQgPSBhd2FpdCBib3guZGlzcGF0Y2goYnVpbGRS
+          ZXF1ZXN0LCB0cmFuc21pdCwgcGxhY2VtZW50ID8gYXNzZXJ0UGxhY2VtZW50Q3VycmVudCA6IHVu
+          ZGVmaW5lZCk7CisgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdwdW1wX2Rpc3BhdGNoX2VuZCcsIHsg
+          YWNjZXB0ZWQ6ICEhcmVjb3JkLmFjY2VwdGVkLCBwZW5kaW5nOiAhIXJlY29yZC5wZW5kaW5nIH0p
+          OwogICAgICAgICBpZiAoc3RvcHBlZCkgcmV0dXJuOwogICAgICAgICBpZiAocmVjb3JkLmFjY2Vw
+          dGVkICYmIHJlY29yZC5hY2NlcHRlZC5pbnRlbnRJZCAhPT0gcHJpb3JBY2NlcHRlZCkgewogICAg
+          ICAgICAgIHNldHRsZUludGVudChyZWNvcmQuYWNjZXB0ZWQuaW50ZW50SWQpOwpAQCAtMTM4OCw5
+          ICsxMzk1LDEyIEBAIGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRT
+          ZXNzaW9uKG9wdGlvbnM6IE9wdGlvbnMpIHsKICAgICAgIHJldHVybiBrbm93bi5oZWFkOwogICAg
+          IH0sCiAgICAgYXN5bmMgdW5kbygpIHsKKyAgICAgIF9fdXNwaVRyYWNlT3V0KCdzZXNzaW9uX3Vu
+          ZG9fYmVnaW4nKTsKICAgICAgIGFzc2VydFJlYWR5KCk7CiAgICAgICBhd2FpdCBjaGFpbjsKKyAg
+          ICAgIF9fdXNwaVRyYWNlT3V0KCdzZXNzaW9uX3VuZG9fYWZ0ZXJfY2hhaW4nKTsKICAgICAgIHJl
+          Y29yZCA9IGF3YWl0IGJveCEucmVhZCgpOworICAgICAgX191c3BpVHJhY2VPdXQoJ3Nlc3Npb25f
+          dW5kb19hZnRlcl9yZWFkJywgeyBwZW5kaW5nOiAhIXJlY29yZC5wZW5kaW5nLCBzZW5kaW5nLCBp
+          bnRlbnRzOiByZWNvcmQuaW50ZW50cy5sZW5ndGggfSk7CiAgICAgICBpZiAocmVjb3JkLnBlbmRp
+          bmcgfHwgc2VuZGluZykgdGhyb3cgbmV3IEVycm9yKCdSZXNvbHZlIHRoZSB1bmNlcnRhaW4gY29t
+          bWl0IGJlZm9yZSB1bmRvJyk7CiAgICAgICBpZiAocmVjb3JkLmludGVudHMubGVuZ3RoKSB7CiAg
+          ICAgICAgIGNvbnN0IHRhaWwgPSByZWNvcmQuaW50ZW50c1tyZWNvcmQuaW50ZW50cy5sZW5ndGgg
+          LSAxXTsKQEAgLTE0MDksNyArMTQxOSw5IEBAIGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVU
+          aW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlvbnM6IE9wdGlvbnMpIHsKICAgICAgIGlmICghcHVi
+          bGljYXRpb24pIHRocm93IG5ldyBFcnJvcignTm8gYWNjZXB0ZWQgbG9jYWwgcHVibGljYXRpb24g
+          dG8gdW5kbycpOwogICAgICAgZW5xdWV1ZSh7IGNvbW1hbmRzOiBbeyBzY2hlbWFfdmVyc2lvbjog
+          MSwgb3A6ICd0aW1lbGluZS5pbnZlcnNlJywgdmVyc2lvbjogJzEnLCBzZWxlY3Q6IG51bGwsCiAg
+          ICAgICAgIGFyZ3M6IHsgcHVibGljYXRpb25zOiBbcHVibGljYXRpb25dIH0gfV0sIGJlZm9yZTog
+          YnVuZGxlLCBhZnRlcjogYnVuZGxlLCBwcmV2aWV3OiBudWxsIH0sIG51bGwpOworICAgICAgX191
+          c3BpVHJhY2VPdXQoJ3Nlc3Npb25fdW5kb19lbnF1ZXVlZCcpOwogICAgICAgYXdhaXQgcHVtcCgp
+          OworICAgICAgX191c3BpVHJhY2VPdXQoJ3Nlc3Npb25fdW5kb19wdW1wX3JldHVybmVkJywgeyBz
+          dGF0dXM6IHN0YXRlLnN0YXR1cyB9KTsKICAgICB9LAogICAgIG9ic2VydmUocmVtb3RlOiBUaW1l
+          bGluZUNvbW1hbmRCYXNpcykgewogICAgICAgaWYgKHN0b3BwZWQgfHwgcmVzb2x2aW5nIHx8IHJl
+          bW90ZS5jYW5vbmljYWxEb2N1bWVudC5wcm9qZWN0X2lkICE9PSBvcHRpb25zLnNjb3BlLnByb2pl
+          Y3RJZApkaWZmIC0tZ2l0IGEvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5k
+          b1RyYWNlLnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5kb1RyYWNl
+          LnRzCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAwMC4uNWRkZjg2ZDNjCi0tLSAv
+          ZGV2L251bGwKKysrIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5kb1Ry
+          YWNlLnRzCkBAIC0wLDAgKzEsMTYgQEAKKy8qKgorICogVVMtUEkgcHJvb2Ytb25seSB0cmFjZSBv
+          ZiBvbmUgVW5kby9SZWRvIFBPU1QgdGhyb3VnaCB0aGUgQXBwIChsb2NhbCBvbmx5LCBuZXZlciBj
+          b21taXR0ZWQpLgorICoKKyAqIE9uZSBjb25zb2xlIGxpbmUgcGVyIHNlYW06IGEgc2VhbSBuYW1l
+          LCBhIG1vbm90b25pYyB0aW1lc3RhbXAgYW5kIGEgc2VxdWVuY2UgbnVtYmVyLgorICogTm8gcmVx
+          dWVzdCBib2R5LCBoZWFkZXIsIGlkZW1wb3RlbmN5IGtleSBvciB2YWx1ZSBpcyBldmVyIHJlYWQu
+          CisgKi8KK2NvbnN0IHNlcSA9IHsgbjogMCB9OworCitleHBvcnQgZnVuY3Rpb24gX191c3BpVHJh
+          Y2VPdXQoc2VhbTogc3RyaW5nLCBkZXRhaWw6IFJlY29yZDxzdHJpbmcsIHN0cmluZyB8IG51bWJl
+          ciB8IGJvb2xlYW4gfCBudWxsIHwgdW5kZWZpbmVkPiA9IHt9KTogdm9pZCB7CisgIHNlcS5uICs9
+          IDE7CisgIHRyeSB7CisgICAgY29uc29sZS5sb2coJ19fVVNQSV9BUFBfXyAnICsgSlNPTi5zdHJp
+          bmdpZnkoeyBzZWFtLCBuOiBzZXEubiwgYXQ6IERhdGUubm93KCksIHBlcmY6IE1hdGgucm91bmQo
+          cGVyZm9ybWFuY2Uubm93KCkgKiAxMDAwKSAvIDEwMDAsIC4uLmRldGFpbCB9KSk7CisgIH0gY2F0
+          Y2ggeworICAgIC8vIE9ic2VydmF0aW9uIG11c3QgbmV2ZXIgY2hhbmdlIHRoZSBwcm9kdWN0J3Mg
+          cmVzdWx0LgorICB9Cit9CmRpZmYgLS1naXQgYS9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2hvb2tz
+          L3VzZUtleWJvYXJkU2hvcnRjdXRzLnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9ob29rcy91
+          c2VLZXlib2FyZFNob3J0Y3V0cy50cwppbmRleCAyZTQ1NDhmNTkuLmM1YTAwMzFlMiAxMDA2NDQK
+          LS0tIGEvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9ob29rcy91c2VLZXlib2FyZFNob3J0Y3V0cy50
+          cworKysgYi9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2hvb2tzL3VzZUtleWJvYXJkU2hvcnRjdXRz
+          LnRzCkBAIC0xMCw2ICsxMCw3IEBAIGltcG9ydCB0eXBlIHsgS2V5YmluZGluZ0VudHJ5IH0gZnJv
+          bSAnQC90b29scy92aWRlby1lZGl0b3IvcnVudGltZS9jb21tYW5kUmVnaXN0CiBpbXBvcnQgdHlw
+          ZSB7IFByZWRpY2F0ZUNvbnRleHQgfSBmcm9tICdAL3Rvb2xzL3ZpZGVvLWVkaXRvci9ydW50aW1l
+          L2NvbW1hbmRQcmVkaWNhdGVzLnRzJzsKIGltcG9ydCB0eXBlIHsgQXN0cmlkRXh0ZW5zaW9uIH0g
+          ZnJvbSAnQGFzdHJpZC9lZGl0b3Itc2RrJzsKIGltcG9ydCB7IFBSRVZJRVdfRlVMTFNDUkVFTl9B
+          VFRSSUJVVEUgfSBmcm9tICdAL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21wb25lbnRzL1ByZXZpZXdQ
+          YW5lbC91c2VQcmV2aWV3RnVsbHNjcmVlbi50cyc7CitpbXBvcnQgeyBfX3VzcGlUcmFjZU91dCB9
+          IGZyb20gJ0AvdG9vbHMvdmlkZW8tZWRpdG9yL2NvbW1hbmRzL3VzcGlVbmRvVHJhY2UudHMnOwog
+          CiAvLyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
+          LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KIC8vIEtleWJvYXJkRXZlbnQg4oaSIG5vcm1hbGl6ZWQg
+          a2V5YmluZGluZyBub3RhdGlvbgpAQCAtMjQzLDcgKzI0NCw5IEBAIGV4cG9ydCBmdW5jdGlvbiB1
+          c2VLZXlib2FyZFNob3J0Y3V0cyh7CiAKICAgICAgIGlmIChpc01vZGlmaWVyUHJlc3NlZCAmJiBr
+          ZXkgPT09ICd6JyAmJiAhZXZlbnQuc2hpZnRLZXkpIHsKICAgICAgICAgZXZlbnQucHJldmVudERl
+          ZmF1bHQoKTsKKyAgICAgICAgX191c3BpVHJhY2VPdXQoJ2tleWRvd24nLCB7IGtleTogJ3VuZG8n
+          IH0pOwogICAgICAgICB1bmRvKCk7CisgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdrZXlkb3duX3Jl
+          dHVybmVkJywgeyBrZXk6ICd1bmRvJyB9KTsKICAgICAgICAgcmV0dXJuOwogICAgICAgfQogCg==
+          USPI_UNDO_PATCH
+          echo "d9110dcf15731b7032ce8f4811dec13669fa68ce7b396b7e6255fb687b7b3762  /tmp/uspi-undo-trace.patch" | sha256sum -c -
+          git -C astrid-app apply --check /tmp/uspi-undo-trace.patch
+          git -C astrid-app apply /tmp/uspi-undo-trace.patch
+          git -C astrid-app diff --stat
+      - name: Apply the local-only Runtime log retention (not committed)
+        run: |
+          set -euo pipefail
+          base64 -d > /tmp/uspi-keep-harness.patch <<'USPI_KEEP_PATCH'
+          ZGlmZiAtLWdpdCBhL3Rlc3RzL2UyZS9sb2NhbC9zdXBwb3J0L2hhcm5lc3MudHMgYi90ZXN0cy9l
+          MmUvbG9jYWwvc3VwcG9ydC9oYXJuZXNzLnRzCmluZGV4IGQ2ODE5ZTgzYS4uMDVkOTMzNjE3IDEw
+          MDY0NAotLS0gYS90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9oYXJuZXNzLnRzCisrKyBiL3Rlc3Rz
+          L2UyZS9sb2NhbC9zdXBwb3J0L2hhcm5lc3MudHMKQEAgLTE3OTYsNiArMTc5NiwxNiBAQCBwcmlu
+          dChqc29uLmR1bXBzKHsncmV2aXNpb25JZCc6IGRhdGFbJ2FjY2VwdGVkX3JldmlzaW9uX2lkJ10s
+          ICdwdWJsaWNhdGlvbklkJzogcgogICAgICAgICBjbGVhbnVwRXJyb3IgPSBlcnJvcjsKICAgICAg
+          IH0KICAgICB9CisgICAgLy8gVVMtUEkgcHJvb2Ytb25seSwgbG9jYWwgKG5ldmVyIGNvbW1pdHRl
+          ZCk6IGtlZXAgdGhlIGRvb3IncyBvd24gYXVkaXQgbG9nIChyb3V0ZSBwYXR0ZXJuIGFuZCBzdGF0
+          dXMKKyAgICAvLyBwZXIgYW5zd2VyZWQgcmVxdWVzdCwgUE9TVHMgaW5jbHVkZWQpIGFuZCB0aGUg
+          UnVudGltZSdzIHN0ZGVyciwgaW4gdGhlIG9ic2VydmF0aW9uIGRpcmVjdG9yeS4KKyAgICBjb25z
+          dCB1c3BpS2VlcCA9IHByb2Nlc3MuZW52LlVTUElfS0VFUF9ESVI/LnRyaW0oKTsKKyAgICBpZiAo
+          dXNwaUtlZXApIHsKKyAgICAgIHRyeSB7CisgICAgICAgIG1rZGlyU3luYyh1c3BpS2VlcCwgeyBy
+          ZWN1cnNpdmU6IHRydWUsIG1vZGU6IDBvNzAwIH0pOworICAgICAgICBpZiAoZXhpc3RzU3luYyh0
+          aGlzLmF1ZGl0UGF0aCkpIHdyaXRlRmlsZVN5bmMocGF0aC5qb2luKHVzcGlLZWVwLCAnZG9vci1h
+          dWRpdC1mdWxsLmpzb25sJyksIHJlYWRGaWxlU3luYyh0aGlzLmF1ZGl0UGF0aCksIHsgbW9kZTog
+          MG82MDAgfSk7CisgICAgICAgIGlmIChydW50aW1lKSB3cml0ZUZpbGVTeW5jKHBhdGguam9pbih1
+          c3BpS2VlcCwgJ3J1bnRpbWUtc3RkZXJyLmxvZycpLCBydW50aW1lLnN0ZGVyciwgeyBtb2RlOiAw
+          bzYwMCB9KTsKKyAgICAgIH0gY2F0Y2ggeyAvKiBvYnNlcnZhdGlvbiBtdXN0IG5ldmVyIGNoYW5n
+          ZSB0ZWFyZG93biAqLyB9CisgICAgfQogICAgIGF3YWl0IG5ldyBQcm9taXNlPHZvaWQ+KChyZXNv
+          bHZlKSA9PiB7IGlmICghdGhpcy5odHRwcykgcmV0dXJuIHJlc29sdmUoKTsgdGhpcy5odHRwcy5j
+          bG9zZUFsbENvbm5lY3Rpb25zPy4oKTsgdGhpcy5odHRwcy5jbG9zZSgoKSA9PiByZXNvbHZlKCkp
+          OyB9KTsKICAgICBpZiAodGhpcy50bXApIHJtU3luYyh0aGlzLnRtcCwgeyByZWN1cnNpdmU6IHRy
+          dWUsIGZvcmNlOiB0cnVlIH0pOwogICAgIGlmIChjbGVhbnVwRXJyb3IpIHRocm93IGNsZWFudXBF
+          cnJvcjsK
+          USPI_KEEP_PATCH
+          echo "a86d58b243e51d0baafceda45679859171642760af336f6e16cb7b1a025cdaea  /tmp/uspi-keep-harness.patch" | sha256sum -c -
+          git -C astrid-app apply --check /tmp/uspi-keep-harness.patch
+          git -C astrid-app apply /tmp/uspi-keep-harness.patch
       - name: Verify the exact reproduction tuple
         run: |
           set -euo pipefail
           test "$(git -C astrid-app rev-parse HEAD)" = 535f9dda13d4951d0e02c0e31c294949fd244101
           test "$(git -C astrid-runtime rev-parse HEAD)" != d4274c6be12eda6662d64c164490edc742fdda34
+          test "$(git -C astrid-runtime rev-parse HEAD)" = d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           test "$(git -C astrid-runtime rev-parse d4274c6be12eda6662d64c164490edc742fdda34)" = d4274c6be12eda6662d64c164490edc742fdda34
-          test "$(git -C astrid-runtime diff --name-only d4274c6be12eda6662d64c164490edc742fdda34 HEAD)" = runtime_protocol/timeline_commit_store.py
+          # The traced branch differs from the observed copy e13d1f08 by instrumentation only.
+          test "$(git -C astrid-runtime diff --name-only e13d1f08e22fd35b85440459473760f641ff33f0 HEAD | sort | tr '\n' '|')" = 'runtime_protocol/door.py|runtime_protocol/server.py|runtime_protocol/timeline_commit_execution.py|runtime_protocol/timeline_commit_store.py|'
           test "$(git -C astrid-agent rev-parse HEAD)" = d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           python3 - <<'PY'
           import json
@@ -251,7 +435,7 @@ jobs:
           PY
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
-          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M tests/e2e/local/support/app.ts|?? playwright.uspi-trace.config.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
+          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M src/tools/video-editor/commands/commitOutbox.ts| M src/tools/video-editor/commands/commitSession.ts| M src/tools/video-editor/hooks/useKeyboardShortcuts.ts| M tests/e2e/local/support/app.ts| M tests/e2e/local/support/harness.ts|?? playwright.uspi-trace.config.ts|?? src/tools/video-editor/commands/uspiUndoTrace.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
           git -C astrid-agent diff --exit-code
       - uses: actions/setup-node@v4
         with:
@@ -286,10 +470,10 @@ jobs:
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
           APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
-          RUNTIME_CHECKOUT_SHA: e13d1f08e22fd35b85440459473760f641ff33f0
+          RUNTIME_CHECKOUT_SHA: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: e13d1f08e22fd35b85440459473760f641ff33f0
+          TIMELINE_BUNDLE_RUNTIME_HEAD: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           NODE_OPTIONS: --max-old-space-size=4096
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-light-results
         run: |
@@ -313,10 +497,11 @@ jobs:
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
           APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
-          RUNTIME_CHECKOUT_SHA: e13d1f08e22fd35b85440459473760f641ff33f0
+          RUNTIME_CHECKOUT_SHA: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: e13d1f08e22fd35b85440459473760f641ff33f0
+          TIMELINE_BUNDLE_RUNTIME_HEAD: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
+          USPI_KEEP_DIR: ${{ runner.temp }}/us-pi-observed
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/us-pi-test.json
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-test-results
           NODE_OPTIONS: --max-old-space-size=4096
@@ -386,7 +571,7 @@ jobs:
               assert all(allowed.fullmatch(r["path"]) for r in rows)
               print("Door", phase, "rows:", len(rows))
           PY
-          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M tests/e2e/local/support/app.ts|?? playwright.uspi-trace.config.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
+          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M src/tools/video-editor/commands/commitOutbox.ts| M src/tools/video-editor/commands/commitSession.ts| M src/tools/video-editor/hooks/useKeyboardShortcuts.ts| M tests/e2e/local/support/app.ts| M tests/e2e/local/support/harness.ts|?? playwright.uspi-trace.config.ts|?? src/tools/video-editor/commands/uspiUndoTrace.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
           git -C astrid-agent diff --exit-code
           test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
           test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
@@ -404,7 +589,11 @@ jobs:
             ${{ runner.temp }}/us-pi-observed/settings-trace-light.jsonl
             ${{ runner.temp }}/uspi-trace-marker.txt
             ${{ runner.temp }}/us-pi-observed/observer-error
+            ${{ runner.temp }}/us-pi-observed/door-audit-full.jsonl
+            ${{ runner.temp }}/us-pi-observed/runtime-stderr.log
           if-no-files-found: warn
           retention-days: 7
 
-# Second run of the same tuple: Runtime perf/63/US-PI-history-observe2 at e13d1f08e22fd35b85440459473760f641ff33f0.
+# US-PI diagnostic rerun (proof only): Runtime proof/63/US-PI-diag-undo at d1917c90f3f6af5ed397009c6a761a7b5c48b26d,
+# which differs from the observed copy e13d1f08 by instrumentation only. App, Agent and harness unchanged
+# except for local-only, uncommitted traces applied on the runner.
