@@ -5199,6 +5199,7 @@ def _dev_review_release_landing(workspace, ctx, board, row, merge, ranges):
 def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     covered = _dev_review_covered(ctx, row)
     authors = set()
+    finding_pattern = r"R\d+\.\d+" if row.task_id == "R" else re.escape(row.task_id) + r"\.\d+"
     for other in covered:
         if _dev_is_38_continuation(ctx, other):
             run = _dev_board_run(workspace, board)
@@ -5217,6 +5218,11 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 proof = None
         merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
+            # A later round re-reviews the integrated result. Closed findings from this stop's
+            # earlier rounds (record corrections, carries and declines) are ordering dependencies,
+            # not product changes whose authors must be excluded from the fresh review (#3869).
+            if re.fullmatch(finding_pattern, other.task_id) and _dev_closed(other, ctx):
+                continue
             # An earlier closed review stop that lists this card already
             # reviewed it; for this round it is only an ordering dependency
             # (Plan 90 R and WS-2). Any other unmerged card still refuses.
