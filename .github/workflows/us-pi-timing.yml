@@ -2,7 +2,7 @@ name: US-PI isolated history read timing (proof only)
 
 on:
   push:
-    branches: ['proof/63/US-PI-app-writer-trace']
+    branches: ['perf/63/US-PI-history']
     paths: ['.github/workflows/us-pi-timing.yml']
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-runtime
-          ref: proof/63/US-PI-timing3
+          ref: perf/63/US-PI-history-observe
           # Full history, so the manifest pin below is present for the diff guard.
           fetch-depth: 0
           token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
@@ -286,10 +286,10 @@ jobs:
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
           APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
-          RUNTIME_CHECKOUT_SHA: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          RUNTIME_CHECKOUT_SHA: 227ea49732395fe349f73f8a75e4566765dbfad9
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          TIMELINE_BUNDLE_RUNTIME_HEAD: 227ea49732395fe349f73f8a75e4566765dbfad9
           NODE_OPTIONS: --max-old-space-size=4096
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-light-results
         run: |
@@ -313,10 +313,10 @@ jobs:
           ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
           ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
           APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
-          RUNTIME_CHECKOUT_SHA: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          RUNTIME_CHECKOUT_SHA: 227ea49732395fe349f73f8a75e4566765dbfad9
           AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: 8a027f1a87b379dc8f9195cc17ba5a1cf58f470d
+          TIMELINE_BUNDLE_RUNTIME_HEAD: 227ea49732395fe349f73f8a75e4566765dbfad9
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/us-pi-test.json
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-test-results
           NODE_OPTIONS: --max-old-space-size=4096
