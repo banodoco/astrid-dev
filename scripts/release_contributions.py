@@ -37,6 +37,10 @@ _ISSUE = re.compile(r"(?:banodoco/astrid-dev)?#(\d{3,5})\b")
 _HANDED = re.compile(r"(?i)(?:hand(?:ed)?\s+(?:them|it|these|this)?\s*to|belongs?\s+to|become[s]?\s+an?)\s+[^.\n]*?Plan\s+(\d+)")
 _DECLINED = re.compile(r"(?m)^\s*(?:\*\*)?DECLINED\b")
 _CARRIED = re.compile(r"(?m)^\s*(?:\*\*)?CARRIED to Release (\d+)")
+# A Lead ruling that keeps a branch as a topic branch only ("Open no PR and add no Branches row for
+# this branch; preserve it as a topic branch only"): the branch is closed without landing, so it owes
+# no PR even though the rest of the request may have landed through other branches.
+_TOPIC_ONLY = re.compile(r"(?is)\bno\s+PR\b.{0,200}?\btopic\s+branch\s+only\b")
 # Any Lead reply to the REQUEST rules on it (a RULING, ANSWER, DECISION, or a STATUS or FINDING
 # that replies to it); an ACK only says it was read.
 NOT_A_RULING = ("ACK",)
@@ -187,6 +191,11 @@ def _keys(post: Post) -> set[str]:
     return {str(post.id)} | ({post.message_id} if post.message_id else set())
 
 
+def _pull_names_branch(pull: dict, repo: str, key: tuple[str, str]) -> bool:
+    """The PR explicitly carries a requested branch through a replacement head."""
+    return key[0] == repo and f"`{key[1]}`" in (pull.get("body") or "")
+
+
 def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -> list[Request]:
     """Every contribution REQUEST in `posts` (oldest first) with its state, next action and owner."""
     requests = [read_request(post, release) for post in posts if is_contribution(post)]
@@ -215,7 +224,8 @@ def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -
             for pull in github.pulls(repo):
                 head = (pull.get("head") or {}).get("ref")
                 body = pull.get("body") or ""
-                if (repo, head) in request.branches or any(key in body for key in keys if len(key) > 6):
+                if ((repo, head) in request.branches or any(key in body for key in keys if len(key) > 6)
+                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)):
                     request.prs[(repo, pull["number"])] = pull
                     if head:
                         request.branches.setdefault((repo, head), None)
@@ -245,10 +255,11 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             request.ready.append((repo, number))
     pushed_unlanded = [key for key, there in request.pushed.items() if there and not any(
         (pull.get("head") or {}).get("ref") == key[1] and key[0] == repo for (repo, _), pull in merged.items())]
-    # A branch whose head is already in release/<N>/main landed through another branch's PR (the 2084
-    # bring-in's session and helper branches, 8 Dec 2026); only a branch with commits of its own is unlanded.
+    # A branch landed when its head is in release/<N>/main or a merged replacement PR explicitly
+    # names it as the carried source; a squash merge need not contain the original commit.
     if merged:
-        request.contained = {key for key in pushed_unlanded if github.contained(*key)}
+        request.contained = {key for key in pushed_unlanded if any(
+            _pull_names_branch(pull, repo, key) for (repo, _), pull in merged.items()) or github.contained(*key)}
         pushed_unlanded = [key for key in pushed_unlanded if key not in request.contained]
     carried = next((m for post in lead for m in _CARRIED.findall(post.body)), None)
     if any(_DECLINED.search(post.body) for post in lead):
@@ -269,6 +280,10 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", "contributor"
     elif merged and not pushed_unlanded:
         request.state, request.next_action, request.owner = "landed", "none", "-"
+    elif merged and pushed_unlanded and any(_TOPIC_ONLY.search(post.body) for post in lead):
+        # The Lead ruled the only unlanded branch a topic branch: the rest landed through the trees,
+        # so nothing further is owed (no whole-request decline, no PR to open).
+        request.state, request.next_action, request.owner = "landed (remainder declined)", "none", "-"
     elif any(request.pushed.values()):
         request.state = "pushed"
         request.next_action = ("open one PR per repository into release/%d/main, led by the base comparison" % release)

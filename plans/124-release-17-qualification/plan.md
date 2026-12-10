@@ -4,13 +4,13 @@
 
 **Goal:** Independently demonstrate the 0.1 dependability milestone on the exact installed Release 17 candidate and give the owner a one-page evidence-backed shipping verdict.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** `release-17-lead` pending the owner-hosted `r17-qualifier` replacement; the prior Codex session is stopped
 
 **Estimate:** TBD after the Release 16 verdict, reused harness inventory and approved machine matrix; freeze must allow full proof, a repair and a rerun.
 
-**Waiting on:** Release 16 completion, Lead's qualification launch, exact served baseline and agreed supported matrix; no paid or owner-machine authority is implied.
+**Waiting on:** owner to paste the replacement launch from #2757's 10 Dec HANDOVER into a fresh Codex desktop thread; QP-1/QP-2 Phase 0 reconciliation, the exact served Release 16 baseline and the agreed supported matrix; QP-3/QP-4 also wait for stable landings and the frozen candidate. No paid or owner-machine authority is implied beyond the separately recorded grants.
 
 **Vision gaps:** [F-001 — Reliability isn't proven across supported setups](../../vision/gaps/F-001-platform-reliability.md) (primary); [F-003 — Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 

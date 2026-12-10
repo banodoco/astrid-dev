@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW2jPWJ1svQWtYPVEnJ
+**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
-**Waiting on:** RS1 review of stage 1 inside the Release 17 Agent train. Remaining stages carry to Release 18.
+**Waiting on:** EA-2a and its successors under the dependable lane's no-manager fallback; stage 1/RS1 landed in Release 16, and later stages carry to Release 18.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -76,7 +76,7 @@ Stage 1 branch: astrid-agent `release/17/element-runtime-adapters`, merged into 
 
 ## Completion
 
-Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40; the comparison criteria are fixed in the stage 1 card at dispatch. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. A timeline with only Python elements renders without Remotion on the FFmpeg backend; through the host the render still waits on Remotion validation (review RS1.1, 9 Dec 2026).
+Stage 1: the Minkhole opening wrapped as a Python element in astrid-marketing's `resources/video` pack renders through Astrid and is compared with v40. Historical record (RS1.18): no comparison threshold and no exact command were fixed in the stage 1 card at dispatch, so the earlier wording that said they were is corrected here and not treated as evidence. [Astrid-agent#745](https://github.com/banodoco/astrid-agent/pull/745) instead reported measurements taken at `d008045f720acab92d956c6ff2a0ffa8c606c9d0` on the whole 122 s film: frame count matched v40, audio was sample-identical, the Python scenes measured 39–46 dB PSNR against v40's lossy encodes, and a cached re-render's video stream was identical. Those measurements are the historical proof; they are not a pre-fixed pass bar, and the sense check's suggested example criteria (finding 4, 6 Dec 2026) were not recorded as accepted before them. A wrong frame count, a wrong frame size or a non-zero adapter exit must fail the render and name the clip and element. At stage 1 (`d008045f`), a timeline with only Python elements renders without Remotion on the FFmpeg backend; through the host the render still waits on Remotion validation (review RS1.1, 9 Dec 2026). Later joined-head behaviour under Plan 128 is separately authorized and is not stage 1 evidence; see [inputs](inputs.md#source-identities). On the joined stage 1 and Plan 128 head this promise is narrower: it holds for bundled clip renderers whose source digest is admitted, and a project-local pack such as this one is not rendered through the host (Lead DECISION [7581140493](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7581140493), 10 Dec 2026). The comparison with v40 was made at `d008045f` and is historical; no comparison on the current head is claimed.
 
 Stage 2: editing an element clip produces a preview proxy automatically, shows a "rendering" badge while it renders, keeps the last good proxy on screen, and cancels a superseded proxy.
 

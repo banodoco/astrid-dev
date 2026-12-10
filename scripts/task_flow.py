@@ -270,6 +270,14 @@ def account_cap(workspace, release):
 
 
 def task_flow_lines(workspace, args):
+    # Share one read-once scope with every nested task-ready query.
+    from otto_dev import _dev_reads_once
+
+    with _dev_reads_once():
+        return _task_flow_lines(workspace, args)
+
+
+def _task_flow_lines(workspace, args):
     now = getattr(args, "now", None) or datetime.now(timezone.utc)
     hours = getattr(args, "hours", None) or 24
     release = getattr(args, "release", None) or current_release(workspace)
@@ -378,6 +386,14 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
 
 
 def task_pulse_lines(workspace, args):
+    # Pulse reads the same lane evidence as flow, under one read-once scope.
+    from otto_dev import _dev_reads_once
+
+    with _dev_reads_once():
+        return _task_pulse_lines(workspace, args)
+
+
+def _task_pulse_lines(workspace, args):
     now = getattr(args, "now", None) or datetime.now(timezone.utc)
     hours = getattr(args, "hours", None) or 3
     release = getattr(args, "release", None) or current_release(workspace)

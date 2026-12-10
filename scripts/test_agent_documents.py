@@ -86,7 +86,7 @@ class AgentDocumentTests(unittest.TestCase):
         self.write("roles/leader/run.md", STREAM.replace("skill: true\n", ""))
         self.write("shared/workstreams/plan.md", STREAM)
         self.write("shared/glossary.md", REF)
-        docs = discover_documents(self.root)
+        docs = [doc for doc in discover_documents(self.root) if doc.origin != "otto"]
         self.assertEqual(len(docs), 4)
         self.assertEqual({doc.skill_name for doc in docs if doc.skill},
                          {"astrid-dev-leader", "astrid-dev-plan"})
@@ -159,7 +159,7 @@ class AgentDocumentTests(unittest.TestCase):
         self.assertIn("must contain actual instructions", str(validate_documents(self.root)))
 
     def test_orphan_role_workstream_is_refused(self):
-        self.write("roles/leader/run.md", STREAM)
+        self.write("roles/missing/run.md", STREAM)
         self.assertIn("has no definition", str(validate_documents(self.root)))
 
     def test_parse_document_accepts_symlinked_checkout_root(self):
@@ -362,7 +362,8 @@ class AgentDocumentTests(unittest.TestCase):
         self.write("roles/manager/second.md", first)
         self.write("roles/leader/setup/README.md", REF.replace("# Glossary", "# Same title"))
         self.assertEqual(validate_documents(self.root), [])
-        self.assertEqual(len([doc for doc in discover_documents(self.root) if doc.kind == "workstream"]), 2)
+        self.assertEqual(len([doc for doc in discover_documents(self.root)
+                              if doc.origin != "otto" and doc.kind == "workstream"]), 2)
 
     def test_real_workstreams_all_keep_five_substantive_sections(self):
         from otto.markdown import section

@@ -1132,7 +1132,8 @@ print(json.dumps(receipt, sort_keys=True))
             self.assertFalse(receipt["authoritative"])
             self.assertEqual(receipt["proof"], "not-run")
             self.assertEqual(receipt["consumer"]["proof"], "not-run")
-            self.assertEqual(receipt["consumer"]["venue"], "fixture-dev-exports-only")
+            self.assertEqual(receipt["consumer"].get("venue"),
+                             "fixture-dev-exports-only", receipt["consumer"])
             self.assertEqual(git("status", "--porcelain=v1", "--untracked-files=all", "--ignored"), "")
             print("CI5 VIEW SOURCE PROBE " + json.dumps({
                 "source": source, "base": base, "candidate": candidate, "tree": tree,
