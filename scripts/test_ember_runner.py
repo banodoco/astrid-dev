@@ -208,8 +208,15 @@ class EmberRunnerTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
         subprocess.run(["git", "-C", str(seed), "checkout", "-b", "release/17/plan-125"], check=True,
                        capture_output=True)
+        (seed / "plan.md").write_text("plan\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(seed), "add", "plan.md"], check=True)
+        subprocess.run(["git", "-C", str(seed), "commit", "-m", "plan record"], check=True,
+                       capture_output=True)
         subprocess.run(["git", "-C", str(seed), "push", "-u", "origin", "release/17/plan-125"], check=True,
                        capture_output=True)
+        # main is the records base, and it sits behind the plan branch so the two differ.
+        subprocess.run(["git", "-C", str(seed), "push", "origin", "release/17/plan-125~1:refs/heads/main"],
+                       check=True, capture_output=True)
 
         base_dir = tmp_path / "base"
         base_dir.mkdir()
@@ -226,7 +233,7 @@ class EmberRunnerTests(unittest.TestCase):
             brief_path="releases/16/briefs/dependable.md", lane="dependable",
             orchestrator="dependable-orchestrator", run_id="r17-dependable")
 
-    def _gh_stub(self, seen, *, pulls, runs, api_404=False):
+    def _gh_stub(self, seen, *, pulls, runs, jobs=None, api_404=False):
         """A gh stub: git is real, muse commits, and the two list calls answer as told."""
         real_run = subprocess.run
 
@@ -256,6 +263,9 @@ class EmberRunnerTests(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(pulls), stderr="")
             if cmd[:3] == ["gh", "run", "list"]:
                 return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(runs), stderr="")
+            if cmd[:3] == ["gh", "run", "view"]:
+                payload = {"jobs": jobs} if jobs is not None else {}
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload), stderr="")
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
         return fake
@@ -299,19 +309,24 @@ class EmberRunnerTests(unittest.TestCase):
             tmp_path = Path(tmp)
             self._seed_remote(tmp_path)
             runs = [
-                {"databaseId": 4932201, "name": "documentation-tests (1)", "status": "completed",
+                {"databaseId": 4932201, "name": "Documentation integrity", "status": "completed",
                  "conclusion": "success", "url": "https://github.com/banodoco/astrid-dev/actions/runs/4932201"},
-                {"databaseId": 4932202, "name": "documentation-tests (2)", "status": "completed",
+                {"databaseId": 4932202, "name": "Documentation integrity", "status": "completed",
                  "conclusion": "success", "url": "https://github.com/banodoco/astrid-dev/actions/runs/4932202"},
             ]
+            jobs = [{"name": "documentation-tests", "status": "completed", "conclusion": "success"}]
             seen = {"gh_calls": []}
-            fake = self._gh_stub(seen, runs=runs, pulls=[
+            fake = self._gh_stub(seen, runs=runs, jobs=jobs, pulls=[
                 {"number": 3947, "url": "https://github.com/banodoco/astrid-dev/pull/3947", "state": "OPEN"}])
             result = self._run_card(self._spec(), tmp_path, fake)
 
             self.assertEqual(result["status"], "READY-PROOF")
             self.assertEqual(result["records_pr"], 3947)
             self.assertEqual(result["run_ids"], [4932201, 4932202])
+            main_sha = subprocess.run(
+                ["git", "-C", str(tmp_path / "remote" / "astrid-dev.git"), "rev-parse", "refs/heads/main"],
+                check=True, capture_output=True, text=True).stdout.strip()
+            self.assertEqual(result["base_sha"], main_sha, "a records card starts at main, not the plan branch")
             self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])
             self.assertIn("records PR #3947", result["post"])
             self.assertIn("run 4932201", result["post"])
@@ -324,18 +339,19 @@ class EmberRunnerTests(unittest.TestCase):
             tmp_path = Path(tmp)
             self._seed_remote(tmp_path)
             runs = [
-                {"databaseId": 4932201, "name": "documentation-tests (1)", "status": "completed",
+                {"databaseId": 4932201, "name": "Documentation integrity", "status": "completed",
                  "conclusion": "success", "url": "https://example.test/1"},
-                {"databaseId": 4932202, "name": "documentation-tests (2)", "status": "completed",
-                 "conclusion": "failure", "url": "https://example.test/2"},
+                {"databaseId": 4932202, "name": "Documentation integrity", "status": "completed",
+                 "conclusion": "success", "url": "https://example.test/2"},
             ]
+            jobs = [{"name": "documentation-tests", "status": "completed", "conclusion": "failure"}]
             seen = {"gh_calls": []}
-            fake = self._gh_stub(seen, runs=runs, pulls=[{"number": 3947, "url": "p", "state": "OPEN"}])
+            fake = self._gh_stub(seen, runs=runs, jobs=jobs, pulls=[{"number": 3947, "url": "p", "state": "OPEN"}])
             result = self._run_card(self._spec(), tmp_path, fake)
 
             self.assertEqual(result["status"], "BLOCKED")
             self.assertIn("not green", result["reason"])
-            self.assertIn("run 4932202 failure", result["reason"])
+            self.assertIn("run 4932202 documentation-tests failure", result["reason"])
             self.assertIn("BLOCKED RS1.18", result["post"])
             self.assertNotIn("READY-PROOF", result["post"])
             self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])

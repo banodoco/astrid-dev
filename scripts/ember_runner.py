@@ -28,7 +28,14 @@ DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
 RECORDS_PROOF_REPO = "banodoco/astrid-dev"
-RECORDS_PROOF_WORKFLOW_PREFIX = "documentation-tests"
+# A records PR proves through the job that carries the documentation-tests shard, inside
+# this workflow. The run is named after the workflow ("Documentation integrity"), so
+# matching a run name finds nothing; the job's own verdict is the proof (Lead, 10 Dec 2026).
+RECORDS_PROOF_WORKFLOW = ".github/workflows/docs.yml"
+RECORDS_PROOF_JOB = "documentation-tests"
+# A records card's branch starts at main, because its records PR targets main; a stale plan
+# head makes a conflicting PR, and a conflicting PR runs no workflow at all.
+RECORDS_PROOF_BASE_REF = "origin/main"
 
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
 _SELECTOR_RE = re.compile(r"(?:tests?/\S+\.(?:py|ts|tsx)|test_[A-Za-z0-9_]+\.py(?:::[A-Za-z0-9_:.]+)?)")
@@ -78,9 +85,14 @@ def records_proof_route(repo: str) -> bool:
     """True when this repository proves on its records PR, not on a dispatched workflow.
 
     A card in banodoco/astrid-dev has no focused-proof.yml to dispatch; per the Lead's
-    venue ruling it proves through its records PR's documentation-tests shards.
+    venue ruling it proves through its records PR's documentation-tests shard.
     """
     return repo == RECORDS_PROOF_REPO
+
+
+def records_start_ref(repo: str, plan_branch: str) -> str:
+    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise."""
+    return RECORDS_PROOF_BASE_REF if records_proof_route(repo) else f"origin/{plan_branch}"
 
 
 def find_records_pr(repo: str, branch: str) -> dict | None:
@@ -94,13 +106,30 @@ def find_records_pr(repo: str, branch: str) -> dict | None:
 
 
 def documentation_tests_runs(repo: str, branch: str) -> list[dict]:
-    """The documentation-tests shard runs on branch, newest first."""
-    listed = _run(["gh", "run", "list", "--repo", repo, "--branch", branch, "--limit", "20",
+    """The shard runs on branch, newest first, each carrying the shard job's own verdict.
+
+    A run without the shard job is not a venue, and a shard that is skipped or cancelled is
+    never a proof success; only its own success counts.
+    """
+    listed = _run(["gh", "run", "list", "--repo", repo, "--branch", branch,
+                   "--workflow", RECORDS_PROOF_WORKFLOW, "--limit", "10",
                    "--json", "databaseId,name,status,conclusion,url"], check=False)
     if listed.returncode != 0 or not listed.stdout.strip():
         return []
-    return [r for r in json.loads(listed.stdout)
-            if RECORDS_PROOF_WORKFLOW_PREFIX in (r.get("name") or "")]
+    runs: list[dict] = []
+    for run in json.loads(listed.stdout):
+        viewed = _run(["gh", "run", "view", str(run["databaseId"]), "--repo", repo,
+                       "--json", "jobs"], check=False)
+        if viewed.returncode != 0 or not viewed.stdout.strip():
+            continue
+        shards = [job for job in json.loads(viewed.stdout).get("jobs", [])
+                  if job.get("name") == RECORDS_PROOF_JOB]
+        if not shards:
+            continue
+        run = dict(run)
+        run["shard_conclusion"] = shards[0].get("conclusion")
+        runs.append(run)
+    return runs
 
 
 def prove_on_records_pr(
@@ -134,13 +163,15 @@ def prove_on_records_pr(
                 break
         time.sleep(poll_interval)
 
-    failed = [r for r in runs if r.get("conclusion") != "success"]
+    failed = [r for r in runs
+              if r.get("conclusion") != "success" or r.get("shard_conclusion") != "success"]
     if pr is None:
         reason = f"no records PR for {task_branch}, so {spec.repo} has no proof venue"
     elif not runs:
         reason = f"records PR #{pr['number']} has run no documentation-tests shard yet"
     elif failed:
-        bad = ", ".join(f"run {r['databaseId']} {r.get('conclusion')}" for r in failed)
+        bad = ", ".join(
+            f"run {r['databaseId']} {RECORDS_PROOF_JOB} {r.get('shard_conclusion')}" for r in failed)
         reason = f"records PR #{pr['number']} documentation-tests shards are not green: {bad}"
     else:
         reason = ""
@@ -155,7 +186,7 @@ def prove_on_records_pr(
     else:
         kind = "READY-PROOF"
         shards = ", ".join(
-            f"run {r['databaseId']} {r.get('name')} {r.get('conclusion')}" for r in runs)
+            f"run {r['databaseId']} {RECORDS_PROOF_JOB} {r.get('shard_conclusion')}" for r in runs)
         body = (f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors or spec.proof} "
                 f"(records PR #{pr['number']}; documentation-tests shards green: {shards}) "
                 f"claims left: none")
@@ -425,7 +456,8 @@ def run_ember_card(
             ["git", "-C", str(base_repo), "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,
         ).returncode == 0
-        start_ref = base_ref or (f"origin/{task_branch}" if has_remote else f"origin/{spec.plan_branch}")
+        start_ref = base_ref or (
+            f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
         _run(["git", "-C", str(base_repo), "worktree", "add", "--force", "-B", task_branch,
               str(worktree_path), start_ref])
         base_sha = _run(["git", "-C", str(worktree_path), "rev-parse", "HEAD"]).stdout.strip()
