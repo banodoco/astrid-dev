@@ -3780,6 +3780,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("claims left: Windows not run", text)
         self.assertNotIn("acted on", text)
 
+    def test_accept_reads_an_attempt_qualifier_and_uses_the_completed_run_not_stale_prose(self):
+        # Plan 125 EA-2a (#3168 7570340183): "(second try)" must not hide the fields. The
+        # comment said in progress before the run finished; the API's completed green run is authoritative.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 (second try) {repo} {branch} {head}; direct child. Cause: fixture background.\n"
+            "Exact new tip {tests} in progress.\nclaims left: {claims}\n\n"
+            "No green claim yet, no merge/PR.\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+
     def test_accept_reads_claims_left_on_their_line_and_not_the_line_under_it(self):
         # TS-12 (#3149 7505312617): `claims left: screenshot` then an explanation on the next line.
         self.accept_setup("Windows not run", ready_body=(
