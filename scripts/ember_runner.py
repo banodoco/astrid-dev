@@ -27,6 +27,8 @@ DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
 DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
+RECORDS_PROOF_REPO = "banodoco/astrid-dev"
+RECORDS_PROOF_WORKFLOW_PREFIX = "documentation-tests"
 
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
 _SELECTOR_RE = re.compile(r"(?:tests?/\S+\.(?:py|ts|tsx)|test_[A-Za-z0-9_]+\.py(?:::[A-Za-z0-9_:.]+)?)")
@@ -70,6 +72,106 @@ def proof_workflow_path(repo: str, workflow: str) -> str | None:
         check=False,
     )
     return result.stdout.strip() or None
+
+
+def records_proof_route(repo: str) -> bool:
+    """True when this repository proves on its records PR, not on a dispatched workflow.
+
+    A card in banodoco/astrid-dev has no focused-proof.yml to dispatch; per the Lead's
+    venue ruling it proves through its records PR's documentation-tests shards.
+    """
+    return repo == RECORDS_PROOF_REPO
+
+
+def find_records_pr(repo: str, branch: str) -> dict | None:
+    """The records PR whose head is branch, or None while none has been opened."""
+    listed = _run(["gh", "pr", "list", "--repo", repo, "--head", branch, "--state", "all",
+                   "--limit", "5", "--json", "number,url,state"], check=False)
+    if listed.returncode != 0 or not listed.stdout.strip():
+        return None
+    pulls = json.loads(listed.stdout)
+    return pulls[0] if pulls else None
+
+
+def documentation_tests_runs(repo: str, branch: str) -> list[dict]:
+    """The documentation-tests shard runs on branch, newest first."""
+    listed = _run(["gh", "run", "list", "--repo", repo, "--branch", branch, "--limit", "20",
+                   "--json", "databaseId,name,status,conclusion,url"], check=False)
+    if listed.returncode != 0 or not listed.stdout.strip():
+        return []
+    return [r for r in json.loads(listed.stdout)
+            if RECORDS_PROOF_WORKFLOW_PREFIX in (r.get("name") or "")]
+
+
+def prove_on_records_pr(
+    spec: CardSpec,
+    holder: str,
+    task_branch: str,
+    head_sha: str,
+    selectors: str,
+    *,
+    no_post: bool,
+    poll_interval: int,
+    deadline: float,
+    steps: int,
+    base_sha: str,
+    start_time: float,
+) -> dict:
+    """Prove an astrid-dev card on its records PR's documentation-tests shards.
+
+    A skipped dispatch is never a proof success: the READY-PROOF goes out only once
+    every shard on the PR's head branch is green, and names the PR number and the
+    exact run ids. No PR, no shard, or any failure is a BLOCKED.
+    """
+    pr: dict | None = None
+    runs: list[dict] = []
+    while time.monotonic() < deadline:
+        if pr is None:
+            pr = find_records_pr(spec.repo, task_branch)
+        if pr:
+            runs = documentation_tests_runs(spec.repo, task_branch)
+            if runs and all(r.get("status") == "completed" for r in runs):
+                break
+        time.sleep(poll_interval)
+
+    failed = [r for r in runs if r.get("conclusion") != "success"]
+    if pr is None:
+        reason = f"no records PR for {task_branch}, so {spec.repo} has no proof venue"
+    elif not runs:
+        reason = f"records PR #{pr['number']} has run no documentation-tests shard yet"
+    elif failed:
+        bad = ", ".join(f"run {r['databaseId']} {r.get('conclusion')}" for r in failed)
+        reason = f"records PR #{pr['number']} documentation-tests shards are not green: {bad}"
+    else:
+        reason = ""
+
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: fix the records PR's documentation-tests shards, then restart the card\n"
+                f"recommendation: this repository proves on its records PR, not on a dispatched "
+                f"{DEFAULT_PROOF_WORKFLOW}\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        shards = ", ".join(
+            f"run {r['databaseId']} {r.get('name')} {r.get('conclusion')}" for r in runs)
+        body = (f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors or spec.proof} "
+                f"(records PR #{pr['number']}; documentation-tests shards green: {shards}) "
+                f"claims left: none")
+
+    post_text = format_board_post(spec, holder, kind, body)
+    if not no_post:
+        _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
+              "--body-file", "-"], input_text=post_text)
+
+    result = {"status": kind, "steps": steps, "base_sha": base_sha, "head_sha": head_sha,
+              "selectors": selectors, "records_pr": pr["number"] if pr else None,
+              "run_ids": [r["databaseId"] for r in runs],
+              "elapsed_seconds": round(time.monotonic() - start_time, 1), "post": post_text}
+    if reason:
+        result["reason"] = reason
+    return result
 
 
 def _extract_plan_branch(plan_dir: Path, brief_text: str | None, plan: str, repo: str) -> str:
@@ -195,9 +297,15 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"Put them on your last commit as a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
-        f"Do not post on GitHub or push branches yourself; the runner pushes your branch, "
-        f"dispatches the hosted proof run, and posts READY-PROOF or BLOCKED when you finish.\n"
-        f"Decide yourself anything inside May touch that keeps every existing assertion. "
+        f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
+        f"posts READY-PROOF or BLOCKED when you finish, "
+        + (
+            f"proving on the records PR opened for {task_branch}: its documentation-tests shards "
+            f"are the venue, so a local pass is not the proof.\n"
+            if records_proof_route(spec.repo)
+            else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
+        )
+        + f"Decide yourself anything inside May touch that keeps every existing assertion. "
         f"Then stop. Do not merge, tick tasks.md or start another task.\n"
     )
 
@@ -372,6 +480,12 @@ def run_ember_card(
 
         _run(["git", "-C", str(worktree_path), "push", "-u", "origin", f"HEAD:{task_branch}"])
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
+
+        if records_proof_route(spec.repo):
+            return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
+                                       no_post=no_post, poll_interval=poll_interval,
+                                       deadline=start_time + timeout_seconds, steps=steps,
+                                       base_sha=base_sha, start_time=start_time)
 
         if proof_workflow_path(spec.repo, proof_workflow) is None:
             reason = (f"{spec.repo} has no {proof_workflow} to dispatch; "
