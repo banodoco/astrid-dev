@@ -4943,6 +4943,49 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
         self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
 
+    def test_review_start_accepts_non_merge_finding_closures(self):
+        # Plan 125 RS1 round 2: record-only fixes, later-release carries and declined findings
+        # have no product merge in this release's range, but must not block the replacement round.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        plan_path = self.folder.relative_to(self.root).as_posix()
+        findings = (
+            f"| RS1.1 Record fix | N | none | {plan_path}/plan.md | Narrow the record | "
+            "[x] record correction landed in astrid-dev#3786: narrowed the contract. |\n"
+            "| RS1.2 Later fix | N | none | demo.py | Carry the implementation | "
+            "[x] carried to Release 18: its Release 18 row owns the implementation. |\n"
+            "| RS1.3 Existing coverage | N | none | demo.py | Inspect existing coverage | "
+            "[x] declined: no change needed; existing coverage is sufficient. |\n")
+        original = self.tasks.read_text(encoding="utf-8")
+        final = original.replace(
+            "| R Review rounds (at most 1 round) | S | all other tasks |",
+            "| RS1 Replacement review (at most 2 rounds) | S | RS1.1, RS1.2, RS1.3, D-1 |")
+        self.assertNotEqual(final, original)
+        final = final.replace("rounds used: 0 of 1 |", "rounds used: 0 of 2 |")
+        self.tasks.write_text(final.replace("| RS1 Replacement review", findings + "| RS1 Replacement review"),
+                              encoding="utf-8")
+        record_merge = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                                "-p", self.base, "-m", "record correction")
+        self.git("update-ref", "refs/remotes/origin/main", record_merge)
+        state = self.state()
+        state["pull_files"] = {"3786": [
+            {"filename": f"{plan_path}/tasks.md"}, {"filename": f"{plan_path}/plan.md"},
+        ]}
+        state["pulls"]["3786"] = {
+            "merged": True, "merge_commit_sha": record_merge,
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        args = list(self.review_args(self.REVIEWER, merge))
+        args[1] = "RS1"
+        self.accepted("review-start", *args)
+        self.assertIn("rounds used: 1 of 2;", self.tasks.read_text(encoding="utf-8"))
+
     def test_task_ready_names_a_review_row_due_once_its_rows_close(self):
         # Plan 128 RS1 sat unstarted after CR-3 closed because review rows were never listed
         # (Lead, zoom-out 8 Dec 2026). A due round now reads "REVIEW RS1 due".

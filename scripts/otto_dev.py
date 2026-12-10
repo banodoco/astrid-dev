@@ -1599,6 +1599,8 @@ _DEV_REVIEW_LEGACY = re.compile(
 # merge or proof-only receipt. Its hand-written close names the record PR; the helper below verifies
 # that PR, its exact record-only file set and its landing instead of treating the prose as evidence.
 _DEV_RECORD_CORRECTION = re.compile(r"\[x\] record correction landed in astrid-dev#(\d+): .+")
+# A review finding explicitly moved to a later release has no merge in this release's reviewed range.
+_DEV_REVIEW_CARRIED = re.compile(r"\[x\] carried to Release (\d+): .+")
 
 
 def _dev_dependency_record_correction(ctx, row):
@@ -5076,7 +5078,7 @@ def _dev_review_covered(ctx, row):
     if missing:
         raise ValueError(f"{row.task_id}: unmerged covered cards {', '.join(missing)}")
     return [other for other in covered if not _DEV_REVIEW.fullmatch(other.task_id)
-            and not other.progress.startswith("declined: ")]
+            and not other.progress.removeprefix("[x] ").startswith("declined: ")]
 
 
 def _dev_review_ranges(workspace, ctx, args):
@@ -5217,6 +5219,13 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 proof = None
         merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
+            # These closures intentionally contribute no product commit or author to this range.
+            # Record corrections still prove their exact record-only PR and landing.
+            if _dev_dependency_record_correction(ctx, other):
+                continue
+            carried = _DEV_REVIEW_CARRIED.fullmatch(other.progress)
+            if carried and int(carried[1]) > ctx.release:
+                continue
             # An earlier closed review stop that lists this card already
             # reviewed it; for this round it is only an ordering dependency
             # (Plan 90 R and WS-2). Any other unmerged card still refuses.
