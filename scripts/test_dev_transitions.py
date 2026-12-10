@@ -5957,6 +5957,78 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
+    def test_combined_review_closes_dependent_row_from_recorded_source(self):
+        # Plan 94's final Release 17 review ran once as combined RS1/R round 2.
+        # R must inherit that recorded verdict, not start a third review or invent R2 findings.
+        self.define()
+        self.claim()
+        body = (f"HOLD — final combined RS1/R review of {self.base}.\n\n"
+                "### Finding 1. Fix the edge\n"
+                "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n\n"
+                f"<!-- otto:plan:{self.plan}:review:RS1:round:2:verdict -->")
+        # The legacy first combined round was marked under R, so no RS1 round-1 marker exists.
+        self.message("HOLD", self.REVIEWER, "reviewer", body, "combined-round-2")
+        verdict = self.append_receipt(self.document.read_text(encoding="utf-8"))
+        source_progress = (
+            f"[x] rounds used: 2 of 2; reviewer: {self.REVIEWER}; "
+            f"repository: {self.REPOSITORY}; reviewed: {self.base}...{self.base}; "
+            f"verdict: HOLD {verdict}; findings: RS1.1")
+        lines = self.tasks.read_text(encoding="utf-8").splitlines()
+        review = next(index for index, line in enumerate(lines)
+                      if line.startswith("| R Review rounds"))
+        lines[review:review + 1] = [
+            "| RS1 Review round 2 (at most 2 rounds) | S | D-1 | read-only | "
+            f"Inspect candidate | {source_progress} |",
+            "| R Review rounds (at most 2 rounds); same combined RS1/R review | S | RS1 | "
+            "read-only | Inspect candidate | blocked; rounds used: 1 of 2 |",
+            "| RS1.1 Fix the edge (blocking) | N | D-1 | demo.py | "
+            "python3 -m unittest test_demo | [x] merged; claims left: none |",
+        ]
+        self.tasks.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        args = (self.plan, "R", self.document, "--session", self.MANAGER,
+                "--as", "manager", "--shared-row", "RS1")
+        before = self.snapshot()
+        dry = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(dry.posted, ())
+        self.assertEqual(self.snapshot(), before)
+        comments = sum(len(items) for items in self.state()["comments"].values())
+        result = self.accepted("review-verdict", *args)
+        self.assertEqual(result.posted, ())
+        self.assertEqual(comments, sum(len(items) for items in self.state()["comments"].values()))
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertEqual(text.count(source_progress), 2)
+
+        # Completion verifies R through the exact source row, reviewer, marker and findings.
+        from otto_dev import (_dev_board, _dev_context, _dev_task_row,
+                              _dev_verified_review_record)
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        ranges = _dev_verified_review_record(
+            self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+        self.assertEqual(ranges, [(self.REPOSITORY, self.base)])
+        self.tasks.write_text(text.replace("[x] merged; claims left: none", "[ ]", 1),
+                              encoding="utf-8")
+        open_finding = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertFalse(open_finding.ok, open_finding.render())
+        self.assertIn("RS1.1: finding needs a merged or declined disposition",
+                      open_finding.render())
+        self.tasks.write_text(text.replace("RS1.1", "RS1.2"), encoding="utf-8")
+        nonzero_offset = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertFalse(nonzero_offset.ok, nonzero_offset.render())
+        self.assertIn("RS1: missing earlier review verdict for finding IDs",
+                      nonzero_offset.render())
+        self.tasks.write_text(text, encoding="utf-8")
+        # Tamper R only; the RS1 source remains authoritative.
+        source, target = text.split("| R Review", 1)
+        target = target.replace(f"reviewer: {self.REVIEWER}; repository:",
+                                "reviewer: another-reviewer; repository:", 1)
+        self.tasks.write_text(source + "| R Review" + target, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        with self.assertRaisesRegex(ValueError, "same combined review record"):
+            _dev_verified_review_record(
+                self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+
     def test_completion_reconciles_started_accept_round(self):
         self.define()
         self.claim()

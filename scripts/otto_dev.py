@@ -793,6 +793,10 @@ _DEV_PR_LINK = re.compile(
 _DEV_REVIEW_STARTED = re.compile(
     r"reviewer: ([^\s;]+); repository: ([^\s;]+); "
     r"reviewed: ([0-9a-f]{40})\.\.\.([0-9a-f]{40})")
+_DEV_REVIEW_RECORD = re.compile(
+    r"\[x\]\s+rounds used:\s*\d+\s*of\s*\d+; reviewer: ([^\s;]+); "
+    r"(.+?); verdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)"
+    r"(?:; findings: ([A-Za-z0-9.,-]+))?")
 # A carried review row whose round ran before review start existed records it by hand, with the
 # ACCEPT receipt it closes on (Plan 31's R16-31-R, #2696 7491755265):
 #   [ ] Round 1/1; original [HOLD](…), then … **ACCEPT for R1.1–R1.9** … [#2795/7422007837](<receipt>) …
@@ -5737,7 +5741,46 @@ def _dev_marked_link(ctx, board, marker):
     return _dev_message_link(ctx, board, hits[0]) if hits else None
 
 
+def _dev_shared_verdict_state(workspace, args):
+    """Close R on the already-posted final RS round that explicitly covered both rows."""
+    source_id = getattr(args, "shared_row", None)
+    if not source_id:
+        return None
+    from types import SimpleNamespace
+
+    ctx = _dev_context(workspace, args)
+    target, target_used, target_maximum = _dev_review_row(ctx, args.card)
+    source, source_used, source_maximum = _dev_review_row(ctx, source_id)
+    combined = re.search(rf"\bcombined\b[^.;|]*\b{re.escape(source_id)}\b",
+                         target.outcome, re.I)
+    if (target.task_id != "R" or not re.fullmatch(r"RS\d+", source_id)
+            or source not in _dev_dependencies(ctx, target) or not combined):
+        raise ValueError("shared verdict closure requires R and its declared combined RS dependency")
+    if not _dev_closed(source, ctx):
+        raise ValueError(f"{source_id}: close the source combined review before R")
+    if not _dev_closed(target, ctx) and (
+            source_used != source_maximum or target_maximum != source_maximum
+            or target_used + 1 != source_used):
+        raise ValueError("R and its shared source must be adjacent rounds at the same round limit")
+    source_values = vars(args).copy()
+    source_values.update(card=source_id, row=None, shared_row=None)
+    state = _dev_review_verdict_state(workspace, SimpleNamespace(**source_values))
+    marker = state[-1]
+    link = _dev_marked_link(ctx, state[4], marker)
+    if not link:
+        raise ValueError(f"{source_id}: the combined verdict is not posted on this plan's board")
+    _dev_verified_review_record(workspace, ctx, state[4], source)
+    progress = source.progress
+    if not _DEV_REVIEW_RECORD.fullmatch(progress)[5]:
+        raise ValueError("shared verdict closure needs the source finding IDs for completion verification")
+    if _dev_closed(target, ctx) and target.progress != progress:
+        raise ValueError(f"{target.task_id}: already closed on a different review record")
+    return ctx, target, progress
+
+
 def _dev_review_verdict_guard(workspace, args):
+    if _dev_shared_verdict_state(workspace, args):
+        return []
     if _dev_review_by_hand_state(workspace, args):
         return []
     state = _dev_review_verdict_state(workspace, args)
@@ -5754,6 +5797,11 @@ def _dev_review_verdict_effects(workspace, args):
     hand = _dev_review_by_hand_state(workspace, args)
     if hand:
         ctx, row, progress = hand
+        return (update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
+                                 row.task_id, {"Progress": progress}, task_id=True),)
+    shared = _dev_shared_verdict_state(workspace, args)
+    if shared:
+        ctx, row, progress = shared
         return (update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER,
                                  row.task_id, {"Progress": progress}, task_id=True),)
     state = _dev_review_verdict_state(workspace, args)
@@ -5882,6 +5930,8 @@ def _dev_review_verdict_args(parser):
     _dev_card_args(parser)
     parser.add_argument("file")
     parser.add_argument("--as", dest="as_role", choices=("reviewer", "manager"), required=True)
+    parser.add_argument("--shared-row",
+                        help="closed RS row whose final combined verdict also covers R")
 
 
 def _dev_submit_args(parser):
@@ -5903,14 +5953,23 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     if used < 1:
         raise ValueError(f"{row.task_id}: review has no started round")
-    record = re.fullmatch(
-        r"\[x\]\s+rounds used:\s*\d+\s*of\s*\d+; reviewer: ([^\s;]+); "
-        r"(.+?); verdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)"
-        r"(?:; findings: ([A-Za-z0-9.,-]+))?", row.progress)
+    record = _DEV_REVIEW_RECORD.fullmatch(row.progress)
     if not record:
         raise ValueError(f"{row.task_id}: review start must record the reviewer, "
                          "reviewed identities and linked verdict")
     reviewer, declaration, kind, link, recorded_ids = record.groups()
+    if row.task_id == "R" and recorded_ids:
+        source_id = recorded_ids.partition(".")[0]
+        if re.fullmatch(r"RS\d+", source_id):
+            source = _dev_task_row(ctx, source_id)
+            source_record = _DEV_REVIEW_RECORD.fullmatch(source.progress)
+            combined = re.search(rf"\bcombined\b[^.;|]*\b{re.escape(source_id)}\b",
+                                 row.outcome, re.I)
+            if (source not in _dev_dependencies(ctx, row) or not combined
+                    or not source_record or source_record.groups() != record.groups()):
+                raise ValueError("R: shared findings require the same combined review record "
+                                 f"on its {source_id} dependency")
+            return _dev_verified_review_record(workspace, ctx, board, source)
     _dev_token(reviewer, "reviewer")
     ranges = re.findall(
         r"repository: ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+); "
@@ -5943,12 +6002,20 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     # Final-review IDs are round-qualified. Review-stop IDs accumulate across
     # rounds; recover the offset from prior marked verdicts, not editable rows.
     offset = 0
+    ids = recorded_ids.split(",") if recorded_ids else []
     if row.task_id != "R" and findings:
         for earlier in range(1, used):
             prior_marker = (
                 f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{earlier}:verdict -->")
             prior_link = _dev_marked_link(ctx, board, prior_marker)
             if not prior_link:
+                # Legacy combined RS1/R round 1 was marked under R, not RS1. IDs beginning at
+                # RS1.1 with no other RS1 finding rows prove a zero RS1 offset; a nonzero
+                # offset still requires every earlier verdict and its finding count.
+                finding_rows = [other.task_id for other in ctx.rows
+                                if re.fullmatch(re.escape(row.task_id) + r"\.\d+", other.task_id)]
+                if ids and ids[0] == f"{row.task_id}.1" and set(finding_rows) <= set(ids):
+                    continue
                 raise ValueError(f"{row.task_id}: missing earlier review verdict for finding IDs")
             prior = _dev_linked_comment(ctx, board, prior_link)
             prior_message, prior_kind, prior_findings = _dev_verdict_document(
@@ -5958,7 +6025,6 @@ def _dev_verified_review_record(workspace, ctx, board, row):
             offset += len(prior_findings)
     prefix = f"R{used}" if row.task_id == "R" else row.task_id
     expected_ids = [f"{prefix}.{offset + n}" for n in range(1, len(findings) + 1)]
-    ids = recorded_ids.split(",") if recorded_ids else []
     if ids != expected_ids:
         raise ValueError(f"{row.task_id}: recorded finding IDs differ from the linked verdict")
 
