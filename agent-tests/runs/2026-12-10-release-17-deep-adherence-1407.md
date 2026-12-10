@@ -1,7 +1,7 @@
 # Agent-test run — 2026-12-10 — Release 17 deep adherence addendum, 14:07 pointer
 
 **Date:** 2026-12-10
-**Commit:** `e6834061` (astrid-dev main). Evidence window 2026-12-10T04:05Z..17:32Z; actions through 17:50Z.
+**Commit:** `e6834061` (astrid-dev main). Evidence window 2026-12-10T04:05Z..17:32Z; actions through 17:38Z.
 **Run by:** `release-17-lead`, OMP `omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174`
 **Trigger:** scheduled Deep check-in, following the completed 24-hour audit in [2026-12-10-release-17-deep-adherence](2026-12-10-release-17-deep-adherence.md)
 **Cases:** live Release 17 adherence delta; no new fixture case because no rule changed
