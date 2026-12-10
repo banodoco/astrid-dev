@@ -37,6 +37,10 @@ _ISSUE = re.compile(r"(?:banodoco/astrid-dev)?#(\d{3,5})\b")
 _HANDED = re.compile(r"(?i)(?:hand(?:ed)?\s+(?:them|it|these|this)?\s*to|belongs?\s+to|become[s]?\s+an?)\s+[^.\n]*?Plan\s+(\d+)")
 _DECLINED = re.compile(r"(?m)^\s*(?:\*\*)?DECLINED\b")
 _CARRIED = re.compile(r"(?m)^\s*(?:\*\*)?CARRIED to Release (\d+)")
+# A Lead ruling that keeps a branch as a topic branch only ("Open no PR and add no Branches row for
+# this branch; preserve it as a topic branch only"): the branch is closed without landing, so it owes
+# no PR even though the rest of the request may have landed through other branches.
+_TOPIC_ONLY = re.compile(r"(?is)\bno\s+PR\b.{0,200}?\btopic\s+branch\s+only\b")
 # Any Lead reply to the REQUEST rules on it (a RULING, ANSWER, DECISION, or a STATUS or FINDING
 # that replies to it); an ACK only says it was read.
 NOT_A_RULING = ("ACK",)
@@ -269,6 +273,10 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", "contributor"
     elif merged and not pushed_unlanded:
         request.state, request.next_action, request.owner = "landed", "none", "-"
+    elif merged and pushed_unlanded and any(_TOPIC_ONLY.search(post.body) for post in lead):
+        # The Lead ruled the only unlanded branch a topic branch: the rest landed through the trees,
+        # so nothing further is owed (no whole-request decline, no PR to open).
+        request.state, request.next_action, request.owner = "landed (remainder declined)", "none", "-"
     elif any(request.pushed.values()):
         request.state = "pushed"
         request.next_action = ("open one PR per repository into release/%d/main, led by the base comparison" % release)
