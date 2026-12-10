@@ -1891,6 +1891,33 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"HELD D-1 by {self.WORKER}", _dev_task_ready_lines(self.workspace, args))
 
+    def test_task_ready_offers_answered_unreserved_worker_evidence_as_a_fresh_start(self):
+        # A dead chat's RELEASE, or a later MERGED, answers its historical worker evidence. With
+        # no current reservation or Progress holder, the card must admit a fresh holder (#3875).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        args = SimpleNamespace(plan=self.plan)
+        for evidence, answer in (("READY-PROOF", "RELEASE"), ("BLOCKED", "MERGED")):
+            with self.subTest(evidence=evidence, answer=answer):
+                body = self.message(evidence, self.WORKER, "worker",
+                                    f"{evidence} D-1 on task/1/D-1", f"answered-{evidence}")
+                self.append_receipt(body)
+                self.append_receipt(f"run: x\nfrom: {self.ORCHESTRATOR}\nto: all\ntype: {answer}\n\n"
+                                    f"{answer} D-1 answers the old worker")
+                self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                                 ["READY D-1", "1 ready, 0 held, 0 waiting, 0 to check"])
+                lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+                self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                              "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"],
+                                 lines)
+                state = self.state()
+                del state["comments"][str(self.board)][-2:]
+                self.set_state(state)
+
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
 

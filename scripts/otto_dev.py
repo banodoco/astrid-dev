@@ -2511,14 +2511,17 @@ def _dev_reservation_problems(ctx, row, holder):
 
 
 def _dev_unreserved_work(posts, card):
-    """Latest worker READY-PROOF/BLOCKED naming `card`, even when its RESERVATION is missing."""
-    found = []
-    for post in posts or ():
-        if post["kind"] not in {"READY-PROOF", "BLOCKED"}:
-            continue
-        if re.search(rf"(?<![\w-]){re.escape(card)}(?![\w-])", post["body"]):
-            found.append(post)
-    return max(found, key=lambda post: int(post["id"])) if found else None
+    """Latest worker READY-PROOF/BLOCKED naming `card` that no later RELEASE/MERGED answers."""
+    found = None
+    answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
+    for post in sorted(posts or (), key=lambda item: int(item["id"])):
+        body = post["body"]
+        if post["kind"] in {"RELEASE", "MERGED"} and answer.search(body):
+            found = None
+        elif (post["kind"] in {"READY-PROOF", "BLOCKED"}
+              and re.search(rf"(?<![\w-]){re.escape(card)}(?![\w-])", body)):
+            found = post
+    return found
 
 
 def _dev_task_ready_lines(workspace, args):
