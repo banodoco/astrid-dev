@@ -2510,6 +2510,17 @@ def _dev_reservation_problems(ctx, row, holder):
     return []
 
 
+def _dev_unreserved_work(posts, card):
+    """Latest worker READY-PROOF/BLOCKED naming `card`, even when its RESERVATION is missing."""
+    found = []
+    for post in posts or ():
+        if post["kind"] not in {"READY-PROOF", "BLOCKED"}:
+            continue
+        if re.search(rf"(?<![\w-]){re.escape(card)}(?![\w-])", post["body"]):
+            found.append(post)
+    return max(found, key=lambda post: int(post["id"])) if found else None
+
+
 def _dev_task_ready_lines(workspace, args):
     """Read-only: one READY/HELD/WAITING/CHECK line per open non-review card."""
     # One run reads each GitHub endpoint once and overlaps independent reads (#2696).
@@ -2569,6 +2580,11 @@ def _dev_task_ready_run(workspace, args):
             holder = holder or board_holders.get(row.task_id)
             if holder:
                 return "HELD", f"{row.task_id} by {holder}"
+            work = _dev_unreserved_work(posts, row.task_id)
+            if work:
+                return "CHECK", (f"{row.task_id}: {work['kind']} comment {work['id']} from "
+                                 f"{work['sender'] or 'unknown'} has no RESERVATION; claim that worker "
+                                 "before resuming or answering it; do not start a duplicate")
             # A row carried to a later release is not a card to offer in this one.
             carried = re.match(r"Release (\d+) \(", row.progress)
             if (carried and int(carried[1]) > int(ctx.release)

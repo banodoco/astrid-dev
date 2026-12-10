@@ -1867,6 +1867,30 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "--session", self.MANAGER, "--holder", "worker-other")
         self.assertEqual(self.snapshot(), snapshot)
 
+    def test_task_ready_never_offers_unreserved_worker_evidence_as_a_fresh_start(self):
+        # Dependable #2795 FLAG 7570341302: EA-2a/EA-3a/EA-3c had proof posts but no
+        # RESERVATION, so --free offered duplicate workers while their proof runs were live.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        args = SimpleNamespace(plan=self.plan)
+        for kind in ("READY-PROOF", "BLOCKED"):
+            with self.subTest(kind=kind):
+                body = self.message(kind, self.WORKER, "worker", f"{kind} D-1 on task/1/D-1",
+                                    f"unreserved-{kind}")
+                receipt = self.append_receipt(body)
+                result = _dev_task_ready_lines(self.workspace, args)
+                self.assertIn(f"CHECK D-1: {kind} comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                              "has no RESERVATION; claim that worker before resuming or answering it; "
+                              "do not start a duplicate", result)
+                self.assertNotIn("READY D-1", result)
+                state = self.state()
+                state["comments"][str(self.board)].pop()
+                self.set_state(state)
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"HELD D-1 by {self.WORKER}", _dev_task_ready_lines(self.workspace, args))
+
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
 
