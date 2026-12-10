@@ -5670,6 +5670,126 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("| R1.2 Fix edge 2 (blocking) | N | D-1, R1.1. |", recorded)
         self.assertIn("| R1.3 Fix edge 3 (blocking) | N | None. |", recorded)
 
+    def test_verdict_resolves_intra_document_finding_dependencies(self):
+        # Plan 122 R (#2686 7595712462): a reviewer refers to Finding 1, whose row is R1.1.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+
+        def write_verdict(dependencies):
+            findings = [
+                f"### Finding {n}. Fix edge {n}\n"
+                f"Outcome: Fix edge {n}\nRoute: N\nScope: demo.py\nDepends on: {depends}\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes"
+                for n, depends in enumerate(dependencies, 1)
+            ]
+            self.message("HOLD", self.REVIEWER, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+                         "review-numbered-finding-dependencies")
+
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        submit = ("verdict", self.document, "--plan", self.plan, "--row", "R",
+                  "--session", self.REVIEWER, "--as", "reviewer")
+        for dependencies, diagnostic in (
+                (("Finding 2", "Finding 1"), "circular review dependency"),
+                (("Finding 1",), "unknown or circular review dependency"),
+                (("Finding 9",), "unknown or circular review dependency"),
+                (("unknown-card",), "unknown or circular review dependency")):
+            with self.subTest(dependencies=dependencies):
+                write_verdict(dependencies)
+                self.refused(diagnostic, "review-verdict", *args)
+                self.refused(diagnostic, "submit", *submit)
+
+        dependencies = ("D-1.", "Finding 1.", "Finding 2, D-1", "Finding 1")
+        write_verdict(dependencies)
+        self.accepted("review-verdict", *args)
+        self.accepted("submit", *submit)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        for n, depends in enumerate(dependencies, 1):
+            self.assertEqual(recorded.count(f"| R1.{n} Fix edge {n} (blocking) |"), 1)
+            self.assertIn(f"| R1.{n} Fix edge {n} (blocking) | N | {depends} |", recorded)
+        self.check()
+
+    def test_verdict_refiles_linked_manager_dispositions_at_round_limit(self):
+        # Plan 122 R (#2686 7595712462): Finding 1's prose dependency was resolved into
+        # I15, I16 in the manager's linked R1.1 disposition; Finding 2 still says Finding 1.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        dependencies = (
+            "a core decision on correcting a pushed plan branch",
+            "Finding 1.", "none.", "none.")
+        findings = [
+            f"### Finding {n}. Fix edge {n}\n"
+            f"Outcome: Fix edge {n}\nRoute: N\nScope: demo.py\nDepends on: {depends}\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: yes"
+            for n, depends in enumerate(dependencies, 1)
+        ]
+        original = self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+            "review-recorded-manager-dispositions")
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("R1.1: finding has unknown or circular review dependency",
+                     "review-verdict", *args)
+
+        # Model the already-filed historical verdict and the manager's summarized, merged rows.
+        marker = f"<!-- otto:plan:{int(self.plan)}:review:R:round:1:verdict -->"
+        link = self.append_receipt(original + "\n\n" + marker)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        recorded = recorded.replace(
+            f"reviewed: {self.base}...{merge} |",
+            f"reviewed: {self.base}...{merge}; verdict: HOLD {link}; "
+            "findings: R1.1,R1.2,R1.3,R1.4 |", 1)
+        lines = recorded.splitlines(keepends=True)
+        review_line = next(n for n, line in enumerate(lines) if line.startswith("| R Review"))
+        recorded_dependencies = ("D-1", "R1.1", "none", "none")
+        lines[review_line + 1:review_line + 1] = [
+            f"| R1.{n} Manager disposition {n} ([review finding {n}]({link})) | N | "
+            f"{depends} | summarized scope {n} | summarized proof {n} | [x] merged disposition |\n"
+            for n, depends in enumerate(recorded_dependencies, 1)
+        ]
+        recorded = "".join(lines)
+        manager_args = (self.plan, "R", self.document,
+                        "--session", self.MANAGER, "--as", "manager")
+        variants = (
+            (recorded.replace(f"[review finding 1]({link})",
+                              "[review finding 1](https://example.test/unrelated)", 1),
+             "R1.1: finding has unknown or circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| N | missing-card | summarized scope 1 |", 1),
+             "R1.1: finding has unknown or circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| N | R1.2 | summarized scope 1 |", 1),
+             "circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| X | D-1 | summarized scope 1 |", 1),
+             "finding R1.1 already exists with different card fields"),
+        )
+        for altered, diagnostic in variants:
+            with self.subTest(diagnostic=diagnostic):
+                self.assertNotEqual(altered, recorded)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "review-verdict", *manager_args)
+        self.tasks.write_text(recorded, encoding="utf-8")
+        self.accepted("review-verdict", *manager_args)
+        closed = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("[x] rounds used: 1 of 1;", closed)
+        for n in range(1, 5):
+            self.assertIn(f"| R1.{n} Manager disposition {n} "
+                          f"([review finding {n}]({link})) |", closed)
+        self.check()
+
     def test_verdict_refuses_finding_cycles_before_any_effect(self):
         self.define()
         self.claim()
@@ -5946,7 +6066,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertNotEqual(altered, original)
                 self.tasks.write_text(altered, encoding="utf-8")
                 self.refused(diagnostic, "plan-complete", *complete)
-        self.tasks.write_text(original, encoding="utf-8")
+        # A linked manager disposition may summarize the reviewer's wording; completion
+        # reconciles that recorded disposition rather than requiring identical card text.
+        link = re.search(r"\bverdict: HOLD ([^\s;,)<]+)", original)[1]
+        dispositions = original
+        for n in (1, 2):
+            row = re.search(rf"(?m)^\| R1\.{n} .+$", dispositions)[0]
+            progress = row.split("|")[-2].strip()
+            disposition = (
+                f"| R1.{n} Manager disposition {n} ([review finding {n}]({link})) | N | D-1 | "
+                f"summarized scope {n} | summarized proof {n} | {progress} |")
+            dispositions = dispositions.replace(row, disposition, 1)
+        self.tasks.write_text(dispositions, encoding="utf-8")
         self.accepted("plan-complete", *complete)
         self.assertEqual(self.state()["issues"][0]["state"], "closed")
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
