@@ -285,7 +285,7 @@ def _agent_routing_errors(root: Path, documents, blocks: tuple[_OttoView, ...] |
     """
     owner = f"{AGENT_SOURCE_ROOT}/shared/run-contract.md"
     texts = {(Path(AGENT_SOURCE_ROOT) / doc.relative).as_posix():
-             doc.path.read_text(encoding="utf-8") for doc in documents}
+             doc.path.read_text(encoding="utf-8") for doc in documents if doc.origin != "otto"}
     errors = []
     if len(routing_table_headers(texts.get(owner, ""))) != 1:
         errors.append(f"{owner}: route policy must have exactly one route-to-model-family table")
