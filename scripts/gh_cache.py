@@ -100,6 +100,27 @@ def _parse(stdout: str):
     return status, etag, body
 
 
+def _rate_limit_delay(stdout: str) -> int | None:
+    """Seconds to wait before one retry of a rate-limited response, if GitHub supplied them."""
+    head = re.split(r"\r?\n\r?\n", stdout, maxsplit=1)[0]
+    lines = head.splitlines()
+    match = _STATUS.match(lines[0]) if lines else None
+    if not match or int(match[1]) not in (403, 429):
+        return None
+    headers = {}
+    for line in lines[1:]:
+        name, sep, value = line.partition(":")
+        if sep:
+            headers[name.strip().lower()] = value.strip()
+    retry_after = headers.get("retry-after", "")
+    if retry_after.isdigit():
+        return min(int(retry_after), 900)
+    reset = headers.get("x-ratelimit-reset", "")
+    if headers.get("x-ratelimit-remaining") == "0" and reset.isdigit():
+        return min(max(int(reset) - int(time.time()) + 1, 1), 900)
+    return None
+
+
 def _report() -> None:
     print(f"gh_cache: 304={STATS['304']} 200={STATS['200']}", file=sys.stderr)
 
@@ -115,11 +136,16 @@ def get(endpoint: str):
     if cached is not None:
         command += ["-H", f"If-None-Match: {cached['etag']}"]
     command.append(endpoint)
-    try:
-        result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60, check=False)
-    except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
-        raise ValueError(f"gh api GET {endpoint} could not complete") from exc
-    status, etag, body = _parse(result.stdout or "")
+    for attempt in range(2):
+        try:
+            result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60, check=False)
+        except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"gh api GET {endpoint} could not complete") from exc
+        status, etag, body = _parse(result.stdout or "")
+        delay = _rate_limit_delay(result.stdout or "") if attempt == 0 and result.returncode else None
+        if delay is None:
+            break
+        time.sleep(delay)
     if status == 304 and cached is not None:
         # gh exits 1 on a 304; the status line, not the exit code, says what happened.
         STATS["304"] += 1

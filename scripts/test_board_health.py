@@ -102,6 +102,19 @@ class SignalTest(unittest.TestCase):
         found = bh.quiet(ctx([c(2, 180, body)]))
         self.assertEqual([f.subject for f in found], ["r17-p09-manager"])
 
+    def test_quiet_resolves_a_bare_role_through_its_lane_session_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            brief = root / "releases" / "16" / "briefs"
+            brief.mkdir(parents=True)
+            (brief / "dependable.md").write_text(
+                "- **Orchestrator:** the dependable lane. Signs `dependable-orchestrator`; session `session-a`.\n",
+                encoding="utf-8")
+            old = mailbox("orchestrator", "all", "MERGED", "old", "m-1").replace(
+                "\nto:", "\nfrom_session: session-a\nto:", 1)
+            posts = [c(1, 180, old), c(2, 30, "STATUS dependable-orchestrator to: all")]
+            self.assertEqual(bh.quiet(ctx(posts, root=root)), [])
+
     def test_unanswered_until_a_later_post_cites_or_replies(self):
         asks = [c(10, 90, "REQUEST x-orchestrator to: release-16-lead — one"),
                 c(11, 90, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "two", "m-2")),
@@ -141,7 +154,10 @@ class SignalTest(unittest.TestCase):
         # H3's RS1.1 REQUEST to the Lead (#3149, 8 Dec 2026) was under an hour old at both of the Lead's sweeps.
         to_lead = c(10, 22, mailbox("h3-orchestrator", "release-16-lead", "REQUEST", "RS1.1: a or b?", "m-1"))
         to_lane = c(11, 22, mailbox("h3-deployer-manager", "h3-orchestrator", "REQUEST", "q", "m-2"))
-        found = bh.unanswered(ctx([to_lead, to_lane]))
+        # The synthetic RS1.1 card is accepted in the real plan records; use an empty
+        # workspace so native acceptance cannot suppress this routing test from repo root.
+        with tempfile.TemporaryDirectory() as tmp:
+            found = bh.unanswered(ctx([to_lead, to_lane], root=Path(tmp)))
         self.assertEqual([(f.refs, "(the Lead)" in f.subject) for f in found], [(["10"], True)])
 
     def test_a_tool_fault_to_the_lead_is_an_ask(self):
@@ -556,6 +572,21 @@ class AnswerSignalTest(unittest.TestCase):
         close = c(22, 30, mailbox("r17-p94-manager", "all", "MERGED",
                                   "MERGED 94-L2 abc\n<!-- otto:plan:94:task:94-L2:merge:abc -->", "m-22"))
         self.assertEqual(bh.unanswered(self.ctx([proof, close])), [])
+
+    def test_native_task_acceptance_answers_a_ready_proof_without_a_board_close(self):
+        # TS-26 and RS1.7 were accepted by `task accept`, which ticks the task record without a MERGED post.
+        for card in ("TS-26", "RS1.7"):
+            with self.subTest(card=card):
+                proof = c(10, 90, mailbox(
+                    "h3-deployer-manager", "h3-orchestrator", "READY-PROOF",
+                    f"READY-PROOF banodoco/astrid-agent task/126/{card} 10096a4", "m-10"))
+                path = Path("plans/126-timeline-statuses/tasks.md")
+                with patch("board_health.included_plans", return_value=[path]), patch(
+                        "board_health.plan_rows", return_value={card: ("", "[x] merged 10096a4")}):
+                    self.assertEqual(bh.unanswered(self.ctx([proof])), [])
+                with patch("board_health.included_plans", return_value=[path]), patch(
+                        "board_health.plan_rows", return_value={card: ("", "[ ] proving")}):
+                    self.assertEqual([f.refs for f in bh.unanswered(self.ctx([proof]))], [["10"]])
 
     def test_request_and_blocked_keep_their_answer_rule(self):
         decision = c(21, 30, "DECISION release-16-lead to: x-orchestrator, answering 10.")
