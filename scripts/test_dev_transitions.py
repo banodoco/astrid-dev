@@ -5638,6 +5638,122 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
         self.check()
 
+    def test_combined_verdict_closes_both_rows_on_the_recorded_source_review(self):
+        from unittest.mock import patch
+
+        tasks = TASKS.replace(
+            "| R Review rounds (at most 1 round)",
+            "| RS1 Review stop (at most 2 rounds; one combined RS1/R round) | S | D-1 | "
+            "read-only | Inspect candidate and focused proof | rounds used: 0 of 2 |\n"
+            "| R Review rounds (at most 2 rounds; one combined RS1/R round)")
+        tasks = tasks.replace("rounds used: 0 of 1", "rounds used: 0 of 2")
+        inputs = INPUTS.replace(
+            "R at most 1 round, agreed by the owner; total 1.",
+            "RS1 at most 2 rounds; R at most 2 rounds, agreed by the owner; total 4.")
+        with patch.dict(globals(), {"TASKS": tasks, "INPUTS": inputs}):
+            self.define()
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("rounds used: 0 of 2", "rounds used: 2 of 1", 1),
+                              encoding="utf-8")
+        try:
+            self.refused("review-limits", "plan-claim", self.plan,
+                         "--session", self.LEAD, "--manager", self.MANAGER)
+        finally:
+            self.tasks.write_text(original, encoding="utf-8")
+        claimed = self.accepted("plan-claim", self.plan,
+                                "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertEqual(len(claimed.posted), 1)
+        self.board = self.state()["issues"][0]["number"]
+
+        def close_card(card, parent, worker):
+            self.reserve(card, worker)
+            head, merged = self.candidate(parent, worker, worker)
+            ready = self.ready_proof(card, worker, head)
+            proof = self.append_receipt(
+                f"PROOF {merged}: python3 -m unittest test_demo: 1 passed")
+            self.accepted("task-close", *self.close_args(card, ready, merged, proof))
+            return merged
+
+        merge = close_card("D-1", self.base, self.WORKER)
+        source_document = None
+        source_reviewed = None
+        for round_number, reviewer in enumerate(("combined-reviewer-a", "combined-reviewer-b"), 1):
+            reviewed = merge
+            start = list(self.review_args(reviewer, reviewed))
+            start[1] = "RS1"
+            self.accepted("review-start", *start)
+            document = self.message(
+                "HOLD", reviewer, "reviewer",
+                f"HOLD — exact reviewed head {reviewed}.\n\n"
+                f"### Finding 1. Fix combined round {round_number}\n"
+                f"Outcome: Fix combined round {round_number}\nRoute: N\nScope: demo.py\n"
+                "Depends on: D-1\nFocused proof: python3 -m unittest test_demo\nBlocking: yes",
+                f"combined-hold-{round_number}")
+            self.accepted("review-verdict", self.plan, "RS1", self.document,
+                          "--session", reviewer, "--as", "reviewer")
+            merge = close_card(f"RS1.{round_number}", merge, f"combined-fix-{round_number}")
+            self.document.write_text(document, encoding="utf-8")
+            self.accepted("review-verdict", self.plan, "RS1", self.document,
+                          "--session", self.MANAGER, "--as", "manager")
+            source_document = document
+            source_reviewed = reviewed
+
+        # The combined source is round 2/2. R remains at its old 1/2 counter and
+        # borrows that recorded review instead of starting or posting another round.
+        original = self.tasks.read_text(encoding="utf-8").replace(
+            "rounds used: 0 of 2 |", "blocked: waits for every row below; rounds used: 1 of 2 |", 1)
+        self.tasks.write_text(original, encoding="utf-8")
+        combined_args = (self.plan, "R", self.document, "--session", self.MANAGER,
+                         "--as", "manager", "--combined-row", "RS1")
+
+        undeclared = original.replace(
+            "R Review rounds (at most 2 rounds; one combined RS1/R round)",
+            "R Review rounds (at most 2 rounds; separate RS1/R round)")
+        self.tasks.write_text(undeclared, encoding="utf-8")
+        self.refused("explicitly declare each other", "review-verdict", *combined_args)
+        self.tasks.write_text(original, encoding="utf-8")
+
+        self.document.write_text(source_document.replace("HOLD — exact", "HOLD — changed exact", 1),
+                                 encoding="utf-8")
+        self.refused("document differs", "review-verdict", *combined_args)
+        self.document.write_text(source_document, encoding="utf-8")
+
+        opened = "\n".join(
+            line.replace("[x] merged", "[ ] merged", 1) if line.startswith("| RS1.2 ") else line
+            for line in original.splitlines()) + "\n"
+        self.tasks.write_text(opened, encoding="utf-8")
+        self.refused("open blocking finding RS1.2", "review-verdict", *combined_args)
+        self.tasks.write_text(original, encoding="utf-8")
+
+        before_comments = sum(len(items) for items in self.state()["comments"].values())
+        finding_rows = [line for line in original.splitlines() if re.match(r"\| RS1\.\d+ ", line)]
+        result = self.accepted("review-verdict", *combined_args)
+        self.assertEqual(result.posted, ())
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()),
+                         before_comments)
+        closed = self.tasks.read_text(encoding="utf-8")
+        source_line = next(line for line in closed.splitlines() if line.startswith("| RS1 Review "))
+        target_line = next(line for line in closed.splitlines() if line.startswith("| R Review "))
+        self.assertIn("[x] rounds used: 2 of 2;", source_line)
+        self.assertIn("[x] rounds used: 2 of 2; reviewer: combined-reviewer-b;", target_line)
+        self.assertIn(f"reviewed: {self.base}...{source_reviewed}", target_line)
+        self.assertIn("combined: RS1", target_line)
+        source_verdict = re.search(r"verdict: (ACCEPT|HOLD) (\S+?); findings: (\S+)", source_line)
+        self.assertIsNotNone(source_verdict)
+        self.assertIn(source_verdict[0], target_line)
+        self.assertEqual([line for line in closed.splitlines() if re.match(r"\| RS1\.\d+ ", line)],
+                         finding_rows)
+        self.assertNotRegex(closed, r"(?m)^\| R\d+\.\d+ ")
+
+        # A dependent task validates RS1's real marker and findings through R;
+        # plan completion performs the same source delegation and head checks.
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After combined review | N | R | demo.py | "
+                         "python3 -m unittest test_demo | [ ] |\n")
+        merge = close_card("D-2", merge, "combined-after-worker")
+        self.accepted("plan-complete", *self.completion_pr(71, merge, merge))
+        self.check()
+
     def test_verdict_reads_a_dependency_id_that_ends_its_sentence(self):
         # Plan 121 R (#2691 7510052992): "Depends on: CC-4, RS1, CC-13D, CC-13-14, PC-1." was read
         # as the unknown card `PC-1.`. The stop ends the sentence; it is not part of the id.

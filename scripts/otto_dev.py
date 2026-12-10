@@ -1702,6 +1702,9 @@ def _dev_dependency_review(ctx, row, board, run):
         if by_hand[0] != row.progress:
             raise ValueError("a review round recorded by hand closes through review verdict")
         return
+    combined = _dev_combined_source(ctx, row)
+    if combined:
+        return _dev_dependency_review(ctx, combined, board, run)
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
@@ -5595,6 +5598,113 @@ def _dev_recorded_finding_disposition(row, number, link):
     return bool(link and f"[review finding {number}]({link})" in row.outcome)
 
 
+_DEV_COMBINED_DECLARATION = re.compile(
+    rf"\bcombined\s+({_DEV_REVIEW.pattern})/({_DEV_REVIEW.pattern})\b", re.I)
+_DEV_COMBINED_MARKER = re.compile(rf"(?:^|;\s*)combined: ({_DEV_REVIEW.pattern})(?=;|$)")
+
+
+def _dev_combined_declares(row, source):
+    expected = {row.task_id, source.task_id}
+    return any({match[1], match[2]} == expected
+               for match in _DEV_COMBINED_DECLARATION.finditer(row.outcome))
+
+
+def _dev_combined_progress(row, used, maximum, source):
+    verdict = re.search(r"\bverdict: (ACCEPT|HOLD) ([^\s;,)<]+)", source.progress)
+    started = re.sub(r"^(?:\[x\]\s+)?", "", source.progress).split("; verdict:", 1)[0]
+    declaration = re.sub(r"^rounds used:\s*\d+\s*of\s*\d+;\s*", "", started)
+    if not verdict or not _DEV_REVIEW_STARTED.search(declaration):
+        raise ValueError("combined source review needs a recorded round and verdict")
+    progress = (f"[x] rounds used: {used} of {maximum}; {declaration}; "
+                f"combined: {source.task_id}; verdict: {verdict[1]} {verdict[2]}")
+    findings = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", source.progress)
+    if findings:
+        progress += "; findings: " + findings[1]
+    if len(progress) > 600:
+        raise ValueError("review Progress exceeds the documented cell limit")
+    return progress
+
+
+def _dev_combined_source(ctx, row):
+    marker = _DEV_COMBINED_MARKER.search(row.progress)
+    if not marker:
+        return None
+    source, source_used, source_maximum = _dev_review_row(ctx, marker[1])
+    if _DEV_COMBINED_MARKER.search(source.progress):
+        raise ValueError("combined review source must have its own recorded verdict")
+    if source_used != source_maximum:
+        raise ValueError("combined source review must be at its round limit")
+    if not (_dev_combined_declares(row, source) and _dev_combined_declares(source, row)):
+        raise ValueError("combined review rows must explicitly declare each other")
+    if row.progress != _dev_combined_progress(row, source_used, source_maximum, source):
+        raise ValueError("combined review row differs from its source review")
+    return source
+
+
+def _dev_combined_verdict_state(workspace, args):
+    from types import SimpleNamespace
+
+    if args.as_role != "manager":
+        raise ValueError("combined review closes through the plan's manager")
+    ctx = _dev_context(workspace, args)
+    card = getattr(args, "row", None) or getattr(args, "card", None)
+    source_card = args.combined_row
+    row, used, maximum = _dev_review_row(ctx, card)
+    source, _, _ = _dev_review_row(ctx, source_card)
+    if card == source_card or not (_dev_combined_declares(row, source)
+                                   and _dev_combined_declares(source, row)):
+        raise ValueError("combined review rows must explicitly declare each other")
+    combined = _DEV_COMBINED_MARKER.search(row.progress)
+    if combined and combined[1] != source_card:
+        raise ValueError("review already has a different combined source")
+    if ("verdict:" in row.progress or _dev_closed(row, ctx)) and not combined:
+        raise ValueError("review already has a verdict without this combined source")
+
+    source_args = SimpleNamespace(**vars(args))
+    source_args.row = source_card
+    source_args.card = source_card
+    source_state = _dev_review_verdict_state(workspace, source_args)
+    _, source, source_used, source_maximum, board, document, _, findings, ids, marker = source_state
+    if maximum != source_maximum or used not in {source_used, source_used - 1}:
+        raise ValueError("combined review rows disagree about the recorded round")
+    current = re.search(r"\bverdict: (ACCEPT|HOLD) ([^\s;,)<]+)", source.progress)
+    if source_used != source_maximum or not current:
+        raise ValueError("combined source review needs a recorded verdict at its round limit")
+    link = current[2]
+    if _dev_marked_link(ctx, board, marker) != link:
+        raise ValueError("combined source verdict marker differs from its recorded round")
+    item = _dev_linked_comment(ctx, board, link)
+    expected = document if marker in document.splitlines() else document + "\n\n" + marker
+    if not _dev_same_post(item.get("body"), expected):
+        raise ValueError("combined review document differs from the recorded source verdict")
+
+    by_id = {other.task_id: other for other in ctx.rows}
+    for identity, finding in zip(ids, findings):
+        existing = by_id.get(identity)
+        if not existing:
+            raise ValueError(f"combined source finding {identity} has no recorded row")
+        blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
+        if blocking and not _dev_closed(existing, ctx):
+            raise ValueError(f"combined review has open blocking finding {identity}")
+    return ctx, row, used, maximum, source_state, link
+
+
+def _dev_combined_verdict_record(workspace, state):
+    ctx, row, _, _, source_state, link = state
+    source = source_state[1]
+    text = _dev_verdict_record(workspace, source_state, link)
+    lines = text.splitlines(keepends=True)
+    old_line = lines[row.line - 1]
+    parts = old_line.rstrip("\r\n").split("|")
+    if len(parts) != len(_DEV_TASK_HEADER) + 2:
+        raise ValueError("review row is not a canonical task table row")
+    progress = _dev_combined_progress(row, source_state[2], source_state[3], source)
+    raw = parts[-2]
+    parts[-2] = raw[:len(raw) - len(raw.lstrip())] + progress + raw[len(raw.rstrip()):]
+    lines[row.line - 1] = "|".join(parts) + old_line[len(old_line.rstrip("\r\n")):]
+    return "".join(lines)
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -5738,6 +5848,10 @@ def _dev_marked_link(ctx, board, marker):
 
 
 def _dev_review_verdict_guard(workspace, args):
+    if getattr(args, "combined_row", None):
+        state = _dev_combined_verdict_state(workspace, args)
+        _dev_combined_verdict_record(workspace, state)
+        return []
     if _dev_review_by_hand_state(workspace, args):
         return []
     state = _dev_review_verdict_state(workspace, args)
@@ -5750,6 +5864,21 @@ def _dev_review_verdict_guard(workspace, args):
 def _dev_review_verdict_effects(workspace, args):
     from otto.effects import record_from_template, update_table_row
     from otto.transitions import Effect
+
+    if getattr(args, "combined_row", None):
+        state = _dev_combined_verdict_state(workspace, args)
+        ctx = state[0]
+        target = ctx.path / "tasks.md"
+        desired = _dev_combined_verdict_record(workspace, state)
+
+        def needed():
+            return _dev_read(workspace, target) != desired
+
+        def apply():
+            return record_from_template(workspace.root, target, desired,
+                                        previous=ctx.tasks).apply()
+
+        return (Effect(f"record combined verdict in {target}", "change", needed, apply),)
 
     hand = _dev_review_by_hand_state(workspace, args)
     if hand:
@@ -5882,6 +6011,7 @@ def _dev_review_verdict_args(parser):
     _dev_card_args(parser)
     parser.add_argument("file")
     parser.add_argument("--as", dest="as_role", choices=("reviewer", "manager"), required=True)
+    parser.add_argument("--combined-row", help="recorded source review for a declared combined round")
 
 
 def _dev_submit_args(parser):
@@ -5900,6 +6030,9 @@ def _dev_submit_args(parser):
 
 def _dev_verified_review_record(workspace, ctx, board, row):
     """Reconcile the closed round with its linked verdict, not just its tick."""
+    combined = _dev_combined_source(ctx, row)
+    if combined:
+        return _dev_verified_review_record(workspace, ctx, board, combined)
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     if used < 1:
         raise ValueError(f"{row.task_id}: review has no started round")
