@@ -10,6 +10,7 @@ skill: true
 Before the owner decides something consequential:
 - a plan's scope, where [Plan](plan.md) requires a critique;
 - a release's scope ([Prepare a release](scope-release.md), step 8);
+- a proposed lane before the owner gives the go, by [rehearsing the lane](#rehearse-a-lane) against its release.
 - a cause's options in [Triage](triage.md);
 - a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md));
 - every plan's cards, before it is ready: the [card check](#card-check).
@@ -52,6 +53,16 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - whether it blocks.
 
 **After.** The requester checks every fact a finding asserts (a field, flag, mode, file or line) against the source before it becomes card text, since a reviewer's claim is evidence, not source. The requester weighs each finding as a provocation, not an instruction, records it as adopted, simplified, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+
+## Rehearse a lane
+
+Before launch, test whether the brief and its links let a fresh reader reconstruct the first dispatch and the proof of the whole outcome. Use the existing independent check above. Rehearse on paper or with read-only reports. Never claim a card, start a worker or spend during rehearsal.
+
+1. **Challenge the outcome.** The Lead names a plausible result that passes each plan but fails the user. For example, two working engine and provider pairs can conceal hardwired choices. Name the smallest check that exposes the failure, who runs it and on which joined candidate.
+2. **Trace the handoffs.** The planner works back from that check. For each dependency identify the producing commit or artifact, its first consumer, who confirms the consumer has it and what to replay. Check the [card sizes and waits](#card-check). Split independently provable work away from blocked changes.
+3. **Reconstruct dispatch.** Give the reviewer the pinned brief and its links. Ask which cards could start together after approval, which must wait, who clears each wait and how. Use the actual dispatcher or manager route. Remove a landing, change a pin and withhold a shared machine in turn. Compare the answers with the task tables and available reports. Affected consumers should wait while independent work remains eligible.
+4. **Check the release.** The Lead combines lane results. Look for circular waits, duplicate writers, incompatible pins and shared capacity. If an upstream plan misses the cut, name the affected promise, what can still ship and the proof still owed.
+5. **Record the verdict** in release evidence and link it from the brief. Resolve discrepancies in the source records. Repeat affected checks when assumptions change. ACCEPT covers the proposal only. The owner's go and qualification remain separate.
 
 ## Card check
 

@@ -2136,6 +2136,11 @@ def _dev_linked_comment(ctx, board, link):
 def _dev_claim_manager(ctx, args):
     """The plan's recorded manager. A lane with a deployer lets its orchestrator activate a plan
     with no manager; every other plan names one."""
+    if ctx.lane and _dev_lane_astra(ctx.lane_text):
+        _dev_require_astra_go(ctx.lane_text)
+        if args.manager is not None or not _dev_deployer_plan(ctx):
+            raise ValueError("dispatcher plan claim needs an assigned deployer and no --manager")
+        return None
     if args.manager is None:
         if not _dev_deployer(ctx):
             raise ValueError("plan claim needs --manager, the plan's recorded manager session "
@@ -2448,6 +2453,10 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
+    if ctx.lane and _dev_lane_astra(ctx.lane_text):
+        _dev_require_astra_go(ctx.lane_text)
+        if not _dev_deployer_plan(ctx) or not _dev_astra_worker(row.route, args.holder):
+            return [f"{row.task_id}: require the assigned dispatcher and a matching Ember or Astra holder"]
     closures = _dev_plan_closures(ctx)
     closure = closures.get(row.task_id)
     if closure:
@@ -3193,6 +3202,31 @@ def _dev_lane_ember(text):
     return (True, int(found[1]) if found[1] else None) if found else (False, None)
 
 
+def _dev_lane_astra(text):
+    from records import lane_astra
+
+    return lane_astra(text)
+
+
+def _dev_require_astra_go(text):
+    from records import lane_header
+
+    header = lane_header(text)
+    go = _dev_field(header, "Go") or ""
+    if (not re.match(r"running\b", _dev_field(header, "State") or "")
+            or not re.match(r"Owner,\s+\S", go) or re.search(r"\b(pending|hold|held|paused)\b", go, re.I)):
+        raise ValueError("dispatcher held: require State running and recorded Go from the owner")
+
+
+def _dev_astra_worker(route, holder, chat=None):
+    """A claim names a holder. A reply also needs a matching worker's start ACK."""
+    route = route.strip().upper()
+    if route == "N":
+        return _dev_is_ember_holder(holder) and (chat is None or bool(re.fullmatch(r"ember:\S+", chat)))
+    return (route in ("X", "S") and bool(re.search(r"-a\d+$", holder or ""))
+            and (chat is None or bool(re.fullmatch(r"astra:\S+", chat))))
+
+
 def _dev_account_cap(release_text):
     """The release page's one `**ChatGPT account:**` line: at most K open writers across every
     lane with a Deployer line. None when the page has no such line."""
@@ -3211,7 +3245,8 @@ def _dev_account_open(workspace, release, now, counted):
         for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
             text = _dev_read(workspace, path.relative_to(workspace.root))
             if not (is_lane_brief(text) and lane_deployer(text)
-                    and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
+                    and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]
+                    and not _dev_lane_astra(text)):
                 continue
             numbers += [number for number in _dev_split_active_plans(workspace, _dev_lane_limits(text)[0])[0]
                         if number not in counted and number not in numbers]
@@ -3315,6 +3350,7 @@ def _dev_task_holder_lines(workspace, args):
     if free is not None and free < 0:
         raise ValueError("--free takes a number of free chats, 0 or more")
     lane = getattr(args, "lane", None)
+    astra = False
     if lane:
         path = Path(lane)
         if not (workspace.root / path).is_file():
@@ -3324,12 +3360,18 @@ def _dev_task_holder_lines(workspace, args):
                 raise ValueError(f"lane brief {lane!r} not found")
             path = found[0].relative_to(workspace.root)
         text = _dev_read(workspace, path)
+        astra = _dev_lane_astra(text)
+        if astra:
+            _dev_require_astra_go(text)
         plans, cap, per_tick, line = _dev_lane_limits(text)
         ember, ember_cap = _dev_lane_ember(text)
         prefixed, lane_name = True, path.stem
     else:
         ctx = _dev_context(workspace, args)
         plans, prefixed, ember, ember_cap = [ctx.number], False, False, None
+        astra = bool(ctx.lane and _dev_lane_astra(ctx.lane_text))
+        if astra:
+            _dev_require_astra_go(ctx.lane_text)
         if free is not None:
             if not ctx.lane:
                 raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
@@ -3356,6 +3398,11 @@ def _dev_task_holder_lines(workspace, args):
         lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
                      f"base: {state['base'] or 'none'} state: {state['state']} act-on: {state['ref']}")
         named = _dev_progress_holder(state["ctx"], state["card"])
+        if astra and (state["deliver"] or state["state"] in ("resume waiting", "blocked, reply waiting")):
+            row = _dev_task_row(state["ctx"], state["card"])
+            if ((named and named != state["holder"]) or not _dev_astra_worker(
+                    row.route, state["holder"], state["chat"] or "")):
+                raise ValueError(f"{mark}{state['card']}: verify dispatcher route, holder and start ACK before reply")
         if named and named != state["holder"]:
             # The board follows only its RESERVATION's holder, so posts from the holder Progress
             # names are not read for the card until the two agree (Plan 63 US-1, #3191).
@@ -3369,9 +3416,10 @@ def _dev_task_holder_lines(workspace, args):
     held_cards = {(state["plan"], state["card"]) for state in states}
     if free is None:
         return lines + [f"{len(states)} held, {opens} open"]
-    chatgpt_opens = sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"]) for s in states)
+    worker_opens = sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"]) for s in states)
     ember_opens = sum(s["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(s["holder"]) for s in states)
-    summary = f"{len(states)} held, chatgpt open {chatgpt_opens} of {cap}, ember running {ember_opens}"
+    pool = "astra" if astra else "chatgpt"
+    summary = f"{len(states)} held, {pool} open {worker_opens} of {cap}, ember running {ember_opens}"
     # Each lane plan's READY cards are checked while the account's other lanes are read.
     readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
         workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
@@ -3379,7 +3427,7 @@ def _dev_task_holder_lines(workspace, args):
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
     account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
-    if account_cap is not None:
+    if account_cap is not None and not astra:
         counted = {
             n: sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
                    for s in states if s["plan"] == n)
@@ -3407,7 +3455,8 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap,
+                             astra=astra)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
     return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
 
@@ -3418,7 +3467,8 @@ def _dev_task_holder_lines(workspace, args):
 _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None,
+                    astra=False):
     """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
@@ -3426,7 +3476,12 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     `ember_cap`, never against ChatGPT caps. With the brief's `Ember: on` line (`ember`), N-route
     cards are admitted to Ember (`ADMIT EMBER`), uncapped unless the line sets `ember_cap`; without
     it they start in ChatGPT like any card. Reads only; the deployer records an admitted resume
-    with its ACK."""
+    with its ACK. An Astra lane uses the available Astra slots in place of ChatGPT and never
+    admits a generic start. The caller verifies the holder and worker ACK before any reply."""
+    if astra:
+        if not ember:
+            raise ValueError("Astra dispatch requires Ember for N")
+        account_room = None
     opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
     ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
@@ -3447,13 +3502,16 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     for item in candidates:
         plan, card = item[:2]
         route = item[2] if len(item) > 2 else ""
+        if astra and (route not in ("N", "X", "S") or _DEV_REVIEW.fullmatch(card)):
+            raise ValueError(f"[{plan}] {card}: unsupported dispatcher task or route {route!r}")
         if ember and route == "N":
             if ember_openings is None or ember_openings > 0:
                 admits.append(f"ADMIT EMBER [{plan}] {card}")
                 if ember_openings is not None:
                     ember_openings -= 1
         elif starts > 0 and openings > 0:
-            admits.append(f"ADMIT START [{plan}] {card}")
+            action = "ASTRA" if astra else "START"
+            admits.append(f"ADMIT {action} [{plan}] {card}")
             starts -= 1
             openings -= 1
     return admits
@@ -5488,6 +5546,10 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
 def _dev_review_start_state(workspace, args):
     ctx = _dev_context(workspace, args)
     row, used, maximum = _dev_review_row(ctx, args.card)
+    if ctx.lane and _dev_lane_astra(ctx.lane_text):
+        _dev_require_astra_go(ctx.lane_text)
+        if ctx.fields["Status"] != "active" or not _dev_deployer_plan(ctx) or row.route.strip() != "S":
+            raise ValueError("dispatcher review needs an active assigned plan and an S review request")
     reviewer = _dev_token(args.reviewer, "reviewer")
     if reviewer == args.session:
         raise ValueError("review requires a fresh session distinct from the manager")
