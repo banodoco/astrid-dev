@@ -4,13 +4,13 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — Direction agreed in owner conversation, 2026-11-26: pursue a Rust native foundation, shared timeline semantics, React and managed Python/Node, replaceable agents, common local/cloud architecture. Recorded in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). This precise independent project scope, overlap disposition and release placement have not been independently reviewed or approved at that point. Next: review these documents and obtain the specific scope decision.
+**Scope decision:** Pending — Direction agreed in owner conversation, 2026-11-26: pursue a Rust native foundation, shared timeline semantics, React and managed Python/Node, replaceable agents, common local/cloud architecture. Recorded in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). Exact scope and overlap decisions remain pending. D5 records the release placement. Next: review these documents and obtain the specific scope decision.
 
 **Prior art:** Pinned Runtime timeline_commit_provider.py, timeline_commit_port.py, timeline_commit_auth.py/store.py and contract schemas; Agent astrid/sdk/timeline/commit.py; App timeline SDK and Remotion. Existing Plans 18, 63, 75, 76, 77, 86, 88, 89. See architecture. [Architecture proposal](../100-language-independent-foundation/architecture.md) records dated source observations, not live qualification.
 
 **Approach:** Adopt Plan 129's single pure semantic kernel (Rust is a candidate, not an accepted implementation requirement). Keep current Python provider behind an adapter during parity qualification; existing protocol remains authoritative. Use the accepted common bindings or a coarse-grained pure service if warranted; reject costly leaf-by-leaf RPC, duplicate kernel implementations and independent client commits. Plan 130 owns representation migration and read/render adapters. See [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
-**Challenge:** Pending — this is material architecture with cross-repo risks. Next: independent advisor checks actual code, source identities, alternative reuse/deletions, dependency/ownership map, overlap with accepted plans, security and negative proof; record findings and accepted/rejected dispositions here. This author is not an independent reviewer.
+**Challenge:** Independent [lane sense check](../../releases/19/evidence/timeline-integration.md) and [combined check](../../releases/19/evidence/timeline-handoff.md) accepted the prepared placement on 11 Dec 2026. Findings and dispositions are linked there. The technical design challenge at RS1 and the agreed review budget remain outstanding.
 
 **Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source review only, no executed tests or product qualification; selected release pins and actual fixtures must be refreshed, installed and recorded before implementation or acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
 
@@ -30,7 +30,9 @@
 
 ## Source identities
 
-Planning reference observations (not a run base): Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5`, App `cc1d48f016fde55ad6b0609c619d8a4bcec56823`, Dev `890f8acafa2cd5b5e0b68dbc2d1576e0f7856202`. See [Architecture proposal](../100-language-independent-foundation/architecture.md) for exact file links. Pin the integrated published/candidate tuple, retained work, actual dependencies and selected release branch bases before code; no release assigned, no product branches authorized.
+**Release 19 base decision before cut.** Record the overlap check on each repository, its locks and producer pins. Plan 130 stages on the agreed release base. Use that release base directly for disjoint 102 surfaces. For shared contracts or dependencies stack the affected 102 branch on the accepted 130 staging SHA, land after 130 and recheck after any forward merge. Record the actual choice and SHAs here before dispatch. No branch has been cut by this placement.
+
+Planning reference observations (not a run base): Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5`, App `cc1d48f016fde55ad6b0609c619d8a4bcec56823`, Dev `890f8acafa2cd5b5e0b68dbc2d1576e0f7856202`. See [Architecture proposal](../100-language-independent-foundation/architecture.md) for exact file links. Pin the integrated published/candidate tuple, retained work, actual dependencies and selected release branch bases before code. Release 19 placement is recorded. Product bases and run authority remain pending.
 
 ## References
 

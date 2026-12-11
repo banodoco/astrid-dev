@@ -5,7 +5,7 @@
 **State:** prepared — placement only, no session started
 **Go:** Pending
 **Orchestrator:** route S, session unassigned, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
-**Reviewer:** a fresh independent reviewer on the plan judgment route for each [review](../../../agent/roles/manager/review.md), separate from the author
+**Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** `board: lane timeline-format`, open at authorized startup
 
 ## Outcome
@@ -58,6 +58,7 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 ## Context
 
+- [Independent lane sense check](../evidence/timeline-format.md) and [cross-release check](../../19/evidence/timeline-handoff.md) cover the prepared design only.
 - [Design principles](../../../plans/129-open-creative-documents/design-principles.md), [complex producer examples](../../../plans/129-open-creative-documents/standard-and-tooling.md) and [shared ownership](../../../plans/129-open-creative-documents/end-state.md) explain the contract. Keep producer execution external and explicit.
 - [Acceptance cases and handoff](../../../plans/129-open-creative-documents/acceptance.md) define the comparison and the evidence Release 19 consumes. Use the [planning](../../../agent/shared/workstreams/plan.md) and [sense-check](../../../agent/shared/workstreams/sense-check.md) guides for unresolved design choices.
 
