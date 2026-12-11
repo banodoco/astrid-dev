@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested preparation of the Release 18 portable generation lane in Codex session `01a266c5-867b-7000-b3de-8089d51846ab`, 11 December 2026. Scope is queued. No launch, paid use, product change or waiver of earlier prerequisites follows from preparation.
+**Scope decision:** Pending — the owner requested preparation of the Release 18 portable generation lane in Codex, 11 December 2026. Scope is queued. No launch, paid use, product change or waiver of earlier prerequisites follows from preparation.
 
 **Prior art:** Plan 32's 9 November review at `7209ffcc7` identified E1. R17 already has an engine point, two contributions, a managed native Wan session and a separate VibeComfy execution path. The source map below supersedes the earlier wiring assumptions.
 
@@ -20,7 +20,7 @@
 
 ## Owner decisions
 
-- **D1 — E1 ordering.** On 10 November the owner required Plan 32's completion PR merged and Plan 34's first GPU record read before E1. [T8](../32-generation-placement-targets/tasks.md#t8-completion) and [the interim record](../34-real-gpu-proof/inputs.md#closed-pull-request-260-first-gpu-validation-run-record-16-nov-2026) require reconciliation. Recommend explicit approval to use landed F3 plus a documented review of the interim findings for engineering and reserve live closure for Plan 34. Otherwise keep the original order. Default on 11 December 2026 and until resolved is hold E1. Record the decision and evidence in R18-0.
+- **D1 — E1 ordering.** On 10 November the owner required Plan 32's completion PR merged and Plan 34's first GPU record read before E1. [T8](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457a37170905d624946ec2943c866/plans/32-generation-placement-targets/tasks.md#L60-L70) and [the interim record](../34-real-gpu-proof/handoff.md) require reconciliation. Recommend explicit approval to use landed F3 plus a documented review of the interim findings for engineering and reserve live closure for Plan 34. Otherwise keep the original order. Default on 11 December 2026 and until resolved is hold E1. Record the decision and evidence in R18-0.
 - **D2 — Retained work.** The 9 November owner direction adds per-project generation settings, with a Runtime project document, checkout and checkin, request → project → user → pack precedence, replacement of the project `vibecomfy.toml` override and Wan rows using the same shape. Recommend keeping this as a separately scoped follow-up in Plan 12. Alternatively schedule Runtime and client work explicitly. As of 11 December 2026 the commitment remains open. This Agent slice neither implements nor cancels it.
 - **D3 — Support and inclusion.** Keep explicit selection and existing distribution policy until the owner decides default inclusion. Preserve the original real full-install and existing-instance proof obligations. Attached Wan2GP remains deferred until a user-owned endpoint and probe exist. Warm reuse of an owned process cannot satisfy that claim. Default on 11 December 2026 is no expansion of support. Plan 34 records the actual hardware, approved model and budget before live work.
 
@@ -42,3 +42,5 @@ Paths below are relative to Agent's `astrid/` at the inspection SHA.
 ## References
 
 [Shared run contract](../../agent/shared/run-contract.md) · [Generation behavior](../02-consistent-generation/plan.md) · [Pack conventions](../06-packs/plan.md) · [Plan 32 F3](../32-generation-placement-targets/tasks.md) · [Closed Plan 34 PR 260](https://github.com/banodoco/astrid-dev/pull/260). The interim report at `730e7865173737615dcec8d1cf2494ec918ee032` records no video runs and lacks final spend and census reconciliation. Do not infer completion from its existence.
+
+[Independent planning review](evidence/sense-check.md)

@@ -4,13 +4,13 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — On 11 December 2026 the owner requested preparation of the Release 18 portable-generation lane in [Codex conversation 01a266c5-867b-7000-b3de-8089d51846ab](codex://threads/01a266c5-867b-7000-b3de-8089d51846ab). The [November scope](https://github.com/banodoco/astrid-dev/pull/79) does not settle the proposed changes below. Next: record the owner or delegated Lead's exact ruling and its source.
+**Scope decision:** Pending — On 11 December 2026 the owner requested preparation of the Release 18 portable-generation lane in Codex. The [November scope](https://github.com/banodoco/astrid-dev/pull/79) does not settle the proposed changes below. Next: record the owner or delegated Lead's exact ruling and its source.
 
 **Prior art:** In Agent at the inspection revision below, the point declares six operations. Registry entry validation checks signatures against one point protocol. The driver accepts cancellation and release hooks, while the actual host also needs binding and description. The fake in `tests/core/extensions/test_generation_machine_point.py:67–105` only exercises the driver. Inspect the full path below before reusing its evidence.
 
 **Approach:** Extend the existing machine point, job and manifest. A per-provider route would duplicate consent, retry and settlement. A new top-level planner would compete with placement resolution. Keep the compatibility adapter local to the point and use an explicit capability for lease operations.
 
-**Challenge:** Pending — The initial parallel proposal assigned the same host path to several writers. This draft sequences F3 ahead of engine dispatch and provider integration. Next: independently challenge the written cards, the v1 boundary and the failure/retry cases against the joined source before accepting scope.
+**Challenge:** The [independent review](evidence/sense-check.md) checks host ownership, durable recovery and compatibility. Sequence F3 ahead of engine dispatch and provider integration.
 
 **Proof and limits:** Generated CPU fixtures cover the public SDK through host and worker, including refusal, lifecycle, replay and receipt. No new test or live proof was run during planning. Installed packages, paid provider behavior, real cancellation, warm reuse, hardware and cross-plan results remain separate claims.
 
@@ -37,3 +37,5 @@ Agent source at the inspection revision, with anchors to recheck at dispatch:
 - `astrid/sdk/generation.py:514–536,1989–2018,2098–2100` and `astrid/core/generation/placement.py:247–299`. The current path assumes a RunPod lease for a remote request and stamps its policy and pending target. Dry runs must also preserve the chosen kind.
 - `astrid/core/execution/target_provider.py:15–50` and `generic_host.py:7306–7387`. Adapter lookup derives a path from kind and one retained binding rejects a second kind. Preserve admitted-root and import provenance checks while resolving by contribution.
 - `astrid/packs/runpod/machine.py:899–906` and `astrid/core/generation/local_job.py:29–62,120–166`. Task and attempt travel today, but execution hardcodes the RunPod placement class. [Observation #3819](https://github.com/banodoco/astrid-dev/issues/3819) motivates checking the approved build end to end. Plan 133 owns the Modal-specific proof.
+
+[Independent planning review](evidence/sense-check.md)

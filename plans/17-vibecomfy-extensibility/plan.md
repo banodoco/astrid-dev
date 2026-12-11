@@ -18,7 +18,7 @@
 
 **Vision gaps:** [Composable capabilities](../../vision/gaps/LS-003-full-stack-contributions.md) (primary) and [Portable generation](../../vision/gaps/F-008-portable-generation.md).
 
-**Contributes to closure:** LS-003 and F-008 step 3 gain evidence that a different author can extend generation through documented pack interfaces. This slice leaves the full family and standalone plugin claims open.
+**Contributes to closure:** LS-003 and F-008 step E gain evidence that a different author can extend generation through documented pack interfaces. This slice leaves the full family and standalone plugin claims open.
 
 ## Outcome and scope
 

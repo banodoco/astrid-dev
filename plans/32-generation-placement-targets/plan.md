@@ -16,7 +16,7 @@
 
 **Vision gaps:** [Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary) · [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
-**Contributes to closure:** F-008 step 2. One placement decision, one submit and one verified retrieval through the SDK and host, with a second machine contribution whose pack name differs from its kind. The Release 18 slice supplies CPU evidence only.
+**Contributes to closure:** F-008 step B. One placement decision, one submit and one verified retrieval through the SDK and host, with a second machine contribution whose pack name differs from its kind. The Release 18 slice supplies CPU evidence only.
 
 ## Outcome and scope
 

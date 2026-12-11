@@ -18,7 +18,7 @@
 
 **Vision gaps:** [Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary) · [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
-**Contributes to closure:** F-008 step 3, a second engine on the shared generation path. The live results belong to [Plan 34](../34-real-gpu-proof/plan.md).
+**Contributes to closure:** F-008 step C, a second engine on the shared generation path. The live results belong to [Plan 34](../34-real-gpu-proof/plan.md).
 
 ## Outcome and scope
 

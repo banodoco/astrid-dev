@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** The owner requested a populated Release 18 portable-generation lane on 11 December 2026 in [Codex](codex://threads/01a266c5-867b-7000-b3de-8089d51846ab). This prepares one Agent-only tool authoring exercise. The 9 November pause remains in effect.
+**Scope decision:** The owner requested a populated Release 18 portable-generation lane on 11 December 2026 in Codex. This prepares one Agent-only tool authoring exercise. The 9 November pause remains in effect.
 
 **Prior art:** At the [Agent baseline](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234), [workflow contributions](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/docs/packs/workflows-point.md) already declare typed inputs and hooks. [The schema](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/packs/vibecomfy/extensions/points/workflows.schema.json#L1-L22) requires a bundle and admits no engine key. [Entry description](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/core/generation/entries.py#L610-L634) assigns ComfyUI to workflows. [Slot defaults](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/core/generation/defaults.py#L113-L143) already support pack-qualified pins. The [Wan compiler](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/packs/wan2gp/src/compiler.py#L128-L173) accepts prompt, seed and video length, but the [engine contribution](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/packs/wan2gp/extensions/generation.engine/wan2gp_engine.py) is a stub on this baseline. A working public binding must come from W4.
 
@@ -32,3 +32,5 @@
 ## References
 
 [Release 18](../../releases/18.md) · [Lane brief](../../releases/18/briefs/portable-generation.md) · [Prior plan, source analysis, task details and owner questions](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/17-vibecomfy-extensibility)
+
+[Independent planning review](evidence/sense-check.md)
