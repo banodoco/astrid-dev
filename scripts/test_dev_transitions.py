@@ -2095,6 +2095,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 state["comments"][str(self.board)].pop()
                 self.set_state(state)
 
+    def test_task_ready_reads_a_repo_first_ready_proofs_card_from_its_branch(self):
+        # Follow-up (#3192 comment 7603940397): a repo-first proof names the repository first and
+        # the card as its branch (`READY-PROOF <repo> task/<plan>/<card> <sha> …`, the shape
+        # `_DEV_READY_PROOF` accepts), so the evidence line — not its leading token — carries the
+        # card. It must still yield CHECK D-1, and a later prose mention of D-2 must not.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        # D-2 depends on nothing, so its own line is READY unless a phantom CHECK hides it.
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | — |"), encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        body = self.message("READY-PROOF", self.WORKER, "worker",
+                            f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {'a' * 40} "
+                            "python3 -m unittest test_demo: 1 passed claims left: none\n\n"
+                            "D-2 follows once D-1 lands.",
+                            "repo-first-evidence-line")
+        receipt = self.append_receipt(body)
+        result = _dev_task_ready_lines(self.workspace, args)
+        # The branch names the card, so the existing unreserved CHECK still fires.
+        self.assertIn(f"CHECK D-1: READY-PROOF comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                      "has no RESERVATION; claim that worker before resuming or answering it; "
+                      "do not start a duplicate", result)
+        # The later prose mention is evidence for nothing: D-2 stays READY.
+        self.assertIn("READY D-2", result)
+        self.assertFalse([line for line in result if line.startswith("CHECK D-2")], result)
+
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
 
