@@ -11,7 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 WORKING = ("unstarted", "active", "resume admitted")
-IDLE_HELD = ("blocked", "stale", "nudged")
+IDLE_HELD = ("blocked", "stale", "nudged", "blocked, reply waiting")
+WAITING_REPLY = ("blocked, reply waiting", "resume waiting")
 PROOF = ("proof", "resume waiting")
 _MERGED = re.compile(r"(?m)^MERGED (\S+)")
 _ACCOUNT_CAP = re.compile(r"\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers", re.I)
@@ -212,6 +213,7 @@ def render_lane(lane, now, hours):
              f"active {_group(lane['states'], ('active',))}, "
              f"resume admitted {_group(lane['states'], ('resume admitted',))}); "
              f"idle-held {_group(lane['states'], IDLE_HELD)} (blocked {_group(lane['states'], ('blocked',))}, "
+             f"blocked, reply waiting {_group(lane['states'], ('blocked, reply waiting',))}, "
              f"stale {_group(lane['states'], ('stale',))}, nudged {_group(lane['states'], ('nudged',))}); "
              f"proof {_group(lane['states'], PROOF)} (proof {_group(lane['states'], ('proof',))}, "
              f"resume waiting {_group(lane['states'], ('resume waiting',))}); cap {lane['cap']}",
@@ -346,7 +348,11 @@ def lane_flags(lane, hours):
     stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
     if stale:
         flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
-    if lane["ready"] == 0 and lane["free"] > 0:
+    pending = [state["card"] for state in lane["states"] if state["state"] in WAITING_REPLY]
+    if pending:
+        flags.append(f"RESUME WAITING: {', '.join(pending)} — deployer: check --free for ADMIT RESUME "
+                     "before new starts; verify delivery before ACK")
+    elif lane["ready"] == 0 and lane["free"] > 0:
         hand = lane.get("hand") or []
         flags.append("EMPTY QUEUE: no READY card for a free slot"
                      + (f"; waiting only on a hand check: {', '.join(hand)}" if hand else "")

@@ -37,6 +37,18 @@ class HandoffTest(unittest.TestCase):
         self.assertEqual(lane["states"], states)
         self.assertIn("ember running 1", " ".join(task_flow.render_lane(lane, None, 1)))
 
+        lane["ready"] = lane["plans"][38]["ready"] = 0
+        self.assertIn("blocked, reply waiting 1", " ".join(task_flow.render_lane(lane, None, 1)))
+        pulse = " ".join(task_flow.render_pulse([lane], datetime.now(timezone.utc), 1))
+        self.assertIn("RESUME WAITING: C-1", pulse)
+        self.assertNotIn("EMPTY QUEUE", pulse)
+
+    def test_missing_data_and_other_release(self):
+        from release_owed import signals
+        self.assertIn("missing", next(signals(17, "active", [], None)))
+        rows = tasks("| B-1 On release/18/main | X | none | A | test | [ ] waiting on landing |\n")
+        self.assertEqual(list(signals(17, "active", [], rows)), [])
+
     def test_closed_plan_with_open_product_half(self):
         from release_owed import signals
         rows = [dict(repo="Dev", state="merged", cut="aaa"), dict(repo="Agent", state="open", cut="bbb"),

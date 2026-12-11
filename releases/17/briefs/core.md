@@ -164,6 +164,8 @@ Board: <board URL>. Post STATUS once your branch is pushed; end by posting READY
 
 ## Launch
 
+> **Historical launch text.** Do not send it during the pause. Confirm the host, session, board and current [lane slots](../../17.md#lane-slots) with the Lead before reuse.
+
 The plan managers have stopped (see Roles). The deployer starts every chat; the orchestrator writes no manager launch messages.
 
 Standard three-part orchestrator launch line:
@@ -173,6 +175,8 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 ```
 
 ## Deployer launch
+
+> **Historical launch text.** Do not send it during the pause. Confirm the host, session, board and current [lane slots](../../17.md#lane-slots) with the Lead before reuse.
 
 The owner pastes this into a new Codex-app thread that can use the browser, before the switch; it waits on standby until the Lead's ACTIVATE on #3191.
 

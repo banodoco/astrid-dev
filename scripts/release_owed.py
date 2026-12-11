@@ -21,10 +21,15 @@ def signals(number, status, branches, rows):
     if status == "done":
         checks = [r["repo"] + (" (recorded uncut)" if r["cut"] == "not yet cut" else "")
                   for r in branches if r["state"] != "merged"]
-        if checks:
+        if checks and all(r["cut"] == "not yet cut" for r in branches):
+            yield "UNCUT only — check for independent delivery or placeholders"
+        elif checks:
             yield "RECONCILE done plan vs open records: " + ", ".join(checks)
         elif not branches:
             yield "CHECK done plan has no recorded branches"
+    if rows is None:
+        yield "CHECK missing tasks.md"
+        return
     ticked = {r.task_id for r in rows if r.task_id and re.match(r"^\[[xX]\]", r.progress)}
     for row in rows:
         if not row.task_id or not re.match(r"^\[ \]", row.progress):
@@ -35,7 +40,7 @@ def signals(number, status, branches, rows):
             done = [d for d in deps if d in ticked]
             yield f"INTEGRATION {label}" + ("; ticked inputs: " + ", ".join(done) if done else "")
         elif (re.search(r"^\[ \] (?:waiting|blocked).*?\blanding\b", row.progress, re.I)
-              and not re.search(rf"release/(?!{number}/)\d+/main", row.progress)):
+              and not re.search(rf"release/(?!{number}/)\d+/main", row.outcome + " " + row.progress)):
             yield f"WAIT {label} — {row.progress[4:].split(';')[0][:115]}"
 
 
@@ -58,7 +63,7 @@ def report(root, number, lane=None):
         status = project_fields((path / "plan.md").read_text(encoding="utf-8"))["Status"]
         plans = [b for b in branches if b["role"] == f"plan {n}"]
         tasks = path / "tasks.md"
-        rows = read_task_rows(tasks.read_text(encoding="utf-8")) if tasks.is_file() else ()
+        rows = read_task_rows(tasks.read_text(encoding="utf-8")) if tasks.is_file() else None
         for message in signals(number, status, plans, rows):
             yield f"{name} / {n} / {message}"
 

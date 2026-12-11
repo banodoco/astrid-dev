@@ -68,7 +68,7 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 | Role | Cadence | End condition |
 | --- | --- | --- |
 | Dependable orchestrator | Every 30 min at :05 and :35 ([lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence); owner, 7 Dec 2026) | Lane complete or owner stops it |
-| Deployer | Every 30 min at :10 and :40 ([lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence); owner, 7 Dec 2026); STATUS on #3192 when something changed, at least hourly | Lane complete or owner stops it |
+| Deployer | Every 30 min at :10 and :40 ([lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence); owner, 7 Dec 2026); STATUS on the confirmed successor or reopened #3192 when something changed, at least hourly | Lane complete or owner stops it |
 
 The orchestrator records Plan 93 evidence. Route cross-lane decisions and owner requests through the [Release 17 Lead](https://github.com/banodoco/astrid-dev/issues/2696).
 
@@ -111,7 +111,7 @@ Release 16 cut times, pins and named manager assignments below are historical. T
 - **Proof venue:** Use hosted Ubuntu and [R16-Q-F](../../../plans/115-release-16-qualification/checks.md#rulings). Repositories awaiting it use one reviewed scratch `ci.yml` run at a time. Compare by ID with R15 Runtime 45534428426 and Agent 45658943056. Local ARM64 failure alone is a venue result. The owner's computer is for quick checks. macOS and ARM64 qualification is Release 17. (Owner, 29 Nov). Cards whose repository is `banodoco/astrid-dev` prove on their records PR, through its `documentation-tests` shards, and the Ember runner dispatches no Focused proof for that repository. A READY-PROOF for such a card names the PR and its green run (Lead RULING [7583479835](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7583479835), 10 Dec)
 - **Narrow proof:** Post `claims left:` on READY-PROOF and MERGED and copy it to Progress. Qualifier owns broad proof, journeys and cross-plan rows. A plan runs full CI once. Avoid archives, checksums, tree audits and acceptance tuples. End each MERGED with the [closed line](../../../agent/shared/workstreams/close-task.md). (Owner, 29 Nov)
 - **Review:** The orchestrator starts a fresh ChatGPT Pro review. Use ChatGPT Extra High immediately if Pro shows a usage limit, refuses or withholds a response. Record route, start, verdict time or refusal. Preserve the review brief and agreed round budget. Escalate a failed final route to the Lead, then owner. [Owner routing ruling, 4 Dec](https://github.com/banodoco/astrid-dev/pull/2861)
-- **Blocked chat:** Retry loading or resume at the same task-branch head at check-in. Escalate after three failed tries. (Owner, 29 Nov)
+- **Blocked chat:** Preserve the task branch. Follow the [deployer procedure](../../../agent/roles/deployer/chatgpt.md#procedure) for admissions, delivery checks and dead chats. The earlier 29 Nov retry advice predates the switch.
 
 ## Context
 
@@ -146,6 +146,8 @@ Board: <board URL>. Every post of yours carries the header `from: <chat name>` a
 
 ## Launch
 
+> **Historical launch text.** Do not send it during the pause. Confirm the host, session, board and current [lane slots](../../17.md#lane-slots) with the Lead before reuse.
+
 The Lead or the owner starts a Claude Code cloud session with this message:
 
 ```text
@@ -153,6 +155,8 @@ Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/ast
 ```
 
 ## Deployer launch
+
+> **Historical launch text.** Do not send it during the pause. Confirm the host, session, board and current [lane slots](../../17.md#lane-slots) with the Lead before reuse.
 
 The owner pastes this into a new Codex-app thread that can use the browser, before the switch; it waits on standby until the Lead's ACTIVATE on #3192.
 

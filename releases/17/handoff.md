@@ -31,7 +31,7 @@ Use the [existing slots](../17.md#lane-slots) and boards. Record the latest mess
 
 ## What the readers can tell you
 
-From the checkout, `python3 scripts/release_owed.py 17` or `python3 scripts/release_owed.py 17 --lane core` reads local records only. It highlights done plans with open records, explicit landing rows and named waits. It does not interpret every prose dependency. Check for already-landed work, inactive placeholders and missing records. The output cannot grant a start or prove a merge.
+From the checkout, `python3 scripts/release_owed.py 17` or `python3 scripts/release_owed.py 17 --lane core` reads local records only. It highlights done plans with open records, explicit landing rows and named waits. It does not interpret every prose dependency. Check for already-landed work, inactive placeholders and missing records. The 113 and 117 entries are independent Workspaces deliveries. The 68 record needs reconciliation against the existing Agent and VibeComfy evidence. The output cannot grant a start or prove a merge.
 
 After reactivation, use the existing `python3 scripts/astrid_dev.py` commands. Substitute the current brief path for BRIEF and actual spare chat count for N.
 
@@ -42,4 +42,4 @@ After reactivation, use the existing `python3 scripts/astrid_dev.py` commands. S
 | What actually moved? | `task pulse --lane BRIEF --hours 1` and `task flow` | Compare starts, acceptances, unresolved blocks and actual release commits. ChatGPT and Ember have separate capacity. |
 | What still needs integration? | Local owed report plus the [Branches table](../17.md#branches), open PRs and [branch verifier](../../scripts/release_branches.py) | Treat stale or unavailable data as unknown. Only a verified head and ancestry settle the question. |
 
-The hour’s update belongs in the existing STATUS. For each exception give the item, last verified evidence, next actor, condition for acting and expected receipt. Persist decisions in the release page, brief or task row that governs them. These checks do not add a review stop.
+Follow the [hourly Lead procedure](../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in). Verify one-hour and three-hour starts and acceptances, then give the owner the progress report. After each product landing compare full post-merge CI with the release baseline even if PR checks passed. The hour’s update belongs in the existing STATUS. For each exception give the item, last verified evidence, next actor, condition for acting and expected receipt. Persist decisions in the release page, brief or task row that governs them. These checks do not add a review stop.
