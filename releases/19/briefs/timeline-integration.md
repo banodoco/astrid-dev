@@ -20,8 +20,8 @@ The lane owns integration, migration, production rendering and product edit cuto
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [130 Adopt the open timeline](../../../plans/130-adopt-open-timeline-format/plan.md) | 19 | AOT-1 needs the accepted OCD-12 package, product baseline and run scope. Stage AOT-4/5, then resume at AOT-6 after reviewed TE-5. | astrid-runtime, astrid-agent and astrid-app `release/19/plan-130` from corresponding `release/19/main`. No cuts yet. |
-| [102 One timeline engine](../../../plans/102-one-timeline-engine/plan.md) | 19 | TE-1 needs the same standalone version and product pins plus the reviewed Plan 100 editing boundary. TE-2 needs AOT-3. | Same three repositories, `release/19/plan-102`. Use the matched release base for disjoint work, otherwise stack on the pinned 130 stage. No cuts yet. |
+| [130 Adopt the open timeline](../../../plans/130-adopt-open-timeline-format/plan.md) | 19 | AOT-1 needs the accepted OCD-12 package, product baseline and run scope. Stage AOT-4/5, then resume at AOT-6 after reviewed TE-5. | `banodoco/astrid-runtime: release/19/plan-130`; `banodoco/astrid-agent: release/19/plan-130`; `banodoco/astrid-app: release/19/plan-130` |
+| [102 One timeline engine](../../../plans/102-one-timeline-engine/plan.md) | 19 | TE-1 needs the same standalone version and product pins plus the reviewed Plan 100 editing boundary. TE-2 needs AOT-3. | `banodoco/astrid-runtime: release/19/plan-102`; `banodoco/astrid-agent: release/19/plan-102`; `banodoco/astrid-app: release/19/plan-102` |
 
 Record actual repository paths and base SHAs in each plan before dispatch. Before cutting a branch, compare shared contracts, pins and locks per the [base rules](../../../agent/shared/workstreams/plan.md#write-the-task-list). Record each overlap and base in both inputs files. Plan 130 starts first. Its staged conversion and read/render candidates unblock the clients in 102. Plan 102 supplies the reviewed provider and parity result before 130 qualifies recovery. Waiting for all of 130 before starting 102 would deadlock.
 
@@ -36,13 +36,13 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## How it runs
 
-**Option:** hosted
+**Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) are inactive until a separate start decision.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including artifact hashes, product pins, pending external dependencies and the recovery owner.
-- **Dispatch.** Use the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start AOT-1 alone. Allow up to two concurrent plan managers and three disjoint tasks total. Stagger changes to the same SDK, manifest, provider, fixture or lockfile. Plan 130 owns representation and read/render adapters. Plan 102 owns edit dispatch and preview. Sequence each shared path through its 130 candidate before the corresponding 102 change.
-- **Proof.** The manager verifies each focused case on the merged task tree. Use synthetic or reconstruction-safe fixtures on isolated copies. The orchestrator proves the integrated candidate in the approved installed environment. Give the release qualifier the exact pins and claims for platform, migration, output, performance and recovery checks.
+- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start AOT-1 alone. After AOT-1, overlap TE-1 with AOT-2 if the Plan 100 boundary is ready. Allow three disjoint tasks total across both plans. Stagger changes to the same SDK, manifest, provider, fixture or lockfile. Plan 130 owns representation and read/render adapters. Plan 102 owns edit dispatch and preview. Sequence each shared path through its 130 candidate before the corresponding 102 change.
+- **Proof.** The orchestrator verifies each focused case on the merged task tree. Use synthetic or reconstruction-safe fixtures on isolated copies. The orchestrator proves the integrated candidate in the approved installed environment. Give the release qualifier the exact pins and claims for platform, migration, output, performance and recovery checks.
 - **Reviews.** 130 RS1 protects the mapping and rollback design. 102 RS1 protects the transaction boundary. 102 R validates TE-5 for AOT-6. 130 R assesses the final combined result. Reopen affected evidence on any changed pin. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
-- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). Managers merge task branches. Pin 130 staging branches at AOT-4/5. Test 102 with those pins in an isolated combined candidate using the agreed dependency overrides or a disposable integration merge. For overlap, use the actual pinned 130 base in 102, then forward-merge any revised dependency and reprove it before landing. The temporary merge alone is insufficient. Keep the two plan diffs reviewable. No unreviewed staging branch lands to unblock a test. Keep default behavior on the current route until joint proof. After both acceptances the Lead lands backward-compatible 130 support first, then 102 against that exact base, before any activation. Recheck the merged tuple. If 130 cannot stand alone, hold both for a revised landing plan. Retirement follows proven release integration separately.
+- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). After delegation the orchestrator merges task branches. Pin 130 staging branches at AOT-4/5. Test 102 with those pins in an isolated combined candidate using the agreed dependency overrides or a disposable integration merge. For overlap, use the actual pinned 130 base in 102, then forward-merge any revised dependency and reprove it before landing. The temporary merge alone is insufficient. Keep the two plan diffs reviewable. No unreviewed staging branch lands to unblock a test. Keep default behavior on the current route until joint proof. After both acceptances the Lead lands backward-compatible 130 support first, then 102 against that exact base, before any activation. Recheck the merged tuple. If 130 cannot stand alone, hold both for a revised landing plan. Retirement follows proven release integration separately.
 - **Check-ins.** Follow [check-ins](../../../agent/shared/workstreams/check-in.md) and the schedule below once running.
 
 ## Check-ins
@@ -50,17 +50,21 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
+| Dispatch | Every 10 min at :05 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles
 
-- **Orchestrator:** accountable for 130 and 102, signs as above. Owns task order, liveness, conflict resolution within the lane and the final evidence package.
-- **Manager or chat sessions:** the hosted orchestrator manages each plan under the [manager role](../../../agent/roles/manager.md). Open and link `board: lane timeline-integration plan 130` and `board: lane timeline-integration plan 102` on authorized start. No deployer assigned.
-- **Reviewer:** each manager obtains independent findings and records their disposition before releasing dependent work.
+- **Orchestrator:** accountable for 130 and 102, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
+- **Deployer:** `timeline-integration-deployer-manager`. Plans: 130, 102. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
+- **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
+- **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only. The option, capacity and review budget are planning proposals pending launch.
 
 ## Standing rulings
+
+- **Standby (owner, 11 Dec 2026).** “merge but await start”. No automatic activation, schedule, board, claim or worker. On a subsequent go use Muse Ember for N and Astra for X and S.
 
 - **Placement only:** adopt the output of the [independent build](../../18/briefs/timeline-format.md) in a single product lane (owner, 11 Dec 2026).
 
