@@ -3043,8 +3043,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     MERGED post frees it: a RELEASE frees the holder it names, so one that names another holder
     answers that holder's claim and ends nothing here (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator or recorded release Lead counts, and a holder's own STATUS after its BLOCKED ends the block but
-    keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER to the BLOCKED ends
-    it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
+    keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER, or a release Lead's
+    DECISION, to the BLOCKED ends it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered), blocked (a BLOCKED nothing has answered) and
@@ -3110,7 +3110,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                 elif re.search(r"(?m)^admitted:", body):
                     entry["resume"]["admitted"] = True
-            elif (kind in ("RULING", "ANSWER") and post["sender"] in orchestrators
+            elif (((kind in ("RULING", "ANSWER") and post["sender"] in orchestrators)
+                   or (kind == "DECISION" and post["sender"] in leads))
                   and post["reply_to"] in entry["blocked_ids"]):
                 entry["answers"] |= _dev_post_ids(post)
                 entry["answer"] = {"id": post["id"], "admitted": False}

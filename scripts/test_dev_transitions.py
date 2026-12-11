@@ -3294,6 +3294,32 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {resume}", lines)
 
+    def test_task_ready_free_admits_a_recorded_release_lead_decision(self):
+        """38-L6 (#2693 7613438071): the Lead's DECISION answers the holder's BLOCKED directly;
+        requiring a second orchestrator relay hides a valid card from the deployer."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        host_session = "omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174"
+        release = self.releases / "17.md"
+        release.write_text(re.sub(
+            r"(?m)^\*\*Release lead:\*\*.*$",
+            f"**Release lead:** OMP session `{host_session}`, signing `{self.LEAD}`",
+            release.read_text(encoding="utf-8")), encoding="utf-8")
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+                      "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
+        decision = self.state()["next_comment"]
+        self.append_receipt(
+            f"run: r\nmessage_id: m{decision}\nfrom: {self.LEAD}\nfrom_session: {host_session}\n"
+            f"to: worker\nto_session: {self.WORKER}\ntype: DECISION\nreply_to: {blocked}\n\n"
+            "DECISION D-1: continue with the bounded relocation repair")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {decision}", lines)
+
     def test_task_ready_free_never_resumes_a_card_deferred_to_a_later_release(self):
         """Plan 94 94-G (#3191 7505608045): deferred to Release 18 with its holder released, its
         BLOCKED's answered RULING was admitted as a RESUME."""
