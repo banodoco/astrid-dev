@@ -60,7 +60,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
 
     def test_review_stops_author_until_verdict(self):
-        self.stub(d, "scope", (Path("brief"), "- **Programmatic dispatch:** on", dict(state="running", lane="test", go="granted")))
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
         self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
@@ -127,7 +128,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.runner._extract_orchestrator(None), "all")
 
     def test_codex_preflight_binds_effort_and_claims(self):
-        self.stub(d, "context")
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
         self.stub(d.dev, "_dev_deployer_plan", True)
         self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
@@ -142,6 +143,78 @@ class TaskDispatchTests(unittest.TestCase):
         self.permit["astra"] = "gpt-6-astra"
         with self.assertRaisesRegex(ValueError, "does not advertise"):
             d.prepare("125/RS1.18", "START", self.permit, self.args)
+
+    def upstream(self, depends, *rows):
+        source = SimpleNamespace(workspace=None, number=66, repository=self.spec.repo, rows=rows)
+        self.stub(d, "context", source)
+        self.stub(d.dev, "_dev_project", Path("plans/66-demo"))
+        self.stub(d.dev, "_dev_read", "**Status:** done")
+        self.stub(d.dev, "_dev_rows", rows)
+        self.stub(d.dev, "_dev_board", {})
+        self.stub(d.dev, "_dev_board_run", "test")
+        return SimpleNamespace(workspace=None, rows=[SimpleNamespace(task_id=self.spec.card, depends_on=depends)])
+
+    def test_cross_plan_card_requires_landing_in_consumer_tree(self):
+        remote, _ = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir)
+        git = ["git", "-C", str(remote)]
+        old = d.command(*git, "rev-parse", "main")
+        landed = d.command(*git, "rev-parse", self.spec.plan_branch)
+        dep = SimpleNamespace(task_id="CC-1", progress=f"[x] landed {self.spec.repo}@{landed} on main; "
+                              "proof run; accepted receipt ruling; READY-PROOF ready; claims left: none")
+        ctx = self.upstream("Plan 66 CC-1", dep)
+        # A squash landing must be checked by its landed commit, not the original PR head.
+        self.stub(d.dev, "_dev_records_landed_dependency", old)
+        self.stub(d.dev, "_dev_dependency_ancestor", side_effect=lambda repo, sha, base:
+                  subprocess.run([*git, "merge-base", "--is-ancestor", sha, base]).returncode == 0)
+        with self.assertRaisesRegex(ValueError, "Plan 66 CC-1: integrate"):
+            d.check_upstream(ctx, self.spec, old)
+        d.check_upstream(ctx, self.spec, landed)
+        dep.progress = "[x] done"
+        with self.assertRaisesRegex(ValueError, "unverified dependency"):
+            d.check_upstream(ctx, self.spec, landed)
+
+    def test_external_proof_only_and_other_repository_require_no_local_merge(self):
+        proof = SimpleNamespace(task_id="CC-1", progress="[x] proof-only, nothing pushed; "
+                                "accepted receipt ruling; READY-PROOF ready; claims left: none")
+        other = SimpleNamespace(task_id="CC-2", progress="[x] landed banodoco/astrid-app@" + "a"*40 +
+                                " on release/17/main; accepted receipt ruling; READY-PROOF ready; claims left: none")
+        ctx = self.upstream("Plan 66 CC-1, CC-2", proof, other)
+        proof_check = self.stub(d.dev, "_dev_proof_only_dependency")
+        other_check = self.stub(d.dev, "_dev_landed_dependency")
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor")
+        d.check_upstream(ctx, self.spec, "b"*40)
+        proof_check.assert_called_once()
+        other_check.assert_called_once()
+        ancestor.assert_not_called()
+
+    def test_whole_plan_requires_recorded_project_branch_in_base(self):
+        ctx = self.upstream("Plan 66")
+        self.stub(d.dev, "_dev_branch_pairs", {self.spec.repo: "project/custom"})
+        tip = self.stub(d.dev, "_dev_remote_tip", "a"*40)
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor", False)
+        with self.assertRaisesRegex(ValueError, "Plan 66: integrate"):
+            d.check_upstream(ctx, self.spec, "b"*40)
+        tip.assert_called_once_with(self.spec.repo, "project/custom")
+        ancestor.assert_called_once_with(self.spec.repo, "a"*40, "b"*40)
+
+    def test_multi_repository_dependency_checks_the_matching_landing(self):
+        primary, secondary = "banodoco/astrid-agent", "banodoco/astrid-app"
+        merge, other, tip, base = (digit * 40 for digit in "abcd")
+        also = f"also {secondary}@{other} READY-PROOF #2 run test; "
+        dep = SimpleNamespace(task_id="CC-1", progress=f"[x] merged {merge}; READY-PROOF ready; "
+                              f"proof run; {also}claims left: none")
+        ctx = self.upstream("Plan 66 CC-1", dep)
+        message = SimpleNamespace(run="test", from_role="manager", body=f"MERGED CC-1 {merge}\nREADY-PROOF ready")
+        self.stub(d.dev, "_dev_merged_closure", (message, ["closed: accepted by fast-forward, proof run "
+                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"]))
+        self.stub(d.dev, "_dev_merge_repository", (primary, "release/17/plan-66"))
+        self.stub(d.dev, "_dev_branch_pairs", {secondary: "release/17/plan-66"})
+        self.stub(d.dev, "_dev_remote_tip", tip)
+        self.stub(d.dev, "_dev_close_run", side_effect=lambda ctx, repo, sha, link, warnings: link)
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor", side_effect=lambda repo, sha, dest: dest == tip)
+        with self.assertRaisesRegex(ValueError, "integrate banodoco/astrid-app"):
+            d.check_upstream(ctx, replace(self.spec, repo=secondary), base)
+        ancestor.assert_called_with(secondary, other, base)
 
     def test_remote_leftover_stops_fresh_claim(self):
         self.stub(d, "repository_identity", self.spec.repo)

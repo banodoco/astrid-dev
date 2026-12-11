@@ -1211,9 +1211,11 @@ _DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
 _DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
 
 
-def _dev_dependencies(ctx, row, ignored=None):
+def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
-    left to the manager and, when `ignored` is a list, appended to it."""
+    left to the manager and, when `ignored` is a list, appended to it.
+    Collect external (plan, row) pairs separately when requested. A whole
+    plan has no single row. The return value remains local cards only."""
     depends = row.depends_on.strip()
     if depends in {"—", "-", ""} or depends.casefold() == "none" or re.match(r"none\s*[;.,]", depends, re.I):
         return ()
@@ -1238,6 +1240,8 @@ def _dev_dependencies(ctx, row, ignored=None):
             if len(matches) == 1:
                 raise _DevWaiting(message, f"Plan {number} {card}")
             raise ValueError(message)
+        if cross_plan is not None:
+            cross_plan.append((number, matches[0]))
 
     def check_plan_done(number):
         try:
@@ -1247,6 +1251,8 @@ def _dev_dependencies(ctx, row, ignored=None):
         status = re.search(r"^\*\*Status:\*\*\s*(\S+)", text, re.M)
         if not status or status[1].casefold() != "done":
             raise ValueError(f"{row.task_id}: plan dependency Plan {number} is not done")
+        if cross_plan is not None:
+            cross_plan.append((number, None))
 
     clauses = []
     # A note in brackets ("CC-1.1 (same unit)") annotates a dependency; it names nothing.
@@ -1475,7 +1481,8 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
-    branch, and its proof ran on (or names) that merge."""
+    branch, and its proof ran on (or names) that merge. Return verified
+    repository/landing pairs for callers checking a downstream base."""
     progress = (_dev_38_continuation_state(row)[2] if _dev_is_38_continuation(ctx, row)
                 else row.progress)
     carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
@@ -1484,15 +1491,15 @@ def _dev_dependency_merge(ctx, row, board, run):
     proof_only = _DEV_PROOF_ONLY.fullmatch(progress or "")
     if proof_only:
         _dev_proof_only_dependency(ctx, row, board, run, *proof_only.groups())
-        return
+        return ()
     records_landed = _DEV_RECORDS_LANDED_ONLY.fullmatch(progress or "")
     if records_landed:
         _dev_records_landed_dependency(ctx, row, board, run, *records_landed.groups())
-        return
+        return (records_landed.groups()[:2],)
     landed = _DEV_LANDED_ONLY.fullmatch(progress or "")
     if landed:
         _dev_landed_dependency(ctx, row, board, run, *landed.groups())
-        return
+        return (landed.groups()[:2],)
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
                          r"proof (\S+); ((?:also [^;]*; )*)claims left: (\S.*)", progress or "")
     if not match:
@@ -1560,6 +1567,7 @@ def _dev_dependency_merge(ctx, row, board, run):
                 else f"https://github.com/{other}/actions/runs/{other_proof}")
         if _dev_close_run(ctx, other, sha, link, []) != link:
             raise ValueError(f"dependency proof for {other} is not the recorded canonical proof link")
+    return ((repository, merge), *((other, sha) for other, sha, _, _ in others))
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -3384,13 +3392,13 @@ def _dev_task_holder_lines(workspace, args):
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
     account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
+    visible = {(s["plan"], s["holder"]) for s in states if s["state"] in _DEV_OPEN_STATES}
     if account_cap is not None:
         counted = {
             n: sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
                    for s in states if s["plan"] == n)
             for n in plans
         }
-        visible = {(s["plan"], s["holder"]) for s in states if s["state"] in _DEV_OPEN_STATES}
         account_open = _dev_account_open(workspace, release, now, counted,
                                          getattr(args, "dispatch_holders", ()), visible)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
@@ -3433,9 +3441,22 @@ def _dev_task_holder_lines(workspace, args):
         # Stable promotion of an already eligible card. Resumes and all
         # lane, provider and account caps still apply inside _dev_admissions.
         candidates.sort(key=lambda c: f"{c[0]}/{c[1]}" != first)
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    effective_ember_cap = ember_cap
+    if ember_cap is not None:
+        unseen = set(getattr(args, "dispatch_holders", ())) - visible
+        effective_ember_cap -= sum(n in plans and _dev_is_ember_holder(holder) for n, holder in unseen)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
-    return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    def select(excluded):
+        remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
+        admits = _dev_admissions(states, cap, per_tick, free, remaining, room,
+                                 ember=ember, ember_cap=effective_ember_cap)
+        return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    if getattr(args, "dispatch_snapshot", None) is not None:
+        # A local preparation failure can free a slot without another board read.
+        args.dispatch_snapshot.select = select
+    return select(set())
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two

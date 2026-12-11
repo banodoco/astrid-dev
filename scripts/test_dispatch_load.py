@@ -83,7 +83,7 @@ class DispatchLoadTests(unittest.TestCase):
                                             lane=dict(lane=name, state="running"))
             for i, route in enumerate(kinds):
                 card = f"C-{i}"
-                rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope=""))
+                rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope="", depends_on="—"))
                 self.specs[str(n), card] = replace(template, lane=name, plan=str(n), card=card,
                                                    route=route, board_number=n)
                 key = f"{n}/{card}"
@@ -184,6 +184,35 @@ class DispatchLoadTests(unittest.TestCase):
         self.assertIn("base_sha is stale", report["holds"][0])
         self.assertFalse(self.boards[10])
 
+    def test_stale_priority_pin_leaves_start_for_ready_sibling_on_same_snapshot(self):
+        args = self.lane("backfill", {10: "X", 11: "S"}, starts=1)
+        p = json.loads(args.execute.read_text())
+        p["first"] = "11/C-0"
+        p["cards"][p["first"]]["base_sha"] = "b" * 40
+        args.execute.write_text(json.dumps(p))
+        with patch.object(d.dev, "_dev_plan_holders", wraps=d.dev._dev_plan_holders) as holders:
+            report = d.tick(args)
+        self.assertEqual(holders.call_count, 2)
+        self.assertIn("11/C-0: approved base_sha is stale", report["holds"][0])
+        self.assertFalse(self.boards[11])
+        self.assertEqual([r["plan"] for r in report["results"]], ["10"])
+
+    def test_ember_cap_includes_sibling_receipt_before_board_catches_up(self):
+        args = self.lane("ember", {10: "N", 11: "NNX"})
+        path = self.root / self.plans[10].lane_path
+        text = path.read_text().replace("**Ember:** on", "**Ember:** on, at most 2 workers")
+        path.write_text(text)
+        permit = json.loads(args.execute.read_text())
+        job = d.prepare("10/C-0", "EMBER", permit, args)
+        d.record(self.state, job, "RUNNING")
+        args.lane, args.plan = None, 11
+        for visible in (False, True):
+            with self.subTest(visible=visible):
+                if visible:
+                    self.claim([job], "deploy", self.state)
+                self.assertEqual(d.queue(args, permit)["candidates"],
+                                 [("11", "C-0", "EMBER"), ("11", "C-2", "START")])
+
     def test_account_full_in_other_lanes_leaves_only_ember(self):
         for n in (10, 11):
             args = self.lane(f"lane-{n}", {n: "X"})
@@ -194,6 +223,19 @@ class DispatchLoadTests(unittest.TestCase):
         (self.root / "releases/16.md").write_text("## Lanes\n\n- **ChatGPT account:** at most 2 open writers\n")
         report = d.tick(self.lane("third", {12: "XNS"}))
         self.assertEqual([(r["card"], r["model"]) for r in report["results"]], [("C-1", d.runner.DEFAULT_MODEL)])
+
+    def test_first_look_is_local_and_distinguishes_configuration_from_activity(self):
+        args = self.lane("demo", {10: "X", 11: "N"})
+        with patch.object(d.dev, "_dev_task_ready_lines", side_effect=AssertionError):
+            info = d.inspect_scope(args)
+            self.assertEqual(info["mode"], "programmatic")
+            self.assertEqual(info["deployer_plans"], [10, 11])
+            self.assertIsNone(info["last_local_pass"])
+            self.assertIn("not verified", info["scheduler"])
+            self.assertFalse(self.state.exists())
+        self.assertEqual(d.dispatch_mode("## Roles\n", None), "plan managers")
+        stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
+        self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat deployer")
 
     def test_browser_deployer_never_takes_programmatic_tasks(self):
         args = self.lane("browser", {10: "NX"})

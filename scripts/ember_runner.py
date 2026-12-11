@@ -433,7 +433,13 @@ def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
 def publish_result(spec, result, no_post, before_post):
     if not no_post:
         if before_post:
-            before_post(result)
+            try:
+                before_post(result)
+            except Exception:
+                # The branch may already be pushed. Preserve the proof IDs
+                # and both SHAs without publishing an obsolete success.
+                return dict(result, status="RECONCILE",
+                            reason="verify reservation, base and tested head before posting")
         try:
             comment = _run(["gh", "issue", "comment", str(spec.board_number), "--repo", RECORDS_PROOF_REPO,
                             "--body-file", "-"], input_text=result["post"], timeout=30)
@@ -650,9 +656,16 @@ def run_card(
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
         if before_push:
             stage = "rechecking reservation"
-            before_push()
+            try:
+                before_push()
+            except Exception:
+                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
+                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
         stage = "push"
-        _run([*git, "push", "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
+        # An empty expected value makes creation atomic. Even a competing
+        # branch that points at our own base must not be fast-forwarded.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
+        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
         pushed = True
         stage = "proof or reporting"
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)

@@ -184,6 +184,35 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_called_once()
         self.assertEqual((Path(result["worktree"]) / "draft").read_text(), "unfinished")
 
+    def test_competing_writer_cannot_be_fast_forwarded(self):
+        def edit(cmd, cwd, **kwargs):
+            (Path(cwd) / "inputs.md").write_text("only my change")
+            self.git(cwd, "commit", "-am", "work")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        self.worker.side_effect = edit
+        base = self.git(self.remote, "rev-parse", "main")
+        result = self.codex(before_push=lambda: self.git(self.remote, "update-ref", "refs/heads/"+self.branch, base))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(self.git(self.remote, "rev-parse", self.branch), base)
+        self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
+
+    def test_moved_base_preserves_commit_and_post_failure_preserves_run(self):
+        def edit(cmd, cwd, **kwargs):
+            (Path(cwd) / "inputs.md").write_text("unpublished")
+            self.git(cwd, "commit", "-am", "work")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        def moved(*args):
+            raise ValueError("base advanced")
+
+        self.worker.side_effect = edit
+        result = self.codex(before_push=moved)
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
+        post = runner.publish_result(self.spec, dict(status="READY-PROOF", run_id=41), False, moved)
+        self.assertEqual((post["status"], post["run_id"]), ("RECONCILE", 41))
+
     def test_push_failure_keeps_commit(self):
         def commit(cmd, cwd, **kwargs):
             (Path(cwd) / "inputs.md").write_text("unpublished")

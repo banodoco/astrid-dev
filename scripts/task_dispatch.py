@@ -22,7 +22,7 @@ from otto.transitions import invoke
 
 import ember_runner as runner
 import otto_dev as dev
-from records import lane_brief, lane_deployer
+from records import lane_brief, lane_deployer, section
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
 
 
@@ -165,10 +165,48 @@ def scope(args):
     return path, text, brief
 
 
-def queue(args, permit=None):
+def dispatch_mode(text, deployer):
+    roles = section(text, "Roles", missing="none") or ""
+    settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
+    if settings and (settings not in (["on"], ["off"]) or not deployer):
+        raise ValueError("ambiguous programmatic dispatch setting or missing named deployer")
+    if not deployer:
+        return "plan managers"
+    return "programmatic" if settings == ["on"] else "chat deployer"
+
+
+def inspect_scope(args):
+    """Local orientation only. A brief describes configuration, never a live process."""
     path, text, brief = scope(args)
     deployer = lane_deployer(text)
-    result = dict(lane=brief["lane"], state=brief["state"], lines=[], candidates=[], holds=[],
+    mode = dispatch_mode(text, deployer)
+    plans = sorted(deployer["plans"]) if deployer else []
+    lane = brief["lane"]
+    keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
+    passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
+    latest = max(passes, key=lambda p: p["finished"], default={})
+    held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
+    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+        action = "Standby. Do not start workers or timers."
+    elif args.plan and deployer and args.plan not in plans:
+        action = "Outside the deployer's plans. Check the plan assignment."
+    elif mode == "programmatic":
+        action = "Verify activation and scheduler on the worker host. Reconcile receipts and boards before admission."
+    elif mode == "chat deployer":
+        action = "Use the chat check-in. Keep programmatic dispatch off."
+    else:
+        action = "Follow the manager assignments in the brief."
+    return dict(lane=lane, mode=mode, state=brief["state"], go=brief["go"], next_action=action,
+                brief=path.as_posix(), deployer=deployer["session"] if deployer else None,
+                deployer_plans=plans, selected_plan=args.plan, state_dir=str(args.state_dir),
+                last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
+                unresolved_local_holders=held, scheduler="not verified by local inspection")
+
+
+def queue(args, permit=None, *, snapshot=None):
+    path, text, brief = scope(args)
+    deployer = lane_deployer(text)
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, deployer), state=brief["state"], lines=[], candidates=[], holds=[],
                   attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
@@ -195,13 +233,16 @@ def queue(args, permit=None):
     active = [r for r in receipts(args.state_dir) if r["status"] in ACTIVE] if hasattr(args, "state_dir") else []
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
-        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first))
+        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+        dispatch_snapshot=snapshot))
     result.update(lines=lines, session=deployer["session"])
-    if not re.search(r"(?m)^- \*\*Programmatic dispatch:\*\* on\s*$", text):
+    if result["mode"] != "programmatic":
         result["holds"].append("existing deployer only, no programmatic dispatch authorized")
         return result
-    result["candidates"] = admissions(lines, args.plan, cap, per_tick,
-                                      [r for r in active if r["lane"] == brief["lane"]])
+    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
+    if snapshot is not None:
+        snapshot.limits = limits
+    result["candidates"] = admissions(lines, *limits)
     if first and not any(first == f"{p}/{c}" for p, c, _ in result["candidates"]):
         result["attention"].append(f"PRIORITY {first} not admitted, check scope, dependencies and capacity")
     for line in result["attention"]:
@@ -261,6 +302,47 @@ def remote_base(clone, spec, pushed_head=None):
     return match[1]
 
 
+def upstream_landings(source, dependency, repo):
+    """Resolve the actual changes required from another plan, if any."""
+    if dependency is None:
+        # A whole-plan dependency has no card receipt. Use only its recorded
+        # branch in this repository. Do not infer a release or project ref.
+        branch = dev._dev_branch_pairs(source).get(repo)
+        if not branch:
+            return ()
+        tip = dev._dev_remote_tip(repo, branch)
+        if not tip:
+            raise ValueError(f"cannot resolve {repo}:{branch}")
+        return ((repo, tip),)
+    if (not dev._DEV_REVIEW.fullmatch(dependency.task_id)
+            and "READY-PROOF" not in dependency.progress
+            and len(dev._dev_legacy_candidates(dependency.progress)) == 1):
+        sha = dev._dev_legacy_merge(source, dependency)
+        repository, _ = dev._dev_merge_repository(source, sha)
+        return ((repository, sha),)
+    board = dev._dev_board(source)
+    run = dev._dev_board_run(source.workspace, board)
+    if dev._DEV_REVIEW.fullmatch(dependency.task_id):
+        dev._dev_dependency_review(source, dependency, board, run)
+        return ()
+    return dev._dev_dependency_merge(source, dependency, board, run)
+
+
+def check_upstream(ctx, spec, base):
+    # A closed task in another plan can be absent from this plan's branch.
+    # Check the immutable landing against the same SHA the worker must start on.
+    dependencies = []
+    dev._dev_dependencies(ctx, dev._dev_task_row(ctx, spec.card), cross_plan=dependencies)
+    for number, dependency in dependencies:
+        label = f"Plan {number}" + (f" {dependency.task_id}" if dependency else "")
+        try:
+            for repo, sha in upstream_landings(context(number), dependency, spec.repo):
+                if repo.casefold() == spec.repo and not dev._dev_dependency_ancestor(spec.repo, sha, base):
+                    raise ValueError(f"integrate {repo}@{sha} into the destination before dispatch")
+        except ValueError as exc:
+            raise ValueError(f"unverified dependency {label}: {exc}") from exc
+
+
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     ctx = context(plan)
@@ -307,6 +389,7 @@ def prepare(key, admission, permit, args):
     base = remote_base(args.base_dir / spec.repo.split("/")[1], spec)
     if grant.get("base_sha", base) != base:
         raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
+    check_upstream(ctx, spec, base)
     chain = dev._dev_holder_chain(ctx, dev._dev_board(ctx), card)
     if chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
@@ -374,7 +457,8 @@ def tick(args):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         current()
         permit = json.loads((args.execute or args.preflight).read_text())
-        report = queue(args, permit)
+        snapshot = SimpleNamespace()
+        report = queue(args, permit, snapshot=snapshot)
         if not report["candidates"]:
             return report
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
@@ -382,7 +466,9 @@ def tick(args):
             raise ValueError("need current deployer, brief, activation reference and unexpired permission")
         active = [r for r in receipts(folder) if r["status"] in ACTIVE]
         jobs = []
-        for plan, card, target in report["candidates"]:
+        excluded = set()
+        while len(jobs) < min(args.limit, len(report["candidates"])):
+            plan, card, target = report["candidates"][len(jobs)]
             key = plan + "/" + card
             try:
                 job = prepare(key, target, permit, args)
@@ -396,8 +482,12 @@ def tick(args):
                 active.append(dict(repo=job.spec.repo, paths=job.paths))
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                 report["holds"].append(f"{key}: {reason(exc)}")
-            if len(jobs) >= args.limit:
-                break
+                if not hasattr(snapshot, "select"):
+                    break
+                # Only the failed card and later slots can change. Keep the prepared prefix.
+                excluded.add(key)
+                report["lines"] = snapshot.select(excluded)
+                report["candidates"] = admissions(report["lines"], *snapshot.limits)
         if not args.execute or not jobs:
             report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model,
                                        repo=j.spec.repo, base=j.expected_base) for j in jobs]
@@ -424,6 +514,7 @@ def main():
     scope_args.add_argument("--plan", type=int)
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
     parser.add_argument("--limit", type=int, default=1, choices=range(1, 5))
@@ -431,7 +522,7 @@ def main():
     parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
     parser.add_argument("--muse-cli-login", action="store_true")
     args = parser.parse_args()
-    if args.status and (args.execute or args.preflight):
+    if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
@@ -439,6 +530,8 @@ def main():
     try:
         if args.status:
             report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
+        elif args.inspect:
+            report = inspect_scope(args)
         else:
             report = tick(args)
         code = int(bool((args.execute or args.preflight) and report.get("holds"))

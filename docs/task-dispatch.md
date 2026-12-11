@@ -5,10 +5,13 @@ Use `scripts/task_dispatch.py` from an astrid-dev checkout with [Otto installed]
 ## Inspect without starting
 
 ```sh
+python3 scripts/task_dispatch.py --inspect --lane timeline-format
 python3 scripts/task_dispatch.py --lane timeline-format
 python3 scripts/task_dispatch.py --plan 102
 python3 scripts/task_dispatch.py --status
 ```
+
+Start with `--inspect` on current main. It shows the configured mode, dispatcher's plans, go and suggested next action without contacting a board. Check the named host and scheduler separately. An empty local state directory cannot establish that a lane is idle. A lane preview reads live boards for running deployers.
 
 A prepared, paused or finished lane returns no candidates. For a running lane read `attention` for review stops, waiting work and checks. Read `lines` for holds, replies and capacity. A plan must belong to a lane with a named deployer and the standalone line `- **Programmatic dispatch:** on` in Roles. Without it, raw Otto suggestions in `lines` are information for the existing deployer only. Filtering by plan preserves sibling reservations and waiting resumes. The dispatcher also applies the lane and per-pass limits across both providers. It does not launch a reviewer, a resumed holder or a multi-repository writer.
 
@@ -62,6 +65,8 @@ Pause old timers first. Use the same `--state-dir` as the scheduler for every st
 Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. A stale or dirty controller is refused. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
 
 Records use the current astrid-dev main. Product work uses the recorded plan branch. The dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. A moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
+
+For dependencies across projects, verify the upstream landing is present on the consuming branch. The dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
 
 ## Give one repair the next slot
 

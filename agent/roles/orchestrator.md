@@ -7,7 +7,15 @@ skill: true
 
 ## Responsibility
 
-Keep authorized manager sessions progressing.
+**First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane stays stopped regardless of its configured mode.
+
+| Mode in the brief | Who starts work | Your next step |
+| --- | --- | --- |
+| Plan managers, no named deployer | The assigned managers | Follow the manager procedure below. |
+| Chat deployer, named Deployer alone | The named deployer | Use the [chat check-in](orchestrator/orchestrate-deployer-lane.md#chat-check-in). |
+| Programmatic, named Deployer and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | Use the [programmatic check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). Verify the timer and receipts on the worker host. |
+
+`Ember: on` selects a worker for normal cards. It does not select the dispatcher. Local inspection reads configuration and receipts only. A missing receipt on your machine says nothing about another host. Resolve contradictory assignments before starting anyone.
 
 ## Authority
 
