@@ -25,14 +25,14 @@ Check the brief and the latest stop, go and activation messages first. On standb
 
 ### Programmatic check-in
 
-Every 30 minutes, check each lane separately. The [dispatcher](../../../docs/task-dispatch.md) reserves, starts and reports first attempts. Its shorter scheduled passes are mechanical. You own decisions and arrange acceptance, recovery and independent review with the authorized role. The chat procedure below applies only to chat lanes.
+Every 30 minutes, check each lane separately. The [dispatcher](../../../docs/task-dispatch.md) reserves, starts and reports first attempts. It opens the reservation progress PR. You, the orchestrator, publish progress PRs for repairs, releases, reviews and closures within your authority. If permission is missing, name the authorized publisher and follow through to landing. Arrange acceptance, recovery and independent review with the authorized role.
 
-1. **Reconcile the last pass.** On the worker host run `python3 scripts/task_dispatch.py --status`, the pulse and held commands above, then `python3 scripts/task_dispatch.py --lane <lane>`. Compare the scheduler’s last start and finish, receipts, board replies, progress PRs, branch tips and capacity across both providers. Check sibling plans even for a single-plan pass. A missing pass, repeated lock deferrals, or a stale RUNNING receipt needs investigation.
-2. **Recover before replacing.** For BLOCKED, RECONCILE or an unanswered claim, inspect the process, worktree, remote head, board and CI run. Distinguish provider access, infrastructure, a changed base and a product regression. Repair the cause once across affected plans. Recover unpushed work and missing posts. Confirm the old writer stopped before release. Route an existing attempt to supervised recovery. A one-shot process cannot receive a chat RESUME.
+1. **Reconcile the last pass.** On the worker host run `python3 scripts/task_dispatch.py --status`, the pulse and held commands above, then `python3 scripts/task_dispatch.py --lane <lane>`. Use the scheduler’s `--state-dir` for every dispatcher command. Read the lane, deployer and plan boards from their last cursors. Compare the scheduler’s last start and finish, receipts, replies, progress PRs, branch tips and capacity across both providers. Check sibling plans even for a single-plan pass. Investigate missed passes and repeated lock deferrals.
+2. **Recover before replacing.** After a restart or partial batch, [reconcile each receipt and reservation](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). For BLOCKED, RECONCILE or an unanswered claim, check the process, worktree, remote head, board and CI run. Preserve unpushed work and verify a post is missing before restoring it. Confirm the old writer stopped before release. Supervise retries from the recovered head. A one-shot worker cannot receive a chat RESUME.
 3. **Verify and land.** Check the exact worker, task tip, hosted run and outstanding claims of every READY-PROOF. Re-read the destination tip. If it advanced, integrate on the current base and repeat affected checks. Use the authorized [accept or close transition](../../../docs/workflow-transitions.md), check the merged result and land the progress record. For records on main retain the PR head, worker proof link, run, ruling and actual landing commit for review. Documentation checks do not prove product behavior.
 4. **Read each review stop now.** Use `task ready <plan>` and the review rows. Resolve due or open reviews with `review start`, a fresh independent reviewer over exact ranges, and `review verdict` within budget. A HOLD creates numbered findings. Permit eligible fixes and rerun the original failing gate. Keep unrelated plans moving. Never issue an author permit for a review.
 5. **Unblock the next pass.** For a new in-scope repair, record a bounded row in the plan’s tasks.md by progress PR. Include the triggering evidence, dependencies, owner of the wait, route, repository, paths and focused proof. Link the blocked card to the repair without a dependency cycle. After it lands, add the repair to the permit and set `"first": "<plan>/<card>"` for the next eligible slot. Remove the hint after admission. Preflight against fresh main. A merge decision belongs to the authorized integrator. A new task cannot grant merge authority, interrupt a writer, outrank a waiting resume or bypass scope, capacity, proof or review.
-6. **Post one lane STATUS.** Give the hour’s starts and closures, running holders and actual models, open slots and why, the most important blocker and cause, action taken, proof still owed, next owner and check time. If the scheduler or model is unavailable, stop that route and escalate only the decision you cannot make. Follow the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence) for the next check.
+6. **Post one lane STATUS.** Give the hour’s starts and closures, running holders and actual models, open slots and why, action taken and proof still owed. For each blocker give the cause or `unknown` with the next diagnostic, then the next owner and check time. Include the actual last comment ID read on each board in `cursor:` per the [board rules](../../shared/run-contract.md#coordination-boards-and-check-ins). If the scheduler or model is unavailable, stop that route and escalate only the decision you cannot make. Follow the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence) for the next check.
 
 ### Chat check-in
 
@@ -82,7 +82,7 @@ Mechanical reads, such as a CI run by id or a long log, go to cheap helpers.
 
 ## Decide it yourself
 
-Use the decisions below within the brief. The chat delivery and restart steps apply only to chat lanes.
+Use the decisions below within the brief. Chat delivery, restart and provider fallback instructions apply only to chat lanes. For programmatic dispatch, use [supervised recovery](#programmatic-check-in).
 
 Before you ask the Lead, check this list. Each is a decision the Lead has already handed you.
 
@@ -106,7 +106,7 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 
 - **Prove the card, not the world.** Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` ([manager rule 11](../manager.md)).
 - **Never leave a slot idle for a decision you could have taken.** "Waiting for the current card" is not a reason to leave a plan without a READY card.
-- **The deployer judges nothing.** Anything it posts to you is a decision for you. You don't start chats, deliver messages or publish progress PRs: those are the deployer's.
+- **The deployer judges nothing.** Anything it posts to you is a decision for you. In chat lanes the deployer starts chats, delivers messages and publishes progress PRs.
 - **Each ruling that covers more than one card reaches the lane brief's Standing rulings in the same PR.**
 
 ## Completion

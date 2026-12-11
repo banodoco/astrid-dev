@@ -53,6 +53,10 @@ Once activated, a scheduler can repeat the command per lane at staggered interva
 
 Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
 
+## Recover a timer or transfer hosts
+
+Pause old timers first. Use the same `--state-dir` as the scheduler for every status, preview and preflight. Compare each CLAIMING, CLAIMED, stale RUNNING and RECONCILE record with its individual board reservation, the progress branch and PR, the original process and `git worktree list` in the relevant base clone. A partial batch can leave receipts for cards that never acquired a reservation. Resolve missing or superseded posts and PRs before archiving the matching receipt. Release only confirmed stopped holders with `--expected-holder`. Supervise retries on the preserved task branch with a distinct holder. Establish one active host before resuming timers.
+
 ## Build from the current destination
 
 Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. A stale or dirty controller is refused. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
@@ -68,7 +72,7 @@ The runner removes clean worktrees and local task refs after pushing. Recover di
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_workers test_ember_runner
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.
