@@ -129,6 +129,9 @@ if os.environ.get("ASTRID_GH_CACHE_STATS") == "1":
     atexit.register(_report)
 
 
+_RATE_LIMIT_MAX_WAIT = 10
+
+
 def get(endpoint: str):
     """GET a GitHub REST endpoint as parsed JSON, free when it has not changed."""
     cached = _load(endpoint)
@@ -143,7 +146,7 @@ def get(endpoint: str):
             raise ValueError(f"gh api GET {endpoint} could not complete") from exc
         status, etag, body = _parse(result.stdout or "")
         delay = _rate_limit_delay(result.stdout or "") if attempt == 0 and result.returncode else None
-        if delay is None:
+        if delay is None or delay > _RATE_LIMIT_MAX_WAIT:
             break
         time.sleep(delay)
     if status == 304 and cached is not None:
@@ -155,7 +158,12 @@ def get(endpoint: str):
             pass
         return cached["body"]
     if status != 200 or result.returncode:
-        raise ValueError(f"gh api GET {endpoint} failed (exit {result.returncode or 1})")
+        detail = ""
+        if delay is not None and delay > _RATE_LIMIT_MAX_WAIT:
+            reset = re.search(r"(?im)^x-ratelimit-reset:\s*(\d+)", result.stdout or "")
+            timing = f"reset {reset[1]}" if reset else f"retry in {delay} seconds"
+            detail = f"; rate limited, {timing}"
+        raise ValueError(f"gh api GET {endpoint} failed (exit {result.returncode or 1}{detail})")
     try:
         parsed = json.loads(body)
     except ValueError as exc:

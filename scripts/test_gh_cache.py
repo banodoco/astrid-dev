@@ -80,14 +80,22 @@ class GhCacheTests(unittest.TestCase):
         _, run = self.run_get(response(200, etag=ETAG, body="2"))
         self.assertNotIn("-H", run.call_args.args[0])
 
-    def test_rate_limit_retries_after_reset(self):
-        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "400"})
+    def test_short_rate_limit_retries_after_reset(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "109"})
         with mock.patch.object(gh_cache.time, "time", return_value=100), \
                 mock.patch.object(gh_cache.time, "sleep") as sleep:
             result, run = self.run_get(limited, response(200, body='{"ok": true}'))
         self.assertEqual(result, {"ok": True})
         self.assertEqual(run.call_count, 2)
-        sleep.assert_called_once_with(301)
+        sleep.assert_called_once_with(10)
+
+    def test_rate_limit_long_wait_fails_fast(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1600"})
+        with mock.patch.object(gh_cache.time, "time", return_value=100), \
+                mock.patch.object(gh_cache.time, "sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, r"rate limited.*1600"):
+                self.run_get(limited, response(200, body='{"ok": true}'))
+        sleep.assert_not_called()
 
     def test_rate_limit_honors_retry_after(self):
         limited = response(429, code=1, headers={"Retry-After": "3"})
