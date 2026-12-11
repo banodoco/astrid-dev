@@ -4,7 +4,7 @@
 **Releases:** 18
 **State:** prepared — dispatcher selected, awaiting approval. No early build.
 **Go:** Pending owner approval, Lead assignment and explicit lane start
-**Orchestrator:** unassigned. Owns strategy, shared pins, integration and all seven queues.
+**Orchestrator:** route S, designated Codex session `01a266c5-867b-7000-b3de-8089d51846ab`, signing `portable-generation-orchestrator` after launch. Awaiting approval.
 **Reviewer:** fresh independent Astra session per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
 **Board:** `board: lane portable-generation` remains unopened
 
@@ -32,6 +32,8 @@ No lane branches cut. Wait for Release 18 to open. The Lead verifies each author
 
 **Parallel work.** After authority and each applicable R18-0, pursue 32’s contract, 133’s M1 and M2, 47’s installer baseline and 34’s offline evidence design independently. Inspect 12’s prerequisites and audit 25 early. Keep 17 paused. After F3 lands, release E1, M3 and C25-03 individually when their remaining conditions clear. After W4, 17 needs the narrow lift, IP2 needs both public references and RT2 needs RT1 and the reconciled host. After PG17-4, API1 can proceed even if render staging waits on 128. Do not delay unrelated tasks for a slow producer.
 
+**First dispatch after activation.** Check actual holds and [repository capacity](../../../agent/roles/orchestrator/lane-orchestrator.md#rules) across both worker pools. The initial records tasks all write Dev. Prefer 32, 133, 47 and 34, backfilling with 12 and 25 as capacity opens or if earlier tasks are held. Respect shared writers even when the tool admits more. Release each successor as its own evidence clears. After RS1, check capacity for three Astra cards in 32. After F3, check again for 12/E1, 133/M3 and 25/C25-03. No batch barrier.
+
 **Landing rule.** A producer’s final task can finish before its plan lands. The orchestrator keeps the affected consumer waiting until the Lead merges the producer, the consumer branch includes that revision and its focused replay passes. Recheck changed pins. If Modal lands first, IP4 still verifies both Modal and Wan on the joined revision. A change to a shared function has one writer at a time. Disjoint edits can progress concurrently with a recorded merge order.
 
 ## Queue
@@ -42,9 +44,9 @@ No lane branches cut. Wait for Release 18 to open. The Lead verifies each author
 
 **Option:** dispatcher
 
-One [deployer](../../../agent/roles/deployer.md) dispatches across all seven plans. The orchestrator owns judgment and task integration. No per-plan managers. Follow the [worker bindings](../../../agent/shared/run-contract.md#dispatcher-worker-bindings).
+One [deployer](../../../agent/roles/deployer.md) reports to this orchestrator and dispatches across all seven plans from one queue. The orchestrator sets priorities, resolves dependencies and owns task integration. No per-plan managers. Follow the [worker bindings](../../../agent/shared/run-contract.md#dispatcher-worker-bindings).
 
-- **Start.** After scope approval and release opening, the Lead records assignments, boards, cadence, worker limits and verified bindings on main. Record the owner's separate launch go before changing state. Follow [start-session](../../../agent/shared/workstreams/start-session.md). On pickup verify all seven plans, branch heads, holds, review budgets, reservations and outstanding replies against the boards. Post STATUS naming the next admissible tasks, decisions due and the evidence that clears each wait. Reconcile R18-0 as planning records with the Lead before any product edit. Identify the actual records path and authority separately from the product branch.
+- **Start.** After scope approval and release opening, the Lead verifies the designated session, records the single dispatcher, boards, cadence, worker limits and verified bindings on main. Record the owner's separate launch go before changing state. Follow [start-session](../../../agent/shared/workstreams/start-session.md). On pickup verify all seven plans, branch heads, holds, review budgets, reservations and outstanding replies against the boards. Post STATUS naming the next admissible tasks, decisions due and the evidence that clears each wait. Reconcile R18-0 as planning records with the Lead before any product edit. Identify the actual records path and authority separately from the product branch.
 - **Dispatch.** Follow the [dispatcher tick](../../../agent/roles/deployer/ember.md#dispatch-with-explicit-worker-bindings). Consider all plans each tick. Deliver replies and admissible resumptions first. Reserve each admitted READY card and give its worker the exact task, base, allowed scope and focused proof. Check both worker pools separately. A blocked project keeps its state without stopping unrelated work. Escalate ambiguous dependencies, overlapping writers and proof failures to the orchestrator.
 - **Proof.** Workers run focused CPU checks on pinned checkouts in the Agent worker environment or Dev checkout. The orchestrator verifies the merged result and owns full plan proof. A skipped or unexecuted required case blocks its claim. The Lead and Qualifier own installed and paid work under the [qualification bar](../qualification.md).
 - **Reviews.** Proposed maximum one RS1 after the machine contract and one final R for each plan. The orchestrator names each repository range including Dev records, requests an independent reviewer and records the [review](../../../agent/roles/manager/review.md). The deployer relays the request and result. Reconcile past rounds before allocating any. The [planning critique](../evidence/portable-generation/sense-check.md) consumes none.
@@ -62,7 +64,7 @@ One [deployer](../../../agent/roles/deployer.md) dispatches across all seven pla
 ## Roles
 
 - **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
-- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Dispatch all eligible build and records cards. Refer manual conditions, exceptions, conflicting scopes and cross-repository proofs to the orchestrator. Before activation add the real session, writer and start limits, deployer board and seven plan board references per [setup](../../../agent/shared/workstreams/switch-to-deployer.md#procedure). No manager takeover for these unstarted queues. Wait for a Lead ACTIVATE addressed to that session.
+- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Dispatch all eligible build and records cards. Refer manual conditions, exceptions, conflicting scopes and cross-repository proofs to the orchestrator. Before activation add the single dispatcher session, writer and start limits, deployer board and seven plan board references per [setup](../../../agent/shared/workstreams/switch-to-deployer.md#procedure). No manager takeover for these unstarted queues. Wait for a Lead ACTIVATE addressed to that session.
 - **Ember:** on
 - **Astra:** X, S
 - **Reviewer:** each S review needs a fresh read-only Astra session, requested by the orchestrator with its precise range. Keep it separate from its authors.
@@ -71,7 +73,7 @@ One [deployer](../../../agent/roles/deployer.md) dispatches across all seven pla
 
 ## Standing rulings
 
-- **Owner direction (11 Dec 2026).** Dispatcher only. Every N task uses Muse Ember, including records work. Every X and S task uses Astra. No fallback or early implementation. These settings route future work only. Keep the lane prepared until approval. No standby sessions, claims, product branches, launches or paid work.
+- **Owner direction (11 Dec 2026).** The Codex session preparing this brief will orchestrate one lane and supervise one dispatcher after approval. Every N task uses Muse Ember, including records work. Every X and S task uses Astra. No fallback or early implementation. These settings route future work only. Keep the lane prepared until approval. No standby sessions, claims, product branches, launches or paid work.
 - **Base decision.** Use the approved Release 18 integration point descended from Release 17. Never stack this lane on the raw 132 or 128 branches. Before 32, verify the CT-6 behavior on that base or agree a narrow reconciliation with the Lead. Before rented rendering, verify 128 and its matched Runtime. Hold the affected consumer alone. See the [rehearsal](../evidence/portable-generation/process.md#branch-and-dispatch-rehearsal).
 - **Release authority:** [Release 18](../../18.md#rulings) remains provisional. Its Lead decides cross-lane pins and merges within approved scope.
 
