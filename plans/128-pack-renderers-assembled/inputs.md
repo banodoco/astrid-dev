@@ -64,7 +64,7 @@
 
 - **D5 — Plan 11 (Three.js as a pack).** *Decided by the owner on 7 Dec 2026:* Plan 11 is cancelled as superseded: this plan replaces its export route and app routing. Moving the three.js code into its own pack is filed as banodoco/astrid-dev#3319, tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code. The Lead updates the Release 18 scope.
 
-- **D6 — One internal runner interface.** On 11 Dec 2026 the owner requested “Update Plan 128 with CR-10 for Release 18” in the planning chat. Keep D2 and D5. The change concerns how bundled and pack renderers run after lookup. It grants no Release 17 work or new permission to run pack code. The existing final review covers CR-10.
+- **D6 — One internal runner interface.** On 11 Dec 2026 the owner revised the original Release 18 placement in the planning chat and requested “Bring the cleanup forward to Release 17 and flag the editor test dependency” ([planning PR](https://github.com/banodoco/astrid-dev/pull/4049)). CR-10 is a Release 17 task. It stays blocked on CR-9, which remains in Release 18 with RS1.3a. The Lead and dependable orchestrator must reconcile the order before dispatch. D2, D5, the limit on Remotion fix attempts and pack execution permissions still apply. The existing final review covers CR-10.
 
 ## Source identities
 
