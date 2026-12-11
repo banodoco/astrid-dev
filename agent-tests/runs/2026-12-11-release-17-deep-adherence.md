@@ -134,7 +134,7 @@ No reusable guidance ambiguity was established. Plan 35 is a plan-record correct
 - Dependable record/terminal routes: #2795/7609759756, #2795/7609614790 and #2795/7609614809.
 - H3 exact transition routes: #3900/7609665041, #3900/7609812233 and reader-state addendum #3900/7609862293.
 - Plan 87 tooling issue/request: banodoco/astrid-dev#4018 and #2848/7609701129.
-- Release master and this run sheet updated in one record-only PR. No product code, worker, branch history, venue, qualification verdict or publication changed by this audit.
+- Release master and this run sheet updated in record-only PR #4020. Lead report #2696/7610076344 and owner pulse #2696/7610078068 are posted. No product code, worker, branch history, venue, qualification verdict or publication changed by this audit.
 
 ## Round 2
 
