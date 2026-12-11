@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested preparation of the Release 18 portable generation lane in Codex, 11 December 2026. Scope is queued. No launch, paid use, product change or waiver of earlier prerequisites follows from preparation.
+**Scope decision:** Pending — the owner requested preparation of the Release 18 portable generation lane in Codex, 11 December 2026. Scope is queued. No launch, paid use, product change or waiver of earlier prerequisites follows from preparation. Next: owner records the selected slice and any exceptions before dispatch.
 
 **Prior art:** Plan 32's 9 November review at `7209ffcc7` identified E1. R17 already has an engine point, two contributions, a managed native Wan session and a separate VibeComfy execution path. The source map below supersedes the earlier wiring assumptions.
 

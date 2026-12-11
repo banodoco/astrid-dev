@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026. Confirm the bounded scope, sequencing and review limit before activation.
+**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026. Confirm the bounded scope, sequencing and review limit before activation. Next: owner records the selected slice and any exceptions before dispatch.
 
 **Prior art:** [RunPod transport](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/packs/runpod/remote_placement.py#L127-L166) couples a pod claim to file transfer. [Modal jobs](https://modal.com/docs/guide/job-queue) return a call ID. [FunctionCall](https://modal.com/docs/reference/modal.FunctionCall) supports cancellation. [Model volumes](https://modal.com/docs/guide/model-weights) let the worker reuse pinned weights. Recheck SDK semantics and pin the supported version at R18-0.
 

@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026. Confirm the bounded scope, sequencing and review limit before activation.
+**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026. Confirm the bounded scope, sequencing and review limit before activation. Next: owner records the selected slice and any exceptions before dispatch.
 
 **Prior art:** [PR #260](https://github.com/banodoco/astrid-dev/pull/260) closed without merging its first-run artifacts. The [handoff](handoff.md) records partial real attempts. The handoff records a final empty census and observed balance delta for that window. Reconcile missing cells and any residual spend attribution separately. The current [GPU workstream](../../agent/shared/workstreams/gpu-validate.md) is the baseline. Plan 132’s approved RTX 5090 timing round is separate. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/34-real-gpu-proof) retain the full original scope, decisions and outstanding work.
 
