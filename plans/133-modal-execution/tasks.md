@@ -1,0 +1,23 @@
+# Tasks — Run a generation job on Modal
+
+[Plan](plan.md) · [Inputs](inputs.md)
+
+R18-0 is the first unit. Reconcile these cards against the locked scope and actual branch heads before any dispatch. Scope edits require a recorded ruling. Keep all unselected work out of this queue.
+
+**Task ids:** R18-0, M1, M2, M3, M4, M5, R.
+
+**Critical path:** R18-0 → M1 and M2 in parallel → M3 → M4 → M5 → R.
+
+**Test inventory:** Existing Agent machine point and remote CPU tests below. All cloud_tools and Modal tests are new. Run from Agent after the [worker setup](../../env/README.md).
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| R18-0 Pin inputs, reconcile the queue and identify any changed assumptions | N | none | astrid-dev `plans/133-modal-execution/inputs.md` and `tasks.md`, source inspection only | In astrid-agent run `git rev-parse origin/release/18/main origin/release/18/plan-133`. Record both IDs, compare the affected symbols with the planning sources and check every selector. In Dev run `python3 scripts/astrid_dev.py check`. | [ ] waiting on Release 18 base, D1–D2 and lane go. Check current SDK version, worker environment and optional dependency strategy before M1. |
+| M1 Specify the call lifecycle with an offline provider double | N | R18-0 | Agent new `tests/packs/cloud_tools/{fake_transport,test_lifecycle}.py` and pack-local transport interface under `astrid/packs/cloud_tools/` | `bash scripts/worker-env/agent-pytest.sh tests/packs/cloud_tools/test_lifecycle.py` exercises accepted, queued, running, failed, cancelled, expired and successful calls, with no network or credentials. | [ ] |
+| M2 Prepare a reproducible worker and bounded transfer | N | R18-0 | New `astrid/packs/cloud_tools/{worker,transfer}.py`, worker build manifest and `tests/packs/cloud_tools/test_transfer.py` | `bash scripts/worker-env/agent-pytest.sh tests/packs/cloud_tools/test_transfer.py` rebuilds a tiny admitted bundle offline. Check every declared digest and size, reject drift and traversal, keep job files out of the model cache and clean partial output. | [ ] |
+| M3 Register Modal and connect approved submission to the real SDK | X | M1, M2 | New `astrid/packs/cloud_tools/pack.yaml`, `extensions/generation.machine/{modal.yaml,machine.py}`, SDK pin and `transport.py`. X for the crash window between billing and recording the remote ID. Use F3 storage and permissions. | `bash scripts/worker-env/agent-pytest.sh tests/packs/cloud_tools/test_submit.py tests/core/extensions/test_generation_machine_point.py` runs the SDK adapter against intercepted calls. Reject unknown price, missing consent, stale approval, mismatched image and missing deployment before spawn. Persist intent before submit, then map attempt to call ID. Never resubmit an ambiguous attempt. | [ ] waiting on Plan 32 F3 landed on release/18/main and pinned in inputs.md. |
+| M4 Reattach, cancel and fetch without publishing twice | X | M3 | Pack-local `machine.py`, `transport.py`, `transfer.py` and `tests/packs/cloud_tools/test_recovery.py`. X for cancellation racing completion and lost responses. | `bash scripts/worker-env/agent-pytest.sh tests/packs/cloud_tools/test_recovery.py` interrupts before and after the call ID is durable. Reattach by ID or expose unknown state. Exercise duplicate delivery, cancellation without confirmation, expiry, corrupt results and late success. Assert one publication at most and no release of foreign resources. | [ ] |
+| M5 Run the ordinary H3 path through the provider and publish author instructions | N | M4 | Agent `tests/integrations/test_modal_generation_cpu.py` and `astrid/packs/cloud_tools/docs/SKILL.md`. Pin an approved tiny H3 fixture and use the pack with the offline transport. | `bash scripts/worker-env/agent-pytest.sh tests/integrations/test_modal_generation_cpu.py tests/integrations/test_remote_machine_cpu.py` goes through SDK, host, shipped worker and normal result import. Confirm H3 digest mismatch refuses, valid media imports once, no automatic fallback and RunPod still works. Record provider digest for Plan 34. | [ ] |
+| R Final review of the integrated scope and remaining claims | S | M5 | Read-only | One round under the [review workstream](../../agent/roles/manager/review.md). Log findings as R1.n with scope and proof. | rounds used: 0 of 1 |
+
+The release Qualifier owns paid trials. No task here uses live credentials, provisions infrastructure, deploys or uploads a project. A provider-side failure returns through the existing task API. If F3 cannot represent an ambiguous submission, stop at the boundary and return a minimal reproducer to Plan 32.

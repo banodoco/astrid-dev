@@ -1,8 +1,8 @@
-# 47 — Prove demanding frontend and backend packs
+# Prove demanding frontend and backend packs
 
 **Project:** Prove demanding frontend and backend packs
 
-**Goal:** Push frontend-only, backend-only and mixed UI/processing packs to their limits, proving real installation, running, upgrading and rollback under difficult cases.
+**Goal:** An author can install, use, update and roll back a separately distributed generation pack while a creator keeps working project media and understandable choices.
 
 **Status:** queued
 
@@ -10,41 +10,34 @@
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** 3–5 engineering days for the generation slice only
 
-**Waiting on:** owner/scope agreement; source and dependency checks
+**Waiting on:** Release 18 decision on the backend proof, lane go and the staged handoffs below. Frontend and mixed coverage remain separate.
 
-**Start:** [Astrid development skill](../../agent/start.md) and [shared run contract](../../agent/shared/run-contract.md). [Inputs](inputs.md) · [Tasks](tasks.md). The [catalog](../index.md) owns priority, status and owner.
+**Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 
-**Vision gaps:** [F-004 — Prove demanding frontend and backend packs](../../vision/gaps/F-004-pack-lifecycle.md) (primary).
+**Vision gaps:** [Demanding pack lifecycle](../../vision/gaps/F-004-pack-lifecycle.md) (primary) · [Portable generation](../../vision/gaps/F-008-portable-generation.md) (supporting).
 
-## Goal and scope
+**Contributes to closure:** F-004 backend lifecycle and F-008 step E. Verify externally installed engine resources, provider identity and a third-party tool through the public extension system.
 
-Push frontend-only, backend-only and mixed UI/processing packs to their limits, proving real installation, running, upgrading and rollback under difficult cases.
+## Outcome and scope
 
-**Included:** Substantial interactive UI, long-running backend jobs, mixed packs, dependency conflicts, interrupted updates, failed migrations and recovery with real project data.
+Deliver one demanding backend case for Release 18. An author with only the published pack API and documentation adds a separate engine fixture and a separately named provider. Exercise the normal installer, real metadata validation, a worker process, project media, a version transition, interruption and rollback. Use generated inputs and a local transport double. Keep author code independent of the test harness.
 
-**Draft refinement (26 November 2026):** Qualify the same whole React tool/extension artifact through local, hosted and declared native shell routes, including a creator-authorized live update and alternate view selection with the same project identity, operations, history and undo. Include compiled artifact compatibility, failed compilation/mount, lifecycle disposal, last-known-good rollback, versioned persisted state and pinned old rendering revisions. Exercise untrusted extension isolation/capability denials against the actual reviewed Plan 15 boundary; same-origin React and error boundaries are not a sandbox. Qualify independent build/backend environments, scoped grants and dependency failures. Plan 41 owns authoring; 101 delivery; reuse Plan 06 and Plan 78 rather than introducing another manager. See [native extension design](../100-language-independent-foundation/architecture.md#agent-authored-tools-and-replaceable-default-interfaces).
+Preserve the original frontend-only and combined React tool, alternate view, hosted and native shell, migration and project-data cases (47-1 through 47-5) for later scoping with Plans 41 and 101. Do not mark the wider project done on the backend result. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/47-pack-stress-tests) retain the full original scope, decisions and outstanding work.
 
-**Boundary:** Avoid duplicating finished Plan 06; qualify its contract, then file bounded defects and proposed fixes with evidence.
+## Existing work and decision
 
-## What this builds on
+Reuse [Plan 06](../06-packs/plan.md), the existing transaction tests and staged extension checks. Bundled Wan2GP alone cannot demonstrate that installed recipes work. Use a unique fixture pack ID, never replace the bundled pack. Earlier Plan 11 is cancelled. [Plan 128](../128-pack-renderers-assembled/plan.md) remains a separate renderer example. See [the decision record](inputs.md).
 
-[Plan 06 pack lifecycle](../06-packs/plan.md), [Plan 17 extension points](../17-vibecomfy-extensibility/plan.md) and [Plan 11 Three.js pack](../11-threejs-pack/plan.md). These are foundations to verify at current source revisions, not proof of a deployed result. Prefer reusing them over inventing another runtime or state owner.
+## Sequence and readiness
 
-## Proposed sequence
-
-1. Audit existing pack tests and find realistic coverage boundaries.
-2. Prepare demanding frontend, backend and combined pack fixtures with pinned dependencies.
-3. Verify install, creative use, upgrade and rollback across specified setups and negative cases.
-4. Publish reproducible proof and repair genuine failures without losing user project references.
+Audit fixtures after the lane opens. Build the installer fixture once F3 and W4 are available. Run the independent author journey when PG17-4 and M5 have landed. One writer owns the installed-pack fixture. Production fixes return to the owning plan with a minimal reproducer. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
 
 ## Interfaces and handoff
 
-Before product work, pin actual accepted base/donor revisions, implementation owners and dependencies. Consume existing pack/component/project contracts; produce a tested contract or working artifact and link exact product PRs. Never infer authorization from a draft.
+Take pinned F3, W4, M5 and PG17-4 commits from the integrated Agent, plus the public pack reference and exact customer install path. Record before and after inventories, selected recipe origin, effective contribution IDs and digests, task and media identity, rollback state and every undocumented instruction. Give Plan 34 the same installation instructions and an inventory on the joined candidate.
 
 ## Completion
 
-Publish reproducible proof and repair genuine failures without losing user project references. Record integrated candidate identity, real creator/agent outcomes and meaningful negative cases. Completion does not automatically close the associated vision gap.
-
-**Authorization:** Draft, unassigned, queued. Owner decision and focused checks are required before implementation.
+An external pack author can complete the journey with no private imports, hidden registration or checkout edits. Disabled and incompatible packs refuse before billing. A failed upgrade leaves the previous choice usable. A successful rollback restores the old selection and preserves already imported media. Mark proof from the source checkout separately from the installed artifact. Retain all other F-004 claims.

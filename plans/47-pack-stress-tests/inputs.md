@@ -4,16 +4,29 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — This draft records a proposed user-facing outcome, not a settled technical implementation. Next: choose the smallest independent scope and name an accountable owner.
+**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026 (Codex thread `01a266c5-867b-7000-b3de-8089d51846ab`). Confirm the bounded scope, sequencing and review limit before activation.
 
-**Prior art:** [Plan 06 pack lifecycle](../06-packs/plan.md), [Plan 17 extension points](../17-vibecomfy-extensibility/plan.md) and [Plan 11 Three.js pack](../11-threejs-pack/plan.md). Next: inspect exact latest code and retained contributor work and pin revision identity.
+**Prior art:** Agent `astrid/core/pack/transaction.py` already validates staged extensions. `tests/core/extensions/test_installed_provider_host.py` installs a real Git group for H3. Recipe discovery in `astrid/core/generation/engine_recipe.py` currently scans bundled roots. Coverage must exercise distinct installed roots, the registered key and a worker-visible pinned recipe. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/47-pack-stress-tests) retain the full original scope, decisions and outstanding work.
 
-**Approach:** Pending — Reuse existing Astrid and Hivemind interfaces before creating new abstractions. Next: compare alternatives on actual source.
+**Approach:** Prefer two very small external packs over another bundled special case. Build the pack fixtures in ordinary v3 format from public [authoring guidance](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/docs/packs/creating-packs.md). Splitting the author from the installer makes undocumented expectations visible. Never relax path or admission checks.
 
-**Challenge:** Pending — Shared boundaries and maintenance risks need an independent simplification review where impactful. Next: record proportional review and its decision.
+**Challenge:** Independent Astra planning review in [evidence](evidence/sense-check.md). Resolve any blocking findings before readiness.
 
-**Proof and limits:** Pending — Real acceptance examples and supported matrix must be chosen. Next: freeze reproducible success, refusal and recovery scenarios.
+**Proof and limits:** Local Git repositories, temporary projects and offline CPU execution only. The Qualifier repeats the journey on an installed candidate. Defer performance, broad pack-store availability and the live matrix. No new release rights.
+
+**Review rounds:** Pending — propose R (at most 1) for the author and rollback boundary. Planning critiques do not consume execution rounds.
+
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
+
+## Owner decisions
+
+- D1 — Pending. Recommend only the backend generation slice for Release 18, retaining the original broader [frontend and mixed scope](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457a37170905d624946ec2943c866/plans/47-pack-stress-tests/plan.md). Use a fresh author who wrote neither integration.
+- D2 — Pending. Require the candidate’s existing approved install route. If installed executable entries cannot be admitted, report the exact missing capability and route it to the relevant owner before claiming success. No sideloading or private imports.
 
 ## Source identities
 
-At execution record actual App, Agent, Runtime, Hivemind and astrid-dev SHAs as applicable. Do not treat these proposed links as verified implementation readiness.
+Planning references only. [Agent](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234) at `fc7f52217183ef595262af63df6bab43e8863234`, [Dev](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866) at `373d248fbb6457a37170905d624946ec2943c866`. Reconcile on the actual Release 18 base under R18-0. Record astrid-agent `release/18/main` and `release/18/plan-47` SHAs, retained upstream commits, fixture identities and proof commands before affected work. Land through that plan branch into the release branch. None cut by this proposal.
+
+## References
+
+[Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)
