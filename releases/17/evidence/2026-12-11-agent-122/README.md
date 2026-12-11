@@ -1,0 +1,29 @@
+# Release 17 · Agent 122 landing check, 11 December 2026
+
+**Hold [Agent #778](https://github.com/banodoco/astrid-agent/pull/778).** The [Lead decision](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7636291279) keeps the shared Agent client and lock changes behind this gate. Runtime 38 already landed. No release branch moved in this check.
+
+## Exact inputs
+
+| Run | Commit | Matched job | Test IDs |
+| --- | --- | --- | ---: |
+| [Release base](https://github.com/banodoco/astrid-agent/actions/runs/48770648105) | `fc7f52217183ef595262af63df6bab43e8863234` | [Ubuntu unit 1 of 8](https://github.com/banodoco/astrid-agent/actions/runs/48770648105/job/149933597696) | 6,013 |
+| [PR](https://github.com/banodoco/astrid-agent/actions/runs/48868412190) | `5c48d63d8f9559c0db2950312295b37d457dc96d` | [Ubuntu unit 1 of 8](https://github.com/banodoco/astrid-agent/actions/runs/48868412190/job/150277945781) | 6,019 |
+
+Full logs of the matched jobs give **[1 regression](regression.txt), [2 failures without a baseline](no-baseline.txt), [90 inherited](preexisting.txt), 0 fixed and [16 missing](missing.txt)**. No manual exclusions. Both logs have terminal pytest summaries. The aggregate unit job failed on this shard. The landing reference and fast checks passed. The run reader refused because [boundary](https://github.com/banodoco/astrid-agent/actions/runs/48868412190/job/150277945513) still reported in progress despite a success conclusion, a completion timestamp and all ten steps complete. The shard comparison below does not clear the run.
+
+## What must be resolved
+
+- [SW-1a follow-up #4056](https://github.com/banodoco/astrid-dev/issues/4056) covers the two new HostedBindingTests. Ordinary CI loaded a checkout module where the test expected the installed module and lacked the focused workflow’s source-binding record. Keep the existing assertions and negative control.
+- The cancellation test observed two attempts instead of one with a caller-owned root. [The previous PR run](https://github.com/banodoco/astrid-agent/actions/runs/48867991887/job/150276440739) at the same head failed both parameter values. The test file is unchanged. Check the execution path and reproduce before assigning cause.
+- All missing IDs come from unchanged `tests/core/generation/test_listing.py`. The PR selects one shard. Compare all shards before deciding whether coverage moved or disappeared.
+- The [separate Lanes run](https://github.com/banodoco/astrid-agent/actions/runs/48779480319) had 843 inherited failures, no new failures and no missing IDs against [its base](https://github.com/banodoco/astrid-agent/actions/runs/48770647972). The [full CI dispatch](https://github.com/banodoco/astrid-agent/actions/runs/48884883058) tests the original head. A repair needs its own proof on the updated head.
+
+## Reproduce the matched shard comparison
+
+From astrid-dev in a fresh scratch directory for the logs, run the following. Expect exit 1 for the recorded pair.
+
+```sh
+gh api repos/banodoco/astrid-agent/actions/jobs/149933597696/logs > base.log
+gh api repos/banodoco/astrid-agent/actions/jobs/150277945781/logs > proof.log
+python3 -I env/baseline-diff.py --strict --baseline r17=base.log --candidate proof.log --out by-id
+```
