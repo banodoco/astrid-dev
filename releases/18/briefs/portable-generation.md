@@ -2,10 +2,10 @@
 
 **Lane:** portable-generation
 **Releases:** 18
-**State:** prepared — scope proposal only
+**State:** prepared — dispatcher selected, awaiting approval. No early build.
 **Go:** Pending owner approval, Lead assignment and explicit lane start
-**Orchestrator:** local Codex session proposed, route S for shared pins and integration. Unassigned.
-**Reviewer:** independent high-judgment reviewer per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
+**Orchestrator:** unassigned. Owns strategy, shared pins, integration and all seven queues.
+**Reviewer:** fresh independent Astra session per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
 **Board:** `board: lane portable-generation` remains unopened
 
 ## Outcome
@@ -18,15 +18,15 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | After scope, go, D1/D2 and reconciliation of T8 and the Plan 132 baseline. F3 supplies the reviewed, landed SDK and host contract | astrid-agent `release/18/plan-32` |
-| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after F3 lands, the first GPU record is read and the earlier completion gate is met or explicitly varied. W4 hands off the native entry | astrid-agent `release/18/plan-12` |
-| [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | After go and its D1/D2. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent `release/18/plan-133` |
-| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | After W4 lands and the owner lifts the pause for these rows. PG17-4 freezes the example | astrid-agent `release/18/plan-17` |
-| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | After go and confirmed install route. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent `release/18/plan-47` |
-| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit after go. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent `release/18/plan-25` |
-| [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | After go for offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev `release/18/plan-34` |
+| [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | After scope, go, D1/D2 and reconciliation of T8 and the Plan 132 baseline. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
+| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after F3 lands, the first GPU record is read and the earlier completion gate is met or explicitly varied. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
+| [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | After go and its D1/D2. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
+| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | After W4 lands and the owner lifts the pause for these rows. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
+| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | After go and confirmed install route. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
+| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit after go. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
+| [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | After go for offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
 
-No branches cut. Each base is that repository's future `release/18/main`. The Lead records its SHA at cut. Every plan needs its own recorded decisions, review allowance and R18-0 scope reconciliation before implementation. R18-0 for Plan 12 may inspect prerequisites early. A plan number here denotes only its listed slice.
+No lane branches cut. Wait for Release 18 to open. The Lead verifies each authorised integration base, ancestry and pins before cutting plan branches. Dev records PRs use `main` for proof and landing. Branch entries are planned routing metadata. Every R18-0 is Dev records work with read-only access to the named product revisions. An existing branch name alone establishes no base. Every plan needs its own recorded decisions, review allowance and R18-0 scope reconciliation before implementation. After activation, Plan 12 may inspect prerequisites before F3 lands. A plan number here denotes only its listed slice.
 
 **Strategy.** Keep generation, the public author journey and local return together until one installed candidate proves all three. The dependency chain runs from F3 through W4 and PG17-4 to both IP4 and MIX, then qualification and Q3. M5 also gates IP4. Every project can have work in flight as soon as its own prerequisites allow. There is no fixed number of concurrent projects, managers or lanes.
 
@@ -40,12 +40,14 @@ No branches cut. Each base is that repository's future `release/18/main`. The Le
 
 ## How it runs
 
-**Option:** chatgpt proposed with one lane orchestrator and a [deployer](../../../agent/roles/deployer.md) dispatching ready tasks across all seven plans, following the [Release 17 pattern](../../17.md#lanes). The orchestrator owns the strategy and all plan-level judgment. This route uses no simultaneous per-plan managers.
+**Option:** dispatcher
 
-- **Start.** After approval, the Lead records real assignments, boards, cadence, release and lane worker limits, worker routes and the owner's go on main. Follow [start-session](../../../agent/shared/workstreams/start-session.md). On pickup verify all seven plans, branch heads, holds, review budgets, reservations and outstanding replies against the boards. Post STATUS naming the next admissible tasks, decisions due and the evidence that clears each wait. Reconcile R18-0 as planning records with the Lead before any product edit. Identify the actual records path and authority separately from the product branch.
-- **Dispatch.** Follow [deployer procedure](../../../agent/roles/deployer/chatgpt.md). Consider all plans each tick. Deliver replies and admissible resumptions first. Reserve each admitted READY card and give its worker the exact task, base, allowed scope and focused proof. Use the existing held and free reports and live account availability. A blocked project keeps its state without stopping unrelated work. Escalate ambiguous dependencies, overlapping writers and proof failures to the orchestrator.
+One [deployer](../../../agent/roles/deployer.md) dispatches across all seven plans. The orchestrator owns judgment and task integration. No per-plan managers. Follow the [worker bindings](../../../agent/shared/run-contract.md#dispatcher-worker-bindings).
+
+- **Start.** After scope approval and release opening, the Lead records assignments, boards, cadence, worker limits and verified bindings on main. Record the owner's separate launch go before changing state. Follow [start-session](../../../agent/shared/workstreams/start-session.md). On pickup verify all seven plans, branch heads, holds, review budgets, reservations and outstanding replies against the boards. Post STATUS naming the next admissible tasks, decisions due and the evidence that clears each wait. Reconcile R18-0 as planning records with the Lead before any product edit. Identify the actual records path and authority separately from the product branch.
+- **Dispatch.** Follow the [dispatcher tick](../../../agent/roles/deployer/ember.md#dispatch-with-explicit-worker-bindings). Consider all plans each tick. Deliver replies and admissible resumptions first. Reserve each admitted READY card and give its worker the exact task, base, allowed scope and focused proof. Check both worker pools separately. A blocked project keeps its state without stopping unrelated work. Escalate ambiguous dependencies, overlapping writers and proof failures to the orchestrator.
 - **Proof.** Workers run focused CPU checks on pinned checkouts in the Agent worker environment or Dev checkout. The orchestrator verifies the merged result and owns full plan proof. A skipped or unexecuted required case blocks its claim. The Lead and Qualifier own installed and paid work under the [qualification bar](../qualification.md).
-- **Reviews.** Proposed maximum one RS1 after the machine contract and one final R for each plan. The orchestrator requests an independent reviewer for the exact range and records the [review](../../../agent/roles/manager/review.md). The deployer relays the request and result. Reconcile past rounds before allocating any. The [planning critique](../evidence/portable-generation/sense-check.md) consumes none.
+- **Reviews.** Proposed maximum one RS1 after the machine contract and one final R for each plan. The orchestrator names each repository range including Dev records, requests an independent reviewer and records the [review](../../../agent/roles/manager/review.md). The deployer relays the request and result. Reconcile past rounds before allocating any. The [planning critique](../evidence/portable-generation/sense-check.md) consumes none.
 - **Check-ins.** Follow [lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence). Report changed bases, overdue decisions, proofs awaiting acceptance and ready work left undispatched with its reason.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md). The deployer uses mechanical task acceptance only. The orchestrator handles exceptions and opens plan PRs. The Lead lands 32, then 12 and 133 in either order. Land 17 after 12, 47 after 17 and 133, and 25 after 17 and the render handoff. Either 25 or 47 can land first. Recheck the other on the merged tree. Land 34 after the installed trials. Record each landing and replay the affected proofs on the joined candidate.
 
@@ -60,14 +62,17 @@ No branches cut. Each base is that repository's future `release/18/main`. The Le
 ## Roles
 
 - **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
-- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Proposed for ordinary READY tasks. Route manual checks, exceptions, conflicting scopes, unproved claims and multi-repository proofs to the orchestrator. Before activation the Lead adds the actual session, limits, deployer board and plan board references under the [deployer setup](../../../agent/shared/workstreams/switch-to-deployer.md). No dispatch authority while prepared. The deployer waits for the Lead’s ACTIVATE addressed to its assigned session.
-- **Reviewer:** one fresh independent session per authorized review.
+- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Dispatch all eligible build and records cards. Refer manual conditions, exceptions, conflicting scopes and cross-repository proofs to the orchestrator. Before activation add the real session, writer and start limits, deployer board and seven plan board references per [setup](../../../agent/shared/workstreams/switch-to-deployer.md#procedure). No manager takeover for these unstarted queues. Wait for a Lead ACTIVATE addressed to that session.
+- **Ember:** on
+- **Astra:** X, S
+- **Reviewer:** each S review needs a fresh read-only Astra session, requested by the orchestrator with its precise range. Keep it separate from its authors.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run) chain.
 - **Owner:** controls scope, exceptions, go, spend and publication.
 
 ## Standing rulings
 
-- **Preparation only:** Populate and independently critique the Release 18 lane. No launch, waiver of an older hold or use of a paid account follows (owner request in Codex, 11 Dec 2026).
+- **Owner direction (11 Dec 2026).** Dispatcher only. Every N task uses Muse Ember, including records work. Every X and S task uses Astra. No fallback or early implementation. These settings route future work only. Keep the lane prepared until approval. No standby sessions, claims, product branches, launches or paid work.
+- **Base decision.** Use the approved Release 18 integration point descended from Release 17. Never stack this lane on the raw 132 or 128 branches. Before 32, verify the CT-6 behavior on that base or agree a narrow reconciliation with the Lead. Before rented rendering, verify 128 and its matched Runtime. Hold the affected consumer alone. See the [rehearsal](../evidence/portable-generation/process.md#branch-and-dispatch-rehearsal).
 - **Release authority:** [Release 18](../../18.md#rulings) remains provisional. Its Lead decides cross-lane pins and merges within approved scope.
 
 ## Context
@@ -86,12 +91,12 @@ No branches cut. Each base is that repository's future `release/18/main`. The Le
 
 ## Owner only
 
-- Confirm this grouping, the proposed deployer route, the selected slices, R18-0 reconciliation and proposed review limits. Decide [32 D1/D2](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 D1–D3](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and the [17 narrow lift](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions). Defaults preserve earlier gates.
+- Confirm this grouping, the selected slices, R18-0 reconciliation and proposed review limits. Decide [32 D1/D2](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 D1–D3](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and the [17 narrow lift](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions). Defaults preserve earlier gates.
 - Confirm explicit predeployed Modal selection, one-job limits, [managed targets, transfer limits and rented render](../../../plans/25-cloud-assist-v1/inputs.md#owner-decisions), installed pack policy and mandatory controls in the other plans. Give a separate lane go. Require separate written cost, data, time, region and cleanup limits before any upload, deployment or charge. Only the owner can change scope, approve spend or authorize publication.
 
 ## Launch
 
-Held. This is a preparation note. The Lead prepares the actual role-specific launch messages under [start-session](../../../agent/shared/workstreams/start-session.md#procedure) with installation, brief, creator and the current Remember block. Only the owner sends the orchestrator launch.
+Held. The route decision confers no authority to run. At pickup check the [launch checklist](../evidence/portable-generation/process.md#activation-checklist). The Lead prepares the actual role-specific launch messages under [start-session](../../../agent/shared/workstreams/start-session.md#procedure) with installation, brief, creator and the current Remember block. Only the owner sends the orchestrator launch.
 
 ```text
 HOLD. No launch message issued. Use releases/18/briefs/portable-generation.md on banodoco/astrid-dev main only after the actual Lead, scope, assignments and owner go are recorded.

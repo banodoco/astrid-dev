@@ -6,14 +6,14 @@
 
 | Grouping and order | Run option | Cut line | Coordination | Owner attention |
 | --- | --- | --- | --- | --- |
-| One lane. Shared contract first, engines and providers in parallel, installed and hybrid journeys before qualification | chatgpt with deployer, S for pins | Preserve controls, move unproven claims together | One owner for shared Agent symbols and one Dev evidence handoff, stagger with Host and Green | One lane conversation plus explicit approvals |
+| One lane. Shared contract first, engines and providers in parallel, installed and hybrid journeys before qualification | Dispatcher with explicit worker bindings | Preserve controls, move unproven claims together | One owner for shared Agent symbols and one Dev evidence handoff, stagger with Host and Green | One lane conversation plus explicit approvals |
 | Put installation with Green and cloud assistance with Host, retain contract, packs and evidence here | chatgpt, S here and existing lane routes elsewhere pending Lead assignment | Same controls, delay combined claims if either external lane slips | Two extra cross-lane handoffs for IP4 and the hybrid receipt, shared CI and identical candidate pins | Three lane conversations and more coordination for each pin change |
 
 Recommend one lane because the same public selection, host publication and installed comparison need a common decision maker. A separate orchestrator for rendering becomes useful if the renderer acquires its own substantial delivery strategy and an independent acceptance bar. Revisit at the first demonstrated production gap. Keep independent performance measurement outside either grouping.
 
 ## Match the execution route to the work
 
-The [Release 17 lanes](../../../17.md#lanes) pair orchestrators with deployers. For these bounded tasks the proposed deployer can reserve work across every project. The orchestrator owns choices, dependencies and reviews. A per-project manager is a different route when a project needs sustained direction. Choose one execution owner for each queue, with a recorded handover before changing routes.
+The [Release 17 lanes](../../../17.md#lanes) pair orchestrators with deployers. For these bounded tasks the selected dispatcher can reserve work across every project. The orchestrator owns choices, dependencies and reviews. A per-project manager is a different route when a project needs sustained direction. Choose one execution owner for each queue, with a recorded handover before changing routes.
 
 A [grouping guideline](../../../../agent/roles/leader/lane-orchestrators.md#grouping-and-route-criteria) discusses placing managers on a particular machine. It supplies no limit on the number of strategies, lanes or projects. An earlier two-manager scheduling simulation is withdrawn. Test the actual dispatcher, named worker routes, shared writers, CI and physical machines instead.
 
@@ -44,7 +44,7 @@ The producer posts one line in the existing board record with landed SHA, digest
 
 Before go, compare `python3 scripts/astrid_dev.py release status 18 --check` with the plan cards and simulate the waits above. A fresh snapshot proves record freshness only. At the first two landings sample time from producer acceptance to release landing to consumer replay, counts of missing pins, skipped proofs, reopened contracts and duplicate edits. Today these operational counts are unknown. Link examples to the Release 18 Otto adoption evidence if relevant. If the handoff line prevents a real mistake, propose that single example for the existing lane template and replay fixtures. If it duplicates the dispatch record, remove it. Avoid introducing a second tracking system.
 
-## Rehearsal of the proposed deployer route · 11 Dec 2026
+## Rehearsal of the selected dispatcher route · 11 Dec 2026
 
 At `c879c2f0` the planner read all 48 task rows with the repository’s Otto reader and modeled 22 additional events for landings, consumer confirmation, freeze and receipts. Cross-project edges were interpreted from the brief. The model assumes decisions and access are resolved unless deliberately held. It makes no prediction of wall time.
 
@@ -54,3 +54,35 @@ At `c879c2f0` the planner read all 48 task rows with the repository’s Otto rea
 - The existing admission function in `scripts/otto_dev.py` passed 54 synthetic combinations of free workers, writer limits, per-tick starts and account availability. With no room it admitted nothing. With room it admitted the waiting reply before new starts. These are fixture values only. The prepared brief has no assigned deployer or authorization.
 
 The seven readiness dry runs still refuse activation. Each needs actual decisions, an agreed review allowance and a running lane. Plan 17 also retains its pause. The rehearsal checks scheduling logic only. Before dispatch complete the existing card checks, confirm the record-only preparation route, verify the actual worker environment and test the live admission report against the authorized boards.
+
+## Branch and dispatch rehearsal
+
+**Decision on 11 December 2026.** Prepare only. No early start. Use the actual Release 18 base when authorised and verify that it contains the intended Release 17 changes. Recheck all heads at opening. These disposable Git merge simulations tested textual compatibility only.
+
+| Trial against Agent `fc7f5221` | Observation | Consumer decision |
+| --- | --- | --- |
+| [132](https://github.com/banodoco/astrid-agent/compare/fc7f52217183ef595262af63df6bab43e8863234...f7b2a7df340bb84edeaa973c4fc0c027251d85c2) | 25 commits ahead and 70 behind. No common changed files. Clean trial merge. | Reconcile CT-6 before 32 uses it. Check settlement, cancelled or failed collection, reset and reuse on the actual joined revision. |
+| [128](https://github.com/banodoco/astrid-agent/compare/fc7f52217183ef595262af63df6bab43e8863234...d7fce4e35ece5bbc618c51fbf279a8f984b1157a) | 28 ahead and 114 behind. 18 overlapping paths. Eight conflicts including both Runtime locks and generated clients, also with 132 merged first. | Wait for renderer authority and matched Runtime before 25's rented rendering. Review the shared host even if Git merges it. Keep independent work available. |
+
+**Dispatch.** The [lane](../../briefs/portable-generation.md#roles) supersedes the earlier account simulation. One dispatcher covers all seven queues. Every normal task, including each R18-0, goes to Muse Ember. X and S go to Astra. Review requests use fresh independent Astra reviewers. The plan number is part of every holder because R18-0 repeats. Test routing using actual rows, independently of readiness. A route assignment alone clears no hold.
+
+**Routing results.** All seven readiness dry runs refused activation with no edits or posts. In an isolated fixture, the actual release reader resolved all 40 non-review cards to a single declared repository each. Eight S review rows stayed outside worker admission. Each R18-0 showed a machine-readable hold. The in-memory dispatch rehearsal exercised all 26 N card specifications against the Ember runner, with a mock board, and verified the expected admissions for 13 X and one S build card. No worker ran. See the [regression tests](../../../../scripts/test_astra_dispatch.py).
+
+| Plan | Muse Ember N | Astra X | Astra S build | Independent Astra S reviews |
+| --- | ---: | ---: | ---: | ---: |
+| 32 | 2 | 4 | 1 | 2 |
+| 12 | 4 | 2 | 0 | 1 |
+| 133 | 4 | 2 | 0 | 1 |
+| 17 | 4 | 1 | 0 | 1 |
+| 47 | 4 | 1 | 0 | 1 |
+| 25 | 4 | 3 | 0 | 1 |
+| 34 | 4 | 0 | 0 | 1 |
+
+**Preflight only.** The planning host listed `gpt-6.3-astra` for Codex workers and had the Muse CLI installed. The [Ember path](../../../../agent/shared/run-contract.md#muse-ember-route-for-n) uses `muse-ember-1.1`. Verify both on the actual dispatch host at activation. Availability and paid access have not been tested.
+
+## Activation checklist
+
+1. **Owner and Lead.** Wait for approved scope and release opening. Name the Lead, reconcile exact plan branches and review allowances, and record project decisions. Keep Plan 17 paused unless specifically lifted. Clear a recorded waiting condition on its own evidence before dispatch. Validate installed evidence and spend separately.
+2. **Lead.** Rehearse the [brief](../../briefs/portable-generation.md) with the actual bases and current boards. Confirm one orchestrator with `signing` followed by the backticked mailbox in the Orchestrator header, one dispatcher, its plan list and seven board links. Record limits based on real capacity, schedule slots, verified model IDs and effort, and permitted costs. Check each worker can read required sources and run its proof. For R18-0 verify the Dev records PR route and read-only product checkouts. Hold missing access.
+3. **Owner.** Give the separate lane go. The Lead records it on main and sets running only with the agreed brief. The owner sends the orchestrator launch. The orchestrator rechecks assignments, card evidence, reviews, writer reservations and the first eligible tasks. Complete readiness and plan activation through the normal workflow. An earlier plan hold survives lane go.
+4. **Lead and dispatcher.** Require the Lead's addressed ACTIVATE before claims. On the first tick compare held and free reports to real worker availability. An unsupported route, absent binding, unapproved charge, or unavailable check holds the affected work. Escalate unresolved decisions to the orchestrator.
