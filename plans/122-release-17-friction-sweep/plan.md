@@ -2,7 +2,7 @@
 
 **Project:** Release 17 friction sweep
 **Goal:** Existing advertised creative journeys work dependably: eliminate reproducible bounded failures, and route deeper causes to the right owner without patching symptoms.
-**Status:** active
+**Status:** done
 **Owner:** core-orchestrator
 **Estimate:** TBD
 **Waiting on:** Release 16 completion and hardening lane launch.
