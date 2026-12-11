@@ -4996,7 +4996,10 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
         landing = sha
         run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
         if merge:
-            forward_run = _dev_accept_forward(row, other, pairs[other], sha, merge, reference, problems)
+            forward_run = _dev_accept_forward(
+                row, other, pairs[other], sha, merge, reference, problems,
+                inherited=lambda red: bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                                             ctx, board, args, message, comment, red)))
             if forward_run is not None:
                 landing = merge
                 run_id = forward_run
