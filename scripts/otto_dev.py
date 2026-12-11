@@ -758,6 +758,11 @@ _DEV_CARRIED_NOTE = re.compile(r"(Release \d+ \([^()|]+\)) — (?!\[[ x~]\])(?!.
 # A carried row keeps its move marker at the front, so the hold may follow it (Plan 125 EA-3b):
 #   Release 18 (Lead, 6 Dec 2026; continue fresh) — [ ] waiting on the owner: …
 _DEV_RECORDED_HOLD = re.compile(r"(?:Release \d+ \([^()|]+\) — )?\[ \] (blocked:|waiting on)\s*([^;]+)")
+# A recorded hold may name the release the card waits on, the form a records PR writes when a
+# re-claim deadline passed (87-I9: `[ ] waiting on Release 18: carried (…)`). The card's next step
+# is in that release, so the row is carried: this release neither offers nor holds it, whatever a
+# stale board RESERVATION still says (#3192 7608398747).
+_DEV_WAITING_RELEASE = re.compile(r"\[ \] waiting on Release (\d+)\b")
 _DEV_OPEN_NOTE = re.compile(
     r"\[ \] (?!blocked:|waiting on\b)(?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
@@ -2512,9 +2517,15 @@ def _dev_reservation_key(ctx, board, card, holder):
 
 
 def _dev_open_reservation(ctx, board, card):
-    """The holder of the card's latest RESERVATION on the plan board that no later RELEASE or
-    MERGED post answers, or None. The board, not the checkout, is what two claims from fresh
-    checkouts share."""
+    """The holder of the card's open RESERVATION on the plan board that no RELEASE or MERGED post
+    answers, or None: the same holder selection `_dev_holder_states` makes, so the reader and
+    `task release` agree. A RELEASE frees only the holder it names, so one naming another holder
+    answers that holder's claim and ends nothing here, and a different-holder duplicate RESERVATION
+    never displaces the incumbent whose own claim is still open (`task claim` refuses it,
+    `_dev_reservation_problems`). A retry by the incumbent keeps it, and a MERGED or an unnamed
+    RELEASE frees whatever holds the card; once freed, a later claim is the holder again
+    (`_dev_reservation_key`). The board, not the checkout, is what two claims from fresh checkouts
+    share."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{ctx.number}:task:{re.escape(card)}:holder:(\S+) -->$")
     answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
     holder = None
@@ -2523,9 +2534,19 @@ def _dev_open_reservation(ctx, board, card):
         header = body.split("\n\n", 1)[0]
         reservation = marker.search(body)
         if reservation and re.search(r"(?m)^type: STATUS$", header):
-            holder = reservation[1]
-        elif holder and re.search(r"(?m)^type: (?:RELEASE|MERGED)$", header) and answer.search(body):
-            holder = None
+            # One open RESERVATION per card: a claim while another holder's is open is refused, so
+            # its post must not re-point the card and strand the holder still working on it
+            # (Plan 17 38-L6, #2686 7606334471).
+            if holder is None or holder == reservation[1]:
+                holder = reservation[1]
+            continue
+        if holder and re.search(r"(?m)^type: (?:RELEASE|MERGED)$", header) and answer.search(body):
+            # Only the holder the RELEASE frees loses its hold: a RELEASE naming another holder
+            # answers that holder's claim, and a MERGED or hand-written RELEASE names none.
+            kind = re.search(r"(?m)^type: (RELEASE|MERGED)$", header)[1]
+            named = _dev_release_holder(kind, card, body)
+            if named is None or named == holder:
+                holder = None
     return holder
 
 
@@ -2609,9 +2630,12 @@ def _dev_task_ready_run(workspace, args):
     closures = _dev_board_closures(posts, ctx.number)
     # The holders `--held` lists: a RESERVATION no RELEASE or MERGED answers holds its card, so
     # `task claim` refuses it, though main's Progress cell does not name the holder yet (#3162
-    # TS-4, Plan 121 CC-13R). Only which cards are held is used here, not their states.
+    # TS-4, Plan 121 CC-13R). Only which cards are held is used here, not their states. A card
+    # this release does not own (`_dev_done_cards`: closed, moved, deferred or carried) is not
+    # held here either: a stale RESERVATION must not put it back on the board's books.
     board_holders = {state["card"]: state["holder"]
-                     for state in _dev_holder_states(posts, ctx.number, set(), None)}
+                     for state in _dev_holder_states(posts, ctx.number, set(), None,
+                                                     done=_dev_done_cards(ctx))}
 
     def add(kind, text):
         counts[kind] += 1
@@ -2651,12 +2675,10 @@ def _dev_task_ready_run(workspace, args):
                 return "CHECK", (f"{row.task_id}: {work['kind']} comment {work['id']} from "
                                  f"{work['sender'] or 'unknown'} has no RESERVATION; claim that worker "
                                  "before resuming or answering it; do not start a duplicate")
-            # A row carried to a later release is not a card to offer in this one.
-            carried = re.match(r"Release (\d+) \(", row.progress)
-            if (carried and int(carried[1]) > int(ctx.release)
-                    and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))
-                    and not _dev_authorized_continuation(row, ctx)):
-                return "WAITING", f"{row.task_id} on Release {carried[1]}"
+            # A row carried to a later release is not a card to offer in this one, and one rule
+            # decides "carried" for this reader and the release guard alike (`_dev_later_release`).
+            if _dev_later_release(row, ctx):
+                return "WAITING", f"{row.task_id} on Release {_dev_carried_release(row.progress)}"
             # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
             # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
             hold = _DEV_RECORDED_HOLD.match(row.progress)
@@ -2980,15 +3002,27 @@ def _dev_authorized_continuation(row, ctx):
     return False
 
 
+def _dev_carried_release(progress):
+    """The release this Progress cell moves the card to, or None: a carry marker at the front
+    (`Release N (…) — …`), or a recorded hold naming the release it waits on
+    (`[ ] waiting on Release N: …`), which is the shape the re-claim path leaves on main
+    (87-I9, #3192 7608398747)."""
+    marker = re.match(r"Release (\d+) \(", progress)
+    if marker and (_DEV_CARRIED_OPEN.fullmatch(progress) or _DEV_CARRIED_NOTE.fullmatch(progress)):
+        return int(marker[1])
+    waited = _DEV_WAITING_RELEASE.match(progress)
+    return int(waited[1]) if waited else None
+
+
 def _dev_later_release(row, ctx):
     """Whether the row's Progress takes it out of this release: `moved to …` or `deferred to …`,
-    or a carry marker (`Release N (…) — …`) naming a later release than the plan's."""
+    or a carry (`_dev_carried_release`) to a release later than the plan's. An owner-authorized
+    continuation of the carry dispatches here instead (Plan 125 EA-2/EA-3)."""
     if re.match(r"(?:moved|deferred) to\b", row.progress, re.I):
         return True
-    carried = re.match(r"Release (\d+) \(", row.progress)
-    return bool(carried and int(carried[1]) > int(ctx.release)
-                and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress))
-                and not _dev_authorized_continuation(row, ctx))
+    carried = _dev_carried_release(row.progress)
+    return (carried is not None and carried > int(ctx.release)
+            and not _dev_authorized_continuation(row, ctx))
 
 
 def _dev_done_cards(ctx):
