@@ -2,6 +2,8 @@
 
 [Lane](../../releases/19/briefs/timeline-integration.md) · [Conversion queue](tasks.md) · [Edit queue](../102-one-timeline-engine/tasks.md) · [Independent contract](../129-open-creative-documents/acceptance.md)
 
+The [authoring journeys](authoring.md) define the minimum proposed product behavior and failure drills for these handoffs. Record results in the owning cards. Keep a claim open when a required route is absent.
+
 ## Handoffs
 
 | Producer | Consumer | Evidence required to unblock |

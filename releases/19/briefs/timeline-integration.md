@@ -12,6 +12,8 @@
 
 A creator can reopen a supported project, inspect the same shot from the editor or CLI, perform an authorized edit from either client, undo it and reproduce an earlier publication. Runtime remains the single writer. A failed conversion preserves the original and any accepted newer work.
 
+**Acceptance journey.** Follow [one edit across Astrid](../../../plans/130-adopt-open-timeline-format/authoring.md) from a hand-edited file through a guarded placement trim, live editor readback, SDK undo and export on one timeline. Prove fresh creation and archive transfer too. Agree the minimum at AOT-3. Return missing operations or a proposed scope reduction to the owner.
+
 The lane owns integration, migration, production rendering and product edit cutover. It consumes one engine. It does not own another implementation of timeline semantics. The provisional combined effort is 45–75 engineering days, central 60, excluding upstream work, approvals and pilot observation.
 
 ## Plans and order
@@ -70,7 +72,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Cut line and coordination
 
-- **Never slips:** single guarded writer, preservation and restore of old and new work, output and audio parity, measured responsiveness, visible rejection of unsupported edits and a verified rollback.
+- **Never slips:** a successful cross-client edit on the agreed scope, single guarded writer, preservation and restore of old and new work, output and audio parity, measured responsiveness, visible rejection of unsupported edits and a verified rollback.
 - **Slips first:** deletion, optional adapters and broader migration cohorts. Keep existing projects on their current reader when the evidence is insufficient. Report the resulting limitation and seek scope approval.
 - **Other lanes:** the Lead owns release pins and tester distribution. Reuse 63, 75, 76, 77, 86, 88 and 89 fixtures and accepted thresholds. Coordinate exclusive heavy runs and record workload and machine details. Plan 103 receives the proven transaction interface only.
 - **CI:** reserve shared runners with the Lead. Run narrow cases locally. Stagger integrated checks with other lanes and record the exact revision under test. A busy runner is a wait, never evidence.
