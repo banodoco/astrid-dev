@@ -8,6 +8,10 @@ description: Drive ChatGPT in the owner's Chrome through the OMP browser relay, 
 
 When a deployer or another authorized session starts, resumes, nudges or inspects a ChatGPT worker in the owner's signed-in Chrome. Use this with the role's task procedure; this page owns browser control and recovery, not card admission, model choice or delivery policy.
 
+**Release 17 (owner, 11 Dec 2026).** Core, H3 and Dependable use this route for all ChatGPT authors, reviews, deliveries and receipt checks. The dispatcher and orchestrator coordinate on their lane board before recovering a missing target. Each thread owns its own work tabs. Keep the existing slots and role permissions. Muse Ember runs headlessly under the [Ember procedure](../../roles/deployer/ember.md).
+
+**Codex startup.** Use the OMP BrowserTool with the relay enabled. If the tool is not exposed directly, the Lead supplies the verified local OMP launcher to the session. A missing native Codex Chrome provider does not establish a relay outage. Check the lane sentinel, then open a temporary background tab and verify the ChatGPT composer and model selector before attempting an authorized send. Close only that temporary tab. Report the exact blocker if the driver or the requested model is unavailable. A successful preflight is never a delivery receipt.
+
 ## Outcome
 
 Every action uses the intended tab, every send is verified by the role's delivery check, live writer tabs stay open, and a missing relay target is recovered automatically where the host permits it. No session adopts or closes another lane's tab.
