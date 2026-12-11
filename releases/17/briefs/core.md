@@ -1,5 +1,7 @@
 # Lane brief — core
 
+> **OWNER PAUSE · 11 Dec 2026.** The [stop order](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7630765706) overrides the earlier State, Go, launch and schedule below. Preserve existing work. No check-ins, dispatch, proof, posts or merges until explicit owner reactivation.
+
 **Lane:** core
 **Releases:** 17
 **State:** running
@@ -10,31 +12,39 @@
 
 The [run contract](../../../agent/shared/run-contract.md) governs safety, proof and permissions. This brief takes precedence over the orchestrator skill for lane decisions. Use the [pipeline](../../../agent/shared/pipeline.md) for branches and merges.
 
+## Paused handoff
+
+[Release handoff](../../17/handoff.md) · [Last lane report](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7621406316) · [Last deployer report](https://github.com/banodoco/astrid-dev/issues/3191#issuecomment-7621015348)
+
+**Orchestrator after reactivation.** Check [122 Agent and 38 Runtime](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7619335903) in parallel. Preserve the 122 comparison by landing that Agent change before updating Agent for 38. Recheck heads, required checks and test IDs against current bases. Both archived comparisons had zero new and zero missing IDs, with inherited failures. [Runtime checks](https://github.com/banodoco/astrid-runtime/actions/runs/48791666741) remained red. The Lead decides each release merge. Report the exact landed commits or the specific check still blocking each.
+
+**Dispatcher after reactivation.** The last read admitted zero starts. Reconcile :00/:30 with the old :50/:20 reports. Refresh holders, pending deliveries, admissions and plan rulings. No worker for 122, 38-L, hand checks or the 63 holds. 38-12 needs 38-11, landed 38-02/03 and live admission. N covers only the unchanged base. Broker transition changes require S. Verify delivery before ACK. Refer multi-repository proofs and contradictions to the orchestrator.
+
 ## Outcome
 
 Safe install, update, recovery and saving preserve lived-in state and refuse harm. Generation, preview, render/export, task restart and recovery work on advertised supported setups; eligible Undo/Redo responds correctly and quickly. Preserve existing media and concurrent-writer correctness.
 
 ## Plans and order
 
-Release 16 owned 38 and 94 until the Lead's handoffs. Record exact continuations and preserve the original review counts and candidates. Dispatch every ready card within its gates and reservations. Write missing cards before dispatch.
+The start conditions below describe the next actions as of the pause. Confirm them against the [task records](#queue) and boards before use. Preserve existing review counts and candidates.
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [09](../../../plans/09-install-and-update-confidence/plan.md) | 17 | R17-0, 09-B disk/pack check, 09-C writing and proof preparation | 09-A journey-file handoff from Qualifier at freeze (3 Dec 08:00Z); 09-C after 38-03; final native proof after 38-02/03; retained UR-15d/i on 38 Agent change; `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09`; `banodoco/astrid-app: release/17/plan-09` |
-| [122](../../../plans/122-release-17-friction-sweep/plan.md) | 17 | SW-0a/b/c intake, causes and rebuildable checks | then SW-1 formal sweep, SW-2 routing and R; `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
-| [121](../../../plans/121-timeline-commit-contract/plan.md) | 17 | R17-0 pins R16 base containing Agent `ee2d63f6`; DS-4 and Runtime CC-4 in parallel | RS1 before CC-3 and CC-13/14, then parity corpus; `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
-| [63](../../../plans/63-dependable-saving/plan.md) | 17 | R17-0 and DS-1–DS-3 implementation, respecting reservations | DS-3 parity needs 121 DS-4 reply fixture; DS-5 after 79 LM-R; DS-6 after DS-5; DS-4 moved to 121; `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63`; `banodoco/astrid-agent: release/17/plan-63`; CC-13 tests/fixtures only `banodoco/astrid-runtime: release/17/plan-63` from `def73d7c7042cda2d533c5a0756cdd20d897c5cc` |
-| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
-| [38](../../../plans/38-one-process-identity/plan.md) | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
+| [09](../../../plans/09-install-and-update-confidence/plan.md) | 17 | [R1.2](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7565644584) needs real Windows x64 or an owner scope decision. After measurements, R1.3 covers the manifest and R1.4 the support matrix and hosted journeys. | Plan [124](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7526318024) covers attended machine checks. `banodoco/astrid-dev: release/17/plan-09`; `banodoco/astrid-agent: release/17/plan-09`; `banodoco/astrid-app: release/17/plan-09` |
+| [122](../../../plans/122-release-17-friction-sweep/plan.md) | 17 | [Dev #4042](https://github.com/banodoco/astrid-dev/pull/4042) merged records. Check for an Agent PR from `join/122/landing-fm` at `5c48d63d`. Open only if absent. | [Agent run](https://github.com/banodoco/astrid-agent/actions/runs/48779480319) vs [base](https://github.com/banodoco/astrid-agent/actions/runs/48770647972). Verify both landings. `banodoco/astrid-dev: release/17/plan-122`; `banodoco/astrid-agent: release/17/plan-122` |
+| [121](../../../plans/121-timeline-commit-contract/plan.md) | 17 | After 38-L, refresh the shared Runtime pin for R1.1 and resolve the review hold. R1.5 carried. | Notify Dependable when release ancestry includes XC-2 for [S35-4a1](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7579927077). `banodoco/astrid-dev: release/17/plan-121`; `banodoco/astrid-agent: release/17/plan-121`; `banodoco/astrid-runtime: release/17/plan-121` |
+| [63](../../../plans/63-dependable-saving/plan.md) | 17 | [US-PI](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7596971108) and [US-PH](https://github.com/banodoco/astrid-dev/issues/2692#issuecomment-7610780394) need new causal evidence and a fresh Lead ruling before retry. US-P and final review wait. Preserve ordering and 100 ms p95. | DS-5/6 moved to Release 18. Reconcile [CC-13 carry](https://github.com/banodoco/astrid-dev/issues/2692#issuecomment-7505899547) with the [owner request](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7611803974) under 63. `banodoco/astrid-dev: release/17/plan-63`; `banodoco/astrid-app: release/17/plan-63`; `banodoco/astrid-agent: release/17/plan-63`; CC-13 tests/fixtures only `banodoco/astrid-runtime: release/17/plan-63` from `def73d7c7042cda2d533c5a0756cdd20d897c5cc` |
+| [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 17 | [Agent #751](https://github.com/banodoco/astrid-agent/pull/751) merged at `fc7f5221`. Reconcile release ancestry with branch records. The owner decides [94-P](https://github.com/banodoco/astrid-dev/issues/2694#issuecomment-7619279680). | CPU evidence only. Keep live GPU claims unqualified and paid routes and grant-dependent apply disabled. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
+| [38](../../../plans/38-one-process-identity/plan.md) | 17 | 38-L6 is closed. [Runtime #159](https://github.com/banodoco/astrid-runtime/pull/159) has the [repair](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7621881701). Keep #160/161 out. After Runtime lands, update Agent from `f9e0e964`. Notify 121 and Dependable on matched landing. | 38-11 review and pins → 38-12 Runtime → 38-13 Agent → 38-14 frozen pair. Phase two stays outside freeze and 124 gates. Ask the Lead to reconcile after-freeze proof with qualification by freeze. RunPod SAFE stays withheld. `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
 
 
-Record each product plan branch's base SHA on its board. Early branches started at `release/16/main` and merged its updates forward. The Lead cuts `release/17/main` from the released head. Rebase or merge onto it and rerun focused proof.
+Record each product plan branch's base SHA on its board. Early branches started at `release/16/main` and merged its updates forward. Use current `release/17/main` as the integration base. Preserve history and verify the combined head.
 
 ## Queue
 
-Execution units are in [09](../../../plans/09-install-and-update-confidence/tasks.md), [122](../../../plans/122-release-17-friction-sweep/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [63](../../../plans/63-dependable-saving/tasks.md), [38](../../../plans/38-one-process-identity/tasks.md) and [94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md). The first table gives first work and waits; the second gives review limits.
+Execution units are in [09](../../../plans/09-install-and-update-confidence/tasks.md), [122](../../../plans/122-release-17-friction-sweep/tasks.md), [121](../../../plans/121-timeline-commit-contract/tasks.md), [63](../../../plans/63-dependable-saving/tasks.md), [38](../../../plans/38-one-process-identity/tasks.md) and [94](../../../plans/94-dependable-environment-setup-and-recovery/tasks.md). See [next work](#plans-and-order) and [review limits](#review-limits).
 
 ## Review limits
 
@@ -51,13 +61,13 @@ Review budgets, as recorded in each plan’s inputs:
 
 ## How it runs
 
-**Option:** chatgpt. The deployer runs in the Codex app; the orchestrator is a Claude Code cloud session (owner, 6 and 7 Dec 2026). Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
+**Option:** chatgpt. Confirm the current sessions from the handoff before using the historical launch details. Authors, reviewers and diagnosis use ChatGPT Pro first, then Extra High when Pro is unavailable. Keep one writer per function. [Release 17 route ruling](../../17.md#rulings)
 
-The deployer accepts each READY-PROOF that passes `task accept`. The orchestrator judges everything else: it merges and closes cards, starts reviews, accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
+The deployer accepts only assigned proofs that pass `task accept` under [Roles](#roles). The orchestrator judges everything else: it merges and closes cards, starts reviews, accepts plans and opens plan PRs. The Lead merges into `release/17/main`.
 
 When a ChatGPT author lacks a checkout, the orchestrator uses a free GitHub Actions run on the exact pushed SHA, checks the selectors and imported source, and relays the result. The author submits READY-PROOF after the exact run passes. [Lead proof-venue ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7428790698)
 
-The orchestrator owns Plan 122's `items.md` and SW-1 with up to four rolling slots within lane capacity. Work red first. Run the existing sweep-check on a matching supported checkout and review its verdict and diff. Unsupported runners need SW-0c's native proof disposition. Route larger causes and Plan 124 findings through [triage](../../../agent/shared/workstreams/triage.md). [Sweep workstream](../../../agent/roles/manager/sweep.md)
+Plan 122’s sweep has ended. Route new Plan 124 findings through [triage](../../../agent/shared/workstreams/triage.md).
 
 - **Start.** The deployer starts each READY card's chat within its limits; the orchestrator keeps every plan's queue full.
 - **Dispatch.** Follow card gates and reservations.
