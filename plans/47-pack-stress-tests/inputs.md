@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026 (Codex thread `01a266c5-867b-7000-b3de-8089d51846ab`). Confirm the bounded scope, sequencing and review limit before activation.
+**Scope decision:** Pending — the owner requested a populated Release 18 lane and independent Astra reviews on 11 Dec 2026. Confirm the bounded scope, sequencing and review limit before activation.
 
 **Prior art:** Agent `astrid/core/pack/transaction.py` already validates staged extensions. `tests/core/extensions/test_installed_provider_host.py` installs a real Git group for H3. Recipe discovery in `astrid/core/generation/engine_recipe.py` currently scans bundled roots. Coverage must exercise distinct installed roots, the registered key and a worker-visible pinned recipe. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/47-pack-stress-tests) retain the full original scope, decisions and outstanding work.
 

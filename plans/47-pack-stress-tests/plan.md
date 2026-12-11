@@ -32,7 +32,7 @@ Reuse [Plan 06](../06-packs/plan.md), the existing transaction tests and staged 
 
 ## Sequence and readiness
 
-Audit fixtures after the lane opens. Build the installer fixture once F3 and W4 are available. Run the independent author journey when PG17-4 and M5 have landed. One writer owns the installed-pack fixture. Production fixes return to the owning plan with a minimal reproducer. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
+Audit fixtures after the lane opens. Build the installer baseline after R18-0. Wait for landed F3 and W4 before IP2. Run the independent author journey when PG17-4 and M5 have landed. One writer owns the installed-pack fixture. Production fixes return to the owning plan with a minimal reproducer. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
 
 ## Interfaces and handoff
 
