@@ -10,13 +10,15 @@
 
 **Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the shared engine in Plan 129 and authoritative edit cutover in Plan 102. See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
-**Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and release placement.
+**Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and an agreed Release 19 base.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
 **Vision gaps:** [LS-007 — Open creative documents](../../vision/gaps/LS-007-open-creative-documents.md) (primary) · [LS-006 — Independent creative foundation](../../vision/gaps/LS-006-independent-creative-foundation.md) (supporting).
 
 **Contributes to closure:** LS-007: real Astrid interchange, migration and authoritative text/visual/API edit and render parity toward E1 and E3, and timeline-side resource selection/reproducibility toward E2.
+
+**Delivery lane:** [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Prepared for planning. The lane brief controls launch and the task table records dependencies.
 
 ## Outcome and scope
 
@@ -30,7 +32,7 @@ Owner direction on 2026-12-07: first build the open timeline format independentl
 
 ## Sequence and readiness
 
-Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventory consumers and semantic mapping; challenge migration/cutover alternatives; prove export/import and read-only adapters on representative projects first; build reversible migration and client/renderer candidate adapters; integrate the Plan 102 authoritative edit-provider candidate before real-project migration, recovery and parity qualification; retire old representation paths only after accepted evidence. Prepare conversion, not destructive writes, before the jointly agreed cutover gate. [Tasks](tasks.md) are an outline, not dispatch authority. Resolve all unsupported data, capability and rollback decisions before write/cutover. No release or product run assigned.
+Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventory consumers and semantic mapping; challenge migration/cutover alternatives; prove export/import and read-only adapters on representative projects first; build reversible migration and client/renderer candidate adapters; integrate the Plan 102 authoritative edit-provider candidate before real-project migration, recovery and parity qualification; retire old representation paths only after accepted evidence. Prepare conversion, not destructive writes, before the jointly agreed cutover gate. [Tasks](tasks.md) are an outline, not dispatch authority. Resolve all unsupported data, capability and rollback decisions before write/cutover. No product run authorized.
 
 ## Interfaces and handoff
 
