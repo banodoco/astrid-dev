@@ -20,7 +20,11 @@ Recommend one. The second grouping helps only if installer or renderer productio
 | A green command silently deselects integration tests | Producer reports collected, run, skipped and failed IDs against the required cases. A missing case stays unproven. |
 | Two independent cards pass by using different builds | Qualifier rejects the comparison against the Lead’s frozen manifest. Rerun dependent cases on one candidate. |
 | A customer installation secretly uses a bundled resource | Return the failing example to the recipe or admission owner. Check an external origin with a same-named decoy. |
-| Live attempts need the checker and the checker plan needs receipts | Pin the reviewed offline Q2 tool before trials. Q3 reconciles observations afterward. No product dependency on a later evidence merge. |
+| Live attempts need the checker and the checker plan needs receipts | The Qualifier pins and replays Q2 fixtures before the freeze. Q3 reconciles observations afterward. No product dependency on a later evidence merge. |
+
+## Independence check
+
+A tool that always pairs ComfyUI with RunPod and Wan2GP with Modal could pass two isolated examples. The lane review exposed this after every constituent plan had its own review. For a promise of independent choices, write the smallest counterexample first. Hold the installed tool and common inputs fixed, vary one axis, then the other. Put the positive and refusal cases in the consumer’s proof and the missing-case check in the evidence validator. A single pairing can still be useful as an early smoke test.
 
 ## Trial on the next handoff
 
