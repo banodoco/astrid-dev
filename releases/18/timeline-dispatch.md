@@ -41,11 +41,15 @@ Three simultaneous disjoint tasks and three starts per pass **per lane across bo
 
 ## Dispatch and intervention
 
+The programmatic dispatch line selects the worker route. Both lanes still require explicit activation. Follow the [orchestrator check-in](../../agent/roles/orchestrator/orchestrate-deployer-lane.md) after the dispatcher change lands. Use a clean, fast-forwarded main for each pass. Build product changes from the current recorded plan branch and records from astrid-dev main. Pin an exact reviewed base with `base_sha` when required. Reconcile and retest after a tip changes.
+
+For an unexpected blocker, record the repair and its dependencies by progress PR. Add the approved repair to the permit after it lands. Set `first` to that plan/card for the next eligible slot and remove it after admission. Keep a merge or owner decision with the authorized role. A priority hint cannot bypass a wait, review, capacity limit or existing holder.
+
 Use `scripts/task_dispatch.py` only after its separate review and merge. Preview the assigned lane with `--lane timeline-format` or `--lane timeline-integration`. A preview does not authorize execution. For an authorized pass allow only the approved cards, repository and literal paths. Keep one shared state directory and observe the combined limits above. Leave retries, resumed holders and conflicting or missing receipts to the orchestrator.
 
 Before releasing a wait, check each cross-plan closure on main and match the accepted evidence and pins. For an external condition, record `checked by hand (<name>, <date>: <evidence>)` in Depends on only after verification. Clear the corresponding waiting cell to `[ ]` by progress PR. Preserve review counters. Use `task ready <plan>` for review stops and manual checks, then `review start` and `review verdict` with a fresh reviewer and exact ranges. Resolve findings within the agreed rounds before releasing dependents.
 
-A records PR needs green documentation tests and separate inspection of the promised evidence. Verify the records landing, review and plan completion route before dispatch. A worker's READY-PROOF leaves acceptance, merge and closure to the authorized roles. Product work needs an exact focused selector and the agreed hosted proof on its own branch. Split multi-repository writes or return them to the orchestrator.
+A records PR needs green documentation tests and separate inspection of the promised evidence. For a records landing on main retain the original worker READY-PROOF with `--ready-proof`, the green PR-head run, the ruling and the actual landing SHA for review. Resolve the plan completion route before using a direct records landing. Automatic plan completion still expects task merges and a merged plan PR per repository. A worker's READY-PROOF leaves acceptance, merge and closure to the authorized roles. Product work needs an exact focused selector and the agreed hosted proof on its own branch. Split multi-repository writes or return them to the orchestrator.
 
 ## First passes
 
