@@ -27,3 +27,17 @@ gh api repos/banodoco/astrid-agent/actions/jobs/149933597696/logs > base.log
 gh api repos/banodoco/astrid-agent/actions/jobs/150277945781/logs > proof.log
 python3 -I env/baseline-diff.py --strict --baseline r17=base.log --candidate proof.log --out by-id
 ```
+
+## Cancellation follow-up
+
+[Issue #4059](https://github.com/banodoco/astrid-dev/issues/4059) tracks the duplicate cancellation. Five alternating local invocations per revision tested both ownership modes in fresh Python 3.11.11 processes with the same locked Runtime source `35a1cda7701f0b58f0bc012efaac2e80ffb4577b`. The execution subtree and test file match across the two Agent inputs. I checked the imported host, Runtime, protocol and client locations.
+
+| Iteration | Release base | Candidate |
+| --- | --- | --- |
+| 1 | Both passed | Both passed |
+| 2 | Both passed | Both passed |
+| 3 | False failed | False failed |
+| 4 | Both passed | Both passed |
+| 5 | True failed | False failed |
+
+Each failure observed two attempts instead of one at the unchanged assertion on line 285. The exact True case therefore reproduces on the release base. Treat it as a pre-existing intermittent failure for the integration comparison and keep it open for product investigation. These Mac diagnostics supplement the hosted results. The two new binding failures and the missing coverage still need disposition.
