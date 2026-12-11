@@ -25,6 +25,8 @@
 
 - **D1:** Does `down` have authority on the install type in [#2584](https://github.com/banodoco/astrid-dev/issues/2584)? Options: support it with an explicit authority contract, or give an already supported recovery. Recommend the supported recovery unless the owner authorizes the contract change; reproduce first.
 
+- **Open — Vision roadmap interaction:** For [#3160](https://github.com/banodoco/astrid-dev/issues/3160) / #2811, should touch users be able to open roadmap details, and what should tests expect under touch emulation and hybrid capabilities? The [I13 receipt](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7460442053) preserves 14 failed and two timed-out IDs and the limits of the capability-gate evidence. Sense check and owner decision route the cause; Lead is naming the Vision/test owner. Coordinate App PR #372 and #323. No repair or retry is authorized by this question.
+
 ## Source identities
 
 At launch record each affected repository, release base SHA, retained changes and exact test inputs. Destination: `release/17/plan-122` in astrid-dev and affected product repositories; not yet cut.
