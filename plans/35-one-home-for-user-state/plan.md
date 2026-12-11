@@ -18,7 +18,7 @@
 
 **Contributing:** [Astrid development skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md).
 
-**Draft; not ready for execution.** User choices, project choices and project work have one home: the Runtime. Today they are spread over side files, environment variables and browser storage. A read-only audit on 9 Nov (three code-read sweeps, not runtime-verified) listed the candidates. [inputs.md](inputs.md) records them.
+**Historical opening wording, 9 Nov 2026.** The plan began as a draft that was not ready for execution: user choices, project choices and project work were to have one home, the Runtime, where today they are spread over side files, environment variables and browser storage. That wording is kept as the plan's starting point and no longer describes its rows. Current state of the rows (11 Dec 2026, Lead REQUEST [7609759756](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7609759756)): Of its 32 rows, 24 are closed with their merges recorded, 6 are carried to Release 18, and 2 are open in Release 17. Neither open row is executable today. S35-4a1 waits on Plan 38's landing on astrid-agent release/17/main, and S35-6 needs a real machine with a native Pinokio install. The rows carried to Release 18 are S35-2b3, S35-2dL, S35-4w, S35-4j, S35-4r and S35-4c, each with the dependency it waits on named in its row. The XC-2 and pin order and the Plan 90 interface gates are unchanged.
 
 ## The rule
 

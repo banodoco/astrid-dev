@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Inputs](inputs.md) · [Project status and owner](../../README.md)
 
-**Draft outline only; not executable assignments.** Scope tasks after current-source inspection. The audit in [inputs.md](inputs.md) is code-read and must be re-verified.
+**Historical opening wording, 9 Nov 2026.** This task file began as a draft outline whose assignments were not executable, to be scoped after a current-source inspection. That wording is kept as the file's starting point and no longer describes its rows. Current state of the rows (11 Dec 2026, Lead REQUEST [7609759756](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7609759756)): Of its 32 rows, 24 are closed with their merges recorded, 6 are carried to Release 18, and 2 are open in Release 17. Neither open row is executable today. S35-4a1 waits on Plan 38's landing on astrid-agent release/17/main, and S35-6 needs a real machine with a native Pinokio install. The rows carried to Release 18 are S35-2b3, S35-2dL, S35-4w, S35-4j, S35-4r and S35-4c, each with the dependency it waits on named in its row. The XC-2 and pin order and the Plan 90 interface gates are unchanged.
 
 ## Task index
 
