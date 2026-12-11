@@ -420,9 +420,9 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
     from urllib.parse import unquote
 
     branch = unquote(path.removeprefix("/git/ref/heads/"))
-    branch = state.get("task_refs", {}).get(f"{ref_repository}:{branch}", branch)
+    local_ref = state.get("task_refs", {}).get(f"{ref_repository}:{branch}", branch)
     tip = subprocess.check_output(
-        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
+        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{local_ref}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)) and method == "GET":
