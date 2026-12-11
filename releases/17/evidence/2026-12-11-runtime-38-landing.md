@@ -22,6 +22,12 @@ python3 scripts/ci_compare.py 48791666741 --repo banodoco/astrid-runtime --base 
 
 Counts overlap across jobs. Darwin native passed 33 tests. The three host-spawn jobs each passed three tests and had no matching job on the base.
 
-## Remaining checks at handoff
+## Post-merge verification
 
-The Lead compares the [post-merge run](https://github.com/banodoco/astrid-runtime/actions/runs/48869191185) with 48103808910. Core reconciles the divergent Agent history without dropping either side. Wait for [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) and the post-merge check before re-vendoring. Confirm the lock and packaged copy against the same integrated Runtime. Recheck all dependent release branches before lifting holds.
+The [release run](https://github.com/banodoco/astrid-runtime/actions/runs/48869191185) at `6887d5ff` had **0 new, 499 inherited, 1 fixed and 0 missing** against the same base. The release tree `9b4e88393a542dacbfbb9e404afef50b56007cb8` matches the PR tree. [The Lead confirmed the Runtime gate](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7634702072).
+
+```sh
+python3 scripts/ci_compare.py 48869191185 --repo banodoco/astrid-runtime --base 48103808910
+```
+
+[Core preserved both Agent histories](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7634516257) in an isolated proof. Wait for [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) before refreshing the client and both lock copies. Recheck all dependent release branches before lifting holds.
