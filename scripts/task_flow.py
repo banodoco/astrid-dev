@@ -17,7 +17,7 @@ _MERGED = re.compile(r"(?m)^MERGED (\S+)")
 _ACCOUNT_CAP = re.compile(r"\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers", re.I)
 
 
-def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=()):
+def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), *, states=None):
     """Counts, last events and durations for one plan board's posts, as of `now`.
 
     Only cards with a RESERVATION on the board count. `starts` and the other counters cover the
@@ -104,7 +104,8 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=()):
     out["proof_waits"] = [((proof["answered"] or now) - proof["at"]).total_seconds() / 60
                           for proof in proofs if proof["at"] and inside(proof["at"])]
     # A card whose row on main is closed holds no writer, whatever the board says.
-    out["states"] = _dev_holder_states(posts, plan, orchestrators, now, pushes, done)
+    out["states"] = (states if states is not None else
+                     _dev_holder_states(posts, plan, orchestrators, now, pushes, done))
     return out
 
 
@@ -132,10 +133,11 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
     two-repository card the Deployer line leaves out, with no open RESERVATION on the board.
     With `hand`, a list, the cards waiting only on a prose condition the orchestrator has not
     confirmed are appended to it, so an empty queue can name them."""
-    from otto_dev import (_dev_board, _dev_card_repositories, _dev_open_reservation, _dev_task_ready_lines)
+    from otto_dev import (_DEV_EVERY_TWO_REPOSITORY, _dev_board, _dev_card_repositories,
+                          _dev_open_reservation, _dev_task_ready_lines)
 
     cards = []
-    for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
+    for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number), posts=ctx.posts)):
         unconfirmed = re.match(r"CHECK (\S+): check by hand: ", ready)
         if unconfirmed and hand is not None and (number, unconfirmed[1]) not in held_cards:
             hand.append(unconfirmed[1])
@@ -144,7 +146,8 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
             continue
         row = next(r for r in ctx.rows if r.task_id == card[1])
         repositories = _dev_card_repositories(row)
-        if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
+        if len(repositories) > 1 and not (_DEV_EVERY_TWO_REPOSITORY.search(line)
+                                          or re.search(rf"\b{re.escape(card[1])}\b", line)):
             continue
         if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
             cards.append(card[1])
@@ -153,8 +156,8 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
 
 def lane_flow(workspace, name, text, now, hours):
     """Numbers for one lane brief: per plan from `flow_stats`, plus ready cards and cap."""
-    from otto_dev import (_dev_board, _dev_board_posts, _dev_branch_push, _dev_comments, _dev_context,
-                          _dev_done_cards, _dev_lane_limits, _dev_push_repositories, _dev_role_ids)
+    from otto_dev import (_DEV_OPEN_STATES, _dev_is_ember_holder, _dev_lane_limits,
+                          _dev_plan_holders, _dev_role_ids)
 
     plans, cap, _per_tick, line = _dev_lane_limits(text)
     per_plan, lane = {}, {"states": [], "ready": 0, "started": 0, "proofs": 0, "accepted": 0, "released": 0,
@@ -165,18 +168,13 @@ def lane_flow(workspace, name, text, now, hours):
     from otto_dev import _dev_split_active_plans
     plans, lane["inactive"] = _dev_split_active_plans(workspace, plans)
     for number in plans:
-        ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
-        board = _dev_board(ctx)
+        # Share admission's holder reader. It checks pushes only for outstanding
+        # reservations, recognizes Lead replies and supplies the same board snapshot.
+        ctx, states = _dev_plan_holders(workspace, number, now)
         orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
         if not ctx.lane:
             orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
-        posts = _dev_board_posts(_dev_comments(ctx, board))
-        reserved = {m[1] for post in posts if post["kind"] == "STATUS"
-                    for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$",
-                                        post["body"])] if m}
-        repositories = _dev_push_repositories(ctx)
-        pushes = {card: push for card in reserved if (push := _dev_branch_push(ctx, card, repositories))}
-        stats = flow_stats(posts, ctx.number, orchestrators, now, hours, pushes, _dev_done_cards(ctx))
+        stats = flow_stats(ctx.posts, ctx.number, orchestrators, now, hours, states=states)
         held = {(number, state["card"]) for state in stats["states"]}
         hand = []
         stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line, hand))
@@ -194,8 +192,9 @@ def lane_flow(workspace, name, text, now, hours):
     lane.update(name=name, cap=cap, plans=per_plan)
     # Open writers as admission counts them (`_DEV_OPEN_STATES`): a blocked chat waits on an answer
     # and holds no slot.
-    from otto_dev import _DEV_OPEN_STATES
-    lane["open"] = sum(state["state"] in _DEV_OPEN_STATES for state in lane["states"])
+    writers = [state for state in lane["states"] if state["state"] in _DEV_OPEN_STATES]
+    lane["ember"] = sum(_dev_is_ember_holder(state["holder"]) for state in writers)
+    lane["open"] = len(writers) - lane["ember"]
     lane["free"] = max(0, cap - lane["open"])
     return lane
 
@@ -226,6 +225,8 @@ def render_lane(lane, now, hours):
     for plan, stats in lane["plans"].items():
         lines.append(f"  plan {plan}: {_counts(stats['states'])}, ready {stats['ready']}, started {stats['started']}, "
                      f"proofs {stats['proofs']}, accepted {stats['accepted']}, released {stats['released']}")
+    if lane.get("ember"):
+        lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
     return lines
 
 
@@ -374,6 +375,8 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     for lane in lanes:
         lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        if lane.get("ember"):
+            lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():
             held = ", ".join(f"{state['card']} {state['state']}" for state in stats["states"]) or "none"
             lines.append(f"  plan {plan}: {_pulse_counts(stats)}; ready {stats['ready']}; held: {held}")
