@@ -10,11 +10,11 @@ Use one accountable Codex session with a separate mailbox per lane, one dispatch
 
 | Session | Proposed Berlin time | Assignment |
 | --- | --- | --- |
-| Shared timeline orchestrator | Every hour at :55 | Sign as `timeline-format-orchestrator` and `timeline-integration-orchestrator` on their respective boards. Review both queues, decide exceptions, return unblocks and report one combined summary. |
+| Shared timeline orchestrator | Every 30 minutes at :23 and :53 | Sign as `timeline-format-orchestrator` and `timeline-integration-orchestrator` on their respective boards. Review both queues, decide exceptions and unblock work each pass. Give the owner one combined hourly summary at :53. |
 | `timeline-format-deployer-manager` | :00, :10, :20, :30, :40, :50 | Plan 129 only. Own reservations, deliveries and proof intake for the standalone format. |
 | `timeline-integration-deployer-manager` | :05, :15, :25, :35, :45, :55 | Plans 130 and 102 only. Sequence shared files and pin the same package and product revisions. |
 
-The five-minute offset spreads starts. A dispatcher may refill available slots during its pass after reconciling receipts. Skip a duplicate wake while its prior pass is live. A stop takes precedence over a stale admission. Do not wait for the hourly report to surface lost work, conflicting reservations or a decision that stops the critical path.
+The two ten-minute schedules are programmatic passes, staggered by five minutes. They add no browser or agent heartbeats. Keep the [30-minute role check-ins](../../agent/shared/workstreams/check-in.md#lane-cadence) separate. A dispatcher may refill available slots during its pass after reconciling receipts. Skip a duplicate wake while its prior pass is live. A stop takes precedence over a stale admission. Do not wait for the hourly report to surface lost work, conflicting reservations or a decision that stops the critical path.
 
 ## Model binding and capacity
 
@@ -39,17 +39,25 @@ Three simultaneous disjoint tasks and three starts per pass **per lane across bo
 4. Verify exact source and destination mappings before admitting a card. A records-only result belongs in astrid-dev. For 129 record the independent repository and base at OCD-6 before any implementation. For 130 and 102 distinguish read dependencies from writable repositories. Name each product base explicitly. Never give a multi-repository write to the single-repository runner.
 5. On explicit activation run one supervised pass per ready dispatcher. Verify board receipts, exact worker IDs, claim exclusivity and provider mode before filling the queue. No live conversion, publication, paid execution or product rollout follows from an orchestration go.
 
+## Dispatch and intervention
+
+Use `scripts/task_dispatch.py` only after its separate review and merge. Preview the assigned lane with `--lane timeline-format` or `--lane timeline-integration`. A preview does not authorize execution. For an authorized pass allow only the approved cards, repository and literal paths. Keep one shared state directory and observe the combined limits above. Leave retries, resumed holders and conflicting or missing receipts to the orchestrator.
+
+Before releasing a wait, check each cross-plan closure on main and match the accepted evidence and pins. For an external condition, record `checked by hand (<name>, <date>: <evidence>)` in Depends on only after verification. Clear the corresponding waiting cell to `[ ]` by progress PR. Preserve review counters. Use `task ready <plan>` for review stops and manual checks, then `review start` and `review verdict` with a fresh reviewer and exact ranges. Resolve findings within the agreed rounds before releasing dependents.
+
+A records PR needs green documentation tests and separate inspection of the promised evidence. Verify the records landing, review and plan completion route before dispatch. A worker's READY-PROOF leaves acceptance, merge and closure to the authorized roles. Product work needs an exact focused selector and the agreed hosted proof on its own branch. Split multi-repository writes or return them to the orchestrator.
+
 ## First passes
 
-**Release 18.** Run OCD-1 alone after design authorization. Inventory source pins, original ownership, tests and installed evidence separately. Trace one shot through the sheet, edit provider and compositor. Keep product checkouts read-only. Agree the single records proof path in the card before dispatch. After acceptance split OCD-2 (Astra), OCD-3 (Ember) and OCD-4 (Astra) across disjoint evidence files. Rejoin for OCD-2a and OCD-5. Hold implementation at the v0 decision.
+**Release 18.** Run OCD-1 alone after design authorization. Inventory source pins, original ownership, tests and installed evidence separately. Trace one shot through the sheet, edit provider and compositor. Keep product checkouts read-only. Confirm the proposed evidence file in each card before dispatch. After acceptance split OCD-2 (Astra), OCD-3 (Ember) and OCD-4 (Astra) across disjoint evidence files. Rejoin for OCD-2a and OCD-5. Hold implementation at the v0 decision.
 
-**Release 19.** While 129 runs, prepare the read-only compatibility inventory, sample projects, proposed selectors and external handoffs. Trace one Python and one JavaScript source with two placements, distinct controls and a changed media input. Record inspection, editing, rerendering, stale proxies and undo separately across App and Agent. Check Plans 125, 126 and 128 by installed version. Bring missing control edits back to the owner as explicit coverage gaps. Preparation cannot pass AOT-1. Start AOT-1 alone after the reviewed OCD-12 package and product baseline arrive. Then overlap AOT-2 with TE-1 when the Plan 100 boundary is ready. Respect the [remaining joins](../../plans/130-adopt-open-timeline-format/integration.md).
+**Release 19.** While 129 runs, prepare the read-only compatibility inventory, sample projects, proposed selectors and external handoffs. Trace one Python and one JavaScript source with two placements, distinct controls and a changed media input. Record inspection, editing, rerendering, stale proxies and undo separately across App and Agent. Check Plans 125, 126 and 128 by installed version. Bring missing control edits back to the owner as explicit coverage gaps. Preparation cannot pass AOT-1. Start AOT-1 alone after the reviewed OCD-12 package and product baseline arrive. Then overlap AOT-2 with TE-1 after the reviewed Plan 100 NF-3 boundary and Plan 106 investigation are verified. Respect the [remaining joins](../../plans/130-adopt-open-timeline-format/integration.md).
 
 ## Scheduler prompts to use after authorization
 
 **Shared orchestrator**
 
-> Read both timeline briefs from banodoco/astrid-dev main. Work only on running lanes with recorded owner go. Reconcile task pulse over the last hour, held cards, proofs, decisions, failures and branches. Resolve or escalate every blocked card. Update authorized readiness records, assign independent reviews and verify the 129 to 130 to 102 handoffs. Post a short STATUS for each active lane and give the owner a combined report of closed work, running tasks by actual model, open capacity, blockers, next dispatch and decisions needed. Pause on a stop instruction. Never claim product success from planning evidence.
+> Read both timeline briefs from banodoco/astrid-dev main. Work only on running lanes with recorded owner go. Reconcile task pulse over the last hour, held cards, proofs, decisions, failures and branches. Resolve or escalate every blocked card. Update authorized readiness records, assign independent reviews and verify the 129 to 130 to 102 handoffs. Post a short STATUS for each active lane every pass. Once an hour give the owner a combined report of closed work, running tasks by actual model, open capacity, blockers, next dispatch and decisions needed. Pause on a stop instruction. Never claim product success from planning evidence.
 
 **Each dispatcher uses its own lane and session from the table**
 

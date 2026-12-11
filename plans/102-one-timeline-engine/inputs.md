@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — propose RS1 at most 1 round on the transaction boundary, then R at most 2 rounds on the integrated plan result. Total at most 3. The owner or delegated Lead agrees the budget before readiness. Planning sense checks are separate.
 
-**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly while running until the lane closes.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** every 30 minutes while running, with an hourly summary. Stop on pause or closure.
 
 ## Owner decisions
 

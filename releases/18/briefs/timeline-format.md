@@ -18,7 +18,7 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Provisional astrid-dev release/18/plan-129 for any in-repo release deliverables. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Provisional `banodoco/astrid-dev: release/18/plan-129` for any in-repo release deliverables. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
 
 Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Record the actual package location, maintainers, license, CI and release route in Plan 129 inputs. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
@@ -41,8 +41,8 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | Unresolved design choices and first failing case | Lane closes or pauses |
-| Dispatch | Every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
+| Parent check-in | 30 min at :23 and :53 | Unresolved design choices and first failing case | Lane closes or pauses |
+| Programmatic dispatch | Every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles

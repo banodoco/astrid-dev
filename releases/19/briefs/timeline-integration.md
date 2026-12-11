@@ -20,10 +20,10 @@ The lane owns integration, migration, production rendering and product edit cuto
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [130 Adopt the open timeline](../../../plans/130-adopt-open-timeline-format/plan.md) | 19 | AOT-1 needs the accepted OCD-12 package, product baseline and run scope. Stage AOT-4/5, then resume at AOT-6 after reviewed TE-5. | `banodoco/astrid-runtime: release/19/plan-130`; `banodoco/astrid-agent: release/19/plan-130`; `banodoco/astrid-app: release/19/plan-130` |
-| [102 One timeline engine](../../../plans/102-one-timeline-engine/plan.md) | 19 | TE-1 needs the same standalone version and product pins plus the reviewed Plan 100 editing boundary. TE-2 needs AOT-3. | `banodoco/astrid-runtime: release/19/plan-102`; `banodoco/astrid-agent: release/19/plan-102`; `banodoco/astrid-app: release/19/plan-102` |
+| [130 Adopt the open timeline](../../../plans/130-adopt-open-timeline-format/plan.md) | 19 | AOT-1 needs the accepted OCD-12 package, product baseline and run scope. Stage AOT-4/5, then resume at AOT-6 after reviewed TE-5. | `banodoco/astrid-runtime: release/19/plan-130`; `banodoco/astrid-agent: release/19/plan-130`; `banodoco/astrid-app: release/19/plan-130`; `banodoco/astrid-dev: release/19/plan-130` |
+| [102 One timeline engine](../../../plans/102-one-timeline-engine/plan.md) | 19 | TE-1 needs the same standalone version and product pins plus the reviewed Plan 100 editing boundary. TE-2 needs AOT-3. | `banodoco/astrid-runtime: release/19/plan-102`; `banodoco/astrid-agent: release/19/plan-102`; `banodoco/astrid-app: release/19/plan-102`; `banodoco/astrid-dev: release/19/plan-102` |
 
-Record actual repository paths and base SHAs in each plan before dispatch. Before cutting a branch, compare shared contracts, pins and locks per the [base rules](../../../agent/shared/workstreams/plan.md#write-the-task-list). Record each overlap and base in both inputs files. Plan 130 starts first. Its staged conversion and read/render candidates unblock the clients in 102. Plan 102 supplies the reviewed provider and parity result before 130 qualifies recovery. Waiting for all of 130 before starting 102 would deadlock.
+The astrid-dev rows are provisional records destinations only. Planning PRs target main. Record actual repository paths and base SHAs in each plan before dispatch. Before cutting a branch, compare shared contracts, pins and locks per the [base rules](../../../agent/shared/workstreams/plan.md#write-the-task-list). Record each overlap and base in both inputs files. Plan 130 starts first. Its staged conversion and read/render candidates unblock the clients in 102. Plan 102 supplies the reviewed provider and parity result before 130 qualifies recovery. Waiting for all of 130 before starting 102 would deadlock.
 
 **External dependency.** Ask the [Plan 106 investigator](../../../plans/106-creative-foundation-investigation/tasks.md) for accepted editing and clock findings. Ask the [Plan 100 owner](../../../plans/100-language-independent-foundation/tasks.md) for the versioned batched edit interface, NF-2 evidence and reviewed NF-3 boundary. Distinguish a reviewed interface for TE-1 reference work from operational readiness. Record Plan 100’s ruling on NF-5 and the independent client and worker proof before activation. In the absence of an accepted operational boundary, keep the current writer. Neither plan transfers into this lane. If absent, keep TE-1 waiting, continue eligible 130 staging and escalate the date to the Lead. AOT-6 cannot proceed on an unreviewed provider.
 
@@ -49,8 +49,8 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
-| Dispatch | Every 10 min at :05 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
+| Parent check-in | 30 min at :23 and :53 | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
+| Programmatic dispatch | Every 10 min at :05 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles
