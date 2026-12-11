@@ -4664,7 +4664,8 @@ def _dev_accept_checks(workspace, args, problems):
                 problems, _dev_accept_repaired, workspace, ctx, board, args, message, comment, forward))
         run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
                                     forward=forward, repaired=repaired)
-    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
+    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems,
+                            dict(message=message, comment=comment))
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
     if proof is not None:
@@ -4954,9 +4955,10 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
 _DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40})@(\S+)")
 
 
-def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
+def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems, primary):
     """A multi-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
-    recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
+    recorded plan repository, from the same holder, each on its exact task branch tip with a green
+    run or an approved inherited failure naming that specific run and a comparison run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
@@ -4994,7 +4996,13 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
             continue
         merge, reference = forwards.pop(other, (None, None))
         landing = sha
-        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
+        # A combined RULING replies to the primary. Require the exact secondary run as
+        # well as a comparison run, so a verdict about the primary alone cannot cover it.
+        def inherited(red):
+            return bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                          ctx, board, args, primary["message"], primary["comment"], red))
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, inherited,
+                                    forward=merge)
         if merge:
             forward_run = _dev_accept_forward(
                 row, other, pairs[other], sha, merge, reference, problems,
