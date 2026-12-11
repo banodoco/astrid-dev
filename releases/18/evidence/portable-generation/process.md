@@ -26,6 +26,12 @@ Recommend one. The second grouping helps only if installer or renderer productio
 
 A tool that always pairs ComfyUI with RunPod and Wan2GP with Modal could pass two isolated examples. The lane review exposed this after every constituent plan had its own review. For a promise of independent choices, write the smallest counterexample first. Hold the installed tool and common inputs fixed, vary one axis, then the other. Put the positive and refusal cases in the consumer’s proof and the missing-case check in the evidence validator. A single pairing can still be useful as an early smoke test.
 
+## Dry run on the actual task tables
+
+At the 11 December integration of Dev `67365c2d`, `python3 scripts/release_owed.py 18 --lane portable-generation` returned zero signals before the wording change. The tables said “landed” or put a dependency only in prose. The existing reader recognizes `[ ] waiting on … landing` in Progress. With that wording it surfaces ten rows, including the conditional CT-6 reconciliation. These are inspection prompts, not ten missing commits. Scope and budget holds still require checking inputs.
+
+Use the existing phrasing while a landing is owed. Replace it with the actual SHA and the next remaining wait after verification. Recommend an Otto replay fixture covering “landed” and “landing” plus a hold unrelated to merges. The wording sensitivity is a process gap. No parser or queue was added here.
+
 ## Trial on the next handoff
 
 The producer posts one line in the existing board record with landed SHA, digest, invocation, positive and refusal evidence and limits. The consumer records its plan head, replay outcome and acknowledgement there. A missing handoff stays visible with the responsible manager, deadline at the next hourly check-in and escalation to the orchestrator, then Lead for unresolved ownership. Record the dependency in the ordinary progress cell.
