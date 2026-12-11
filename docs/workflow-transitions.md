@@ -1,5 +1,7 @@
 # Workflow transitions
 
+For bounded lane or project batches, see [Dispatch one batch of task cards](task-dispatch.md).
+
 Run these commands from a checkout of astrid-dev with its declared Otto version installed (`bash env/otto-setup.sh`). The commands below start with `python3 scripts/astrid_dev.py`; replace angle-bracket arguments with actual values (quote arguments containing spaces). They validate recorded facts and perform the existing bookkeeping, not judgment. The [run contract](../agent/shared/run-contract.md) and lane brief still decide authority.
 
 Append `--dry-run` after the transition verb (or after its arguments) to validate and preview edits and posts without performing them. It can still read files, git refs and GitHub through `gh api` REST. Inspect the receipt and exit status; a refusal names the missing facts. Do not retry with invented identities, proof or authority. Keep the receipt with the existing evidence, then publish the record edits by the authorized PR route. The runner is idempotent for the same recorded inputs; inspect interrupted effects before retrying.

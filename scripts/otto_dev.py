@@ -3391,7 +3391,16 @@ def _dev_task_holder_lines(workspace, args):
     for number, ready_lines in zip(plans, readies):
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
+        attention = getattr(args, "attention", None)
+        if attention is not None:
+            for row in ctx.rows:
+                if (_DEV_REVIEW.fullmatch(row.task_id) and _DEV_REVIEW_STARTED.search(row.progress)
+                        and not _dev_closed(row, ctx)):
+                    attention.append(f"REVIEW [{number}] {row.task_id} {row.progress}")
         for ready in ready_lines.result():
+            if attention is not None and ready.startswith(("REVIEW ", "CHECK ", "WAITING ")):
+                kind, _, detail = ready.partition(" ")
+                attention.append(f"{kind} [{number}] {detail}")
             if ready.startswith("CHECK ") and _DEV_NO_PLAN_BRANCH in ready:
                 # Not admitted, and shown: only the orchestrator can cut the missing branch.
                 checks.append(f"CHECK [{number}] {ready.removeprefix('CHECK ')}")
@@ -3407,6 +3416,11 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
+    # Scope new work before slot allocation. Existing holders and resumes
+    # across the entire lane still count against the same limits.
+    eligible = getattr(args, "dispatch_filter", None)
+    if eligible is not None:
+        candidates = [c for c in candidates if eligible(*c)]
     admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
     return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]

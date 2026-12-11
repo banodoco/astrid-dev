@@ -1,0 +1,185 @@
+"""Dispatcher policy tests. No network or provider calls."""
+import fcntl
+import json
+from dataclasses import replace
+from datetime import datetime, timezone
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import task_dispatch as d
+import test_ember_runner as fixtures
+
+
+class TaskDispatchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=home/"state", execute=home/"permit", plan=125, lane=None,
+                                    base_dir=home, limit=3, muse_cli_login=True)
+        self.spec = fixtures.EmberRunnerTests()._spec()
+        self.job = d.Job(self.spec, "dependable-125-RS1.18-e1", "muse", d.runner.DEFAULT_MODEL,
+                         None, ("docs/a",))
+        self.permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+                           astra="gpt-6.3-astra", expires="2099-01-01T00:00:00Z",
+                           cards={"125/RS1.18": dict(paths=["docs/a"], repo=self.spec.repo,
+                                                      claims_left="joined playback")})
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.report = dict(lane=self.spec.lane, session="deploy", brief_sha256="hash",
+                           candidates=[("125", "RS1.18", "EMBER")], holds=[])
+
+    def stub(self, obj, name, value=None, **kwargs):
+        p = patch.object(obj, name, return_value=value, **kwargs)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def test_preview_prepared_is_read_only(self):
+        self.args.execute = None
+        self.stub(d, "scope", (None, "", {"state": "prepared", "lane": "test", "go": "Pending"}))
+        claim = self.stub(d, "claim")
+        self.assertIn("lane has no current go", d.tick(self.args)["holds"])
+        self.assertFalse(self.args.state_dir.exists())
+        claim.assert_not_called()
+
+    def test_lane_glob_is_not_an_identity(self):
+        with self.assertRaises(ValueError):
+            d.scope(SimpleNamespace(plan=None, lane="*"))
+
+    def test_capacity_includes_sibling_plans_and_resumes(self):
+        lines = ["HELD [125] A by a-e1 chat: ember:1 base: x state: stale act-on: 3",
+                 "ADMIT RESUME [121] B to b reply: 5", "ADMIT START [121] C",
+                 "ADMIT EMBER [125] RS1.18", "ADMIT START [125] R1.1"]
+        self.assertEqual(d.admissions(lines, 125, 3, 3), [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.admissions(lines, None, 2, 2), [])
+        self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
+
+    def test_review_stops_author_until_verdict(self):
+        self.stub(d, "scope", (Path("brief"), "", dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
+        self.stub(d, "load_workspace")
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
+            self.assertFalse(args.dispatch_filter(125, "unlisted", "N"))
+            self.assertTrue(args.dispatch_filter(125, "RS1.18", "N"))
+            args.attention.append("REVIEW [125] RS1 due")
+            return ["ADMIT EMBER [125] RS1.18"]
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, self.permit)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("independent review", report["holds"][0])
+
+    def test_wrong_deployer_stale_brief_and_expiry_prevent_claim(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        claim = self.stub(d, "claim")
+        for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
+                       dict(expires="2020-04-01T00:00:00Z")):
+            self.args.execute.write_text(json.dumps(self.permit | change))
+            with self.assertRaises(ValueError):
+                d.tick(self.args)
+        claim.assert_not_called()
+
+    def test_active_shared_lock_prevents_second_pass(self):
+        self.args.state_dir.mkdir()
+        with (self.args.state_dir/"admission.lock").open("a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            with self.assertRaises(BlockingIOError):
+                d.tick(self.args)
+
+    def test_path_overlap_and_uncertain_claim_prevent_replay(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        claim = self.stub(d, "claim", side_effect=TimeoutError)
+        run = self.stub(d, "run_one")
+        with self.assertRaises(TimeoutError):
+            d.tick(self.args)
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["status"], "RECONCILE")
+        d.tick(self.args)
+        self.assertIn("prior receipt", self.report["holds"][-1])
+        self.assertTrue(d.overlaps(("docs",), self.job.paths))
+        self.assertFalse(d.overlaps(("docs/ab",), self.job.paths))
+        claim.assert_called_once()
+        run.assert_not_called()
+
+    def test_failed_board_delivery_preserves_proof_for_parent(self):
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "post_failed": True, "run_id": 45})
+        d.record(self.args.state_dir, self.job, "CLAIMED", progress="progress-url")
+        result = d.run_one(self.job, self.args.state_dir, self.args.base_dir)
+        self.assertEqual((result["status"], result["run_id"], result["progress"]),
+                         ("RECONCILE", 45, "progress-url"))
+
+    def test_orchestrator_is_first_signature_and_not_a_lane_default(self):
+        self.assertEqual(d.runner._extract_orchestrator(
+            "**Orchestrator:** signing \x60first\x60. Dispatcher signing \x60second\x60."), "first")
+        self.assertEqual(d.runner._extract_orchestrator(None), "all")
+
+    def test_codex_preflight_binds_effort_and_claims(self):
+        self.stub(d, "context")
+        self.stub(d.dev, "_dev_deployer_plan", True)
+        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a"*40)
+        self.stub(d.shutil, "which", "/bin/test")
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route="S"))
+        self.stub(d, "command", json.dumps({"models": [{"slug": "gpt-6.3-astra",
+                  "supported_reasoning_levels": [{"effort": "xhigh"}]}]}))
+        job = d.prepare("125/RS1.18", "START", self.permit, self.args)
+        self.assertEqual((job.effort, job.spec.claims_left), ("xhigh", "joined playback"))
+        self.permit["astra"] = "gpt-6-astra"
+        with self.assertRaisesRegex(ValueError, "does not advertise"):
+            d.prepare("125/RS1.18", "START", self.permit, self.args)
+
+    def test_remote_leftover_stops_fresh_claim(self):
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "command", side_effect=[f"https://github.com/{self.spec.repo}.git",
+                  "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            d.remote_base(self.args.base_dir, self.spec)
+
+    def test_ember_budget_includes_worker_timeout(self):
+        clock = self.stub(d, "datetime")
+        clock.side_effect = datetime
+        clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "free window"):
+            d.free_window()
+
+    def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        claim = self.stub(d, "claim", "progress-url")
+        self.stub(d, "check_holder")
+        worker = self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        self.args.preflight, self.args.execute = self.args.execute, None
+        self.assertEqual(d.tick(self.args)["prepared"][0]["card"], "RS1.18")
+        claim.assert_not_called()
+        worker.assert_not_called()
+        self.args.execute, self.args.preflight = self.args.preflight, None
+        self.assertEqual(d.tick(self.args)["results"][0]["progress"], "progress-url")
+        d.tick(self.args)
+        worker.assert_called_once()
+        claim.assert_called_once()
+
+    def test_post_timeout_does_not_send_second_comment(self):
+        send = self.stub(d.runner, "_run", side_effect=subprocess.TimeoutExpired("gh", 30))
+        result = d.runner.publish_result(self.spec, {"post": "ready"}, False, None)
+        self.assertTrue(result["post_failed"])
+        send.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

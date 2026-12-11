@@ -1,0 +1,421 @@
+"""One Astrid deployer pass. Preview by default. See docs/task-dispatch.md."""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
+import hashlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import uuid
+
+from otto.config import load_workspace
+from otto.transitions import invoke
+
+import ember_runner as runner
+import otto_dev as dev
+from records import lane_brief, lane_deployer
+from workspace import ROOT, REPOSITORY_ENV, _origin_identity, repository_identity
+
+
+@dataclass(frozen=True)
+class Job:
+    spec: runner.CardSpec
+    holder: str
+    provider: str
+    model: str
+    effort: str | None
+    paths: tuple[str, ...]
+    expected_base: str = ""
+
+
+def context(plan):
+    ws = load_workspace(ROOT, validate_registrations=False)
+    return dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
+
+
+def reservation(job):
+    spec = job.spec
+    ctx = context(spec.plan)
+    board = dev._dev_board(ctx)
+    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active"
+            or ctx.lane["state"] != "running" or ctx.lane["lane"] != spec.lane
+            or dev._dev_open_reservation(ctx, board, spec.card) != job.holder):
+        raise ValueError(f"{job.holder}: no matching active reservation")
+    return ctx, board
+
+
+def check_holder(job):
+    reservation(job)
+
+
+def acknowledge(job, base_sha):
+    ctx, board = reservation(job)
+    actor = dev._dev_deployer(ctx)["session"]
+    reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
+    tag = f"<!-- dispatch:{job.holder}:{reply} -->"
+    label = "ember" if job.provider == "muse" else "codex"
+    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
+    effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
+                           "ACK", body, tag, role="deployer", reply_to=reply)
+    if effect.needed():
+        effect.apply()
+
+
+def record(state_dir, job, status, **fields):
+    """Atomic handoff for a polling parent. No provider transcript or process environment."""
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    spec = job.spec
+    target = state_dir / (job.holder + ".json")
+    if target.exists():
+        previous = json.loads(target.read_text())
+        for key in ("progress", "base_sha"):
+            if key in previous:
+                fields.setdefault(key, previous[key])
+    entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
+                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status,
+                 model=job.model, effort=job.effort, claims_left=spec.claims_left,
+                 updated=datetime.now(timezone.utc).isoformat(),
+                 **fields)
+    save(target, entry)
+    return entry
+
+
+def save(target, entry):
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as f:
+        json.dump(entry, f)
+    os.replace(f.name, target)
+
+
+def reason(exc):
+    if isinstance(exc, subprocess.CalledProcessError):
+        return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "external command timed out"
+    return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
+
+
+def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
+    """A reservation survives a crash. Never turn a lost reply into another writer."""
+    spec = job.spec
+    def start(sha):
+        if job.expected_base and sha != job.expected_base:
+            raise ValueError("base changed or a previous task branch exists")
+        if job.provider == "muse" and job.expected_base:
+            free_window()
+        acknowledge(job, sha)
+        record(state_dir, job, "RUNNING", base_sha=sha)
+    def guard_push():
+        check_holder(job)
+        if job.expected_base and remote_base(base_dir / spec.repo.split("/")[1], spec) != job.expected_base:
+            raise ValueError("base changed before push")
+
+    try:
+        check_holder(job)
+        result = runner.run_card(
+            root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
+            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
+            muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
+            before_push=guard_push, before_post=lambda: check_holder(job),
+            base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache")
+        status = "RECONCILE" if result.get("post_failed") else result["status"]
+        return record(state_dir, job, status, **{
+            k: result[k] for k in ("head_sha", "base_sha", "reason", "worktree", "run_id",
+                                    "run_url", "records_pr", "run_ids", "post_failed", "comment") if k in result})
+    except Exception as exc:
+        return record(state_dir, job, "RECONCILE", reason=reason(exc),
+                      action="Check the reservation, worker, retained workspace and remote head before release.")
+
+
+def scope(args):
+    if args.plan is not None:
+        ctx = context(args.plan)
+        if not ctx.lane:
+            raise ValueError("this plan has no lane deployer")
+        path = ctx.lane_path
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
+            raise ValueError("expected one lane name")
+        matches = list((ROOT / "releases").glob(f"*/briefs/{args.lane}.md"))
+        if len(matches) != 1:
+            raise ValueError("expected one lane brief")
+        path = matches[0].relative_to(ROOT)
+    text = (ROOT / path).read_text(encoding="utf-8")
+    brief = lane_brief(text, path.as_posix())
+    if brief["errors"]:
+        raise ValueError(", ".join(brief["errors"]))
+    return path, text, brief
+
+
+def queue(args, permit=None):
+    path, text, brief = scope(args)
+    deployer = lane_deployer(text)
+    result = dict(lane=brief["lane"], state=brief["state"], lines=[], candidates=[], holds=[],
+                  attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+        result["holds"].append("lane has no current go")
+        return result
+    if not deployer or (args.plan and args.plan not in deployer["plans"]):
+        raise ValueError("scope is outside the named deployer's plans")
+    plans, cap, per_tick, _ = dev._dev_lane_limits(text)
+    ws = load_workspace(ROOT, validate_registrations=False)
+    if not dev._dev_split_active_plans(ws, plans)[0]:
+        result["holds"].append("no active plan in this lane")
+        return result
+    # Always read the entire lane for capacity. A project filter narrows only new work.
+    def eligible(number, card, route):
+        return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
+                and (permit is None or f"{number}/{card}" in permit["cards"]))
+
+    lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
+        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"]))
+    result.update(lines=lines, session=deployer["session"])
+    result["candidates"] = admissions(lines, args.plan, cap, per_tick)
+    for line in result["attention"]:
+        match = re.match(r"REVIEW \[(\d+)\] (.+)", line)
+        if match and "verdict:" not in line:
+            result["candidates"] = [c for c in result["candidates"] if c[0] != match[1]]
+            result["holds"].append(f"Plan {match[1]} awaits independent review")
+    return result
+
+
+def admissions(lines, plan, cap, per_tick):
+    # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
+    holds = [line for line in lines if line.startswith("HELD ")]
+    busy = sum(any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES) for line in holds)
+    resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
+    if any(line.startswith("CHECK ") and "RESERVATION" in line for line in lines):
+        return []
+    free = max(0, min(cap - busy - resumes, per_tick))
+    candidates = []
+    for line in lines:
+        m = re.fullmatch(r"ADMIT (EMBER|START) \[(\d+)\] ([A-Za-z0-9][A-Za-z0-9.-]*)", line)
+        if m and (not plan or plan == int(m[2])):
+            candidates.append((m[2], m[3], m[1]))
+    return candidates[:free]
+
+
+def free_window():
+    # Keep the entire maximum worker runtime inside the recorded Standard window.
+    if datetime.now(timezone.utc) + timedelta(minutes=45) >= datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc):
+        raise ValueError("Ember free window exhausted, new owner decision required")
+
+
+def remote_base(clone, spec):
+    if (not clone.is_dir() or repository_identity(clone) != spec.repo
+            or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
+                                        cwd=clone)) != spec.repo):
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+    base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
+    branch = f"task/{spec.plan}/{spec.card}"
+    refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{base}",
+                   f"refs/heads/{branch}", cwd=clone)
+    match = re.fullmatch(r"([0-9a-f]{40})\s+refs/heads/" + re.escape(base), refs)
+    if not match:
+        raise ValueError("base missing or remote task branch already exists")
+    return match[1]
+
+
+def prepare(key, admission, permit, args):
+    plan, card = key.split("/")
+    ctx = context(plan)
+    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
+        raise ValueError("different plan deployer")
+    grant = permit["cards"][key]
+    paths = grant["paths"]
+    if not isinstance(paths, list) or not paths or any(
+            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
+            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
+        raise ValueError("supply literal repository-relative file or directory paths")
+    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
+    claims = grant.get("claims_left")
+    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
+        raise ValueError("state what the hosted tests leave unproved in claims_left")
+    spec = replace(spec, claims_left=claims)
+    if spec.orchestrator == "all":
+        raise ValueError("missing orchestrator identity")
+    if not runner.records_proof_route(spec.repo):
+        if not runner.extract_proof_selectors("", spec.proof, spec.repo):
+            raise ValueError("record focused test selectors on the card before dispatch")
+        workflow = runner.DEFAULT_PROOF_WORKFLOW
+        if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
+            raise ValueError("missing focused proof workflow or repository access")
+    if spec.route == "N" and admission == "EMBER":
+        free_window()
+        provider, model, effort = "muse", runner.DEFAULT_MODEL, None
+        if not args.muse_cli_login and not os.getenv("META_API_KEY"):
+            raise ValueError("Muse environment missing, verify approved login first")
+    elif spec.route in ("X", "S") and admission == "START":
+        provider, model = "codex", permit["astra"]
+        effort = "high" if spec.route == "X" else "xhigh"
+        if not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model):
+            raise ValueError("expected an explicit Astra model ID")
+    else:
+        raise ValueError("unsupported route or provider mismatch")
+    if not shutil.which(provider):
+        raise ValueError(f"{provider} is unavailable")
+    if provider == "codex":
+        models = json.loads(command("codex", "debug", "models"))["models"]
+        if not any(m["slug"] == model and any(level["effort"] == effort for level in
+                                             m["supported_reasoning_levels"]) for m in models):
+            raise ValueError(f"local Codex does not advertise {model} at {effort}")
+    base = remote_base(args.base_dir / spec.repo.split("/")[1], spec)
+    chain = dev._dev_holder_chain(ctx, dev._dev_board(ctx), card)
+    if chain:
+        raise ValueError("previous attempt exists, parent must reconcile retry")
+    holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
+    return Job(spec, holder, provider, model, effort, tuple(paths), base)
+
+
+def command(*argv, cwd=ROOT):
+    return subprocess.run(argv, cwd=cwd, check=True, capture_output=True, text=True,
+                          timeout=120).stdout.strip()
+
+
+def current():
+    # A dedicated checkout. Never update or reset an operator's working directory.
+    if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain")
+            or command("git", "rev-parse", "HEAD") != dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")):
+        raise ValueError("run in a clean astrid-dev checkout at the current main SHA")
+
+
+def claim(jobs, session, state_dir):
+    """One progress branch per pass. The board remains authoritative while the PR is open."""
+    branch = f"progress/{jobs[0].spec.lane}-{uuid.uuid4().hex[:12]}"
+    repo = runner.RECORDS_PROOF_REPO
+    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
+        path = Path(tmp) / "records"
+        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
+        command("git", "switch", "-c", branch, cwd=path)
+        ws = load_workspace(path, validate_registrations=False)
+        files = set()
+        for job in jobs:
+            s = job.spec
+            record(state_dir, job, "CLAIMING", progress=branch)
+            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+            if not receipt.ok:
+                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+            check_holder(job)
+            files.add(str(context(s.plan).path / "tasks.md"))
+        command("git", "add", "--", *sorted(files), cwd=path)
+        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task reservations", cwd=path)
+        command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
+        return command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                       "--title", f"Record {jobs[0].spec.lane} reservations", "--body",
+                       "- [x] **Fix, docs or other** — task progress only.\n\n"
+                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
+                       cwd=path)
+
+
+def overlaps(a, b):
+    return any(Path(x) == Path(y) or Path(x) in Path(y).parents or Path(y) in Path(x).parents
+               for x in a for y in b)
+
+
+def receipts(folder):
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+
+
+def tick(args):
+    if not args.execute and not getattr(args, "preflight", None):
+        return queue(args)
+    folder = args.state_dir
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "admission.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        current()
+        permit = json.loads((args.execute or args.preflight).read_text())
+        report = queue(args, permit)
+        if not report["candidates"]:
+            return report
+        if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
+                or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+            raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+        active = [r for r in receipts(folder) if r["status"] in
+                  {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE"}]
+        jobs = []
+        for plan, card, target in report["candidates"]:
+            key = plan + "/" + card
+            try:
+                job = prepare(key, target, permit, args)
+                if (folder / (job.holder + ".json")).exists():
+                    raise ValueError("prior receipt exists, reconcile before retry")
+                if job.spec.lane != report["lane"]:
+                    raise ValueError("plan points to a different lane")
+                if any(r["repo"] == job.spec.repo and overlaps(r["paths"], job.paths) for r in active):
+                    raise ValueError("reserved path overlap")
+                jobs.append(job)
+                active.append(dict(repo=job.spec.repo, paths=job.paths))
+            except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
+                report["holds"].append(f"{key}: {reason(exc)}")
+            if len(jobs) >= args.limit:
+                break
+        if not args.execute or not jobs:
+            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model,
+                                       repo=j.spec.repo, base=j.expected_base) for j in jobs]
+            return report
+        try:
+            report["progress"] = claim(jobs, report["session"], folder)
+            for job in jobs:
+                record(folder, job, "CLAIMED", progress=report["progress"])
+        except Exception as exc:
+            for job in jobs:
+                record(folder, job, "RECONCILE", reason=reason(exc))
+            raise
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        report["results"] = list(pool.map(lambda j: run_one(j, folder, args.base_dir,
+                                                            muse_cli_login=args.muse_cli_login), jobs))
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    scope_args = parser.add_mutually_exclusive_group(required=True)
+    scope_args.add_argument("--lane")
+    scope_args.add_argument("--plan", type=int)
+    scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
+    mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
+    parser.add_argument("--limit", type=int, default=1, choices=range(1, 5))
+    parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
+    parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
+    parser.add_argument("--muse-cli-login", action="store_true")
+    args = parser.parse_args()
+    if args.status and (args.execute or args.preflight):
+        parser.error("--status only reads local state")
+    if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
+        parser.error("expected a lane name")
+    passes = args.state_dir / "passes"
+    try:
+        if args.status:
+            report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
+        else:
+            report = tick(args)
+        code = int(bool((args.execute or args.preflight) and report.get("holds"))
+                   or any(r["status"] != "READY-PROOF" for r in report.get("results", [])))
+    except Exception as exc:
+        report = {"error": reason(exc), "action": "reconcile before retry"}
+        code = 2
+    if args.execute:
+        name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
+        save(passes / (name + ".json"),
+             dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
+                  **{k: report[k] for k in ("error", "holds", "attention", "progress") if k in report}))
+    print(json.dumps(report, indent=2))
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

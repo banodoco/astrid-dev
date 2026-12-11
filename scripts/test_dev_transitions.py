@@ -3580,6 +3580,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertRegex(self.tasks.read_text(encoding="utf-8"),
                          r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
         self.assertIn("| R1.1 Fix the edge (blocking) | N | D-1 |", self.tasks.read_text(encoding="utf-8"))
+        # A finding goes back through ordinary admission. A review is never
+        # offered as another author card, even when it still has rounds left.
+        from unittest.mock import patch
+        import task_dispatch
+        self.lane(plans=f"{self.plan}. At most 2 open writers and 1 new starts per tick.\n- **Ember:** on")
+        with patch.object(task_dispatch, "ROOT", self.root):
+            report = task_dispatch.queue(SimpleNamespace(plan=int(self.plan)))
+        self.assertIn((self.plan, "R1.1", "EMBER"), report["candidates"], report)
+        self.assertTrue(any("verdict: HOLD" in line for line in report["attention"]), report)
 
     def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
         self.lane_plan()
