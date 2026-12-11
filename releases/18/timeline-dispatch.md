@@ -57,12 +57,10 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 **Release 19.** While 129 runs, prepare the read-only compatibility inventory, sample projects, proposed selectors and external handoffs. Trace one Python and one JavaScript source with two placements, distinct controls and a changed media input. Record inspection, editing, rerendering, stale proxies and undo separately across App and Agent. Check Plans 125, 126 and 128 by installed version. Bring missing control edits back to the owner as explicit coverage gaps. Preparation cannot pass AOT-1. Start AOT-1 alone after the reviewed OCD-12 package and product baseline arrive. Then overlap AOT-2 with TE-1 after the reviewed Plan 100 NF-3 boundary and Plan 106 investigation are verified. Respect the [remaining joins](../../plans/130-adopt-open-timeline-format/integration.md).
 
-## Scheduler prompts to use after authorization
+## Check-ins
 
-**Shared orchestrator**
+After activation use one shared orchestrator pointer at :23 and :53. Read both active briefs on main, reconcile each lane separately and use its own sign-off and board. Report cross-lane handoffs and unresolved decisions to the Lead. Verify both actual wake times. Stop a lane’s passes when it pauses or closes.
 
-> Read both timeline briefs from banodoco/astrid-dev main. Work only on running lanes with recorded owner go. Reconcile task pulse over the last hour, held cards, proofs, decisions, failures and branches. Resolve or escalate every blocked card. Update authorized readiness records, assign independent reviews and verify the 129 to 130 to 102 handoffs. Post a short STATUS for each active lane every pass. Once an hour give the owner a combined report of closed work, running tasks by actual model, open capacity, blockers, next dispatch and decisions needed. Pause on a stop instruction. Never claim product success from planning evidence.
+> Hourly check-in as shared timeline orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/timeline-dispatch.md on banodoco/astrid-dev main.
 
-**Each dispatcher uses its own lane and session from the table**
-
-> Read the assigned brief from main. Exit before claiming anything unless the lane is running, its go covers this work and this session is the named deployer. Reconcile held work and outstanding deliveries before considering new starts. Use task ready with the lane and actual spare capacity. Confirm dependencies, review status, eligible repositories, branch head, model availability and combined capacity. Reserve once, verify the reservation, start one bounded worker and record its actual identity and base. Collect exact proof and relay exceptions to the orchestrator. Never advance past a review stop or substitute models silently. Record starts, holds, failures and remaining slots. Stop on pause or closure.
+The two staggered ten-minute timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.
