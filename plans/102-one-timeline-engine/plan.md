@@ -12,7 +12,7 @@
 
 **Estimate:** Provisional 15–25 human engineering days (3–5 five-day weeks; central estimate 20) for product edit-provider cutover and qualification. Replaces the prior 30–60 day estimate conditional on shared engine work moving to Plan 129; see [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
-**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope and release placement; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
+**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope review and release base; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -20,9 +20,11 @@
 
 **Contributes to closure:** LS-006: E3: one deterministic timeline semantics and canonical commits.
 
+**Delivery lane:** [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Prepared for planning. The lane brief controls launch and the task table records dependencies.
+
 ## Outcome and scope
 
-**Draft proposal — owner agreed the native foundation direction on 26 November 2026 and requested the 2026-12-09 cross-plan revision. Detailed scope, architecture review and release placement remain pending. No implementation authorized.**
+**Draft proposal — owner agreed the native foundation direction on 26 November 2026 and requested the 2026-12-09 cross-plan revision. Detailed scope, architecture review and the integration base remain pending. No implementation authorized.**
 
 Adopt the pure deterministic timeline semantic engine delivered by [Plan 129](../129-open-creative-documents/plan.md) instead of building another generic timeline engine. That project owns the independently usable format, time/rounding, composition evaluation, validation, typed operations and language-neutral bindings. This project owns Astrid's authoritative edit-provider integration: map product command batches and dependency closures to the shared engine, compute or verify a deterministic candidate, apply product-specific admission/intent and inverse/history requirements, and retain Runtime's permission, conflict, idempotency, atomic revision, receipt and event semantics. Plan 130 owns the legacy/open document mapping, persistence representation migration, read/inspection and renderer adapters. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) records the proposed boundary and handoff.
 

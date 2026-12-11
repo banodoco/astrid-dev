@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — Direction agreed in owner conversation, 2026-11-26: pursue a Rust native foundation, shared timeline semantics, React and managed Python/Node, replaceable agents, common local/cloud architecture. Recorded in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). This precise independent project scope, overlap disposition and release placement have not been independently reviewed or approved. Next: review these documents and obtain the specific scope decision.
+**Scope decision:** Pending — Direction agreed in owner conversation, 2026-11-26: pursue a Rust native foundation, shared timeline semantics, React and managed Python/Node, replaceable agents, common local/cloud architecture. Recorded in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). This precise independent project scope, overlap disposition and release placement have not been independently reviewed or approved at that point. Next: review these documents and obtain the specific scope decision.
 
 **Prior art:** Pinned Runtime timeline_commit_provider.py, timeline_commit_port.py, timeline_commit_auth.py/store.py and contract schemas; Agent astrid/sdk/timeline/commit.py; App timeline SDK and Remotion. Existing Plans 18, 63, 75, 76, 77, 86, 88, 89. See architecture. [Architecture proposal](../100-language-independent-foundation/architecture.md) records dated source observations, not live qualification.
 
@@ -14,9 +14,9 @@
 
 **Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source review only, no executed tests or product qualification; selected release pins and actual fixtures must be refreshed, installed and recorded before implementation or acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
 
-**Review rounds:** Pending — propose one early load-bearing review stop and up to three final independent review rounds due to cross-repo contracts and user-work/security risks; next: owner agrees exact bounds and advisor.
+**Review rounds:** Pending — propose RS1 at most 1 round on the transaction boundary, then R at most 2 rounds on the integrated plan result. Total at most 3. The owner or delegated Lead agrees the budget before readiness. Planning sense checks are separate.
 
-**Run start:** Pending — no run is authorized. Next: owner records date, accountable session, accepted scope, release branches and limits on product work, hardware/spend, migration and promotion.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly while running until the lane closes.
 
 ## Owner decisions
 
@@ -25,6 +25,8 @@
 - **D3 — Pending (26 November 2026):** Which timeline performance gates and fixture/revision constitute acceptance; reuse current approved gates rather than inventing optimistic targets.
 
 - **D4 — Proposed (2026-12-09):** Owner requested a coordinated planning revision after examining the codebase and effort. Move generic kernel implementation to Plan 129 and retain authoritative edit-provider/preview integration, history/recovery and product qualification here. Net provisional estimate 15–25 days (previously 30–60). No independent architecture review, binding decision, implementation or release authorization is implied; re-estimate if Plan 129 cannot supply the needed contract.
+
+- **D5 — Release placement (owner, 11 Dec 2026).** The owner requested the entire independent build in Release 18 and an integration lane in Release 19. This plan belongs to [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Placement supersedes earlier scheduling notes only. Scope, review budget and run authority remain pending.
 
 ## Source identities
 

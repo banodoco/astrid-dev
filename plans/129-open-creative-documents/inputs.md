@@ -14,9 +14,9 @@
 
 **Proof and limits:** Initial record is planning only. Define core and complex fixtures, exact validation/round-trip and independent-tool oracles, extension negative cases and render witness. Implementation phases require separate scope and evidence; no live CLI run or product qualification performed.
 
-**Review rounds:** Pending — recommend one design stop before v0 implementation and one conformance review for each separately approved standalone tranche. Next: agree limits and exact tests before dispatch.
+**Review rounds:** Pending — propose RS1 at most 1 round on portable semantics and the reuse decision, then R at most 2 rounds on the integrated plan result. Total at most 3. The owner or delegated Lead agrees the budget before readiness. Planning sense checks are separate.
 
-**Run start:** Pending — no run authorized. Next: review scope, pin sources and obtain separate investigation authority; agree independent repository, licensing and landing authority before any implementation; no Astrid release placement is needed to complete this project.
+**Run start:** Lane [timeline-format](../../releases/18/briefs/timeline-format.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly while running until the lane closes.
 
 ## Owner decisions
 
@@ -36,9 +36,11 @@
 
 - D9 — Proposed 2026-12-09 planning revision requested by the owner after the codebase/effort discussion: make the independent library the home of general timeline semantics shared by Astrid and other tools. Reconcile Plans 129/130/102 using the [Shared end-state and ownership](end-state.md). The 40–65 day estimate and Rust/binding recommendation are provisional author proposals, not accepted scope, implementation authorization, or measured forecasts. Preserve prior owner requirements and the independent review gate.
 
+- **D10 — Release placement (owner, 11 Dec 2026).** The owner requested the entire independent build in Release 18 and an integration lane in Release 19. This plan belongs to [Release 18 · timeline-format](../../releases/18/briefs/timeline-format.md). Placement supersedes earlier scheduling notes only. Scope, review budget and run authority remain pending.
+
 ## Source identities
 
-Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. No product branch or release assigned.
+Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. This earlier snapshot did not identify a product branch.
 
 ## References
 
