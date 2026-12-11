@@ -4714,6 +4714,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.accept_setup()
         stale = "worker-b"
+        # The stale holder's reservation follows the earlier holder's release; an unreleased
+        # duplicate must not re-point the card under the holder-preservation contract.
+        self.board_post("RELEASE", self.DEPLOYER,
+                        body=f"RELEASE D-1 holder: {self.WORKER}")
         self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {stale}\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:{stale} -->")
         text = self.tasks.read_text(encoding="utf-8")
