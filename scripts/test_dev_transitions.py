@@ -2064,6 +2064,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 del state["comments"][str(self.board)][-2:]
                 self.set_state(state)
 
+    def test_task_ready_reads_a_worker_proofs_card_from_its_evidence_line_not_its_prose(self):
+        # Lead, 11 Dec 2026 (#3192 comment 7603940397): an EA-3a proof's prose mention of EA-3b
+        # read as EA-3b evidence, so `task ready` emitted a phantom CHECK EA-3b and invited a
+        # false RESERVATION. A worker post names its own card on the evidence line and nowhere else.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        # D-2 depends on nothing, so its own line is READY unless a phantom CHECK hides it.
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | — |"), encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        for kind in ("READY-PROOF", "BLOCKED"):
+            with self.subTest(kind=kind):
+                body = self.message(kind, self.WORKER, "worker",
+                                    f"{kind} D-1 on task/1/D-1; the D-2 fixture is untouched",
+                                    f"evidence-line-{kind}")
+                receipt = self.append_receipt(body)
+                result = _dev_task_ready_lines(self.workspace, args)
+                # The evidence line's own card keeps the existing unreserved CHECK.
+                self.assertIn(f"CHECK D-1: {kind} comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                              "has no RESERVATION; claim that worker before resuming or answering it; "
+                              "do not start a duplicate", result)
+                # The prose mention is evidence for nothing: D-2 stays READY.
+                self.assertIn("READY D-2", result)
+                self.assertFalse([line for line in result if line.startswith("CHECK D-2")], result)
+                state = self.state()
+                state["comments"][str(self.board)].pop()
+                self.set_state(state)
+
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
 

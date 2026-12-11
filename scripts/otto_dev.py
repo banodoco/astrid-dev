@@ -2458,8 +2458,9 @@ def _dev_task_claim_guard(workspace, args):
 
 
 def _dev_card_answer(kind, card):
-    """A RELEASE or MERGED body line answering exactly `card`: the id is followed by whitespace or
-    the line's end, so `MERGED CC-12.1` does not answer CC-12."""
+    """A RELEASE, MERGED, READY-PROOF or BLOCKED body line naming exactly `card`: the id is
+    followed by whitespace or the line's end, so `MERGED CC-12.1` does not answer CC-12 and a
+    proof's prose mention of another card is not evidence for it (#3192 7603940397)."""
     return re.compile(rf"(?m)^{kind} {re.escape(card)}(?=[ \t]|$)")
 
 
@@ -2555,15 +2556,17 @@ def _dev_reservation_problems(ctx, row, holder):
 
 
 def _dev_unreserved_work(posts, card):
-    """Latest worker READY-PROOF/BLOCKED naming `card` that no later RELEASE/MERGED answers."""
+    """Latest worker READY-PROOF/BLOCKED naming `card` on its own evidence line that no later
+    RELEASE/MERGED answers. The card comes from that line alone: a proof's prose mention of
+    another card is not evidence for it (#3192 7603940397)."""
     found = None
     answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
+    evidence = _dev_card_answer("(?:READY-PROOF|BLOCKED)", card)
     for post in sorted(posts or (), key=lambda item: int(item["id"])):
         body = post["body"]
         if post["kind"] in {"RELEASE", "MERGED"} and answer.search(body):
             found = None
-        elif (post["kind"] in {"READY-PROOF", "BLOCKED"}
-              and re.search(rf"(?<![\w-]){re.escape(card)}(?![\w-])", body)):
+        elif post["kind"] in {"READY-PROOF", "BLOCKED"} and evidence.search(body):
             found = post
     return found
 
