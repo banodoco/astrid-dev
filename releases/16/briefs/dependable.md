@@ -4,25 +4,25 @@
 **Releases:** 16, continuing in 17, 18
 **State:** running in Release 17. Release 16 work continues on its recorded refs under the new lane allocation.
 
-> **Owner pause · 11 Dec 2026.** The [stop order](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7622298204) overrides “running”, prior approvals, launch text and schedules. No action or check-in until the owner explicitly reactivates the role.
+> **Restart · 11 Dec 2026.** The [owner restart recorded by the Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7633519878) applies to the new Codex team only. Retired sessions, stale wakes and old waiters remain stopped. Each deployer waits for ACTIVATE addressed to its new session. Existing holds, proof gates and owner decisions stand.
 
 **Go:** given on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG): owner-authorized run of Plans 93, 94, 38 and 79 in Release 16 to the cut, and of Plan 31 as a fifth active plan (owner, 29 November), CPU and Linux scope (see Rulings). Cut: Friday 4 December 2026. The owner added Plan 90 on [1 December](https://github.com/banodoco/astrid-dev/issues/2086#issuecomment-7297204069).
-**Orchestrator:** Claude Code session on the owner's Mac, mailbox `dependable-orchestrator`; it replaced the cloud session `session_011EzfW2jPWJ1svQWtYPVEnJ` on 8 Dec 2026 ([HANDOVER on #2795](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7534527356)), and its session ID is `01a257fb-b592-7000-b95f-e492591449d5`.
+**Orchestrator:** local Codex session `01a266c8-8249-7923-b184-49fc9dfcf5f1`, signing `dependable-orchestrator`. The dispatcher is local Codex session `01a266c5-679e-7ac2-b156-b8cfb77a64ac`, signing `dependable-deployer-manager`.
 **Reviewer:** started by the orchestrator, one fresh session per review, by the [review workstream](../../../agent/roles/manager/review.md), on the route in Rulings (review route)
 **Board:** [`board: lane dependable`](https://github.com/banodoco/astrid-dev/issues/2795). Earlier messages are on [#2086](https://github.com/banodoco/astrid-dev/issues/2086).
 
 **Precedence:** this brief wins over the orchestrator skill for the dependable lane. The [run contract](../../../agent/shared/run-contract.md)'s safety, proof and permission rules win over this brief. Branches, merges and pull requests follow [the pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests).
 
-## Paused handoff
+## Restart handoff
 
 [Release 17 handoff](../../17/handoff.md) · [Last lane report](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7622247213) · [Last deployer report](https://github.com/banodoco/astrid-dev/issues/3192#issuecomment-7621547134)
 
-**After reactivation only**
+**First pass after the owner restart**
 
-- **Lead.** Verify a live reporting route before dispatch. [#3192](https://github.com/banodoco/astrid-dev/issues/3192) was closed. Reconcile the recipient session and cadence against [Check-ins](#check-ins) before using any old launch text. Reconcile plan 79’s release, S35-6’s scope and the frozen build for 87-06.
+- **Lead.** Verify a live reporting route before dispatch. [#3192](https://github.com/banodoco/astrid-dev/issues/3192) was reopened by the Lead on 11 Dec 2026. Reconcile the recipient session and cadence against [Check-ins](#check-ins) before using any old launch text. Reconcile plan 79’s release, S35-6’s scope and the frozen build for 87-06.
 - **Orchestrator.** Watch for Plan 38 on Agent `release/17/main`. That unlocks 87-05. S35-4a1 also needs integrated 121 XC-2. Verify release ancestry before either action. Follow up on 93 and 132 only with their named inputs.
 - **Dispatcher (deployer).** Zero eligible starts at pause. Read current rulings and run `task ready --lane releases/16/briefs/dependable.md --held`, then use `--free` with actual openings. Preserve both 125 holders. On 125, only start admitted cards and deliver replies. Verify before ACK. Refer disputed ownership, declines and proof to the orchestrator.
-- **Release 18 continuation.** EA-2f (`dependable-EA-2f-e1`) needs a [Lead ruling on the combined schema](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7622181739) before any merge or proof. Neither old digest applies. [EA-3c](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7596059932) (`dependable-EA-3c-e1`) stays parked until a capable venue or owner disposition.
+- **Release 18 continuation.** EA-2f (`dependable-EA-2f-e1`) keeps its holder. [Lead ruling, 11 Dec](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7622181739) on the combined schema applies once activated. Have an independent Runtime reviewer check schema closure on the combined e904dfd7 and bffc7e36 tree. Only after a positive review may the existing holder record both newly computed digests in `runtime_protocol/timeline_commit_validation.py` and `tests/test_update_jobs.py`. Neither old digest applies. Regenerate by the normal tooling, rerun the eight Runtime and five Agent selectors, and stop on a moved base, other conflict or failed gate. Respect the [single Agent writer order](../../17.md#rulings). [EA-3c](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7596059932) (`dependable-EA-3c-e1`) stays parked until a capable venue or owner disposition.
 
 ## Outcome
 

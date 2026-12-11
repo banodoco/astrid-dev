@@ -1,18 +1,18 @@
 # Lane brief — core
 
-> **OWNER PAUSE · 11 Dec 2026.** The [stop order](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7630765706) overrides the earlier State, Go, launch and schedule below. Preserve existing work. No check-ins, dispatch, proof, posts or merges until explicit owner reactivation.
+> **Restart · 11 Dec 2026.** The [owner restart recorded by the Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7633519878) applies to the new Codex team only. Retired sessions, stale wakes and old waiters remain stopped. Each deployer waits for ACTIVATE addressed to its new session. Existing holds, proof gates and owner decisions stand.
 
 **Lane:** core
 **Releases:** 17
 **State:** running
 **Go:** Owner, 2 Dec 2026; setup changed 3 Dec, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9): “a different orchestrator” in Codex that can create sessions; the Lead remains Lead. Start from current `release/16/main` and merge it forward.
-**Orchestrator:** Claude Code session on the owner's Mac, session `01a257fb-bec5-7000-9d24-dc1d369a0309`, signing `core-orchestrator`; the owner moved the role there on 8 Dec 2026 from Claude Code cloud session `session_011EzfVzdcBVtPEWuWzJvjb8`, which handed over and stopped (HANDOVER: [#2686 comment 7534519901](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7534519901)) and no longer holds the role. Address it by this session on [#2686](https://github.com/banodoco/astrid-dev/issues/2686). It escalates to the Lead (signing `release-17-lead`; the Lead's session is the Release lead line of [releases/17.md](../../17.md)) on [#2696, `board: release 17 lead`](https://github.com/banodoco/astrid-dev/issues/2696), and posts ready plan PRs there.
+**Orchestrator:** local Codex session `01a266c8-19da-76a2-8965-7af8275aa119`, signing `core-orchestrator`. The dispatcher is local Codex session `01a266c5-5c5f-7821-99b0-7fb6cdd7b022`, signing `core-deployer-manager`.
 **Reviewer:** independent reviewer at each declared review row, within its limit.
 **Board:** [#2686, `board: lane core`](https://github.com/banodoco/astrid-dev/issues/2686), opened by the Lead and taken over by the orchestrator. [#2428](https://github.com/banodoco/astrid-dev/issues/2428) is superseded history.
 
 The [run contract](../../../agent/shared/run-contract.md) governs safety, proof and permissions. This brief takes precedence over the orchestrator skill for lane decisions. Use the [pipeline](../../../agent/shared/pipeline.md) for branches and merges.
 
-## Paused handoff
+## Restart handoff
 
 [Release handoff](../../17/handoff.md) · [Last lane report](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7621406316) · [Last deployer report](https://github.com/banodoco/astrid-dev/issues/3191#issuecomment-7621015348)
 
