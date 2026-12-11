@@ -36,7 +36,7 @@ The [source trace and pending decisions](inputs.md#planning-evidence) explain wh
 
 ## Interfaces and handoff
 
-Consume the admitted pack registry, Runtime-owned task and attempt identity, frozen build approval, installed source pins and the reconciled [Plan 132](../132-faster-cloud-takes/tasks.md) settlement behavior. Anchor each in [inputs](inputs.md#source-identities). A single manager owns the shared functions until landing.
+Consume the admitted pack registry, Runtime-owned task and attempt identity, frozen build approval, installed source pins and the reconciled [Plan 132](../132-faster-cloud-takes/tasks.md) settlement behavior. Anchor each in [inputs](inputs.md#source-identities). The orchestrator coordinates one writer per shared function until landing.
 
 Hand the **landed** F3 Agent SHA, dependency pins, versioned protocol, passing fixture and sanitized request, receipt and negative cases to [Plan 12 E1](../12-multiple-inference-routes/tasks.md) and [Plan 133](../133-modal-execution/tasks.md) together. They can then work in parallel. Plan 12 takes engine and recipe discovery, host engine dispatch and Wan2GP. Plan 133 implements the Modal provider and runs the existing H3 workflow. Shared contract defects come back to this plan. Plan 17 follows Plan 12 for the thin author pack, Plan 47 covers installation and Plan 34 checks the combined versions.
 

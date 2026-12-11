@@ -43,7 +43,7 @@ Reuse the existing v3 backend descriptors and model catalogue, generation action
 
 ## Interfaces and handoff
 
-The Agent manager owns public preview, adapters, approved transport and the hybrid transcript. Reuse 32’s durable attempt semantics, 12’s explicit selection and 17’s public entry boundary. The host retains the existing Runtime task, its attempt and settlement. No plan here edits Runtime. If the admitted request cannot bind destination, authorization and input identity under existing authority, stop and send the Lead a minimal contract change for separate scope. Protect the landed renderer interface with Plan 128’s owner. Give the Qualifier pinned inputs, allowed transfers, managed request IDs, worker image, exact commands, returned digests and cleanup limits.
+Plan 25 owns public preview, adapters, approved transport and the hybrid transcript. Reuse 32’s durable attempt semantics, 12’s explicit selection and 17’s public entry boundary. The host retains the existing Runtime task, its attempt and settlement. No plan here edits Runtime. If the admitted request cannot bind destination, authorization and input identity under existing authority, stop and send the Lead a minimal contract change for separate scope. Protect the landed renderer interface with Plan 128’s owner. Give the Qualifier pinned inputs, allowed transfers, managed request IDs, worker image, exact commands, returned digests and cleanup limits.
 
 ## Completion
 

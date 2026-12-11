@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — Recommend RS1 (at most 1) on machine protocol and trust, and R (at most 1) on the joined slice. Next: reconcile earlier review consumption and obtain an explicit allowance. Earlier rounds are preserved, with no reset implied.
 
-**Run start:** Pending — [Release 18 portable-generation brief](../../releases/18/briefs/portable-generation.md) will record the go, authority and limits. No launch or spending authority.
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 

@@ -14,7 +14,7 @@
 
 **Proof and limits:** [Tasks](tasks.md) require named CPU selectors, normal public discovery and output settlement with fake compute. Keep a transcript with resolved IDs, source hashes and call counts. No installations into user state, credentials, paid calls, GPU claims or general compatibility claims.
 
-**Review rounds:** Proposed R, at most 1 round, subject to owner agreement. Check the independent-author evidence, exact routing and refusal boundaries before the fixture goes to downstream plans. The earlier three-round proposal belongs to the held multi-repository design.
+**Review rounds:** Pending — proposed R (at most 1 round). Next: confirm the allowance with the owner. Check the independent-author evidence, exact routing and refusal boundaries before the fixture goes to downstream plans. The earlier three-round proposal belongs to the held multi-repository design.
 
 **Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
 
