@@ -1,0 +1,86 @@
+# Lane brief — Build the open timeline format
+
+**Lane:** timeline-format
+**Releases:** 18
+**State:** prepared — placement only, no session started
+**Go:** Pending
+**Orchestrator:** route S, session unassigned, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
+**Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
+**Board:** `board: lane timeline-format`, open at authorized startup
+
+## Outcome
+
+A creator can write, validate, inspect, edit and render a timeline in a clean environment without installing Astrid. A second developer can implement a reader and contribute a producer. Deliver a versioned specification, one portable implementation, text round trips, common operations, example clients, reference rendering, adapters and executable conformance evidence. The working name .tymelyne does not settle the grammar or the package name.
+
+The whole build is here, including complex composition, alternatives and independent extension tests. The early six-second demo is a checkpoint. Only the reviewed OCD-12 package releases the product consumers.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Provisional astrid-dev release/18/plan-129 for any in-repo release deliverables. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
+
+Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Record the actual package location, maintainers, license, CI and release route in Plan 129 inputs. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
+
+## Queue
+
+[Plan 129 execution units](../../../plans/129-open-creative-documents/tasks.md) own the work. Budget 40–65 engineering days provisionally, central 55. Allow five for investigation, 21 more for the first demonstration and 29 for the full profile. Re-estimate after the design decision and demo. The five-day exercise may identify more design work.
+
+## How it runs
+
+**Option:** hosted
+
+- **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including evidence locations, independent repository decision status and which design tasks are permitted.
+- **Dispatch.** Use the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run OCD-1 alone. Then allow up to three independent work items on separate surfaces. Agree the example and the time/identity interface before splitting model, clocks and test data. Reconcile interfaces before parallel client and producer work. No implementation under design-only authority.
+- **Proof.** The manager verifies each focused case on the merged task tree. The orchestrator reruns the published examples on a fresh CPU environment with pinned dependencies, no Astrid checkout or credentials. Verify decoded frames and audio, command results, hostile or missing input diagnostics and independent interpretation. Record any hardware-dependent claim left open.
+- **Reviews.** RS1 protects the grammar, extension boundary and implementation choice. R covers the combined standalone result before OCD-12. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
+- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). Managers merge task branches. The orchestrator accepts one immutable candidate. Land independent code by the agreed upstream PR route. The Lead handles any release branch and the owner controls publication. Send the exact accepted package to both consumers.
+- **Check-ins.** Follow [check-ins](../../../agent/shared/workstreams/check-in.md) and the schedule below once running.
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | Unresolved design choices and first failing case | Lane closes or pauses |
+| Zoom-out | off | none | — |
+
+## Roles
+
+- **Orchestrator:** accountable for 129, signs as above. Owns task order, liveness, conflict resolution within the lane and the final evidence package.
+- **Manager or chat sessions:** the hosted orchestrator manages each plan under the [manager role](../../../agent/roles/manager.md). Open and link `board: lane timeline-format plan 129` on authorized start. No deployer assigned.
+- **Reviewer:** each manager obtains independent findings and records their disposition before releasing dependent work.
+- **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
+- **Owner:** retains the decisions under Owner only. The option, capacity and review budget are planning proposals pending launch.
+
+## Standing rulings
+
+- **Placement only:** the complete independent build belongs here. Product integration belongs to [Release 19](../../19/briefs/timeline-integration.md) (owner, 11 Dec 2026).
+
+## Context
+
+- [Independent lane sense check](../evidence/timeline-format.md) and [cross-release check](../../19/evidence/timeline-handoff.md) cover the prepared design only.
+- [Design principles](../../../plans/129-open-creative-documents/design-principles.md), [complex producer examples](../../../plans/129-open-creative-documents/standard-and-tooling.md) and [shared ownership](../../../plans/129-open-creative-documents/end-state.md) explain the contract. Keep producer execution external and explicit.
+- [Acceptance cases and handoff](../../../plans/129-open-creative-documents/acceptance.md) define the comparison and the evidence Release 19 consumes. Use the [planning](../../../agent/shared/workstreams/plan.md) and [sense-check](../../../agent/shared/workstreams/sense-check.md) guides for unresolved design choices.
+
+## Cut line and coordination
+
+- **Never slips:** independent use, accurate timing, scoped changes, honest capability failures and the full agreed conformance package before handoff.
+- **Slips first:** extra syntax shortcuts, language-specific optimizations and examples beyond the required cases. Defer the handoff if required cases fail. No automatic narrowing of Plan 129.
+- **Other lanes:** sample the existing command and timing behavior from Plans 18, 75 and 76. Coordinate status and adapter examples with Plans 126, 125 and 128. Those teams keep their product surfaces. Return missing portable semantics here instead of adding private variants in Release 19.
+- **CI:** reserve shared runners with the Lead. Run narrow cases locally. Stagger integrated checks with other lanes and record the exact revision under test. A busy runner is a wait, never evidence.
+
+## Owner only
+
+- Go and work limits, v0 scope, independent repository and licensing, ongoing stewardship, review budget, costs, publication and any reduction in acceptance criteria. No user media, product writes or migration in this lane.
+
+## Launch
+
+The owner sends the following after the go and [session preparation](../../../agent/shared/workstreams/start-session.md). The launch record supplies the creating session ID and actual Lead sign-off. No session exists yet.
+
+```text
+Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Verify the creating session and Lead sign-off against the launch record and sign as timeline-format-orchestrator.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 18` and the lane board once opened. Progress lives in the linked task tables.

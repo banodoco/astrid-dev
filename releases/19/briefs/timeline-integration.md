@@ -1,0 +1,94 @@
+# Lane brief — Integrate the open timeline in Astrid
+
+**Lane:** timeline-integration
+**Releases:** 19
+**State:** prepared — placement only, no session started
+**Go:** Pending
+**Orchestrator:** route S, session unassigned, signing `timeline-integration-orchestrator`. Owns the migration and cross-repository ordering.
+**Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
+**Board:** `board: lane timeline-integration`, open at authorized startup
+
+## Outcome
+
+A creator can reopen a supported project, inspect the same shot from the editor or CLI, perform an authorized edit from either client, undo it and reproduce an earlier publication. Runtime remains the single writer. A failed conversion preserves the original and any accepted newer work.
+
+**Acceptance journey.** Follow [one edit across Astrid](../../../plans/130-adopt-open-timeline-format/authoring.md) from a hand-edited file through a guarded placement trim, live editor readback, SDK undo and export on one timeline. Prove fresh creation and archive transfer too. Agree the minimum at AOT-3. Return missing operations or a proposed scope reduction to the owner.
+
+The lane owns integration, migration, production rendering and product edit cutover. It consumes one engine. It does not own another implementation of timeline semantics. The provisional combined effort is 45–75 engineering days, central 60, excluding upstream work, approvals and pilot observation.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [130 Adopt the open timeline](../../../plans/130-adopt-open-timeline-format/plan.md) | 19 | AOT-1 needs the accepted OCD-12 package, product baseline and run scope. Stage AOT-4/5, then resume at AOT-6 after reviewed TE-5. | astrid-runtime, astrid-agent and astrid-app `release/19/plan-130` from corresponding `release/19/main`. No cuts yet. |
+| [102 One timeline engine](../../../plans/102-one-timeline-engine/plan.md) | 19 | TE-1 needs the same standalone version and product pins plus the reviewed Plan 100 editing boundary. TE-2 needs AOT-3. | Same three repositories, `release/19/plan-102`. Use the matched release base for disjoint work, otherwise stack on the pinned 130 stage. No cuts yet. |
+
+Record actual repository paths and base SHAs in each plan before dispatch. Before cutting a branch, compare shared contracts, pins and locks per the [base rules](../../../agent/shared/workstreams/plan.md#write-the-task-list). Record each overlap and base in both inputs files. Plan 130 starts first. Its staged conversion and read/render candidates unblock the clients in 102. Plan 102 supplies the reviewed provider and parity result before 130 qualifies recovery. Waiting for all of 130 before starting 102 would deadlock.
+
+**External dependency.** Ask the [Plan 106 investigator](../../../plans/106-creative-foundation-investigation/tasks.md) for accepted editing and clock findings. Ask the [Plan 100 owner](../../../plans/100-language-independent-foundation/tasks.md) for the versioned batched edit interface, NF-2 evidence and reviewed NF-3 boundary. Distinguish a reviewed interface for TE-1 reference work from operational readiness. Record Plan 100’s ruling on NF-5 and the independent client and worker proof before activation. In the absence of an accepted operational boundary, keep the current writer. Neither plan transfers into this lane. If absent, keep TE-1 waiting, continue eligible 130 staging and escalate the date to the Lead. AOT-6 cannot proceed on an unreviewed provider.
+
+## Queue
+
+- [130 conversion, readers, renderers and qualification](../../../plans/130-adopt-open-timeline-format/tasks.md)
+- [102 provider, clients and installed parity](../../../plans/102-one-timeline-engine/tasks.md)
+
+The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-format/integration.md) defines the evidence passed between queues.
+
+## How it runs
+
+**Option:** hosted
+
+- **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including artifact hashes, product pins, pending external dependencies and the recovery owner.
+- **Dispatch.** Use the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start AOT-1 alone. Allow up to two concurrent plan managers and three disjoint tasks total. Stagger changes to the same SDK, manifest, provider, fixture or lockfile. Plan 130 owns representation and read/render adapters. Plan 102 owns edit dispatch and preview. Sequence each shared path through its 130 candidate before the corresponding 102 change.
+- **Proof.** The manager verifies each focused case on the merged task tree. Use synthetic or reconstruction-safe fixtures on isolated copies. The orchestrator proves the integrated candidate in the approved installed environment. Give the release qualifier the exact pins and claims for platform, migration, output, performance and recovery checks.
+- **Reviews.** 130 RS1 protects the mapping and rollback design. 102 RS1 protects the transaction boundary. 102 R validates TE-5 for AOT-6. 130 R assesses the final combined result. Reopen affected evidence on any changed pin. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
+- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). Managers merge task branches. Pin 130 staging branches at AOT-4/5. Test 102 with those pins in an isolated combined candidate using the agreed dependency overrides or a disposable integration merge. For overlap, use the actual pinned 130 base in 102, then forward-merge any revised dependency and reprove it before landing. The temporary merge alone is insufficient. Keep the two plan diffs reviewable. No unreviewed staging branch lands to unblock a test. Keep default behavior on the current route until joint proof. After both acceptances the Lead lands backward-compatible 130 support first, then 102 against that exact base, before any activation. Recheck the merged tuple. If 130 cannot stand alone, hold both for a revised landing plan. Retirement follows proven release integration separately.
+- **Check-ins.** Follow [check-ins](../../../agent/shared/workstreams/check-in.md) and the schedule below once running.
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
+| Zoom-out | off | none | — |
+
+## Roles
+
+- **Orchestrator:** accountable for 130 and 102, signs as above. Owns task order, liveness, conflict resolution within the lane and the final evidence package.
+- **Manager or chat sessions:** the hosted orchestrator manages each plan under the [manager role](../../../agent/roles/manager.md). Open and link `board: lane timeline-integration plan 130` and `board: lane timeline-integration plan 102` on authorized start. No deployer assigned.
+- **Reviewer:** each manager obtains independent findings and records their disposition before releasing dependent work.
+- **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
+- **Owner:** retains the decisions under Owner only. The option, capacity and review budget are planning proposals pending launch.
+
+## Standing rulings
+
+- **Placement only:** adopt the output of the [independent build](../../18/briefs/timeline-format.md) in a single product lane (owner, 11 Dec 2026).
+
+## Context
+
+- [Independent lane sense check](../evidence/timeline-integration.md) and [cross-release check](../evidence/timeline-handoff.md) cover the prepared design only. The [foundations review and recheck](../evidence/timeline-foundations.md) record six additional proof requirements.
+- [Independent handoff](../../../plans/129-open-creative-documents/acceptance.md) and [ownership](../../../plans/129-open-creative-documents/end-state.md). Escalate missing semantics upstream. Retain the old reader when capability coverage is incomplete.
+- [Qualification](../../../agent/shared/workstreams/release-qualification.md) owns the release matrix. [Plan 126](../../../plans/126-timeline-statuses/plan.md) supplies status semantics. Pin shipped combinations from [125](../../../plans/125-element-runtime-adapters/plan.md) and [128](../../../plans/128-pack-renderers-assembled/plan.md) rather than assuming adapter availability.
+
+## Cut line and coordination
+
+- **Never slips:** a successful cross-client edit on the agreed scope, single guarded writer, preservation and restore of old and new work, output and audio parity, measured responsiveness, visible rejection of unsupported edits and a verified rollback.
+- **Slips first:** deletion, optional adapters and broader migration cohorts. Keep existing projects on their current reader when the evidence is insufficient. Report the resulting limitation and seek scope approval.
+- **Other lanes:** the Lead owns release pins and tester distribution. Reuse 63, 75, 76, 77, 86, 88 and 89 fixtures and accepted thresholds. Coordinate exclusive heavy runs and record workload and machine details. Plan 103 receives the proven transaction interface only.
+- **CI:** reserve shared runners with the Lead. Run narrow cases locally. Stagger integrated checks with other lanes and record the exact revision under test. A busy runner is a wait, never evidence.
+
+## Owner only
+
+- Start, release bases, support and review budgets, legacy compatibility exceptions, spending, migration cohorts, any live write or default change, rollback risk, retirement and publication. A successful comparison on copies grants no live rollout authority.
+
+## Launch
+
+The owner sends the following after the go and [session preparation](../../../agent/shared/workstreams/start-session.md). The launch record supplies the creating session ID and actual Lead sign-off. No session exists yet.
+
+```text
+Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/timeline-integration.md on banodoco/astrid-dev main. Verify the creating session and Lead sign-off against the launch record and sign as timeline-integration-orchestrator.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 19` and the lane board once opened. Progress lives in the linked task tables.

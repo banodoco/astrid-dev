@@ -10,23 +10,27 @@
 
 **Approach:** Adopt the versioned independent contract rather than build an Astrid-specific fork. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) proposes the consumer boundary: representation/read/renderer migration here, generic engine in Plan 129, authoritative edit-provider and optimistic edit-preview cutover in Plan 102; compare in-place conversion, compatibility bridges and staged migration, preserving existing Runtime authority, IDs, history and render semantics. Prefer removing duplicate paths only after parity. No choice of storage migration or cutover strategy yet.
 
-**Challenge:** Pending — cross-repository/data migration risk requires independent review. Next: challenge the source inventory, semantic mapping, rollback and old-path retirement before scope approval.
+**Challenge:** Independent [lane sense check](../../releases/19/evidence/timeline-integration.md) and [combined check](../../releases/19/evidence/timeline-handoff.md) accepted the prepared placement on 11 Dec 2026. The deeper [foundations review](../../releases/19/evidence/timeline-foundations.md) held six product claims. A fresh reviewer accepted the revised planning requirements on 11 Dec 2026. Product proof remains open. The technical design challenge at RS1 and the agreed review budget remain outstanding.
 
 **Proof and limits:** Require migration fixtures from real supported Astrid projects, lossless semantic and profile-specific render/audio parity, text/visual/API authority and recovery negative cases; exact fixtures and checks pending. Plan 129 can complete without this product proof.
 
-**Review rounds:** Pending — recommend a migration-design stop and a cutover/parity review; Next: agree limits and exact tests before run authorization.
+**Review rounds:** Pending — propose RS1 at most 1 round on identity mapping and recovery, then R at most 2 rounds on the integrated plan result. Total at most 3. The owner or delegated Lead agrees the budget before readiness. Planning sense checks are separate.
 
-**Run start:** Pending — no run authorized. Next: pin the independent artifacts and product baseline, obtain scope/run approval and assign release landing.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly while running until the lane closes.
 
 ## Owner decisions
 
 - D1 — 2026-12-07: owner explicitly separated Astrid adoption/migration from the independent open timeline format. Plan 129 must build standalone; this project owns product adoption and migration. No run or release assignment was given.
 - D2 — Open: how to migrate canonical persisted documents, bridge older supported projects, preserve histories and retire obsolete paths. Recommend reversible staging and a single authority; decide from exact inventory and witnessed parity.
-- D3 — Open: exact supported profile, integration dependencies and release placement. Resolve with the owner after Plan 129's accepted version is available.
+- D3 — Open: exact supported profile and integration dependencies. Resolve with the owner after Plan 129's accepted version is available.
 
 - D4 — Proposed 2026-12-09 planning revision: stage export/import first, then shared library/read/render adapters, guarded migration and joint qualification with Plan 102 before removing old paths. Keep one authoritative Runtime writer and avoid a mandatory text-file storage rewrite. 30–50 days is a provisional planning estimate net of Plans 129 and 102, not a migration or release authorization. Exact support/mapping and cutover decisions remain open.
 
+- **D5 — Release placement (owner, 11 Dec 2026).** The owner requested the entire independent build in Release 18 and an integration lane in Release 19. This plan belongs to [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Placement supersedes earlier scheduling notes only. Scope, review budget and run authority remain pending.
+
 ## Source identities
+
+**Release 19 base decision before cut.** Record the overlap check on each repository, its locks and producer pins. Plan 130 stages on the agreed release base. Use that release base directly for disjoint 102 surfaces. For shared contracts or dependencies stack the affected 102 branch on the accepted 130 staging SHA, land after 130 and recheck after any forward merge. Record the actual choice and SHAs here before dispatch. No branch has been cut by this placement.
 
 Planning snapshot: astrid-dev main f4658a4c522f7921256bf8cf1e760540fe2ed0a3. Product source links are initial reference only. Before product work pin exact standalone version and digests, Runtime/Agent/App/schema/pack source tuple, base/donor branches and intended release/plan landing.
 
