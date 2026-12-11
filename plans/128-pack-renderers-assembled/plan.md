@@ -10,7 +10,7 @@
 
 **Estimate:** About 15–18 engineering days.
 
-**Waiting on:** Nothing. Active since 7 Dec 2026; the dependable lane's deployer takes its cards, with no plan manager.
+**Waiting on:** Release 17 task CR-10 is blocked on the CR-9 editor test in Release 18. The Release Lead and dependable orchestrator need to resolve the order before dispatch (D6).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -76,6 +76,7 @@ Included:
 - the FFmpeg audio mix
 - the single-clip render, its copy and contact sheet, and the editor's placeholder, out-of-date state and render button
 - the author guide and example pack
+- one internal interface for running clip renderers (CR-10, Release 17). Remotion, Three.js and pack renderers each report what they support and which runtime they need. Each prepares a window, identifies and verifies its inputs for caching, and draws it on a cache miss. FFmpeg groups windows, manages the cache and assembles the film. Pack authors keep the same `check()` and `render(job)` API.
 
 Deferred:
 - Automatic previews, preview quality, the cache's move to the runtime data root with eviction, and transparency in Safari: Plan 125 EA-2 and EA-3.
@@ -104,7 +105,8 @@ Evidence and alternatives: [inputs](inputs.md#planning-evidence).
 1. The renderer contract (CR-1), the lookup and runner (CR-2), and the clip render (CR-3). The audio mix (CR-7) runs in parallel from the start.
 2. A review stop (RS1) on those three, since every renderer pack and both editor paths build on them.
 3. Worlds assembled (CR-4) beside the editor display (CR-5); then the review overlay, alpha output and the alias (CR-8), after CR-4 and CR-7.
-4. The author guide and example pack proved end to end (CR-6), the joined proof (CR-9), then the final review.
+4. Prove the example pack (CR-6). In Release 18, resolve RS1.3a and pass the joined editor proof (CR-9) to establish the baseline.
+5. **Scheduling conflict (D6).** CR-10 targets Release 17 but needs the passing baseline from step 4. Hold it until the Lead resolves the dependency. After unifying clip renderer execution, repeat the CR-9 comparison before the existing final review. Three.js and Remotion stay bundled. Packaging Three.js separately remains [#3319](https://github.com/banodoco/astrid-dev/issues/3319).
 
 Cards are in [tasks.md](tasks.md). Planning authorizes no run.
 
@@ -143,6 +145,8 @@ On a generated fixture timeline holding a three.js world, a Python element, a Re
 - **One clip.** `timelines render --clip <python element>` prints a copy and a contact sheet. The editor plays the copy after reopening the project. After an edit, it shows the copy marked out of date, and the button re-renders it.
 - **Live stays live.** The world clip keeps its live preview and never shows the placeholder.
 - **A new renderer needs nothing else.** The example pack's element is discovered, exported and shown from the editor's button with no core or app change.
+- **A fourth runner plugs in by registration alone.** A test runner with a new identifier works through the same support checks, rendering and cache as the three existing implementations. Neither routing nor assembly needs a case for it. Changing its source invalidates its windows. A cache hit still verifies the inputs.
+- **No regression after CR-10.** The orchestrator repeats CR-9 on the same host and fixture with the same App and Runtime. Compare frames and audio against the passing baseline using the existing tolerances. Check the same windows are reused and compare cold and warm timings and cache size. Investigate any repeatable slowdown or extra renders before closing.
 
 Negative cases:
 - A clip no renderer can draw, in a film that no backend fully supports, is refused before rendering. The refusal names the clip, what is missing and the recovery.
