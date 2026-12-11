@@ -27,6 +27,8 @@ Release 16 owned 38 and 94 until the Lead's handoffs. Record exact continuations
 | [94](../../../plans/94-dependable-environment-setup-and-recovery/plan.md) | 17 | Handed over 4 Dec 2026 when Release 16 published; 94-C/D/I/J/P by no-spend, fixture and code-path proof (no live GPU) | Plan 90's read-only preview is available; grant-dependent apply remains fail-closed in Release 17. If a retained 94 row needs apply, report the exact dependency to the Lead; do not duplicate issuer/receiver or WS-3 work. `banodoco/astrid-agent: release/17/plan-94`; `banodoco/astrid-dev: release/17/plan-94` |
 | [38](../../../plans/38-one-process-identity/plan.md) | 17 | Carried rows 38-02/03/08U/10/10W/12/13/14 from the triage round D heads; 38-02/03 native and 38-08U first, each on its own gates | D1 is yes: 38-12 starts after 38-02/03 land, then 38-13/14; read-only design may start now; these rows do not gate freeze or Plan 124 and ship if qualified by freeze. RunPod production SAFE stays withheld (no paid or live checks in 17); `banodoco/astrid-dev: release/17/plan-38`; `banodoco/astrid-agent: release/17/plan-38`; `banodoco/astrid-runtime: release/17/plan-38` |
 
+**Completed but unlanded plans.** Keep the plan in this brief and its lane while its release-page Recorded landing is open. Its `PLAN NOT ACTIVE` flag is expected no-work state: do not run `plan claim`, dispatch cards or remove lane ownership. Remove it from active operational lists only after its landing is merged. Plan 122 completed in #4032 and remains here for its open landing.
+
 **Joined at Release 16 handoff.** Plan 38 joined on 3 Dec 2026 and Plan 94 on 4 Dec 2026, when Release 16 published.
 
 
