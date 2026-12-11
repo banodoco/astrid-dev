@@ -2458,8 +2458,9 @@ def _dev_task_claim_guard(workspace, args):
 
 
 def _dev_card_answer(kind, card):
-    """A RELEASE or MERGED body line answering exactly `card`: the id is followed by whitespace or
-    the line's end, so `MERGED CC-12.1` does not answer CC-12."""
+    """A RELEASE, MERGED, READY-PROOF or BLOCKED body line naming exactly `card`: the id is
+    followed by whitespace or the line's end, so `MERGED CC-12.1` does not answer CC-12 and a
+    proof's prose mention of another card is not evidence for it (#3192 7603940397)."""
     return re.compile(rf"(?m)^{kind} {re.escape(card)}(?=[ \t]|$)")
 
 
@@ -2554,16 +2555,24 @@ def _dev_reservation_problems(ctx, row, holder):
     return []
 
 
-def _dev_unreserved_work(posts, card):
-    """Latest worker READY-PROOF/BLOCKED naming `card` that no later RELEASE/MERGED answers."""
+def _dev_unreserved_work(posts, card, plan):
+    """Latest worker READY-PROOF/BLOCKED naming `card` on its own evidence line that no later
+    RELEASE/MERGED answers. The card comes from that line alone: the leading
+    `READY-PROOF <card>`/`BLOCKED <card>` token (`_dev_card_answer`), or, for a repo-first proof
+    (`READY-PROOF <repo> task/<plan>/<card> <sha> …`, the shape `_DEV_READY_PROOF` accepts), the
+    card's canonical branch on that line. A proof's prose mention of another card is not evidence
+    for it (#3192 7603940397)."""
     found = None
     answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
+    evidence = _dev_card_answer("(?:READY-PROOF|BLOCKED)", card)
+    branch = re.compile(rf"(?m)^READY-PROOF[ \t]+\S+[ \t]+"
+                        rf"(?i:task/0*{plan}/{re.escape(card)})(?=[ \t]|$)")
     for post in sorted(posts or (), key=lambda item: int(item["id"])):
         body = post["body"]
         if post["kind"] in {"RELEASE", "MERGED"} and answer.search(body):
             found = None
-        elif (post["kind"] in {"READY-PROOF", "BLOCKED"}
-              and re.search(rf"(?<![\w-]){re.escape(card)}(?![\w-])", body)):
+        elif post["kind"] in {"READY-PROOF", "BLOCKED"} and (evidence.search(body)
+                                                             or branch.search(body)):
             found = post
     return found
 
@@ -2627,7 +2636,7 @@ def _dev_task_ready_run(workspace, args):
             holder = holder or board_holders.get(row.task_id)
             if holder:
                 return "HELD", f"{row.task_id} by {holder}"
-            work = _dev_unreserved_work(posts, row.task_id)
+            work = _dev_unreserved_work(posts, row.task_id, ctx.number)
             if work:
                 return "CHECK", (f"{row.task_id}: {work['kind']} comment {work['id']} from "
                                  f"{work['sender'] or 'unknown'} has no RESERVATION; claim that worker "
