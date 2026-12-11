@@ -77,6 +77,25 @@ def shards(n, total=2, by_shard=None):
             for i in range(1, n + 1)] + [("unit", "success", "aggregate\n")]
 
 
+def selector(path, passed=(), failed=()):
+    """One `pytest -rA -q` selector: progress line, optional FAILURES banner, -rA summary, final line."""
+    rows = [f"Running {path}", f"{'.' * len(passed + failed)}   [100%]"]
+    if failed:
+        rows.append("=" * 35 + " FAILURES " + "=" * 35)
+    rows.append("=" * 27 + " short test summary info " + "=" * 27)
+    rows += [f"PASSED {t}" for t in passed] + [f"FAILED {t} - boom" for t in failed]
+    rows.append(f"{f'{len(failed)} failed, ' if failed else ''}{len(passed)} passed in 1.00s")
+    return rows
+
+
+def focused(selectors):
+    """A GitHub job step that runs several pytest selectors back to back, each with its own summary."""
+    rows = ["##[group]Run python3 .github/focused-proof.py"]
+    for path, passed, failed in selectors:
+        rows += selector(path, passed, failed)
+    return "".join(STAMP + r + "\n" for r in rows)
+
+
 class CiCompareTests(unittest.TestCase):
     def go(self, gh, *argv):
         with tempfile.TemporaryDirectory() as t:
@@ -294,6 +313,31 @@ class CiCompareTests(unittest.TestCase):
             cc.main(["--repo", REPO, "2"], gh=gh, cache_root=t)
             self.assertEqual(gh.log_calls, first)
             self.assertTrue(list(Path(t, "ci-compare", "o_r", "2").glob("*.log")))
+
+    def test_every_selector_summary_in_a_step_is_read(self):
+        # A job step runs several pytest selectors; the earlier group passed, so it is not missing from the proof.
+        base = [("unit (ubuntu-latest)", "success",
+                 log(["tests/a.py::one", "tests/a.py::two", "tests/b.py::three"]))]
+        proof = [("unit (ubuntu-latest)", "success",
+                  focused([("tests/a.py", ["tests/a.py::one", "tests/a.py::two"], []),
+                           ("tests/b.py", ["tests/b.py::three"], [])]))]
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertEqual(code, 0)
+        self.assertIn("missing 0", out)
+
+    def test_a_base_failure_in_an_earlier_selector_is_already_failing(self):
+        # The base's earlier selector failed this test; a later selector passing others must not hide it.
+        test = "tests/sdk/test_x.py::test_fixed"
+        base = [("unit (ubuntu-latest)", "failure",
+                 focused([("tests/a.py", ["tests/a.py::one"], [test]),
+                          ("tests/b.py", ["tests/b.py::three"], [])]))]
+        proof = [("unit (ubuntu-latest)", "failure",
+                  focused([("tests/a.py", ["tests/a.py::one"], []),
+                           ("tests/b.py", ["tests/b.py::three"], [test])]))]
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertEqual(code, 0)
+        self.assertIn("new 0, already failing 1, fixed 0, missing 0", out)
+        self.assertIn(test, out)
 
 
 if __name__ == "__main__":
