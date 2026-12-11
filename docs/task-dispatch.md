@@ -10,7 +10,7 @@ python3 scripts/task_dispatch.py --plan 102
 python3 scripts/task_dispatch.py --status
 ```
 
-A prepared, paused or finished lane returns no candidates. For a running lane read `attention` for review stops, waiting work and checks. Read `lines` for holds, replies and capacity. A plan must belong to a lane with a named deployer. Filtering by plan preserves sibling reservations and waiting resumes. The dispatcher also applies the lane and per-pass limits across both providers. It does not launch a reviewer, a resumed holder or a multi-repository writer.
+A prepared, paused or finished lane returns no candidates. For a running lane read `attention` for review stops, waiting work and checks. Read `lines` for holds, replies and capacity. A plan must belong to a lane with a named deployer and the standalone line `- **Programmatic dispatch:** on` in Roles. Without it, raw Otto suggestions in `lines` are information for the existing deployer only. Filtering by plan preserves sibling reservations and waiting resumes. The dispatcher also applies the lane and per-pass limits across both providers. It does not launch a reviewer, a resumed holder or a multi-repository writer.
 
 ## Prepare a supervised first pass
 
@@ -51,18 +51,17 @@ A product card needs explicit focused test selectors on the row and a supported 
 
 Once activated, a scheduler can repeat the command per lane at staggered intervals within the brief. Start with one card. Raise `--limit` only for disjoint work, up to four per invocation and the lower lane limits. Stop the timer to stop new admissions. No timer is installed by the script. Exit 0 means the pass completed or there was no work, 1 indicates a hold or failed result, and 2 an error. Monitor the scheduler too. A dead host cannot report its own outage.
 
-Read `--status`, preview each lane again and run `python3 scripts/astrid_dev.py task pulse --lane "$LANE" --hours 1`. Compare the last finished pass, holder and base, progress PR, receipts, board replies and remote tips. The board remains authoritative. Never launch a replacement just because a record is old.
+Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
 
-| Observation | Parent action |
-| --- | --- |
-| Missing pass, stale RUNNING, CLAIMING, CLAIMED or RECONCILE | Inspect processes, worktrees, progress branch, reservation and posts. Recover a lost post or finish the progress PR. Confirm the old writer stopped before any release. |
-| BLOCKED or test failure | Separate infrastructure, inherited failure and regression. Compare the exact run to its base. Answer the holder on the board, preserve unpushed edits and repeat the failing check. Prior holders and retries require explicit reconciliation. |
-| READY-PROOF | Check the run, exact tip and remaining claims. Use the authorized [accept or close transition](workflow-transitions.md), then prove the merged result. A records check alone cannot establish product behavior. |
-| REVIEW due or open | Start a fresh independent reviewer with `review start` over the exact ranges within the recorded budget. Record the original verdict using `review verdict`. Leave the plan stopped while the verdict is outstanding. |
-| HOLD, sense-check finding or ad hoc defect | A verdict creates numbered finding cards. For a separate in-scope defect record a bounded row with the source, dependencies, route, target, focused proof and blocking status. Land the approved record, add that card to the next permit and rerun the original failing gate after the fix. Keep unrelated work out of the card. Route scope changes to the owner. |
-| Fixes landed | Verify all blocking findings. At the round limit replay the original verdict as required by Otto. Otherwise review the updated range within budget. Check joined and installation evidence before final closure. |
+## Build from the current destination
 
-Use the [sense-check procedure](../agent/shared/workstreams/sense-check.md) for proposal and card readiness. These checks are separate from budgeted delivery reviews. A new review round, release, timer, spend or publication always follows the lane's own authority.
+Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. A stale or dirty controller is refused. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
+
+Records use the current astrid-dev main. Product work uses the recorded plan branch. The dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. A moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
+
+## Give one repair the next slot
+
+Add `"first": "129/OCD-1"` at the permit’s top level to promote an already listed card. The normal order stays intact for other cards. Waiting replies keep precedence. Inspect `attention` if the repair cannot be admitted. To create a new repair use the [orchestrator procedure](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The permit never creates scope or closes a dependency.
 
 The runner removes clean worktrees and local task refs after pushing. Recover dirty or unpushed work before removing its worktree. Keep shared clones and caches. Archive reconciled receipts outside the state directory when the board and task record agree. When a failure repeats across projects, link both examples in a single workflow issue and add a regression test.
 

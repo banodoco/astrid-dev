@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -195,7 +196,7 @@ def prove_on_records_pr(
     base_sha: str,
     start_time: float,
     create_records_pr: bool = False,
-    before_post: Callable[[], None] | None = None,
+    before_post: Callable[[dict], None] | None = None,
 ) -> dict:
     """Verify one complete records PR run for the exact pushed head."""
     pr = run = None
@@ -432,7 +433,7 @@ def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
 def publish_result(spec, result, no_post, before_post):
     if not no_post:
         if before_post:
-            before_post()
+            before_post(result)
         try:
             comment = _run(["gh", "issue", "comment", str(spec.board_number), "--repo", RECORDS_PROOF_REPO,
                             "--body-file", "-"], input_text=result["post"], timeout=30)
@@ -477,7 +478,9 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
 
 def _worker_env(provider: str, cache_dir: Path) -> dict[str, str]:
     keys = {"HOME", "USER", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME",
-            "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR"}
+            "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR",
+            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+            "NODE_EXTRA_CA_CERTS"}
     keys.add("CODEX_HOME" if provider == "codex" else "MUSE_HOME")
     env = {key: os.environ[key] for key in keys if key in os.environ}
     env["UV_CACHE_DIR"] = str(cache_dir / "uv")
@@ -491,6 +494,22 @@ def run_ember_card(**kwargs) -> dict:
     if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
         raise RuntimeError("META_API_KEY must be set in the environment (Standard mode)")
     return run_card(provider="muse", model=DEFAULT_MODEL, **kwargs)
+
+
+def _fetch_origin(base_git: list[str], deadline: float) -> None:
+    """Serialize remote-tracking ref updates across workers sharing a clone."""
+    common = _run([*base_git, "rev-parse", "--path-format=absolute", "--git-common-dir"])
+    with (Path(common.stdout.strip()) / "ember-fetch.lock").open("a") as lock:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise _WorkerBlocked("fetch timed out")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(min(0.05, remaining))
+        _run([*base_git, "fetch", "origin"], timeout=remaining)
 
 
 def run_card(
@@ -507,7 +526,7 @@ def run_card(
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
     before_push: Callable[[], None] | None = None,
-    before_post: Callable[[], None] | None = None,
+    before_post: Callable[[dict], None] | None = None,
     create_records_pr: bool = False,
     lane: str | None = None,
     branch: str | None = None,
@@ -561,7 +580,7 @@ def run_card(
     created = pushed = False
     steps = 0
     try:
-        _run([*base_git, "fetch", "origin"], timeout=timeout_seconds)
+        _fetch_origin(base_git, start_time + timeout_seconds)
         has_remote = _run(
             [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,

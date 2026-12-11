@@ -23,7 +23,7 @@ from otto.transitions import invoke
 import ember_runner as runner
 import otto_dev as dev
 from records import lane_brief, lane_deployer
-from workspace import ROOT, REPOSITORY_ENV, _origin_identity, repository_identity
+from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
 
 
 @dataclass(frozen=True)
@@ -107,8 +107,10 @@ def reason(exc):
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
     """A reservation survives a crash. Never turn a lost reply into another writer."""
     spec = job.spec
+    clone = base_dir / spec.repo.split("/")[1]
+
     def start(sha):
-        if job.expected_base and sha != job.expected_base:
+        if job.expected_base and (sha != job.expected_base or remote_base(clone, spec) != sha):
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
             free_window()
@@ -116,8 +118,14 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
         record(state_dir, job, "RUNNING", base_sha=sha)
     def guard_push():
         check_holder(job)
-        if job.expected_base and remote_base(base_dir / spec.repo.split("/")[1], spec) != job.expected_base:
+        if job.expected_base and remote_base(clone, spec) != job.expected_base:
             raise ValueError("base changed before push")
+
+    def guard_post(result):
+        check_holder(job)
+        if (job.expected_base and result["status"] == "READY-PROOF"
+                and remote_base(clone, spec, result["head_sha"]) != job.expected_base):
+            raise ValueError("base advanced during proof, integrate and retest")
 
     try:
         check_holder(job)
@@ -125,7 +133,7 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
             muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
-            before_push=guard_push, before_post=lambda: check_holder(job),
+            before_push=guard_push, before_post=guard_post,
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache")
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         return record(state_dir, job, status, **{
@@ -145,7 +153,8 @@ def scope(args):
     else:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
             raise ValueError("expected one lane name")
-        matches = list((ROOT / "releases").glob(f"*/briefs/{args.lane}.md"))
+        releases = ROOT / get_workspace().relative_path("releases")
+        matches = list(releases.glob(f"*/briefs/{args.lane}.md"))
         if len(matches) != 1:
             raise ValueError("expected one lane brief")
         path = matches[0].relative_to(ROOT)
@@ -166,6 +175,10 @@ def queue(args, permit=None):
         return result
     if not deployer or (args.plan and args.plan not in deployer["plans"]):
         raise ValueError("scope is outside the named deployer's plans")
+    first = permit.get("first") if permit else None
+    if first is not None and (not isinstance(first, str) or first not in permit["cards"]
+            or first.partition("/")[0] not in {str(n) for n in deployer["plans"]}):
+        raise ValueError("first must name a permitted card in this lane")
     plans, cap, per_tick, _ = dev._dev_lane_limits(text)
     ws = load_workspace(ROOT, validate_registrations=False)
     if not dev._dev_split_active_plans(ws, plans)[0]:
@@ -173,13 +186,24 @@ def queue(args, permit=None):
         return result
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
+        # Otto collects each plan's review signals before allocating starts.
+        if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
+            return False
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
                 and (permit is None or f"{number}/{card}" in permit["cards"]))
 
+    active = [r for r in receipts(args.state_dir) if r["status"] in ACTIVE] if hasattr(args, "state_dir") else []
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
-        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"]))
+        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first))
     result.update(lines=lines, session=deployer["session"])
-    result["candidates"] = admissions(lines, args.plan, cap, per_tick)
+    if not re.search(r"(?m)^- \*\*Programmatic dispatch:\*\* on\s*$", text):
+        result["holds"].append("existing deployer only, no programmatic dispatch authorized")
+        return result
+    result["candidates"] = admissions(lines, args.plan, cap, per_tick,
+                                      [r for r in active if r["lane"] == brief["lane"]])
+    if first and not any(first == f"{p}/{c}" for p, c, _ in result["candidates"]):
+        result["attention"].append(f"PRIORITY {first} not admitted, check scope, dependencies and capacity")
     for line in result["attention"]:
         match = re.match(r"REVIEW \[(\d+)\] (.+)", line)
         if match and "verdict:" not in line:
@@ -188,10 +212,15 @@ def queue(args, permit=None):
     return result
 
 
-def admissions(lines, plan, cap, per_tick):
+ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE"}
+
+
+def admissions(lines, plan, cap, per_tick, active=()):
     # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
     holds = [line for line in lines if line.startswith("HELD ")]
-    busy = sum(any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES) for line in holds)
+    opened = [line for line in holds if any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES)]
+    # A missing board acknowledgement cannot manufacture an extra slot.
+    busy = len(opened) + sum(not any(f" by {r['holder']} chat:" in line for line in opened) for r in active)
     resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
     if any(line.startswith("CHECK ") and "RESERVATION" in line for line in lines):
         return []
@@ -210,7 +239,7 @@ def free_window():
         raise ValueError("Ember free window exhausted, new owner decision required")
 
 
-def remote_base(clone, spec):
+def remote_base(clone, spec, pushed_head=None):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
@@ -219,6 +248,13 @@ def remote_base(clone, spec):
     branch = f"task/{spec.plan}/{spec.card}"
     refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{base}",
                    f"refs/heads/{branch}", cwd=clone)
+    if pushed_head:
+        lines = refs.splitlines()
+        task = f"{pushed_head}\trefs/heads/{branch}"
+        if task not in lines:
+            raise ValueError("remote task head changed during proof")
+        lines.remove(task)
+        refs = "\n".join(lines)
     match = re.fullmatch(r"([0-9a-f]{40})\s+refs/heads/" + re.escape(base), refs)
     if not match:
         raise ValueError("base missing or remote task branch already exists")
@@ -269,6 +305,8 @@ def prepare(key, admission, permit, args):
                                              m["supported_reasoning_levels"]) for m in models):
             raise ValueError(f"local Codex does not advertise {model} at {effort}")
     base = remote_base(args.base_dir / spec.repo.split("/")[1], spec)
+    if grant.get("base_sha", base) != base:
+        raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
     chain = dev._dev_holder_chain(ctx, dev._dev_board(ctx), card)
     if chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
@@ -276,8 +314,8 @@ def prepare(key, admission, permit, args):
     return Job(spec, holder, provider, model, effort, tuple(paths), base)
 
 
-def command(*argv, cwd=ROOT):
-    return subprocess.run(argv, cwd=cwd, check=True, capture_output=True, text=True,
+def command(*argv, cwd=None):
+    return subprocess.run(argv, cwd=cwd or ROOT, check=True, capture_output=True, text=True,
                           timeout=120).stdout.strip()
 
 
@@ -342,8 +380,7 @@ def tick(args):
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
             raise ValueError("need current deployer, brief, activation reference and unexpired permission")
-        active = [r for r in receipts(folder) if r["status"] in
-                  {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE"}]
+        active = [r for r in receipts(folder) if r["status"] in ACTIVE]
         jobs = []
         for plan, card, target in report["candidates"]:
             key = plan + "/" + card
@@ -365,6 +402,7 @@ def tick(args):
             report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model,
                                        repo=j.spec.repo, base=j.expected_base) for j in jobs]
             return report
+        current()
         try:
             report["progress"] = claim(jobs, report["session"], folder)
             for job in jobs:
@@ -405,6 +443,11 @@ def main():
             report = tick(args)
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
                    or any(r["status"] != "READY-PROOF" for r in report.get("results", [])))
+    except BlockingIOError:
+        # A colliding timer may retry on its next slot. Never overwrite the
+        # last complete pass with this non-admission.
+        print(json.dumps({"deferred": "admission busy, retry next pass"}))
+        return 0
     except Exception as exc:
         report = {"error": reason(exc), "action": "reconcile before retry"}
         code = 2

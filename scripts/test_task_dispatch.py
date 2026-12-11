@@ -60,7 +60,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
 
     def test_review_stops_author_until_verdict(self):
-        self.stub(d, "scope", (Path("brief"), "", dict(state="running", lane="test", go="granted")))
+        self.stub(d, "scope", (Path("brief"), "- **Programmatic dispatch:** on", dict(state="running", lane="test", go="granted")))
         self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
@@ -149,6 +149,34 @@ class TaskDispatchTests(unittest.TestCase):
                   "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
         with self.assertRaisesRegex(ValueError, "already exists"):
             d.remote_base(self.args.base_dir, self.spec)
+
+    def test_moving_base_before_launch_push_or_proof_stops_publication(self):
+        base = "a" * 40
+        self.stub(d, "check_holder")
+        ack = self.stub(d, "acknowledge")
+        self.stub(d, "free_window")
+        remote = self.stub(d, "remote_base")
+
+        def worker(on_start, before_push, before_post, **kwargs):
+            on_start(base)
+            before_push()
+            before_post({"status": "READY-PROOF", "head_sha": "e" * 40})
+            self.fail("stale proof published")
+
+        self.stub(d.runner, "run_card", side_effect=worker)
+        for i in range(3):
+            remote.side_effect = [base] * i + ["b" * 40]
+            result = d.run_one(replace(self.job, expected_base=base), self.args.state_dir, self.args.base_dir)
+            self.assertEqual(result["status"], "RECONCILE")
+            self.assertIn("base", result["reason"])
+        self.assertEqual(ack.call_count, 2)
+
+    def test_exact_pushed_head_required_during_proof(self):
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "command", side_effect=[f"https://github.com/{self.spec.repo}.git",
+                  "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
+        with self.assertRaisesRegex(ValueError, "task head changed"):
+            d.remote_base(self.args.base_dir, self.spec, "c"*40)
 
     def test_ember_budget_includes_worker_timeout(self):
         clock = self.stub(d, "datetime")

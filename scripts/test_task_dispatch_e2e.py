@@ -46,7 +46,7 @@ class DispatchIntegrationTests(unittest.TestCase):
         with mock.patch.dict(os.environ, env), mock.patch.object(dispatch, "ROOT", fixture.root), \
                 mock.patch.object(dispatch, "command", local_command):
             fixture.define()
-            fixture.lane(plans=f"{fixture.plan}. At most 3 open writers and 1 new starts per tick.\n- **Ember:** on")
+            fixture.lane(plans=f"{fixture.plan}. At most 3 open writers and 1 new starts per tick.\n- **Programmatic dispatch:** on\n- **Ember:** on")
             fixture.accepted("plan-claim", fixture.plan, "--session", fixture.ORCHESTRATOR)
             fixture.git("add", "-A")
             fixture.git("commit", "-qm", "Activate lane")

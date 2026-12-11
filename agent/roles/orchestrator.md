@@ -38,7 +38,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a deployer
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and you take over their judgement. Follow [orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md): every 30 minutes at your slot, 5 minutes before your deployer's, read the lane's `task pulse`, then clear proofs, blocks, the queue, closes and silent chats, and post one STATUS. The rest of this page is for lanes run by plan managers.
+When a lane names a [deployer](deployer.md), you take the plan managers’ decisions. Follow [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md) every 30 minutes. Use the [programmatic check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
 
 ## Handoff
 

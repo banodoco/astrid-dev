@@ -6,6 +6,8 @@ description: Keep a lane's worker chats busy without judgement. Start Ready card
 
 ## Responsibility
 
+A brief with `- **Programmatic dispatch:** on` assigns first attempts to the [scoped dispatcher](../../docs/task-dispatch.md). Follow the [orchestrator’s check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) for decisions and recovery. Keep chat deployment off for the same cards. The chat duties below apply to the chat route.
+
 Keep the lane's worker chats busy, up to the cap, with no judgement.
 
 ## Authority

@@ -1469,6 +1469,7 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
     _dev_records_landing_receipt(ctx, row, receipt)
     _dev_close_run(ctx, repository, head, proof, [], require_green=True)
+    return head
 
 
 def _dev_dependency_merge(ctx, row, board, run):
@@ -3200,7 +3201,7 @@ def _dev_account_cap(release_text):
     return int(found[1]) if found else None
 
 
-def _dev_account_open(workspace, release, now, counted):
+def _dev_account_open(workspace, release, now, counted, local=(), visible=None):
     """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
     plan number to open writers already read; plans are read once each."""
     from records import is_lane_brief, lane_brief, lane_deployer
@@ -3219,14 +3220,18 @@ def _dev_account_open(workspace, release, now, counted):
         # Raised after the plans read before it, as a brief-by-brief walk would.
         failure = exc
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), numbers)
+    seen = set(visible or ())
     for number, outcome in zip(numbers, holders):
+        found = outcome.result()[1]
+        seen.update((number, s["holder"]) for s in found if s["state"] in _DEV_OPEN_STATES)
         counted[number] = sum(
             s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
-            for s in outcome.result()[1]
+            for s in found
         )
     if failure is not None:
         raise failure
-    return sum(counted.values())
+    return sum(counted.values()) + sum(n in counted and not _dev_is_ember_holder(holder)
+                                       for n, holder in set(local) - seen)
 
 
 def _dev_split_active_plans(workspace, plans):
@@ -3385,7 +3390,9 @@ def _dev_task_holder_lines(workspace, args):
                    for s in states if s["plan"] == n)
             for n in plans
         }
-        account_open = _dev_account_open(workspace, release, now, counted)
+        visible = {(s["plan"], s["holder"]) for s in states if s["state"] in _DEV_OPEN_STATES}
+        account_open = _dev_account_open(workspace, release, now, counted,
+                                         getattr(args, "dispatch_holders", ()), visible)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates, checks = [], []
     for number, ready_lines in zip(plans, readies):
@@ -3421,6 +3428,11 @@ def _dev_task_holder_lines(workspace, args):
     eligible = getattr(args, "dispatch_filter", None)
     if eligible is not None:
         candidates = [c for c in candidates if eligible(*c)]
+    first = getattr(args, "dispatch_first", None)
+    if first:
+        # Stable promotion of an already eligible card. Resumes and all
+        # lane, provider and account caps still apply inside _dev_admissions.
+        candidates.sort(key=lambda c: f"{c[0]}/{c[1]}" != first)
     admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
     return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
@@ -5440,7 +5452,7 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         if _dev_is_38_continuation(ctx, other):
             run = _dev_board_run(workspace, board)
             _dev_dependency_merge(ctx, other, board, run)
-        # A READY-PROOF is optional since the close rewrite: when one parses,
+        # A READY-PROOF is optional for an ordinary merge: when one parses,
         # it adds its author; the merge in the reviewed range is what counts,
         # and the commit trailers below name the authors either way.
         links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
@@ -5448,11 +5460,12 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         proof = None
         if len(links) == 1:
             try:
-                _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
+                comment, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
                 authors.add(message.from_session)
             except ValueError:
                 proof = None
-        merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
+        records = _DEV_RECORDS_LANDED_ONLY.fullmatch(other.progress)
+        merged = None if records else re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
             # A later round re-reviews the integrated result. Closed findings from this stop's
             # earlier rounds (record corrections, carries and declines) are ordering dependencies,
@@ -5461,13 +5474,28 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 continue
             # An earlier closed review stop that lists this card already
             # reviewed it; for this round it is only an ordering dependency
-            # (Plan 90 R and WS-2). Any other unmerged card still refuses.
+            # (Plan 90 R and WS-2).
             if any(stop.task_id != row.task_id and re.fullmatch(r"RS\d+[a-z]?", stop.task_id)
                    and _dev_closed(stop, ctx)
                    and any(dep.task_id == other.task_id for dep in _dev_dependencies(ctx, stop))
                    for stop in ctx.rows):
                 continue
-            raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            if not records:
+                raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            # A records PR can squash the worker's head. Verify the PR and closure again,
+            # bind its worker to the original head, and review the actual landing on main.
+            repository, landing, _, _, ready, _ = records.groups()
+            run = _dev_board_run(workspace, board)
+            head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
+            if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
+                raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
+            if not proof or links != [ready] or proof[1].casefold() != repository or proof[3] != head:
+                raise ValueError(f"{other.task_id}: READY-PROOF must identify the records PR head")
+            chain = _dev_holder_chain(ctx, board, other.task_id)
+            if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
+                raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
+            authors.add(_dev_author(message))
+            continue
         landed = merged[1]
         found = _dev_review_ranges_holding(ranges, landed)
         if not found:

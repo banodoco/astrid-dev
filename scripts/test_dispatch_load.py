@@ -1,0 +1,262 @@
+"""Offline load and contention tests for the shared dispatcher state directory."""
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+from threading import Barrier, Event
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import task_dispatch as d
+import test_ember_runner
+from test_lane_briefs import brief
+
+
+class DispatchLoadTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.plans, self.boards, self.specs = {}, {}, {}
+        self.review = set()
+        self.state = self.root / "state"
+        self.stub(d, "ROOT", self.root)
+        self.stub(d, "load_workspace", lambda *a, **kw: SimpleNamespace(root=self.root))
+        self.stub(d, "current", lambda: None)
+        self.stub(d, "free_window", lambda: None)
+        self.stub(d, "remote_base", lambda *a: "a" * 40)
+        self.stub(d, "acknowledge", lambda *a: None)
+        self.stub(d, "claim", self.claim)
+        self.stub(d.shutil, "which", lambda name: name)
+        self.stub(d, "command", self.models)
+        self.stub(d.runner, "load_card_spec", lambda root, plan, card, **kw: self.specs[plan, card])
+        self.stub(d.runner, "run_card", self.work)
+        self.stub(d.dev, "_dev_context", lambda ws, args: self.plans[int(args.plan)])
+        self.stub(d.dev, "_dev_board", lambda ctx: dict(number=ctx.number))
+        self.stub(d.dev, "_dev_holder_chain", lambda *a: [])
+        self.stub(d.dev, "_dev_open_reservation", lambda ctx, board, card:
+                  self.boards[ctx.number].get(card, {}).get("holder"))
+        self.stub(d.dev, "_dev_plan_holders", lambda ws, n, now:
+                  (self.plans[n], [s.copy() for s in self.boards[n].values()]))
+        self.stub(d.dev, "_dev_progress_holder", lambda *a: None)
+        self.stub(d.dev, "_dev_task_ready_run", self.ready)
+
+    def stub(self, module, name, value):
+        p = patch.object(module, name, value)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def models(self, *args):
+        self.assertEqual(args, ("codex", "debug", "models"))
+        return json.dumps({"models": [{"slug": "gpt-6-astra", "supported_reasoning_levels":
+                                      [{"effort": "high"}, {"effort": "xhigh"}]}]})
+
+    def ready(self, ws, args):
+        # Exercise Otto's lane-wide scheduling with synthetic per-plan readiness.
+        if getattr(args, "lane", None):
+            return d.dev._dev_task_holder_lines(ws, args)
+        number = int(args.plan)
+        lines = [f"READY {r.task_id}" for r in self.plans[number].rows]
+        if number in self.review:
+            lines.append("REVIEW RS1 due")
+        return lines
+
+    def lane(self, name, routes, *, cap=4, starts=4, paths=None):
+        path = Path(f"releases/16/briefs/{name}.md")
+        text = brief(lane=name, state="running", go="granted",
+                     rows=[(f"{n}-demo", "16") for n in routes]).replace(
+            "## Roles", f"## Roles\n\n- **Deployer:** `deploy`. Plans: {', '.join(map(str, routes))}. "
+            f"At most {cap} open writers and {starts} new starts.\n- **Ember:** on\n"
+            "- **Programmatic dispatch:** on")
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text)
+        cards = {}
+        template = test_ember_runner.EmberRunnerTests()._spec()
+        for n, kinds in routes.items():
+            self.boards[n] = {}
+            rows = []
+            self.plans[n] = SimpleNamespace(number=n, rows=rows, release=16, lane_path=path,
+                                            fields={"Status": "active"}, lane_text=text,
+                                            lane=dict(lane=name, state="running"))
+            for i, route in enumerate(kinds):
+                card = f"C-{i}"
+                rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope=""))
+                self.specs[str(n), card] = replace(template, lane=name, plan=str(n), card=card,
+                                                   route=route, board_number=n)
+                key = f"{n}/{card}"
+                cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none")
+        permit = self.root / f"{name}.permit"
+        permit.write_text(json.dumps(dict(cards=cards, session="deploy", activation="approved",
+                                          brief_sha256=hashlib.sha256(text.encode()).hexdigest(),
+                                          expires="2099-01-01T00:00:00Z", astra="gpt-6-astra")))
+        return SimpleNamespace(plan=None, lane=name, state_dir=self.state, execute=permit,
+                               base_dir=self.root, limit=4, muse_cli_login=True)
+
+    def claim(self, jobs, session, state):
+        for job in jobs:
+            s = job.spec
+            board = self.boards[int(s.plan)]
+            self.assertNotIn(s.card, board)
+            board[s.card] = dict(card=s.card, holder=job.holder, state="active", ref=1,
+                                 chat=None, base=None, deliver=None, resume=None)
+        return "progress"
+
+    def work(self, *, plan, card, on_start, **kw):
+        on_start("a" * 40)
+        self.boards[int(plan)][card]["state"] = "proof"
+        return dict(status="READY-PROOF")
+
+    def test_one_two_and_many_plans_drain_in_bounded_mixed_batches(self):
+        for plans, routes in (([10], "NXNS"), ([11, 12], "NX"), (range(20, 52), "NX")):
+            with self.subTest(count=len(plans)):
+                # Reuse card names in every plan. Each pass should fill all four slots.
+                args = self.lane(f"lane-{len(plans)}", dict.fromkeys(plans, routes))
+                expected = [(str(n), f"C-{i}") for n in plans for i in range(len(routes))]
+                for offset in range(0, len(expected), 4):
+                    results = d.tick(args)["results"]
+                    self.assertEqual([(r["plan"], r["card"]) for r in results], expected[offset:offset + 4])
+                    self.assertEqual({r["status"] for r in results}, {"READY-PROOF"})
+                    self.assertEqual({r["model"] for r in results}, {d.runner.DEFAULT_MODEL, "gpt-6-astra"})
+                self.assertEqual(d.tick(args)["candidates"], [])
+        self.assertEqual(len(d.receipts(self.state)), 72)
+
+    def test_eight_lane_bursts_drain_without_duplicate_claims(self):
+        lanes = [self.lane(f"lane-{i}", dict.fromkeys(range(10 + i * 8, 18 + i * 8), "NX"))
+                 for i in range(8)]
+
+        def claim(*args):
+            # Keep the winner in the critical section until every contender tried the lock.
+            gate.wait()
+            return self.claim(*args)
+
+        def attempt(args):
+            try:
+                return d.tick(args)
+            except BlockingIOError:
+                gate.wait()
+                return None
+
+        self.stub(d, "claim", claim)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for _ in range(4):  # 16 cards per lane, four starts per pass.
+                pending = lanes.copy()
+                while pending:
+                    gate = Barrier(len(pending), timeout=10)
+                    outcomes = list(pool.map(attempt, pending))
+                    winner, = [i for i, report in enumerate(outcomes) if report is not None]
+                    pending.pop(winner)
+                    self.assertEqual([r["status"] for r in outcomes[winner]["results"]], ["READY-PROOF"] * 4)
+        receipts = d.receipts(self.state)
+        self.assertEqual(len(receipts), 128)
+        self.assertEqual({(r["plan"], r["card"]) for r in receipts}, set(self.specs))
+
+    def test_review_in_first_plan_leaves_only_start_for_sibling(self):
+        args = self.lane("review", {10: "X", 11: "S"}, starts=1)
+        self.review.add(10)
+        report = d.tick(args)
+        self.assertIn("REVIEW [10] RS1 due", report["attention"])
+        self.assertEqual([r["plan"] for r in report.get("results", [])], ["11"], report)
+
+    def test_promote_one_repair_without_bypassing_review_or_persisting_priority(self):
+        args = self.lane("repair", {10: "X", 11: "XS"}, starts=1)
+        p = json.loads(args.execute.read_text())
+        p["first"] = "11/C-1"
+        args.execute.write_text(json.dumps(p))
+        self.review.add(11)
+        self.assertEqual(d.queue(args, p)["candidates"], [("10", "C-0", "START")])
+        self.review.clear()
+        self.assertEqual(d.tick(args)["results"][0]["plan"], "11")
+        self.assertIn("C-1", self.boards[11])
+        self.assertEqual(d.tick(args)["results"][0]["plan"], "10")
+        p["first"] = "11/unknown"
+        with self.assertRaisesRegex(ValueError, "permitted card"):
+            d.queue(args, p)
+
+    def test_stale_explicit_pin_is_not_replaced_by_latest(self):
+        args = self.lane("pinned", {10: "X"})
+        p = json.loads(args.execute.read_text())
+        p["cards"]["10/C-0"]["base_sha"] = "b" * 40
+        args.execute.write_text(json.dumps(p))
+        report = d.tick(args)
+        self.assertIn("base_sha is stale", report["holds"][0])
+        self.assertFalse(self.boards[10])
+
+    def test_account_full_in_other_lanes_leaves_only_ember(self):
+        for n in (10, 11):
+            args = self.lane(f"lane-{n}", {n: "X"})
+            job = d.prepare(f"{n}/C-0", "START", json.loads(args.execute.read_text()), args)
+            d.record(self.state, job, "RECONCILE")
+            if n == 11:
+                self.claim([job], "deploy", self.state)
+        (self.root / "releases/16.md").write_text("## Lanes\n\n- **ChatGPT account:** at most 2 open writers\n")
+        report = d.tick(self.lane("third", {12: "XNS"}))
+        self.assertEqual([(r["card"], r["model"]) for r in report["results"]], [("C-1", d.runner.DEFAULT_MODEL)])
+
+    def test_browser_deployer_never_takes_programmatic_tasks(self):
+        args = self.lane("browser", {10: "NX"})
+        path = self.root / self.plans[10].lane_path
+        path.write_text(path.read_text().replace("- **Programmatic dispatch:** on", ""))
+        report = d.queue(args)
+        self.assertIn("existing deployer", report["holds"][0])
+        self.assertFalse(report["candidates"])
+        self.assertFalse(self.boards[10])
+
+    def test_sibling_capacity_counts_uncertain_receipt_once_even_if_board_lags(self):
+        args = self.lane("lag", {10: "N", 11: "XS"}, cap=2)
+        job = d.prepare("10/C-0", "EMBER", json.loads(args.execute.read_text()), args)
+        d.record(self.state, job, "RECONCILE")
+        # A scoped pass must still see its sibling even before the reservation is visible.
+        args.lane, args.plan = None, 11
+        args.preflight, args.execute = args.execute, None
+        for visible in (False, True):
+            with self.subTest(visible=visible):
+                if visible:
+                    self.claim([job], "deploy", self.state)
+                report = d.tick(args)
+                self.assertEqual([r["card"] for r in report["prepared"]], ["C-0"], report)
+
+    def test_simultaneous_passes_serialize_claim_then_allow_disjoint_work(self):
+        first = self.lane("first", {10: "NX"}, paths={"10/C-0": "docs", "10/C-1": "src/a"})
+        other = self.lane("other", {11: "NSX"}, paths={"11/C-0": "docs/sub", "11/C-1": "src",
+                                                       "11/C-2": "src/ab"})
+        claiming, claimed, finish = Event(), Event(), Event()
+        workers = Barrier(3, timeout=10)
+
+        def claim(jobs, session, state):
+            if jobs[0].spec.lane == "first":
+                claiming.set()
+                self.assertTrue(claimed.wait(10))
+            return self.claim(jobs, session, state)
+
+        def work(**kw):
+            if kw["plan"] == "10":
+                kw["on_start"]("a" * 40)
+                workers.wait()
+                self.assertTrue(finish.wait(10))
+                return dict(status="READY-PROOF")
+            return self.work(**kw)
+
+        self.stub(d, "claim", claim)
+        self.stub(d.runner, "run_card", work)
+        with ThreadPoolExecutor(max_workers=9) as pool:
+            running = pool.submit(d.tick, first)
+            try:
+                self.assertTrue(claiming.wait(10))
+                contenders = [pool.submit(d.tick, lane) for lane in (first, other) * 4]
+                for contender in contenders:
+                    with self.assertRaises(BlockingIOError):
+                        contender.result(timeout=5)
+                claimed.set()
+                workers.wait()
+                self.assertEqual([r["status"] for r in d.receipts(self.state)], ["RUNNING"] * 2)
+                report = d.tick(other)
+                self.assertEqual([r["card"] for r in report["results"]], ["C-2"])
+                self.assertEqual(sum("overlap" in hold for hold in report["holds"]), 2)
+            finally:
+                claimed.set()
+                finish.set()
+            self.assertEqual([r["status"] for r in running.result()["results"]], ["READY-PROOF"] * 2)
+        self.assertEqual(len(d.receipts(self.state)), 3)

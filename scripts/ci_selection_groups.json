@@ -49,6 +49,7 @@
         "scripts/test_ci_selection.py",
         "scripts/test_ci_shards.py",
         "scripts/test_dev_transitions.py",
+        "scripts/test_dispatch_load.py",
         "scripts/test_dispatch_workers.py",
         "scripts/test_ember_runner.py",
         "scripts/test_gap_relationships.py",

@@ -1528,6 +1528,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(dependent.ok, dependent.render())
         self.assertNotIn("unmerged dependencies", dependent.render())
 
+    def test_review_start_checks_a_records_pr_squashed_onto_main(self):
+        landed, head, receipt, run = self.records_landing()
+        # As in the timeline lanes, the release records a provisional, uncut branch.
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            self.plan_branch, f"release/17/plan-{self.plan}"), encoding="utf-8")
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        self.accepted("task-close", *self.records_close_args(landed, receipt, run),
+                      "--ready-proof", ready)
+
+        def review(reviewer, base):
+            return (self.plan, "R", "--session", self.ORCHESTRATOR, "--reviewer", reviewer,
+                    "--base", base, "--head", landed)
+
+        self.refused("wrote covered code", "review-start", *review(self.WORKER, self.base))
+        self.refused("records landing is not in the reviewed range", "review-start",
+                     *review(self.REVIEWER, landed))
+        state = self.state()
+        post, = [item for item in state["comments"][str(self.board)] if item["html_url"] == ready]
+        original = post["body"]
+        post["body"] = original.replace(head, landed)
+        self.set_state(state)
+        self.refused("READY-PROOF must identify the records PR head", "review-start",
+                     *review(self.REVIEWER, self.base))
+        post["body"] = original.replace(f"from_session: {self.WORKER}", "from_session: other-worker")
+        self.set_state(state)
+        self.refused("not from a recorded holder", "review-start", *review(self.REVIEWER, self.base))
+        post["body"] = original
+        state["runs"][run]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("not a green completed run", "review-start", *review(self.REVIEWER, self.base))
+        state["runs"][run]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("review-start", *review(self.REVIEWER, self.base))
+
     def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
         landed, head, receipt, run = self.records_landing()
         args = self.records_close_args(landed, receipt, run)
@@ -3584,7 +3619,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # offered as another author card, even when it still has rounds left.
         from unittest.mock import patch
         import task_dispatch
-        self.lane(plans=f"{self.plan}. At most 2 open writers and 1 new starts per tick.\n- **Ember:** on")
+        self.lane(plans=f"{self.plan}. At most 2 open writers and 1 new starts per tick.\n- **Programmatic dispatch:** on\n- **Ember:** on")
         with patch.object(task_dispatch, "ROOT", self.root):
             report = task_dispatch.queue(SimpleNamespace(plan=int(self.plan)))
         self.assertIn((self.plan, "R1.1", "EMBER"), report["candidates"], report)

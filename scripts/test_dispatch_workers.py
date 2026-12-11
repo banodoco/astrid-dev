@@ -6,8 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Barrier
 from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -72,6 +74,15 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertFalse(self.trees.exists())
 
+    def test_worker_keeps_host_network_configuration(self):
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid", "no_proxy": "localhost"}):
+            for provider in ("codex", "muse"):
+                env = runner._worker_env(provider, self.trees)
+                self.assertEqual(env["HTTPS_PROXY"], "http://example.invalid")
+                self.assertEqual(env["no_proxy"], "localhost")
+                self.assertNotIn("GH_TOKEN", env)
+                self.assertNotIn("META_API_KEY", env)
+
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
 
@@ -96,6 +107,38 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(list(self.trees.iterdir()), [])
         self.assertEqual(starts[1], self.git(self.remote, "rev-parse", self.branch + "~1"))
         self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Change 2")
+
+    def test_parallel_workers_share_stale_base_and_clean_independent_worktrees(self):
+        tip = self.git(self.remote, "rev-parse", self.spec.plan_branch)
+        self.git(self.remote, "update-ref", "refs/heads/main", tip)
+        cards = [f"RS-{i}" for i in range(4)]
+        start = Barrier(len(cards), timeout=10)
+        editing = Barrier(len(cards), timeout=10)
+
+        def edit(cmd, cwd, **kwargs):
+            editing.wait()  # All workers must reach the provider concurrently.
+            card = self.git(cwd, "branch", "--show-current").split("/")[-1]
+            (Path(cwd) / card).write_text(card)
+            response = Path(cmd[cmd.index("--output-last-message") + 1])
+            response.write_text(f"COMMIT {card}\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        def run(card):
+            options = dict(self.options, card=card, holder=card, allowed_paths=(card,))
+            start.wait()
+            return runner.run_card(**options, spec=replace(self.spec, card=card, route="X"),
+                                   provider="codex", model="gpt-6-astra", effort="high")
+
+        self.worker.side_effect = edit
+        with ThreadPoolExecutor(max_workers=len(cards)) as pool:
+            results = list(pool.map(run, cards))
+        for card, result in zip(cards, results):
+            self.assertEqual(result["status"], "READY-PROOF", result)
+            branch = f"task/{self.spec.plan}/{card}"
+            self.assertEqual(self.git(self.remote, "rev-parse", branch + "~1"), tip)
+            self.assertEqual(self.git(self.remote, "show", f"{branch}:{card}"), card)
+        self.assertEqual(list(self.trees.iterdir()), [])
+        self.assertEqual(self.git(self.options["base_dir"] / "astrid-dev", "branch", "--list", "task/*"), "")
 
     def test_muse_stored_login_is_explicit_and_failure_private(self):
         event = '{"payload_type":"run.terminal.failed","payload":{"reason":"sentinel"}}'
