@@ -3324,6 +3324,56 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True)),
                                  ["0 held, 0 open"])
 
+    def test_task_ready_free_never_offers_a_carried_card_a_stale_reservation_still_holds(self):
+        """87-I9 (#3192 7608398747): the row carried the card to Release 18 as a recorded hold and
+        the orchestrator released the replacement's RESERVATION, but the stopped holder's own
+        unreleased RESERVATION still held it: the lane reader offered a RESUME into a stopped chat
+        that `task release` read the same board as having nothing left to free."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
+        self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: land it")
+        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-r2\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-r2 -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-r2\n"
+                        "reason: waits on Release 18")
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", text)
+        carry = ("[ ] waiting on Release 18: carried (Lead DECISION, 9 Dec 2026). Its re-claim "
+                 f"deadline passed with no re-claim; the replacement claims through `task claim`, "
+                 f"and prior holder {self.WORKER} stopped")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", carry, 1), encoding="utf-8")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in lines if line.startswith(("HELD", "ADMIT"))], lines)
+        self.assertEqual(lines[-1], "0 held, chatgpt open 0 of 3, ember running 0; free 5, 0 admitted")
+        # Asked about the plan alone, the carried row reads as waiting on its release, not as a holder.
+        plan_lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertTrue([line for line in plan_lines if line.startswith("WAITING D-1 on Release 18")],
+                        plan_lines)
+        # The release guard reads the same board the same way. The different-holder duplicate and
+        # the RELEASE naming it answer only that claimant, so the incumbent reservation survives
+        # and its own expected-holder release is the one that frees the account slot.
+        self.refused(f"held by {self.WORKER} on the plan board, not worker-r2", "task-release", self.plan,
+                     "D-1", "--session", self.ORCHESTRATOR, "--expected-holder", "worker-r2",
+                     "--reason", "waits on Release 18")
+        before = self.tasks.read_text(encoding="utf-8")
+        result = self.invoke("task-release", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                             "--expected-holder", self.WORKER, "--reason", "waits on Release 18")
+        self.assertTrue(result.ok, result.render())
+        # The carried cell is left as it is: the RELEASE alone answers the RESERVATION, no row edit.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), before)
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+        # Answered, nothing on the card is left to free.
+        self.refused("no holder is recorded", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", self.WORKER, "--reason", "already freed")
+
     def test_a_board_reservation_progress_no_longer_names_is_released_then_claimed_by_progress_holder(self):
         """Plan 63 US-1 (#3191 7505773715): Progress was re-pointed by hand to another holder with no
         RELEASE, so the board kept the old RESERVATION, `--held` read none of the new holder's posts,
@@ -4504,8 +4554,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 f"{kind} D-1 reply to the reservation")
             result = self.invoke("task-claim", *card, "--holder", "worker-b")
             self.assertTrue(result.ok, result.render())
-            # Re-reserve as worker-a for the next round.
+            # Re-reserve as worker-a for the next round only after releasing worker-b: a
+            # different-holder duplicate cannot displace an open holder (#4013).
             self.tasks.write_text(before, encoding="utf-8")
+            self.append_receipt("run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\n"
+                                "RELEASE D-1 holder: worker-b")
             self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
                                 "RESERVATION D-1 holder: worker-a\n"
                                 f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-a -->")
@@ -4773,6 +4826,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "--expected-holder", self.WORKER)
         self.refused("no row in tasks.md and no open RESERVATION", "task-release", self.plan, "ZQ-9",
                      "--session", self.DEPLOYER, "--reason", "none", "--expected-holder", self.WORKER)
+
+    def test_release_frees_a_rowless_reservation_a_different_holders_release_did_not_answer(self):
+        # Plan 09 (#2687 7437235050): 09-B split into merged 09-B1/09-B2 after its claim. Its own
+        # open RESERVATION still holds the account slot, and a RELEASE naming the split's holder
+        # answers only that claim, so the incumbent's expected-holder release frees it with no row
+        # to recreate (the shared mismatch `_dev_open_reservation` had with `_dev_holder_states`).
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-split\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-split -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-split\n"
+                        "reason: split into D-1a and D-1b")
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines() if line.startswith("| D-1 ")]
+        self.assertEqual(len(rows), 1, text)
+        without = text.replace(rows[0] + "\n", "", 1)
+        self.tasks.write_text(without, encoding="utf-8")
+        release = (*card, "--session", self.ORCHESTRATOR, "--reason", "row split; incumbent stopped")
+        # The split's RELEASE answered worker-split only; the incumbent still holds the card.
+        self.refused(f"held by {self.WORKER} on the plan board, not worker-split", "task-release", *release,
+                     "--expected-holder", "worker-split")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # No row to edit: the RELEASE alone answers the incumbent's RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), without)
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
 
     def test_release_refuses_an_unlisted_session_a_closed_card_and_a_multiline_reason(self):
         self.lane_plan()
