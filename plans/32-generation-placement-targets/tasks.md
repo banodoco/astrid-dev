@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Inputs](inputs.md) · [Release 18 lane](../../releases/18/briefs/portable-generation.md)
 
+R18-0 is the first unit. Reconcile these cards against locked scope and actual branch heads before any implementation. Record any changed decision with its authority.
+
 **Task ids:** R18-0 through R18-5, RS1, F3 and R. Only this slice is proposed. All cards wait for the [decisions and run authority](inputs.md#owner-decisions).
 
 **Critical path:** R18-0 → R18-1 → RS1 → R18-3 → R18-5 → F3 → R. R18-2 and R18-4 can run alongside R18-3 after RS1. Merge the worker changes before the host join. F3 is the final implementation handoff, consumed only after review and landing.

@@ -1,6 +1,6 @@
 # Tasks — Prove demanding frontend and backend packs
 
-[Plan](plan.md) · [Inputs](inputs.md)
+[Plan](plan.md) · [Inputs](inputs.md) · [Lane brief](../../releases/18/briefs/portable-generation.md)
 
 R18-0 is the first unit. Reconcile these cards against the locked scope and actual branch heads before any dispatch. Scope edits require a recorded ruling. Keep all unselected work out of this queue.
 

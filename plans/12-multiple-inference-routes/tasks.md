@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Inputs](inputs.md) · [Lane brief](../../releases/18/briefs/portable-generation.md)
 
+R18-0 is the first unit. Reconcile these cards against locked scope and actual branch heads before any implementation. Record any changed decision with its authority.
+
 **Task ids:** R18-0, E1, W1–W4, R. **Critical path:** R18-0 plus landed Plan 32 F3 → E1 → W1 → W2 → W3 → W4 → proposed R. All queued. No dispatch or machine use authorized.
 
 **Test inventory:** The commands in the table name existing files in astrid-agent. Extend them with the cases below. Run each from the Agent root using the approved development interpreter. R18-0 instead uses the Dev root and both checkout identities. Check selectors again on the actual F3 base. Retain the command, tree SHA, result by test ID, changed assertions and claims left per [run contract](../../agent/shared/run-contract.md).

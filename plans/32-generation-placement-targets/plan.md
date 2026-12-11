@@ -8,7 +8,7 @@
 
 **Owner:** @AstridPseudon
 
-**Estimate:** TBD
+**Estimate:** 7–11 engineering days for this slice, provisional until CT-6 reconciliation. Excludes the original T8 remainder.
 
 **Waiting on:** Release 18 Lead reconciliation of [unmerged completion #276](https://github.com/banodoco/astrid-dev/pull/276), T8, Plan 132 CT-6 and the integration base. Explicit approval of the replacement ordering, compatibility exception, review budget and [lane start](../../releases/18/briefs/portable-generation.md) remains pending.
 
@@ -20,7 +20,7 @@
 
 ## Outcome and scope
 
-The proposed Release 18 slice finishes the machine contract (F3). Keep the existing request, placement, machine driver, worker job and result manifest. A provider declares whether it uses a retained lease or one call. Selecting a paid destination must never silently select another, launch a second billable call on retry, or make unrelated approval records valid there.
+The proposed Release 18 slice delivers the SDK and host subset of the machine contract (F3). Keep the existing request, placement, machine driver, worker job and result manifest. A provider declares whether it uses a retained lease or one call. Selecting a paid destination must never silently select another, launch a second billable call on retry, or make unrelated approval records valid there.
 
 Plan 32 owns SDK placement and policy, host binding, the shared worker envelope and the existing RunPod adapter changes needed to preserve its behavior. Local and attached remain built in. Keep engine execution behind a handoff for Plan 12. The second machine here is a CPU fixture. Real provider integration, engine implementations, hosted model APIs, family migration, installed-package proof and live hardware runs are outside this slice.
 

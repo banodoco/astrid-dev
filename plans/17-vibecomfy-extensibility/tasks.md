@@ -1,6 +1,8 @@
 # Tasks — Pack extension points: switch on the protocol and prove it
 
-[Plan](plan.md) · [Inputs](inputs.md)
+[Plan](plan.md) · [Inputs](inputs.md) · [Lane brief](../../releases/18/briefs/portable-generation.md)
+
+R18-0 is the first unit. Reconcile these cards against locked scope and actual branch heads before any implementation. Record any changed decision with its authority.
 
 **Task ids:** R18-0, PG17-1 through PG17-4 and R. Only this slice is proposed. The [November outline](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457a37170905d624946ec2943c866/plans/17-vibecomfy-extensibility/tasks.md) remains held and has no dispatchable rows here.
 
