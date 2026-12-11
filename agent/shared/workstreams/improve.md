@@ -7,7 +7,7 @@ skill: true
 
 ## When to use
 
-When changing an Astrid Dev rule, term, skill, template, check or generated document; when auditing them; or when testing that a role's documents make a fresh session do the right thing.
+When changing an Astrid Dev rule, term, skill, template, check or generated document; when auditing them; or when testing that a role's documents make a fresh session do the right thing. To add or change a procedure, follow [create or update a workstream](create-or-update-workstream.md).
 
 ## Outcome
 
@@ -28,6 +28,8 @@ Documentation and generated views remain consistent, original regressions are co
 Enter through [astrid-dev](../../start.md). Words follow the [glossary](../glossary.md).
 
 ## Where things go
+
+**Otto or astrid-dev first.** Ask: would a new `otto new` workspace that has never seen Astrid need this? If yes, the change belongs in Otto. File an issue on `banodoco/otto` and fix it there, and astrid-dev receives it by a pin bump. If no, it belongs here, at one of the homes below. If both, the mechanism goes to Otto and the Astrid policy stays here as configuration or a named local rule. The rule and its reasons are [Otto's layer rule](https://github.com/banodoco/otto/blob/main/guidance/workstreams/improve.md#which-layer-otto-or-the-workspace); the guidance still to move is tracked in [otto#65](https://github.com/banodoco/otto/issues/65).
 
 Classify instructions by responsibility or trigger using [Otto's author guidance](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). A procedure belongs to the role that performs it, not the role that dispatches it; shared policy has one home. Regenerate both indexes in each role after moving a workstream.
 
@@ -53,6 +55,28 @@ Classify instructions by responsibility or trigger using [Otto's author guidance
 | A principle | the [principles](../../../docs/contribution-design-principles.md#the-principles) | judgment |
 | A question, bug, observation or idea about Astrid | the [Issues section](../../../docs/contribution-workflow.md#issues) and each type's [form](../../../.github/ISSUE_TEMPLATE) | GitHub's forms, judgment |
 | Friction in astrid-dev | a [`meta` issue](../../../docs/contribution-workflow.md#issues) | search-first issue filing |
+| Friction in Otto: its `otto` package or a rule Dev links to | an [Otto issue](https://github.com/banodoco/otto/issues), sorted by [Dev or Otto](#dev-or-otto) | search-first issue filing |
+
+### Dev or Otto
+
+Otto is the base astrid-dev is built on: the guidance Dev links to, and the `otto` Python package its scripts import (boards, checks, skills, transitions, templates, agent tests). Before filing, ask one question: **would a workspace with no Astrid in it have hit this?**
+
+- **Otto**, when the answer is yes. Examples:
+  - an `otto` module is wrong: a board message misparsed, a check registry, skill build or transition misbehaving;
+  - Otto lacks a capability every workspace needs, such as a board nearing GitHub's comment cap with no warning;
+  - an Otto rule Dev links to misleads.
+
+  The tell is a Dev script, adapter or overlay that exists only to work around Otto. File the issue on Otto with a minimal reproduction that has no Astrid in it. Add a `meta` issue only if Dev needs a local workaround meanwhile, and link the two.
+- **Dev**, when the answer is no. Examples:
+  - a Dev rule, role, workstream, template or check is missing, unclear or in two homes;
+  - a Dev script, such as `release_record.py`, `boards.py` or `plan move`, is wrong;
+  - a fact about Astrid's own repositories, releases or hosting is missing.
+
+  File a `meta` issue.
+- **Neither.** Some findings belong elsewhere:
+  - a defect in Astrid itself: a `bug` or `observation`;
+  - a setting outside every repository, such as a deploy service, a permission or a credential: a question for the owner;
+  - a session that departed from clear guidance: one correction to that session, and no issue.
 
 ## Steps
 

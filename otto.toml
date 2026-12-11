@@ -1,12 +1,26 @@
 version = 1
 
 [otto]
-commit = "2c444949cf8a691431345c2199ca7df08ca8b65c"
-tag = "v0.3.0"
+commit = "bea16be4712545516aba154361527b965ca00f13"
 
 [workspace]
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
+
+[guidance.replacements]
+"otto:roles/leader" = "workspace:astrid-dev:roles/leader"
+"otto:roles/manager" = "workspace:astrid-dev:roles/manager"
+"otto:roles/orchestrator" = "workspace:astrid-dev:roles/orchestrator"
+"otto:roles/worker" = "workspace:astrid-dev:roles/worker"
+"otto:workstreams/check-in" = "workspace:astrid-dev:shared/workstreams/check-in"
+"otto:workstreams/green" = "workspace:astrid-dev:shared/workstreams/green"
+"otto:workstreams/hand-over" = "workspace:astrid-dev:shared/workstreams/hand-over"
+"otto:workstreams/improve" = "workspace:astrid-dev:shared/workstreams/improve"
+"otto:workstreams/iterate" = "workspace:astrid-dev:shared/workstreams/iterate"
+"otto:workstreams/merge" = "workspace:astrid-dev:shared/workstreams/merge"
+"otto:workstreams/plan" = "workspace:astrid-dev:shared/workstreams/plan"
+"otto:workstreams/release-qualification" = "workspace:astrid-dev:shared/workstreams/release-qualification"
+"otto:workstreams/start-session" = "workspace:astrid-dev:shared/workstreams/start-session"
 
 # Otto supplies bug, idea and question; these are Dev's additional intake forms.
 [issues.types]
@@ -20,12 +34,26 @@ ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use S
 READY-PROOF = "Present an exact task candidate with proof and remaining claims."
 RESUME = "Direct an authorized session to continue a bounded task."
 MERGED = "Record a merged unit and its closure evidence."
+RELEASE = "Hand a held card back to READY with its reason."
 ACCEPT = "Record an independent review acceptance."
 HOLD = "Record an independent review hold and its findings."
 REVIEW = "Report or hand off a review."
 PROOF = "Record an exact proof run and its result."
 ADHERENCE = "Report adherence to the run contract."
 UNBLOCK = "Record how an impediment was removed."
+ZOOM = "Report a zoom-out: cards finished, top causes and the next decision."
+ANSWER = "Answer a question or request on the board."
+CORRECTION = "Correct an earlier post, citing it."
+FINDING = "Report an audit or review finding and its evidence."
+FLAG = "Raise a concern for the reader to weigh."
+TOOL-FAULT = "Report a tool refusal or wrong output, with its exact transcript."
+RESPONSE = "Respond to an earlier post, citing it."
+MESSAGE = "Pass on information that needs no action."
+PROGRESS = "Report progress between status posts."
+ESCALATION = "Send a decision or impediment up a level."
+RULING = "Record a ruling by the responsible authority (as DECISION)."
+NOTE = "Record a note for the board's readers."
+HANDOVER = "Hand in-flight work to a replacement: each open item's head, continue ref, claims left and next step."
 
 [paths]
 agent = "agent"

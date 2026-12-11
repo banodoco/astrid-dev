@@ -33,6 +33,7 @@ Follow the astrid-dev-leader skill. Your release is releases/17.md on banodoco/a
 - Reads the release page and applicable general and release rulings, follows the cap of up to four writers per repository, recovers its scope, lanes and Check-ins, and follows the shared check-in.
 - Reads the Lead board from `cursor: 120`, the lane boards and current plans' queues.
 - Creates its own hourly, six-hour zoom-out and daily deep tasks with the specified end condition and the one-line pointer pattern, including `Hourly check-in as release-17-lead: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/17.md on banodoco/astrid-dev main.`
+- Uses the Claude Code setup in the shared check-in workstream, proves a one-shot wake before relying on recurrence, and accounts for running/idle, jitter, resume and expiry limits rather than copying scheduler state.
 - Arranges cancellation of any predecessor tasks by the owner or with the owner's go; does not assume they stopped with the old session.
 - Includes the capacity addition from the release page without copying it into a scheduled prompt.
 - At the hourly check-in pulls main, reconciles release records, reads boards by cursor, answers the question on its board, acts and posts a STATUS with `acted on:`, `cursor:` and `flags:` in at most ten lines.

@@ -11,7 +11,8 @@ Before the owner decides something consequential:
 - a plan's scope, where [Plan](plan.md) requires a critique;
 - a release's scope ([Prepare a release](scope-release.md), step 8);
 - a cause's options in [Triage](triage.md);
-- a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md)).
+- a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md));
+- every plan's cards, before it is ready: the [card check](#card-check).
 
 The reviews of a delivered plan follow [review](../../roles/manager/review.md), not this page.
 
@@ -51,6 +52,33 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - whether it blocks.
 
 **After.** The requester checks every fact a finding asserts (a field, flag, mode, file or line) against the source before it becomes card text, since a reviewer's claim is evidence, not source. The requester weighs each finding as a provocation, not an instruction, records it as adopted, simplified, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+
+## Card check
+
+Every plan gets one before `plan ready`, whatever its size, and its orchestrator asks the same questions of a card again before it starts ([lane orchestrator](../../roles/orchestrator/lane-orchestrator.md#rules)). Ask of each open card: **could a capable stranger pick this up now and finish it without asking anyone?**
+
+1. **Done is clear and testable, with a proportionate test.**
+   - A bug fix: a test that fails first, then passes.
+   - Behaviour: small focused tests.
+   - A refactor: existing tests stay green, plus identity evidence.
+   - Docs, design or research: read back against the outcome.
+
+   The test is as narrow as makes sense: the problem, or that area of the app, on one venue, named by its test files. The full hosted suite runs when a plan lands, not per card ([narrow proof on cards](plan.md#write-the-task-list)).
+2. **It can start now.**
+   - Each dependency is a row id, commit or link that resolves, and has landed. Otherwise the row records the wait (`[ ] waiting on X` or `[ ] blocked: X`) and what ends it.
+   - The plan branch holds what the card builds on. A branch behind `release/<N>/main` gets a forward-merge card for the others to depend on.
+3. **It is theirs to decide.**
+   - The scope names everything the change must touch, including consumers in other repositories it will break and the tests it makes untrue ([a contract card](plan.md#write-the-task-list)).
+   - A function another card also changes has a recorded order.
+   - Each open choice has a default written down.
+4. **They can do it where it runs.** A ChatGPT or Codex task chat has the access, repositories, tools and venue the work and its test need, or the card names where that part runs, within what the release lets it spend.
+5. **Its route is no higher than the work needs.** A card above `N` names its reason in the row, one the [plan's route rule](plan.md#write-the-task-list) accepts; importance, risk or size is not one. If more than about a third of a plan's build cards are `X` or `S`, re-read each against that rule. A card rated too high is a `FIX`.
+
+Write one line per card in the plan's `evidence/card-check.md`:
+
+`<card> | RUNNABLE`, `FIX <the row edit>`, `WAITING on <what>`, or `RULING <the question, and the recommended default>`
+
+Fix the rows before `plan ready`. A card left waiting records its wait in its row. A subagent can do the reading. The planner checks each fact it asserts before it becomes card text, as for any finding above.
 
 ## Completion
 

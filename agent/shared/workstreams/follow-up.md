@@ -6,7 +6,7 @@ description: Route a finding a plan should not fix itself to an existing plan, a
 
 ## When to use
 
-When a running plan finds something it should not fix as an ordinary task: a structural issue, a cost or bug another plan already owns, or work that does not block this plan's check. Sweep and speed plans use it for their Later and Follow-ups lists.
+When a running plan finds something it should not fix as an ordinary task: a structural issue, a cost or bug another plan already owns, or work that does not block this plan's check. Sweep and speed plans use it for their Later and Follow-ups lists. Work already done goes to [release contribution](release-contribution.md).
 
 ## Outcome
 

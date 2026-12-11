@@ -1,14 +1,14 @@
 # H3 passes
 
-> **2 Dec 2026 shipping cut:** Deferred beyond Release 17 to the provisional Release 18 patch backlog; no new launch. The single-pass contract and all existing refusal and proof requirements remain unchanged. Historical Release 17 references below describe the earlier target.
+> **4 Dec 2026 (owner):** back in Release 17, starting fresh in its H3 lane, and runs now ([Lead DECISION](https://github.com/banodoco/astrid-dev/issues/2030#issuecomment-7411208396)); this supersedes the 2 Dec 2026 shipping cut's deferral to Release 18. The single-pass contract and all existing refusal and proof requirements remain unchanged.
 
 **Project:** H3 passes
 
 **Goal:** One H3 request can run several sampling passes, with the frame and audio transforms between them, so de-rope, edit-then-extend, refine and repair are single, exact, explainable jobs.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** 01a257d2-96ea-7000-913a-a4cb5b862afd
 
 **Estimate:** 15–23 days (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
 

@@ -54,7 +54,7 @@ The critique estimated only the inventory and baseline (1–2 days); the rest is
 
 **Review rounds:** RS1 and R are one review, 94-K, at most 1 round, on the install's write and consent boundary. Decided 28 November 2026 by the Release 16 Lead on D5 and D6's recorded recommendations ([dependable brief](../../releases/16/briefs/dependable.md#standing-rulings)). Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan including 94-K; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
 
 ## Release 17 proof ruling — 3 Dec 2026
 
@@ -68,7 +68,7 @@ D1 was decided by the owner. D2–D6 were decided on 3 December 2026 by the Rele
 | --- | --- | --- |
 | D1 | Release | **Decided (owner, 24 November 2026):** Release 16. This is release intent, not a go to implement. |
 | D2 | The end state and the split | **Decided (Release 16 Lead under owner delegation, 3 December 2026):** Plan 93 owns the ladder and existing installs, including Desktop's witness. This plan owns the install offered when nothing usable is left, the `computes` rung, and Astrid's own download as a resumable task. The ten statements in plan.md hold for the declared combination only. |
-| D3 | The install route | **Decided (Release 16 Lead under owner delegation, 3 December 2026):** Official ComfyUI Portable into an isolated destination, started the supported way, unless ER-0 shows finishing Astrid's Windows recipe is smaller. One route only. |
+| D3 | The install route | **Decided (Release 17 Lead under owner delegation; owner confirmed 5 December 2026, #2696/7446629123; confirmed by Lead #2696/7447190205):** Use official ComfyUI Portable into an isolated destination, started the supported way. One route only. |
 | D4 | The support matrix and limits | **Decided (Release 16 Lead under owner delegation, 3 December 2026):** Qualify the tested Windows 11 / RTX 5070 Ti Laptop combination first, labelling everything else unqualified. A tester through [user test request #1952](https://github.com/banodoco/astrid-dev/issues/1952), with its proposed destination, disk reserve (40 GB), download (25 GB) and time (about 3 hours per round) limits, and zero paid spend, as the owner confirms. (Later: the tester round is not part of Release 16.) |
 | D5 | A Runtime download task | **Decided (Release 16 Lead under owner delegation, 3 December 2026):** Not now. Use the existing verified, resumable download, and decide from the live loop's evidence, keeping #722's and Plan 90's ownership. |
 | D6 | Reviews and the base | **Decided (Release 16 Lead under owner delegation, 3 December 2026):** RS1 at most 1 round and R at most 1 round (94-K, unchanged from 28 Nov). Base: `release/17/plan-94`, cut from the Release 16 handoff head of `release/16/main` once the train hands off, with the SHA recorded here. Until then, independent readiness, venue preparation and ER-0 (the D3 route comparison) may proceed on task branches with focused proofs only, no release-main CI and no paid spend, per releases/17.md. The carry rows 94-C/D/I/J/P are not dispatched before the Release 16 handoff. |
@@ -77,7 +77,8 @@ D1 was decided by the owner. D2–D6 were decided on 3 December 2026 by the Rele
 
 - **Planning reads:** astrid-dev `main` `80a55701`; Agent `release/15/main` `b934555c`; VibeComfy `2e1b603f`.
 - **The tester's tuple:** Agent `a09ea669a35a104451e48679e242aeb390a4df58`, App `d53685f3adfc4ed725936b4a9d7ebc435dedbcc0`, Runtime `24e2c9291d5bcaface78324696286f2dc896debc` and VibeComfy `c0e910caab9734a551fb2c1a455fff72c3a1b1cb`. These are historical, not bases.
-- **Destination:** `release/17/plan-94` (D6; replaces `release/16/plan-94`) in astrid-agent, and in astrid-app only if ER-5 needs it, cut from the D6 base. Before dispatch, run the planning skill's overlap check for Plans 09, 29, 30, 38, 56, 90 and 93, and record wait, stack or disjoint and the producer pins. No branch is cut yet.
+- **Destination:** `release/17/plan-94` (D6; replaces `release/16/plan-94`) in astrid-agent, and in astrid-app only if ER-5 needs it. On 4 December 2026, the Agent branch was cut from `release/16/main` at `6d621e407b2753069035ccb264871198fa24d32d` (verified on the remote); it is the unchanged base for the first 94-P no-spend source trace.
+- **Release 17 overlap check for 94-P (4 December 2026):** this first unit is read-only against the pinned Release 16 source and changes no Agent/Runtime function, contract, fixture, or producer pin. On Agent, the only existing Release 17 plan branches among 09, 29, 30, 38, 56, 90 and 93 were 09 (`1839ec9b`, changed journey-update files and fixtures) and 90 (`f5b62b6f`, changed requirements-preview tests/fixture); comparisons from the common `release/16/main` base `6d621e40` show neither touches the RunPod seam or no-spend safety paths. The other five had no Agent Release 17 branch at this check. Disposition: disjoint for this read-only 94-P unit; do not treat any of those branch heads as merged prerequisites or as current Release 16 behavior. Producer pins changed: none. The separately stated Plan 36, Plan 38, Runtime, paid-account, and owner-limit gates remain open for paid-lifecycle completion.
 
 ## References
 

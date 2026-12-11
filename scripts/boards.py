@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only view of who is where on a release's coordination boards."""
+"""Who is where on a release's coordination boards, and a session's own mailbox.
+
+`roster` and `health` only read. `whoami`, `post` and `inbox` are opt-in helpers for a session
+with a shell: a saved identity builds the mailbox header, so it cannot drift by hand.
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,10 +13,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.parse
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import gh_cache
 from contribution_api import request
 from records import is_lane_brief, lane_brief, source_repository
 from workspace import ROOT, get_workspace
@@ -35,6 +42,8 @@ def api(path: str):
     """GET a REST path, with GH_TOKEN if set, else the gh CLI."""
     if os.environ.get("GH_TOKEN") or not shutil.which("gh"):
         return request("GET", path)
+    if gh_cache.enabled():
+        return gh_cache.get(path)
     return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
 
 
@@ -143,7 +152,241 @@ def render(rows: list[dict]) -> str:
     return "\n".join("  ".join(c.ljust(w[i]) for i, c in enumerate(x)).rstrip() for x in [head] + body)
 
 
+# --- a session's own mailbox: whoami, post, inbox -------------------------------------------------
+
+NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+")  # a mailbox name, never a bare role like `manager`
+IDENTITY_KEYS = ("name", "session", "run", "board")
+HEADER_LINE = re.compile(r"(?m)^(run|message_id|from|from_session|to|to_session|type|reply_to):[ \t]*(.*?)[ \t]*$")
+
+
+_AS: str | None = None  # `--as <name>`: whose identity file this command uses
+
+
+def identity_path(name: str | None = None) -> Path:
+    """`$ASTRID_BOARD_IDENTITY`, else `~/.config/astrid/identities/<name>.json` for `--as <name>`.
+
+    Several sessions can share one machine and home directory, so there is no shared default:
+    a session names itself on every command, and never posts under another session's identity."""
+    env = os.environ.get("ASTRID_BOARD_IDENTITY")
+    if env:
+        return Path(env)
+    name = name or _AS
+    if not name:
+        raise ValueError("pass --as <your mailbox name> (sessions on one machine share a home directory), "
+                         "or set ASTRID_BOARD_IDENTITY to your own identity file")
+    if not NAME.fullmatch(name):
+        raise ValueError(f"--as needs a full mailbox name such as r17-p87-manager, not {name!r}")
+    return Path.home() / ".config" / "astrid" / "identities" / f"{name}.json"
+
+
+def load_identity(path: Path | None = None) -> dict:
+    path = path or identity_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: identity must be a JSON object")
+    return data
+
+
+def save_identity(data: dict, path: Path | None = None) -> Path:
+    path = path or identity_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2, sort_keys=True)
+        file.write("\n")
+    os.replace(temporary, path)
+    return path
+
+
+def set_identity(pairs: list[str], current: dict) -> dict:
+    """Merge `key=value` pairs into the identity; the read position is kept."""
+    out = dict(current)
+    for pair in pairs:
+        key, eq, value = pair.partition("=")
+        if not eq or key not in IDENTITY_KEYS:
+            raise ValueError(f"expected one of {', '.join(k + '=<value>' for k in IDENTITY_KEYS)}; got {pair!r}")
+        value = value.strip()
+        if key == "board":
+            if not value.isdigit() or int(value) < 1:
+                raise ValueError(f"board must be an issue number; got {value!r}")
+            out[key] = int(value)
+        elif key == "name" and not NAME.fullmatch(value):
+            raise ValueError(f"name must be a full mailbox name such as r17-p87-manager-1, not a bare role; got {value!r}")
+        elif not value or not value.isprintable() or any(ch.isspace() for ch in value):
+            raise ValueError(f"{key} must be one word; got {value!r}")
+        else:
+            out[key] = value
+    return out
+
+
+def require_identity(identity: dict, keys=IDENTITY_KEYS) -> None:
+    missing = [k for k in keys if not identity.get(k)]
+    if missing:
+        raise ValueError(f"identity at {identity_path()} lacks {', '.join(missing)}; "
+                         "run `boards.py whoami --set name=<name> session=<id> run=<run> board=<n>`")
+
+
+def compose(identity: dict, *, to: str, to_session: str, kind: str, reply_to: str, text: str,
+            message_id: str | None = None) -> str:
+    """The full comment body: canonical header from the identity, the text, then `Signed: <name>`.
+
+    Raises otto.boards.BoardFormatError if the result would not parse as health reads it."""
+    from otto.boards import BoardFormatError, parse_message
+    text = text.strip("\n")
+    if not text.strip():
+        raise BoardFormatError("message text is empty")
+    header = [("run", identity["run"]), ("message_id", message_id or str(uuid.uuid4())),
+              ("from", identity["name"]), ("from_session", identity["session"]), ("to", to),
+              ("to_session", to_session), ("type", kind), ("reply_to", reply_to)]
+    body = "\n".join(f"{k}: {v}" for k, v in header) + f"\n\n{text}\n\nSigned: {identity['name']}"
+    message = parse_message(body, extra_types=get_workspace().config.board_type_extensions)
+    parsed = (message.run, message.message_id, message.from_role, message.from_session, message.to_role,
+              message.to_session, message.message_type, message.reply_to or "none")
+    if parsed != tuple(v for _, v in header):
+        raise BoardFormatError("header does not read back as written")
+    return body
+
+
+def create_comment(board: int, body: str, root: Path = ROOT) -> int:
+    """POST one issue comment through `gh api` (REST) and return its id."""
+    result = subprocess.run(["gh", "api", "-X", "POST", f"repos/{planning_repository(root)}/issues/{board}/comments",
+                             "--input", "-"], input=json.dumps({"body": body}), check=True, capture_output=True, text=True)
+    return int(json.loads(result.stdout)["id"])
+
+
+def message_text(body: str) -> str:
+    """The first non-empty line after a mailbox header, else of the whole body."""
+    text = body.lstrip("\r\n")
+    first = next((line for line in text.splitlines() if line.strip()), "")
+    if HEADER_LINE.match(first):
+        separator = re.search(r"\r?\n\r?\n", text)
+        text = text[separator.end():] if separator else ""
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def header_value(body: str, key: str) -> str:
+    """A header field from the lines before the first blank line, or ''."""
+    head = re.split(r"\r?\n\r?\n", body.lstrip("\r\n"), maxsplit=1)[0]
+    return next((m[2] for m in HEADER_LINE.finditer(head) if m[1] == key), "")
+
+
+def parse_since(value: str | None):
+    """A comment id (int) or an ISO time (datetime), or None."""
+    if not value:
+        return None
+    if value.isdigit():
+        return int(value)
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def inbox_rows(identity: dict, board: int, items: list[dict], *, since=None, everything: bool = False) -> list[dict]:
+    """Posts on one board newer than the read position (or `since`), addressed to this session unless `everything`."""
+    import board_health
+    position = since if since is not None else (identity.get("read") or {}).get(str(board), 0)
+    rows = []
+    for c in sorted(items, key=lambda c: int(c["id"])):
+        if isinstance(position, datetime):
+            if datetime.fromisoformat(c["created_at"].replace("Z", "+00:00")) <= position:
+                continue
+        elif int(c["id"]) <= int(position):
+            continue
+        post = board_health.parse(c, board)
+        to_session = header_value(post.body, "to_session")
+        if not post.to and (legacy := re.search(r"\bto:\s*(\S+)", post.body.split("\n", 1)[0])):
+            post.to = legacy[1]  # first-line shorthand: health's NAME pattern does not read `to: all`
+        mine = post.to in (identity.get("name"), "all") or (to_session and to_session == identity.get("session"))
+        if not (everything or mine):
+            continue
+        rows.append({"board": board, "id": post.id, "at": c["created_at"], "from": post.sender, "to": post.to or "?",
+                     "type": post.type or "?", "reply_to": post.reply_to or "-", "first_line": message_text(post.body)})
+    return rows
+
+
+def render_inbox(rows: list[dict]) -> str:
+    head = ("BOARD", "ID", "TIME (UTC)", "FROM", "TYPE", "REPLY_TO", "FIRST LINE")
+    body = [(str(r["board"]), str(r["id"]), r["at"].replace("T", " ").rstrip("Z"), r["from"], r["type"], r["reply_to"],
+             r["first_line"][:100]) for r in rows]
+    w = [max(len(x[i]) for x in [head] + body) for i in range(len(head))]
+    return "\n".join("  ".join(c.ljust(w[i]) for i, c in enumerate(x)).rstrip() for x in [head] + body)
+
+
+def run_whoami(args) -> int:
+    global _AS
+    named = [p.partition("=")[2].strip() for p in (args.set or []) if p.startswith("name=")]
+    if named and not os.environ.get("ASTRID_BOARD_IDENTITY"):
+        if _AS and _AS != named[-1]:
+            raise ValueError(f"--as {_AS} and name={named[-1]} differ; one session, one name")
+        _AS = named[-1]
+    identity = load_identity()
+    if args.set:
+        identity = set_identity(args.set, identity)
+        if _AS and identity.get("name") != _AS and not os.environ.get("ASTRID_BOARD_IDENTITY"):
+            raise ValueError(f"the identity file for {_AS} holds name={identity.get('name')}")
+        save_identity(identity)
+    if not identity:
+        print(f"no identity at {identity_path()}; run `boards.py whoami --set name=<name> session=<id> run=<run> board=<n>`",
+              file=sys.stderr)
+        return 1
+    print(json.dumps(identity, indent=2, sort_keys=True))
+    return 0
+
+
+def run_post(args) -> int:
+    from otto.boards import BoardFormatError
+    identity = load_identity()
+    require_identity(identity, ("name", "session", "run"))
+    board = args.board or identity.get("board")
+    if not board:
+        raise ValueError("no board: pass --board <n> or save one with `boards.py whoami --set board=<n>`")
+    text = args.text if args.text is not None else Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    try:
+        body = compose(identity, to=args.to, to_session=args.to_session, kind=args.type, reply_to=args.reply_to, text=text)
+    except BoardFormatError as exc:
+        print(f"refused: the post would not parse ({exc}); nothing was posted", file=sys.stderr)
+        return 1
+    if args.dry_run:
+        print(body)
+        return 0
+    try:
+        print(create_comment(int(board), body))
+    except subprocess.CalledProcessError as exc:
+        print(f"post failed: {(exc.stderr or exc.stdout or '').strip()}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_inbox(args) -> int:
+    identity = load_identity()
+    require_identity(identity, ("name", "session"))
+    boards = [int(b) for b in args.boards.split(",")] if args.boards else [identity.get("board")]
+    if not all(boards):
+        raise ValueError("no board: pass --boards n,n or save one with `boards.py whoami --set board=<n>`")
+    since = parse_since(args.since)
+    rows, read = [], dict(identity.get("read") or {})
+    for board in boards:
+        items = comments(board)
+        rows += inbox_rows(identity, board, items, since=since, everything=args.all)
+        if items:
+            read[str(board)] = max(int(read.get(str(board), 0)), max(int(c["id"]) for c in items))
+    rows.sort(key=lambda r: (r["at"], r["id"]))
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    else:
+        print(render_inbox(rows) if rows else "inbox: nothing new")
+    if not args.peek and read != (identity.get("read") or {}):
+        identity["read"] = read
+        save_identity(identity)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    import importlib.util
+    if importlib.util.find_spec("otto") is None:
+        raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                         "bash env/otto-setup.sh")
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("roster", help="Who is where on a release's boards")
@@ -156,7 +399,36 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--flags-since", help="ISO time the flags: line rule began (flags-line is skipped without it)")
     h.add_argument("--closed-since", help="ISO time the closed: line rule began (closed-line is skipped without it)")
     h.add_argument("--json", action="store_true")
+    w = sub.add_parser("whoami", help="Print this session's saved board identity, or --set it")
+    w.add_argument("--set", nargs="+", metavar="KEY=VALUE", help="name=<name> session=<id> run=<run> board=<n>")
+    po = sub.add_parser("post", help="Post one mailbox message with a header built from the saved identity")
+    po.add_argument("--to", required=True, help="recipient mailbox name, or all")
+    po.add_argument("--to-session", default="all", help="recipient session id, or all (default)")
+    po.add_argument("--type", required=True, help="board message type, e.g. STATUS")
+    po.add_argument("--reply-to", default="none", help="message id or comment id this answers (default none)")
+    po.add_argument("--board", type=int, help="issue number (default: the identity's board)")
+    src = po.add_mutually_exclusive_group()
+    src.add_argument("--text")
+    src.add_argument("--file")
+    po.add_argument("--dry-run", action="store_true", help="print the body; post nothing")
+    i = sub.add_parser("inbox", help="Posts addressed to this session since its saved read position")
+    i.add_argument("--boards", help="comma-separated issue numbers (default: the identity's board)")
+    i.add_argument("--since", help="comment id or ISO time; overrides the saved read position")
+    i.add_argument("--all", action="store_true", help="every post, not only those addressed to this session")
+    i.add_argument("--peek", action="store_true", help="do not advance the saved read position")
+    i.add_argument("--json", action="store_true")
+    for command in (w, po, i):
+        command.add_argument("--as", dest="as_name", metavar="NAME",
+                             help="your mailbox name: selects ~/.config/astrid/identities/NAME.json")
     args = p.parse_args(argv)
+    if args.command in ("whoami", "post", "inbox"):
+        global _AS
+        _AS = args.as_name
+        try:
+            return {"whoami": run_whoami, "post": run_post, "inbox": run_inbox}[args.command](args)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
     if args.command == "health":
         import board_health
         return board_health.main(args)

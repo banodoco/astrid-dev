@@ -8,7 +8,7 @@
 
 **Prior art:** Pinned Runtime timeline_commit_provider.py, timeline_commit_port.py, timeline_commit_auth.py/store.py and contract schemas; Agent astrid/sdk/timeline/commit.py; App timeline SDK and Remotion. Existing Plans 18, 63, 75, 76, 77, 86, 88, 89. See architecture. [Architecture proposal](../100-language-independent-foundation/architecture.md) records dated source observations, not live qualification.
 
-**Approach:** Single pure Rust semantic kernel; current Python provider behind an adapter during parity qualification; existing protocol remains authoritative. Alternative persistent Python service is an intermediate only if it simplifies the seam; reject costly leaf-by-leaf RPC and independent client commits.
+**Approach:** Adopt Plan 129's single pure semantic kernel (Rust is a candidate, not an accepted implementation requirement). Keep current Python provider behind an adapter during parity qualification; existing protocol remains authoritative. Use the accepted common bindings or a coarse-grained pure service if warranted; reject costly leaf-by-leaf RPC, duplicate kernel implementations and independent client commits. Plan 130 owns representation migration and read/render adapters. See [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
 **Challenge:** Pending — this is material architecture with cross-repo risks. Next: independent advisor checks actual code, source identities, alternative reuse/deletions, dependency/ownership map, overlap with accepted plans, security and negative proof; record findings and accepted/rejected dispositions here. This author is not an independent reviewer.
 
@@ -23,6 +23,8 @@
 - **D1 — Pending (26 November 2026):** Exact semantic contract, supported command floor and numeric time/rounding representation; preserve accepted behavior unless a reviewed change explicitly revises it.
 - **D2 — Pending (26 November 2026):** Transition ABI (pure FFI vs coarse-grained service) and optional browser WASM/Python bindings; measure before adding bindings.
 - **D3 — Pending (26 November 2026):** Which timeline performance gates and fixture/revision constitute acceptance; reuse current approved gates rather than inventing optimistic targets.
+
+- **D4 — Proposed (2026-12-09):** Owner requested a coordinated planning revision after examining the codebase and effort. Move generic kernel implementation to Plan 129 and retain authoritative edit-provider/preview integration, history/recovery and product qualification here. Net provisional estimate 15–25 days (previously 30–60). No independent architecture review, binding decision, implementation or release authorization is implied; re-estimate if Plan 129 cannot supply the needed contract.
 
 ## Source identities
 

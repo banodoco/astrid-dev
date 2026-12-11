@@ -838,7 +838,7 @@ class SharedBlockTests(unittest.TestCase):
         self.assertEqual(errors, [])
         documents = discover_documents(root)
         owners = {(Path("agent") / doc.relative).as_posix(): len(routing_table_headers(doc.body))
-                  for doc in documents if routing_table_headers(doc.body)}
+                  for doc in documents if doc.origin != "otto" and routing_table_headers(doc.body)}
         self.assertEqual(owners, {"agent/shared/run-contract.md": 1})
         consumers = {
             "shared/workstreams/codex-in-claude-cloud/manager-brief.md": "../../run-contract.md#routing-and-bindings",
@@ -1128,7 +1128,7 @@ class StrategyViewTests(unittest.TestCase):
 class AgentIndexTests(unittest.TestCase):
     TABLE = ("| Route | Work | Claude | Codex |\n| --- | --- | --- | --- |\n"
              "| N | Bounded work | First family | Second family |\n")
-    ROLES = ("leader", "manager", "orchestrator", "worker")
+    ROLES = ("deployer", "leader", "manager", "orchestrator", "worker")
     NAMES = ({f"workstream-index-{role}" for role in ROLES}
              | {f"shared-workstream-index-{role}" for role in ROLES}
              | {"shared-workstream-index"})
@@ -1174,7 +1174,7 @@ class AgentIndexTests(unittest.TestCase):
         from agent_documents import discover_documents
         root = Path(__file__).resolve().parents[1]
         declarations = self.declarations()
-        self.assertEqual(len(declarations), 9)
+        self.assertEqual(len(declarations), 2 * len(self.ROLES) + 1)
         expected = {"shared-workstream-index": "agent/README.md"}
         for role in self.ROLES:
             for prefix in ("workstream-index", "shared-workstream-index"):

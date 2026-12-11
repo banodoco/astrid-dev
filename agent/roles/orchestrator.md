@@ -20,8 +20,8 @@ Coordinate but do not assume a manager's execution or owner powers.
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venue; a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -32,6 +32,13 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 ## Responsibilities
 
 Dispatch, advise and unblock according to the run.
+
+- **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
+- **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
+
+## Lanes with a deployer
+
+Where the lane brief names a [deployer](deployer.md), there are no plan managers, and you take over their judgement. Follow [orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md): every 30 minutes at your slot, 5 minutes before your deployer's, read the lane's `task pulse`, then clear proofs, blocks, the queue, closes and silent chats, and post one STATUS. The rest of this page is for lanes run by plan managers.
 
 ## Handoff
 
@@ -114,6 +121,7 @@ Choose the workstream that fits the environment and assignment; these are **path
 - [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
+- [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md) — Run a lane's judgement when a deployer runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the deployer's next tick can fill every slot.
 - [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
 - [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
 <!-- workstreams:end -->
@@ -134,10 +142,12 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 <!-- shared-workstreams:start -->
 <!-- Generated by Astrid Dev view: shared-workstream-index-orchestrator; sources: agent/shared/workstreams/*.md. Do not edit. -->
 - [Bug fixing](../shared/workstreams/bugfix.md)
+- [Drive ChatGPT through the OMP browser relay](../shared/workstreams/chatgpt-browser-relay.md)
 - [Check-in](../shared/workstreams/check-in.md)
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)
 - [Work on an Astrid vision gap](../shared/workstreams/gap.md)
@@ -151,10 +161,21 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
+- [Run a role in a Claude Code cloud session](../shared/workstreams/run-in-claude-code-cloud.md)
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
+- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
+- [Coordinate a run](otto:workstreams/coordination)
+  - [Coordinate through boards](otto:workstreams/boards)
+  - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
+- [Find a workstream](otto:workstreams/find-workstream)
+- [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
+- [Release and lane delivery](otto:workstreams/release-lane-delivery)
+- [Review an exact candidate](otto:workstreams/review)
+- [Set up a workspace](otto:workstreams/workspace-setup)
 <!-- shared-workstreams:end -->

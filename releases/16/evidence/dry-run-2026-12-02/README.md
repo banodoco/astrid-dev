@@ -1,0 +1,3 @@
+# Release 16 dry run, Wed 2 Dec 2026 (diagnostic, not Phase 1 evidence)
+
+Produced by the Release 16 Qualifier (r16-qualifier). `RESULTS.md` is the full row log with run ids, tuple SHAs and limits; `STATUS-17-05Z.md` is the report posted on #2235. Per-row folders hold the comparator outputs and key evidence; raw job logs stay in the Qualifier's scratch directories (too large). Rows 2a-2d, 5, T2b-T2d: "not in this release" per the Lead's DECISION (#2235 7354998763). Row 4 (#2284) is a known issue. Rows 3 and 1c are to be re-run on the fixed pins. No credential appears in these files; the RunPod keys were never stored.

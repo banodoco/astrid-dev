@@ -1,0 +1,35 @@
+# Inputs — Adopt the open timeline format in Astrid
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Pending — Owner explicitly requested a separate Astrid adoption and migration project after independently building the open format on 2026-12-07. Next: review the actual Plan 129 deliverables and agree a bounded migration/cutover scope with a linked approval before dispatch.
+
+**Prior art:** [Plan 129 design](../129-open-creative-documents/plan.md), [TimelineConfig](https://github.com/banodoco/timeline-schema/blob/main/typescript/src/schemas.ts), [Runtime composition schema](https://github.com/banodoco/astrid-runtime/blob/main/contract/schemas/shot-composition.json), [Agent authoring capabilities](https://github.com/banodoco/astrid-agent/blob/main/docs/timeline-authoring-capabilities.md), [Plan 102](../102-one-timeline-engine/plan.md), [Plan 126](../126-timeline-statuses/plan.md), [Plan 128](../128-pack-renderers-assembled/plan.md). Initial source observations are not integrated release qualification; inventory exact source revisions and consumers before implementation.
+
+**Approach:** Adopt the versioned independent contract rather than build an Astrid-specific fork. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) proposes the consumer boundary: representation/read/renderer migration here, generic engine in Plan 129, authoritative edit-provider and optimistic edit-preview cutover in Plan 102; compare in-place conversion, compatibility bridges and staged migration, preserving existing Runtime authority, IDs, history and render semantics. Prefer removing duplicate paths only after parity. No choice of storage migration or cutover strategy yet.
+
+**Challenge:** Pending — cross-repository/data migration risk requires independent review. Next: challenge the source inventory, semantic mapping, rollback and old-path retirement before scope approval.
+
+**Proof and limits:** Require migration fixtures from real supported Astrid projects, lossless semantic and profile-specific render/audio parity, text/visual/API authority and recovery negative cases; exact fixtures and checks pending. Plan 129 can complete without this product proof.
+
+**Review rounds:** Pending — recommend a migration-design stop and a cutover/parity review; Next: agree limits and exact tests before run authorization.
+
+**Run start:** Pending — no run authorized. Next: pin the independent artifacts and product baseline, obtain scope/run approval and assign release landing.
+
+## Owner decisions
+
+- D1 — 2026-12-07: owner explicitly separated Astrid adoption/migration from the independent open timeline format. Plan 129 must build standalone; this project owns product adoption and migration. No run or release assignment was given.
+- D2 — Open: how to migrate canonical persisted documents, bridge older supported projects, preserve histories and retire obsolete paths. Recommend reversible staging and a single authority; decide from exact inventory and witnessed parity.
+- D3 — Open: exact supported profile, integration dependencies and release placement. Resolve with the owner after Plan 129's accepted version is available.
+
+- D4 — Proposed 2026-12-09 planning revision: stage export/import first, then shared library/read/render adapters, guarded migration and joint qualification with Plan 102 before removing old paths. Keep one authoritative Runtime writer and avoid a mandatory text-file storage rewrite. 30–50 days is a provisional planning estimate net of Plans 129 and 102, not a migration or release authorization. Exact support/mapping and cutover decisions remain open.
+
+## Source identities
+
+Planning snapshot: astrid-dev main f4658a4c522f7921256bf8cf1e760540fe2ed0a3. Product source links are initial reference only. Before product work pin exact standalone version and digests, Runtime/Agent/App/schema/pack source tuple, base/donor branches and intended release/plan landing.
+
+## References
+
+[Plan 129](../129-open-creative-documents/plan.md) · [Design principles](../129-open-creative-documents/design-principles.md) · [LS-007](../../vision/gaps/LS-007-open-creative-documents.md) · [Plan 100](../100-language-independent-foundation/plan.md) · [Plan 102](../102-one-timeline-engine/plan.md).

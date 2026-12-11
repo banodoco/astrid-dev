@@ -199,7 +199,7 @@ from agent_documents import AGENT_SOURCE_ROOT, discover_documents
 from workspace import repository_identity
 assert AGENT_SOURCE_ROOT == 'renamed/agent'
 documents = discover_documents(Path.cwd())
-assert [doc.relative.as_posix() for doc in documents] == ['shared/glossary.md']
+assert [doc.relative.as_posix() for doc in documents if doc.origin != 'otto'] == ['shared/glossary.md']
 assert repository_identity() is None
 """], cwd=self.root, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

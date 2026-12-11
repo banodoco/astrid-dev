@@ -372,6 +372,52 @@ class ProjectCatalogContractTests(unittest.TestCase):
             self.assertIn("in no unpublished release brief",
                           str(self.errors(root, "active-plans-in-releases")))
 
+    def test_task_table_integrity_checks_edited_task_files(self):
+        from unittest.mock import patch
+        entry = next(entry for entry in checks.REGISTRY if entry.id == "task-table-integrity")
+        self.assertEqual(entry.trigger, "pr")
+        header = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                  "| --- | --- | --- | --- | --- | --- |\n")
+        good = "| A-1 First | N | — | a.py | t | [ ] |\n| A-2 Second | N | A-1 | b.py | t | [ ] |\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "plans/01-alpha"
+            folder.mkdir(parents=True)
+            plan = folder / "plan.md"
+            tasks = folder / "tasks.md"
+            plan.write_text("# Alpha\n\n**Status:** active\n", encoding="utf-8")
+            context = checks.Context(root, base="base")
+            self.assertEqual(checks._task_table_integrity(checks.Context(root)), [])
+            cases = (
+                (header + good, None),
+                # A note inside the table hides the rows after it.
+                (header + "| A-1 First | N | — | a.py | t | [ ] |\n\n- REVIEW: a note\n\n"
+                 "| A-2 Second | N | A-1 | b.py | t | [ ] |\n", "outside any task table"),
+                # An escaped pipe adds a cell the parser cannot read.
+                (header + "| A-1 First | N | — | `a \\| b` | t | [ ] |\n", "escaped pipes"),
+                (header + "| #12 First without id | N | — | a.py | t | [ ] |\n", "no task id"),
+                (header + good + "| A-1 Again | N | — | c.py | t | [ ] |\n", "repeats line"),
+                # Tables inside fenced code are examples, not tasks.
+                (header + good + "\n```text\n| A-9 Example | N | — | x | t | [ ] |\n```\n", None),
+            )
+            with patch("records.git_show", return_value=""):
+                for text, expected in cases:
+                    tasks.write_text(text, encoding="utf-8")
+                    errors = checks._task_table_integrity(context)
+                    if expected is None:
+                        self.assertEqual(errors, [], text)
+                    else:
+                        self.assertEqual(len(errors), 1, (text, errors))
+                        self.assertIn(expected, errors[0])
+                        self.assertIn("plans/01-alpha/tasks.md:", errors[0])
+                tasks.write_text(header + "| #12 First without id | N | — | a.py | t | [ ] |\n", encoding="utf-8")
+                plan.write_text("# Alpha\n\n**Status:** done\n", encoding="utf-8")
+                self.assertEqual(checks._task_table_integrity(context), [])
+            # An untouched historical file is not judged.
+            plan.write_text("# Alpha\n\n**Status:** active\n", encoding="utf-8")
+            with patch("records.git_show", return_value=tasks.read_text(encoding="utf-8")):
+                self.assertEqual(checks._task_table_integrity(context), [])
+
     def test_run_start_structure_checks_only_new_or_edited_declarations(self):
         from unittest.mock import patch
         fields = ["**Run start:** Accepted by owner. "] + [f"- **{label}:** value" for label in (
@@ -486,7 +532,7 @@ class ProjectCatalogContractTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             # These plans were closed and removed from their former lane.
             if "**Run start:** Lane " not in text or path.parent.name in {
-                    "29-update-and-release", "87-render-works"}:
+                    "29-update-and-release", "87-render-works", "11-threejs-pack"}:
                 continue
             with self.subTest(path=path):
                 self.assertEqual(checks.run_start_record_errors(root, path.relative_to(root).as_posix(), text), [])

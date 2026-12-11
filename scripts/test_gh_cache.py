@@ -1,0 +1,130 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import gh_cache  # noqa: E402
+
+ENDPOINT = "/repos/banodoco/astrid-dev/issues/2696"
+ETAG = 'W/"abc123"'
+
+
+def response(status, *, etag=None, body="", code=0, headers=None):
+    reason = {200: "OK", 304: "Not Modified", 404: "Not Found"}.get(status, "Error")
+    head = [f"HTTP/1.1 {status} {reason}"]
+    if etag:
+        head.append(f"Etag: {etag}\r")
+    head += [f"{name}: {value}\r" for name, value in (headers or {}).items()]
+    head.append("Content-Type: application/json\r")
+    stdout = "\n".join(head) + "\n\r\n" + body
+    return subprocess.CompletedProcess([], code, stdout=stdout, stderr="" if code == 0 else f"gh: HTTP {status}\n")
+
+
+class GhCacheTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": directory.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def run_get(self, *responses):
+        with mock.patch.object(gh_cache.subprocess, "run", side_effect=list(responses)) as run:
+            result = gh_cache.get(ENDPOINT)
+        return result, run
+
+    def test_first_read_sends_no_condition_and_stores_the_body(self):
+        result, run = self.run_get(response(200, etag=ETAG, body='{"number": 2696}'))
+        self.assertEqual(result, {"number": 2696})
+        command = run.call_args.args[0]
+        self.assertNotIn("-H", command)
+        self.assertNotIn("If-None-Match", " ".join(command))
+        self.assertIn("--include", command)
+        stored = json.loads(gh_cache._entry_path(ENDPOINT).read_text())
+        self.assertEqual((stored["etag"], stored["body"]), (ETAG, {"number": 2696}))
+
+    def test_not_modified_returns_the_cached_body(self):
+        self.run_get(response(200, etag=ETAG, body='[{"id": 1}]'))
+        # gh exits 1 on a 304 and prints only the headers.
+        result, run = self.run_get(response(304, etag='"abc123"', code=1))
+        self.assertEqual(result, [{"id": 1}])
+        self.assertIn(f"If-None-Match: {ETAG}", run.call_args.args[0])
+        # The 304's own ETag does not replace the stored one.
+        self.assertEqual(json.loads(gh_cache._entry_path(ENDPOINT).read_text())["etag"], ETAG)
+
+    def test_changed_resource_replaces_the_entry(self):
+        self.run_get(response(200, etag=ETAG, body='{"v": 1}'))
+        result, _ = self.run_get(response(200, etag='W/"new"', body='{"v": 2}'))
+        self.assertEqual(result, {"v": 2})
+        self.assertEqual(gh_cache._load(ENDPOINT)["etag"], 'W/"new"')
+
+    def test_corrupt_entry_is_ignored_and_refetched(self):
+        path = gh_cache._entry_path(ENDPOINT)
+        path.parent.mkdir(parents=True)
+        path.write_text("{not json")
+        result, run = self.run_get(response(200, etag=ETAG, body='{"ok": true}'))
+        self.assertEqual(result, {"ok": True})
+        self.assertNotIn("-H", run.call_args.args[0])
+        self.assertEqual(gh_cache._load(ENDPOINT)["body"], {"ok": True})
+
+    def test_entry_for_another_endpoint_is_ignored(self):
+        path = gh_cache._entry_path(ENDPOINT)
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"endpoint": "/other", "etag": ETAG, "body": 1}))
+        _, run = self.run_get(response(200, etag=ETAG, body="2"))
+        self.assertNotIn("-H", run.call_args.args[0])
+
+    def test_short_rate_limit_retries_after_reset(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "109"})
+        with mock.patch.object(gh_cache.time, "time", return_value=100), \
+                mock.patch.object(gh_cache.time, "sleep") as sleep:
+            result, run = self.run_get(limited, response(200, body='{"ok": true}'))
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(10)
+
+    def test_rate_limit_long_wait_fails_fast(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1600"})
+        with mock.patch.object(gh_cache.time, "time", return_value=100), \
+                mock.patch.object(gh_cache.time, "sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, r"rate limited.*1600"):
+                self.run_get(limited, response(200, body='{"ok": true}'))
+        sleep.assert_not_called()
+
+    def test_rate_limit_honors_retry_after(self):
+        limited = response(429, code=1, headers={"Retry-After": "3"})
+        with mock.patch.object(gh_cache.time, "sleep") as sleep:
+            result, run = self.run_get(limited, response(200, body='{"ok": true}'))
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(3)
+
+    def test_other_statuses_raise_the_api_message(self):
+        with self.assertRaisesRegex(ValueError, rf"^gh api GET {ENDPOINT} failed \(exit 1\)$"):
+            self.run_get(response(404, body='{"message": "Not Found"}', code=1))
+        with self.assertRaisesRegex(ValueError, r"failed \(exit 4\)$"):
+            self.run_get(subprocess.CompletedProcess([], 4, stdout="", stderr="auth"))
+        self.assertFalse(gh_cache._entry_path(ENDPOINT).exists())
+
+    def test_not_modified_without_an_entry_raises(self):
+        with self.assertRaisesRegex(ValueError, r"failed \(exit 1\)$"):
+            self.run_get(response(304, etag=ETAG, code=1))
+
+    def test_launch_failure_raises(self):
+        with self.assertRaisesRegex(ValueError, rf"^gh api GET {ENDPOINT} could not complete$"):
+            self.run_get(OSError("no gh"))
+
+    def test_disabled_by_environment(self):
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}):
+            self.assertFalse(gh_cache.enabled())
+        self.assertTrue(gh_cache.enabled())
+
+
+if __name__ == "__main__":
+    unittest.main()
