@@ -66,7 +66,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Context
 
-- [Independent lane sense check](../evidence/timeline-integration.md) and [cross-release check](../evidence/timeline-handoff.md) cover the prepared design only.
+- [Independent lane sense check](../evidence/timeline-integration.md) and [cross-release check](../evidence/timeline-handoff.md) cover the prepared design only. The [foundations review and recheck](../evidence/timeline-foundations.md) record six additional proof requirements.
 - [Independent handoff](../../../plans/129-open-creative-documents/acceptance.md) and [ownership](../../../plans/129-open-creative-documents/end-state.md). Escalate missing semantics upstream. Retain the old reader when capability coverage is incomplete.
 - [Qualification](../../../agent/shared/workstreams/release-qualification.md) owns the release matrix. [Plan 126](../../../plans/126-timeline-statuses/plan.md) supplies status semantics. Pin shipped combinations from [125](../../../plans/125-element-runtime-adapters/plan.md) and [128](../../../plans/128-pack-renderers-assembled/plan.md) rather than assuming adapter availability.
 
