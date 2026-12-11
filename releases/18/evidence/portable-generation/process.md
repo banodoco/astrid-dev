@@ -40,6 +40,17 @@ Use the existing phrasing while a landing is owed. Replace it with the actual SH
 
 ## Trial on the next handoff
 
-The producer posts one line in the existing board record with landed SHA, digest, invocation, positive and refusal evidence and limits. The consumer records its plan head, replay outcome and acknowledgement there. A missing handoff stays visible with its responsible role and clearing evidence. Review it at the next orchestrator check-in and escalate unresolved cross-lane ownership to the Lead. Record the dependency in the ordinary progress cell.
+The producer posts one line in the existing board record with landed SHA, digest, invocation, positive and refusal evidence and limits. The consumer records its plan head, replay outcome and acknowledgement there. A missing handoff stays visible with its responsible role, due time and clearing evidence. Review it at the next orchestrator check-in and escalate unresolved cross-lane ownership to the Lead. Record the dependency in the ordinary progress cell.
 
 Before go, compare `python3 scripts/astrid_dev.py release status 18 --check` with the plan cards and simulate the waits above. A fresh snapshot proves record freshness only. At the first two landings sample time from producer acceptance to release landing to consumer replay, counts of missing pins, skipped proofs, reopened contracts and duplicate edits. Today these operational counts are unknown. Link examples to the Release 18 Otto adoption evidence if relevant. If the handoff line prevents a real mistake, propose that single example for the existing lane template and replay fixtures. If it duplicates the dispatch record, remove it. Avoid introducing a second tracking system.
+
+## Rehearsal of the proposed deployer route · 11 Dec 2026
+
+At `c879c2f0` the planner read all 48 task rows with the repository’s Otto reader and modeled 22 additional events for landings, consumer confirmation, freeze and receipts. Cross-project edges were interpreted from the brief. The model assumes decisions and access are resolved unless deliberately held. It makes no prediction of wall time.
+
+- Both control landing orders reach IP4. Withhold the Modal landing or the consumer’s replay and IP4 stays blocked. Independent rendering work can proceed.
+- Hold F3 and M1, M2, IP1 and Q2 can still progress. Hold the authoring pause and the two underlying controls can land. Delay RT1 and the managed API work can still progress after its own prerequisites.
+- Hold the live receipts and Q3 cannot close. The evidence checker can finish in advance.
+- The existing admission function in `scripts/otto_dev.py` passed 54 synthetic combinations of free workers, writer limits, per-tick starts and account availability. With no room it admitted nothing. With room it admitted the waiting reply before new starts. These are fixture values only. The prepared brief has no assigned deployer or authorization.
+
+The seven readiness dry runs still refuse activation. Each needs actual decisions, an agreed review allowance and a running lane. Plan 17 also retains its pause. The rehearsal checks scheduling logic only. Before dispatch complete the existing card checks, confirm the record-only preparation route, verify the actual worker environment and test the live admission report against the authorized boards.

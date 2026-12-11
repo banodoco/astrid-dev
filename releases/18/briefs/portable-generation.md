@@ -60,7 +60,7 @@ No branches cut. Each base is that repository's future `release/18/main`. The Le
 ## Roles
 
 - **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
-- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Proposed for ordinary READY tasks. Route manual checks, exceptions, conflicting scopes, unproved claims and multi-repository proofs to the orchestrator. Before activation the Lead adds the actual session, limits, deployer board and plan board references under the [deployer setup](../../../agent/shared/workstreams/switch-to-deployer.md). No dispatch authority while prepared.
+- **Deployer:** unassigned. Plans: 32, 12, 133, 17, 47, 25, 34. Proposed for ordinary READY tasks. Route manual checks, exceptions, conflicting scopes, unproved claims and multi-repository proofs to the orchestrator. Before activation the Lead adds the actual session, limits, deployer board and plan board references under the [deployer setup](../../../agent/shared/workstreams/switch-to-deployer.md). No dispatch authority while prepared. The deployer waits for the Lead’s ACTIVATE addressed to its assigned session.
 - **Reviewer:** one fresh independent session per authorized review.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run) chain.
 - **Owner:** controls scope, exceptions, go, spend and publication.

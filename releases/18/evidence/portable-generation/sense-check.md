@@ -23,3 +23,12 @@ Each project had its own fresh read-only Astra reviewer. Separate fresh sessions
 | [34 · evidence and qualification](../../../../plans/34-real-gpu-proof/evidence/sense-check.md) | HOLD | ACCEPT |
 
 These are planning verdicts. The owner still decides scope and launch. No implementation, acceptance of a product build, paid trial or distribution is implied.
+
+## Execution route recheck · 11 Dec 2026
+
+**ACCEPT for proposed routing.** An independent Astra reviewer checked `c879c2f0` against `872da996` after the owner clarified how orchestrators and dispatchers should work. This supersedes the earlier per-plan manager proposal. No launch, worker allocation or spend follows.
+
+1. Non-blocking, confirmed. The brief follows the Release 17 orchestrator and deployer model. Worker admission and project grouping are separate decisions.
+2. Non-blocking, confirmed. One writer per shared symbol and the joint W4, M5 and PG17-4 replay preserve either control landing order.
+3. Non-blocking, adopted. Require ACTIVATE from the Lead addressed to the assigned deployer before dispatch.
+4. Non-blocking, adopted. Record each handoff’s responsible role and due time alongside the evidence owed.
