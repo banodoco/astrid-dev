@@ -52,7 +52,7 @@ Each is a point in Astrid's existing pack extension protocol, which packs fill a
 
 **Why this order.** First preserve the existing controls and settle the shared contract. Exercise each independent change against an existing counterpart, then combine the same artifacts. A working pair alone could hide vendor-specific wiring. For retained machines the lease checks above still apply. A per-call provider has a durable attempt and cancellation contract, with lease operations refused.
 
-**Deliberately out.** Rented compute may run Astrid's worker. Managed vendor inference APIs, attached Wan2GP, new multi-pass behavior and general composition beyond generation remain separate.
+**Deliberately out.** Rented compute may run Astrid's worker. Managed model APIs and remote rendering belong to [Plan 25](../../plans/25-cloud-assist-v1/plan.md) under F-005. Attached Wan2GP, new multi-pass behavior and general composition beyond generation remain separate.
 
 ## Route to closure
 

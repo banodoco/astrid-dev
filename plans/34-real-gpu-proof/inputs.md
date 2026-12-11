@@ -8,7 +8,7 @@
 
 **Prior art:** [PR #260](https://github.com/banodoco/astrid-dev/pull/260) closed without merging its first-run artifacts. The [handoff](handoff.md) records partial real attempts. The handoff records a final empty census and observed balance delta for that window. Reconcile missing cells and any residual spend attribution separately. The current [GPU workstream](../../agent/shared/workstreams/gpu-validate.md) is the baseline. Plan 132’s approved RTX 5090 timing round is separate. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/34-real-gpu-proof) retain the full original scope, decisions and outstanding work.
 
-**Approach:** Add one supplement to the standing protocol. Independent control runs distinguish transport defects, engine defects and combinations that need special code. Use the same candidate, comparable job and unchanged selected artifacts across the relevant cells. A hosted model service is outside scope.
+**Approach:** Add one supplement to the standing protocol. Independent control runs distinguish transport defects, engine defects and combinations that need special code. Use the same candidate, comparable job and unchanged selected artifacts across the relevant cells. Keep hosted services and hybrid render as separate Plan 25 evidence groups. They cannot establish machine or engine portability.
 
 **Challenge:** Independent Astra planning review in [evidence](evidence/sense-check.md). Resolve any blocking findings before readiness.
 

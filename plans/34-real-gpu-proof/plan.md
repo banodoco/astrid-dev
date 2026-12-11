@@ -20,7 +20,7 @@
 
 ## Outcome and scope
 
-Use the existing [GPU validation workstream](../../agent/shared/workstreams/gpu-validate.md) for all default slots and H3 on supported routes. Add a Release 18 evidence supplement for Modal, native Wan and the independent installed tool. Product workers prepare and evaluate offline evidence. The Lead runs paid steps with the Qualifier. This planning change allocates no GPU or budget.
+Use the existing [GPU validation workstream](../../agent/shared/workstreams/gpu-validate.md) for all default slots and H3 on supported routes. Add a Release 18 evidence supplement for Modal, native Wan and the independent installed tool. Include separate managed service and hybrid render evidence for Plan 25. Product workers prepare and evaluate offline evidence. The Lead runs paid steps with the Qualifier. This planning change allocates no GPU or budget.
 
 The [10 November handoff](handoff.md), R12-P1 and G1–G5 remain historical obligations. Account for each in Q1. Keep the existing GPU gate, including G5 concerns about checked model roots, volume reuse, polling and large transfers. No renewal of previous spend, volume wipe or automatic repair authority. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/34-real-gpu-proof) retain the full original scope, decisions and outstanding work.
 
@@ -34,7 +34,7 @@ Prepare the matrix and admission checklist during implementation. Wait for the i
 
 ## Interfaces and handoff
 
-Consume the exact integrated Agent, App, Runtime and VibeComfy versions, pack and model digests, F3, W4, M5, PG17-4 and IP4 receipts. The Qualifier owns the candidate verdict. Store redacted live evidence under the release’s normal evidence path, linked by a dated Dev index. Never copy account details or project data into public artifacts.
+Consume the exact integrated Agent, App, Runtime and VibeComfy versions, pack and model digests, F3, W4, M5, PG17-4 IP4 and MIX receipts. The Qualifier owns the candidate verdict. Store redacted live evidence under the release’s normal evidence path, linked by a dated Dev index. Never copy account details or project data into public artifacts.
 
 ## Completion
 
