@@ -2842,6 +2842,27 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             lane="releases/17/briefs/dp.md", free=0))[-1],
             "0 held, chatgpt open 0 of 3, ember running 0; free 0, 0 admitted")
 
+    def test_task_ready_lane_keeps_a_holder_a_duplicate_claims_release_does_not_drop(self):
+        """The lane reader reads the plan board alone, so a duplicate RESERVATION on it and that
+        claimant's own RELEASE must not drop the held card: `--held` still lists it under the real
+        holder and `--free` does not offer it as a new start (Plan 17 38-L6, #2686 7606334471)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-dup\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-dup -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-dup\nreason: withdrawn")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertEqual(len(lines), 2, lines)
+        self.assertTrue(lines[0].startswith(f"HELD [{self.plan}] D-1 by {self.WORKER} "), lines)
+        self.assertEqual(lines[1], "1 held, 1 open", lines)
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("ADMIT")], free)
+
     def test_task_ready_held_and_free_send_each_identical_read_once(self):
         """One `task ready --held` or `--free` run sends each GitHub read at most once and lists
         the same lines as reading one at a time (H3 deployer, #2696: 42 s past its 25 s limit)."""
@@ -4693,6 +4714,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.accept_setup()
         stale = "worker-b"
+        # The stale holder's reservation follows the earlier holder's release; an unreleased
+        # duplicate must not re-point the card under the holder-preservation contract.
+        self.board_post("RELEASE", self.DEPLOYER,
+                        body=f"RELEASE D-1 holder: {self.WORKER}")
         self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {stale}\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:{stale} -->")
         text = self.tasks.read_text(encoding="utf-8")
@@ -6620,6 +6645,23 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("MERGED", self.DEPLOYER, body="MERGED A-2 at abc")
         self.post("STATUS", self.ORCH, body="RELEASE A-3 in prose only")
         self.assertEqual(set(self.states()), {"A-3"})
+
+    def test_task_ready_held_a_duplicate_claims_reservation_and_release_keep_the_holder(self):
+        """A RESERVATION for a card another holder already holds is the claim `task claim` refuses
+        (`_dev_reservation_problems`), so it must not re-point the card, and that claimant's own
+        RELEASE must not end the holder's hold: the card keeps the holder and the state its own
+        posts gave it (Plan 17 38-L6, #2686 7606334471: a withdrawn duplicate self-claim left the
+        real holder with no state, so the lane reader dropped the card)."""
+        self.reserve("A-1", "h-a1")
+        self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling")
+        self.post("STATUS", self.DEPLOYER, body=f"RESERVATION A-1 holder: h-other\n\n"
+                                                f"<!-- otto:plan:{self.PLAN}:task:A-1:holder:h-other -->")
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: h-other")
+        found = self.states()["A-1"]
+        self.assertEqual((found["holder"], found["state"]), ("h-a1", "blocked"))
+        # The holder's own RELEASE still ends the hold.
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: h-a1")
+        self.assertEqual(self.states(), {})
 
     def test_board_closures_read_only_the_tools_merge_marker_and_rebuild_its_tick(self):
         from otto_dev import _dev_board_closures, _dev_board_posts, _dev_closure_progress

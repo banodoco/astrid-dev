@@ -2464,6 +2464,16 @@ def _dev_card_answer(kind, card):
     return re.compile(rf"(?m)^{kind} {re.escape(card)}(?=[ \t]|$)")
 
 
+def _dev_release_holder(kind, card, body):
+    """The holder a RELEASE post frees for `card` (`RELEASE <card> holder: <holder>`, the form
+    `task release` writes, re-point included), or None when the post names none: a MERGED, and a
+    RELEASE written by hand without the holder line, free whatever holds the card."""
+    if kind == "MERGED":
+        return None
+    found = re.search(rf"(?m)^{kind} {re.escape(card)} holder: (\S+)[ \t]*$", body)
+    return found[1] if found else None
+
+
 def _dev_holder_reservations(ctx, board, card, holder):
     """`holder`'s RESERVATION posts for `card` on the plan board, oldest first, each as
     (comment, answer id or None): the id of the RELEASE or MERGED post that answers it."""
@@ -2995,8 +3005,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     closed with no MERGED post answering its RESERVATION is not an open writer (Plan 128 CR-7,
     ticked by #3444, held a dependable slot as stale).
 
-    A RESERVATION holds its card from its own post, before `main` shows it, until a later
-    RELEASE or MERGED post for the card (the form `_dev_open_reservation` reads). Only a RESUME
+    A RESERVATION holds its card from its own post, before `main` shows it, until a RELEASE or
+    MERGED post frees it: a RELEASE frees the holder it names, so one that names another holder
+    answers that holder's claim and ends nothing here (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator or recorded release Lead counts, and a holder's own STATUS after its BLOCKED ends the block but
     keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER to the BLOCKED ends
     it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
@@ -3011,14 +3022,26 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
         body, kind = post["body"], post["kind"]
         found = marker.search(body)
         if found and kind == "STATUS":
+            # One open RESERVATION per card: a claim while another holder's is open is refused
+            # (`_dev_reservation_problems`), so a duplicate RESERVATION post must not re-point the
+            # card and strand the holder still working on it (Plan 17 38-L6, #2686 7606334471).
+            if found[1] in held and held[found[1]]["holder"] != found[2]:
+                continue
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
                               "base": None, "stop": None, "ref": post["id"], "resume": None,
                               "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
-            for card in [c for c in held if _dev_card_answer(kind, c).search(body)]:
-                del held[card]
+            for card, entry in list(held.items()):
+                if not _dev_card_answer(kind, card).search(body):
+                    continue
+                # Only the holder the RELEASE frees loses its hold (Plan 17 38-L6, #2686
+                # 7606334471: an orchestrator withdrew its own duplicate self-claim and the card,
+                # held by the real holder, was dropped).
+                named = _dev_release_holder(kind, card, body)
+                if named is None or named == entry["holder"]:
+                    del held[card]
             continue
         for entry in held.values():
             holder = entry["holder"]
