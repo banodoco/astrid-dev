@@ -1060,12 +1060,18 @@ def _dev_is_38_continuation(ctx, row):
 
 def _dev_38_continuation_state(row):
     original = _DEV_38_CONTINUATIONS[row.task_id][3]
+    # When Plan 38 became an R17 plan, its closed continuations stopped being
+    # moves. Preserve the exact historical text and never admit a new claim in this form.
+    retained = row.progress.startswith("Retained in ")
+    if retained:
+        original = "Retained in " + original
     pattern = (re.escape(original) + r"(?:; holder: ([A-Za-z0-9][A-Za-z0-9_.:/-]*))?"
                r"(?:; (\[x\] merged [0-9a-f]{40}; READY-PROOF \S+; proof \S+; claims left: \S.*))?")
     match = re.fullmatch(pattern, row.progress)
     holders = re.findall(r"(?:^|;\s*)holder:\s*", row.progress)
     closes = re.findall(r"(?:^|;\s*)\[x\] merged\b", row.progress)
-    if not match or (match[2] and not match[1]) or len(holders) > 1 or len(closes) > 1:
+    if (not match or (retained and not match[2]) or (match[2] and not match[1])
+            or len(holders) > 1 or len(closes) > 1):
         raise ValueError(f"{row.task_id}: invalid, ambiguous or oversized continuation record")
     return original, match[1], match[2]
 
