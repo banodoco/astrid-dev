@@ -355,6 +355,8 @@ if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astr
 if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.path
         and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
     raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
+# A shared proof may cover different commits on the same task branch in two repositories.
+ref_repository = target.path.split("/git/ref/heads/")[0].removeprefix("/repos/")
 # A multi-repository plan: secondary refs, runs and comparisons come from the same scratch DAG.
 if not target.netloc and re.match(r"/repos/banodoco/astrid-(?:agent|app)/(git/refs?/heads/|actions/runs/|compare/|commits/)",
                                   target.path):
@@ -418,8 +420,9 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
     from urllib.parse import unquote
 
     branch = unquote(path.removeprefix("/git/ref/heads/"))
+    local_ref = state.get("task_refs", {}).get(f"{ref_repository}:{branch}", branch)
     tip = subprocess.check_output(
-        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
+        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{local_ref}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)) and method == "GET":
@@ -3685,6 +3688,42 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def accept_args(self, *extra, session=None):
         return (self.plan, "D-1", "--session", session or self.DEPLOYER, "--ready-proof", self.ready, *extra)
 
+    def shared_run_setup(self):
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        other_head = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                              "-m", "secondary metadata")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", other_head)
+        state = self.state()
+        state["task_refs"] = {f"{agent}:task/{self.plan}/D-1": f"{agent_branch}-task"}
+        self.set_state(state)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", other_head)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {other_head} "
+                     f"metadata exercised by the primary proof {run} claims left: none",
+                     "ready-accept-D-1-shared-agent")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        return agent, agent_branch, other, run, other_head
+
+    def shared_run_ruling(self, agent, other, other_sha, *, sender=None, omit=""):
+        primary_id = self.ready.rsplit("-", 1)[1]
+        other_id = other.rsplit("-", 1)[1]
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        body = (f"RULING D-1 accept: proofs {primary_id} and {other_id}; "
+                f"{self.REPOSITORY} {self.head}; {agent} {other_sha}; primary run {run} exercises both")
+        if omit:
+            body = body.replace(omit, "")
+        return self.ruling(sender=sender, body=body)
+
     def plan_ref(self):
         return self.git("rev-parse", f"refs/remotes/origin/{self.plan_branch}")
 
@@ -4345,6 +4384,112 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(expected, self.state()["comments"][str(self.board)][-1]["body"])
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_shares_exact_primary_run_for_secondary_repository(self):
+        """CS-8 (#3900 7621903820): a metadata-only secondary change is exercised by the primary
+        repository's green run. The ruling binds both proofs, and dependency reads preserve that binding."""
+        agent, agent_branch, other, run, other_head = self.shared_run_setup()
+        approved = self.shared_run_ruling(agent, other, other_head)
+        self.accepted("task-accept", *self.accept_args(
+            "--also-ready-proof", other, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), other_head)
+        comment = other.rsplit("-", 1)[1]
+        also = f"also {agent}@{other_head} READY-PROOF #{comment} run {run}; "
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(also, text)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(also, merged)
+        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # A previously accepted dependency cannot lend a now-red run or a withdrawn approval.
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        state["runs"]["9"]["conclusion"] = "success"
+        ruling = next(item for item in state["comments"][str(self.board)] if item["html_url"] == approved)
+        original = ruling["body"]
+        ruling["body"] = original.replace(other_head, self.head)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        ruling["body"] = original
+        self.set_state(state)
+
+        # A different URL is not the shared primary evidence, even when both records are changed together.
+        stale = run.removesuffix("/9") + "/10"
+        altered = also.replace(run, stale)
+        self.tasks.write_text(text.replace(also, altered), encoding="utf-8")
+        state = self.state()
+        comments = state["comments"][str(self.board)]
+        comments[-1]["body"] = comments[-1]["body"].replace(also, altered)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+
+    def test_accept_shared_run_refuses_unbound_or_forward_evidence(self):
+        agent, agent_branch, other, run, other_head = self.shared_run_setup()
+        extra = ("--also-ready-proof", other)
+        self.refused_accept("the run belongs to", *extra)
+
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {other_head} "
+                     "metadata only claims left: none", "ready-accept-D-1-no-run")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        missing = self.state()["comments"][str(self.board)][-1]["html_url"]
+        self.refused_accept("names no Actions run", "--also-ready-proof", missing)
+
+        approved = self.shared_run_ruling(agent, other, other_head)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        comments = state["comments"][str(self.board)]
+        secondary = next(item for item in comments if item["html_url"] == other)
+        original = secondary["body"]
+        secondary["body"] = original.replace(run, run.removesuffix("/9") + "/10")
+        self.set_state(state)
+        self.refused_accept("the run belongs to", *extra, "--approved", approved)
+        state = self.state()
+        secondary = next(item for item in state["comments"][str(self.board)] if item["html_url"] == other)
+        secondary["body"] = original
+        self.set_state(state)
+
+        other_id = other.rsplit("-", 1)[1]
+        incomplete = self.shared_run_ruling(agent, other, other_head, omit=other_id)
+        self.refused_accept("the run belongs to", *extra, "--approved", incomplete)
+        wrong_sha = self.shared_run_ruling(agent, other, self.base)
+        self.refused_accept("the run belongs to", *extra, "--approved", wrong_sha)
+        wrong_run = self.shared_run_ruling(agent, other, other_head, omit=run)
+        self.refused_accept("the run belongs to", *extra, "--approved", wrong_run)
+        unauthorized = self.shared_run_ruling(agent, other, other_head, sender=self.MANAGER)
+        self.refused_accept("not a recorded orchestrator", *extra, "--approved", unauthorized)
+
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("not a green completed run", *extra, "--approved", approved)
+        state = self.state()
+        state["runs"]["9"].update(conclusion="success", head_sha=self.base)
+        self.set_state(state)
+        self.refused_accept("ran on", *extra, "--approved", approved)
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = self.head
+        self.set_state(state)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", self.base)
+        self.refused_accept("is not the tip", *extra, "--approved", approved)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", other_head)
+
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", other_head,
+                         "-m", "another card in the secondary repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, other_head)
+        state = self.state()
+        self.actions_job(state, "12", merge)
+        self.set_state(state)
+        forward = (*extra, "--also-forward", f"{agent}={merge}@12", "--approved", approved)
+        self.refused_accept("the run belongs to", *forward)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), moved)
 
     def test_accept_closes_a_three_repository_card_within_the_progress_limit(self):
         # H3 RS1.9: full-size board, comment and run ids, an approval and the existing holder's
