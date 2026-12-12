@@ -40,6 +40,7 @@ class Job:
     expected_base: str = ""
     native: bool = False
     integrate: bool = False
+    authority: str = ""
 
 
 def context(plan):
@@ -58,8 +59,36 @@ def reservation(job):
     return ctx, board
 
 
-def check_holder(job):
-    reservation(job)
+def check_holder(job, *, proof=None):
+    ctx, board = reservation(job)
+    if proof is None:
+        return
+    # A reservation remains open after BLOCKED, HOLD and READY-PROOF.
+    # Only the original acknowledged author can make this handoff.
+    spec = job.spec
+    task = dev._dev_task_row(ctx, spec.card)
+    named = dev._DEV_HOLDER.search(task.progress)
+    if dev._DEV_RECORDED_HOLD.match(task.progress):
+        raise ValueError("recorded task hold, verify before proof")
+    if (not dev._dev_deployer_plan(ctx) or (named and named[1] != job.holder)
+            or dev._dev_board_run(ctx.workspace, board) != spec.run_id
+            or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
+        raise ValueError("deployer, board or original reservation changed")
+    posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
+    states = dev._dev_holder_states(posts, ctx.number, dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"),
+                                    None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
+    state = next((s for s in states if s["card"] == spec.card and s["holder"] == job.holder), None)
+    if not state or state["resume"] or state["base"] != proof["worker_base"]:
+        raise ValueError("board no longer has the original active holder and base")
+    if proof["status"] == "PUBLISHING":
+        matched = [p for p in posts if p["body"].strip() == proof["post"].strip()]
+        expected = "proof" if proof["publication"] == "READY-PROOF" else "blocked"
+        if len(matched) == 1 and state["state"] == expected and state["ref"] == matched[0]["id"]:
+            return f"{spec.board_url}#issuecomment-{state['ref']}"
+        raise ValueError("uncertain publication, inspect the original board message before retrying")
+    if state["state"] not in {"active", "nudged"}:
+        raise ValueError("board stop or hold, verify before proof")
+    dev._dev_check_dependencies(ctx, task)
 
 
 def acknowledge(job, base_sha):
@@ -239,6 +268,126 @@ def prove_current(job, clone, base, head, prove, *, authorize):
                     base_sha=base, head_sha=head)
 
 
+PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
+PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
+
+
+def proof_authority(permit, spec):
+    # Other cards and permit renewals may change between passes.
+    grant = permit["cards"][f"{spec.plan}/{spec.card}"]
+    identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
+    if spec.route in ("X", "S"):
+        identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def proof_step(job, folder, clone, row, authorize, *, initial=False):
+    """Run at most one poll per dispatched head, under the holder lock."""
+    spec, branch = job.spec, row["branch"]
+    target = folder / (job.holder + ".json")
+    recovering_post = row["status"] == "PUBLISHING"
+
+    def persist(status, **changes):
+        candidate = dict(row, **changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, candidate)
+        row.update(candidate)
+        return row
+
+    def reconcile(message):
+        return persist("RECONCILE", reason=message, escalate_to=spec.orchestrator,
+                       action="Check the original dispatch, board, holder and remote heads before retrying.")
+
+    def guard():
+        authorize()
+        return check_holder(job, proof=row)
+
+    def destination():
+        return remote_base(clone, spec, row["head_sha"])
+
+    def check_deadline():
+        if datetime.now(timezone.utc) >= datetime.fromisoformat(row["proof_deadline"]):
+            raise ValueError(f"hosted proof overdue, inspect {row.get('run_url') or row['workflow']}")
+
+    try:
+        if row["status"] == "DISPATCHING":
+            return reconcile("dispatch outcome unknown, locate the original run before retrying")
+        if recovering_post:
+            comment = guard()  # Read back the exact message. Never replay a possibly delivered post.
+            if not comment or destination() != row["base_sha"]:
+                raise ValueError("publication or destination changed, inspect the board")
+            return persist(row["publication"], comment=comment)
+
+        # A pushed author tip can be refreshed before its first dispatch.
+        # Once dispatched, finish checking that exact run before any clean merge.
+        dispatch = initial
+        green = False
+        while True:
+            check_deadline()
+            guard()
+            base, head = row["base_sha"], row["head_sha"]
+            tip = destination()
+            if tip != base and (dispatch or green):
+                if not job.integrate:
+                    raise ValueError("base advanced during proof, integrate and retest")
+                if head != row["worker_sha"]:
+                    raise ValueError("destination advanced twice, coordinate the next landing")
+                head, _ = clean_forward(clone, spec, base, head, tip, guard)
+                if row.get("run_id"):
+                    row["worker_run"] = row["run_id"]
+                row.update(base_sha=tip, head_sha=head, run_id=None, run_url=None)
+                dispatch = True
+                green = False
+                continue
+            if dispatch:
+                persist("DISPATCHING", attempt=uuid.uuid4().hex)
+                try:
+                    run_id = runner.dispatch_focus(spec.repo, branch, row["selectors"], time.monotonic() + 30)
+                except Exception as exc:
+                    return reconcile("dispatch outcome unknown: " + reason(exc))
+                row.pop("worktree", None)
+                persist("PROOF_PENDING", run_id=run_id, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+                dispatch = False
+
+            failure = ""
+            try:
+                if not runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
+                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"]):
+                    return persist("PROOF_PENDING", proof_state="active")
+            except runner.ProofFailed as exc:
+                failure = reason(exc)
+            except (runner.ProofUnavailable, KeyError, TypeError, AttributeError, OSError):
+                return persist("PROOF_PENDING", proof_state="unavailable")
+            if destination() == base:
+                break
+            if failure:
+                row["proof_state"] = "failure"
+                return reconcile(f"{failure} on the original tip, destination moved")
+            green = True
+
+        result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+
+        def before_post(_):
+            check_deadline()
+            guard()
+            if destination() != base:
+                raise ValueError("destination changed before publication")
+            persist("PUBLISHING", publication=result["status"], post=result["post"],
+                    proof_state="failure" if failure else "success")
+
+        sent = runner.publish_result(spec, result, False, before_post)
+        if sent["status"] == "RECONCILE":
+            return reconcile(sent["reason"])
+        if not sent.get("comment"):
+            return row  # PUBLISHING. A timeout or missing URL is not permission to resend.
+        if failure:
+            row.update(reason=failure, escalate_to=spec.orchestrator, action="Inspect the failed run before retrying.")
+        return persist(sent["status"], comment=sent["comment"])
+    except Exception as exc:
+        if row["status"] == "PUBLISHING" and not recovering_post:
+            raise  # Leave the durable publication intent for the next pass.
+        return reconcile(reason(exc))
+
+
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
     """A reservation survives a crash. Never turn a lost reply into another writer."""
     spec = job.spec
@@ -255,6 +404,16 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         check_holder(job)
         if job.expected_base and remote_base(clone, spec) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
+
+    def handoff(base, head, selectors, worktree):
+        with (state_dir / (job.holder + ".proof.lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head, base_sha=base,
+                         head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
+                         workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
+                         proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
+                         authority=job.authority, worktree=str(worktree))
+            return proof_step(job, state_dir, clone, row, authorize, initial=True)
 
     def guard_post(result):
         check_holder(job)
@@ -273,13 +432,18 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
             muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
-            before_push=guard_push, before_post=guard_post,
+            before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
+        if "authority" in result:
+            return result  # The handoff already persisted this receipt under the holder lock.
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         return record(state_dir, job, status, **{
             k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
                                     "run_url", "records_pr", "run_ids", "post_failed", "comment") if k in result})
     except Exception as exc:
+        target = state_dir / (job.holder + ".json")
+        if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
+            raise
         return record(state_dir, job, "RECONCILE", reason=reason(exc),
                       action="Check the reservation, worker, retained workspace and remote head before release.")
 
@@ -379,6 +543,8 @@ def queue(args, permit=None, *, snapshot=None):
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+        proof_holders={(int(r["plan"]), r["holder"]) for r in active
+                       if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
         dispatch_snapshot=snapshot))
     result.update(lines=lines, session=deployer["session"])
     if result["mode"] != "programmatic":
@@ -398,7 +564,7 @@ def queue(args, permit=None, *, snapshot=None):
     return result
 
 
-ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"}
+ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
 
 
 def admissions(lines, plan, cap, per_tick, active=()):
@@ -548,7 +714,7 @@ def prepare(key, admission, permit, args):
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
-               grant.get("integration") == "clean" and "base_sha" not in grant)
+               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec))
 
 
 def command(*argv, cwd=None):
@@ -641,7 +807,7 @@ def accept_product(args, permit, row, grant, persist):
     check_upstream(ctx, spec, base)
     path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
     deadline = time.monotonic() + 60
-    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path):
+    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path, run_attempt=1):
         return "original proof still running"
     argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
 
@@ -651,7 +817,7 @@ def accept_product(args, permit, row, grant, persist):
         check_holder(job)
 
     if "forward_sha" in row:
-        if not runner.focus_green(spec.repo, branch, tip, selectors, row["forward_run"], deadline, path):
+        if not runner.focus_green(spec.repo, branch, tip, selectors, row["forward_run"], deadline, path, run_attempt=1):
             if datetime.now(timezone.utc) - datetime.fromisoformat(row["updated"]) > timedelta(minutes=45):
                 raise ValueError("integration proof stalled, inspect the hosted run")
             return "waiting for integration proof"
@@ -725,6 +891,43 @@ def receipts(folder):
     return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
 
 
+def resume_proof(args, permit, holder):
+    """Rebuild only the guarded proof, without provider checks or another admission."""
+    folder = args.state_dir
+    with (folder / (holder + ".proof.lock")).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return  # The worker is still persisting its initial poll.
+        row = json.loads((folder / (holder + ".json")).read_text())
+        if row["status"] not in PROOF_STATES:
+            return
+        key = f"{row['plan']}/{row['card']}"
+        grant = permit["cards"].get(key)
+        if not grant or "accept_sha" in grant:
+            raise ValueError("need the original proof grant")
+        spec = runner.load_card_spec(ROOT, row["plan"], row["card"], repo_override=grant["repo"])
+        spec = replace(spec, claims_left=grant["claims_left"])
+        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
+                or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
+                or spec.plan_branch != row["plan_branch"] or grant["paths"] != row["paths"]
+                or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{key}"
+                or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+                or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
+                or grant.get("base_sha", row["worker_base"]) != row["worker_base"]):
+            raise ValueError("original authority, card or proof scope changed")
+        if row["status"] != "DISPATCHING" and (
+                type(row["run_id"]) is not int or row["run_id"] <= 0
+                or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+            raise ValueError("missing or inconsistent dispatch receipt")
+        job = Job(spec, holder, "muse" if spec.route == "N" else "codex", row["model"], row["effort"],
+                  tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
+                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
+        return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
+                          lambda: authorize_refresh(args, permit, spec))
+
+
 def tick(args):
     if not args.execute and not getattr(args, "preflight", None):
         return queue(args)
@@ -737,21 +940,41 @@ def tick(args):
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         accepting = any("accept_sha" in g for g in permit["cards"].values())
-        if not report["candidates"] and not (accepting and report.get("mode") == "programmatic"
+        pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
+                   and r["status"] in PROOF_STATES and f"{r['plan']}/{r['card']}" in permit["cards"]
+                   and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
+        if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
             return report
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
             raise ValueError("need current deployer, brief, activation reference and unexpired permission")
-        if accepting:
-            integrations = integrate_ready(args, permit, report)
-            if integrations:
-                if args.execute:
-                    report = queue(args, permit, snapshot=snapshot)
-                report["integrations"] = integrations
-                report["holds"].extend(x for x in integrations if "orchestrator:" in x)
-            if not report["candidates"]:
-                return report
+        proofs, holds = [], []
+        for row in pending:
+            key = f"{row['plan']}/{row['card']}"
+            try:
+                if any(s.startswith(f"REVIEW [{row['plan']}] ") and "verdict:" not in s
+                       for s in report["attention"]):
+                    raise ValueError("independent review due")
+                result = resume_proof(args, permit, row["holder"])
+                if result:
+                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment")
+                                   if k in result})
+                    if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
+                        holds.append(f"{key}: {result.get('reason', result['status'])}")
+            except Exception as exc:
+                holds.append(f"{key}: {reason(exc)}")
+        integrations = integrate_ready(args, permit, report) if accepting else []
+        if args.execute and (integrations or any(p["status"] != "PROOF_PENDING" for p in proofs)):
+            report = queue(args, permit, snapshot=snapshot)
+        if proofs:
+            report["proofs"] = proofs
+        if integrations:
+            report["integrations"] = integrations
+            holds.extend(x for x in integrations if "orchestrator:" in x)
+        report["holds"].extend(holds)
+        if not report["candidates"]:
+            return report
         active = [r for r in receipts(folder) if r["status"] in ACTIVE]
         jobs = []
         excluded = set()
@@ -841,7 +1064,7 @@ def main():
         else:
             report = tick(args)
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
-                   or any(r["status"] != "READY-PROOF" for r in report.get("results", [])))
+                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
@@ -854,7 +1077,7 @@ def main():
         name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
-                  **{k: report[k] for k in ("error", "holds", "attention", "progress", "integrations") if k in report}))
+                  **{k: report[k] for k in ("error", "holds", "attention", "progress", "proofs", "integrations") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 

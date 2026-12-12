@@ -3431,6 +3431,7 @@ def _dev_task_holder_lines(workspace, args):
         for state in found:
             state["plan"], state["ctx"] = number, ctx
             states.append(state)
+    proving = getattr(args, "proof_holders", ())
     for state in states:
         mark = f"[{state['plan']}] " if prefixed else ""
         lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
@@ -3443,7 +3444,7 @@ def _dev_task_holder_lines(workspace, args):
                          f"Progress names {named}; orchestrator: task release {state['plan']} {state['card']} "
                          f"--expected-holder {state['holder']}, then task claim {state['plan']} "
                          f"{state['card']} --holder {named}")
-        if state["deliver"]:
+        if state["deliver"] and (state["plan"], state["holder"]) not in proving:
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
     held_cards = {(state["plan"], state["card"]) for state in states}
@@ -3514,9 +3515,12 @@ def _dev_task_holder_lines(workspace, args):
         effective_ember_cap -= sum(n in plans and _dev_is_ember_holder(holder) for n, holder in unseen)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
 
+    # Keep the board state visible, but never allocate a worker reply to a hosted check.
+    admissions = [dict(s, state="active") if (s["plan"], s["holder"]) in proving else s for s in states]
+
     def select(excluded):
         remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
-        admits = _dev_admissions(states, cap, per_tick, free, remaining, room,
+        admits = _dev_admissions(admissions, cap, per_tick, free, remaining, room,
                                  ember=ember, ember_cap=effective_ember_cap)
         return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
 
