@@ -56,6 +56,7 @@
         "scripts/test_dispatch_workers.py",
         "scripts/test_ember_runner.py",
         "scripts/test_gap_relationships.py",
+        "scripts/test_glm_runner.py",
         "scripts/test_golden.py",
         "scripts/test_issue_intake.py",
         "scripts/test_lane_briefs.py",
