@@ -6,6 +6,8 @@ description: Keep a lane's worker chats busy without judgement. Start Ready card
 
 ## Responsibility
 
+During a [lane handover](../shared/workstreams/hand-over-a-lane.md), retain custody until a separate dispatch transfer is verified.
+
 A brief with `- **Programmatic dispatch:** on` assigns first attempts to the [scoped dispatcher](../../docs/task-dispatch.md). Follow the [orchestrator’s check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) for decisions and recovery. For a live Codex parent use [Deploy native Astra subagents](deployer/native-astra.md). Keep chat deployment off for the same cards. The chat duties below apply to the chat route.
 
 Keep the lane's worker chats busy, up to the cap, with no judgement.
@@ -78,6 +80,7 @@ Use these within the deployer's authority; selecting one does not grant new perm
 - [Work on an Astrid vision gap](../shared/workstreams/gap.md)
 - [Full GPU validation](../shared/workstreams/gpu-validate.md)
 - [Get to green](../shared/workstreams/green.md)
+- [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
 - [Hand over work](../shared/workstreams/hand-over.md)
 - [Improve astrid-dev](../shared/workstreams/improve.md)
 - [Iterate on one Astrid change](../shared/workstreams/iterate.md)

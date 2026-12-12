@@ -6,6 +6,8 @@ description: Run a Lead, orchestrator or manager, and the workers it starts, fro
 
 ## When to use
 
+For a single lane arriving from another machine, follow [Hand over a lane](hand-over-a-lane.md) before setting check-ins.
+
 When a Lead, orchestrator or manager runs in a Claude Code cloud session: at its start, when it takes over from another session, and whenever it starts workers in its own container, whichever route they use (`N` Ember, `X` GLM through Codex, `S` Opus subagents).
 
 ## Outcome
@@ -29,7 +31,7 @@ Two ideas cover the cases the steps don't:
 3. **A wake for each hard deadline.** Schedule a one-off wake shortly before any cutoff the brief names, such as the end of a free model window. Still check the clock before every start.
 4. **Keep the session busy between check-ins.** While workers run, each worker is itself a background task (step 7), and its exit wakes you. When no worker runs, keep a heartbeat: a background `sleep 1500` with the Bash tool's `run_in_background`. Its exit wakes you; restart it each time. The hourly check-in restarts it if a reclaim killed it. A hosted Codex run uses `codex-hold.sh` instead ([Codex in Claude Cloud](codex-in-claude-cloud.md#start-a-run)).
 5. **On every wake:** read notifications until none remain, rebuild anything missing from GitHub (clones, board cursor, open pull requests), restart the heartbeat and any `merge-when-green.sh` waiters, then do the check-in.
-6. **When the role ends,** cancel its scheduled tasks and confirm none remain in the closing report.
+6. **On taking over,** verify the predecessor stopped before recreating check-ins from the master document. Only the owner or a replacement with the owner's go can cancel a predecessor's tasks. Never assume a missed fire was caught up. **When the role ends,** cancel its own scheduled tasks and confirm none remain in the closing report.
 
 ### Run workers
 

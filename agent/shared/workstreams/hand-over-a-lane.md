@@ -1,0 +1,55 @@
+---
+description: Move one lane's orchestrator to another machine while the Lead, other lanes and existing task holders stay in place.
+---
+
+# Hand over a lane
+
+## When to use
+
+Use when one lane changes host within a running release. For a single author use [Hand over work](hand-over.md). For a new Lead or a shared dispatch host move, coordinate a [release handover](https://github.com/banodoco/astrid-dev/pull/4321) first. A [change of dispatch mode](switch-to-deployer.md) is a separate decision.
+
+## Outcome
+
+One orchestrator answers for this lane. Each plan keeps its authorized manager or dispatcher unless separately transferred. Other lanes keep their schedules, reservations and capacity.
+
+## Inputs
+
+Owner instruction, current release assignments and linked lane brief, latest rulings, lane and plan board cursors, task rows, live schedules, processes and receipts on the source host. Identify the destination session, route approvals, spend limits and durable proof store.
+
+Use the [transfer records](../../../docs/handoffs/lane-transfer-records.md) for the source, preview comparison and first STATUS. The [Claude Code Cloud example](../../../docs/handoffs/2026-12-12-cloud-lane.md) includes a standby prompt.
+
+## Procedure
+
+Move decision authority at a breakpoint. Leave execution where its state lives until it can move safely.
+
+1. **Name what moves.** The Lead records the two hosts and sessions, exact plans, board, approver, dispatch mode and parent, check-in depths and rollback owner. Mark each duty moving, staying or held. If one session serves multiple lanes, remove only this lane from its remit and verify the others still have coverage. Keep the existing authority until cutover. If the destination already owns the lane, verify its receipts and fill gaps without launching another successor.
+2. **Reconcile the source.** The outgoing orchestrator posts one HANDOVER on the lane board with its last STATUS, cursors, unanswered requests, decisions and next UTC deadlines. Match the [held rows](../../roles/orchestrator/orchestrate-deployer-lane.md#inputs) to each holder, checkout, base, pushed head, dirty work, proof location and hash, claims left, review, charge and spent approval. Record in-flight work in place. If already stopped, the Lead signs their own observations, including missing evidence. Never wake or sign for a stopped actor.
+3. **Prove standby.** The successor checks the current brief, board access, tool versions, exact [run bindings](../run-contract.md#routing-and-bindings), quota, storage and recovery. Compare the incumbent’s next decision with the [read-only checks](#read-only-checks). Verify how each allowed route launches and returns proof. Hold unavailable routes and name who can clear them. Standby starts no worker, claim, timer or board action.
+4. **Fence the old duty.** At the agreed boundary, stop new takes for any moving execution scope. Re-read replies and receipts through the cutoff. The incumbent or owner pauses the affected schedules and verifies the old writer stopped, including queued jobs and manual loops. Record ID, rule, zone, last result, pending work and observed UTC stop. Follow [schedule ownership](../run-contract.md#coordination-boards-and-check-ins). Missing access or a missing timer leaves the duty unresolved.
+5. **Accept the lane.** The Lead records the authorized successor, host, retained parent, bindings and check-ins in the brief on main. Verify running State, Go and latest rulings. The owner sends the [launch line](start-session.md#procedure). The successor sets [check-ins](check-in.md#schedule-and-resume), then addresses the first STATUS to the Lead on the lane board, linking the HANDOVER and stop evidence. Include cursors, retained holders, holds, next decision and wake. Resume judgment only within the recorded scope.
+6. **Verify or recover.** The Lead checks each wake and the next scheduled pass against the same board and holders. On [Claude Code Cloud](run-in-claude-code-cloud.md), recover from durable records and check for surviving schedules before rearming. Retire only a proven replacement's old duty. On uncertainty, hold affected takes, preserve evidence and reconcile both hosts. Restore one authorized writer only after verifying its replacement stopped and reverting the registration. Never reverse an owner stop automatically.
+
+## Completion
+
+The Lead links the source record, stop, registration, first STATUS, wake and next pass. State explicitly where dispatch stayed or moved. Report any unfinished duty as partial with a decision maker, next action, evidence due and UTC time. A quiet queue needs no invented task.
+
+## Read-only checks
+
+Use a clean current checkout with pinned Otto. Resolve the active brief from the release. On the serving dispatcher host, use its existing shared state directory. If inaccessible, get the incumbent's dated output and hold any unresolved transfer.
+
+```sh
+python3 scripts/astrid_dev.py task ready --lane "${BRIEF:?}" --held
+python3 scripts/task_dispatch.py --status --state-dir "${STATE_DIR:?}"
+python3 scripts/task_dispatch.py --inspect --lane "${LANE:?}" --state-dir "$STATE_DIR"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE_DIR"
+```
+
+Compare holders, replies, capacity, attention and preview handoffs. An empty preview or fresh directory proves no stop. For a manager lane reconcile the assigned managers and task rows directly.
+
+## If the Cloud orchestrator will also dispatch
+
+The Lead records both responsibilities separately in Roles. Name the same authorized session as orchestrator and deployer, with its plan list, exclusions, capacity, board and schedule. Preserve any separate approval or review duty. Verify the outgoing deployer stopped and require the specific dispatch go before the first take. Use the [deployer lane procedure](../../roles/orchestrator/orchestrate-deployer-lane.md) for the recorded mode. Combining roles never enables a new worker route or a second queue.
+
+## If a dedicated dispatcher also moves
+
+Require separate activation authority. Keep all overlapping scopes on one host and one ledger. If shared, leave the parent in place. For a dedicated move, reconcile locks, reservations, pending effects, approvals and capacity before restoring state. Verify the source is disabled, refresh the brief hash and scoped permit, and [preflight](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass) under one named supervisor. Prove one eligible reservation through isolated checkout, current base, exact-head tests, hosted checks, authorized acceptance and release once. Verify restart without a duplicate before retiring the old timer. A lost reply or late check stays with its original holder. Never replay a spent push.
