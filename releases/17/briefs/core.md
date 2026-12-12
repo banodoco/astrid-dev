@@ -16,9 +16,9 @@ The [run contract](../../../agent/shared/run-contract.md) governs safety, proof 
 
 [Release handoff](../../17/handoff.md) · [Last lane report](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7621406316) · [Last deployer report](https://github.com/banodoco/astrid-dev/issues/3191#issuecomment-7621015348)
 
-**Orchestrator after reactivation.** [Runtime #159](https://github.com/banodoco/astrid-runtime/pull/159) landed at `6887d5ff`. The Lead compares its release run against caa904db and handles [122 Agent #778](https://github.com/banodoco/astrid-agent/pull/778). Reconcile the 38 Agent proof `f9e0e964` with plan head `ff7afaf8`, preserving changes on both sides. Refresh the matched pin only after both landing gates. Do not duplicate the holder or reopen diagnostic PRs.
+**Orchestrator after reactivation.** [Runtime #159](https://github.com/banodoco/astrid-runtime/pull/159) and [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) landed. Core owns 38-L. Preserve the original run. Compare failures by ID and lint and type diagnostics by cause. Follow the [repair limits](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7643123004) and [protocol ruling](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7643690642). Record protected changes and obtain the independent check before the one corrected full run. Hand off only after the Lead verifies the integrated pair. Keep 94-P unclaimed for Release 18.
 
-**Dispatcher after reactivation.** The last read admitted zero starts. Reconcile :00/:30 with the old :50/:20 reports. Refresh holders, pending deliveries, admissions and plan rulings. No worker for 122, 38-L, hand checks or the 63 holds. 38-12 needs 38-11, landed 38-02/03 and live admission. N covers only the unchanged base. Broker transition changes require S. Verify delivery before ACK. Refer multi-repository proofs and contradictions to the orchestrator.
+**Dispatcher after reactivation.** Refresh holders, pending deliveries, admissions and plan rulings at :00/:30. No worker for 122, 38-L, hand checks or the 63 holds. 38-12 needs 38-11, landed 38-02/03 and live admission. N covers only the unchanged base. Broker transition changes require S. Verify delivery before ACK. Refer multi-repository proofs and contradictions to the orchestrator.
 
 ## Outcome
 
