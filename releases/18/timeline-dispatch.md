@@ -61,6 +61,8 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 Use one shared parent pointer every 15 minutes. Read both active briefs on main, reconcile each lane separately and use its own sign-off and board. Report cross-lane handoffs and unresolved decisions to the Lead. Verify both actual wake times. Stop a lane’s passes when it pauses or closes.
 
+For Plan 129, apply [the editing and OTIO decision](briefs/timeline-format.md#editing-and-otio) at each handoff. Check the relevant worker scope and proof before dispatch and the actual result before acceptance. At OCD-9c, verify the three interoperability findings before lifting dependent waits.
+
 > Hourly check-in as shared timeline orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/timeline-dispatch.md on banodoco/astrid-dev main.
 
 When eligible, the two staggered ten-minute Ember timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.

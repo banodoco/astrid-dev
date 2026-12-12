@@ -53,7 +53,7 @@ Verify each card alone, then integrate in sequence on the latest verified plan t
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 15 min, shared parent | Unresolved design choices and first failing case | Lane closes or pauses |
+| Parent check-in | 15 min, shared parent | Apply [D15](#editing-and-otio), report unresolved design choices and the first failing case | Lane closes or pauses |
 | Programmatic dispatch | When authorized, every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
@@ -68,6 +68,16 @@ Verify each card alone, then integrate in sequence on the latest verified plan t
 - **Owner:** retains the decisions under Owner only. Owner approved at most one RS1 and two R rounds per plan on 12 Dec 2026. Only reviews within the current scope may start.
 
 - **Manager board, Plan 129:** https://github.com/banodoco/astrid-dev/issues/4084
+
+## Editing and OTIO
+
+Apply [Plan 129 decision D15](../../../plans/129-open-creative-documents/inputs.md#owner-decisions) alongside D2 and OCD-6. Keep the v0 profile and one logical timeline. Creators and agents can edit one JSON revision through shared operations on stable IDs. Clients, producers and renderers need no OTIO-specific editing logic. The interchange layer derives native fields and gaps, checks consistency and reports loss. Nobody has to maintain a companion file.
+
+- **Before dispatch or retry**, put the relevant behavior and a focused test in the card scope or proof before generating the worker packet. Forward native packets verbatim. Preserve the checks in progress PRs, reviews and handoffs.
+- **Before acceptance**, trace the result back to that test. For example, trimming `C0/picture/u2` from 72 to 60 frames leaves the music and 144-frame duration intact. The 12 black frames follow from the trim alone.
+- **At [OCD-9c](../../../plans/129-open-creative-documents/acceptance.md#café-twice)**, record three results separately on the plan and board before clearing dependent waits. Can a stock OTIO reader see the cut? Does the profile preserve a pinned first use when the default advances? Does import report a native-only timing change or stripped pin and preserve the original? Limit compatibility claims to demonstrated behavior.
+
+If ordinary edits require duplicate updates, a second embedded timeline or OTIO logic in clients, record the smallest failing case and compare a native model with an OTIO adapter on that case. Propose any change of document authority separately with versioning and migration evidence. Continue independent work.
 
 ## Standing rulings
 
@@ -96,7 +106,7 @@ Verify each card alone, then integrate in sequence on the latest verified plan t
 
 ## Launch
 
-The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
+The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. Carry [D15](#editing-and-otio) into the next dispatch and acceptance check. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-format-orchestrator.
