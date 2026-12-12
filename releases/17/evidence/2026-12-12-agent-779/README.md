@@ -62,6 +62,24 @@ ci compare: proof 48957260067 vs base 48888293115 (296f8869, given with --base):
 
 The first receipt covers only the pull request selection. The second covers the full set of supported jobs. The only product diff is in `_validate_frozen_source` in H3 preparation. It changes the reading of a video stream's width and height from positional CSV to named JSON integers. The other two diffs are the H3 worker command expectation and the new ICC regression test. The render fixture, frame extraction and encoding path, audio test, process census, custody code, runner workflow, Runtime locks and test thresholds are unchanged. The PR preview `f02f65ea` has the same tree as the tested head.
 
-### Decision pending the six Darwin measurements
+## Lead landing decision
 
-The earlier partial-selection hold is now superseded by the full comparison. All 22 focused results are present. The full run still has two new red IDs. The Ubuntu ID has an existing landing ruling, identical outputs on matched inputs and no isolated failure on either tree. It remains a candidate obligation. Keep the contribution on hold for the six isolated Darwin results under [Green 3A step 6](../../../../agent/shared/workstreams/green.md#3a-no-new-failures). The ordered diagnostic did reproduce the deadline on the release base. An isolated failure on the head alone would block this contribution. Neither diagnostic replaces qualifying CI.
+[Agent #779](https://github.com/banodoco/astrid-agent/pull/779) landed for [#4069](https://github.com/banodoco/astrid-dev/issues/4069) on 12 December. The [integration ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7651691574) supersedes the earlier holds for this change alone. The official comparison still has both failures. Neither the baseline nor a threshold changed.
+
+The [corrected Darwin job](https://github.com/banodoco/astrid-agent/actions/runs/48970730602/job/150620711964) selected the original audio case once per fresh process in alternating base and head order. All six returned 0. The table shows pytest elapsed seconds, separate from the custody deadline.
+
+| Revision | First | Second | Third |
+| --- | ---: | ---: | ---: |
+| Release 5dc3c137 | 181.44 | 118.88 | 139.25 |
+| Candidate 36dd3357 | 142.02 | 144.97 | 108.82 |
+
+[Outcome archive](https://github.com/banodoco/astrid-agent/actions/runs/48970730602/artifacts/16615408909) SHA-256 `06e3fef75ef3fc8724e030300223bcd8b31cf16cca598be7845643c1a50f2afa`. Log SHA-256 `267c595cc914f4bd82eac04ce48408789698625c8455560249c3c2b925664a5c`.
+
+Under [Green 3A step 6](../../../../agent/shared/workstreams/green.md#3a-no-new-failures) neither isolated series had a head-only failure. The ruling also relies on the following independent evidence.
+
+- The frame comparison already varied with the same code. Matched inputs yielded identical encoded bytes on the two trees. Plan 87 owns integrating 87-F1 and reproving the unchanged 45 dB minimum.
+- The [ordered diagnostic](../2026-12-12-agent-779-darwin/README.md) reproduced the audio deadline on the exact base and head in the same unchanged process snapshot path. The earlier #1915 report covers the same ID. Plan 87 owns the supported Mac check after integrated 38.
+
+Both rows still block the candidate. Keep the 1,086 shared results and prior served-only gaps in scope for the release. No claim about FFV1, installation or publication follows from this landing.
+
+The [release merge](https://github.com/banodoco/astrid-agent/commit/f7efe996fec5c32a7d6be3f73211ed6a4362282d) has first parent `5dc3c1370b476cb315b3246312cc77971297641c` and second parent `36dd3357644f87072638cae70fea60baaef268f6`. The Lead verified the release ref and tree `73db84afc8c5a6a569c08daba54b1f9f32db5625` against the full proof and PR preview, then [confirmed cancellation](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7651717091) of the four redundant push jobs on that exact merge. The full tested tree remains the source of the comparison.
