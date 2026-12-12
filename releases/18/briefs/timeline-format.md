@@ -2,8 +2,8 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** paused — the approved investigation and design scope ended at RS1 on 12 Dec 2026
-**Go:** Owner, 12 Dec 2026. Investigate and design through RS1. Start OCD-1 alone after readiness and claim. Stop before OCD-6. No implementation, paid usage, release or publication.
+**State:** running — post-RS1 corrections and format decision
+**Go:** Owner, 12 Dec 2026. Proceed beyond RS1. Run RS1.1 then RS1.2 on the same inventory and run OCD-5a independently in parallel. Record the v0 decision at OCD-6 once the owner terms are settled. Keep the existing plan branch. No release landing, product changes, paid usage or publication.
 **Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
@@ -18,13 +18,13 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Design records on `banodoco/astrid-dev: release/18/plan-129` through RS1. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. The single RS1 round is closed. Implementation needs the recorded v0 decision, repository and terms. | Planning PRs to astrid-dev main. Design records on `banodoco/astrid-dev: release/18/plan-129` through the v0 decision. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
 
 Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Record the actual package location, maintainers, license, CI and release route in Plan 129 inputs. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
 ## Queue
 
-[Plan 129 execution units](../../../plans/129-open-creative-documents/tasks.md) own the work. Budget 40–65 engineering days provisionally, central 55. Allow five for investigation, 21 more for the first demonstration and 29 for the full profile. Re-estimate after the design decision and demo. The five-day exercise may identify more design work.
+[Plan 129 execution units](../../../plans/129-open-creative-documents/tasks.md) own the work. The RS1 estimate is 52–75 engineering days, central 62, including investigation, comparison, demonstration and full handoff. Re-estimate after the design decision and demo. The five-day exercise may identify more design work.
 
 ## How it runs
 
@@ -59,7 +59,7 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 ## Standing rulings
 
-- **Plan 129 only (owner, 12 Dec 2026).** Start the design records branch from [astrid-dev main at 4945aad5](https://github.com/banodoco/astrid-dev/commit/4945aad5ce892d9b8ce80cf41aca3da3e5d85644). Leave the shared release branch untouched. Use draft records PRs for hosted proof. After inspection, integrate the verified task heads on the plan branch and record the exact merges for review and the eventual plan PR. Keep progress records on main. Stop at RS1. This ruling does not authorize a release landing.
+- **Plan 129 only (owner, 12 Dec 2026).** Start the design records branch from [astrid-dev main at 4945aad5](https://github.com/banodoco/astrid-dev/commit/4945aad5ce892d9b8ce80cf41aca3da3e5d85644). Leave the shared release branch untouched. Use draft records PRs for hosted proof. After inspection, integrate the verified task heads on the plan branch and record the exact merges for review and the eventual plan PR. Keep progress records on main. The later Go above supersedes the original RS1 stop. This ruling does not authorize a release landing.
 
 - **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
@@ -92,8 +92,8 @@ Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. 
 
 ## Status
 
-[RS1 returned HOLD](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) on the [six design records](https://github.com/banodoco/astrid-dev/tree/becf9b9f63c012f191380857c689302a2d445a34/plans/129-open-creative-documents/evidence). Its only round closed with two nonblocking findings. Keep RS1.1 and RS1.2 for a future authorized pass. Both touch the same inventory file, so run them in sequence. Keep the timer off and admit no work until the owner agrees a next scope.
+[RS1 returned HOLD](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) on the [six design records](https://github.com/banodoco/astrid-dev/tree/becf9b9f63c012f191380857c689302a2d445a34/plans/129-open-creative-documents/evidence). Its only round closed with two nonblocking findings. Both findings touch the same inventory file. Prove each against the latest accepted plan tip. OCD-5a writes a separate record. Do not start a second RS1 round.
 
-The reviewer recommends comparing a constrained OpenTimelineIO profile with a small editable document. The test would trim only the second placement, update its shared source while the first stays pinned, then reopen both and reject a conflicting revision. The owner has yet to choose the v0 scope, repository, rights and maintainers. No experiment, OCD-6 or implementation has been authorized.
+The reviewer recommends comparing a constrained OpenTimelineIO profile with a small editable document. The test would trim only the second placement, update its shared source while the first stays pinned, then reopen both and reject a conflicting revision. The owner has yet to choose the v0 scope, repository, rights and maintainers. Use the Go above for admission. Do not treat the reviewer’s suggested terms as an owner ruling.
 
 Read `python3 scripts/astrid_dev.py release status 18` and the lane board once opened. Progress lives in the linked task tables.

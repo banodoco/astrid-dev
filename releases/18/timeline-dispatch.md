@@ -2,7 +2,7 @@
 
 [Release 18 build](briefs/timeline-format.md) · [Release 19 integration](../19/briefs/timeline-integration.md) · [Scope PR](https://github.com/banodoco/astrid-dev/pull/4053)
 
-**Owner launch, 12 December 2026.** The shared Codex parent supervises Plan 129 through RS1 and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. No implementation, spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
+**Owner launch, 12 December 2026.** The shared Codex parent supervises Plan 129 beyond RS1 under the [current format Go](briefs/timeline-format.md) and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. No build before the v0 decision and upstream terms. No spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
 
 ## One orchestrator and two dispatchers
 
@@ -66,4 +66,4 @@ Use one shared parent pointer every 15 minutes. Read both active briefs on main,
 When eligible, the two staggered ten-minute Ember timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.
 
 
-Set `"astra_transport": "native"` in each permit. An active Codex parent runs the supervised `--native-astra` pass and handles take/reply through proof. Never schedule an unattended native pass. Confirm the actual model and effort, preserve uncertain work, verify the current destination and exact run, then record the next owner and per-board cursors. Stop author admission after RS1, and stop the corresponding timer on pause or closure. Retire the shared parent when both scopes finish or the owner stops it.
+Set `"astra_transport": "native"` in each permit. An active Codex parent runs the supervised `--native-astra` pass and handles take/reply through proof. Never schedule an unattended native pass. Confirm the actual model and effort, preserve uncertain work, verify the current destination and exact run, then record the next owner and per-board cursors. Stop author admission at the current brief’s scope limit, and stop the corresponding timer on pause or closure. Retire the shared parent when both scopes finish or the owner stops it.
