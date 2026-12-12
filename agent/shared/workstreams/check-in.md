@@ -68,6 +68,8 @@ Inside the Claude Code session, use `/loop` for an ordinary interval:
 
 For an exact minute, ask Claude to use `CronCreate` with recurring five-field cron `52 * * * *` and the one-line pointer. Ask Claude to list or cancel its session tasks. Prove the wake with `in 1 minute, confirm the scheduler for <sign-off>` and observe it. Claude Code fires tasks only while the session is running and idle, does not catch up missed fires, jitters recurring tasks, and expires recurring tasks after 30 days in the current contract. Resume restores eligible `CronCreate` tasks, but rerun a self-paced `/loop` after resume; never assume restoration means a missed run happened. See the current [scheduled-task contract](https://code.claude.com/docs/en/scheduled-tasks), including version-specific limits.
 
+In a Claude Code **cloud** session, `/loop` and `CronCreate` die with the container. Use a server-side scheduled task bound to the session instead, which wakes it even after a reclaim, and keep it busy between wakes: [run in a Claude Code cloud session](run-in-claude-code-cloud.md#wake-and-stay-awake).
+
 ### Lane cadence
 
 When Roles says `- **Programmatic dispatch:** on`, schedule the [orchestrator check-in](../../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) at the brief’s cadence (default 30 minutes, 15 minutes when explicitly authorized). A shared orchestrator uses one pointer to the briefs and keeps separate board cursors and STATUS posts per lane. The [dispatcher](../../../docs/task-dispatch.md) runs as a command on the brief’s own schedule. Leave chat deployment off.
