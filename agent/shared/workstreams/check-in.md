@@ -70,7 +70,7 @@ For an exact minute, ask Claude to use `CronCreate` with recurring five-field cr
 
 ### Lane cadence
 
-When Roles says `- **Programmatic dispatch:** on`, schedule the [orchestrator check-in](../../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) every 30 minutes at the brief’s slots. A shared orchestrator uses one pointer to the briefs and keeps separate board cursors and STATUS posts per lane. The [dispatcher](../../../docs/task-dispatch.md) runs as a command on the brief’s own schedule. Leave chat deployment off.
+When Roles says `- **Programmatic dispatch:** on`, schedule the [orchestrator check-in](../../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) at the brief’s cadence (default 30 minutes, 15 minutes when explicitly authorized). A shared orchestrator uses one pointer to the briefs and keeps separate board cursors and STATUS posts per lane. The [dispatcher](../../../docs/task-dispatch.md) runs as a command on the brief’s own schedule. Leave chat deployment off.
 
 In a lane run by a chat deployer, its orchestrator and deployer each check in **every 30 minutes at their own two minutes**, set in the release's lane slots, busy or not (owner, 7 Dec 2026).
 - **Order:** the orchestrator's slot is 5 minutes before its deployer's, so its answers are on the board when the deployer acts.
