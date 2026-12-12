@@ -91,9 +91,31 @@ Pause old timers first. Use the same `--state-dir` as the scheduler for every st
 
 Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. A stale or dirty controller is refused. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
 
-Records use the current astrid-dev main. Product work uses the recorded plan branch. The dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. A moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
+Records use the current astrid-dev main. Product work uses the recorded plan branch. The dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. Without a clean integration grant, a moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
 
 For dependencies across projects, verify the upstream landing is present on the consuming branch. The dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
+
+## Integrate clean changes
+
+Automate steps with one verifiable outcome. Escalate when choosing a version, changing scope or judging evidence. The orchestrator delegates this per card within its existing authority. No extra daemon, agent or merge queue is needed. Old permits keep their previous behavior.
+
+1. For a card that may follow its destination, add `"integration": "clean"` to its grant before launch. Preflight shows `clean_refresh`. Use this only when another hosted run is authorized. A `base_sha` pin disables refresh. If a sibling lands during editing or proof, the controller can advance the worker branch once and rerun the original proof within the same worker deadline. The destination must descend from the starting base. The merge must have exactly the original file changes, including modes and blob IDs, relative to the new destination. A competing writer cannot be overwritten.
+2. On READY-PROOF, perform [the outcome, diff and evidence checks](../agent/shared/workstreams/close-task.md#steps). For an authorized single-product card with no outstanding claims or review gate, add `"accept_sha": "<full READY-PROOF head_sha>"` to that same grant after inspection. This approves that exact change and a clean forward merge with identical changes. Keep this field out of new worker grants. For example, the following is a completed card’s grant inside `cards`, with placeholders to replace.
+
+   ```json
+   {
+     "repo": "banodoco/astrid-agent",
+     "paths": ["src/example.py", "tests/test_example.py"],
+     "claims_left": "none",
+     "integration": "clean",
+     "accept_sha": "<inspected 40-character proof SHA>"
+   }
+   ```
+
+3. Use the same `--plan` or `--lane` with `--preflight`, then `--execute`. Each pass processes up to one approved proof per plan before selecting new authors, even with zero free author slots. It waits for the reservation on main. If the destination moved after inspection, the tool pushes a clean merge to the task branch and dispatches focused CI once. PROVING means later passes check that specific run without redispatch. Green proof on the exact candidate goes through Otto’s `task accept`, including `--forward-merge` and `--forward-run` when needed. ACCEPTED includes the landing and closure PR. Confirm the progress PR lands, then retire the grant. Readiness is recomputed from Otto after integration. Explicit waits stay in force.
+4. Read `integrations`, `holds` and `--status` at each check-in. A stale INTEGRATING receipt can mean a push, dispatch or acceptance already happened. Reconcile with the remote and board before restarting. RECONCILE or BLOCKED gives the next owner and action. Check the original and forward SHAs and runs, reservation and closure branch. Resolve conflicting edits, red proof, a second move, or a stalled run with the orchestrator. Never mint a ruling from a green run.
+
+Records refresh only on task branches. Keep their PRs in draft for inspection and follow [Land](../agent/shared/workstreams/land.md). Never set `accept_sha` for records, multi-repository work, a reviewed tree that must stay fixed or a decision reserved to another role. This mechanism cannot merge release branches or publish a release.
 
 ## Give one repair the next slot
 
@@ -104,7 +126,7 @@ The runner removes clean worktrees and local task refs after pushing. Recover di
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.
