@@ -3,7 +3,7 @@
 **Lane:** timeline-format
 **Releases:** 18
 **State:** running — standalone R18 build, text, inspection and rendering
-**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. The contract, corpus, identity and clocks are verified. Use the owner-approved public repository `banodoco/teimlein` and free hosted CI for development. After preflight admit only OCD-8, OCD-9a and OCD-10a. No Astrid release landing, product changes, migration, paid usage or publication.
+**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. The contract, corpus, identity and clocks are verified. Use the owner-approved public repository `banodoco/teimlein` and free hosted CI for development. After preflight admit only OCD-8, OCD-9a and OCD-10a. No Astrid release landing, product changes, migration or publication. Paid use is limited to the [Claude Code handover ruling](#standing-rulings) for X cards.
 **Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
@@ -60,7 +60,7 @@ Verify each card alone, then integrate in sequence on the latest verified plan t
 ## Roles
 
 - **Orchestrator:** accountable for 129, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It owns technical decisions. Under [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) the orchestrator may merge tasks only after verifying the R18 changes and only into the Teimlein plan branch `release/18/plan-129`.
-- **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
+- **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count all worker routes together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
@@ -82,6 +82,10 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 ## Standing rulings
 
 - **Plan 129 only (owner, 12 Dec 2026).** Start the design records branch from [astrid-dev main at 4945aad5](https://github.com/banodoco/astrid-dev/commit/4945aad5ce892d9b8ce80cf41aca3da3e5d85644). Leave the shared release branch untouched. Use draft records PRs for hosted proof. After inspection, integrate the verified task heads on the plan branch and record the exact merges for review and the eventual plan PR. Keep progress records on main. The later Go above supersedes the original RS1 stop. This ruling does not authorize a release landing.
+
+- **Claude Code handover (owner, 12 Dec 2026).** After [verified transfer](../../../agent/shared/workstreams/hand-over-a-lane.md) of Plan 129 execution, keep N on Muse Ember 1.1 Standard with Contributor off, use GLM-5.4 via Modal for X and a fresh Claude Opus subagent per S card. This supersedes the earlier X/S author bindings at cutover. Keep existing holders, independent review bindings, review limits and R19 authority unchanged. See [dispatch checks](../timeline-dispatch.md#plan-129-on-claude-code).
+
+  The owner approved a **separate USD 1,000 cumulative ceiling** for Plan 129 X cards on Modal, including retries and failed calls. This is the only exception to earlier no-spend rulings. It is independent of the three other lanes in [#4355](https://github.com/banodoco/astrid-dev/pull/4355). No reset on restart or handover. Ember and hosted proof must remain free.
 
 - **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
