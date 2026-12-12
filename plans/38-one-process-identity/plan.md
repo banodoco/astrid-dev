@@ -10,7 +10,7 @@
 
 **Estimate:** 10–13: phase 1 7–9, phase 2 3–4
 
-**Waiting on:** Exact joined native proof and outstanding security and provenance findings for 38-02/03. Independent ready work continues under the [Release 17 core handoff](../../releases/17/briefs/core.md#joined-at-release-16-handoff).
+**Waiting on:** Safe supervised restart after interruption and the detached host's original wait evidence. Linux production and RS1a are closed. Follow the [Release 17 parallel recovery order](tasks.md#release-17-parallel-recovery) and the [Core brief](../../releases/17/briefs/core.md).
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
@@ -54,6 +54,10 @@ This plan gives each of those pieces exactly one home and deletes every other co
 The closure has a different shape. Its two measurers must stay separate: the verifier never imports the host, and the host checks its closure before importing any Runtime code. So the single home is the definition: one data file plus vectors, which both measurers read and are tested against. The alternatives, the import constraints and the evidence are in [inputs.md](inputs.md#planning-evidence).
 
 ## Sequence and readiness
+
+**Current handoff, 12 Dec.** The [active queue](tasks.md#release-17-parallel-recovery) supersedes the original ordering and branch instructions below. Runtime owns common primitives and supervised shutdown. The measured Agent and the actual parents of its helpers retain detached lifecycle and waits. One Core integration owner consumes the landed Runtime revision. See the [independent review](evidence/2026-12-12-recovery-and-sequencing.md).
+
+### Original sequence
 
 Start after release 12 is published to `main` (owner, 9 Nov 2026). Release 12 carries the two fixture fixes, the harness fix and a strict, declared xfail on the custody-spawn test that links here.
 
