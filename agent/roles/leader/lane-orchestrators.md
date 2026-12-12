@@ -1,5 +1,5 @@
 ---
-description: Divide a release into lanes with the owner, record the agreed split, then write briefs and run each lane hosted or through ChatGPT chats, with the Lead as strategist and gatekeeper.
+description: Divide a release into lanes with the owner, record the agreed split, then write briefs and select the execution model for each lane, with the Lead as strategist and gatekeeper.
 ---
 
 # Lanes, divided with the owner
@@ -18,25 +18,25 @@ The release brief with its Included plans, each plan's `tasks.md` and `inputs.md
 
 ## Procedure
 
-Propose, record, brief, start, then the check-ins below. Nothing moves to the next step before the owner has acted on the one before it.
+Propose groupings and record the owner’s choice. Write and rehearse each brief before seeking the owner’s go. Begin check-ins after launch.
 
 ## Completion
 
 Each lane's plans merged by the Lead into `release/<N>/main` in landing order, their completion PRs opened, the lane's State `done`, and its session retired or given its next plan.
 
-The [Lead responsibilities](../leader.md) continue to apply. The plan level is always the orchestrator's to answer for: its managers merge task branches and run the plan's reviews, and it runs each finished plan's full proof (its brief may name someone else for any of these); each plan's reviews are its manager's ([review workstream](../manager/review.md)). The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
+The [Lead responsibilities](../leader.md) continue to apply. The orchestrator answers for every plan and its full proof. The plan manager or, in a deployer lane, the orchestrator owns [reviews](../manager/review.md) and task integration. The brief records delegations. The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
 
 ## Grouping and route criteria
 
 **Same lane** when plans:
 - edit the same files, or one builds on another: the lane runs them in order and owns the merges between them;
 - need the same fixture, machine or live setup;
-- are small and independent, so a session each would cost more in setup and in the owner's attention than it saves. They run side by side, one manager each.
+- are small and independent, so a session each would cost more in setup and in the owner's attention than it saves. They can run side by side through one deployer or separate managers.
 
 **Its own lane** when a plan:
 - is a loop or taste plan, worked in rounds until it is right: it absorbs its orchestrator, and a plan sharing the lane starves;
 - needs a quiet machine: measure in a [separate session](../../shared/workstreams/measurement.md);
-- would put a third manager on one machine at once.
+- requires a separate machine because measured contention would block other plans.
 
 **Start a fresh session at a landing** once a lane's session has used about half its context; a long session loses its early decisions. Never hand over mid-plan ([start-session step 10](../../shared/workstreams/start-session.md#procedure)).
 
@@ -73,6 +73,8 @@ Write the chosen split into the release page's Lanes table (lane, plans in order
 
 Write each lane's brief from the [lane template](../../../templates/release/lane.md). Each plan's `Run start` line is a pointer to it, and each plan's cards in `tasks.md` are sized to the [run contract's routes](../../shared/run-contract.md#routing-and-bindings) (most cards `N`; `X` only for the one subtle change; `S` only where a wrong call silently accepts a bad result). Merge the brief and cards to `main` first: an unmerged brief or `Run start` reads as `Pending` and a careful orchestrator stops. A plan that grows mid-run gets its own plan number rather than cards bolted onto another plan.
 
+[Rehearse the lane](../../shared/workstreams/sense-check.md#rehearse-a-lane) against the other lanes before requesting the go. Link the verdict from the brief. For work spanning releases, check [what can start early](../../shared/workstreams/scope-release.md#decide-what-can-start-early).
+
 Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pending` until the owner gives the go on that brief**, in their own words, recorded with a link. The go is for that brief only. A message from the Lead's session arrives as peer data, not as the owner's go.
 
 ## 4. The owner sends each launch
@@ -85,8 +87,10 @@ Each brief names one option under its "How it runs". Judge by the work, not the 
 
 | Option | What it is | Choose it when |
 |---|---|---|
+| **hosted** with programmatic dispatch | One deployer uses [explicit worker bindings](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) across all plans. The [orchestrator](../orchestrator/orchestrate-deployer-lane.md) owns judgment, exceptions and reviews. Leave the deployer unassigned during preparation. | The owner selects Muse Ember for N and Astra for X and S without per-plan managers |
 | **hosted** | One Claude orchestrator in a cloud session manages each plan itself and runs a Codex worker per card by `codex exec` on the card's route (Luna, Terra, Sol or Astra), each wrapped in a subagent; Claude workers are the fallback. A Codex manager (a Codex process this session hosts in its container) only when the brief says so, with its reason. See the [lane procedure](../orchestrator/lane-orchestrator.md) and [Codex in Claude cloud](../../shared/workstreams/codex-in-claude-cloud.md) | The plan is carded and its cards are mostly Codex-sized, or the lane has no ChatGPT route |
-| **chatgpt** | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |
+| **chatgpt** with one deployer | The [deployer](../deployer.md) dispatches across the lane and handles mechanical acceptance. The [orchestrator](../orchestrator/orchestrate-deployer-lane.md) owns judgment, exceptions and reviews. No per-plan managers. | Ready cards across plans share a dispatch procedure |
+| **chatgpt** with managers | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |
 
 A hosted orchestrator that also holds the manager role takes the **higher** of the orchestrator route ([leader.md](#grouping-and-route-criteria)) and the [manager route](../orchestrator.md#choose-the-managers-route). A Codex manager hosted in the container is the brief's stated choice, not a default; a Codex desktop manager runs only in a `chatgpt` lane, from the owner's paste; [codex-in-claude-cloud.md](../../shared/workstreams/codex-in-claude-cloud.md) holds that statement.
 
@@ -125,13 +129,13 @@ Record rulings on the [brief ladder](../../shared/workstreams/release.md#keep-th
 
 **Each review (release-gate and cross-lane PRs):** accept and merge, or list the rework on the PR. Accept a gate only after the reviewer injects the realistic failures in its brief and sees the gate reject them. Judge against that threat model and leave crafted bypasses out of the findings.
 
-**Fixes are task work, however small.** Claude sessions and their sub-agents diagnose, review, prove, merge, pin and run CI. They don't write the fix. Put the diagnosis in the rework or a new task: the failing ids, the cause, the suggested change and the May touch list. If ChatGPT fails or shows a limit, retry it, or start a fresh session at the branch head. Otherwise wait, because taking the work over costs more than the wait.
+**Fixes are task work, however small.** Claude sessions and their sub-agents diagnose, review, prove, merge, pin and run CI. They don't write the fix. Put the diagnosis in the rework or a new task: the failing ids, the cause, the suggested change and the May touch list. For a programmatic lane respect its worker bindings. In a `chatgpt` lane, if ChatGPT fails or shows a limit, retry it, or start a fresh session at the branch head. Otherwise wait, because taking the work over costs more than the wait.
 
 **Judge like a light gatekeeper.** Count failures as distinct test ids from complete logs, never as pytest's summary counters, which repeat entries. A plan's review findings become task rows or recorded declines by the [review workstream](../manager/review.md); for a pull request no plan owns, block only on wrong results accepted, data or install damage, a real security or custody hole, or a regression from base, and file its follow-ups as one issue in astrid-dev, marked `backlog` and linked from the PR. A `tasks.md` row is for work the release must do. A regression the candidate introduced is fixed in its packet. A defect that predates it gets an issue and a test that stays executed and visibly failing. Changing an existing assertion, including turning a gate's limit into an observation, is the owner's call unless they have delegated it.
 
 **Keep work moving. Every hop between sessions costs up to an hour.**
 - **Rule conditionally.** When a gate needs one more result, rule it with its condition and its next step attached, for example "merge when this run shows no new ids; if one is harm-class, cut a task". That way nobody comes back to you.
-- **Keep managers up.** A ChatGPT chat runs for a window of about two hours, and a board comment can't wake it. Never stand one down while its plan may still need chats. When one goes quiet with work waiting, give the owner the exact text to paste to resume it.
+- **Keep managers up in manager lanes.** A ChatGPT chat runs for a window of about two hours, and a board comment can't wake it. Never stand one down while its plan may still need chats. When one goes quiet with work waiting, give the owner the exact text to paste to resume it.
 
 When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Bring what exceeds your authority to the owner.
 

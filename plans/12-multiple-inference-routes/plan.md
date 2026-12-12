@@ -2,7 +2,7 @@
 
 **Project:** Wan2GP as a second engine on the one generation path
 
-**Goal:** Add Wan2GP as the second engine on Plan 32's one generation path, sharing placement, lease and the remote-machine route, with only its own setup and run step.
+**Goal:** Let creators explicitly choose Wan2GP for a supported video job on the same local or rented machine path as ComfyUI, with H3 still the video default.
 
 **Status:** queued
 
@@ -10,44 +10,36 @@
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** 6–9 engineering days for the proposed Release 18 Agent slice, excluding live qualification.
 
-**Waiting on:** scope agreement; Plan 32 T6 (scoping and the Linux recipe can start alongside Plan 32 T2)
+**Waiting on:** Release 18 lane go, owner disposition of the legacy E1 prerequisites, and Plan 32 F3 integrated handoff.
+
+**Start:** [Astrid agent start](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Portable generation brief](../../releases/18/briefs/portable-generation.md).
 
 **Vision gaps:** [Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary) · [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
-**Contributes to closure:** F-008 step 3: a second engine (Wan2GP) on the same path. Milestone C.
+**Contributes to closure:** F-008 step C, a second engine on the shared generation path. The live results belong to [Plan 34](../34-real-gpu-proof/plan.md).
 
-**Contributing:** [Astrid development skill](../../agent/start.md).
+## Outcome and scope
 
-**Draft; not ready for execution.** Wan2GP becomes the **second engine on the one generation path** that [Plan 32](../32-generation-placement-targets/plan.md) builds. It shares the same Placement, lease and remote-machine route as ComfyUI through VibeComfy, which stays primary, and adds only its own `align` and `execute`. Current status and owner remain in the [project queue](../../README.md).
+The proposed Release 18 slice lets an explicit video request choose `wan2gp.generate_video`. Describe, preview and execution must agree on the entry, engine contribution, machine platform and verified recipe. A mismatched request fails before provisioning. Unpinned default video stays on H3 through VibeComfy. A user can still select an attached ComfyUI server without transferring ownership.
 
-## Goal and scope
+Implement the existing Wan2GP engine methods, Linux environment and model locks, a native persistent session, and engine resolution for both bundled and admitted installed resources. Bound the first case to one documented text-to-video model and Linux platform with reproducible inputs. Publish the exact support limits. Do not equate an installed recipe with working inference.
 
-- **Included:**
-  - Wan2GP as a `generation.engine` contribution from the `wan2gp` pack (the extension point Plan 32 T2 declares), with a manifest saying `engine: wan2gp` and naming its base environment;
-  - Wan2GP's `align` (environment and models on that machine) and `execute` (today an in-process persistent session: `shared.api.init` → `submit_task`, used through `_ManagedWanChildAdapter`, `core/execution/generic_host.py` ~969), returning output files in the job directory;
-  - a Linux recipe (today the only recipe is Windows cu128) and a filled models lock (empty today);
-  - running it locally and on a RunPod machine through Plan 32's route, with model load and unload inside the engine's `execute`, and models pre-fetched into the storage volume;
-  - `wan2gp.generate_video` as an explicit-only video entry (MiniMax H3 stays the default).
-  - **Per-project generation settings, and Wan2GP rows (owner, 9 Nov).** Plan 32 T6d puts the user's generation settings (the Placement default and the default-entry pins) in the Runtime's per-user store, `/v1/app-state/user/generation`, in an engine-neutral shape (entries named by `{pack, entry}`, engines and machines by contribution id). This plan adds the per-project scope: a Runtime project document kind for the same shape, resolved as request → project → user → pack default, with checkout and checkin per project. It replaces the project `vibecomfy.toml` override for Astrid settings. Wan2GP adds only rows (its entries and `engine: wan2gp.<contribution>`), with no new settings shape.
-- **External process ownership:** attaching to an external server does not transfer ownership of its process or GPU. Never stop or kill a user's server or unload models the route did not load or own.
-- **Deferred:** an attached, user-owned Wan2GP instance. It has no endpoint or object_info equivalent, so it waits until one is defined. Also deferred: other inference backends.
-- **Still undecided:** hardware and models for the real inference proof; whether the Wan2GP pack is installed by default.
+## Existing work and decision
 
-## What we build on
+The [source map](inputs.md#source-identities) identifies the registered Wan2GP stub, Windows recipe, existing native session and qualification refusals. Use the existing `generation.engine` contract and [Plan 32](../32-generation-placement-targets/plan.md) job. Keep the provider unaware of the engine's graph, settings and model loader. Remove duplicate engine choice in the SDK, host and shipped worker. Retain the host's attempt authority and the machine's cancellation and settlement responsibilities.
 
-The starting premise is that VibeComfy is already the primary route and some setup and instance-connection infrastructure is reusable. Treat this as unverified until current-source inspection. Map the existing generation contract, pack boundaries, setup paths, and ownership/custody/lease primitives before choosing implementation. The [consistent generation plan](../02-consistent-generation/plan.md) and [pack plan](../06-packs/plan.md) are context to verify at start, not proof of current implementation or source identity.
+## Sequence and readiness
 
-## Sequence
+[Tasks](tasks.md) start with a read-only reconciliation of the 10 November order. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. No task here requires its implementation. This queued proposal grants no run, machine, spending or publication authority.
 
-1. **Scoping and the Linux recipe**, in parallel with Plan 32 T2–T5: map the current Wan2GP pack and its session, then build a Linux recipe and a models lock.
-2. **Wiring, after Plan 32 T6:** contribute `wan2gp` to the `generation.engine` point, with its `align` and `execute`. Replace the host's Wan2GP-specific branches (`generic_host.py` ~11673, ~12497) with that engine entry.
-3. **Real inference:** run Wan2GP locally and on a RunPod machine through the same placement and lease. A warm second job loads nothing new. Prove failure, cancellation and release; controlled failures may use fixtures, but successful inference must be real.
-4. **Record unsupported combinations**, and confirm that explicitly selected external inference stays usable.
+## Interfaces and handoff
 
-See [tasks.md](tasks.md) for the draft work outline and [inputs.md](inputs.md) for provenance and source identities to establish.
+Consume the exact integrated F3 Agent SHA and its admitted job, placement, trust and result contract. W4 hands [Plan 17](../17-vibecomfy-extensibility/plan.md) a callable entry and qualified engine reference for its independent workflow, [Plan 47](../47-pack-stress-tests/plan.md) a digest-checked installed engine resource path, and Plan 34 a reproducible Linux case. Record the exact tested tree, recipe and dependency digests, selectors, refusals and outstanding claims. Link the integrated Agent PR and completion record when they exist.
 
 ## Completion
 
-Wan2GP runs a real generation through the same path as ComfyUI, locally and on RunPod, chosen only by `manifest.engine`; VibeComfy remains primary. Focused lifecycle evidence covers failure, cancellation, cleanup/release, and contention. Existing external instances and unrelated loaded models remain untouched, and unsupported hardware, model, or environment combinations are recorded. This draft does not yet define executable tasks, routes, exact selectors, or source identities; those must be scoped before dispatch. Follow the existing [shared run contract](../../agent/shared/run-contract.md) and its execution/publication authority limits.
+The engineering handoff requires a second stub and the actual Wan2GP pack through identical public, host and worker boundaries on CPU doubles. Show the selected engine alone executes, a warm repeat reuses the same verified environment, changes invalidate reuse, cancellation and contention preserve custody, and corrupt resources or unsupported choices fail closed. Preserve H3 results, external process ownership and unrelated models. No engine-specific provider changes.
+
+Real local, RunPod and Modal successes, cold installation versus warm reuse, live cancellation, cleanup, costs and output evidence remain Plan 34 claims on the joined candidate. A missing row stays visible. Plan 47 owns the independent installation proof. Neither CPU results nor W4 alone close portable generation. See [retained commitments](inputs.md#owner-decisions) for project settings, external Wan2GP and installation policy.
