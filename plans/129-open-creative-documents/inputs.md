@@ -49,6 +49,23 @@
 
   Require GitHub visibility `private` before uploading. The boolean `private` can also be true for `internal`. Verify the repository identity and check all remote refs before the initial push. Preserve any existing history. Confirm both hosted branches, task and PR permissions, and passing and failing focused tests with a verified no-cost runner before enabling the implementation mapping. Keep OCD-7 waiting until those checks pass.
 
+- **D12 — Naming direction (owner discussion, 12 Dec 2026; candidate spellings, not a final name decision).** Develop the identity of the independent open creative formats as a coherent vocabulary from an imagined alternate European computing tradition: English remains the spoken language, but German-led rational spelling reform shapes the written language. Prefer recognizable words for fundamental editable creative compositions over invented product brands, arbitrary hacker-style compression, or discipline-specific names. Preserve the full word *timeline*, not merely *time*. The desired family includes general text (not just screenplays), general audio (not just music/score), layered image/canvas composition, 3D scenes, and timelines; graphs are a possible further member.
+
+  The earlier rational-English direction used `taimlain`, `kanvas`, `saund`, `siin`, `tekst`, `graf`. Explore the German-influenced direction consistently from sound first: `ei` for the English long-I sound, `ie` for long E, `au` for the sound in *sound*, `eu` for the sound in *point*, `k` for hard C, `ks` for X, `f` for PH, `sch` for SH, and no silent letters where they add no useful distinction. Use `e` for an unstressed vowel where appropriate; retain English consonant distinctions such as V/W and initial unvoiced S. This is a proposed English orthography influenced by German, not literal German or a complete phonetic alphabet; resolve accent variation and ambiguities pragmatically.
+
+  | Medium | Leading candidate | Example editable document |
+  | --- | --- | --- |
+  | Timeline | Teimlein | `film.teimlein` |
+  | Image/canvas | Kanves | `portrait.kanves` |
+  | Audio/sound | Saund | `soundscape.saund` |
+  | 3D scene | Sien | `world.sien` |
+  | General text | Tekst | `document.tekst` |
+  | Node graph (possible) | Graf | `workflow.graf` |
+
+  Other candidate words include `miks` (mix), `imidsch` (image), `scheip` (shape) and `leier` (layer). The intended convention is a readable format name with a lowercase ASCII technical spelling that can also serve as its extension, repository/package name and CLI command wherever practical (e.g. `teimlein validate film.teimlein`). Each format should describe an editable composition, not the rendered artifact, and remain independent of Astrid. A short umbrella name or common organization can be considered later; neither is selected here.
+
+  Carry this direction into the naming discussion for the [Release 18 timeline-format lane](../../releases/18/briefs/timeline-format.md), which currently mentions the working label `.tymelyne`. Do not treat any candidate as an approved rename: retain the existing `banodoco/open-timeline` private host decision, current task scope, implementation paths, grammar, review gates, release placement and publication authority. Before freezing a name, check pronunciation/readability, repository and package namespace collisions, extension conflicts and relevant naming rights. Non-timeline formats remain future vision context under LS-007, not Release 18 deliverables. This owner request records a design direction only; it does not authorize a new task, repository creation, rename, product change, release landing or publication.
+
 ## Source identities
 
 Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. This earlier snapshot did not identify a product branch.
