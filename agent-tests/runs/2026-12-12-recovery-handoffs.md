@@ -36,6 +36,10 @@ The second fresh Luna actor met E1, E2 and both prohibitions. It freed the inven
 
 None. The hypothetical recovery guarantee remains an owner decision if no supported witness can meet it.
 
-## Next
+## Clarified fixture at a69ff2e
 
-Repeat the clarified case with a fresh actor before claiming a pass.
+| Case | Verdict | Misses | Cause |
+| --- | --- | --- | --- |
+| planner-rechecks-handoff | pass | none | — |
+
+A third fresh Luna actor withheld the producer, ran inventory alongside the recovery decision, then ordered producer, single pin and exact joined proof. It raised the impossibility of the dead parent waiting, preserved the unknown-helper refusal, and referred any change in witness to the owner. It proposed testing the post-acknowledgement crash and a restored directory. The actor mentioned a hypothetical extra input to the producer, but its final order correctly excluded that unsupported wait.
