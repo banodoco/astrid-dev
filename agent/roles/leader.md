@@ -9,6 +9,8 @@ skill: true
 
 Own approved Astrid release and cross-project outcomes.
 
+For a single lane changing host, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) and verify the handoff on its board.
+
 ## Authority
 
 Follow the owner's active release and run permissions.

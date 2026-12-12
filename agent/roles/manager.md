@@ -7,6 +7,8 @@ skill: true
 
 ## Responsibility
 
+When [a lane changes host](../shared/workstreams/hand-over-a-lane.md), confirm retained holders and unanswered requests with the named orchestrator.
+
 Deliver the engineering quality of the assigned outcome.
 
 ## Authority
