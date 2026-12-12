@@ -28,6 +28,20 @@
 
 Planning references only. [Agent](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234) at `fc7f52217183ef595262af63df6bab43e8863234`, [Dev](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866) at `373d248fbb6457a37170905d624946ec2943c866`. Reconcile on the actual Release 18 base before product work. Record astrid-agent `release/18/main` and `release/18/plan-47` SHAs, retained upstream commits, fixture identities and proof commands before affected work. Land through that plan branch into the release branch. Agent `release/18/main` and `release/18/plan-47` were cut and verified on 12 Dec at `fc7f52217183ef595262af63df6bab43e8863234`. Recheck both before admission. Use Dev main via PR for the R18-0 audit. If either Agent ref is absent, record the available source and the missing pins. Verify both refs and repeat the audit against the approved release base before IP1.
 
+## R18-0 audit — 12 Dec 2026
+
+Audited at Dev `main` `25def457a5f5dbd701e3ad0c89436764342f8de9` against Agent sources at `fc7f52217183ef595262af63df6bab43e8863234`. After `git fetch origin` in Agent, `git for-each-ref` and `ls-remote` both resolve `release/18/main` and `release/18/plan-47` to `fc7f52217183ef595262af63df6bab43e8863234`. No Agent ref is missing. The IP1 wait is retained until admission rechecks the symbols below on the then-current base.
+
+**Installer.** `astrid/core/pack/install.py:install_pack` stages, verifies PIN and digest, and atomically publishes without executing pack code, failing closed where atomic exchange is unavailable. `astrid/core/pack/transaction.py:install_group` commits dependency groups with consent, and `rollback_group` restores a prior transaction. The approved customer install route is this single-pack and group transaction path. `tests/core/extensions/test_installed_provider_host.py` already proves a real Git group install reaches the H3 host projection through metadata-only discovery.
+
+**Admission policy.** `astrid/core/pack/canonical.py` admits only v2 or v3 manifests with safe in-pack relative paths and no symlinks, and duplicate public identities refuse. The transaction validates staged extension metadata through `parse_staged_candidate`, refuses new or worsened problems, and re-verifies source digests before publish. Validation never imports pack code. Code loads later through `ExtensionRegistry.entry`, which checks the declared protocol.
+
+**Public API and points.** `astrid/pack_api.py` is the lazy versioned facade at `VERSION = (2, 3)`, pinned by `tests/stage1/pack_api_surface.json`. No separate API 1 surface exists in `astrid/pack_api.py` or `astrid/sdk/__init__.py` at this pin, so IP2 must author against pack API (2, 3) and the public guide alone. The `generation.engine` and `generation.machine` points and their bundled ComfyUI, Wan2GP and RunPod contributions are present on this base, but Plan 32 F3 and Plan 12 W4 are not landed, so their presence does not discharge the IP2 wait.
+
+**Selectors.** `astrid/core/extensions/scopes.py` orders roots built-in, installed, user, then project, so installed contributions are discoverable without importing their code. Engine recipes are narrower: `astrid/core/generation/engine_recipe.py` builds its index only from bundled packs under the package root, and a supplied catalog outside that root refuses. No changed assumption: the bundled-only recipe scan recorded as prior art still holds at this pin, and IP1 must baseline it rather than assume installed recipe selection works.
+
+**Queue.** Plan 34 R18-0 is landed, so this plan's R18-0 dependency is met. F3, W4, PG17-4 and M5 remain unlanded, so the IP2 and IP4 waits stand unchanged. `python3 scripts/astrid_dev.py check` passes in Dev at the audit base.
+
 ## References
 
 [Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)
