@@ -224,6 +224,19 @@ class SignalTest(unittest.TestCase):
         boards.assert_called_with("99")
         self.assertIn("no boards found for release 99; nothing was checked", out.getvalue())
 
+    def test_health_discovers_once_and_propagates_missing_page(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(release="17", only="load", flags_since=None, hours=2.0, json=False)
+        page = [c(i, 1, "STATUS") for i in range(100)]
+        with patch.object(bh, "health_boards", return_value=[{"number": 2822}]) as discover, \
+                patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=[page, page, ValueError("page unavailable")]) as api, \
+                patch.object(bh, "run") as run, self.assertRaisesRegex(ValueError, "page unavailable"):
+            bh.main(args)
+        discover.assert_called_once_with("17")
+        self.assertEqual([call.args[0].split("&page=")[1] for call in api.call_args_list], ["1", "2", "3"])
+        run.assert_not_called()
+
     def test_load_counts_asks_per_sender_hour(self):
         many = [c(i, 10 + i, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "q")) for i in range(1, 9)]
         self.assertEqual(len(bh.load(ctx(many, hours=2))), 1)
