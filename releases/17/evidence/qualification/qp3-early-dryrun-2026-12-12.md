@@ -81,3 +81,22 @@ Scope: witnesses are exact test-id, test-file path, workflow-file, script, make-
 - **Q8:** deferred to Release 18; no witness is expected.
 - **NOT STATED entries** (for example `94-I`, `94-J`, `38-RS`, `scripts/journey_update_rollback.py`, `windows-journey.yml`): command unknown from the checklist files. Whether each is missing or merely undocumented is not yet established; no gap card is raised until that is read from the plan and repo. None is claimed missing here.
 - Cards raised: none.
+
+## Addendum: documented witnesses resolved from the NOT STATED list (12 Dec)
+
+An N unit searched Plans 94, 38, 122, 115 and 124 and the file lists of the four checkouts (spot-checked: every cited path below exists in the astrid-agent checkout at `f7efe996`). These plan-documented witnesses were then run once each on plain CPU with `env/agent-pytest.sh` in place of the plan's `PYTHONPATH` form (`94-H`'s `scripts/generate_setup_skill_mirror.py` was not run: it rewrites files).
+
+| Witness | Selection | Result at agent `f7efe996` |
+|---|---|---|
+| 94-B | five files at `plans/94-…/tasks.md:106` | 2 failed, 136 passed, 1 warning (287.48 s) |
+| 94-F | five files at `tasks.md:109` | 2 failed, 151 passed (46.10 s) |
+| 94-H | five files at `tasks.md:111` | 76 passed, 1 warning (156.99 s) |
+| 122 I9 | two selectors at `items.md:59` | 2 passed |
+| 122 I3 | `tests/packs/rendering/test_remotion_attempt_temp.py::test_sweep_122_i3_long_data_root` | 1 skipped, exit 1: "needs a non-root user"; not exercised, not a pass |
+| 94-P | `tests/integrations/test_runpod_dry_live_seam.py` | 7 deselected, exit 5: the repo's default `-m` expression deselects them; not exercised, not a pass |
+
+The four failures (`test_download_compute_gate.py::test_r112_live_external_imports_refuse_before_link_or_fetch[False]` and `[True]`, `test_computes_rung.py::test_r112_live_prestartup_mismatch_cannot_borrow_isolated_success`, `test_computes_rung.py::test_r112_actual_selected_process_is_a_justified_positive_control`) are in none of the recorded inherited lists (`preexisting.txt`, `full-unit-inherited.txt`). They also fail in the plan's own form `PYTHONPATH=.:../astrid-runtime:../vibecomfy python -m pytest …` (4 failed in 2.96 s). Each failure message is `ModuleNotFoundError: No module named 'astrid'` raised by a `main.py` that the test's live fixture runs in a subprocess. The cause is therefore probably this worker environment, but that is **not established**. Hosted CI on `f7efe996` was cancelled (only `boundary` succeeded, `unit` failed) and gives no by-id result for these tests. Classification: unclassified, not a regression claim, not a pass. Needed: read these four ids from a complete hosted CI run on this head, or a run with an environment where the fixture can import `astrid`.
+
+Not exercised on plain CPU and therefore still open: 122 I3 (needs a non-root user), 94-P (deselected by default; the no-spend negatives are not run), 94-I and 94-J (no command: evidence and a manual tester loop), 38-RS (Runtime #136 + #137 commands not run here).
+
+Documentation gaps found (witnesses with no command in the checklist files): 94-I (matrix evidence only), 94-J (manual loop), Plan 67 R, CC-13a to CC-15, `engine_deps` lane, LM-1 to LM-6 and LM-R, CD-J, 29-J1, R16-31-x, CS-12 and CS-14 (their plans are not in the provided plans directory or say "not landed"). They are not shown missing; the owners' plans must be read. Gap cards raised: still none.
