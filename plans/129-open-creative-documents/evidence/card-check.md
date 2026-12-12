@@ -1,9 +1,9 @@
 # Card check before launch
 
-11 Dec 2026 · [Prepared queue](../tasks.md). All rows also need the lane go and the pre-dispatch path, environment, test and source checks in the queue header. These are dependency findings for planning. Refresh against the actual candidate and [card standard](../../../agent/shared/workstreams/sense-check.md#card-check) before readiness. No row is marked runnable.
+11 Dec 2026 · [Prepared queue](../tasks.md). All rows also need the lane go and the pre-dispatch path, environment, test and source checks in the queue header. These are dependency findings for planning. Refresh against the actual candidate and [card standard](../../../agent/shared/workstreams/sense-check.md#card-check) before readiness. The 12 December check below updates OCD-1 only.
 
 ```text
-OCD-1 | WAITING on design go and source access
+OCD-1 | Design go and source reads confirmed 12 Dec. First card alone after main readiness and claim.
 OCD-2 | WAITING on OCD-1
 OCD-3 | WAITING on OCD-1
 OCD-4 | WAITING on OCD-1
@@ -35,3 +35,14 @@ OCD-11c | WAITING on OCD-11b
 R | WAITING on OCD-11c
 OCD-12 | WAITING on R and accepted distribution terms
 ```
+
+## Source access check · 12 Dec 2026
+
+The owner authorized investigation and design through RS1. The parent resolved these main heads separately via GitHub. They identify readable inputs for OCD-1. They do not prove an installed combination, compositor behavior or a product baseline.
+
+- [Agent](https://github.com/banodoco/astrid-agent/tree/3bff5f5358fdf89ee5a331245042e56c48838b4e)
+- [App](https://github.com/banodoco/astrid-app/tree/ee1c866a92980468bdce2b1f82c88aa5ea1a1fb7)
+- [Runtime](https://github.com/banodoco/astrid-runtime/tree/958814ba037c217d4b8435e45a26f330b316a4b5)
+- [Timeline schema](https://github.com/banodoco/timeline-schema/tree/8c797753b38849b2afcbdc35db92de610d4b9883)
+
+Before admission confirm worker read access and the exact records base. Verify the source manifest and shot trace manually against the pinned files in addition to the records PR checks.

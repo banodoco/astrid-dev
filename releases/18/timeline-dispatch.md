@@ -1,24 +1,24 @@
-# Timeline dispatch on standby
+# Timeline dispatch and supervision
 
 [Release 18 build](briefs/timeline-format.md) · [Release 19 integration](../19/briefs/timeline-integration.md) · [Scope PR](https://github.com/banodoco/astrid-dev/pull/4053)
 
-**Stopped by owner on 11 December 2026.** The scope is merged. Both lanes remain prepared. No active timers, boards, reservations or worker starts. The routing lines in the briefs describe the proposed deployment. Start requires a new owner instruction.
+**Owner launch, 12 December 2026.** The shared Codex parent supervises Plan 129 through RS1 and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. No implementation, spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
 
 ## One orchestrator and two dispatchers
 
-Use one accountable Codex session with a separate mailbox per lane, one dispatcher session per brief and no plan managers. After authorization set these three recurring tasks on a host with the required tools and persistent run records. Keep one scheduler per role. Each invocation resumes its own identity and reads the last processed board comment before acting. Record the schedule ID, next run and first successful STATUS. Disable a lane’s timer on pause or closure and stop the shared timer when neither lane is running.
+One Codex parent, `timeline-parent-20261212`, supervises [format #4074](https://github.com/banodoco/astrid-dev/issues/4074) and [integration #4076](https://github.com/banodoco/astrid-dev/issues/4076) separately. The [format deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075) handles reservations after admission. The 15-minute parent schedule is configured. Verify actual wakes separately. Worker timers are conditional on passing the checks below. Keep the integration timer off during preparation.
 
 | Session | Proposed Berlin time | Assignment |
 | --- | --- | --- |
-| Shared timeline orchestrator | Every 30 minutes at :23 and :53 | Sign as `timeline-format-orchestrator` and `timeline-integration-orchestrator` on their respective boards. Review both queues, decide exceptions and unblock work each pass. Give the owner one combined hourly summary at :53. |
+| Shared timeline orchestrator | Every 15 minutes | Sign as `timeline-format-orchestrator` and `timeline-integration-orchestrator` on their respective boards. Review both queues, decide exceptions and unblock work each pass. Report meaningful changes and decisions promptly. |
 | `timeline-format-deployer-manager` | :00, :10, :20, :30, :40, :50 | Plan 129 only. Own reservations, deliveries and proof intake for the standalone format. |
 | `timeline-integration-deployer-manager` | :05, :15, :25, :35, :45, :55 | Plans 130 and 102 only. Sequence shared files and pin the same package and product revisions. |
 
-The two ten-minute schedules are programmatic passes, staggered by five minutes. They add no browser or agent heartbeats. Keep the [30-minute role check-ins](../../agent/shared/workstreams/check-in.md#lane-cadence) separate. A dispatcher may refill available slots during its pass after reconciling receipts. Skip a duplicate wake while its prior pass is live. A stop takes precedence over a stale admission. Do not wait for the hourly report to surface lost work, conflicting reservations or a decision that stops the critical path.
+The two ten-minute schedules are programmatic passes, staggered by five minutes. They add no browser or agent heartbeats. Keep the [parent check-ins](../../agent/shared/workstreams/check-in.md#lane-cadence) separate. A dispatcher may refill available slots during its pass after reconciling receipts. Skip a duplicate wake while its prior pass is live. A stop takes precedence over a stale admission. Do not wait for the hourly report to surface lost work, conflicting reservations or a decision that stops the critical path.
 
 ## Model binding and capacity
 
-Record these requested families and proposed effort settings in the actual [run template](../../agent/shared/run-contract/run.yaml) after verifying availability on the selected host.
+Record these model bindings in the actual [run template](../../agent/shared/run-contract/run.yaml) after verifying availability on the selected host.
 
 | Work | Worker | Handling |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Three simultaneous disjoint tasks and three starts per pass **per lane across bo
 
 1. Re-read main, [start-session](../../agent/shared/workstreams/start-session.md) and the [deployer lane instructions](../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Confirm the owner's exact authorized tranche, Lead, review limits and exclusions. Assign actual session identities. Record a running brief with its go on main before enabling its timer. Preserve any consumed review counts.
 2. On the chosen host verify the checkout, pinned Otto, access to the named repositories and boards, exact branches and proof selectors. Confirm Muse Standard-mode authentication using the approved provider configuration and check the [Ember setup](../../agent/roles/deployer/ember.md) on that host. An installed binary or a local credential receipt does not verify provider access, inherited worker identity or billing. Check the current terms before starting. The [run contract](../../agent/shared/run-contract.md#muse-ember-route-for-n) records a free window ending 15 Dec 2026 at 23:59 Pacific. Prevent paid continuation without owner approval.
-3. Reconcile existing holders first. Open each lane and deployer mailbox once. Record their links, then use the readiness and claim transitions for each eligible plan. Link the plan boards in the brief. Each proposed review budget is one RS1 and two R rounds, subject to agreement. Refresh task waits from evidence. A row marked waiting stays waiting even after a prerequisite lands.
+3. Reconcile existing holders first. Open each lane and deployer mailbox once. Record their links, then use the readiness and claim transitions for each eligible plan. Link the plan boards in the brief. Preserve agreed limits and consumed counts. Refresh task waits from evidence. A row marked waiting stays waiting even after a prerequisite lands.
 4. Verify exact source and destination mappings before admitting a card. A records-only result belongs in astrid-dev. For 129 record the independent repository and base at OCD-6 before any implementation. For 130 and 102 distinguish read dependencies from writable repositories. Name each product base explicitly. Never give a multi-repository write to the single-repository runner.
 5. On explicit activation run one supervised pass per ready dispatcher. Verify board receipts, exact worker IDs, claim exclusivity and provider mode before filling the queue. No live conversion, publication, paid execution or product rollout follows from an orchestration go.
 
@@ -59,8 +59,11 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 ## Check-ins
 
-After activation use one shared orchestrator pointer at :23 and :53. Read both active briefs on main, reconcile each lane separately and use its own sign-off and board. Report cross-lane handoffs and unresolved decisions to the Lead. Verify both actual wake times. Stop a lane’s passes when it pauses or closes.
+Use one shared parent pointer every 15 minutes. Read both active briefs on main, reconcile each lane separately and use its own sign-off and board. Report cross-lane handoffs and unresolved decisions to the Lead. Verify both actual wake times. Stop a lane’s passes when it pauses or closes.
 
 > Hourly check-in as shared timeline orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/timeline-dispatch.md on banodoco/astrid-dev main.
 
-The two staggered ten-minute timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.
+When eligible, the two staggered ten-minute Ember timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.
+
+
+Set `"astra_transport": "native"` in each permit. An active Codex parent runs the supervised `--native-astra` pass and handles take/reply through proof. Never schedule an unattended native pass. Confirm the actual model and effort, preserve uncertain work, verify the current destination and exact run, then record the next owner and per-board cursors. Stop author admission after RS1, and stop the corresponding timer on pause or closure. Retire the shared parent when both scopes finish or the owner stops it.

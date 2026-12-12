@@ -2,11 +2,11 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** prepared — placement only, no session started
-**Go:** Pending
-**Orchestrator:** route S, session unassigned, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
+**State:** running — investigation and design through RS1 only
+**Go:** Owner, 12 Dec 2026. Investigate and design through RS1. Start OCD-1 alone after readiness and claim. Stop before OCD-6. No implementation, paid usage, release or publication.
+**Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
-**Board:** `board: lane timeline-format`, open at authorized startup
+**Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
 
 ## Outcome
 
@@ -28,7 +28,7 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 ## How it runs
 
-**Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) are inactive until a separate start decision.
+**Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including evidence locations, independent repository decision status and which design tasks are permitted.
 - **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run OCD-1 alone. Then allow up to three independent work items on separate surfaces. Agree the example and the time/identity interface before splitting model, clocks and test data. Reconcile interfaces before parallel client and producer work. No implementation under design-only authority.
@@ -41,23 +41,23 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 30 min at :23 and :53 | Unresolved design choices and first failing case | Lane closes or pauses |
-| Programmatic dispatch | Every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
+| Parent check-in | 15 min, shared parent | Unresolved design choices and first failing case | Lane closes or pauses |
+| Programmatic dispatch | When authorized, every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles
 
 - **Orchestrator:** accountable for 129, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
-- **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-format deployer` once opened. No plan managers.
+- **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
-- **Owner:** retains the decisions under Owner only. The option, capacity and review budget are planning proposals pending launch.
+- **Owner:** retains the decisions under Owner only. Owner approved at most one RS1 and two R rounds per plan on 12 Dec 2026. Only reviews within the current scope may start.
 
 ## Standing rulings
 
-- **Standby (owner, 11 Dec 2026).** “merge but await start”. No automatic activation, schedule, board, claim or worker. On a subsequent go use Muse Ember for N and Astra for X and S.
+- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
 - **Placement only:** the complete independent build belongs here. Product integration belongs to [Release 19](../../19/briefs/timeline-integration.md) (owner, 11 Dec 2026).
 
@@ -80,10 +80,10 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 ## Launch
 
-The owner sends the following after the go and [session preparation](../../../agent/shared/workstreams/start-session.md). The launch record supplies the creating session ID and actual Lead sign-off. No session exists yet.
+The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
 
 ```text
-Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Verify the creating session and Lead sign-off against the launch record and sign as timeline-format-orchestrator.
+Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-format-orchestrator.
 ```
 
 ## Status

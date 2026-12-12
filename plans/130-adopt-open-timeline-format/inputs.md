@@ -4,19 +4,19 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — Owner explicitly requested a separate Astrid adoption and migration project after independently building the open format on 2026-12-07. Next: review the actual Plan 129 deliverables and agree a bounded migration/cutover scope with a linked approval before dispatch.
+**Scope decision:** Pending — product work. Owner approved read-only preparation only on 12 Dec 2026. Owner explicitly requested a separate Astrid adoption and migration project after independently building the open format on 2026-12-07. Next: review the actual Plan 129 deliverables and agree a bounded migration/cutover scope with a linked approval before dispatch.
 
 **Prior art:** [Plan 129 design](../129-open-creative-documents/plan.md), [TimelineConfig](https://github.com/banodoco/timeline-schema/blob/main/typescript/src/schemas.ts), [Runtime composition schema](https://github.com/banodoco/astrid-runtime/blob/main/contract/schemas/shot-composition.json), [Agent authoring capabilities](https://github.com/banodoco/astrid-agent/blob/main/docs/timeline-authoring-capabilities.md), [Plan 102](../102-one-timeline-engine/plan.md), [Plan 126](../126-timeline-statuses/plan.md), [Plan 128](../128-pack-renderers-assembled/plan.md). Initial source observations are not integrated release qualification; inventory exact source revisions and consumers before implementation.
 
 **Approach:** Adopt the versioned independent contract rather than build an Astrid-specific fork. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) proposes the consumer boundary: representation/read/renderer migration here, generic engine in Plan 129, authoritative edit-provider and optimistic edit-preview cutover in Plan 102; compare in-place conversion, compatibility bridges and staged migration, preserving existing Runtime authority, IDs, history and render semantics. Prefer removing duplicate paths only after parity. No choice of storage migration or cutover strategy yet.
 
-**Challenge:** Independent [lane sense check](../../releases/19/evidence/timeline-integration.md) and [combined check](../../releases/19/evidence/timeline-handoff.md) accepted the prepared placement on 11 Dec 2026. The deeper [foundations review](../../releases/19/evidence/timeline-foundations.md) held six product claims. A fresh reviewer accepted the revised planning requirements on 11 Dec 2026. Product proof remains open. The technical design challenge at RS1 and the agreed review budget remain outstanding.
+**Challenge:** Independent [lane sense check](../../releases/19/evidence/timeline-integration.md) and [combined check](../../releases/19/evidence/timeline-handoff.md) accepted the prepared placement on 11 Dec 2026. The deeper [foundations review](../../releases/19/evidence/timeline-foundations.md) held six product claims. A fresh reviewer accepted the revised planning requirements on 11 Dec 2026. Product proof remains open. The technical design challenge at RS1 remains outstanding.
 
 **Proof and limits:** Require migration fixtures from real supported Astrid projects, lossless semantic and profile-specific render/audio parity, text/visual/API authority and recovery negative cases; exact fixtures and checks pending. Plan 129 can complete without this product proof.
 
-**Review rounds:** Pending — propose RS1 at most 1 round on identity mapping and recovery, then R at most 2 rounds on the integrated plan result. Total at most 3. The owner or delegated Lead agrees the budget before readiness. Planning sense checks are separate.
+**Review rounds:** Owner agreed 12 Dec 2026. RS1 at most 1 round on identity mapping and recovery, then R at most 2 rounds on the integrated plan result. Total at most 3. Planning sense checks are separate.
 
-**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** every 30 minutes while running, with an hourly summary. Stop on pause or closure.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Pending for product work. Read-only preparation only. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ## Owner decisions
 
