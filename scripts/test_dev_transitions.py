@@ -2431,6 +2431,16 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             unheld[0].startswith("CHECK EA-3b: names astrid-app, where the plan records no plan branch"),
             unheld)
 
+    def test_card_json_path_does_not_require_a_second_plan_branch(self):
+        from otto_dev import _dev_card_repositories
+
+        row = SimpleNamespace(outcome="Read config/astrid-runtime.json.", scope="machine_host.py")
+        self.assertEqual(_dev_card_repositories(row), set())
+        row.scope = "astrid-agent/config/astrid-runtime.json"
+        self.assertEqual(_dev_card_repositories(row), {"astrid-agent"})
+        row.outcome += " Change astrid-runtime."
+        self.assertEqual(_dev_card_repositories(row), {"astrid-agent", "astrid-runtime"})
+
     def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
         from otto_dev import _dev_task_ready_lines
 
