@@ -2,7 +2,7 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** running — investigation and design through RS1 only
+**State:** paused — the approved investigation and design scope ended at RS1 on 12 Dec 2026
 **Go:** Owner, 12 Dec 2026. Investigate and design through RS1. Start OCD-1 alone after readiness and claim. Stop before OCD-6. No implementation, paid usage, release or publication.
 **Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
@@ -91,5 +91,9 @@ Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. 
 ```
 
 ## Status
+
+[RS1 returned HOLD](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) on the [six design records](https://github.com/banodoco/astrid-dev/tree/becf9b9f63c012f191380857c689302a2d445a34/plans/129-open-creative-documents/evidence). Its only round closed with two nonblocking findings. Keep RS1.1 and RS1.2 for a future authorized pass. Both touch the same inventory file, so run them in sequence. Keep the timer off and admit no work until the owner agrees a next scope.
+
+The reviewer recommends comparing a constrained OpenTimelineIO profile with a small editable document. The test would trim only the second placement, update its shared source while the first stays pinned, then reopen both and reject a conflicting revision. The owner has yet to choose the v0 scope, repository, rights and maintainers. No experiment, OCD-6 or implementation has been authorized.
 
 Read `python3 scripts/astrid_dev.py release status 18` and the lane board once opened. Progress lives in the linked task tables.
