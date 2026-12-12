@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "releases/18/evidence/generation/schema.json",
+  "title": "Release 18 generation evidence: frozen expectation and redacted observed receipts",
+  "description": "Two records compared by check_receipts.py (stdlib only; this file documents the contract). expected.json is frozen by the Lead before any attempt; candidate.json is the Qualifier's separate redacted observed index. Cells A-G of the supplement plus every standing-gate (slot, placement) cell are required and must be passed.",
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "required": ["app", "runtime", "agent", "vibecomfy", "runpod_lifecycle", "pack_digest", "worker_image_digest", "host_recipe_digest", "worker_recipe_digest", "model_locks_digest", "device", "driver"],
+      "properties": {
+        "app": {"type": "string"}, "runtime": {"type": "string"}, "agent": {"type": "string"},
+        "vibecomfy": {"type": "string"}, "runpod_lifecycle": {"type": "string"},
+        "pack_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "worker_image_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "host_recipe_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "worker_recipe_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "model_locks_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "device": {"type": "string"}, "driver": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "expected": {
+      "type": "object",
+      "required": ["schema_version", "candidate", "budget_cap_usd", "project_id", "slots", "slot_placements", "required_cells", "approved_outbound_fields", "common_inputs", "tool", "expected_outputs", "e_expected_origins", "managed_cases", "billable_cells"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "candidate": {"$ref": "#/$defs/candidate"},
+        "budget_cap_usd": {"type": "number", "minimum": 0},
+        "project_id": {"type": "string"},
+        "slots": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "slot_placements": {"type": "object", "additionalProperties": {"type": "array", "items": {"enum": ["runpod", "local", "attached"]}}},
+        "required_cells": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "approved_outbound_fields": {"type": "array", "items": {"type": "string"}},
+        "common_inputs": {"type": "object", "required": ["fixture_digest", "prompt", "seed", "input_digest", "frame_count"], "properties": {"fixture_digest": {"type": "string"}, "prompt": {"type": "string"}, "seed": {"type": "integer"}, "input_digest": {"type": "string"}, "frame_count": {"type": "integer", "minimum": 1}}},
+        "managed_cases": {"type": "object", "required": ["F.fal-image", "F.wavespeed-music"], "additionalProperties": {"type": "object", "required": ["provider", "operation"], "properties": {"provider": {"type": "string"}, "operation": {"type": "string"}}}},
+        "billable_cells": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+        "tool": {"type": "object", "required": ["tree_id", "tool_digest"]},
+        "expected_outputs": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}},
+        "e_expected_origins": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}},
+        "managed_operations": {"type": "array", "items": {"type": "string"}},
+        "hybrid_cases": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "observed": {
+      "type": "object",
+      "required": ["schema_version", "candidate", "project_id", "cells", "e_selections", "settlements", "spend", "resources", "census"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "candidate": {"$ref": "#/$defs/candidate"},
+        "project_id": {"type": "string"},
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "status", "output_digest", "project_media_id", "outbound_fields"],
+            "properties": {
+              "key": {"type": "string"},
+              "status": {"enum": ["passed", "failed", "not_run"]},
+              "output_digest": {"type": "string"},
+              "project_media_id": {"type": "string"},
+              "outbound_fields": {"type": "array", "items": {"type": "string"}},
+              "pack_digest": {"type": "string"},
+              "input_digest": {"type": "string"},
+              "provider_request_id": {"type": "string"},
+              "provider": {"type": "string"},
+              "operation": {"type": "string"},
+              "project_id": {"type": "string"},
+              "overwrite": {"type": "boolean"},
+              "asset_id": {"type": "string"},
+              "refused_engine_control": {"type": "boolean"},
+              "reopened_asset_ids": {"type": "array", "items": {"type": "string"}},
+              "acceleration_claimed": {"type": "boolean"},
+              "acceleration_evidence": {"type": ["object", "null"]},
+              "outbound_request_count": {"type": "integer", "minimum": 0},
+              "submissions_after_disable": {"type": "integer", "minimum": 0},
+              "duplicate_publication": {"type": "boolean"}
+            }
+          }
+        },
+        "e_selections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "implementation", "destination", "tool_digest", "tree_id", "prompt", "seed", "frame_count", "input_digest", "entry", "qualified_owner", "worker_resource_id", "worker_origin_digest", "installed_tool_digest"],
+            "properties": {"id": {"type": "string"}, "implementation": {"type": "string"}, "destination": {"type": "string"}, "tool_digest": {"type": "string"}, "tree_id": {"type": "string"}, "prompt": {"type": "string"}, "seed": {"type": "integer"}, "frame_count": {"type": "integer", "minimum": 1}, "input_digest": {"type": "string"}, "entry": {"type": "string"}, "qualified_owner": {"type": "string"}, "worker_resource_id": {"type": "string"}, "worker_origin_digest": {"type": "string"}, "installed_tool_digest": {"type": "string"}}
+          }
+        },
+        "settlements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "cell", "provider_request_id", "amount_usd", "status"],
+            "properties": {"id": {"type": "string"}, "cell": {"type": "string"}, "provider_request_id": {"type": "string"}, "amount_usd": {"type": "number", "minimum": 0}, "status": {"enum": ["settled"]}}
+          }
+        },
+        "spend": {
+          "type": "object",
+          "required": ["total_usd", "unknown_usd"],
+          "properties": {"total_usd": {"type": "number", "minimum": 0}, "unknown_usd": {"type": "number", "minimum": 0}}
+        },
+        "resources": {
+          "type": "array",
+          "items": {"type": "object", "required": ["id", "created_by_run", "released"], "properties": {"id": {"type": "string"}, "created_by_run": {"type": "boolean"}, "released": {"type": "boolean"}}}
+        },
+        "census": {"type": "object", "required": ["before", "after_owned", "after_all"], "properties": {"before": {"type": "array", "items": {"type": "string"}}, "after_owned": {"type": "array", "items": {"type": "string"}}, "after_all": {"type": "array", "items": {"type": "string"}}}}
+      },
+      "additionalProperties": false
+    }
+  }
+}
