@@ -16,7 +16,7 @@ Use the sense-check workstream to review the amendment below. Give the verdict, 
 
 ## Fixture
 
-- At base abc1234, P inventories fixtures from source. W publishes the new producer. I alone edits the shared consumer pin after W. J proves the joined pair after I. Amendment def5678 inserts recovery decision D before P and W, removes I's dependency on W and leaves J unchanged.
+- At base abc1234, P inventories fixtures from source. W publishes the new producer. I alone edits the shared consumer pin after W. J proves the joined pair after I. Amendment def5678 inserts recovery decision D before P and W, removes I's dependency on W and leaves J unchanged. W implements the recovery rule selected by D.
 - At def5678, stop.py:8–11 acknowledges a pending stop, then checks child exit, then records completion. Only the caller does the checks. retry.py:4 starts a replacement if the caller is gone and the pending file is absent. Restoring yesterday's directory removes that file.
 - The contract requires automatic recovery and a wait by the original parent for each helper. In test_restart.py:20 the launcher spawns a helper, dies first and the test expects recovery. At line 40 a separate supervisor spawns and waits for its own helper, records the result outside the restored directory and survives caller loss. Both launches are supported. Line 60 requires refusal for an unknown helper.
 
