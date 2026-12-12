@@ -2793,6 +2793,9 @@ def _dev_card_repositories(row):
     issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
     both are left out."""
     text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    # A JSON filename such as config/astrid-runtime.json is not a repository.
+    # Keep any explicit repository prefix or separate mention in the same card.
+    text = re.sub(r"(?<=/)[\w-]+\.json\b", "", text)
     return set(_DEV_REPOSITORIES.findall(re.sub(r"\b[A-Za-z0-9_.-]+#\d+", "", text)))
 
 
