@@ -42,6 +42,7 @@ Two ideas cover the cases the steps don't:
    - Run as many as the brief's cap and the file clusters allow: one writer per file or function, never two workers in one worktree.
 8. **Collect, merge, clean.** When a worker exits:
    - It has pushed its task branch, or it has not. If it has, the runner deletes its clean worktree and local branch itself. If it has not (it died, or left changes), push its work to the task branch first, then delete the worktree. Never delete unpushed work.
+   - Follow the brief's hosted-CI limits. Where a push would start a run the brief pauses (in astrid-agent and astrid-runtime a push starts workflows), keep the worker's commits in the base clone (`git fetch` from the worktree) and push only when allowed. Never delete them.
    - Review the diff from the pushed branch in the base clone. Merge it into the plan branch with `git merge --no-ff` and push, as [the pipeline](../pipeline.md#branches-and-pull-requests) says. Comment on the issue with the SHA and proof.
    - Keep task branches on GitHub until the plan pull request lands, then delete them.
    - Start the next card at once.
@@ -54,8 +55,8 @@ Two ideas cover the cases the steps don't:
 
 ### GitHub and checks
 
-12. **GitHub is REST only** (GraphQL is blocked): open pull requests with `gh api repos/<owner>/<repo>/pulls -F body=@<file>`, never as drafts (REST can't mark one ready), and without auto-merge. Merge on green with [`env/merge-when-green.sh`](../../../env/merge-when-green.sh) `<owner/repo> <number>`, run in the background; restart it for every open pull request after a restart. A repository the session needs must be attached to it; ask the owner when an attach is refused.
-13. **Run the check CI runs**, not the bare one: with the pinned Otto from `otto.toml`, `python3 scripts/astrid_dev.py check --base $(git rev-parse origin/main) --event <file holding {}>`.
+12. **GitHub is REST only** (GraphQL is blocked): open pull requests with `gh api repos/<owner>/<repo>/pulls -F body=@<file>`, never as drafts (REST can't mark one ready), and without auto-merge. Merge on green with [`env/merge-when-green.sh`](../../../env/merge-when-green.sh) `<owner/repo> <number>`, run in the background, only for pull requests this role may land under its brief; restart it for each of them after a restart. A waiter is never a landing path: a release-branch landing is the Lead's decision, and changes to `agent/` or `scripts/` in astrid-dev are merged deliberately. A repository the session needs must be attached to it; ask the owner when an attach is refused.
+13. **Run the check CI runs**, not the bare one: with the pinned Otto from `otto.toml` (the environment's setup script creates it at `/opt/otto-venv`; otherwise run [`env/otto-setup.sh`](../../../env/otto-setup.sh)), activate it, then run `python3 scripts/astrid_dev.py check --base $(git rev-parse origin/main) --event <file holding {}>`.
 14. **Post to boards** with `python3 scripts/boards.py post`, after setting your identity once with `boards.py whoami`.
 15. **A permission refusal stands.** Never retry it another way, or in another session; put the exact command on the release page's Waiting on the owner.
 
