@@ -42,16 +42,16 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - **Simplicity:** what could disappear? Does each new process, migration or test earn its cost?
 - **Experience and cost:** will creators and weaker agents understand the choices, the failures and the recovery?
 - **Correctness:** is a failure, concurrency, consent, compatibility or recovery case missing?
-- **Sequencing:** are the dependencies real, and is there a better order?
+- **Sequencing.** For plans, trace the [critical path](plan.md#write-the-task-list) within known lane and provider limits. Which cards can start together, what can proceed while one waits and where do results meet? Which specific dependency could disappear? Which missing dependency or test would make the combined result unsafe?
 - **Reviews, for a plan:** are they only at load-bearing stops (`RS`) and the end (`R`), each with a stated maximum? Is the total proportionate (0, 1, or 2–3, per the [run contract's guide](../run-contract.md#review-and-promotion-boundaries))? Is any review attached to a card merely because it is hard?
 
-**The verdict** uses the same words as a plan review. The reviewer returns **ACCEPT** when nothing blocks; non-blocking findings may still be listed. It returns **HOLD** when at least one finding blocks. It lists every finding it can find, not just the first. Each finding is numbered and gives:
+**The verdict** uses the same words as a plan review. Return **HOLD** if any finding blocks, otherwise **ACCEPT**. Number every finding and give:
 - what is wrong, with the file and line or the commit;
 - the impact;
 - the smallest change that fixes it;
 - whether it blocks.
 
-**After.** The requester checks every fact a finding asserts (a field, flag, mode, file or line) against the source before it becomes card text, since a reviewer's claim is evidence, not source. The requester weighs each finding as a provocation, not an instruction, records it as adopted, simplified, declined with a reason, or left to the owner, and lands the report ([Land](land.md)). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
+**After.** The requester verifies each finding against source before changing a card, records it as adopted, simplified, declined with a reason or left to the owner, and [lands the report](land.md). For a plan not yet on `main`, the report goes into its scope pull request, under the plan's `evidence/` folder. A HOLD's fix is re-checked by a fresh session, which does not reopen questions already settled.
 
 ## Card check
 
@@ -69,7 +69,7 @@ Every plan gets one before `plan ready`, whatever its size, and its orchestrator
    - The plan branch holds what the card builds on. A branch behind `release/<N>/main` gets a forward-merge card for the others to depend on.
 3. **It is theirs to decide.**
    - The scope names everything the change must touch, including consumers in other repositories it will break and the tests it makes untrue ([a contract card](plan.md#write-the-task-list)).
-   - A function another card also changes has a recorded order.
+   - Check other active plans too. Flag conflicting writers, unnecessarily broad permits and waits based only on row order. Record who writes each shared surface first.
    - Each open choice has a default written down.
 4. **They can do it where it runs.** A ChatGPT or Codex task chat has the access, repositories, tools and venue the work and its test need, or the card names where that part runs, within what the release lets it spend.
 5. **Its route is no higher than the work needs.** A card above `N` names its reason in the row, one the [plan's route rule](plan.md#write-the-task-list) accepts; importance, risk or size is not one. If more than about a third of a plan's build cards are `X` or `S`, re-read each against that rule. A card rated too high is a `FIX`.
