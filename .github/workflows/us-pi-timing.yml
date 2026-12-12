@@ -2,9 +2,8 @@ name: US-PI isolated history read timing (proof only)
 
 on:
   push:
-    branches: ['perf/63/US-PI-history', 'proof/63/US-PI-diag-undo']
+    branches: ['proof/63/US-PI-page-cost-core']
     paths: ['.github/workflows/us-pi-timing.yml']
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,16 +17,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-app
-          ref: proof/63/US-PI-app-writer-trace-repro
+          ref: 535f9dda13d4951d0e02c0e31c294949fd244101
           path: astrid-app
           persist-credentials: false
       - name: Checkout the observed Runtime
         uses: actions/checkout@v4
         with:
           repository: banodoco/astrid-runtime
-          ref: proof/63/US-PI-diag-undo
-          # Full history, so the manifest pin below is present for the diff guard.
-          fetch-depth: 0
+          ref: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           token: ${{ secrets.RUNTIME_READ_TOKEN || github.token }}
           path: astrid-runtime
           persist-credentials: false
@@ -39,404 +36,6 @@ jobs:
           token: ${{ secrets.ASTRID_READ_TOKEN || github.token }}
           path: astrid-agent
           persist-credentials: false
-      - name: Apply the local-only settings write trace (not committed)
-        run: |
-          set -euo pipefail
-          base64 -d > /tmp/uspi-trace.patch <<'USPI_TRACE_PATCH'
-          ZGlmZiAtLWdpdCBhL3BsYXl3cmlnaHQudXNwaS10cmFjZS5jb25maWcudHMgYi9wbGF5d3JpZ2h0
-          LnVzcGktdHJhY2UuY29uZmlnLnRzCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAw
-          MC4uY2ZlMjQzOWUwCi0tLSAvZGV2L251bGwKKysrIGIvcGxheXdyaWdodC51c3BpLXRyYWNlLmNv
-          bmZpZy50cwpAQCAtMCwwICsxLDUgQEAKKy8qKiBVUy1QSSBwcm9vZi1vbmx5LCBuZXZlciBjb21t
-          aXR0ZWQ6IHRoZSB0aHJlZS1wcm9kdWN0cyBzdGFjayB3aXRoIG9ubHkgdGhlIHRyYWNlIHNwZWMu
-          ICovCitpbXBvcnQgeyBkZWZpbmVDb25maWcgfSBmcm9tICdAcGxheXdyaWdodC90ZXN0JzsKK2lt
-          cG9ydCB0aHJlZSBmcm9tICcuL3BsYXl3cmlnaHQudGhyZWUtcHJvZHVjdHMuY29uZmlnLnRzJzsK
-          KworZXhwb3J0IGRlZmF1bHQgZGVmaW5lQ29uZmlnKHsgLi4udGhyZWUsIHRlc3RNYXRjaDogWyd6
-          ei11c3BpLXdyaXRlci10cmFjZS5zcGVjLnRzJ10gfSk7CmRpZmYgLS1naXQgYS9zcmMvc2hhcmVk
-          L3NldHRpbmdzL3NldHRpbmdzU3RvcmUudHMgYi9zcmMvc2hhcmVkL3NldHRpbmdzL3NldHRpbmdz
-          U3RvcmUudHMKaW5kZXggODdmMzhlODRkLi4wZGY1YjNkNDcgMTAwNjQ0Ci0tLSBhL3NyYy9zaGFy
-          ZWQvc2V0dGluZ3Mvc2V0dGluZ3NTdG9yZS50cworKysgYi9zcmMvc2hhcmVkL3NldHRpbmdzL3Nl
-          dHRpbmdzU3RvcmUudHMKQEAgLTI2NSw2ICsyNjUsNyBAQCBleHBvcnQgY2xhc3MgU2V0dGluZ3NT
-          dG9yZSB7CiAgICAgICAgICAgcmV0dXJuOwogICAgICAgICB9CiAgICAgICAgIHRyeSB7CisgICAg
-          ICAgICAgKHdpbmRvdyBhcyBhbnkpLl9fdXNwaVRyYWNlT3V0Py4oJ19fVVNQSV9UUkFDRV9fJyAr
-          IEpTT04uc3RyaW5naWZ5KHsga2luZDogJ3B1dC1zZW50Jywga2V5OiBnLm5hbWUsIGF0OiBuZXcg
-          RGF0ZSgpLnRvSVNPU3RyaW5nKCksIGZpZWxkczogWy4uLmcucGVuZGluZy5rZXlzKCldIH0pKTsK
-          ICAgICAgICAgICBjb25zdCByZWNvcmQgPSBhd2FpdCB0aGlzLmFwaS5wdXQoZy5uYW1lLCBib2R5
-          LCBnLnZlcnNpb24pOwogICAgICAgICAgIGcudmVyc2lvbiA9IHJlY29yZC52ZXJzaW9uOwogICAg
-          ICAgICAgIGcuc2VydmVyID0gcmVjb3JkLmNvbnRlbnQgPz8gYm9keTsKQEAgLTM4Myw2ICszODQs
-          OCBAQCBleHBvcnQgY2xhc3MgU2V0dGluZ3NTdG9yZSB7CiAgIH0KIAogICBwcml2YXRlIHNjaGVk
-          dWxlKGc6IEdyb3VwLCBkZWxheTogbnVtYmVyKTogdm9pZCB7CisgICAgY29uc3QgY2FsbGVycyA9
-          IG5ldyBFcnJvcigpLnN0YWNrPy5zcGxpdCgnXG4nKS5zbGljZSgyLCAyNikubWFwKChsaW5lKSA9
-          PiBsaW5lLnJlcGxhY2UobG9jYXRpb24ub3JpZ2luLCAnJykucmVwbGFjZSgvWz8jXVteICldKiQv
-          ZywgJycpKTsKKyAgICAod2luZG93IGFzIGFueSkuX191c3BpVHJhY2VPdXQ/LignX19VU1BJX1RS
-          QUNFX18nICsgSlNPTi5zdHJpbmdpZnkoeyBraW5kOiAnc2NoZWR1bGVkJywga2V5OiBnLm5hbWUs
-          IGZpZWxkczogWy4uLmcucGVuZGluZy5rZXlzKCldLCBkZWxheSwgYXQ6IG5ldyBEYXRlKCkudG9J
-          U09TdHJpbmcoKSwgc3RhY2s6IGNhbGxlcnMgfSkpOwogICAgIGlmIChnLnRpbWVyKSBjbGVhclRp
-          bWVvdXQoZy50aW1lcik7CiAgICAgZy50aW1lciA9IHNldFRpbWVvdXQoKCkgPT4geyBnLnRpbWVy
-          ID0gbnVsbDsgdm9pZCB0aGlzLmZsdXNoR3JvdXAoZyk7IH0sIGRlbGF5KTsKICAgfQpkaWZmIC0t
-          Z2l0IGEvdGVzdHMvZTJlL2xvY2FsL3N1cHBvcnQvYXBwLnRzIGIvdGVzdHMvZTJlL2xvY2FsL3N1
-          cHBvcnQvYXBwLnRzCmluZGV4IDc5YTA0ZGNiNi4uZGZjNzk5OWU1IDEwMDY0NAotLS0gYS90ZXN0
-          cy9lMmUvbG9jYWwvc3VwcG9ydC9hcHAudHMKKysrIGIvdGVzdHMvZTJlL2xvY2FsL3N1cHBvcnQv
-          YXBwLnRzCkBAIC00LDcgKzQsNyBAQAogICovCiBpbXBvcnQgeyBjaHJvbWl1bSwgZXhwZWN0LCB0
-          ZXN0IGFzIGJhc2UsIHR5cGUgQnJvd3NlciwgdHlwZSBCcm93c2VyQ29udGV4dCwgdHlwZSBQYWdl
-          LCB0eXBlIFJlcXVlc3QsIHR5cGUgUmVzcG9uc2UgfSBmcm9tICdAcGxheXdyaWdodC90ZXN0JzsK
-          IGltcG9ydCB0eXBlIHsgQ2hpbGRQcm9jZXNzIH0gZnJvbSAnbm9kZTpjaGlsZF9wcm9jZXNzJzsK
-          LWltcG9ydCB7IGV4aXN0c1N5bmMsIG1rZGlyU3luYywgcmVhZGRpclN5bmMgfSBmcm9tICdub2Rl
-          OmZzJzsKK2ltcG9ydCB7IGFwcGVuZEZpbGVTeW5jLCBleGlzdHNTeW5jLCBta2RpclN5bmMsIHJl
-          YWRkaXJTeW5jIH0gZnJvbSAnbm9kZTpmcyc7CiBpbXBvcnQgcGF0aCBmcm9tICdub2RlOnBhdGgn
-          OwogaW1wb3J0IHsgRGlyZWN0SGFybmVzcywgRE9PUl9QT1JULCBzdGFydERpcmVjdEhhcm5lc3Mg
-          fSBmcm9tICcuL2hhcm5lc3MudHMnOwogaW1wb3J0IHR5cGUgeyBUaW1lbGluZUNvbmZpZyB9IGZy
-          b20gJy4uLy4uLy4uLy4uL3NyYy90b29scy92aWRlby1lZGl0b3IvdHlwZXMvaW5kZXgudHMnOwpA
-          QCAtMTY5LDYgKzE2OSwxOSBAQCBleHBvcnQgY29uc3QgdGVzdCA9IGJhc2UuZXh0ZW5kPG9iamVj
-          dCwgeyBoYXJuZXNzOiBEaXJlY3RIYXJuZXNzOyBicm93c2VyOiBCcm93cwogICB9LCB7IHNjb3Bl
-          OiAnd29ya2VyJyB9XSwKICAgY29udGV4dDogYXN5bmMgKHsgYnJvd3NlciwgaGFybmVzcyB9LCB1
-          c2UpID0+IHsKICAgICBjb25zdCBjb250ZXh0ID0gYXdhaXQgYnJvd3Nlci5uZXdDb250ZXh0KGhh
-          cm5lc3MuY29udGV4dE9wdGlvbnMgYXMgUGFyYW1ldGVyczxCcm93c2VyWyduZXdDb250ZXh0J10+
-          WzBdKTsKKyAgICAvLyBVUy1QSSBwcm9vZi1vbmx5IHRyYWNlIG9mIHNldHRpbmdzIHdyaXRlczog
-          a2V5cywgZmllbGQgbmFtZXMsIHNjaGVkdWxlIGNhbGxlcnMgYW5kIHBhZ2UgdGltZS4gTmV2ZXIg
-          dmFsdWVzLgorICAgIHsKKyAgICAgIGNvbnN0IGRpciA9IHByb2Nlc3MuZW52LlJVTk5FUl9URU1Q
-          ID8gcGF0aC5qb2luKHByb2Nlc3MuZW52LlJVTk5FUl9URU1QLCAndXMtcGktb2JzZXJ2ZWQnKSA6
-          ICcvdG1wL3VzLXBpLW9ic2VydmVkJzsKKyAgICAgIGNvbnN0IGZpbGUgPSBwYXRoLmpvaW4oZGly
-          LCAnc2V0dGluZ3MtdHJhY2UuanNvbmwnKTsKKyAgICAgIGFwcGVuZEZpbGVTeW5jKHBhdGguam9p
-          bihkaXIsICcuLicsICd1c3BpLXRyYWNlLW1hcmtlci50eHQnKSwgcHJvY2Vzcy5lbnYuUlVOTkVS
-          X1RFTVAgPyAncnVubmVyX3RlbXBcbicgOiAnZmFsbGJhY2tcbicpOworICAgICAgY29uc3Qga2Vl
-          cCA9ICh0ZXh0OiB1bmtub3duKSA9PiB7IGNvbnN0IGxpbmUgPSBTdHJpbmcodGV4dCk7IGlmIChs
-          aW5lLnN0YXJ0c1dpdGgoJ19fVVNQSV9UUkFDRV9fJykpIGFwcGVuZEZpbGVTeW5jKGZpbGUsIGxp
-          bmUuc2xpY2UoJ19fVVNQSV9UUkFDRV9fJy5sZW5ndGgpICsgJ1xuJyk7IH07CisgICAgICBhd2Fp
-          dCBjb250ZXh0LmV4cG9zZUZ1bmN0aW9uKCdfX3VzcGlUcmFjZU91dCcsICh0ZXh0OiBzdHJpbmcp
-          ID0+IGtlZXAodGV4dCkpOworICAgICAgYXBwZW5kRmlsZVN5bmMocGF0aC5qb2luKGRpciwgJy4u
-          JywgJ3VzcGktdHJhY2UtbWFya2VyLnR4dCcpLCAnZXhwb3NlZFxuJyk7CisgICAgICBjb250ZXh0
-          Lm9uKCdwYWdlJywgKHBhZ2UpID0+IHsKKyAgICAgICAgcGFnZS5vbignY29uc29sZScsIChtZXNz
-          YWdlKSA9PiBrZWVwKG1lc3NhZ2UudGV4dCgpKSk7CisgICAgICAgIHBhZ2Uub24oJ2Nsb3NlJywg
-          KCkgPT4gYXBwZW5kRmlsZVN5bmMocGF0aC5qb2luKGRpciwgJy4uJywgJ3VzcGktdHJhY2UtbWFy
-          a2VyLnR4dCcpLCAncGFnZS1jbG9zZWRcbicpKTsKKyAgICAgIH0pOworICAgIH0KICAgICB0cnkg
-          eyBhd2FpdCB1c2UoY29udGV4dCk7IH0gZmluYWxseSB7IGF3YWl0IGNsb3NlRWxlbWVudEFwcGx5
-          RGlhZ25vc3RpY0NvbnRleHQoY29udGV4dCk7IH0KICAgfSwKICAgcGFnZTogZWxlbWVudEFwcGx5
-          RGlhZ25vc3RpY1BhZ2VGaXh0dXJlLApkaWZmIC0tZ2l0IGEvdGVzdHMvZTJlL2xvY2FsL3p6LXVz
-          cGktd3JpdGVyLXRyYWNlLnNwZWMudHMgYi90ZXN0cy9lMmUvbG9jYWwvenotdXNwaS13cml0ZXIt
-          dHJhY2Uuc3BlYy50cwpuZXcgZmlsZSBtb2RlIDEwMDY0NAppbmRleCAwMDAwMDAwMDAuLmY5ZGMz
-          ZTg4NAotLS0gL2Rldi9udWxsCisrKyBiL3Rlc3RzL2UyZS9sb2NhbC96ei11c3BpLXdyaXRlci10
-          cmFjZS5zcGVjLnRzCkBAIC0wLDAgKzEsMTQgQEAKKy8qKiBVUy1QSSBwcm9vZi1vbmx5LCBuZXZl
-          ciBjb21taXR0ZWQ6IGxvYWQgdGhlIHRpbWVsaW5lIHBhZ2Ugb25jZSBhbmQgbGV0IHRoZSBzZXR0
-          aW5ncyB3cml0ZSB0cmFjZSBjb2xsZWN0LiAqLworaW1wb3J0IHsgZXhwZWN0Q29ubmVjdGVkLCB0
-          ZXN0IH0gZnJvbSAnLi9zdXBwb3J0L2FwcC50cyc7CisKK3Rlc3QoJ1VTLVBJIHRyYWNlOiBtb3Vu
-          dCB0aGUgdGltZWxpbmUgcGFnZScsIGFzeW5jICh7IHBhZ2UsIGhhcm5lc3MgfSkgPT4geworICB0
-          ZXN0LnNldFRpbWVvdXQoNSAqIDYwXzAwMCk7CisgIGNvbnN0IHsgcHJvamVjdElkLCB0aW1lbGlu
-          ZUlkIH0gPSBoYXJuZXNzLnNlZWQ7CisgIGF3YWl0IHBhZ2UuZ290byhoYXJuZXNzLm9yaWdpbiAr
-          ICcvdG9vbHMvdmlkZW8tZWRpdG9yP3Byb2plY3Q9JyArIGVuY29kZVVSSUNvbXBvbmVudChwcm9q
-          ZWN0SWQpCisgICAgKyAnJnRpbWVsaW5lPScgKyBlbmNvZGVVUklDb21wb25lbnQodGltZWxpbmVJ
-          ZCkpOworICBhd2FpdCBleHBlY3RDb25uZWN0ZWQocGFnZSk7CisgIGF3YWl0IHBhZ2Uud2FpdEZv
-          clRpbWVvdXQoMTBfMDAwKTsKKyAgLy8gQ2hhbm5lbCBzZWxmLXRlc3Q6IGEgcm93IHdyaXR0ZW4g
-          ZnJvbSB0aGUgcGFnZSBtdXN0IHJlYWNoIHRoZSB0cmFjZSBmaWxlLgorICBhd2FpdCBwYWdlLmV2
-          YWx1YXRlKCgpID0+ICh3aW5kb3cgYXMgYW55KS5fX3VzcGlUcmFjZU91dCgnX19VU1BJX1RSQUNF
-          X18nICsgSlNPTi5zdHJpbmdpZnkoeyBraW5kOiAnc2VsZi10ZXN0Jywga2V5OiAnbm9uZScgfSkp
-          KTsKKyAgYXdhaXQgcGFnZS53YWl0Rm9yVGltZW91dCgxNV8wMDApOworfSk7Cg==
-          USPI_TRACE_PATCH
-          echo "78ee76904fd99dff7ece47a49012b540338ae22e2ae7865d4e813b7701e4e04c  /tmp/uspi-trace.patch" | sha256sum -c -
-          git -C astrid-app apply --check /tmp/uspi-trace.patch
-          git -C astrid-app apply /tmp/uspi-trace.patch
-          git -C astrid-app diff --stat
-      - name: Apply the local-only Undo path trace (not committed)
-        run: |
-          set -euo pipefail
-          base64 -d > /tmp/uspi-undo-trace.patch <<'USPI_UNDO_PATCH'
-          ZGlmZiAtLWdpdCBhL3NyYy90b29scy92aWRlby1lZGl0b3IvY29tbWFuZHMvY29tbWl0T3V0Ym94
-          LnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRPdXRib3gudHMKaW5k
-          ZXggNzgyZmJlYTA5Li5lMDUzYTdhZmIgMTAwNjQ0Ci0tLSBhL3NyYy90b29scy92aWRlby1lZGl0
-          b3IvY29tbWFuZHMvY29tbWl0T3V0Ym94LnRzCisrKyBiL3NyYy90b29scy92aWRlby1lZGl0b3Iv
-          Y29tbWFuZHMvY29tbWl0T3V0Ym94LnRzCkBAIC0xLDMgKzEsNSBAQAoraW1wb3J0IHsgX191c3Bp
-          VHJhY2VPdXQgfSBmcm9tICcuL3VzcGlVbmRvVHJhY2UudHMnOworCiAvLyBMb2NhbCBwZXJzaXN0
-          ZW5jZSBvbmx5LiBUaGUgUnVudGltZSBhZGFwdGVyIG93bnMgd2lyZSBEVE9zIGFuZCByZXNwb25z
-          ZSBkZWNvZGluZy4KIGV4cG9ydCB0eXBlIE91dGJveEpzb24gPSBudWxsIHwgYm9vbGVhbiB8IG51
-          bWJlciB8IHN0cmluZyB8IE91dGJveEpzb25bXSB8IHsgW2tleTogc3RyaW5nXTogT3V0Ym94SnNv
-          biB9OwogCkBAIC01ODcsMTEgKzU4OSwxMyBAQCBleHBvcnQgZnVuY3Rpb24gY3JlYXRlQ29tbWl0
-          T3V0Ym94KG9wdGlvbnM6IHsKICAgICAgICAgICAgIGFzc2VydEFjdGl2ZSgpOwogICAgICAgICAg
-          ICAgYXNzZXJ0Q3VycmVudD8uKCk7CiAgICAgICAgICAgICBsZXQgb3V0Y29tZTogT3V0Ym94T3V0
-          Y29tZTsKKyAgICAgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdvdXRib3hfdHJhbnNtaXRfYmVnaW4n
-          LCB7IGhhc1BlbmRpbmdSZXF1ZXN0OiB0cnVlIH0pOwogICAgICAgICAgICAgdHJ5IHsKICAgICAg
-          ICAgICAgICAgb3V0Y29tZSA9IGRldGFjaGVkKGF3YWl0IHRyYW5zbWl0KGRldGFjaGVkKHBlbmRp
-          bmcucmVxdWVzdCkpKTsKICAgICAgICAgICAgIH0gY2F0Y2ggewogICAgICAgICAgICAgICBvdXRj
-          b21lID0geyBraW5kOiAncmV0cnknLCBlcnJvcjogeyByZWFzb246ICd0cmFuc3BvcnRfZXJyb3In
-          IH0gfTsKICAgICAgICAgICAgIH0KKyAgICAgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdvdXRib3hf
-          dHJhbnNtaXRfZW5kJywgeyBraW5kOiBvdXRjb21lLmtpbmQgfSk7CiAgICAgICAgICAgICByZXR1
-          cm4gYXdhaXQgYWNjZXNzKCdyZWFkd3JpdGUnLCAocmVjb3JkKSA9PiB7CiAgICAgICAgICAgICAg
-          IC8vIFJldHJ5IGJvb2trZWVwaW5nIGtlZXBzIHRoZSBleGFjdCB1bmNlcnRhaW4gcmVxdWVzdDsg
-          b25seSBhIGxpdmUgaWRlbnRpdHkgbWF5IGNvbnN1bWUgaXQuCiAgICAgICAgICAgICAgIGlmIChv
-          dXRjb21lLmtpbmQgIT09ICdyZXRyeScpIGFzc2VydEN1cnJlbnQ/LigpOwpkaWZmIC0tZ2l0IGEv
-          c3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRTZXNzaW9uLnRzIGIvc3JjL3Rv
-          b2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9jb21taXRTZXNzaW9uLnRzCmluZGV4IDljYmU5Mjg1
-          Ni4uNDE2YzcwNGVmIDEwMDY0NAotLS0gYS9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2NvbW1hbmRz
-          L2NvbW1pdFNlc3Npb24udHMKKysrIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy9j
-          b21taXRTZXNzaW9uLnRzCkBAIC0xLDYgKzEsNyBAQAogaW1wb3J0IHsgY3JlYXRlRWRpdG9ySW1h
-          Z2VQbGFjZW1lbnQsIHR5cGUgRWRpdG9ySW1hZ2VQbGFjZW1lbnRIb3N0IH0gZnJvbSAnLi9lZGl0
-          b3JJbWFnZVBsYWNlbWVudC50cyc7CiBpbXBvcnQgeyBjcmVhdGVTZXNzaW9uUGxhY2VtZW50UmVx
-          dWVzdGVyIH0gZnJvbSAnLi9zZXNzaW9uUGxhY2VtZW50LnRzJzsKIGltcG9ydCB0eXBlIHsgUGxh
-          Y2VtZW50UHJvZ3Jlc3MgfSBmcm9tICcuL3BsYWNlbWVudFJlcXVlc3Rlci50cyc7CitpbXBvcnQg
-          eyBfX3VzcGlUcmFjZU91dCB9IGZyb20gJy4vdXNwaVVuZG9UcmFjZS50cyc7CiBpbXBvcnQgdHlw
-          ZSB7IENvbW1pdFJlcXVlc3QsIERvY1BhdGNoQXJncywgRG9jdW1lbnRQaW4sIEVkaXRDb21tYW5k
-          LCBKU09OLCBNZWRpYVNlbGVjdGlvbiwgVmVyaWZpZWREb2N1bWVudCwgVmVyaWZpZWREb2N1bWVu
-          dE9iamVjdCwgVmVyaWZpZWRNZWRpYSB9IGZyb20gJ0AvaW50ZWdyYXRpb25zL3J1bnRpbWUvdGlt
-          ZWxpbmUtY29tbWl0LXR5cGVzLnRzJzsKIGltcG9ydCB7IGNsYXNzaWZ5UnVudGltZUNvbW1pdEZh
-          aWx1cmUsIGRlY29kZUNvbW1pdE91dGNvbWUgfSBmcm9tICdAL2ludGVncmF0aW9ucy9ydW50aW1l
-          L2NsaWVudC50cyc7CiBpbXBvcnQgeyBydW50aW1lR3JhcGhUb0NvbnRyYWN0RnJvbUNhbm9uaWNh
-          bERvY3VtZW50LCB2YWxpZGF0ZUFjY2VwdGVkQ2Fub25pY2FsRG9jdW1lbnQgfSBmcm9tICdAL2lu
-          dGVncmF0aW9ucy9ydW50aW1lL2RhdGFQcm92aWRlci50cyc7CkBAIC0yMzksOCArMjQwLDEwIEBA
-          IGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlv
-          bnM6IE9wdGlvbnMpIHsKICAgICB0cnkgewogICAgICAgaWYgKHN0b3BwZWQpIHRocm93IG5ldyBF
-          cnJvcignVGltZWxpbmUgY29tbWFuZCBzZXNzaW9uIGlzIGNsb3NlZCcpOwogICAgICAgaWYgKHBs
-          YWNlbWVudCkgYXNzZXJ0UGxhY2VtZW50Q3VycmVudCgpOworICAgICAgX191c3BpVHJhY2VPdXQo
-          J3Nlc3Npb25fdHJhbnNtaXRfYmVnaW4nLCB7IHBsYWNlbWVudCB9KTsKICAgICAgIGNvbnN0IHJl
-          c3VsdCA9IHBsYWNlbWVudCA/IGF3YWl0IG9wZXJhdGlvbiEudHJhbnNtaXQob3B0aW9ucy5zY29w
-          ZSwgcmVxdWVzdCkKICAgICAgICAgOiBhd2FpdCBvcHRpb25zLnNlbmQoSlNPTi5wYXJzZShyZXF1
-          ZXN0LmJvZHkpIGFzIENvbW1pdFJlcXVlc3QsIHJlcXVlc3Qua2V5KTsKKyAgICAgIF9fdXNwaVRy
-          YWNlT3V0KCdzZXNzaW9uX3RyYW5zbWl0X2VuZCcsIHsgcGxhY2VtZW50IH0pOwogICAgICAgaWYg
-          KHBsYWNlbWVudCkgYXNzZXJ0UGxhY2VtZW50Q3VycmVudCgpOwogICAgICAgcmV0dXJuIHsga2lu
-          ZDogJ2FjY2VwdGVkJywgaGVhZDogcmVzdWx0LmFjY2VwdGVkLCB2YWx1ZToganNvbihyZXN1bHQp
-          IH07CiAgICAgfSBjYXRjaCAoZXJyb3IpIHsKQEAgLTMzNiwxMSArMzM5LDEzIEBAIGV4cG9ydCBh
-          c3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlvbnM6IE9wdGlv
-          bnMpIHsKICAgfQogICBhc3luYyBmdW5jdGlvbiBwdW1wKGFsbG93UmV0cnkgPSB0cnVlKSB7CiAg
-          ICAgcmV0cnlQZW5kaW5nIHx8PSBhbGxvd1JldHJ5OwotICAgIGlmIChzZW5kaW5nKSByZXR1cm4g
-          c2VuZGluZzsKKyAgICBpZiAoc2VuZGluZykgeyBfX3VzcGlUcmFjZU91dCgncHVtcF9qb2luZWRf
-          c2VuZGluZycpOyByZXR1cm4gc2VuZGluZzsgfQogICAgIGNvbnN0IHdha2UgPSBwbGFjZW1lbnRX
-          YWtlOwogICAgIHNlbmRpbmcgPSAoYXN5bmMgKCkgPT4geworICAgICAgX191c3BpVHJhY2VPdXQo
-          J3B1bXBfYmVmb3JlX2NoYWluJyk7CiAgICAgICBhd2FpdCBjaGFpbjsKLSAgICAgIGlmIChzdG9w
-          cGVkIHx8IHJlc29sdmluZyB8fCBwZXJzaXN0ZW5jZUZhaWxlZCB8fCAhYm94KSByZXR1cm47Cisg
-          ICAgICBfX3VzcGlUcmFjZU91dCgncHVtcF9hZnRlcl9jaGFpbicpOworICAgICAgaWYgKHN0b3Bw
-          ZWQgfHwgcmVzb2x2aW5nIHx8IHBlcnNpc3RlbmNlRmFpbGVkIHx8ICFib3gpIHsgX191c3BpVHJh
-          Y2VPdXQoJ3B1bXBfbm90X3JlYWR5JywgeyBzdG9wcGVkLCByZXNvbHZpbmcsIHBlcnNpc3RlbmNl
-          RmFpbGVkLCBub0JveDogIWJveCB9KTsgcmV0dXJuOyB9CiAgICAgICByZWNvcmQgPSBhd2FpdCBi
-          b3gucmVhZCgpOwogICAgICAgaWYgKCFyZWNvcmQuaW50ZW50cy5sZW5ndGggJiYgcHJvamVjdGlv
-          blBlbmRpbmcpIHsKICAgICAgICAgY29uc3QgdGFyZ2V0ID0gcHJvamVjdGlvblBlbmRpbmc7CkBA
-          IC0zNjcsNyArMzcyLDkgQEAgZXhwb3J0IGFzeW5jIGZ1bmN0aW9uIGNyZWF0ZVRpbWVsaW5lQ29t
-          bWFuZFNlc3Npb24ob3B0aW9uczogT3B0aW9ucykgewogICAgICAgICBwdWJsaXNoKCdzYXZpbmcn
-          KTsKICAgICAgICAgY29uc3QgcHJpb3JBY2NlcHRlZCA9IHJlY29yZC5hY2NlcHRlZD8uaW50ZW50
-          SWQ7CiAgICAgICAgIGNvbnN0IHBsYWNlbWVudCA9IHJlY29yZC5wbGFjZW1lbnRDb250aW51YXRp
-          b25zPy5zb21lKChpdGVtKSA9PiBpdGVtLnBsYWNlbWVudD8uaW50ZW50SWQgPT09IHJlY29yZCEu
-          aW50ZW50c1swXT8uaWQpOworICAgICAgICBfX3VzcGlUcmFjZU91dCgncHVtcF9kaXNwYXRjaF9i
-          ZWdpbicsIHsgaW50ZW50czogcmVjb3JkLmludGVudHMubGVuZ3RoLCBwZW5kaW5nOiAhIXJlY29y
-          ZC5wZW5kaW5nIH0pOwogICAgICAgICByZWNvcmQgPSBhd2FpdCBib3guZGlzcGF0Y2goYnVpbGRS
-          ZXF1ZXN0LCB0cmFuc21pdCwgcGxhY2VtZW50ID8gYXNzZXJ0UGxhY2VtZW50Q3VycmVudCA6IHVu
-          ZGVmaW5lZCk7CisgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdwdW1wX2Rpc3BhdGNoX2VuZCcsIHsg
-          YWNjZXB0ZWQ6ICEhcmVjb3JkLmFjY2VwdGVkLCBwZW5kaW5nOiAhIXJlY29yZC5wZW5kaW5nIH0p
-          OwogICAgICAgICBpZiAoc3RvcHBlZCkgcmV0dXJuOwogICAgICAgICBpZiAocmVjb3JkLmFjY2Vw
-          dGVkICYmIHJlY29yZC5hY2NlcHRlZC5pbnRlbnRJZCAhPT0gcHJpb3JBY2NlcHRlZCkgewogICAg
-          ICAgICAgIHNldHRsZUludGVudChyZWNvcmQuYWNjZXB0ZWQuaW50ZW50SWQpOwpAQCAtMTM4OCw5
-          ICsxMzk1LDEyIEBAIGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVUaW1lbGluZUNvbW1hbmRT
-          ZXNzaW9uKG9wdGlvbnM6IE9wdGlvbnMpIHsKICAgICAgIHJldHVybiBrbm93bi5oZWFkOwogICAg
-          IH0sCiAgICAgYXN5bmMgdW5kbygpIHsKKyAgICAgIF9fdXNwaVRyYWNlT3V0KCdzZXNzaW9uX3Vu
-          ZG9fYmVnaW4nKTsKICAgICAgIGFzc2VydFJlYWR5KCk7CiAgICAgICBhd2FpdCBjaGFpbjsKKyAg
-          ICAgIF9fdXNwaVRyYWNlT3V0KCdzZXNzaW9uX3VuZG9fYWZ0ZXJfY2hhaW4nKTsKICAgICAgIHJl
-          Y29yZCA9IGF3YWl0IGJveCEucmVhZCgpOworICAgICAgX191c3BpVHJhY2VPdXQoJ3Nlc3Npb25f
-          dW5kb19hZnRlcl9yZWFkJywgeyBwZW5kaW5nOiAhIXJlY29yZC5wZW5kaW5nLCBzZW5kaW5nLCBp
-          bnRlbnRzOiByZWNvcmQuaW50ZW50cy5sZW5ndGggfSk7CiAgICAgICBpZiAocmVjb3JkLnBlbmRp
-          bmcgfHwgc2VuZGluZykgdGhyb3cgbmV3IEVycm9yKCdSZXNvbHZlIHRoZSB1bmNlcnRhaW4gY29t
-          bWl0IGJlZm9yZSB1bmRvJyk7CiAgICAgICBpZiAocmVjb3JkLmludGVudHMubGVuZ3RoKSB7CiAg
-          ICAgICAgIGNvbnN0IHRhaWwgPSByZWNvcmQuaW50ZW50c1tyZWNvcmQuaW50ZW50cy5sZW5ndGgg
-          LSAxXTsKQEAgLTE0MDksNyArMTQxOSw5IEBAIGV4cG9ydCBhc3luYyBmdW5jdGlvbiBjcmVhdGVU
-          aW1lbGluZUNvbW1hbmRTZXNzaW9uKG9wdGlvbnM6IE9wdGlvbnMpIHsKICAgICAgIGlmICghcHVi
-          bGljYXRpb24pIHRocm93IG5ldyBFcnJvcignTm8gYWNjZXB0ZWQgbG9jYWwgcHVibGljYXRpb24g
-          dG8gdW5kbycpOwogICAgICAgZW5xdWV1ZSh7IGNvbW1hbmRzOiBbeyBzY2hlbWFfdmVyc2lvbjog
-          MSwgb3A6ICd0aW1lbGluZS5pbnZlcnNlJywgdmVyc2lvbjogJzEnLCBzZWxlY3Q6IG51bGwsCiAg
-          ICAgICAgIGFyZ3M6IHsgcHVibGljYXRpb25zOiBbcHVibGljYXRpb25dIH0gfV0sIGJlZm9yZTog
-          YnVuZGxlLCBhZnRlcjogYnVuZGxlLCBwcmV2aWV3OiBudWxsIH0sIG51bGwpOworICAgICAgX191
-          c3BpVHJhY2VPdXQoJ3Nlc3Npb25fdW5kb19lbnF1ZXVlZCcpOwogICAgICAgYXdhaXQgcHVtcCgp
-          OworICAgICAgX191c3BpVHJhY2VPdXQoJ3Nlc3Npb25fdW5kb19wdW1wX3JldHVybmVkJywgeyBz
-          dGF0dXM6IHN0YXRlLnN0YXR1cyB9KTsKICAgICB9LAogICAgIG9ic2VydmUocmVtb3RlOiBUaW1l
-          bGluZUNvbW1hbmRCYXNpcykgewogICAgICAgaWYgKHN0b3BwZWQgfHwgcmVzb2x2aW5nIHx8IHJl
-          bW90ZS5jYW5vbmljYWxEb2N1bWVudC5wcm9qZWN0X2lkICE9PSBvcHRpb25zLnNjb3BlLnByb2pl
-          Y3RJZApkaWZmIC0tZ2l0IGEvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5k
-          b1RyYWNlLnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5kb1RyYWNl
-          LnRzCm5ldyBmaWxlIG1vZGUgMTAwNjQ0CmluZGV4IDAwMDAwMDAwMC4uNWRkZjg2ZDNjCi0tLSAv
-          ZGV2L251bGwKKysrIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21tYW5kcy91c3BpVW5kb1Ry
-          YWNlLnRzCkBAIC0wLDAgKzEsMTYgQEAKKy8qKgorICogVVMtUEkgcHJvb2Ytb25seSB0cmFjZSBv
-          ZiBvbmUgVW5kby9SZWRvIFBPU1QgdGhyb3VnaCB0aGUgQXBwIChsb2NhbCBvbmx5LCBuZXZlciBj
-          b21taXR0ZWQpLgorICoKKyAqIE9uZSBjb25zb2xlIGxpbmUgcGVyIHNlYW06IGEgc2VhbSBuYW1l
-          LCBhIG1vbm90b25pYyB0aW1lc3RhbXAgYW5kIGEgc2VxdWVuY2UgbnVtYmVyLgorICogTm8gcmVx
-          dWVzdCBib2R5LCBoZWFkZXIsIGlkZW1wb3RlbmN5IGtleSBvciB2YWx1ZSBpcyBldmVyIHJlYWQu
-          CisgKi8KK2NvbnN0IHNlcSA9IHsgbjogMCB9OworCitleHBvcnQgZnVuY3Rpb24gX191c3BpVHJh
-          Y2VPdXQoc2VhbTogc3RyaW5nLCBkZXRhaWw6IFJlY29yZDxzdHJpbmcsIHN0cmluZyB8IG51bWJl
-          ciB8IGJvb2xlYW4gfCBudWxsIHwgdW5kZWZpbmVkPiA9IHt9KTogdm9pZCB7CisgIHNlcS5uICs9
-          IDE7CisgIHRyeSB7CisgICAgY29uc29sZS5sb2coJ19fVVNQSV9BUFBfXyAnICsgSlNPTi5zdHJp
-          bmdpZnkoeyBzZWFtLCBuOiBzZXEubiwgYXQ6IERhdGUubm93KCksIHBlcmY6IE1hdGgucm91bmQo
-          cGVyZm9ybWFuY2Uubm93KCkgKiAxMDAwKSAvIDEwMDAsIC4uLmRldGFpbCB9KSk7CisgIH0gY2F0
-          Y2ggeworICAgIC8vIE9ic2VydmF0aW9uIG11c3QgbmV2ZXIgY2hhbmdlIHRoZSBwcm9kdWN0J3Mg
-          cmVzdWx0LgorICB9Cit9CmRpZmYgLS1naXQgYS9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2hvb2tz
-          L3VzZUtleWJvYXJkU2hvcnRjdXRzLnRzIGIvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9ob29rcy91
-          c2VLZXlib2FyZFNob3J0Y3V0cy50cwppbmRleCAyZTQ1NDhmNTkuLmM1YTAwMzFlMiAxMDA2NDQK
-          LS0tIGEvc3JjL3Rvb2xzL3ZpZGVvLWVkaXRvci9ob29rcy91c2VLZXlib2FyZFNob3J0Y3V0cy50
-          cworKysgYi9zcmMvdG9vbHMvdmlkZW8tZWRpdG9yL2hvb2tzL3VzZUtleWJvYXJkU2hvcnRjdXRz
-          LnRzCkBAIC0xMCw2ICsxMCw3IEBAIGltcG9ydCB0eXBlIHsgS2V5YmluZGluZ0VudHJ5IH0gZnJv
-          bSAnQC90b29scy92aWRlby1lZGl0b3IvcnVudGltZS9jb21tYW5kUmVnaXN0CiBpbXBvcnQgdHlw
-          ZSB7IFByZWRpY2F0ZUNvbnRleHQgfSBmcm9tICdAL3Rvb2xzL3ZpZGVvLWVkaXRvci9ydW50aW1l
-          L2NvbW1hbmRQcmVkaWNhdGVzLnRzJzsKIGltcG9ydCB0eXBlIHsgQXN0cmlkRXh0ZW5zaW9uIH0g
-          ZnJvbSAnQGFzdHJpZC9lZGl0b3Itc2RrJzsKIGltcG9ydCB7IFBSRVZJRVdfRlVMTFNDUkVFTl9B
-          VFRSSUJVVEUgfSBmcm9tICdAL3Rvb2xzL3ZpZGVvLWVkaXRvci9jb21wb25lbnRzL1ByZXZpZXdQ
-          YW5lbC91c2VQcmV2aWV3RnVsbHNjcmVlbi50cyc7CitpbXBvcnQgeyBfX3VzcGlUcmFjZU91dCB9
-          IGZyb20gJ0AvdG9vbHMvdmlkZW8tZWRpdG9yL2NvbW1hbmRzL3VzcGlVbmRvVHJhY2UudHMnOwog
-          CiAvLyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t
-          LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KIC8vIEtleWJvYXJkRXZlbnQg4oaSIG5vcm1hbGl6ZWQg
-          a2V5YmluZGluZyBub3RhdGlvbgpAQCAtMjQzLDcgKzI0NCw5IEBAIGV4cG9ydCBmdW5jdGlvbiB1
-          c2VLZXlib2FyZFNob3J0Y3V0cyh7CiAKICAgICAgIGlmIChpc01vZGlmaWVyUHJlc3NlZCAmJiBr
-          ZXkgPT09ICd6JyAmJiAhZXZlbnQuc2hpZnRLZXkpIHsKICAgICAgICAgZXZlbnQucHJldmVudERl
-          ZmF1bHQoKTsKKyAgICAgICAgX191c3BpVHJhY2VPdXQoJ2tleWRvd24nLCB7IGtleTogJ3VuZG8n
-          IH0pOwogICAgICAgICB1bmRvKCk7CisgICAgICAgIF9fdXNwaVRyYWNlT3V0KCdrZXlkb3duX3Jl
-          dHVybmVkJywgeyBrZXk6ICd1bmRvJyB9KTsKICAgICAgICAgcmV0dXJuOwogICAgICAgfQogCg==
-          USPI_UNDO_PATCH
-          echo "d9110dcf15731b7032ce8f4811dec13669fa68ce7b396b7e6255fb687b7b3762  /tmp/uspi-undo-trace.patch" | sha256sum -c -
-          git -C astrid-app apply --check /tmp/uspi-undo-trace.patch
-          git -C astrid-app apply /tmp/uspi-undo-trace.patch
-          git -C astrid-app diff --stat
-      - name: Apply the local-only Runtime log retention (not committed)
-        run: |
-          set -euo pipefail
-          base64 -d > /tmp/uspi-keep-harness.patch <<'USPI_KEEP_PATCH'
-          ZGlmZiAtLWdpdCBhL3Rlc3RzL2UyZS9sb2NhbC9zdXBwb3J0L2hhcm5lc3MudHMgYi90ZXN0cy9l
-          MmUvbG9jYWwvc3VwcG9ydC9oYXJuZXNzLnRzCmluZGV4IGQ2ODE5ZTgzYS4uMDVkOTMzNjE3IDEw
-          MDY0NAotLS0gYS90ZXN0cy9lMmUvbG9jYWwvc3VwcG9ydC9oYXJuZXNzLnRzCisrKyBiL3Rlc3Rz
-          L2UyZS9sb2NhbC9zdXBwb3J0L2hhcm5lc3MudHMKQEAgLTE3OTYsNiArMTc5NiwxNiBAQCBwcmlu
-          dChqc29uLmR1bXBzKHsncmV2aXNpb25JZCc6IGRhdGFbJ2FjY2VwdGVkX3JldmlzaW9uX2lkJ10s
-          ICdwdWJsaWNhdGlvbklkJzogcgogICAgICAgICBjbGVhbnVwRXJyb3IgPSBlcnJvcjsKICAgICAg
-          IH0KICAgICB9CisgICAgLy8gVVMtUEkgcHJvb2Ytb25seSwgbG9jYWwgKG5ldmVyIGNvbW1pdHRl
-          ZCk6IGtlZXAgdGhlIGRvb3IncyBvd24gYXVkaXQgbG9nIChyb3V0ZSBwYXR0ZXJuIGFuZCBzdGF0
-          dXMKKyAgICAvLyBwZXIgYW5zd2VyZWQgcmVxdWVzdCwgUE9TVHMgaW5jbHVkZWQpIGFuZCB0aGUg
-          UnVudGltZSdzIHN0ZGVyciwgaW4gdGhlIG9ic2VydmF0aW9uIGRpcmVjdG9yeS4KKyAgICBjb25z
-          dCB1c3BpS2VlcCA9IHByb2Nlc3MuZW52LlVTUElfS0VFUF9ESVI/LnRyaW0oKTsKKyAgICBpZiAo
-          dXNwaUtlZXApIHsKKyAgICAgIHRyeSB7CisgICAgICAgIG1rZGlyU3luYyh1c3BpS2VlcCwgeyBy
-          ZWN1cnNpdmU6IHRydWUsIG1vZGU6IDBvNzAwIH0pOworICAgICAgICBpZiAoZXhpc3RzU3luYyh0
-          aGlzLmF1ZGl0UGF0aCkpIHdyaXRlRmlsZVN5bmMocGF0aC5qb2luKHVzcGlLZWVwLCAnZG9vci1h
-          dWRpdC1mdWxsLmpzb25sJyksIHJlYWRGaWxlU3luYyh0aGlzLmF1ZGl0UGF0aCksIHsgbW9kZTog
-          MG82MDAgfSk7CisgICAgICAgIGlmIChydW50aW1lKSB3cml0ZUZpbGVTeW5jKHBhdGguam9pbih1
-          c3BpS2VlcCwgJ3J1bnRpbWUtc3RkZXJyLmxvZycpLCBydW50aW1lLnN0ZGVyciwgeyBtb2RlOiAw
-          bzYwMCB9KTsKKyAgICAgIH0gY2F0Y2ggeyAvKiBvYnNlcnZhdGlvbiBtdXN0IG5ldmVyIGNoYW5n
-          ZSB0ZWFyZG93biAqLyB9CisgICAgfQogICAgIGF3YWl0IG5ldyBQcm9taXNlPHZvaWQ+KChyZXNv
-          bHZlKSA9PiB7IGlmICghdGhpcy5odHRwcykgcmV0dXJuIHJlc29sdmUoKTsgdGhpcy5odHRwcy5j
-          bG9zZUFsbENvbm5lY3Rpb25zPy4oKTsgdGhpcy5odHRwcy5jbG9zZSgoKSA9PiByZXNvbHZlKCkp
-          OyB9KTsKICAgICBpZiAodGhpcy50bXApIHJtU3luYyh0aGlzLnRtcCwgeyByZWN1cnNpdmU6IHRy
-          dWUsIGZvcmNlOiB0cnVlIH0pOwogICAgIGlmIChjbGVhbnVwRXJyb3IpIHRocm93IGNsZWFudXBF
-          cnJvcjsK
-          USPI_KEEP_PATCH
-          echo "a86d58b243e51d0baafceda45679859171642760af336f6e16cb7b1a025cdaea  /tmp/uspi-keep-harness.patch" | sha256sum -c -
-          git -C astrid-app apply --check /tmp/uspi-keep-harness.patch
-          git -C astrid-app apply /tmp/uspi-keep-harness.patch
-      - name: Verify the exact reproduction tuple
-        run: |
-          set -euo pipefail
-          test "$(git -C astrid-app rev-parse HEAD)" = 535f9dda13d4951d0e02c0e31c294949fd244101
-          test "$(git -C astrid-runtime rev-parse HEAD)" != d4274c6be12eda6662d64c164490edc742fdda34
-          test "$(git -C astrid-runtime rev-parse HEAD)" = d1917c90f3f6af5ed397009c6a761a7b5c48b26d
-          test "$(git -C astrid-runtime rev-parse d4274c6be12eda6662d64c164490edc742fdda34)" = d4274c6be12eda6662d64c164490edc742fdda34
-          # The traced branch differs from the observed copy e13d1f08 by instrumentation only.
-          test "$(git -C astrid-runtime diff --name-only e13d1f08e22fd35b85440459473760f641ff33f0 HEAD | sort | tr '\n' '|')" = 'runtime_protocol/door.py|runtime_protocol/server.py|runtime_protocol/timeline_commit_execution.py|runtime_protocol/timeline_commit_store.py|'
-          test "$(git -C astrid-agent rev-parse HEAD)" = d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          python3 - <<'PY'
-          import json
-          with open("astrid-app/public/install-manifest.json") as f:
-              m = json.load(f)
-          assert m["runtime"]["sha"] == "d4274c6be12eda6662d64c164490edc742fdda34"
-          assert m["agent"]["sha"] == "d6e0ef6334ec20598eb9a6d9c290989dde7bd727"
-          PY
-          mkdir -m 700 "$RUNNER_TEMP/us-pi-observed"
-          : > "$RUNNER_TEMP/us-pi-observed/timing.jsonl"
-          printf '%s\n' "ASTRID_DEV_PROOF=$GITHUB_SHA" "APP=$(git -C astrid-app rev-parse HEAD)" "RUNTIME=$(git -C astrid-runtime rev-parse HEAD)" "AGENT=$(git -C astrid-agent rev-parse HEAD)" > "$RUNNER_TEMP/us-pi-observed/tuple.txt"
-      - name: Set the timing variable for the Runtime process
-        run: |
-          set -euo pipefail
-          printf '%s\n' 'import os' 'os.environ.setdefault("ASTRID_USPI_TIMING", os.path.join(os.environ["RUNNER_TEMP"], "us-pi-observed", "timing.jsonl"))' > astrid-runtime/sitecustomize.py
-      - name: Install only observation in the disposable Runtime checkout
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import ast
-          import os
-          from pathlib import Path
-          p = Path("astrid-runtime/runtime_protocol/door.py")
-          source = p.read_text()
-          sink = repr(str(Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed"))
-          def replace_once(old, new):
-              global source
-              assert source.count(old) == 1, "Pinned observer anchor missing or ambiguous"
-              source = source.replace(old, new, 1)
-          helper = '''
-              def _us_pi_note(self, phase, status, at=None):
-                  # Proof-only observation. No headers, payloads, query strings or credentials.
-                  if not getattr(self, "_us_pi_path", None):
-                      return
-                  try:
-                      record = {
-                          "method": self.command,
-                          "path": self._us_pi_path,
-                          "status": status,
-                          "at": at or datetime.now(timezone.utc).isoformat(),
-                          "connection": f"{self.client_address[0]}:{self.client_address[1]}->{self.server.server_port}",
-                      }
-                      line = (json.dumps(record, sort_keys=True) + "\\n").encode()
-                      fd = os.open(OBS_SINK + "/door-" + phase + ".jsonl",
-                                   os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-                      try:
-                          if os.write(fd, line) != len(line):
-                              raise OSError("short observation write")
-                      finally:
-                          os.close(fd)
-                  except Exception:
-                      # Observation must never change the request result. A failed
-                      # observation invalidates the run as causal-placement evidence.
-                      try:
-                          fd = os.open(OBS_SINK + "/observer-error",
-                                       os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-                          os.close(fd)
-                      except OSError:
-                          pass
-
-          '''.replace("OBS_SINK", sink)
-          replace_once("    def _door(self):\n        self._door_origin = self._single(\"Origin\")\n",
-                       helper + '''    def _door(self):
-                  # These are observer-only per-request fields, independent of the handler's state.
-                  raw = self.path.split("?", 1)[0]
-                  self._us_pi_path = raw if self.command in ("GET", "HEAD", "OPTIONS") and re.fullmatch(
-                      r"/api/(?:runtime|astrid)/v1/(?:objects/[A-Za-z0-9._:%-]+|health|projects/[A-Za-z0-9._:%-]+/timelines/[A-Za-z0-9._:%-]+/(?:commits|inspect|composition-revisions))",
-                      raw) else None
-                  self._us_pi_status = None
-                  self._us_pi_expected = None
-                  self._us_pi_body_start = None
-                  self._us_pi_note("ingress", None)
-                  self._door_origin = self._single("Origin")
-          ''')
-          replace_once("        finally:\n            self._audit()\n\n    def _admit(self):",
-                       '''        finally:
-                      self._audit()
-                      if self._us_pi_body_start is not None:
-                          expected = 0 if self.command == "HEAD" or self._us_pi_status in (204, 304) else self._us_pi_expected
-                          if expected is not None and self.wfile.count - self._us_pi_body_start == expected:
-                              self._us_pi_note("body-written", self._us_pi_status)
-                      self._us_pi_note("exit", self._us_pi_status)
-
-              def _admit(self):''')
-          replace_once("        self._door_status = code\n        self._door_cache_control",
-                       "        self._door_status = code\n        self._us_pi_status = code\n        self._door_cache_control")
-          replace_once("        name = keyword.lower()\n        if name == \"cache-control\":",
-                       '''        name = keyword.lower()
-                  if name == "content-length" and re.fullmatch(r"[0-9]+", str(value)):
-                      self._us_pi_expected = int(value)
-                  if name == "cache-control":''')
-          replace_once("        super().end_headers()\n        self.wfile.counting = True\n",
-                       '''        super().end_headers()
-                  self.wfile.counting = True
-                  self._us_pi_body_start = self.wfile.count
-                  self._us_pi_note("headers-written", getattr(self, "_us_pi_status", None))
-          ''')
-          replace_once("                os.close(descriptor)\n\n    # -- chat",
-                       '''                os.close(descriptor)
-                  # Keep the existing audit's timestamp/status in a separate,
-                  # redacted projection that survives the harness's teardown.
-                  self._us_pi_note("audit", entry["status"], entry["at"])
-
-              # -- chat''')
-          ast.parse(source, filename=str(p))
-          p.write_text(source)
-          PY
-          test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
-          test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
-          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M src/tools/video-editor/commands/commitOutbox.ts| M src/tools/video-editor/commands/commitSession.ts| M src/tools/video-editor/hooks/useKeyboardShortcuts.ts| M tests/e2e/local/support/app.ts| M tests/e2e/local/support/harness.ts|?? playwright.uspi-trace.config.ts|?? src/tools/video-editor/commands/uspiUndoTrace.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
-          git -C astrid-agent diff --exit-code
       - uses: actions/setup-node@v4
         with:
           node-version: '20.19.0'
@@ -460,9 +59,8 @@ jobs:
         working-directory: astrid-app
         run: |
           npm ci --legacy-peer-deps
-          npx playwright install --with-deps chromium chrome
           sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: Load the timeline page once and keep the settings write trace
+      - name: Observe seed and one six-page read after restart
         working-directory: astrid-app
         env:
           ASTRID_CHECKOUT: ${{ github.workspace }}/astrid-agent
@@ -475,125 +73,215 @@ jobs:
           TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
           TIMELINE_BUNDLE_RUNTIME_HEAD: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
           NODE_OPTIONS: --max-old-space-size=4096
-          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-light-results
         run: |
           set -euo pipefail
-          rm -f "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl"
-          npx playwright test --config playwright.uspi-trace.config.ts --reporter=list --trace off
-          test -s "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl"
-          cp "$RUNNER_TEMP/us-pi-observed/settings-trace.jsonl" "$RUNNER_TEMP/us-pi-observed/settings-trace-light.jsonl"
-          python3 - <<'PY'
-          import json, os
+          verify_inputs() {
+            test "$(git rev-parse HEAD)" = "$APP_CHECKOUT_SHA"
+            test "$(git -C "$ASTRID_CHECKOUT" rev-parse HEAD)" = "$AGENT_CHECKOUT_SHA"
+            test "$(git -C "$ASTRID_RUNTIME_CHECKOUT" rev-parse HEAD)" = "$RUNTIME_CHECKOUT_SHA"
+            for dir in . "$ASTRID_CHECKOUT" "$ASTRID_RUNTIME_CHECKOUT"; do
+              git -C "$dir" diff --exit-code --quiet HEAD
+            done
+          }
+          verify_inputs
+          test ! -e "$RUNNER_TEMP/uspi-pages.jsonl"
+          site="$("$ASTRID_PYTHON" -c 'import sysconfig;print(sysconfig.get_path("purelib"))')/sitecustomize.py"
+          test ! -e "$site"
+          python - "$site" "$RUNNER_TEMP/uspi-pages.jsonl" <<'PYINSTALL'
+          import sys
           from pathlib import Path
-          rows = [json.loads(line) for line in (Path(os.environ["RUNNER_TEMP"]) / "us-pi-observed" / "settings-trace-light.jsonl").open()]
-          for row in rows:
-              print("LIGHT_TRACE", json.dumps(row, sort_keys=True))
-          PY
-      - name: Run the unchanged US-PH spec once
-        working-directory: astrid-app
-        env:
-          ASTRID_CHECKOUT: ${{ github.workspace }}/astrid-agent
-          ASTRID_REQUIRE_LANES: direct-journey
-          ASTRID_PYTHON: ${{ github.workspace }}/astrid-agent/.venv/bin/python
-          ASTRID_RUNTIME_CHECKOUT: ${{ github.workspace }}/astrid-runtime
-          APP_CHECKOUT_SHA: 535f9dda13d4951d0e02c0e31c294949fd244101
-          RUNTIME_CHECKOUT_SHA: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
-          AGENT_CHECKOUT_SHA: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_AGENT_HEAD: d6e0ef6334ec20598eb9a6d9c290989dde7bd727
-          TIMELINE_BUNDLE_RUNTIME_HEAD: d1917c90f3f6af5ed397009c6a761a7b5c48b26d
-          USPI_KEEP_DIR: ${{ runner.temp }}/us-pi-observed
-          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/us-pi-test.json
-          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/us-pi-test-results
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run test:e2e:three-products -- tests/e2e/local/undo-performance.spec.ts --trace on --reporter=json,list,./config/testing/playwrightSkipGuard.ts
-      - name: Preserve only sanitized browser and door metadata
-        if: always()
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import collections
-          import datetime
+          source = r'''"""One disposable, aggregate-only observer. No request or object contents are exported."""
+          import functools
+          import hashlib
           import json
           import os
-          import re
-          import zipfile
-          from pathlib import Path
-          from urllib.parse import urlsplit
-          root = Path(os.environ["RUNNER_TEMP"])
-          sink = root / "us-pi-observed"
-          assert sink.is_dir(), "Reproduction tuple not established"
-          allowed = re.compile(r"/api/(?:runtime|astrid)/v1/(?:objects/[A-Za-z0-9._:%-]+|health|projects/[A-Za-z0-9._:%-]+/timelines/[A-Za-z0-9._:%-]+/(?:commits|inspect|composition-revisions))")
-          traces = list((root / "us-pi-test-results").rglob("trace.zip"))
-          assert len(traces) == 1, "Expected exactly one focused browser trace"
-          counts = collections.Counter()
-          with zipfile.ZipFile(traces[0]) as z, (sink / "browser.jsonl").open("w") as out:
-              for name in z.namelist():
-                  if not name.endswith("-trace.network"):
-                      continue
-                  for line in z.read(name).splitlines():
-                      event = json.loads(line)
-                      if event.get("type") != "resource-snapshot":
-                          continue
-                      row = event["snapshot"]
-                      req, resp = row["request"], row["response"]
-                      u = urlsplit(req["url"])
-                      if u.hostname != "127.0.0.1" or not allowed.fullmatch(u.path):
-                          continue
-                      if req["method"] not in ("GET", "HEAD", "OPTIONS"):
-                          continue
-                      at = datetime.datetime.fromisoformat(row["startedDateTime"].replace("Z", "+00:00"))
-                      elapsed = row.get("time", -1)
-                      end = (at + datetime.timedelta(milliseconds=elapsed)).isoformat() if elapsed >= 0 else None
-                      peer = row.get("serverIPAddress")
-                      port = row.get("_serverPort")
-                      record = {"method": req["method"], "path": u.path,
-                                "status": resp["status"], "at": at.isoformat(),
-                                "ended_at": end, "connection": f"{peer}:{port}" if peer and port else None}
-                      out.write(json.dumps(record, sort_keys=True) + "\n")
-                      counts[resp["status"]] += 1
-          print("Sanitized browser status counts:", dict(counts))
-          assert counts, "No scoped browser requests"
-          assert not (sink / "observer-error").exists(), "Door observation failed"
-          trace = sink / "settings-trace.jsonl"
-          assert trace.is_file() and trace.stat().st_size > 0, "Settings write trace was not collected"
-          with trace.open() as f:
-              trace_rows = [json.loads(line) for line in f]
-          assert all(set(r) <= {"kind", "key", "fields", "delay", "at", "stack"} for r in trace_rows), "Unexpected trace field"
-          print("Settings trace rows:", len(trace_rows))
-          for row in trace_rows:
-              print("REPRO_TRACE", json.dumps(row, sort_keys=True))
-          for phase in ("ingress", "headers-written", "body-written", "audit", "exit"):
-              p = sink / ("door-" + phase + ".jsonl")
-              assert p.is_file(), f"Missing required door observer stream: {phase}"
-              with p.open() as f:
-                  rows = [json.loads(line) for line in f]
-              assert rows and all(set(r) == {"method", "path", "status", "at", "connection"} for r in rows)
-              assert all(allowed.fullmatch(r["path"]) for r in rows)
-              print("Door", phase, "rows:", len(rows))
-          PY
-          test "$(git -C astrid-app status --porcelain | sort | tr '\n' '|')" = ' M src/shared/settings/settingsStore.ts| M src/tools/video-editor/commands/commitOutbox.ts| M src/tools/video-editor/commands/commitSession.ts| M src/tools/video-editor/hooks/useKeyboardShortcuts.ts| M tests/e2e/local/support/app.ts| M tests/e2e/local/support/harness.ts|?? playwright.uspi-trace.config.ts|?? src/tools/video-editor/commands/uspiUndoTrace.ts|?? tests/e2e/local/zz-uspi-writer-trace.spec.ts|'
-          git -C astrid-agent diff --exit-code
-          test "$(git -C astrid-runtime diff --name-only)" = runtime_protocol/door.py
-          test "$(git -C astrid-runtime ls-files --others --exclude-standard)" = sitecustomize.py
-      - name: Upload only scoped observation metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: us-pi-timing
-          path: |
-            ${{ runner.temp }}/us-pi-observed/tuple.txt
-            ${{ runner.temp }}/us-pi-observed/door-*.jsonl
-            ${{ runner.temp }}/us-pi-observed/browser.jsonl
-            ${{ runner.temp }}/us-pi-observed/timing.jsonl
-            ${{ runner.temp }}/us-pi-observed/settings-trace.jsonl
-            ${{ runner.temp }}/us-pi-observed/settings-trace-light.jsonl
-            ${{ runner.temp }}/uspi-trace-marker.txt
-            ${{ runner.temp }}/us-pi-observed/observer-error
-            ${{ runner.temp }}/us-pi-observed/door-audit-full.jsonl
-            ${{ runner.temp }}/us-pi-observed/runtime-stderr.log
-          if-no-files-found: warn
-          retention-days: 7
+          import sys
+          import threading
+          import time
 
-# US-PI diagnostic rerun (proof only): Runtime proof/63/US-PI-diag-undo at d1917c90f3f6af5ed397009c6a761a7b5c48b26d,
-# which differs from the observed copy e13d1f08 by instrumentation only. App, Agent and harness unchanged
-# except for local-only, uncommitted traces applied on the runner.
+          def install(m, destination):
+              cls = m.TimelineCommitStore
+              state = threading.local()
+              seen = set()
+              def sql():
+                  totals = getattr(m._USPI_TIMING_STATE, "totals", {})
+                  return sum(round((v[1] - v[2]) * 1000000) for k,v in totals.items() if k.startswith("sql_"))
+              def wrap(name, category):
+                  method = getattr(cls, name)
+                  @functools.wraps(method)
+                  def timed(self, *args, **kwargs):
+                      page = getattr(state, "page", None)
+                      if page is None:
+                          return method(self, *args, **kwargs)
+                      if category in ("verify", "replay", "check"):
+                          edge = args[1] if len(args) > 1 else kwargs["edge"]
+                          sequence = edge["project_seq"]
+                          page[category + "_seq"].append(sequence)
+                          key = (edge["project_id"], edge["timeline_id"], sequence)
+                          if category == "verify" and key in seen:
+                              category_key = "reverify"
+                          else:
+                              category_key = category
+                          if category == "verify":
+                              page[category_key+"_entries"] += 1
+                              seen.add(key)
+                      else:
+                          category_key = category
+                      page["calls"][name] = page["calls"].get(name, 0) + 1
+                      if category_key == "check":
+                          return method(self, *args, **kwargs)
+                      before = sql()
+                      start = time.monotonic_ns()
+                      stack = state.stack
+                      stack.append(0)
+                      try:
+                          return method(self, *args, **kwargs)
+                      finally:
+                          elapsed = time.monotonic_ns() - start
+                          non_sql = elapsed - (sql() - before)
+                          own = non_sql - stack.pop()
+                          page["ns"][category_key] += own
+                          if stack:
+                              stack[-1] += non_sql
+                  setattr(cls, name, timed)
+              for name, category in (("_verify_accepted", "check"), ("_verify_accepted_record", "verify"),
+                                     ("_accepted_replay", "replay"), ("_verify_accepted_replay", "replay"),
+                                     ("_read_object", "objects")):
+                  wrap(name, category)
+              original = cls._read_history
+              @functools.wraps(original)
+              def measured(self, project_id, timeline_id, *, cursor, limit):
+                  if limit != 50:
+                      return original(self, project_id, timeline_id, cursor=cursor, limit=limit)
+                  page = {"cursor": cursor is not None, "check_seq": [], "verify_seq": [], "replay_seq": [],
+                          "calls": {}, "verify_entries": 0, "reverify_entries": 0, "ns": dict.fromkeys(["verify", "reverify", "replay", "objects"], 0)}
+                  page["pid"] = os.getpid()
+                  page["memo_before"] = {"replay": len(self._replay_memo), **{k:len(v) for k,v in self._history_state.items()}}
+                  page["cursor_digest"] = hashlib.sha256(cursor.encode()).hexdigest() if cursor else None
+                  state.page, state.stack = page, []
+                  prior = {k:tuple(v) for k,v in m._USPI_TIMING_STATE.totals.items()}
+                  state.sql_prior = sum(v[0] for k,v in m._USPI_TIMING_STATE.totals.items() if k.startswith("sql_"))
+                  before = sql()
+                  started = time.monotonic_ns()
+                  try:
+                      result = original(self, project_id, timeline_id, cursor=cursor, limit=limit)
+                      elapsed = time.monotonic_ns() - started
+                  finally:
+                      state.page = None
+                  page["ns"]["sql"] = sql() - before
+                  page["ns"]["other"] = elapsed - sum(page["ns"].values())
+                  page["total_ns"] = elapsed
+                  page["next"] = bool(result["next_cursor"])
+                  page["items"] = [r["receipt"]["project_seq"][0] for r in result["items"]]
+                  page["pubs"] = [hashlib.sha256(r["publication_id"].encode()).hexdigest() for r in result["items"]]
+                  page["next_digest"] = hashlib.sha256(result["next_cursor"].encode()).hexdigest() if result["next_cursor"] else None
+                  page["head"] = hashlib.sha256(result["head"]["publication_id"].encode()).hexdigest()
+                  page["sql_calls"] = sum(v[0] for k,v in m._USPI_TIMING_STATE.totals.items() if k.startswith("sql_")) - state.sql_prior
+                  stages = {}
+                  for k, v in m._USPI_TIMING_STATE.totals.items():
+                      n, gross, child, _ = prior.get(k, (0,0,0,0))
+                      if v[0] > n:
+                          stages[k] = [v[0]-n, round(((v[1]-gross)-(v[2]-child))*1000000)]
+                  page["top_exclusive_stages"] = sorted(stages.items(), key=lambda p:p[1][1], reverse=True)[:8]
+                  with open(destination, "a", encoding="utf-8") as sink:
+                      sink.write(json.dumps(page) + "\n")
+                  return result
+              cls._read_history = measured
+
+          if "runtime_protocol.cli" in sys.orig_argv and "start" in sys.orig_argv and "--authoring-profile" in sys.orig_argv:
+              os.environ["ASTRID_USPI_TIMING"] = os.devnull
+              from runtime_protocol import timeline_commit_store
+              install(timeline_commit_store, "__OBSERVATION_PATH__")
+          '''
+          source = source.replace('"__OBSERVATION_PATH__"', repr(sys.argv[2]))
+          compile(source, sys.argv[1], 'exec')
+          with open(sys.argv[1], 'x') as out:
+              out.write(source)
+          PYINSTALL
+          node --import tsx --input-type=module <<'JS'
+          import { startDirectHarness } from './tests/e2e/local/support/harness.ts';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import assert from 'node:assert/strict';
+          const digest = value => createHash('sha256').update(value).digest('hex');
+          const bytes = readFileSync('./tests/e2e/local/fixtures/us-p-large-shots-616.json');
+          assert.equal(digest(bytes), '25c2065848ae49130ae44f9d16d24da5bacd7ad49e509bce2e11febc0c660f94');
+          const doc = JSON.parse(bytes.toString('utf8'));
+          assert.equal(doc.parent_revision.payload.clips.length, 616);
+          const ids = new Set([doc.parent_revision,...doc.internal_timeline_revisions].flatMap(r => Object.values(r.payload.registry.assets).map(a => a.media_id)));
+          assert.equal(ids.size, 668);
+          const harness = await startDirectHarness();
+          try {
+            const seed = await harness.seedUndoPerformance();
+            assert.equal(new Set(seed.edits.map(e => e.publicationId)).size, 298);
+            assert.equal(seed.edits.at(-1).publicationId,seed.head.publicationId);
+            const bindings = JSON.parse(readFileSync(join(harness.tmp,'us-p-media','bindings.json'),'utf8'));
+            assert.deepEqual(new Set(Object.keys(bindings)),ids);
+            assert.equal(new Set(Object.values(bindings).map(b=>b.media_id)).size,668);
+            assert.equal(new Set(Object.values(bindings).map(b=>b.content_sha256)).size,668);
+            const head = digest(seed.head.publicationId);
+            const pages = () => readFileSync(join(process.env.RUNNER_TEMP,'uspi-pages.jsonl'),'utf8').trim()
+              .split('\n').map(l=>JSON.parse(l)).filter(p=>p.head===head);
+            function verify(rows,pid,phase) {
+              assert.equal(rows.length,6);
+              assert.equal(new Set(rows.flatMap(p=>p.items)).size,300);
+              const pubs=rows.flatMap(p=>p.pubs);
+              assert.equal(new Set(pubs).size,300);
+              assert.equal(pubs.at(-1),head);
+              assert.deepEqual(pubs.slice(2),seed.edits.map(e=>digest(e.publicationId)));
+              for(const [i,p] of rows.entries()) {
+                assert.equal(p.pid,pid);
+                assert.equal(p.head,head);
+                assert.equal(p.items.length,50);
+                assert.equal(p.pubs.length,50);
+                assert.equal(p.cursor,i!==0);
+                assert.equal(p.next,i!==5);
+                assert.equal(p.cursor_digest,i===0 ? null : rows[i-1].next_digest);
+                assert.equal(Boolean(p.next_digest),i!==5);
+                assert.ok(Object.values(p.ns).every(v=>Number.isSafeInteger(v)&&v>=0));
+                assert.equal(Object.values(p.ns).reduce((s,v)=>s+v,0),p.total_ns);
+                assert.ok(p.sql_calls>0);
+                assert.equal(p.verify_entries+p.reverify_entries,p.verify_seq.length);
+                const newCount=p.verify_entries;
+                const perNewMs = newCount ? p.ns.verify/1e6/newCount : null;
+                const {pubs, ...metrics} = p;
+                console.log('USPI-PAGE',JSON.stringify({phase,number:i+1,perNewMs,...metrics}));
+              }
+              return pubs;
+            }
+            const warm=pages();
+            const firstPid=harness.runtimePid, firstInstance=harness.runtimeInstanceId;
+            assert.ok(firstPid && firstInstance);
+            const pubs=verify(warm,firstPid,'seed');
+            const previous=await harness.restartRuntime();
+            const nextPid=harness.runtimePid;
+            assert.equal(previous.oldInstanceId,firstInstance);
+            assert.ok(nextPid && nextPid!==firstPid);
+            assert.ok(harness.runtimeInstanceId && firstInstance!==harness.runtimeInstanceId);
+            const route='/v1/projects/'+seed.projectId+'/timelines/'+seed.timelineId+'/commits?limit=50';
+            let cursor=null;
+            for(let i=0;i<6;i++) {
+              const {status,body}=await harness.runtimeJson('GET',route+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+              assert.equal(status,200);
+              assert.equal(body.head.publication_id,seed.head.publicationId);
+              assert.equal(body.head.revision_id,seed.head.revisionId);
+              assert.deepEqual(body.items.map(p=>digest(p.publication_id)),warm[i].pubs);
+              cursor=body.next_cursor;
+              assert.equal(cursor?digest(cursor):null,warm[i].next_digest);
+            }
+            const rows=pages();
+            assert.equal(rows.length,12);
+            const second=rows.slice(6);
+            const memo=second[0].memo_before;
+            const cold=['replay','entries','records','objects','heads','chains','chain_tails','events','closures'].every(k=>memo[k]===0);
+            assert.deepEqual(verify(second,nextPid,cold?'cold':'restart-memo-not-empty'),pubs);
+            assert.deepEqual(second.map(p=>p.items),warm.map(p=>p.items));
+            assert.deepEqual(JSON.parse(readFileSync(join(harness.tmp,'us-p-media','bindings.json'),'utf8')),bindings);
+            console.log('USPI-VALIDATED',JSON.stringify({clips:616,bindings:668,publications:300,head,cold,firstPid,nextPid,memo,
+              bindingDigest:digest(JSON.stringify(bindings)),orderDigest:digest(JSON.stringify(pubs))}));
+          } finally {
+            await harness.stop();
+          }
+          JS
+          verify_inputs
