@@ -22,3 +22,12 @@ Core coordinates through the existing Plan 38 coordinator. Each investigator ret
 - C's [Linux inventory](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7652714676) remains reusable. The approved [Agent order](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7652881629) retains a single measured writer and the exact native pair.
 
 **Exit.** Send each finding to Core as it arrives. When evidence cannot distinguish safe and unsafe histories, preserve work, refuse replacement and name the missing observation. Independent challenge and native evidence precede a separate production decision. Experiments do not close L9, L11, L12 or L10.
+
+## Independent scope check
+
+A fresh Astra High reviewer returned HOLD at 99ae24a and ACCEPT at ab4efe5 for isolated design and testing. [Core received the test boundaries](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7652939918).
+
+1. Blocking, resolved in the test plan. Distinguish safe unwind before commitment from cancellation, timeout or disconnect afterward.
+2. Blocking, resolved in the test plan. Prove host exit and orphan exit separately. Preserve the two missing-wait refusals.
+3. Nonblocking, incorporated. Exercise all six entry routes after interruption or restore.
+4. No ordering change. Keep preparation independent and preserve the existing integration prerequisites.
