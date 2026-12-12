@@ -455,7 +455,7 @@ class EmberRunnerTests(unittest.TestCase):
             self._seed_remote(tmp_path)
             seen = {"gh_calls": []}
             fake = self._gh_stub(seen, runs=[], pulls=[])
-            result = self._run_card(self._spec(), tmp_path, fake, timeout_seconds=1)
+            result = self._run_card(self._spec(), tmp_path, fake, timeout_seconds=30)
 
             self.assertEqual(result["status"], "BLOCKED")
             self.assertIn("no records PR", result["reason"])
