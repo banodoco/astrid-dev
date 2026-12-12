@@ -41,3 +41,13 @@ python3 -I env/baseline-diff.py --strict --baseline r17=base.log --candidate pro
 | 5 | True failed | False failed |
 
 Each failure observed two attempts instead of one at the unchanged assertion on line 285. The exact True case therefore reproduces on the release base. Treat it as a pre-existing intermittent failure for the integration comparison and keep it open for product investigation. These Mac diagnostics supplement the hosted results. The two new binding failures and the missing coverage still need disposition.
+
+## Repair verification, 11 December 23:47 UTC
+
+The [repair](https://github.com/banodoco/astrid-agent/commit/296f8869e70045b5e0e85f10b80fe0c768a7347a) changes only the binding tests. The [locked](https://github.com/banodoco/astrid-agent/actions/runs/48887525898) and [explicit peer](https://github.com/banodoco/astrid-agent/actions/runs/48888465587) focused proofs passed. The [ordinary Ubuntu job](https://github.com/banodoco/astrid-agent/actions/runs/48888293115/job/150347863311) also passed both [original failing IDs](no-baseline.txt), including the check that refuses a wrong import origin.
+
+The ordinary job still failed overall. Using the full logs of jobs 149933597696 and 150347863311 with the same strict comparison gives 6,013 base and 6,019 candidate IDs. The [90 inherited IDs](preexisting.txt) and [16 missing IDs](missing.txt) match the earlier files exactly. There are zero regressions, zero new failures and zero fixes against the release base on this shard. The strict comparison remains open for coverage. All 16 listing IDs passed on [shard 2 of the original full run](https://github.com/banodoco/astrid-agent/actions/runs/48884883058/job/150335900952). Verify their presence separately on the repaired tree.
+
+On macOS, compare [job 150347862943](https://github.com/banodoco/astrid-agent/actions/runs/48888293115/job/150347862943) with [149933597704](https://github.com/banodoco/astrid-agent/actions/runs/48770648105/job/149933597704). Each ran 62 IDs. All 13 failures were inherited. There were no missing or newly failing IDs.
+
+Hold integration pending full comparison against the release branch and served baselines. This checkpoint grants no landing or qualification credit.
