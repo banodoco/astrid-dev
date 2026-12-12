@@ -9,7 +9,6 @@ covers:
   - agent/shared/workstreams/hand-over-a-lane.md
   - agent/shared/workstreams/hand-over.md
   - agent/shared/workstreams/run-in-claude-code-cloud.md
-brief: releases/17/briefs/core.md
 host: claude-cloud
 actor: S
 ---

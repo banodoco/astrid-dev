@@ -20,7 +20,7 @@ Owner instruction, current release assignments and linked lane brief, latest rul
 
 Move decision authority at a breakpoint. Leave execution where its state lives until it can move safely.
 
-1. **Name what moves.** The Lead records the two hosts and sessions, exact plans, board, approver, dispatch mode and parent, check-in depths and rollback owner. Mark each duty moving, staying or held. If one session serves multiple lanes, remove only this lane from its remit and verify the others still have coverage. Keep the existing authority until cutover.
+1. **Name what moves.** The Lead records the two hosts and sessions, exact plans, board, approver, dispatch mode and parent, check-in depths and rollback owner. Mark each duty moving, staying or held. If one session serves multiple lanes, remove only this lane from its remit and verify the others still have coverage. Keep the existing authority until cutover. If the destination already owns the lane, verify its receipts and fill gaps without launching another successor.
 2. **Reconcile the source.** The outgoing orchestrator posts one HANDOVER on the lane board with its last STATUS, cursors, unanswered requests, decisions and next UTC deadlines. Match the [held rows](../../roles/orchestrator/orchestrate-deployer-lane.md#inputs) to each holder, checkout, base, pushed head, dirty work, proof location and hash, claims left, review, charge and spent approval. Record in-flight work in place. If already stopped, the Lead signs their own observations, including missing evidence. Never wake or sign for a stopped actor.
 3. **Prove standby.** The successor checks the current brief, board access, tool versions, exact [run bindings](../run-contract.md#routing-and-bindings), quota, storage and recovery. Compare the incumbent’s next decision with the [read-only checks](#read-only-checks). Verify how each allowed route launches and returns proof. Hold unavailable routes and name who can clear them. Standby starts no worker, claim, timer or board action.
 4. **Fence the old duty.** At the agreed boundary, stop new takes for any moving execution scope. Re-read replies and receipts through the cutoff. The incumbent or owner pauses the affected schedules and verifies the old writer stopped, including queued jobs and manual loops. Record ID, rule, zone, last result, pending work and observed UTC stop. Follow [schedule ownership](../run-contract.md#coordination-boards-and-check-ins). Missing access or a missing timer leaves the duty unresolved.
@@ -43,6 +43,10 @@ python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE_DIR"
 ```
 
 Compare holders, replies, capacity, attention and preview handoffs. An empty preview or fresh directory proves no stop. For a manager lane reconcile the assigned managers and task rows directly.
+
+## If the Cloud orchestrator will also dispatch
+
+The Lead records both responsibilities separately in Roles. Name the same authorized session as orchestrator and deployer, with its plan list, exclusions, capacity, board and schedule. Preserve any separate approval or review duty. Verify the outgoing deployer stopped and require the specific dispatch go before the first take. Use the [deployer lane procedure](../../roles/orchestrator/orchestrate-deployer-lane.md) for the recorded mode. Combining roles never enables a new worker route or a second queue.
 
 ## If a dedicated dispatcher also moves
 
