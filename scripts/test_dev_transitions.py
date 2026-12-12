@@ -5660,6 +5660,61 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
         self.reserve("D-2", "worker-2")
 
+    def test_review_start_reconciles_only_the_bound_open_round(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        parent, _ = self.candidate(self.base, self.WORKER, self.WORKER)
+        tree = self.git("rev-parse", parent + "^{tree}")
+        child = self.git("commit-tree", tree, "-p", parent, "-m", "proof metadata")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", child)
+        ready = self.ready_proof("D-1", self.WORKER, child)
+        proof = self.append_receipt(f"PROOF {child}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, child, proof))
+
+        def record(kind, body, previous=None):
+            text = self.message(kind, self.MANAGER, "manager", body, kind.lower() + "-trace")
+            if previous:
+                text = text.replace("reply_to: none", "reply_to: " + previous.split("-")[-1])
+            else:
+                text = text.replace("to_session: " + self.MANAGER, "to_session: " + self.REVIEWER)
+            return self.append_receipt(text)
+
+        request = record("REQUEST", f"R review of {self.base}...{parent}")
+        review = record("REVIEW", f"ACCEPT R round 1 of 1 by {self.REVIEWER} "
+                        f"{self.base}...{parent} tree {tree}", request)
+        binding = record("NOTE", f"CONFIRMED {review} {parent} {child} {tree}\n\n"
+                         f"Signed: {self.REVIEWER}", review)
+        refs = [request, review, binding]
+        ids = [ref.split("-")[-1] for ref in refs]
+        args = self.review_args(self.REVIEWER, child)
+        self.refused("missing one-of-one", "review-start", *args, "--reconcile", *ids)
+        open_round = "[ ] rounds used: 1 of 1. " + " ".join(f"[evidence]({ref})" for ref in refs)
+        self.tasks.write_text(self.tasks.read_text().replace("rounds used: 0 of 1", open_round))
+        self.refused("review at maximum", "review-start", *args)
+        self.refused("ordered receipts", "review-start", *args, "--reconcile", *reversed(ids))
+        self.refused("original manager", "review-start", *self.review_args("wrong", child),
+                     "--reconcile", *ids)
+        other = self.git("commit-tree", self.base + "^{tree}", "-p", parent, "-m", "different tree")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", other)
+        self.refused("identical tree", "review-start", *self.review_args(self.REVIEWER, other),
+                     "--reconcile", *ids)
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", child)
+        saved = self.state()
+        altered = self.state()
+        note = altered["comments"][str(self.board)][-1]
+        note["body"] = note["body"].replace(parent, "0" * 40)
+        self.set_state(altered)
+        self.refused("accepted parent", "review-start", *args, "--reconcile", *ids)
+        self.set_state(saved)
+        self.accepted("review-start", *args, "--reconcile", *ids)
+        self.assertIn(f"rounds used: 1 of 1; reviewer: {self.REVIEWER};", self.tasks.read_text())
+        self.assertNotIn("verdict:", self.tasks.read_text())
+        self.message("ACCEPT", self.REVIEWER, "reviewer", f"ACCEPT {child}", "final-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("already closed", "review-start", *args, "--reconcile", *ids)
+
     def test_review_start_requires_fresh_sessions_across_rows_and_rounds(self):
         from unittest.mock import patch
 
