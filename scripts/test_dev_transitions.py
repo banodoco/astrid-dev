@@ -2850,11 +2850,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                      r"\1; banodoco/astrid-agent: \2 |",
                                      brief_path.read_text(encoding="utf-8")), encoding="utf-8")
 
-    def board_post(self, kind, sender, reply_to="none", body=""):
+    def board_post(self, kind, sender, reply_to="none", body="", to="all"):
         """A mailbox post on this plan's board; its comment id."""
         identity = self.state()["next_comment"]
         self.append_receipt(f"run: r\nmessage_id: m{identity}\nfrom: worker\nfrom_session: {sender}\n"
-                            f"to: all\nto_session: all\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
+                            f"to: {to}\nto_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
         return str(identity)
 
     def test_task_ready_lane_and_free_read_the_deployer_line_end_to_end(self):
@@ -3306,6 +3306,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         self.assertFalse([line for line in free if line.startswith("CHECK")], free)
         self.assertIn(f"ADMIT START [{self.other}] D-1", free)
+
+    def test_retained_block_in_held_free_and_pulse(self):
+        """38-L9 (#4212). A follow-up HOLD cancels the undelivered ruling on the same BLOCKED."""
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import task_pulse_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+
+        def free():
+            return _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+
+        def pulse():
+            return "\n".join(task_pulse_lines(self.workspace, SimpleNamespace(lane="dp", release=17, hours=1)))
+
+        blocked = self.board_post("BLOCKED", self.WORKER)
+        admit = f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: "
+        old = self.board_post("RULING", self.ORCHESTRATOR, blocked, "Remains BLOCKED", self.WORKER)
+        self.assertIn(admit + old, free())  # Legacy prose carries no disposition.
+        self.board_post("RULING", self.ORCHESTRATOR, blocked, "disposition: HOLD", self.WORKER)
+        self.board_post("ACK", self.DEPLOYER, old, "delivered: 11:00")
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertIn(f"state: blocked act-on: {blocked}", held[0])
+        self.assertEqual(held[-1], "1 held, 0 open")
+        self.assertFalse(any(line.startswith(("ADMIT", "DELIVER")) for line in free()))
+        self.assertNotIn("RESUME WAITING", pulse())
+        resume = self.board_post("RESUME", self.ORCHESTRATOR, f"m{blocked}", "Continue", self.WORKER)
+        self.assertIn(admit + resume, free())
+        self.assertIn("RESUME WAITING: D-1", pulse())
+        self.board_post("ACK", self.DEPLOYER, resume, "delivered: 11:02")
+        self.assertNotIn("RESUME WAITING", pulse())
+        self.assertEqual(free()[-1], "1 held, chatgpt open 1 of 3, ember running 0; free 5, 0 admitted")
 
     def test_task_ready_free_admits_a_recorded_release_lead_resume(self):
         """Plan 128 RS1.3a (#3345 7603792555): the recorded Lead can resume its held holder."""
@@ -7266,6 +7301,57 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(self.states()["A-6"]["state"], "resume admitted")
         self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01")
         self.assertEqual(self.states()["A-6"]["state"], "active")
+
+    def test_retained_block_only_a_matching_instruction_reopens(self):
+        from otto_dev import _dev_board_posts, _dev_holder_states
+
+        def state():
+            return _dev_holder_states(_dev_board_posts(self.comments), self.PLAN, {self.ORCH},
+                                      self.now, leads={"lead"})[0]
+
+        self.reserve("A-1", "worker")
+        blocked = self.post("BLOCKED", "worker")
+        old = self.post("RESUME", self.ORCH, "worker", blocked)
+        self.post("ACK", self.DEPLOYER, reply_to=old, body="admitted: 12:00")
+        self.post("ANSWER", self.ORCH, "other", blocked, "disposition: HOLD")
+        self.post("RULING", "other", "worker", blocked, "disposition: HOLD")
+        self.assertEqual(state()["state"], "resume admitted")
+        hold = self.post("DECISION", "lead", "worker", "m" + blocked, "disposition: HOLD\nKeep stopped")
+        self.post("STATUS", "worker", body="Still waiting")
+        self.post("ACK", self.DEPLOYER, reply_to=old, body="delivered: 12:01")
+        self.post("ACK", self.DEPLOYER, reply_to=hold, body="delivered: 12:02")
+        self.post("RESUME", self.ORCH, "worker", hold)
+        self.post("RESUME", "lead", "worker")
+        self.post("RESUME", self.ORCH, "other", blocked)
+        self.post("ANSWER", self.ORCH, "worker", blocked, "Continue\ndisposition: RESUME")
+        self.post("ANSWER", self.ORCH, "other", blocked, "disposition: RESUME")
+        self.post("DECISION", "other", "worker", blocked, "disposition: RESUME")
+        self.assertEqual((state()["state"], state()["resume"], state()["deliver"]), ("blocked", None, None))
+        current = self.post("BLOCKED", "worker")
+        self.post("RESUME", self.ORCH, "worker", blocked)
+        self.post("ANSWER", self.ORCH, "worker", blocked, "disposition: RESUME")
+        self.assertEqual((state()["state"], state()["ref"]), ("blocked", current))
+        new = self.post("ANSWER", self.ORCH, "worker", current, "disposition: RESUME")
+        self.assertEqual(state()["resume"], new)
+        self.post("ACK", self.DEPLOYER, reply_to=new, body="admitted: 12:03")
+        self.assertEqual(state()["state"], "resume admitted")
+        self.post("ACK", self.DEPLOYER, reply_to=new, body="delivered: 12:04")
+        self.assertEqual(state()["state"], "active")
+
+    def test_retained_block_does_not_transfer_to_replacement(self):
+        self.reserve("A-1", "worker")
+        old = self.post("BLOCKED", "worker")
+        self.post("RULING", self.ORCH, "worker", old, "disposition: HOLD")
+        self.reserve("A-1", "worker")
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: worker")
+        self.reserve("A-1", "replacement")
+        new = self.post("BLOCKED", "replacement")
+        self.post("RULING", self.ORCH, "replacement", old, "disposition: RESUME")
+        self.post("RESUME", self.ORCH, "replacement", old)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        answer = self.post("ANSWER", self.ORCH, "replacement", new, "Continue")
+        self.assertEqual(self.states()["A-1"]["resume"], answer)
 
     def test_task_ready_held_a_holder_status_after_blocked_is_active_again(self):
         self.reserve("A-1", "h-a1")
