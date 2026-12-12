@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
@@ -38,6 +39,7 @@ class Job:
     paths: tuple[str, ...]
     expected_base: str = ""
     native: bool = False
+    integrate: bool = False
 
 
 def context(plan):
@@ -84,11 +86,14 @@ def record(state_dir, job, status, **fields):
             if key in previous:
                 fields.setdefault(key, previous[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
-                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status,
+                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status, plan_branch=spec.plan_branch,
                  model=job.model, effort=job.effort, claims_left=spec.claims_left,
                  transport="native" if job.native else "cli",
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
+    if status in {"RECONCILE", "BLOCKED"}:
+        entry.update(escalate_to=spec.orchestrator)
+        entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
     save(target, entry)
     return entry
 
@@ -101,6 +106,8 @@ def save(target, entry):
 
 
 def reason(exc):
+    if isinstance(exc, runner.ProofError):
+        return str(exc)[:320]
     if isinstance(exc, subprocess.CalledProcessError):
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
     if isinstance(exc, subprocess.TimeoutExpired):
@@ -149,7 +156,82 @@ def native_reply(job, state_dir, prompt, worktree, deadline):
     raise ValueError("native handoff expired, check the parent and worker before recovery")
 
 
-def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
+def check_permit(args, permit):
+    if (json.loads(args.execute.read_text()) != permit
+            or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+        raise ValueError("permission changed or expired")
+
+
+def authorize_refresh(args, permit, spec):
+    # The reservation PR can advance main. Check the actual brief, not the controller SHA.
+    check_permit(args, permit)
+    data = command("gh", "api", f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main",
+                   "--jq", ".content")
+    if hashlib.sha256(base64.b64decode(data)).hexdigest() != permit["brief_sha256"]:
+        raise ValueError("lane brief changed, verify authority before integration")
+
+
+def clean_forward(clone, spec, base, head, target, guard):
+    """Update only the task ref. Require exactly the original file delta on a newer destination."""
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+
+    def git(*args):
+        return command("git", *args, cwd=clone)
+
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    if git("merge-base", base, target) != base or git("merge-base", target, head) != base:
+        raise ValueError("destination was rewritten or has unexpected shared history")
+    try:
+        tree = git("merge-tree", "--write-tree", target, head)
+    except subprocess.CalledProcessError:
+        raise ValueError("merge conflict, inspect both branches before resolving") from None
+    diff = ("diff", "--raw", "--no-abbrev", "--no-renames", "-z")
+    original = git(*diff, base, head)
+    if not original or original != git(*diff, target, tree):
+        raise ValueError("integration changes the worker delta, inspect shared paths")
+    merge = git("commit-tree", tree, "-p", target, "-p", head, "-m",
+                f"Integrate {spec.plan}/{spec.card} on {target[:12]}")
+    guard()
+    if runner.records_proof_route(spec.repo):
+        pr = runner.find_records_pr(spec.repo, branch.removeprefix("refs/heads/"), head, time.monotonic() + 30)
+        if pr and pr.get("draft") is not True:
+            raise ValueError("records PR is no longer a draft")
+    if remote_base(clone, spec, head) != target:
+        raise ValueError("destination advanced again before integration")
+    # Compare-and-swap only. The previous tip is always the second parent.
+    git("push", f"--force-with-lease={branch}:{head}", "origin", f"{merge}:{branch}")
+    return merge
+
+
+def prove_current(job, clone, base, head, prove, *, authorize):
+    """One clean refresh per worker, within its original proof deadline."""
+    def guard():
+        authorize()
+        check_holder(job)
+
+    original = head
+    result = {}
+    try:
+        while True:
+            target = remote_base(clone, job.spec, head)
+            if target != base:
+                if head != original:
+                    raise ValueError("destination advanced twice, coordinate the next landing")
+                head = clean_forward(clone, job.spec, base, head, target, guard)
+                base = target
+            result = prove(base, head)
+            if (result["status"] != "READY-PROOF"
+                    and "records PR changed during proof" not in result.get("reason", "")):
+                break
+            if remote_base(clone, job.spec, head) == base:
+                break
+        return dict(result, worker_sha=original)
+    except Exception as exc:
+        return dict(result, status="RECONCILE", reason=reason(exc), worker_sha=original,
+                    base_sha=base, head_sha=head)
+
+
+def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
     """A reservation survives a crash. Never turn a lost reply into another writer."""
     spec = job.spec
     clone = base_dir / spec.repo.split("/")[1]
@@ -163,18 +245,20 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
         record(state_dir, job, "RUNNING", base_sha=sha)
     def guard_push():
         check_holder(job)
-        if job.expected_base and remote_base(clone, spec) != job.expected_base:
+        if job.expected_base and remote_base(clone, spec) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
     def guard_post(result):
         check_holder(job)
         if (job.expected_base and result["status"] == "READY-PROOF"
-                and remote_base(clone, spec, result["head_sha"]) != job.expected_base):
+                and remote_base(clone, spec, result["head_sha"]) != (result["base_sha"] if job.integrate else job.expected_base)):
             raise ValueError("base advanced during proof, integrate and retest")
 
     try:
         check_holder(job)
         options = {}
+        if job.integrate:
+            options["integrate"] = lambda *a: prove_current(job, clone, *a, authorize=authorize)
         if job.native:
             options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
         result = runner.run_card(
@@ -185,7 +269,7 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         return record(state_dir, job, status, **{
-            k: result[k] for k in ("head_sha", "base_sha", "reason", "worktree", "run_id",
+            k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
                                     "run_url", "records_pr", "run_ids", "post_failed", "comment") if k in result})
     except Exception as exc:
         return record(state_dir, job, "RECONCILE", reason=reason(exc),
@@ -306,7 +390,7 @@ def queue(args, permit=None, *, snapshot=None):
     return result
 
 
-ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE"}
+ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"}
 
 
 def admissions(lines, plan, cap, per_tick, active=()):
@@ -402,6 +486,8 @@ def prepare(key, admission, permit, args):
     if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
         raise ValueError("different plan deployer")
     grant = permit["cards"][key]
+    if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
+        raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
     paths = grant["paths"]
     if not isinstance(paths, list) or not paths or any(
             not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
@@ -453,7 +539,8 @@ def prepare(key, admission, permit, args):
     if chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
-    return Job(spec, holder, provider, model, effort, tuple(paths), base, native)
+    return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
+               grant.get("integration") == "clean" and "base_sha" not in grant)
 
 
 def command(*argv, cwd=None):
@@ -471,6 +558,18 @@ def current():
 
 def claim(jobs, session, state_dir):
     """One progress branch per pass. The board remains authoritative while the PR is open."""
+    def reserve(ws, branch):
+        for job in jobs:
+            s = job.spec
+            record(state_dir, job, "CLAIMING", progress=branch)
+            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+            if not receipt.ok:
+                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+            check_holder(job)
+    return progress_pr(jobs, "reservations", reserve)
+
+
+def progress_pr(jobs, change, transition):
     branch = f"progress/{jobs[0].spec.lane}-{uuid.uuid4().hex[:12]}"
     repo = runner.RECORDS_PROOF_REPO
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
@@ -479,23 +578,134 @@ def claim(jobs, session, state_dir):
         command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
         command("git", "switch", "-c", branch, cwd=path)
         ws = load_workspace(path, validate_registrations=False)
-        files = set()
-        for job in jobs:
-            s = job.spec
-            record(state_dir, job, "CLAIMING", progress=branch)
-            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
-            if not receipt.ok:
-                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
-            check_holder(job)
-            files.add(str(context(s.plan).path / "tasks.md"))
+        transition(ws, branch)
+        files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
         command("git", "add", "--", *sorted(files), cwd=path)
-        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task reservations", cwd=path)
+        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task {change}", cwd=path)
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
         return command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
-                       "--title", f"Record {jobs[0].spec.lane} reservations", "--body",
+                       "--title", f"Record {jobs[0].spec.lane} {change}", "--body",
                        "- [x] **Fix, docs or other** — task progress only.\n\n"
                        "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
                        cwd=path)
+
+
+def accept_product(args, permit, row, grant, persist):
+    """One bounded step. No waiting on a workflow while holding admission."""
+    plan, card, head = row["plan"], row["card"], row["head_sha"]
+    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
+    branch = f"task/{plan}/{card}"
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
+            or spec.plan_branch != row.get("plan_branch") or spec.board_url != row["board"]
+            or grant["paths"] != row["paths"] or grant.get("integration") != "clean"
+            or grant["accept_sha"] != head or not re.fullmatch("[0-9a-f]{40}", head)
+            or not selectors or selectors.split() != row["selectors"].split()
+            or grant["claims_left"] != row["claims_left"] or row["claims_left"].casefold() != "none"):
+        raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
+    job = SimpleNamespace(spec=spec, holder=row["holder"])
+    ctx, board = reservation(job)
+    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
+        raise ValueError("wrong deployer for task acceptance")
+    states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
+                                    dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"), None)
+    if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
+               and row["comment"] == f"{spec.board_url}#issuecomment-{s['ref']}" for s in states):
+        raise ValueError("the board no longer awaits this exact proof")
+    task = dev._dev_task_row(ctx, card)
+    holder = dev._DEV_HOLDER.search(task.progress)
+    if not holder:
+        return "waiting for reservation progress on main"
+    if holder[1] != job.holder:
+        raise ValueError("progress and board holders disagree")
+    dev._dev_check_dependencies(ctx, task)
+    _, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
+    if (dev._dev_author(message) != job.holder or (proof[1], proof[2], proof[3]) != (spec.repo, branch, head)
+            or proof[5].strip().casefold() != "none"
+            or proof[4].strip() != f"{row['selectors']} ({row['run_url']})"
+            or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+        raise ValueError("board proof differs from worker receipt")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    tip = row.get("forward_sha", head)
+    base = remote_base(clone, spec, tip)
+    if grant.get("base_sha", base) != base or row.get("forward_base", base) != base:
+        raise ValueError("pinned base or pending integration moved")
+    check_upstream(ctx, spec, base)
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path):
+        return "original proof still running"
+    argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
+
+    def guard():
+        current()
+        check_permit(args, permit)
+        check_holder(job)
+
+    if "forward_sha" in row:
+        if not runner.focus_green(spec.repo, branch, tip, selectors, row["forward_run"], deadline, path):
+            if datetime.now(timezone.utc) - datetime.fromisoformat(row["updated"]) > timedelta(minutes=45):
+                raise ValueError("integration proof stalled, inspect the hosted run")
+            return "waiting for integration proof"
+        argv.extend(["--forward-merge", tip, "--forward-run", str(row["forward_run"])])
+    elif base != row["base_sha"]:
+        if "base_sha" in grant:
+            raise ValueError("cannot move a pinned proof")
+        if not args.execute:
+            return "proposed integration and focused rerun"
+        persist(status="INTEGRATING", forward_base=base)
+        tip = clean_forward(clone, spec, row["base_sha"], head, base, guard)
+        persist(forward_sha=tip)
+        run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
+        persist(status="PROVING", forward_run=run)
+        return "waiting for integration proof"
+    if not args.execute:
+        return "proposed acceptance, revalidate at execution"
+    guard()
+    if remote_base(clone, spec, tip) != base:
+        raise ValueError("destination changed before acceptance")
+    persist(status="INTEGRATING")
+
+    def accept(ws, progress_branch):
+        persist(closure_branch=progress_branch)
+        outcome = invoke(ws, "task-accept", argv)
+        if not outcome.ok:
+            raise ValueError("task accept refused: " + outcome.render()[-240:])
+    pr = progress_pr([job], "acceptance", accept)
+    persist(status="ACCEPTED", landing=tip, closure_pr=pr)
+    return "accepted, confirm closure PR lands"
+
+
+def integrate_ready(args, permit, report):
+    """One card per plan at a time. Persist intent before non-repeatable writes."""
+    entries = []
+    rows = receipts(args.state_dir)
+    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"}
+    for row in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+        key = f"{row['plan']}/{row['card']}"
+        grant = permit["cards"].get(key, {})
+        if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
+                or "accept_sha" not in grant or row["status"] not in {"READY-PROOF", "PROVING"}
+                or row["plan"] in busy):
+            continue
+        busy.add(row["plan"])
+        if any(s.startswith(f"REVIEW [{row['plan']}] ") for s in report["attention"]):
+            entries.append(f"{key}: orchestrator: independent review due")
+            continue
+
+        def persist(**changes):
+            row.update(changes, updated=datetime.now(timezone.utc).isoformat())
+            save(args.state_dir / (row["holder"] + ".json"), row)
+
+        try:
+            action = accept_product(args, permit, row, grant, persist)
+        except Exception as exc:
+            action = "orchestrator: reconcile holder, remote heads, proof and progress before retry"
+            if args.execute:
+                persist(status="RECONCILE", reason=reason(exc), action=action, escalate_to="orchestrator")
+            action += f" ({reason(exc)})"
+        entries.append(f"{key}: {action}")
+    return entries
 
 
 def overlaps(a, b):
@@ -518,11 +728,22 @@ def tick(args):
         permit = json.loads((args.execute or args.preflight).read_text())
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
-        if not report["candidates"]:
+        accepting = any("accept_sha" in g for g in permit["cards"].values())
+        if not report["candidates"] and not (accepting and report.get("mode") == "programmatic"
+                                             and report.get("session")):
             return report
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
             raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+        if accepting:
+            integrations = integrate_ready(args, permit, report)
+            if integrations:
+                if args.execute:
+                    report = queue(args, permit, snapshot=snapshot)
+                report["integrations"] = integrations
+                report["holds"].extend(x for x in integrations if "orchestrator:" in x)
+            if not report["candidates"]:
+                return report
         active = [r for r in receipts(folder) if r["status"] in ACTIVE]
         jobs = []
         excluded = set()
@@ -550,9 +771,10 @@ def tick(args):
         if not args.execute or not jobs:
             report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
                                        transport="native" if j.native else "cli",
-                                       repo=j.spec.repo, base=j.expected_base) for j in jobs]
+                                       repo=j.spec.repo, base=j.expected_base, clean_refresh=j.integrate) for j in jobs]
             return report
         current()
+        check_permit(args, permit)
         try:
             report["progress"] = claim(jobs, report["session"], folder)
             for job in jobs:
@@ -563,7 +785,8 @@ def tick(args):
             raise
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         report["results"] = list(pool.map(lambda j: run_one(j, folder, args.base_dir,
-                                                            muse_cli_login=args.muse_cli_login), jobs))
+                                                            muse_cli_login=args.muse_cli_login,
+                                                            authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
     return report
 
 
@@ -623,7 +846,7 @@ def main():
         name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
-                  **{k: report[k] for k in ("error", "holds", "attention", "progress") if k in report}))
+                  **{k: report[k] for k in ("error", "holds", "attention", "progress", "integrations") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 

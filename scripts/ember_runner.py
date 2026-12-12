@@ -127,6 +127,34 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         raise ProofError(f"missing or invalid GitHub response at {endpoint}") from exc
 
 
+def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    # Leave inputs.ref unset so checkout uses the dispatch event SHA.
+    # The returned ID binds our selectors even when Actions omits inputs.
+    receipt = _proof_api(repo, f"actions/workflows/{proof_workflow}/dispatches", deadline,
+                         payload={"ref": task_branch, "inputs": {"selectors": selectors},
+                                  "return_run_details": True})
+    if type(receipt.get("workflow_run_id")) is not int or receipt["workflow_run_id"] <= 0:
+        raise ProofError("dispatch returned no workflow run ID")
+    run_id = receipt["workflow_run_id"]
+    return run_id
+
+
+def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path):
+    info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
+    if (info["id"] != run_id or info["repository"]["full_name"] != repo
+            or info["path"] != path or info["event"] != "workflow_dispatch"
+            or info["head_branch"] != task_branch or info["head_sha"] != head_sha):
+        raise ProofError(f"run {run_id} does not match dispatched workflow and head")
+    if "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
+        raise ProofError(f"run {run_id} has different proof inputs")
+    if info["status"] == "completed":
+        conclusion = info["conclusion"]
+        if conclusion != "success":
+            raise ProofError(f"hosted proof {conclusion}")
+        return True
+    return False
+
+
 def find_records_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict | None:
     from urllib.parse import urlencode
 
@@ -535,6 +563,7 @@ def run_card(
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
+    integrate: Callable | None = None,
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
     create_records_pr: bool = False,
@@ -694,77 +723,65 @@ def run_card(
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
 
         deadline = start_time + timeout_seconds
-        if records_proof_route(spec.repo):
-            stage = "records proof or board post"
-            return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
-                                       no_post=no_post, poll_interval=poll_interval,
-                                       deadline=deadline, steps=steps, base_sha=base_sha,
-                                       start_time=start_time, create_records_pr=create_records_pr,
-                                       before_post=before_post)
-
-        run_id = run_url = conclusion = None
-        reason = ""
-        try:
-            path = proof_workflow_path(spec.repo, proof_workflow, timeout=_remaining(deadline))
-            if path != f".github/workflows/{proof_workflow}":
-                raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
-            expected = extract_proof_selectors("", spec.proof, spec.repo)
-            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
-                    or (expected and selectors.split() != expected.split())):
-                raise ProofError("missing focused selectors or Proof trailer differs from the card")
-            # Leave inputs.ref unset so checkout uses the dispatch event SHA.
-            # The returned ID binds our selectors even when Actions omits inputs.
-            receipt = _proof_api(spec.repo, f"actions/workflows/{proof_workflow}/dispatches", deadline,
-                                 payload={"ref": task_branch, "inputs": {"selectors": selectors},
-                                          "return_run_details": True})
-            if type(receipt.get("workflow_run_id")) is not int or receipt["workflow_run_id"] <= 0:
-                raise ProofError("dispatch returned no workflow run ID")
-            run_id = receipt["workflow_run_id"]
-            run_url = f"https://github.com/{spec.repo}/actions/runs/{run_id}"
-            while True:
-                info = _proof_api(spec.repo, f"actions/runs/{run_id}", deadline)
-                if (info["id"] != run_id or info["repository"]["full_name"] != spec.repo
-                        or info["path"] != path or info["event"] != "workflow_dispatch"
-                        or info["head_branch"] != task_branch or info["head_sha"] != head_sha):
-                    raise ProofError(f"run {run_id} does not match dispatched workflow and head")
-                if "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
-                    raise ProofError(f"run {run_id} has different proof inputs")
-                if info["status"] == "completed":
-                    conclusion = info["conclusion"]
-                    if conclusion != "success":
-                        raise ProofError(f"hosted proof {conclusion}")
-                    break
-                time.sleep(min(max(1, poll_interval), _remaining(deadline)))
-        except ProofError as exc:
-            reason = str(exc)
-        except (KeyError, TypeError, AttributeError):
-            reason = "incomplete GitHub proof metadata"
-
-        if reason:
-            kind = "BLOCKED"
-            body = (f"BLOCKED {spec.card} {reason}\n"
-                    f"decision: verify proof for {spec.repo} {task_branch} at {head_sha}\n"
-                    f"recommendation: inspect {run_url or proof_workflow} before retrying\n"
-                    f"continuing work: none")
-        else:
-            kind = "READY-PROOF"
-            body = f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors} ({run_url}) claims left: {spec.claims_left}"
-
-        post_text = format_board_post(spec, holder, kind, body)
         stage = "board post"
-        return publish_result(spec, {
-            "status": kind,
-            "steps": steps,
-            "base_sha": base_sha,
-            "head_sha": head_sha,
-            "run_id": run_id,
-            "run_url": run_url,
-            "conclusion": conclusion,
-            **({"reason": reason} if reason else {}),
-            "selectors": selectors,
-            "elapsed_seconds": round(time.monotonic() - start_time, 1),
-            "post": post_text,
-        }, no_post, before_post)
+
+        def prove(base_sha, head_sha):
+            if records_proof_route(spec.repo):
+                return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
+                                           no_post=True, poll_interval=poll_interval,
+                                           deadline=deadline, steps=steps, base_sha=base_sha,
+                                           start_time=start_time, create_records_pr=create_records_pr,
+                                           before_post=before_post)
+
+            run_id = run_url = conclusion = None
+            reason = ""
+            try:
+                path = proof_workflow_path(spec.repo, proof_workflow, timeout=_remaining(deadline))
+                if path != f".github/workflows/{proof_workflow}":
+                    raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
+                expected = extract_proof_selectors("", spec.proof, spec.repo)
+                if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+                        or (expected and selectors.split() != expected.split())):
+                    raise ProofError("missing focused selectors or Proof trailer differs from the card")
+                run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
+                run_url = f"https://github.com/{spec.repo}/actions/runs/{run_id}"
+                while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path):
+                    time.sleep(min(max(1, poll_interval), _remaining(deadline)))
+                conclusion = "success"
+            except ProofError as exc:
+                reason = str(exc)
+            except (KeyError, TypeError, AttributeError):
+                reason = "incomplete GitHub proof metadata"
+
+            if reason:
+                kind = "BLOCKED"
+                body = (f"BLOCKED {spec.card} {reason}\n"
+                        f"decision: verify proof for {spec.repo} {task_branch} at {head_sha}\n"
+                        f"recommendation: inspect {run_url or proof_workflow} before retrying\n"
+                        f"continuing work: none")
+            else:
+                kind = "READY-PROOF"
+                body = f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors} ({run_url}) claims left: {spec.claims_left}"
+
+            post_text = format_board_post(spec, holder, kind, body)
+            return {
+                "status": kind,
+                "steps": steps,
+                "base_sha": base_sha,
+                "head_sha": head_sha,
+                "run_id": run_id,
+                "run_url": run_url,
+                "conclusion": conclusion,
+                **({"reason": reason} if reason else {}),
+                "selectors": selectors,
+                "elapsed_seconds": round(time.monotonic() - start_time, 1),
+                "post": post_text,
+            }
+
+        result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        if result["status"] == "RECONCILE":
+            return result
+        return publish_result(spec, result, no_post, before_post)
     except _WorkerBlocked as exc:
         reason = str(exc)
     except subprocess.TimeoutExpired:
