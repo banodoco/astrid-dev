@@ -77,6 +77,45 @@ def str_list(value):
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
+def request_namespace(cell=None, settlement=None, cell_key=None, expected=None):
+    """Provider namespace for a request id.
+
+    Known cells use a fixed namespace that no observed label can change:
+    B and D are Modal, E cells follow the frozen E_AXES destinations, and
+    managed F cells follow the required provider in the frozen expected
+    record. A blank or false provider label on those cells (or on their
+    settlements) therefore never disguises a duplicate request, and an
+    unlabelled B still counts as Modal against a fal.ai F request. Other
+    cells fall back to recorded provider evidence; when neither side
+    records one, sameness of the id cannot be proved distinct, so callers
+    must fail closed.
+    """
+    key = cell_key
+    if not is_nonempty_str(key) and isinstance(cell, dict):
+        key = cell.get("key")
+    if key in ("B", "D"):
+        return "modal"
+    if key in E_AXES:
+        return E_AXES[key][1].lower()
+    if is_nonempty_str(key) and key in F_ALL:
+        managed = expected.get("managed_cases") if isinstance(expected, dict) else None
+        case = managed.get(key) if isinstance(managed, dict) else None
+        if isinstance(case, dict) and is_nonempty_str(case.get("provider")):
+            return case["provider"].strip().lower()
+    for source in (settlement, cell):
+        if isinstance(source, dict):
+            for field in ("provider", "destination"):
+                value = source.get(field)
+                if is_nonempty_str(value):
+                    return value.strip().lower()
+    return None
+
+
+def same_request_namespace(left, right):
+    """True unless both namespaces are recorded and different."""
+    return not (left is not None and right is not None and left != right)
+
+
 def required_keys(expected):
     required = set()
     cells = expected.get("required_cells")
@@ -552,6 +591,7 @@ def check_settlements(expected, observed, by_key):
     errors = []
     settlements = observed.get("settlements") if isinstance(observed.get("settlements"), list) else []
     seen_ids, seen_requests = set(), set()
+    charge_claims = []
     total = 0.0
     valid_pairs = []
     for s in settlements:
@@ -576,6 +616,19 @@ def check_settlements(expected, observed, by_key):
                 errors.append(f"duplicate settlement for cell {cell_key} request {req!r}")
             seen_requests.add(pair)
             valid_pairs.append((sid, pair))
+            # One provider request can be billed once, under any cell or
+            # settlement id. Distinct fixed provider namespaces stay
+            # distinct; an absent or false observed label cannot split one.
+            namespace = request_namespace(by_key.get(cell_key), s,
+                                          cell_key=cell_key, expected=expected)
+            for prev_req, prev_ns, prev_sid, prev_cell in charge_claims:
+                if prev_req == req and same_request_namespace(prev_ns, namespace):
+                    errors.append(
+                        f"duplicate provider charge: settlement {sid!r} (cell {cell_key}) "
+                        f"bills provider request {req!r} already billed by settlement "
+                        f"{prev_sid!r} (cell {prev_cell}) in the same provider namespace")
+                    break
+            charge_claims.append((req, namespace, sid, cell_key))
         if s.get("status") != "settled":
             errors.append(f"unknown spend: settlement {sid!r} is not settled with a known amount")
         amount = s.get("amount_usd")
@@ -627,12 +680,28 @@ def check_settlements(expected, observed, by_key):
         if expected_pairs.get(cell_key) != req:
             errors.append(f"settlement {sid!r} does not match any billable request "
                           f"(cell {cell_key!r} request {req!r})")
+    # Two cells claiming the same provider request in the same namespace
+    # would bill it twice, however the settlements are labelled.
+    cell_claims = []
+    for key in sorted(by_key):
+        req = by_key[key].get("provider_request_id")
+        if not is_nonempty_str(req):
+            continue
+        namespace = request_namespace(by_key[key], cell_key=key, expected=expected)
+        for prev_req, prev_ns, prev_key in cell_claims:
+            if prev_req == req and same_request_namespace(prev_ns, namespace):
+                errors.append(
+                    f"duplicate provider charge: cells {prev_key} and {key} claim "
+                    f"the same provider request {req!r} in the same provider namespace")
+                break
+        cell_claims.append((req, namespace, key))
     return errors
 
 
 def check_resources(observed):
     errors = []
     census = observed.get("census") if isinstance(observed.get("census"), dict) else {}
+    before = set(census["before"]) if str_list(census.get("before")) else set()
     owned_after = set(census["after_owned"]) if str_list(census.get("after_owned")) else set()
     after_all = set(census["after_all"]) if str_list(census.get("after_all")) else set()
     for name in ("before", "after_owned", "after_all"):
@@ -663,13 +732,18 @@ def check_resources(observed):
             seen_resource_ids.add(rid)
         if res.get("created_by_run") is True and res.get("released") is not True:
             errors.append(f"orphaned resource {rid!r} created by this run was not released")
+        # A resource created by this run cannot already have been present
+        # in the before census.
+        if res.get("created_by_run") is True and is_nonempty_str(rid) and rid in before:
+            errors.append(f"inconsistent resource history: resource {rid!r} created by this run "
+                          "was already present in census before the run started")
         if is_nonempty_str(rid) and rid in owned_after:
             errors.append(f"orphaned resource {rid!r} still owned in after census")
-        # A released run-created resource must be gone from the provider
-        # inventory too; after_owned alone cannot prove release. Unrelated
-        # pre-existing resources (created_by_run false) may remain in after_all.
-        if res.get("created_by_run") is True and is_nonempty_str(rid) and rid in after_all:
-            errors.append(f"orphaned resource {rid!r} created by this run still in census "
+        # A resource reported released must be gone from the provider
+        # inventory too; after_owned alone cannot prove release. Only a
+        # resource not reported released may remain in after_all.
+        if res.get("released") is True and is_nonempty_str(rid) and rid in after_all:
+            errors.append(f"orphaned resource {rid!r} still in census "
                           "after_all (marked released but still present)")
     for res_id in sorted(owned_after):
         if res_id not in seen_resource_ids:
