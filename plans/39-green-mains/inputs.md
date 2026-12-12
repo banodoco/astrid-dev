@@ -80,7 +80,7 @@ The comparison runs in the orchestrator's lane through one gate tool, with no ga
 
 **Review rounds:** RS1 at most 1, on the baselines and the prune list before the first landing. R at most 2, because the plan is cross-repository and feeds the release rule ([D27](#owner-decisions)).
 
-**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
+**Run start:** Pending — out of Release 18 and not started (owner, 12 Dec 2026). Its Release 17 [green brief](../../releases/17/briefs/green.md) is retired, and nothing runs until a later release places the plan and its owner gives a go.
 Historical/inactive Release 16 run instructions below; they are not authorization for Release 17 work.
 - merge accepted cards into `release/16/plan-39`;
 - merge release branches in;

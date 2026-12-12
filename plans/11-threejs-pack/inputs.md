@@ -30,4 +30,4 @@ Renderer commands run with user permissions; packs are trusted-only. Follow the 
 
 **Review rounds:** R at most 1 round; total review budget 1 round. Lead default pending the owner.
 
-**Run start:** Lane [host](../../releases/17/briefs/host.md): the brief records the owner's go, authority and limits.
+**Run start:** None — the owner cancelled this plan on 7 Dec 2026 ([Plan 128](../128-pack-renderers-assembled/plan.md) supersedes it), and its Release 17 [host brief](../../releases/17/briefs/host.md) is retired.

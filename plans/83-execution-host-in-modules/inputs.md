@@ -16,7 +16,7 @@
 
 **Review rounds:** Recommended: the review stop RS2 before the class, and up to two rounds at the end. Pending — the owner confirms.
 
-**Run start:** Lane [host](../../releases/17/briefs/host.md): the brief records the owner's go, authority and limits.
+**Run start:** Pending — out of Release 18 and not started (owner, 12 Dec 2026). Its Release 17 [host brief](../../releases/17/briefs/host.md) is retired, and nothing runs until a later release places the plan and its owner gives a go.
 
 ## Owner decisions
 
