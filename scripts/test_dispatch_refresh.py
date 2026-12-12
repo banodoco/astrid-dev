@@ -157,14 +157,19 @@ class DispatchRefreshTests(unittest.TestCase):
     def test_record_progress_during_docs_proof_reuses_the_same_draft(self):
         self.exercise(records=True, during_proof=True)
 
+    def _exercise_delayed_draft(self, *, original_pr_base=False):
+        # A Git subprocess can also sleep while waiting for exit. Only replace
+        # the runner's clock so that those waits stay real and uncounted.
+        with mock.patch.object(d.runner, "time", wraps=d.runner.time) as clock:
+            clock.sleep = mock.Mock()
+            self.exercise(records=True, during_proof=True, lag=True, original_pr_base=original_pr_base)
+        self.assertEqual(clock.sleep.call_args_list, [mock.call(5), mock.call(5)])
+
     def test_records_refresh_waits_for_the_same_draft_to_show_the_new_head(self):
-        with mock.patch.object(d.runner.time, "sleep") as sleep:
-            self.exercise(records=True, during_proof=True, lag=True)
-        self.assertEqual(sleep.call_count, 2)
+        self._exercise_delayed_draft()
 
     def test_records_refresh_keeps_the_pr_base_when_main_advances(self):
-        with mock.patch.object(d.runner.time, "sleep"):
-            self.exercise(records=True, during_proof=True, lag=True, original_pr_base=True)
+        self._exercise_delayed_draft(original_pr_base=True)
 
     def test_conflict_requires_orchestrator(self):
         self.exercise(during_edit=True, conflict=True)
