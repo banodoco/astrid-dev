@@ -74,6 +74,12 @@ Each step below earns its cost only under its condition; skip it otherwise. Each
 | Ambiguity pass by N helpers per task group, resolving from code and listing only real owner decisions | other agents will execute the tasks, or any task is X, S or T |
 | Record owner decisions in `inputs.md` and enforce them with a test | a later merge could silently undo the decision |
 
+## Trace ownership across a handoff
+
+When correctness depends on a resource outliving its caller or ownership crossing components, map each supported path in existing planning evidence before committing to a design. Cite pinned source and tests. Name who creates the resource, who can observe completion, what proof survives interruption or rollback, and who can safely retry or replace it. Trace loss of either party at each handoff through the next attempt.
+
+Compare each test's setup and expected result with the supported path. If the only witness is gone, show an equivalent supported path with a surviving witness or isolate the exact guarantee for owner decision. Preserve success and refusal cases. Block only work that assumes the missing proof.
+
 ## Write the task list
 
 In the [tasks template](../../../templates/project/tasks.md), every task has a **scope** (the paths, and any shared surface or contract, it may change; a path includes its own tests, wherever they live) and:
@@ -85,7 +91,7 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
   - **`S` rarely:** an original design that later cards build on, where a wrong choice would pass the card's own proof. Most plans have none or one or two.
   - **Not reasons to go up:** the card is load-bearing, touches a contract, protocol, security or user data, or is large or unfamiliar. Those earn a review stop, tests and a scope that names consumers; a large card is split. When one hard part sits inside routine work, split it into its own card.
   - Split taste out of larger tasks, so the functional change is `N`, `X` or `S` and the wording or polish is its own small `T` task.
-- **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Isolate shared contracts early so independent consumers can start together after required approvals. Consult the advisor if the model is unsettled.
+- **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Separate preparation that can start now from shared edits and landing. Name the first consumer that needs each result, the shared writer and the revision needed at the join. Consult the advisor if the model is unsettled.
 - **Keep only real dependencies.** Within and across plans, order cards only where one consumes another’s result, both change a function, class or contract, or a review or decision gates work. Treat capacity and file contention as scheduling constraints. For [programmatic dispatch](../../../docs/task-dispatch.md), give parallel writers disjoint paths including tests, evidence and manifests. Narrow directory permits where possible. Serialize overlapping paths even for different functions.
 - **Before implementation:** its actual base and dependency revisions, exact focused checks and authority.
 - **One whole table:** every row has its own bare id; notes, phase headings, history and review findings beyond their `R<round>.<n>` rows go below the table, and no cell holds a `|`, as the [tasks template](../../../templates/project/tasks.md) says.
