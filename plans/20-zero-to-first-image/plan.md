@@ -4,13 +4,13 @@
 
 **Goal:** One onboarding skill, named at every install entry point (the Agent README and the App's install briefs), takes a person or their agent from the install line to a generated image on the timeline. Setup choices stay visible and changeable on the agent path. The skill uses an existing ComfyUI, installs an engine on a capable machine, or rents RunPod otherwise.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** Plan 20 manager
 
 **Estimate:** 11–12: phase 1 (fast path, live on merge) 1, phase 2 (next App release) 1, phase 3 3–4, phase 4 (local-first) about 7
 
-**Waiting on:** Release 18 (owner, 5 Dec 2026: remaining work moves from Release 13); the generation group still waits on Plan 32 S2, T5d and T6d
+**Waiting on:** a release placement (owner back-burnered it from Release 18, 12 Dec 2026); the generation group still waits on Plan 32 S2, T5d and T6d
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
