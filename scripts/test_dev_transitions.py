@@ -6769,6 +6769,41 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
                       "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
 
+    def test_explicit_chat_correction_preserves_proof_and_activity(self):
+        # #2822/7635384878 corrects the deployer's own start after a session handoff.
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: org/repo", minutes_ago=29)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF OK", minutes_ago=20)
+        before = self.states()["A-1"]
+        self.assertEqual(before["state"], "proof")
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        correction = f"CORRECTION to #2822/{ack} only.\n{new}"
+        for reply, body in [(reservation, new), ("999", correction),
+                            (reservation, correction.replace(ack, "999")),
+                            (reservation, correction.replace("chat:", "old:")),
+                            (reservation, correction + "\nbase: org/repo")]:
+            self.post("ACK", "new-session", reply_to=reply, body=body)
+        self.post("ACK", "other", reply_to=reservation, body=correction)
+        self.comments[-1]["body"] = self.comments[-1]["body"].replace("from: worker", "from: unrelated")
+        self.assertEqual(self.states()["A-1"], before)
+        self.post("ACK", "new-session", reply_to=reservation, body=correction)
+        self.assertEqual(self.states()["A-1"], dict(before, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
+    def test_start_correction_alone_cannot_start_a_chat_or_clear_a_nudge(self):
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/999.\n{new}")
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation, minutes_ago=9,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: old")
+        self.post("MESSAGE", self.DEPLOYER, to="h-a1", minutes_ago=8)
+        prior = self.states()["A-1"]
+        self.assertEqual(prior["state"], "nudged")
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/{ack}.\n{new}",
+                  minutes_ago=1)
+        self.assertEqual(self.states()["A-1"], dict(prior, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
     def test_first_start_ack_discards_only_messages_before_this_chat_started(self):
         # RS1.8 (#3162 7639859893): a role held the reservation, but its session posted
         # the start. A MESSAGE to that role while it had no chat was not a writer nudge.
