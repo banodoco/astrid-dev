@@ -57,7 +57,6 @@ class CardSpec:
     lane: str
     orchestrator: str
     run_id: str
-    dispatcher: str | None = None
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -226,13 +225,11 @@ def _extract_plan_branch(plan_dir: Path, brief_text: str | None, plan: str, repo
     return f"release/17/plan-{plan}"
 
 
-def _extract_orchestrator(brief_text: str | None, *, required: bool = False) -> str:
+def _extract_orchestrator(brief_text: str | None) -> str:
     if brief_text:
         m = re.search(r"mailbox\s+`([^`]+)`|\*\*Orchestrator:\*\*[^\n]*signing\s+`([^`]+)`", brief_text)
         if m:
             return m[1] or m[2]
-    if required:
-        raise ValueError("dispatcher requires a recorded orchestrator signing mailbox")
     return "h3-orchestrator"
 
 
@@ -254,6 +251,12 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     ws = load_workspace(root, validate_registrations=False)
     ctx = otto_dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
     row = otto_dev._dev_task_row(ctx, card)
+    board = otto_dev._dev_board(ctx)
+    # _dev_board returns the whole issue dict; the spec (and gh issue comment) need the number.
+    board_number = board["number"] if isinstance(board, dict) else board
+    planning_repo = source_repository(root) or "banodoco/astrid-dev"
+    board_url = f"https://github.com/{planning_repo}/issues/{board_number}"
+
     brief_path = lane or getattr(ctx, "lane", None) or ""
     brief_text = getattr(ctx, "lane_text", None)
     if brief_path and not brief_text:
@@ -267,37 +270,11 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         if candidate.is_file():
             brief_text = candidate.read_text(encoding="utf-8")
 
-    dispatcher = None
-    if otto_dev._dev_lane_astra(brief_text or ""):
-        otto_dev._dev_require_astra_go(brief_text)
-        if (ctx.fields["Status"] != "active" or not otto_dev._dev_deployer_plan(ctx)
-                or row.route.strip() != "N" or otto_dev._DEV_REVIEW.fullmatch(card)):
-            raise ValueError("dispatcher requires an active assigned N worker card for Ember")
-        dispatcher = otto_dev._dev_deployer(ctx)["session"]
-        brief_path = ctx.lane["path"]
-    orchestrator = _extract_orchestrator(brief_text, required=bool(dispatcher))
-    board = otto_dev._dev_board(ctx)
-    # _dev_board returns the whole issue dict; the spec (and gh issue comment) need the number.
-    board_number = board["number"] if isinstance(board, dict) else board
-    planning_repo = source_repository(root) or "banodoco/astrid-dev"
-    board_url = f"https://github.com/{planning_repo}/issues/{board_number}"
-
     pairs = {}
     try:
         pairs = otto_dev._dev_branch_pairs(ctx)
     except ValueError:
-        if dispatcher:
-            raise
-    if dispatcher:
-        targets = otto_dev._dev_card_repositories(row)
-        if len(targets) != 1:
-            raise ValueError("dispatcher Ember card must name one target repository")
-        target = targets.pop()
-        declared = next((r for r in pairs if r.split("/")[-1] == target), None)
-        if (not declared or (repo_override and repo_override not in (declared, target))
-                or (branch_override and branch_override != pairs[declared])):
-            raise ValueError("dispatcher card does not match the recorded repository and branch")
-        repo_override = declared
+        pass
     if repo_override:
         repo = repo_override if "/" in repo_override else f"banodoco/{repo_override}"
     elif pairs:
@@ -313,6 +290,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         or pairs.get(repo)
         or _extract_plan_branch(root / ctx.path, brief_text, str(plan), repo_short)
     )
+    orchestrator = _extract_orchestrator(brief_text)
     lane_name = _extract_lane_name(brief_text, brief_path)
     run_id = getattr(ctx, "run_id", None) or f"r{ctx.release or '17'}-p{plan}"
 
@@ -331,7 +309,6 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         lane=lane_name,
         orchestrator=orchestrator,
         run_id=run_id,
-        dispatcher=dispatcher,
     )
 
 
@@ -339,7 +316,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
                              plan_folder: str) -> str:
     return (
         f"You are {holder}, the Muse Ember author of ONE task of the {spec.lane} lane, "
-        f"created by deployer {spec.dispatcher or spec.lane + '-deployer-manager'}. "
+        f"created by deployer {spec.lane}-deployer-manager. "
         f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
@@ -457,8 +434,6 @@ def run_ember_card(
         raise RuntimeError("META_API_KEY must be set in the environment (Standard mode)")
 
     spec = load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
-    if spec.dispatcher and not re.search(r"-e\d+$", holder):
-        raise ValueError("dispatcher requires an Ember holder for this card")
     task_branch = branch or f"task/{spec.plan}/{spec.card}"
     repo_short = spec.repo.split("/", 1)[-1]
     base_repo = base_dir / repo_short
@@ -523,11 +498,9 @@ def run_ember_card(
             reason = f"muse exec exited {muse_proc.returncode} (steps={steps}, head==base={head_sha == base_sha})"
             if terminal_reason:
                 reason = f"{reason}: {terminal_reason}"
-            escalation = ("refer the next failure to the orchestrator for a routing decision"
-                          if spec.dispatcher else "escalate to ChatGPT X")
             body = (f"BLOCKED {spec.card} {reason}\n"
                     f"decision: retry or escalate {spec.card}\n"
-                    f"recommendation: release and retry in Ember once or {escalation}\n"
+                    f"recommendation: release and retry in Ember once or escalate to ChatGPT X\n"
                     f"continuing work: none")
             post_text = format_board_post(spec, holder, "BLOCKED", body)
             if not no_post:

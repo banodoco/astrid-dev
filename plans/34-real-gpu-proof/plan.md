@@ -10,7 +10,7 @@
 
 **Estimate:** 2–4 engineering days for matrix design and evidence review. Hardware time and spend depend on approved cells.
 
-**Waiting on:** Release 18 scope and go for offline preparation. The Lead and Qualifier need a pinned installed candidate and separate explicit limits for live work.
+**Waiting on:** Shared dispatcher landing, readiness and claim for the first offline record on main. Live work needs separately approved bounds and a pinned candidate.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 

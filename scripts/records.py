@@ -402,24 +402,6 @@ def is_lane_brief(text: str) -> bool:
     return re.search(r"^\*\*Lane:\*\*", lane_header(text), re.M) is not None
 
 
-def lane_astra(text: str) -> bool:
-    """Keep ambiguous dispatcher settings out of both the ChatGPT and Astra queues."""
-    options = re.findall(r"(?m)^\*\*Option:\*\*[ \t]*(\w+)", text)
-    astra = re.findall(r"(?im)^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Astra[ \t]*:.*$", text)
-    if not astra and not any(opt.casefold() == "dispatcher" for opt in options):
-        return False
-    if options != ["dispatcher"]:
-        raise ValueError("Astra dispatch requires **Option:** dispatcher")
-    roles = (section(text, "Roles", missing="none") or "").splitlines()
-    if astra != ["- **Astra:** X, S"] or astra[0] not in roles:
-        raise ValueError("dispatcher requires exactly one '- **Astra:** X, S' in Roles")
-    ember = re.findall(r"(?im)^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Ember[ \t]*:.*$", text)
-    if (len(ember) != 1 or ember[0] not in roles or
-            not re.fullmatch(r"- \*\*Ember:\*\* on(?:, at most \d+ workers)?", ember[0])):
-        raise ValueError("Astra dispatch requires '- **Ember:** on' in Roles")
-    return True
-
-
 def lane_brief(text: str, path: str) -> dict:
     """Parse one lane brief's shape. `path` is its root-relative posix path, which resolves the Plans links.
 
@@ -508,12 +490,8 @@ def lane_brief(text: str, path: str) -> dict:
 
     how = sections["How it runs"]
     # `packets` is the old name of `chatgpt`; Release 16 briefs still say it. Drop it when Release 16 closes.
-    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|chatgpt|packets|dispatcher)\b", how, re.M):
-        errors.append("## How it runs needs an **Option:** line saying hosted, chatgpt or dispatcher")
-    try:
-        lane_astra(text)
-    except ValueError as exc:
-        errors.append(str(exc))
+    if how and not re.search(r"^\*\*Option:\*\*\s*(hosted|chatgpt|packets)\b", how, re.M):
+        errors.append("## How it runs needs an **Option:** line saying hosted or chatgpt")
     for label in LANE_LABELS:
         if how and not re.search(rf"^- \*\*{re.escape(label)}\*\*", how, re.M):
             errors.append(f"## How it runs has no bullet labelled **{label}**")

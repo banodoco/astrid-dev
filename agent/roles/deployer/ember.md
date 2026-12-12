@@ -6,8 +6,6 @@ description: The deployer's tick for normal (N) cards, run as Muse Ember workers
 
 ## When to use
 
-For an explicit [dispatcher](#dispatch-with-explicit-worker-bindings) use that section instead of the default ChatGPT routing, caps and escalation below.
-
 At each tick of a [deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
 
 Two ideas cover the cases the steps don't:
@@ -71,12 +69,3 @@ Each `N` card is in a worker or back in ChatGPT after two deaths. The machine ho
 - **Spend:** Ember is free until 11:59pm PT on 15 Dec 2026, and billing then starts automatically. Start no Ember worker after that time without the owner's recorded go: the lane runs every card in ChatGPT until then.
 - **Rate:** the API allows 150 requests and 3M tokens a minute across all lanes. If a worker is refused for rate, start nothing new this tick and post it on the deployer board.
 - **Never in Ember:** `X`, `S` and `T` cards, reviews, cards that need a browser, GPU or the owner's computer, and a card that has died twice.
-
-## Dispatch with explicit worker bindings
-
-Apply the [run contract](../../shared/run-contract.md#dispatcher-worker-bindings) throughout. Keep the normal deployer tick and proof requirements. No browser assignment or project manager is needed.
-
-1. **Check authority.** Require the approved running brief on main with `**Go:** Owner, ` followed by the dated decision and link, your own session on the Deployer line, an assigned signing mailbox for the orchestrator, and the Lead's [ACTIVATE](chatgpt.md#standby) addressed to you. Verify actual model access, approved terms and worker checkouts before claims. If free use has ended, hold any affected work until costs are authorised.
-2. **Read** `python3 scripts/astrid_dev.py task ready --lane <brief> --held` and repeat with `--free <available Astra slots>`. The brief's writer and start limits apply to Astra. Ember has its own capacity. Handle replies first. Resume only the recorded worker, after matching holder, route, start ACK and current card. Never convert an unavailable resume into another start.
-3. **Dispatch only named admissions.** Reserve the exact card once. Use the Ember steps above for `ADMIT EMBER` with holder `<lane>-<plan>-<card>-e<n>`. For `ADMIT ASTRA` use `<lane>-<plan>-<card>-a<n>`. Start one isolated Codex worker on the recorded Astra binding, with the exact branch, base, allowed paths, tests and proof destination from the [worker instructions](../worker.md). Verify the returned run and binding. Reply to the reservation with `chat: astra:<run-id>` and `base: <full SHA>`. Hold on any generic start or mismatch. Reviews require the orchestrator's separate REQUEST and a fresh read-only reviewer on the approved binding.
-4. **Preserve routing.** Use the [normal acceptance checks](chatgpt.md#procedure). After two Ember deaths, preserve the pushed head and ask the orchestrator to record a justified X reroute or hold. A card still marked N never goes to another model. Escalate an unavailable worker, unsupported proof or unmapped route with the exact unblock condition.

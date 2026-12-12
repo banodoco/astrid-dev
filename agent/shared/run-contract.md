@@ -35,16 +35,10 @@ A chat takes the mode of its task's hardest card (a legacy packet file names it 
 
 ### Muse Ember route for N
 
-In a ChatGPT deployer lane whose brief has an `Ember:` line, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code), and every other route stays on ChatGPT (owner, 8 Dec 2026). The deployer runs them by [Deploy Muse Ember workers](../roles/deployer/ember.md).
+In a deployer lane whose brief has an `Ember:` line, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code), and every other route stays on ChatGPT (owner, 8 Dec 2026). The deployer runs them by [Deploy Muse Ember workers](../roles/deployer/ember.md).
 - **Free window:** free until 11:59pm PT on 15 Dec 2026, then billed automatically. Paid use needs the owner's go.
 - **Rate limits:** 150 requests and 3M tokens a minute, shared by every lane. Ember has no lane or account cap of its own, and its workers never count toward the ChatGPT caps (the account's 9).
 - **Escalation:** a card that dies twice in Ember moves one band up, to `X` on ChatGPT.
-
-### Dispatcher worker bindings
-
-Only a lane with `**Option:** dispatcher` and the owner's explicit [worker routing decision](../../releases/18.md#rulings) uses this exception. Pair `- **Ember:** on` with `- **Astra:** X, S` in Roles. All N cards use the Muse Ember path above. All X and S cards use Astra in Codex, including fresh independent S reviewers. This changes neither card difficulty nor unrelated lanes. Keep review authority and authoring separate.
-
-Read the actual model IDs, supported effort and availability at activation and record the exact bindings on the run board or in `run.yaml`. No guessed model ID or automatic substitute. The [dispatcher tick](../roles/deployer/ember.md#dispatch-with-explicit-worker-bindings) governs starts, resumes and escalation. Hold any unsupported route, unavailable binding or unapproved cost. Worker configuration never grants launch authority.
 
 ### Cheapest model first
 

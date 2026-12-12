@@ -6,7 +6,7 @@ covers:
   - agent/shared/workstreams/scope-release.md
   - agent/shared/workstreams/sense-check.md
   - agent/roles/orchestrator/lane-orchestrator.md
-  - agent/roles/deployer/ember.md
+  - agent/roles/deployer.md
   - agent/shared/run-contract.md
 host: claude-cloud
 actor: N

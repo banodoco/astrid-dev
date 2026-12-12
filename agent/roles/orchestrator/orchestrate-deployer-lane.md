@@ -27,8 +27,6 @@ At the end of each tick, nothing in your lane waits on you:
 
 ## Procedure
 
-On `**Option:** dispatcher` use the [explicit worker tick](../deployer/ember.md#dispatch-with-explicit-worker-bindings) for route, review venue and retry decisions. The orchestrator requests independent reviews, handles escalations and owns the proof across all its plans. Legacy self-claims, manual bypasses of admission, chat substitutions and fallback reviewers below do not apply. If the assigned path fails, hold the affected card and report the blocker.
-
 Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](../../shared/workstreams/check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
 
 1. **Read the pulse, and account for every slot.** Run `task pulse --lane <brief> --hours 1`. Write down how many cards were started and accepted, and the open writers against the cap. For each free slot, name why it's empty: nothing READY, a READY card not started, or a chat that died. Then clear the cause below. Each flag is a fault to clear this tick:

@@ -157,7 +157,7 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
 
 def lane_flow(workspace, name, text, now, hours):
     """Numbers for one lane brief: per plan from `flow_stats`, plus ready cards and cap."""
-    from otto_dev import (_DEV_OPEN_STATES, _dev_is_ember_holder, _dev_lane_astra, _dev_lane_limits,
+    from otto_dev import (_DEV_OPEN_STATES, _dev_is_ember_holder, _dev_lane_limits,
                           _dev_plan_holders, _dev_role_ids)
 
     plans, cap, _per_tick, line = _dev_lane_limits(text)
@@ -190,7 +190,7 @@ def lane_flow(workspace, name, text, now, hours):
         for key in ("last_start", "last_accept"):
             if stats[key] and (not lane[key] or (stats[key]["at"] and stats[key]["at"] > lane[key]["at"])):
                 lane[key] = stats[key]
-    lane.update(name=name, cap=cap, plans=per_plan, astra=_dev_lane_astra(text))
+    lane.update(name=name, cap=cap, plans=per_plan)
     # Open writers as admission counts them (`_DEV_OPEN_STATES`): a blocked chat waits on an answer
     # and holds no slot.
     writers = [state for state in lane["states"] if state["state"] in _DEV_OPEN_STATES]
@@ -227,8 +227,6 @@ def render_lane(lane, now, hours):
     for plan, stats in lane["plans"].items():
         lines.append(f"  plan {plan}: {_counts(stats['states'])}, ready {stats['ready']}, started {stats['started']}, "
                      f"proofs {stats['proofs']}, accepted {stats['accepted']}, released {stats['released']}")
-    if lane.get("astra"):
-        lines.append(f"  astra open {lane['open']} (outside ChatGPT cap)")
     if lane.get("ember"):
         lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
     return lines
@@ -251,8 +249,7 @@ def current_release(workspace):
 
 
 def lane_briefs(workspace, release):
-    """Enumerate deployed queues. A prepared dispatcher with no session has no live tick."""
-    from records import lane_astra, lane_deployer
+    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
     from workspace import get_workspace
 
     folder = get_workspace().relative_path("releases").as_posix()
@@ -262,8 +259,6 @@ def lane_briefs(workspace, release):
         header = re.search(r"(?m)^\*\*Releases:\*\*\s*(.*)$", text)
         numbers = re.findall(r"\d+", header[1]) if header else []
         if str(release) in numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
-            if lane_astra(text) and lane_deployer(text) is None:
-                continue
             found.append((path.relative_to(workspace.root), text))
     return found
 
@@ -316,8 +311,7 @@ def _task_flow_lines(workspace, args):
              f"in {hours}h")
     cap = account_cap(workspace, release)
     if cap is not None:
-        account_open = sum(lane["open"] for lane in lanes if not lane.get("astra"))
-        total += f"; account cap {cap}, account open {account_open}"
+        total += f"; account cap {cap}, account open {opens}"
     return lines + [total]
 
 
@@ -374,12 +368,10 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
         return value.strftime("%H:%M") if value else "--:--"
 
     total = {key: sum(lane[key] for lane in lanes) for key in PULSE_KEYS}
-    opens = sum(lane["open"] for lane in lanes if not lane.get("astra"))
-    astra = sum(lane["open"] for lane in lanes if lane.get("astra"))
+    opens = sum(lane["open"] for lane in lanes)
     since = now - timedelta(hours=hours)
     lines = [f"pulse {at(since)}-{at(now)}Z ({hours}h)",
              f"release: {_pulse_counts(total)}; open {opens}" + (f" of {cap}" if cap is not None else "")
-             + (f", astra open {astra}" if astra else "")
              + f", ready {sum(lane['ready'] for lane in lanes)}"]
     flagged = [(lane["name"], flag) for lane in lanes for flag in lane_flags(lane, hours)]
     if cap is not None and opens > cap:
