@@ -530,11 +530,30 @@ def inspect_scope(args):
                 unresolved_local_holders=held, scheduler="not verified by local inspection")
 
 
+def preview_handoffs(candidates, routes, local):
+    """Explain only the final shortlist. A START line alone cannot identify the route."""
+    prior = {(r["plan"], r["card"]) for r in local}
+    for plan, card, admission in candidates:
+        route = routes[plan, card]
+        if (plan, card) in prior:
+            action = "Reconcile the existing attempt with the parent using --status and the board before any retry."
+        elif route == "N" and admission == "EMBER":
+            action = "Ordinary Ember dispatcher verifies authority before --preflight PERMIT."
+        elif route in ("X", "S") and admission == "START":
+            action = ("Astra deployer verifies authority before --preflight PERMIT. "
+                      "Native Astra requires the supervising parent to include --native-astra MODEL.")
+        else:
+            action = "Deployer must reconcile the route and provider before dispatch."
+        yield dict(task=f"{plan}/{card}", route=route, next_action=action)
+
+
 def queue(args, permit=None, *, snapshot=None):
     path, text, brief = scope(args)
     deployer = lane_deployer(text)
     result = dict(lane=brief["lane"], mode=dispatch_mode(text, deployer), state=brief["state"], lines=[], candidates=[], holds=[],
                   attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+    if permit is None:
+        result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
         return result
@@ -549,8 +568,11 @@ def queue(args, permit=None, *, snapshot=None):
     if not dev._dev_split_active_plans(ws, plans)[0]:
         result["holds"].append("no active plan in this lane")
         return result
+    routes = {}
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
+        if permit is None:
+            routes[str(number), card] = route
         # Otto collects each plan's review signals before allocating starts.
         if getattr(args, "native_astra", None) and route not in ("X", "S"):
             return False
@@ -562,7 +584,8 @@ def queue(args, permit=None, *, snapshot=None):
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
                 and (permit is None or f"{number}/{card}" in permit["cards"]))
 
-    active = [r for r in receipts(args.state_dir) if r["status"] in ACTIVE] if hasattr(args, "state_dir") else []
+    local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
+    active = [r for r in local if r["status"] in ACTIVE]
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
@@ -584,6 +607,8 @@ def queue(args, permit=None, *, snapshot=None):
         if match and "verdict:" not in line:
             result["candidates"] = [c for c in result["candidates"] if c[0] != match[1]]
             result["holds"].append(f"Plan {match[1]} awaits independent review")
+    if permit is None:
+        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local))
     return result
 
 
