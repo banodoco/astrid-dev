@@ -4034,10 +4034,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.refused_accept(diagnostic, "--forward-merge", merge, "--forward-run", run)
                 self.assertNotIn("[x] merged", self.tasks.read_text(encoding="utf-8"))
 
-    def ruling(self, sender=None, body="RULING D-1 accept", role="orchestrator"):
+    def ruling(self, sender=None, body="RULING D-1 accept", role="orchestrator", ready=None):
         from otto.boards import BoardMessage, format_message
 
-        proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
+        proof = self.board_message(int((ready or self.ready).rsplit("-", 1)[1]))
         text = format_message(BoardMessage(
             run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
             from_role=role, to_role="deployer", message_type="RULING", reply_to=proof.message_id,
@@ -4476,6 +4476,72 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_applies_primary_ruling_to_the_named_red_secondary_proof(self):
+        """RS1.8 (#3900 7621762136) had no --also-forward. The ruling replied to the primary."""
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup(claims="requires approval")
+        agent, agent_branch = "banodoco/astrid-app", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", self.base)
+        state = self.state()
+        self.actions_job(state, "48554796219", self.head, conclusion="failure")
+        self.set_state(state)
+        run = f"https://github.com/{agent}/actions/runs/48554796219"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     f"focused run {run} claims left: none", "ready-accept-D-1-app")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        extra = ("--also-ready-proof", other)
+        self.refused_accept("not a green completed run", *extra)
+        unrelated = self.ruling(body="RULING D-1 accept: run 9 has 0 new failures by id against base run 7")
+        self.refused_accept("not a green completed run", *extra, "--approved", unrelated)
+        approved = self.ruling(body=f"RULING D-1 accept: {run} against base run "
+                                    f"https://github.com/{agent}/actions/runs/48165169150: 0 new failures by id")
+        self.accepted("task-accept", *self.accept_args(*extra, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
+
+    def test_accept_takes_a_red_secondary_forward_merge_run_ruled_with_no_new_failures_by_id(self):
+        """H3 RS1.8 (#3900 7621762136): a secondary forward run inherits the primary path's approved
+        base-red comparison, while the same red run without that ruling remains refused."""
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-app", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                         "-m", "another card in the App repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, self.head)
+        forward_run, base_run = "48554796219", "48165169150"
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.actions_job(state, forward_run, merge, conclusion="failure")
+        self.set_state(state)
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", "ready-accept-D-1-app")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        forward = ("--also-ready-proof", other, "--also-forward", f"{agent}={merge}@{forward_run}")
+        self.refused_accept(f"forward-merge run {forward_run} is completed/failure", *forward)
+        approved = self.ruling(
+            ready=other,
+            body=f"RULING D-1 accept: forward run {forward_run} has 0 new failures by id against base run {base_run}")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
 
     def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
         # Dependents read the MERGED post that task close writes; accept writes its own
