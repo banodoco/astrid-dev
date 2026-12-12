@@ -625,6 +625,75 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
+class DevRetainedScratchTests(unittest.TestCase):
+    def setUp(self):
+        import otto_dev as dev
+        from unittest.mock import patch
+
+        self.dev = dev
+        self.repo, self.branch, self.sha = "banodoco/astrid-agent", "proof/116/combined", "a" * 40
+        self.ctx = SimpleNamespace(number=116, release=17, workspace=None, repository="banodoco/astrid-dev",
+                                   branch_record=f"{self.repo}: release/17/plan-116")
+        self.row = SimpleNamespace(task_id="D-1", progress="[ ] holder: worker-1")
+        self.message = SimpleNamespace(from_role="worker", from_session="worker-1", run="plan-run", message_type="READY-PROOF")
+        self.board = {"number": 123}
+        self.run = dict(head_branch=self.branch, head_sha=self.sha, head_repository={"full_name": self.repo},
+                        status="completed", conclusion="success", path=".github/workflows/focused-proof.yml")
+        self.url = f"https://github.com/{self.repo}/actions/runs/123"
+        self.ready = f"READY-PROOF D-1 {self.repo} {self.branch} {self.sha} tests passed {self.url} claims left: CI"
+        self.args = SimpleNamespace(ready_proof="https://github.com/banodoco/astrid-dev/issues/123#issuecomment-6",
+                                    run=self.url, branch_retained=True)
+        self.comments = [{"id": 5, "body": "type: STATUS\n\n<!-- otto:plan:116:task:D-1:holder:worker-1 -->"},
+                         {"id": 6, "body": self.ready}]
+        for name, value in (("_dev_comments", self.comments), ("_dev_board_run", "plan-run"),
+                            ("_dev_parse_message", self.message), ("_dev_remote_tip", self.sha),
+                            ("_dev_api", self.run)):
+            self.enterContext(patch.object(dev, name, return_value=value))
+
+    def close(self):
+        self.message.body = self.comments[1]["body"]
+        return self.dev._dev_close_scratch(self.ctx, self.board, self.row, self.repo, self.sha, self.args)
+
+    def test_requires_card_plan_holder_and_live_reservation(self):
+        self.assertEqual(self.close(), self.url)
+        for old, new in (("D-1 ", ""), ("D-1", "D-2"), ("proof/116/", "proof/115/"),
+                         ("proof/116/", "task/116/"), (self.repo, "banodoco/astrid-app"),
+                         (self.sha, "b" * 40), ("runs/123", "runs/456")):
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                self.comments[1]["body"] = self.ready.replace(old, new)
+                self.close()
+        self.comments[1]["body"] = self.ready
+        self.message.from_session = "different-holder"
+        with self.assertRaisesRegex(ValueError, "recorded holder"):
+            self.close()
+        self.message.from_session = "worker-1"
+        self.comments.append({"id": 7, "body": "type: RELEASE\n\nRELEASE D-1 holder: worker-1"})
+        with self.assertRaisesRegex(ValueError, "recorded holder"):
+            self.close()
+
+    def test_refuses_missing_or_moved_branch_and_mismatched_run(self):
+        for tip in (None, "b" * 40):
+            self.dev._dev_remote_tip.return_value = tip
+            with self.subTest(tip=tip), self.assertRaisesRegex(ValueError, "live tip"):
+                self.close()
+        self.dev._dev_remote_tip.return_value = self.sha
+        for changes in (dict(head_branch="other"), dict(head_sha="b" * 40), dict(status="in_progress"),
+                        dict(conclusion="failure"), dict(path="other.yml"), dict(head_repository=None)):
+            self.dev._dev_api.return_value = {**self.run, **changes}
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "green focused proof"):
+                self.close()
+
+    def test_rejects_other_board_or_task_sha_and_keeps_task_accept_strict(self):
+        self.args.task_sha = "b" * 40
+        with self.assertRaisesRegex(ValueError, "exact merged commit"):
+            self.close()
+        self.args.task_sha = self.sha
+        self.args.ready_proof = self.args.ready_proof.replace("issues/123", "issues/124")
+        with self.assertRaisesRegex(ValueError, "recorded plan board"):
+            self.close()
+        self.assertFalse(self.dev._dev_names_task_branch(self.ctx, self.row, self.branch))
+
+
 class DevDependsRangeTests(unittest.TestCase):
     # Plan 38's landing card depends on "38-01 to 38-09": "to" was read as prose, so the card
     # stayed READY "(check by hand: to)" and the cards between the ends were never checked.
@@ -1283,6 +1352,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, "
                       "claims left: none stated, branch deleted", closed)
         self.assertIn(f"from_session: {self.MANAGER}", closed)
+
+    def test_submit_and_close_retained_scratch_proof(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        _, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        branch = f"proof/{int(self.plan)}/combined-123"
+        self.git("update-ref", f"refs/remotes/origin/{branch}", merge)
+        state = self.state()
+        self.actions_job(state, "90013", merge)
+        state["runs"]["90013"].update(head_branch=branch, path=".github/workflows/focused-proof.yml",
+                                      head_repository={"full_name": self.REPOSITORY})
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/90013"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF D-1 {self.REPOSITORY} {branch} {merge}\n"
+                     f"1 passed {run}\nclaims left: full CI", "combined-proof")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        args = (self.plan, "D-1", "--merge", merge, "--run", run, "--ready-proof", ready,
+                "--branch-retained", "--claims-left", "full CI")
+        self.refused("requires --branch-retained", "task-close",
+                     *(arg for arg in args if arg != "--branch-retained"), "--task-sha", merge)
+        self.accepted("task-close", *args)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"claims left: full CI, branch retained at {merge}", closed)
+        self.assertNotIn("branch deleted", closed)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {run}; claims left: full CI",
+                      self.tasks.read_text(encoding="utf-8"))
+        dry = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                          "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
 
     def test_close_refuses_a_run_that_did_not_run_on_the_merge(self):
         head, merge, ready = self.closable()
