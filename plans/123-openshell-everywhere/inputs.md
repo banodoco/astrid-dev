@@ -1,6 +1,8 @@
 # Inputs — OpenShell everywhere
 
 > **2 Dec 2026 six-project cut:** This implementation project is deferred to Release 18; the previous R17 design and decisions below are retained for later scoping, not launch authority.
+>
+> **12 Dec 2026:** Release 18 scope is locked in the [openshell lane](../../releases/18/briefs/openshell.md); see Owner decisions.
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
@@ -18,15 +20,19 @@
 
 **Review rounds:** At most 1 integrated review of the items that ship; security and platform boundaries need independent review.
 
-**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
+**Run start:** Pending — the Release 18 [openshell lane brief](../../releases/18/briefs/openshell.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. Earlier scope and launch records are design history, not current authority.
 
 ## Owner decisions
 
 - **Scope and cut:** Full OpenShell in Release 17, in two projects; ship what is done and move the rest (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
+- **Release 18 lane and cut-down:** lane option A, four lanes. Plan 123 runs cut down in a new `openshell` lane with Plan 15, beside portable-generation, timeline-format and a new `fixes` lane. Each item ships only when proven on a granted machine. If the release is at risk, cut OS-7 folder shares first, then OS-2 in-box engines, then Windows OS-5 and OS-6, then macOS OS-3 and OS-4, then GPU OS-1, and OS-9 and OS-8 last. The lane orchestrator first rewrites the cards to this scope as R18-0 (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Early start:** Release 18 opens now while Release 17 is unpublished. Land only into `release/18/main`, with Release 17's CI and machines first. Merge `release/17/main` forward at Release 17's publication and rerun the affected proofs (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Proof venue:** in the owner's words, "github actions". GitHub Actions hosted runners serve as the venue, with macOS and Windows hosted runners as witnesses where they suffice. The owner's NVIDIA box (OS-1), an attended run and a spend-capped cloud key are later owner decisions, not granted (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Owner only:** plan scope, money, machines beyond GitHub Actions' hosted runners, credentials and publication (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
 
 ## Source identities
 
-Record actual candidate repository refs and SHAs, Plan 15 proof and Plan 94 inputs before implementation; use `release/17/plan-123` in changed repositories.
+Record actual candidate repository refs and SHAs, Plan 15 proof and Plan 94 inputs before implementation; use `release/18/plan-123` in changed repositories.
 
 ## References
 

@@ -1,8 +1,7 @@
 # Lane brief — openshell
 
-**Lane:** openshell
 **Releases:** 17, continuing in 18
-**State:** prepared; held in provisional Release 18; no new launch (owner, 2 Dec 2026)
+**State:** retired; Release 18 runs OpenShell under [its own brief](../../18/briefs/openshell.md) (owner, 12 Dec 2026)
 **Go:** Pending — Release 18 scoping and separate owner launch; prior 17 approval is superseded by the six-project cut.
 **Orchestrator:** Codex-app thread on the owner's computer, route X, signing `openshell-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at declared review rows by the [review workstream](../../../agent/roles/manager/review.md)
