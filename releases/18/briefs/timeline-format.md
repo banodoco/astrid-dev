@@ -55,6 +55,8 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only. Owner approved at most one RS1 and two R rounds per plan on 12 Dec 2026. Only reviews within the current scope may start.
 
+- **Manager board, Plan 129:** https://github.com/banodoco/astrid-dev/issues/4084
+
 ## Standing rulings
 
 - **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.

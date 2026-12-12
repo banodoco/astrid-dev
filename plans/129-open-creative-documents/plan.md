@@ -4,9 +4,9 @@
 
 **Goal:** A creator, agent or independent developer can author, inspect, validate, edit, exchange and render supported timelines without Astrid, using an open composition language and a shared semantic toolkit that hosts can adopt instead of reimplementing timeline rules.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-format-orchestrator
 
 **Estimate:** Provisional 40–65 human engineering days (8–13 five-day weeks; central estimate 55), including the independent reference implementation and conformance. See [Shared end-state and ownership](end-state.md); re-estimate at v0 review.
 

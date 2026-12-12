@@ -6713,6 +6713,38 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         lane.update(ready=0, hand=["CS-4"])
         self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
                       "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
+
+    def test_first_start_ack_discards_only_messages_before_this_chat_started(self):
+        # RS1.8 (#3162 7639859893): a role held the reservation, but its session posted
+        # the start. A MESSAGE to that role while it had no chat was not a writer nudge.
+        reservation = self.reserve("A-1", self.ORCH, chat=False, minutes_ago=180)
+        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="other card", minutes_ago=90)
+        ack = "chat: https://chatgpt.com/c/fresh\nbase: abc123"
+        self.post("ACK", "session-1", reply_to="999", body=ack, minutes_ago=8)
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        self.post("ACK", "session-1", reply_to=reservation, body=ack, minutes_ago=7)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["chat"], found["base"]),
+                         ("active", "https://chatgpt.com/c/fresh", "abc123"))
+        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="post STATUS now", minutes_ago=6)
+        nudged = self.states()["A-1"]
+        self.assertEqual(nudged["state"], "nudged")
+        for sender, reply in (("session-1", reservation), (self.ORCH, "999"), (self.ORCH, f"m{reservation}")):
+            self.post("ACK", sender, reply_to=reply, body=ack, minutes_ago=2)
+            self.assertEqual(self.states()["A-1"], nudged)
+        self.post("STATUS", self.ORCH, body="working", minutes_ago=1)
+        self.assertEqual(self.states()["A-1"]["state"], "active")
+
+    def test_start_ack_preserves_stops_and_duplicate_does_not_refresh_a_stale_chat(self):
+        for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
+            reservation = self.reserve(card, holder, chat=False, minutes_ago=120)
+            self.post(stop, holder, body=stop, minutes_ago=90)
+            self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/late")
+        reservation = self.reserve("A-3", "h-a3", minutes_ago=100)
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123")
+        self.assertEqual({card: item["state"] for card, item in self.states().items()},
+                         {"A-1": "proof", "A-2": "blocked", "A-3": "stale"})
+
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
         # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
