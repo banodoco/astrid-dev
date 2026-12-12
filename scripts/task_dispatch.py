@@ -218,8 +218,12 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
     original = git(*diff, base, head)
     if not original or original != git(*diff, target, tree):
         raise ValueError("integration changes the worker delta, inspect shared paths")
-    merge = git("commit-tree", tree, "-p", target, "-p", head, "-m",
-                f"Integrate {spec.plan}/{spec.card} on {target[:12]}")
+    message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
+    if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
+        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors)
+        message += f"\n\nProof: {selectors}"
+    merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
     guard()
     refresh = None
     if runner.records_proof_route(spec.repo):
@@ -338,8 +342,25 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 dispatch = True
                 green = False
                 continue
-            if dispatch:
-                persist("DISPATCHING", attempt=uuid.uuid4().hex)
+            if dispatch and runner.automatic_focus(spec.repo, branch):
+                # The push has already requested proof. Save the exact lookup before
+                # reading Actions, including when a legacy receipt advances to a merge.
+                row.pop("worktree", None)
+                persist("PROOF_PENDING", attempt=uuid.uuid4().hex, proof_event="push",
+                        proof_state="listing", run_id=None, run_url=None)
+                dispatch = False
+            if row.get("proof_state") == "listing":
+                try:
+                    run_id = runner.push_focus(spec.repo, branch, head, row["selectors"],
+                                               time.monotonic() + 30, wait=False)
+                except (runner.ProofUnavailable, OSError):
+                    return row
+                if run_id is None:
+                    return row
+                persist("PROOF_PENDING", proof_state="active", run_id=run_id,
+                        run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+            elif dispatch:
+                persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
                 try:
                     run_id = runner.dispatch_focus(spec.repo, branch, row["selectors"], time.monotonic() + 30)
                 except Exception as exc:
@@ -351,7 +372,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
             failure = ""
             try:
                 if not runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
-                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"]):
+                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"],
+                                          event=row.get("proof_event", "workflow_dispatch")):
                     return persist("PROOF_PENDING", proof_state="active")
             except runner.ProofFailed as exc:
                 failure = reason(exc)
@@ -439,7 +461,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         return record(state_dir, job, status, **{
             k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
-                                    "run_url", "records_pr", "run_ids", "post_failed", "comment") if k in result})
+                                    "run_url", "proof_event", "records_pr", "run_ids", "post_failed", "comment")
+            if k in result})
     except Exception as exc:
         target = state_dir / (job.holder + ".json")
         if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
@@ -807,7 +830,9 @@ def accept_product(args, permit, row, grant, persist):
     check_upstream(ctx, spec, base)
     path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
     deadline = time.monotonic() + 60
-    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path, run_attempt=1):
+    # Receipts written before automatic discovery always identified a manual dispatch.
+    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path,
+                              run_attempt=1, event=row.get("proof_event", "workflow_dispatch")):
         return "original proof still running"
     argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
 
@@ -817,11 +842,20 @@ def accept_product(args, permit, row, grant, persist):
         check_holder(job)
 
     if "forward_sha" in row:
-        if not runner.focus_green(spec.repo, branch, tip, selectors, row["forward_run"], deadline, path, run_attempt=1):
-            if datetime.now(timezone.utc) - datetime.fromisoformat(row["updated"]) > timedelta(minutes=45):
+        event = row.get("forward_event", "workflow_dispatch")
+        run = row["forward_run"]
+        stalled = datetime.now(timezone.utc) - datetime.fromisoformat(row["updated"]) > timedelta(minutes=45)
+        if event == "push" and run is None:
+            # One listing per pass. Do not sleep under admission or push the merge again.
+            run = runner.push_focus(spec.repo, branch, tip, selectors, deadline, wait=False)
+            if run is not None:
+                persist(forward_run=run)
+        if run is None or not runner.focus_green(spec.repo, branch, tip, selectors, run, deadline, path,
+                                                 run_attempt=1, event=event):
+            if stalled:
                 raise ValueError("integration proof stalled, inspect the hosted run")
             return "waiting for integration proof"
-        argv.extend(["--forward-merge", tip, "--forward-run", str(row["forward_run"])])
+        argv.extend(["--forward-merge", tip, "--forward-run", str(run)])
     elif base != row["base_sha"]:
         if "base_sha" in grant:
             raise ValueError("cannot move a pinned proof")
@@ -830,8 +864,11 @@ def accept_product(args, permit, row, grant, persist):
         persist(status="INTEGRATING", forward_base=base)
         tip, _ = clean_forward(clone, spec, row["base_sha"], head, base, guard)
         persist(forward_sha=tip)
-        run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
-        persist(status="PROVING", forward_run=run)
+        if runner.automatic_focus(spec.repo, branch):
+            persist(status="PROVING", forward_event="push", forward_run=None)
+        else:
+            run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
+            persist(status="PROVING", forward_run=run)
         return "waiting for integration proof"
     if not args.execute:
         return "proposed acceptance, revalidate at execution"
@@ -917,7 +954,12 @@ def resume_proof(args, permit, holder):
                 or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
                 or grant.get("base_sha", row["worker_base"]) != row["worker_base"]):
             raise ValueError("original authority, card or proof scope changed")
-        if row["status"] != "DISPATCHING" and (
+        if row.get("proof_state") == "listing":
+            if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
+                    or not runner.automatic_focus(spec.repo, row["branch"])
+                    or row["run_id"] is not None or row["run_url"] is not None):
+                raise ValueError("inconsistent automatic proof lookup")
+        elif row["status"] != "DISPATCHING" and (
                 type(row["run_id"]) is not int or row["run_id"] <= 0
                 or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
             raise ValueError("missing or inconsistent dispatch receipt")

@@ -44,7 +44,7 @@ class DispatchAcceptTests(unittest.TestCase):
         self.addCleanup(patch.stop)
         return patch.start()
 
-    def synthetic(self):
+    def synthetic(self, *, real_proof=False):
         spec = self.spec
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
@@ -64,17 +64,20 @@ class DispatchAcceptTests(unittest.TestCase):
         self.base = self.stub(d, "remote_base", "c"*40)
         self.clean = self.stub(d, "clean_forward", ("d"*40, None))
         self.dispatch = self.stub(d.runner, "dispatch_focus", 11)
-        self.green = self.stub(d.runner, "focus_green", True)
+        if not real_proof:
+            self.lookup = self.stub(d.runner, "push_focus", 11)
+            self.green = self.stub(d.runner, "focus_green", True)
         self.invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
         self.pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
 
     def status(self):
         return d.receipts(self.args.state_dir)[0]
 
-    def test_deferred_proof_is_dispatched_once_then_accepted_without_new_authors(self):
+    def test_deferred_push_proof_recovers_listing_lag_and_pins_one_run(self):
         self.synthetic()
-        self.green.side_effect = [True, True, False, True, True]
-        for _ in range(2):
+        self.lookup.side_effect = [None, 11]
+        self.green.side_effect = [True, True, True, False, True, True]
+        for _ in range(3):
             d.tick(self.args)
             self.assertEqual(self.status()["status"], "PROVING", self.status())
             self.invoke.assert_not_called()
@@ -82,10 +85,40 @@ class DispatchAcceptTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual(self.status()["status"], "ACCEPTED", self.status())
         self.assertEqual(self.status()["closure_pr"], "pr")
-        self.dispatch.assert_called_once()
+        self.dispatch.assert_not_called()
+        self.assertEqual(self.lookup.call_count, 2)
+        self.assertFalse(self.lookup.call_args.kwargs["wait"])
+        self.assertEqual(self.green.call_args.kwargs["event"], "push")
+        self.assertEqual(self.green.call_args_list[0].kwargs["event"], "workflow_dispatch")
         self.clean.assert_called_once()
         self.invoke.assert_called_once()
         self.assertEqual(self.invoke.call_args.args[2][-4:], ["--forward-merge", "d"*40, "--forward-run", "11"])
+
+    def test_acceptance_revalidates_push_receipt_and_forward_trailer(self):
+        self.synthetic(real_proof=True)
+        fixture = test_ember_runner.EmberRunnerTests()
+        original = fixture._push_run("b"*40, self.spec.proof, id=9)
+        merged = fixture._push_run("d"*40, self.spec.proof, id=11)
+        for changed in ({"event": "workflow_dispatch"}, {"head_commit": {"id": "d"*40, "message": "no proof"}}, {}):
+            with self.subTest(changed=changed), mock.patch.object(d.runner, "_proof_api") as api:
+                self.install("deploy", "worker", "a"*40, "b"*40, self.spec.board_url + "#issuecomment-7")
+                d.save(self.args.state_dir / "worker.json", dict(self.status(), proof_event="push"))
+                def jobs(run):
+                    return {"total_count": 1, "jobs": [dict(name="proof", run_id=run["id"], run_attempt=1,
+                                                           head_sha=run["head_sha"], status="completed",
+                                                           conclusion="success")]}
+
+                api.side_effect = [original, jobs(original), original, jobs(original),
+                                   {"total_count": 1, "workflow_runs": [merged]},
+                                   dict(merged, **changed), jobs(merged)]
+                d.tick(self.args)
+                d.tick(self.args)
+                self.assertEqual(self.status()["status"], "RECONCILE" if changed else "ACCEPTED", self.status())
+                self.assertEqual(self.status()["forward_run"], 11)
+                if changed:
+                    self.invoke.assert_not_called()
+        self.invoke.assert_called_once()
+        self.dispatch.assert_not_called()
 
     def test_red_or_changed_proof_does_not_repeat(self):
         self.synthetic()
@@ -95,7 +128,8 @@ class DispatchAcceptTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual(self.status()["status"], "RECONCILE")
         self.assertEqual(self.status()["escalate_to"], "orchestrator")
-        self.dispatch.assert_called_once()
+        self.dispatch.assert_not_called()
+        self.clean.assert_called_once()
         self.invoke.assert_not_called()
 
     def test_new_resume_displaces_proof(self):

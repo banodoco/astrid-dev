@@ -144,16 +144,15 @@ Proof: tests/test_inputs.py' -- inputs.md
                 reply = spec.board_url + "#issuecomment-99"
             elif cmd[:3] == ["gh", "api", api + "contents/" + workflow]:
                 reply = workflow
-            elif cmd[:3] == ["gh", "api", api + "actions/workflows/focused-proof.yml/dispatches"]:
-                proofs.append(json.loads(kwargs["input"]))
-                reply = '{"workflow_run_id": 45}'
-            elif cmd[:3] == ["gh", "api", api + "actions/runs/45"]:
-                reply = json.dumps({
-                    "id": 45, "repository": {"full_name": spec.repo}, "path": workflow,
-                    "event": "workflow_dispatch", "head_branch": branch,
-                    "head_sha": start if stale else git("rev-parse", branch),
-                    "status": "completed", "conclusion": "success", "run_attempt": 1,
-                })
+            elif (cmd[2].startswith(api + "actions/workflows/focused-proof.yml/runs?")
+                  or cmd[2] == api + "actions/runs/45"):
+                head = git("rev-parse", branch)
+                proof = fixture._push_run(head, id=45)
+                if "/runs?" in cmd[2]:
+                    proofs.append(head)
+                    reply = json.dumps({"total_count": 1, "workflow_runs": [proof]})
+                else:
+                    reply = json.dumps(dict(proof, head_sha=start) if stale else proof)
             elif cmd[:3] == ["gh", "api", api + "actions/runs/45/attempts/1/jobs?per_page=100"]:
                 reply = json.dumps({"total_count": 1, "jobs": [dict(
                     run_id=45, head_sha=git("rev-parse", branch), run_attempt=1,
@@ -183,10 +182,10 @@ Proof: tests/test_inputs.py' -- inputs.md
         ack.assert_called_once_with(job, start)
         self.assertEqual(git("rev-parse", branch + "^"), start)
         self.assertEqual(git("show", branch + ":inputs.md"), provider)
-        self.assertEqual(proofs, [{"ref": branch, "inputs": {"selectors": spec.proof},
-                                   "return_run_details": True}])
+        self.assertEqual(proofs, [git("rev-parse", branch)])
         saved, = dispatch.receipts(state)
         head = git("rev-parse", branch)
+        self.assertEqual(saved["proof_event"], "push")
         self.assertEqual((saved["status"], saved["head_sha"], saved["run_id"]), (status, head, 45))
         if stale:
             self.assertEqual(comments, [])

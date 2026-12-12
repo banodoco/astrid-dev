@@ -147,14 +147,65 @@ def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAUL
     return run_id
 
 
-def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *, run_attempt=None):
-    info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
-    if (info["id"] != run_id or info["repository"]["full_name"] != repo
-            or info["path"] != path or info["event"] != "workflow_dispatch"
+def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    return (repo == "banodoco/astrid-agent" and task_branch.startswith("task/")
+            and proof_workflow == DEFAULT_PROOF_WORKFLOW)
+
+
+def check_push_trailer(message, selectors):
+    """Match the stock Agent workflow's git trailer parser, without a card fallback."""
+    parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
+    values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
+    if (parsed.returncode or not selectors or values != [selectors]
+            or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
+        raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+
+
+def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event):
+    if (type(run_id) is not int or run_id <= 0 or type(info["id"]) is not int
+            or info["id"] != run_id or info["repository"]["full_name"] != repo
+            or info["path"] != path or info["event"] != event
             or info["head_branch"] != task_branch or info["head_sha"] != head_sha):
-        raise ProofError(f"run {run_id} does not match dispatched workflow and head")
-    if "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
+        raise ProofError(f"run {run_id} does not match expected workflow and head")
+    if event == "push":
+        if (not automatic_focus(repo, task_branch) or path != f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+                or info["head_commit"]["id"] != head_sha or info.get("inputs")):
+            raise ProofError(f"run {run_id} does not match the automatic Agent proof")
+        check_push_trailer(info["head_commit"]["message"], selectors)
+    elif event != "workflow_dispatch":
+        raise ProofError("unexpected proof event")
+    elif "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
         raise ProofError(f"run {run_id} has different proof inputs")
+
+
+def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
+    """Discover the unique automatic proof. Only an empty listing may lag the push."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"event": "push", "branch": task_branch, "head_sha": head_sha})
+    endpoint = f"actions/workflows/{DEFAULT_PROOF_WORKFLOW}/runs?{query}"
+    for remaining in range(6 if wait else 0, -1, -1):
+        page = _proof_api(repo, endpoint, deadline)
+        runs = page["workflow_runs"]
+        if (not isinstance(runs, list) or type(page["total_count"]) is not int
+                or page["total_count"] != len(runs) or len(runs) > 1):
+            raise ProofError("could not identify a unique automatic Agent proof")
+        if runs:
+            run_id = runs[0]["id"]
+            _check_focus(runs[0], repo, task_branch, head_sha, selectors, run_id,
+                         f".github/workflows/{DEFAULT_PROOF_WORKFLOW}", "push")
+            return run_id
+        if not wait:
+            return None
+        if remaining:
+            time.sleep(min(5, _remaining(deadline)))
+    raise ProofError("no automatic Agent proof found for the pushed head")
+
+
+def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *,
+                event="workflow_dispatch", run_attempt=None):
+    info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
+    _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event)
     if run_attempt is not None and info["run_attempt"] != run_attempt:
         raise ProofError(f"run {run_id} changed attempt")
     if info["status"] == "completed":
@@ -789,11 +840,15 @@ def run_card(
         deadline = start_time + timeout_seconds
         stage = "board post"
 
+        event = "push" if automatic_focus(spec.repo, task_branch, proof_workflow) else "workflow_dispatch"
+
         def verify_selectors():
             expected = extract_proof_selectors("", spec.proof, spec.repo)
             if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
                     or (expected and selectors.split() != expected.split())):
                 raise ProofError("missing focused selectors or Proof trailer differs from the card")
+            if event == "push":
+                check_push_trailer(commit_msg, expected or selectors)
 
         if focused_handoff and not records_proof_route(spec.repo):
             # The dispatcher owns publication after this point. Keep the checkout
@@ -823,8 +878,11 @@ def run_card(
                 if path != f".github/workflows/{proof_workflow}":
                     raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
                 verify_selectors()
-                run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
-                while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path):
+                if event == "push":
+                    run_id = push_focus(spec.repo, task_branch, head_sha, selectors, deadline)
+                else:
+                    run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
+                while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path, event=event):
                     time.sleep(min(max(1, poll_interval), _remaining(deadline)))
                 conclusion = "success"
             except ProofError as exc:
@@ -834,7 +892,8 @@ def run_card(
 
             return dict(focus_result(spec, holder, task_branch, base_sha, head_sha, selectors,
                                      run_id, reason, proof_workflow),
-                        steps=steps, conclusion=conclusion, elapsed_seconds=round(time.monotonic() - start_time, 1))
+                        proof_event=event, steps=steps, conclusion=conclusion,
+                        elapsed_seconds=round(time.monotonic() - start_time, 1))
 
         result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
         if result["status"] == "RECONCILE":

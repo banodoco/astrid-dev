@@ -117,18 +117,15 @@ class EmberRunnerTests(unittest.TestCase):
                     )
                 if cmd[0] == "gh":
                     seen["gh_calls"].append((cmd, input))
-                    if cmd[2].endswith("/dispatches"):
-                        self.assertEqual(json.loads(input), {
-                            "ref": "task/126/TS-2", "inputs": {"selectors": "tests/test_ts2.py"},
-                            "return_run_details": True})
-                        return subprocess.CompletedProcess(cmd, 0, json.dumps({"workflow_run_id": 99901}), "")
-                    if cmd[2].endswith("/actions/runs/99901"):
+                    self.assertFalse(cmd[2].endswith("/dispatches"))
+                    if "/runs?" in cmd[2] or cmd[2].endswith("/actions/runs/99901"):
                         head_sha = subprocess.run(
                             ["git", "-C", str(remote_repo), "rev-parse", "refs/heads/task/126/TS-2"],
                             check=True, capture_output=True, text=True,
                         ).stdout.strip()
-                        run = self._product_run(head_sha, head_branch="task/126/TS-2",
-                                                inputs={"selectors": "tests/test_ts2.py"})
+                        run = self._push_run(head_sha, "tests/test_ts2.py", head_branch="task/126/TS-2")
+                        if "/runs?" in cmd[2]:
+                            run = {"total_count": 1, "workflow_runs": [run]}
                         return subprocess.CompletedProcess(cmd, 0, json.dumps(run), "")
                     if cmd[:2] == ["gh", "api"]:
                         return subprocess.CompletedProcess(
@@ -330,6 +327,85 @@ class EmberRunnerTests(unittest.TestCase):
                 "repository": {"full_name": "banodoco/astrid-agent"}, "head_branch": "task/125/RS1.18",
                 "head_sha": sha, "status": "completed", "conclusion": "success", **overrides}
 
+    def _push_run(self, sha, selectors="tests/test_inputs.py", **overrides):
+        return dict(self._product_run(sha, event="push", run_attempt=1, head_commit={
+            "id": sha, "message": f"Update\n\nProof: {selectors}"}), **overrides)
+
+    def test_automatic_proof_checks_both_listing_and_pinned_run(self):
+        repo, branch, head = "banodoco/astrid-agent", "task/125/RS1.18", "b"*40
+        selectors = "tests/test_inputs.py"
+        run = self._push_run(head)
+        for changes in (dict(id=True), dict(id=0), dict(head_branch="other"), dict(head_sha="stale"),
+                        dict(event="workflow_dispatch"), dict(path="other.yml"), dict(inputs={"ref": "main"}),
+                        dict(repository={"full_name": "other/repo"}), dict(head_commit=dict(id="wrong")),
+                        dict(head_commit=dict(id=head, message="Update\n\nProof: tests/different.py"))):
+            bad = dict(run, **changes)
+            with self.subTest(changes=changes), mock.patch.object(ember_runner, "_proof_api") as api:
+                api.return_value = {"total_count": 1, "workflow_runs": [bad]}
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.push_focus(repo, branch, head, selectors, 100)
+                api.return_value = bad
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.focus_green(repo, branch, head, selectors, run["id"], 100, run["path"], event="push")
+
+    def test_automatic_proof_requires_unique_listing_and_has_bounded_lag(self):
+        repo, branch, head = "banodoco/astrid-agent", "task/125/RS1.18", "b"*40
+        args = repo, branch, head, "tests/test_inputs.py", 100
+        run = self._push_run(head)
+        empty = {"total_count": 0, "workflow_runs": []}
+        for count, rows in ((2, [run, dict(run, id=1)]), (2, [run]), (1, []), (True, [run])):
+            with self.subTest(count=count), mock.patch.object(ember_runner, "_proof_api",
+                    return_value={"total_count": count, "workflow_runs": rows}) as api:
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.push_focus(*args)
+                api.assert_called_once()
+        with mock.patch.object(ember_runner, "_proof_api") as api, \
+                mock.patch.object(ember_runner.time, "monotonic", return_value=0), \
+                mock.patch.object(ember_runner.time, "sleep") as sleep:
+            api.side_effect = [empty, empty, {"total_count": 1, "workflow_runs": [run]}]
+            self.assertEqual(ember_runner.push_focus(*args), run["id"])
+            self.assertEqual(sleep.call_count, 2)
+            api.assert_called_with(repo, "actions/workflows/focused-proof.yml/runs?"
+                                   f"event=push&branch=task%2F125%2FRS1.18&head_sha={head}", 100)
+            api.side_effect = None
+            api.return_value = empty
+            self.assertIsNone(ember_runner.push_focus(*args, wait=False))
+            sleep.reset_mock()
+            with self.assertRaisesRegex(ember_runner.ProofError, "no automatic"):
+                ember_runner.push_focus(*args)
+            self.assertEqual(sleep.call_count, 6)
+
+    def test_push_listing_lag_cannot_extend_the_worker_deadline(self):
+        page = json.dumps({"total_count": 0, "workflow_runs": []})
+        with mock.patch.object(ember_runner, "_run", return_value=subprocess.CompletedProcess([], 0, page)) as run, \
+                mock.patch.object(ember_runner.time, "monotonic", side_effect=[0, 0, 2]), \
+                mock.patch.object(ember_runner.time, "sleep") as sleep:
+            with self.assertRaisesRegex(ember_runner.ProofError, "timed out"):
+                ember_runner.push_focus("banodoco/astrid-agent", "task/125/RS1.18", "b"*40, "tests/test_a.py", 2)
+            run.assert_called_once()
+            sleep.assert_called_once_with(2)
+
+    def test_push_trailer_must_be_single_and_exact_even_if_card_has_a_fallback(self):
+        selectors = "tests/test_a.py tests/test_b.py::test_two"
+        trailer = f"Proof: {selectors}"
+        ember_runner.check_push_trailer("Update\n\n" + trailer, selectors)
+        for suffix in ("", "Proof:", "Proof: tests/test_a.py", trailer + "\nproof: x", trailer + "\n\nbody",
+                       trailer + "\n extra.py", trailer + "\n\n" + trailer):
+            with self.subTest(suffix=suffix), self.assertRaises(ember_runner.ProofError):
+                ember_runner.check_push_trailer("Update\n\n" + suffix, selectors)
+
+    def test_manual_proof_routes_keep_the_dispatch_receipt(self):
+        for repo, branch, workflow in (("banodoco/astrid-runtime", "task/126/TS-2", "focused-proof.yml"),
+                                       ("banodoco/astrid-agent", "other", "focused-proof.yml"),
+                                       ("banodoco/astrid-agent", "task/126/TS-2", "custom.yml")):
+            with self.subTest(repo=repo, branch=branch, workflow=workflow):
+                self.assertFalse(ember_runner.automatic_focus(repo, branch, workflow))
+                with mock.patch.object(ember_runner, "_proof_api", return_value={"workflow_run_id": 7}) as api:
+                    self.assertEqual(ember_runner.dispatch_focus(repo, branch, "tests/test_x.py", 10, workflow), 7)
+                    api.assert_called_once_with(repo, f"actions/workflows/{workflow}/dispatches", 10,
+                                                payload={"ref": branch, "inputs": {"selectors": "tests/test_x.py"},
+                                                         "return_run_details": True})
+
     def test_product_requires_dispatch_receipt_and_exact_identity(self):
         for changed in [None, {"head_sha": "stale"}, {"inputs": {"selectors": "wrong.py"}},
                         {"event": "push"}, {"head_branch": "main"}, {"id": 12},
@@ -337,7 +413,7 @@ class EmberRunnerTests(unittest.TestCase):
                         {"conclusion": "failure"}, {"status": "in_progress"}]:
             with self.subTest(changed=changed), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                self._seed_remote(root, "astrid-agent")
+                self._seed_remote(root, "astrid-runtime")
                 seen = {"gh_calls": []}
                 fake = self._gh_stub(seen, pulls=[], runs=[])
 
@@ -345,10 +421,10 @@ class EmberRunnerTests(unittest.TestCase):
                     if endpoint.endswith("/dispatches"):
                         return {} if changed is None else {"workflow_run_id": 99901}
                     self.assertEqual(endpoint, "actions/runs/99901")
-                    return self._product_run(seen["head"], **changed)
+                    return dict(self._product_run(seen["head"], repository={"full_name": repo}), **changed)
 
                 with mock.patch.object(ember_runner, "_proof_api", side_effect=api):
-                    result = self._run_card(self._spec(repo="banodoco/astrid-agent", proof="Unit tests"),
+                    result = self._run_card(self._spec(repo="banodoco/astrid-runtime", proof="Unit tests"),
                                             root, fake, timeout_seconds=1)
                 self.assertEqual(result["status"], "BLOCKED")
                 self.assertTrue(result["reason"])
