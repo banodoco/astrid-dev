@@ -36,6 +36,8 @@ This plan gives each of those pieces exactly one home and deletes every other co
 
 **Failure messages** on the host start path name the gate that refused (peer, birth, boot manifest, closure) and what differed.
 
+**Design and isolated tests only, 12 Dec.** The owner approved a [private Runtime pause and crash-only proof](evidence/2026-12-12-crash-scope.md). This exception permits testing a private exchange and an independent crash witness. It grants no production change to the exclusions below. Ordinary shutdown still requires original waits.
+
 **Not changed:**
 - the custody file formats and designation versions;
 - the wire protocol;
