@@ -4,6 +4,8 @@ description: Supervise programmatic dispatch with a live Codex parent, native As
 
 # Deploy native Astra subagents
 
+**R17 exception.** In Dependable, H3 and Core follow the [supervised trial](../../../docs/task-dispatch.md#r17-supervised-trial) before using any example below. Keep the existing named parent and cadence. X uses native Astra low and S uses native Astra high. Include the [bounded Luna instruction](../../../releases/17.md#release-17-worker-routes). Confirm an actual start with `--confirm-native` and the real agent ID before the ACK and reply. The parent cannot grant its own approval.
+
 ## When to use
 
 Use this [deployer](../deployer.md) workstream for an authorized lane or one of its plans. One Codex parent handles Astra launches and checks the results. A separate timer can run Ember. Both consume the same Otto task rows, reservations and capacity. The parent must have native delegation, access to the worker host and permission to launch subagents.

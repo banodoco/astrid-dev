@@ -103,6 +103,24 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
 
+    def test_native_r17_low_rejects_bad_selector_before_push(self):
+        def edit(prompt, tree, deadline):
+            self.assertIn("gpt-6-luna", prompt.read_text())
+            (tree / "inputs.md").write_text("Change")
+            return "COMMIT inputs.md\nProof: test_other.py\n"
+
+        guard, proof = mock.Mock(), mock.Mock()
+        with mock.patch.object(runner, "records_proof_route", return_value=False):
+            result = runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                                     provider="codex", model="gpt-6.3-astra", effort="low",
+                                     native_handoff=edit, before_push=guard, focused_handoff=proof)
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("selector", result["reason"])
+        self.assertTrue(Path(result["worktree"]).is_dir())
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+        guard.assert_not_called()
+        proof.assert_not_called()
+
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
 

@@ -168,6 +168,28 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not advertise"):
             d.prepare("125/RS1.18", "START", self.permit, self.args)
 
+    def test_r17_preparation_uses_native_low_and_preserves_prior_holder(self):
+        session = "dependable-deployer-manager"
+        self.permit.update(session=session, astra_transport="native")
+        self.args.native_astra = self.permit["astra"]
+        key = "125/RS1.18"
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_deployer_plan", True)
+        self.stub(d.dev, "_dev_deployer", {"session": session})
+        self.stub(d.dev, "_dev_board")
+        chain = self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a"*40)
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route="X"))
+        self.stub(d, "check_space")
+        with self.assertRaisesRegex(ValueError, "approved base"):
+            d.prepare(key, "START", self.permit, self.args)
+        self.permit["cards"][key]["base_sha"] = "a"*40
+        job = d.prepare(key, "START", self.permit, self.args)
+        self.assertEqual((job.supervised, job.native, job.effort), (True, True, "low"))
+        chain.return_value = [("original", "proof")]
+        with self.assertRaisesRegex(ValueError, "previous attempt"):
+            d.prepare(key, "START", self.permit, self.args)
+
     def upstream(self, depends, *rows):
         source = SimpleNamespace(workspace=None, number=66, repository=self.spec.repo, rows=rows)
         self.stub(d, "context", source)
@@ -304,6 +326,132 @@ class TaskDispatchTests(unittest.TestCase):
         result = d.runner.publish_result(self.spec, {"post": "ready"}, False, None)
         self.assertTrue(result["post_failed"])
         send.assert_called_once()
+
+
+class SupervisedDispatchTests(unittest.TestCase):
+    def setUp(self):
+        self.spec = replace(fixtures.EmberRunnerTests()._spec(), lane="h3", plan="70", card="EDGE-1",
+                            route="X", orchestrator="h3-orchestrator")
+        self.name = "h3-deployer-manager"
+        self.model = "gpt-6.3-astra"
+
+    def test_native_routes_and_disk_boundary(self):
+        for session, lane in d.R17_PARENTS.items():
+            for route, effort in (("X", "low"), ("S", "high")):
+                spec = replace(self.spec, lane=lane, route=route)
+                self.assertEqual(d.supervised_route(spec, session, True, self.model), effort)
+                for native, model in ((False, self.model), (True, "gpt-6-astra")):
+                    with self.assertRaises(ValueError):
+                        d.supervised_route(spec, session, native, model)
+            n = replace(spec, route="N")
+            self.assertIsNone(d.supervised_route(n, session, False, d.runner.DEFAULT_MODEL))
+            with self.assertRaises(ValueError):
+                d.supervised_route(n, session, True, self.model)
+        with patch.object(d.shutil, "disk_usage") as usage:
+            usage.return_value.free = 6 * 1024**3 - 1
+            with self.assertRaisesRegex(ValueError, "6 GiB"):
+                d.check_space(Path("."))
+            usage.return_value.free += 1
+            d.check_space(Path("."))
+
+    def test_confirm_native_binds_one_agent_before_ack(self):
+        job = d.Job(self.spec, "h3-70-EDGE-1-1", "codex", self.model, "low",
+                    ("test.py",), "a"*40, native=True, supervised=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            prompt = Path(tmp) / "prompt"
+            prompt.write_text("test prompt")
+            calls = []
+            def parent(_):
+                d.relay(state, job.holder, "author")
+                self.assertEqual(calls, [])
+                with self.assertRaisesRegex(ValueError, "confirm actual"):
+                    d.relay(state, job.holder, "author", "reply")
+                with self.assertRaises(ValueError):
+                    d.relay(state, job.holder, "other", started="a1")
+                d.relay(state, job.holder, "author", started="a1")
+                with self.assertRaises(FileExistsError):
+                    d.relay(state, job.holder, "author", started="a2")
+                d.relay(state, job.holder, "author", "reply")
+            with patch.object(d.time, "sleep", side_effect=parent), patch.object(
+                    d, "acknowledge", side_effect=lambda *args: calls.append(args)):
+                result = d.native_reply(job, state, prompt, Path(tmp), d.time.monotonic() + 10)
+            self.assertEqual((result, calls), ("reply", [(job, job.expected_base, "a1")]))
+            self.assertEqual(d.receipts(state)[0]["native_id"], "a1")
+
+    def test_no_plan_125_acceptance_and_no_negative_or_shifted_approval(self):
+        head, base = "b"*40, "a"*40
+        row = dict(base_sha=base, head_sha=head)
+        grant = dict(base_sha=base, approved="url")
+        def verify(spec, tip=head):
+            d.check_supervised_approval(dict(session=self.name), grant, row, spec,
+                                        SimpleNamespace(workspace=None), {}, None, None, base, tip)
+        with self.assertRaisesRegex(ValueError, "orchestrator"):
+            verify(replace(self.spec, plan="125", lane="dependable"))
+        with self.assertRaisesRegex(ValueError, "original pinned"):
+            verify(self.spec, "c"*40)
+        with patch.object(d.dev, "_dev_accept_ruling", return_value=False) as ruling, \
+                patch.object(d.dev, "_dev_linked_comment", return_value={"body": "signed"}), \
+                patch.object(d.dev, "_dev_role_ids", return_value={self.spec.orchestrator, "a"*36}), \
+                patch.object(d.dev, "_dev_parse_message") as parse:
+            with self.assertRaisesRegex(ValueError, "original READY"):
+                verify(self.spec)
+            ruling.return_value = True
+            parse.return_value.from_role = self.spec.orchestrator
+            parse.return_value.from_session = "a"*36
+            for body in ("HOLD " + head, "APPROVED " + "c"*40, "APPROVED " + "c"*40 + " replaces " + head):
+                parse.return_value.body = body
+                with self.assertRaisesRegex(ValueError, "APPROVED"):
+                    verify(self.spec)
+            parse.return_value.body = "APPROVED " + head
+            verify(self.spec)
+            parse.return_value.from_session = "b"*36
+            with self.assertRaisesRegex(ValueError, "decision maker"):
+                verify(self.spec)
+            parse.return_value.from_session = "a"*36
+            parse.return_value.from_role = self.name
+            with self.assertRaisesRegex(ValueError, "decision maker"):
+                verify(self.spec)
+
+    def test_scoped_activation_rejects_chat_or_different_parent_and_scope(self):
+        link = "https://github.com/banodoco/astrid-dev/issues/3149#issuecomment-99"
+        grant = dict(paths=["one"], base_sha="b"*40)
+        permit = dict(session=self.name, activation=link, brief_sha256="hash", cards={"70/EDGE-1": grant})
+        brief = "**Dispatcher:** local Codex session `abc`, signing `h3-deployer-manager`."
+        release = "**Release lead:** `release-17-lead`, Codex session `def`"
+        digest = d.hashlib.sha256(json.dumps(grant, sort_keys=True).encode()).hexdigest()
+        msg = SimpleNamespace(run="release-17", message_type="RULING", from_role="release-17-lead",
+                              from_session="def", to_session="abc", to_role=self.name, body="ACTIVATE")
+        def verify():
+            d.check_activation(permit, brief, release)
+        with patch.object(d, "command", return_value=json.dumps(dict(html_url=link, body="text"))), \
+                patch.object(d, "load_workspace"), patch.object(d.dev, "_dev_parse_message", return_value=msg):
+            with self.assertRaisesRegex(ValueError, "ACTIVATE"):
+                verify()
+            msg.body = "ACTIVATE programmatic 70/EDGE-1 hash " + digest
+            verify()
+            grant.update(approved="approval", accept_sha="c"*40)
+            verify()
+            msg.to_session = "another"
+            with self.assertRaisesRegex(ValueError, "ACTIVATE"):
+                verify()
+            msg.to_session = "abc"
+            grant["paths"] = ["other"]
+            with self.assertRaisesRegex(ValueError, "ACTIVATE"):
+                verify()
+
+    def test_lead_role_alone_cannot_approve_core(self):
+        actor = "release-17-lead"
+        with patch.object(d.dev, "_dev_role_ids", return_value={actor, "a"*36}):
+            for session in [actor, "b"*36]:
+                with self.assertRaisesRegex(ValueError, "unique recorded session"):
+                    d.check_decision_maker(SimpleNamespace(workspace=None), actor,
+                                           SimpleNamespace(from_role=actor, from_session=session))
+
+    def test_core_lead_proof_recipient(self):
+        spec = replace(self.spec, lane="core", orchestrator="release-17-lead")
+        result = d.runner.format_board_post(spec, "worker", "READY-PROOF", "body")
+        self.assertIn("to: release-17-lead\nto_session: release-17-lead\n", result)
 
 
 if __name__ == "__main__":

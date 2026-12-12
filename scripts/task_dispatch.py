@@ -41,6 +41,72 @@ class Job:
     native: bool = False
     integrate: bool = False
     authority: str = ""
+    supervised: bool = False
+
+
+# These are the named dispatchers in releases/17.md, including the two
+# continuing R16 briefs. Do not select policy from a product branch number.
+R17_PARENTS = {f"{lane}-deployer-manager": lane for lane in ("dependable", "h3", "core")}
+
+
+def check_supervised_permit(args, permit):
+    import importlib.metadata
+    import otto
+    import tomllib
+
+    folder = Path.home() / ".local/state/astrid-dispatch"
+    if args.state_dir.resolve() != folder.resolve() or not (folder / "admission.lock").is_file():
+        raise ValueError("R17 requires the shared worker state directory")
+    if args.limit != 1 or len(permit["cards"]) != 1:
+        raise ValueError("R17 supervised trial requires one scoped grant and --limit 1")
+    pin = tomllib.loads((ROOT / "otto.toml").read_text())["otto"]["commit"]
+    installed = importlib.metadata.distribution("banodoco-otto")
+    source = json.loads(installed.read_text("direct_url.json") or "{}")
+    if (source.get("vcs_info", {}).get("commit_id") != pin or
+            Path(otto.__file__).resolve() != installed.locate_file("otto/__init__.py").resolve()):
+        raise ValueError("R17 requires the installed Otto pin without import overrides")
+    check_activation(permit, scope(args)[1], (ROOT / "releases/17.md").read_text())
+
+
+def check_activation(permit, brief, release):
+    session = permit["session"]
+    lane = R17_PARENTS[session]
+    board = {"dependable": 3192, "h3": 3149, "core": 3191}[lane]
+    lead = re.findall(r"Release lead:\*\* `release-17-lead`, Codex session `([a-f0-9-]+)`", release)
+    parent = re.findall(r"Dispatcher:\*\* local Codex session `([a-f0-9-]+)`, signing `" + session + "`", brief)
+    link = permit["activation"]
+    match = re.fullmatch(rf"https://github\.com/banodoco/astrid-dev/issues/{board}#issuecomment-([0-9]+)", link)
+    if not match or len(lead) != 1 or len(parent) != 1:
+        raise ValueError("missing R17 Lead, parent or dispatcher board")
+    data = json.loads(command("gh", "api", f"repos/banodoco/astrid-dev/issues/comments/{match[1]}"))
+    ruling = dev._dev_parse_message(load_workspace(ROOT, validate_registrations=False), data["body"])
+    key, grant = next(iter(permit["cards"].items()))
+    # Approval is a later decision on the proof. Bind the original author scope throughout.
+    original = {k: v for k, v in grant.items() if k not in ("approved", "accept_sha")}
+    digest = hashlib.sha256(json.dumps(original, sort_keys=True).encode()).hexdigest()
+    expected = f"ACTIVATE programmatic {key} {permit['brief_sha256']} {digest}"
+    if (data["html_url"] != link or ruling.run != "release-17" or ruling.message_type != "RULING"
+            or ruling.from_role != "release-17-lead" or ruling.from_session != lead[0]
+            or ruling.to_role != session or ruling.to_session != parent[0]
+            or ruling.body.strip().splitlines()[:1] != [expected]):
+        raise ValueError("need a fresh programmatic ACTIVATE for this parent, brief and grant")
+
+
+def check_space(folder):
+    if shutil.disk_usage(folder).free < 6 * 1024**3:
+        raise ValueError("R17 needs 6 GiB free before admission or launch")
+
+
+def supervised_route(spec, session, native, model):
+    if spec.lane != R17_PARENTS[session]:
+        raise ValueError("R17 parent and lane disagree")
+    if spec.route == "N":
+        if native or model != runner.DEFAULT_MODEL:
+            raise ValueError("R17 N requires Muse Ember Standard")
+        return None
+    if not native or model != "gpt-6.3-astra" or spec.route not in ("X", "S"):
+        raise ValueError("R17 X/S requires native gpt-6.3-astra")
+    return {"X": "low", "S": "high"}[spec.route]
 
 
 def context(plan):
@@ -91,13 +157,15 @@ def check_holder(job, *, proof=None):
     dev._dev_check_dependencies(ctx, task)
 
 
-def acknowledge(job, base_sha):
+def acknowledge(job, base_sha, agent_id=None):
     ctx, board = reservation(job)
     actor = dev._dev_deployer(ctx)["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
     label = "astra-native" if job.native else "ember" if job.provider == "muse" else "codex"
     body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
+    if agent_id is not None:
+        body += f"\neffort: {job.effort}\nnative agent ID: {agent_id}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
                            "ACK", body, tag, role="deployer", reply_to=reply)
     if effect.needed():
@@ -111,7 +179,7 @@ def record(state_dir, job, status, **fields):
     target = state_dir / (job.holder + ".json")
     if target.exists():
         previous = json.loads(target.read_text())
-        for key in ("progress", "base_sha", "native_agent"):
+        for key in ("progress", "base_sha", "native_agent", "native_id", "needs_start"):
             if key in previous:
                 fields.setdefault(key, previous[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
@@ -144,7 +212,7 @@ def reason(exc):
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
-def relay(state_dir, holder, agent, message=None):
+def relay(state_dir, holder, agent, message=None, *, started=None):
     """Take a prompt once, then return that named agent's final answer once."""
     matches = [r for r in receipts(state_dir) if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
@@ -154,11 +222,22 @@ def relay(state_dir, holder, agent, message=None):
     os.kill(row["dispatcher_pid"], 0)  # liveness check only
     prompt = Path(row["prompt"])
     owner = prompt.with_name("author.txt")
+    launch = prompt.with_name("started.txt")
+    if started is not None:
+        if (not row.get("needs_start") or message is not None or owner.read_text() != agent
+                or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", started)):
+            raise ValueError("wrong agent or invalid native launch ID")
+        with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+            f.write(started)
+        os.link(f.name, launch)
+        return dict(holder=holder, native_agent=agent, native_id=started)
     if message is None:
         with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
             f.write(agent)
         os.link(f.name, owner)
         return dict(row, native_agent=agent, instructions=prompt.read_text())
+    if row.get("needs_start") and not launch.is_file():
+        raise ValueError("confirm actual native start before replying")
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
@@ -172,12 +251,17 @@ def native_reply(job, state_dir, prompt, worktree, deadline):
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
-    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid())
+    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree),
+           needs_start=job.supervised, dispatcher_pid=os.getpid())
     while time.monotonic() < deadline:
-        if agent is None and owner.exists():
+        launch = prompt.with_name("started.txt")
+        if agent is None and owner.exists() and (not job.supervised or launch.exists()):
             agent = owner.read_text()
-            record(state_dir, job, "RUNNING", native_agent=agent, worktree=str(worktree),
-                   prompt=str(prompt), dispatcher_pid=os.getpid())
+            agent_id = launch.read_text() if job.supervised else None
+            record(state_dir, job, "RUNNING", native_agent=agent, native_id=agent_id,
+                   worktree=str(worktree), prompt=str(prompt), dispatcher_pid=os.getpid())
+            if job.supervised:
+                acknowledge(job, job.expected_base, agent_id)
         if agent and reply.exists():
             record(state_dir, job, "RUNNING", worktree=str(worktree))
             return reply.read_text()
@@ -386,7 +470,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 return reconcile(f"{failure} on the original tip, destination moved")
             green = True
 
-        result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+        recipient = replace(spec, orchestrator="release-17-lead") if job.supervised and spec.lane == "core" else spec
+        result = runner.focus_result(recipient, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
 
         def before_post(_):
             check_deadline()
@@ -420,10 +505,19 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
             free_window()
-        acknowledge(job, sha)
+        if job.supervised:
+            check_space(state_dir)
+            authorize()
+        if not (job.supervised and job.native):
+            acknowledge(job, sha)
         record(state_dir, job, "RUNNING", base_sha=sha)
     def guard_push():
-        check_holder(job)
+        if job.supervised:
+            check_space(state_dir)
+            authorize()
+            check_holder(job, proof=dict(worker_base=job.expected_base, status="RUNNING"))
+        else:
+            check_holder(job)
         if job.expected_base and remote_base(clone, spec) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
@@ -741,6 +835,15 @@ def prepare(key, admission, permit, args):
     else:
         raise ValueError("unsupported route or provider mismatch")
     native = bool(getattr(args, "native_astra", None))
+    supervised = permit["session"] in R17_PARENTS
+    if supervised:
+        if (spec.plan_branch.startswith("release/18/") or spec.plan in {"38", "107", "122"}
+                or (spec.plan in {"09", "9"} and spec.card in {"B3", "09-B3"})):
+            raise ValueError("outside ordinary R17 dispatch")
+        effort = supervised_route(spec, permit["session"], native, model)
+        check_space(args.state_dir)
+        if not grant.get("base_sha"):
+            raise ValueError("R17 requires an explicitly approved base")
     if native and (provider != "codex" or permit.get("astra_transport") != "native"
                    or args.native_astra != model):
         raise ValueError("native handoff requires an approved matching Astra model and transport")
@@ -762,7 +865,7 @@ def prepare(key, admission, permit, args):
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
-               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec))
+               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec), supervised)
 
 
 def command(*argv, cwd=None):
@@ -812,6 +915,33 @@ def progress_pr(jobs, change, transition):
                        cwd=path)
 
 
+def check_decision_maker(ctx, actor, ruling):
+    role = "lead" if actor == "release-17-lead" else "orchestrator"
+    identities = dev._dev_role_ids(ctx.workspace, ctx, role)
+    sessions = {value for value in identities if re.fullmatch(r"[a-f0-9-]{36}", value)}
+    if (ruling.from_role != actor or actor not in identities or sessions != {ruling.from_session}):
+        raise ValueError("R17 needs its named decision maker and unique recorded session")
+
+
+def check_supervised_approval(permit, grant, row, spec, ctx, board, message, comment, base, tip):
+    key = spec.plan, spec.card
+    if (spec.lane != R17_PARENTS[permit["session"]] or spec.plan == "125"
+            or key in {("126", "TS-1"), ("126", "TS-6"), ("126", "TS-7"),
+                       ("116", "CS-12"), ("116", "CS-14")}):
+        raise ValueError("reserved for R17 orchestrator acceptance")
+    if grant.get("base_sha") != base or base != row["base_sha"] or tip != row["head_sha"]:
+        raise ValueError("R17 approval requires the original pinned base and head")
+    approval = SimpleNamespace(approved=grant.get("approved"))
+    if not dev._dev_accept_ruling(ctx.workspace, ctx, board, approval, message, comment):
+        raise ValueError("R17 requires an approval replying to the original READY-PROOF")
+    body = dev._dev_linked_comment(ctx, board, approval.approved)["body"]
+    ruling = dev._dev_parse_message(ctx.workspace, body)
+    actor = "release-17-lead" if spec.lane == "core" else spec.orchestrator
+    check_decision_maker(ctx, actor, ruling)
+    if ruling.body.strip().splitlines()[:1] != [f"APPROVED {row['head_sha']}"]:
+        raise ValueError("R17 requires an explicit APPROVED ruling naming the full proof head")
+
+
 def accept_product(args, permit, row, grant, persist):
     """One bounded step. No waiting on a workflow while holding admission."""
     plan, card, head = row["plan"], row["card"], row["head_sha"]
@@ -841,7 +971,7 @@ def accept_product(args, permit, row, grant, persist):
     if holder[1] != job.holder:
         raise ValueError("progress and board holders disagree")
     dev._dev_check_dependencies(ctx, task)
-    _, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
+    comment, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
     if (dev._dev_author(message) != job.holder or (proof[1], proof[2], proof[3]) != (spec.repo, branch, head)
             or proof[5].strip().casefold() != "none"
             or proof[4].strip() != f"{row['selectors']} ({row['run_url']})"
@@ -860,6 +990,9 @@ def accept_product(args, permit, row, grant, persist):
                               run_attempt=1, event=row.get("proof_event", "workflow_dispatch")):
         return "original proof still running"
     argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
+    if permit["session"] in R17_PARENTS:
+        check_supervised_approval(permit, grant, row, spec, ctx, board, message, comment, base, tip)
+        argv.extend(["--approved", grant["approved"]])
 
     def guard():
         current()
@@ -990,7 +1123,8 @@ def resume_proof(args, permit, holder):
             raise ValueError("missing or inconsistent dispatch receipt")
         job = Job(spec, holder, "muse" if spec.route == "N" else "codex", row["model"], row["effort"],
                   tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
-                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
+                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"],
+                  permit["session"] in R17_PARENTS)
         return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
                           lambda: authorize_refresh(args, permit, spec))
 
@@ -1016,6 +1150,8 @@ def tick(args):
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
             raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+        if permit["session"] in R17_PARENTS:
+            check_supervised_permit(args, permit)
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"
@@ -1073,6 +1209,8 @@ def tick(args):
             return report
         current()
         check_permit(args, permit)
+        if any(job.supervised for job in jobs):
+            check_space(folder)
         try:
             report["progress"] = claim(jobs, report["session"], folder)
             for job in jobs:
@@ -1096,6 +1234,8 @@ def main():
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
     scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
     scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
+    scope_args.add_argument("--confirm-native", metavar="HOLDER", help="confirm a supervised agent actually started")
+    parser.add_argument("--agent-id", help="actual native ID for --confirm-native")
     parser.add_argument("--agent", help="fresh native subagent name for take/reply")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
@@ -1108,7 +1248,9 @@ def main():
     parser.add_argument("--native-astra", metavar="MODEL",
                         help="live Codex parent available for X/S subagents on this host")
     args = parser.parse_args()
-    relaying = args.take_native is not None or args.reply_native is not None
+    relaying = any(x is not None for x in (args.take_native, args.reply_native, args.confirm_native))
+    if (args.confirm_native is not None) != (args.agent_id is not None):
+        parser.error("--confirm-native requires --agent-id")
     if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None):
         parser.error("take/reply cannot launch a pass")
     if relaying != bool(args.agent):
@@ -1122,8 +1264,9 @@ def main():
     passes = args.state_dir / "passes"
     try:
         if relaying:
-            report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
-                           None if args.take_native else sys.stdin.read(8193))
+            report = relay(args.state_dir, args.take_native or args.reply_native or args.confirm_native,
+                           args.agent, sys.stdin.read(8193) if args.reply_native else None,
+                           started=args.agent_id)
         elif args.status:
             report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
         elif args.inspect:
