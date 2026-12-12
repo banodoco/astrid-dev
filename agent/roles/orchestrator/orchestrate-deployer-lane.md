@@ -10,7 +10,7 @@ Use this procedure when the brief names a [deployer](../deployer.md). You take t
 
 ## Outcome
 
-Each authorized card has one writer, one current base and a clear next step. Every free slot has a reason. Every block has an owner, evidence and a next check. Never fill a slot by overriding a hold.
+Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md) on both dispatch paths. Each authorized card has one writer, one current base and a clear next step. Every free slot has a reason. Every block has an owner, evidence and a next check. Never fill a slot by overriding a hold.
 
 ## Inputs
 
