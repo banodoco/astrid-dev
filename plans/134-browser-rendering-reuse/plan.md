@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-A pack author supplies a self-contained drawing module and optional named controls. The author can start with one drawing function. The helper supplies the browser, frame clock, readiness, capture and disposal. A second author can add another element without editing core dispatch, the App or the helper. A creator places clips, changes one camera setting, exports again and sees which picture ranges were reused.
+A pack author supplies a self-contained drawing module and optional named controls. The author can start with one drawing function. The helper supplies the browser, frame clock, readiness, capture and disposal. A second author can add another element without editing core dispatch, the App or the helper. A creator places clips, changes one camera setting and exports again. The benchmark records exactly which picture ranges were reused.
 
 Use ordinary placements with stable IDs. Keep shared drawing code in the pack and per-use controls on the timeline. One continuous live scene with internal markers remains one scene. No automatic split, project conversion, new timeline syntax, remote execution, GPU rental or change to which packs may run. Native producers can keep returning frames, sequences or completed media. The first browser examples produce silent picture. Audio stays with the assembler.
 
@@ -48,4 +48,4 @@ Map the request to [Plan 129's producer cases](../129-open-creative-documents/ta
 - A clean local export and a warm export agree on decoded picture, transparency, the 1,344-frame extent, 56-second duration and 17 audio cue positions. The [fixture](evidence/benchmark.md) defines counts, tolerances and negative cases.
 - A camera edit draws only frames 438 through 515. A voice move draws zero new picture frames. Final assembly and audio work are reported separately. Shared source changes invalidate every dependent use. Unknown history keeps the continuous path.
 - Three browser examples work through one documented helper. A different author adds a fourth from the guide alone. An unavailable browser or WebGL capability gives an actionable refusal. Cancelled or corrupt results never appear as complete.
-- The release qualifier checks the actual CLI and editor against the same saved revision, export, reopen, replacement and undo. Record precise Agent, App, Runtime and browser versions, limitations, product PRs and outstanding claims before any shipping claim.
+- The release qualifier confirms the delivery path admits these fixtures and checks the actual CLI and editor against the same saved revision, export, reopen, replacement and undo. Record precise Agent, App, Runtime and browser versions, limitations, product PRs and outstanding claims before any shipping claim.
