@@ -104,10 +104,18 @@ class ProofError(Exception):
     """The hosted proof could not be tied to the requested work."""
 
 
+class ProofUnavailable(ProofError):
+    """A read failed. This says nothing about the test result."""
+
+
+class ProofFailed(ProofError):
+    """The exact dispatched workflow completed with a failure."""
+
+
 def _remaining(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        raise ProofError("hosted proof timed out")
+        raise ProofUnavailable("hosted proof timed out")
     return remaining
 
 
@@ -119,12 +127,12 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         result = _run(cmd, check=False, timeout=_remaining(deadline),
                       input_text=json.dumps(payload) if payload is not None else None)
         if result.returncode:
-            raise ProofError(f"GitHub request failed at {endpoint}")
+            raise ProofUnavailable(f"GitHub request failed at {endpoint}")
         return json.loads(result.stdout)
     except subprocess.TimeoutExpired as exc:
-        raise ProofError(f"hosted proof timed out at {endpoint}") from exc
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
     except json.JSONDecodeError as exc:
-        raise ProofError(f"missing or invalid GitHub response at {endpoint}") from exc
+        raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
 
 
 def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
@@ -139,7 +147,7 @@ def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAUL
     return run_id
 
 
-def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path):
+def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *, run_attempt=None):
     info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
     if (info["id"] != run_id or info["repository"]["full_name"] != repo
             or info["path"] != path or info["event"] != "workflow_dispatch"
@@ -147,11 +155,28 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path):
         raise ProofError(f"run {run_id} does not match dispatched workflow and head")
     if "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
         raise ProofError(f"run {run_id} has different proof inputs")
+    if run_attempt is not None and info["run_attempt"] != run_attempt:
+        raise ProofError(f"run {run_id} changed attempt")
     if info["status"] == "completed":
         conclusion = info["conclusion"]
+        if conclusion == "failure":
+            raise ProofFailed("hosted proof failure")
         if conclusion != "success":
             raise ProofError(f"hosted proof {conclusion}")
+        if run_attempt is not None:
+            data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+            jobs = data["jobs"]
+            if not jobs or len(jobs) != data["total_count"]:
+                raise ProofUnavailable(f"run {run_id} has incomplete job metadata")
+            if (repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+                    and not any(j["name"] == "proof" for j in jobs)):
+                raise ProofError(f"run {run_id} is missing the proof job")
+            if any(j["run_id"] != run_id or j["head_sha"] != head_sha or j["run_attempt"] != run_attempt
+                   or j["status"] != "completed" or j["conclusion"] != "success" for j in jobs):
+                raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
         return True
+    if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
+        raise ProofUnavailable(f"run {run_id} has unknown status")
     return False
 
 
@@ -505,6 +530,21 @@ def publish_result(spec, result, no_post, before_post):
     return result
 
 
+def focus_result(spec, holder, branch, base, head, selectors, run_id, reason="", workflow=DEFAULT_PROOF_WORKFLOW):
+    url = f"https://github.com/{spec.repo}/actions/runs/{run_id}" if run_id else None
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify proof for {spec.repo} {branch} at {head}\n"
+                f"recommendation: inspect {url or workflow} before retrying\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = f"READY-PROOF {spec.repo} {branch} {head} {selectors} ({url}) claims left: {spec.claims_left}"
+    return dict(status=kind, base_sha=base, head_sha=head, run_id=run_id, run_url=url, selectors=selectors,
+                post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
+
+
 class _WorkerBlocked(Exception):
     """A safe, local reason for refusing to publish the worker's result."""
 
@@ -587,6 +627,7 @@ def run_card(
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
     integrate: Callable | None = None,
+    focused_handoff: Callable | None = None,
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
     create_records_pr: bool = False,
@@ -641,7 +682,7 @@ def run_card(
     start_time = time.monotonic()
     stage = "fetch"
     base_sha = head_sha = ""
-    created = pushed = awaiting_agent = False
+    created = pushed = awaiting_agent = retain = False
     steps = 0
     try:
         _fetch_origin(base_git, start_time + timeout_seconds)
@@ -748,6 +789,25 @@ def run_card(
         deadline = start_time + timeout_seconds
         stage = "board post"
 
+        def verify_selectors():
+            expected = extract_proof_selectors("", spec.proof, spec.repo)
+            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+                    or (expected and selectors.split() != expected.split())):
+                raise ProofError("missing focused selectors or Proof trailer differs from the card")
+
+        if focused_handoff and not records_proof_route(spec.repo):
+            # The dispatcher owns publication after this point. Keep the checkout
+            # until it confirms ownership and the exact remote tip.
+            retain = True
+            try:
+                verify_selectors()
+            except ProofError as exc:
+                return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
+                            worktree=str(worktree_path))
+            result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
+            retain = "worktree" in result
+            return result
+
         def prove(base_sha, head_sha, *, refresh=None):
             if records_proof_route(spec.repo):
                 return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
@@ -756,18 +816,14 @@ def run_card(
                                            start_time=start_time, create_records_pr=create_records_pr,
                                            refresh=refresh, before_post=before_post)
 
-            run_id = run_url = conclusion = None
+            run_id = conclusion = None
             reason = ""
             try:
                 path = proof_workflow_path(spec.repo, proof_workflow, timeout=_remaining(deadline))
                 if path != f".github/workflows/{proof_workflow}":
                     raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
-                expected = extract_proof_selectors("", spec.proof, spec.repo)
-                if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
-                        or (expected and selectors.split() != expected.split())):
-                    raise ProofError("missing focused selectors or Proof trailer differs from the card")
+                verify_selectors()
                 run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
-                run_url = f"https://github.com/{spec.repo}/actions/runs/{run_id}"
                 while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path):
                     time.sleep(min(max(1, poll_interval), _remaining(deadline)))
                 conclusion = "success"
@@ -776,30 +832,9 @@ def run_card(
             except (KeyError, TypeError, AttributeError):
                 reason = "incomplete GitHub proof metadata"
 
-            if reason:
-                kind = "BLOCKED"
-                body = (f"BLOCKED {spec.card} {reason}\n"
-                        f"decision: verify proof for {spec.repo} {task_branch} at {head_sha}\n"
-                        f"recommendation: inspect {run_url or proof_workflow} before retrying\n"
-                        f"continuing work: none")
-            else:
-                kind = "READY-PROOF"
-                body = f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors} ({run_url}) claims left: {spec.claims_left}"
-
-            post_text = format_board_post(spec, holder, kind, body)
-            return {
-                "status": kind,
-                "steps": steps,
-                "base_sha": base_sha,
-                "head_sha": head_sha,
-                "run_id": run_id,
-                "run_url": run_url,
-                "conclusion": conclusion,
-                **({"reason": reason} if reason else {}),
-                "selectors": selectors,
-                "elapsed_seconds": round(time.monotonic() - start_time, 1),
-                "post": post_text,
-            }
+            return dict(focus_result(spec, holder, task_branch, base_sha, head_sha, selectors,
+                                     run_id, reason, proof_workflow),
+                        steps=steps, conclusion=conclusion, elapsed_seconds=round(time.monotonic() - start_time, 1))
 
         result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
         if result["status"] == "RECONCILE":
@@ -818,7 +853,7 @@ def run_card(
         reason = f"{stage} failed"
     finally:
         shutil.rmtree(prompt_dir, ignore_errors=True)
-        if created and base_sha and not awaiting_agent:
+        if created and base_sha and not awaiting_agent and not retain:
             safe_head = head_sha if pushed else base_sha
             current = _run([*git, "rev-parse", "HEAD"], check=False)
             head_sha = current.stdout.strip()

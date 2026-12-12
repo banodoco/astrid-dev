@@ -78,7 +78,7 @@ class DispatchIntegrationTests(unittest.TestCase):
     def test_codex(self):
         self.dispatch("codex", "gpt-6-astra", "high")
 
-    def test_success_for_wrong_head_blocks(self):
+    def test_success_for_wrong_head_stops_without_posting(self):
         self.dispatch("codex", "gpt-6-astra", "high", stale=True)
 
     def test_native_parent_handoff_to_proof_without_codex_cli(self):
@@ -141,7 +141,7 @@ Proof: tests/test_inputs.py' -- inputs.md
             if cmd[:3] == ["gh", "issue", "comment"]:
                 self.assertEqual(cmd[3], str(spec.board_number))
                 comments.append(kwargs["input"])
-                reply = ""
+                reply = spec.board_url + "#issuecomment-99"
             elif cmd[:3] == ["gh", "api", api + "contents/" + workflow]:
                 reply = workflow
             elif cmd[:3] == ["gh", "api", api + "actions/workflows/focused-proof.yml/dispatches"]:
@@ -152,8 +152,12 @@ Proof: tests/test_inputs.py' -- inputs.md
                     "id": 45, "repository": {"full_name": spec.repo}, "path": workflow,
                     "event": "workflow_dispatch", "head_branch": branch,
                     "head_sha": start if stale else git("rev-parse", branch),
-                    "status": "completed", "conclusion": "success",
+                    "status": "completed", "conclusion": "success", "run_attempt": 1,
                 })
+            elif cmd[:3] == ["gh", "api", api + "actions/runs/45/attempts/1/jobs?per_page=100"]:
+                reply = json.dumps({"total_count": 1, "jobs": [dict(
+                    run_id=45, head_sha=git("rev-parse", branch), run_attempt=1,
+                    name="proof", status="completed", conclusion="success")]})
             else:
                 self.fail(f"unexpected command: {cmd}")
             return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
@@ -168,11 +172,13 @@ Proof: tests/test_inputs.py' -- inputs.md
 
         with mock.patch.object(subprocess, "run", run), \
                 mock.patch.object(dispatch.time, "sleep", side_effect=parent if native else None), \
+                mock.patch.object(dispatch, "repository_identity", return_value=spec.repo), \
+                mock.patch.object(dispatch, "_origin_identity", return_value=spec.repo), \
                 mock.patch.object(dispatch, "check_holder"), \
                 mock.patch.object(dispatch, "acknowledge", side_effect=lambda *_: (root / "ack").touch()) as ack:
             result = dispatch.run_one(job, state, base)
 
-        status = "BLOCKED" if stale else "READY-PROOF"
+        status = "RECONCILE" if stale else "READY-PROOF"
         self.assertEqual(result["status"], status, result)
         ack.assert_called_once_with(job, start)
         self.assertEqual(git("rev-parse", branch + "^"), start)
@@ -182,9 +188,13 @@ Proof: tests/test_inputs.py' -- inputs.md
         saved, = dispatch.receipts(state)
         head = git("rev-parse", branch)
         self.assertEqual((saved["status"], saved["head_sha"], saved["run_id"]), (status, head, 45))
-        self.assertEqual(len(comments), 1)
-        self.assertIn(f"type: {status}", comments[0])
-        self.assertIn(head, comments[0])
+        if stale:
+            self.assertEqual(comments, [])
+            self.assertIn("does not match", saved["reason"])
+        else:
+            self.assertEqual(len(comments), 1)
+            self.assertIn(f"type: {status}", comments[0])
+            self.assertIn(head, comments[0])
         self.assertEqual(list((state / "worktrees").iterdir()), [])
 
 

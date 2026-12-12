@@ -277,6 +277,26 @@ class DispatchLoadTests(unittest.TestCase):
                 report = d.tick(args)
                 self.assertEqual([r["card"] for r in report["prepared"]], ["C-0"], report)
 
+    def test_pending_hosted_proof_keeps_scope_without_a_worker_resume(self):
+        args = self.lane("pending", {10: "X", 11: "NN"}, cap=2,
+                         paths={"10/C-0": "src", "11/C-0": "src/shared", "11/C-1": "docs"})
+        permit = json.loads(args.execute.read_text())
+        job = d.prepare("10/C-0", "START", permit, args)
+        self.claim([job], "deploy", self.state)
+        self.boards[10]["C-0"].update(state="resume waiting", resume="8")
+        d.record(self.state, job, "PROOF_PENDING", proof_deadline="later")
+        # A separate permit for another author must neither poll nor reassign this holder.
+        del permit["cards"]["10/C-0"]
+        args.execute.write_text(json.dumps(permit))
+        with patch.object(d, "resume_proof") as resume:
+            report = d.tick(args)
+            resume.assert_not_called()
+        self.assertEqual([r["card"] for r in report["results"]], ["C-1"], report)
+        self.assertIn("overlap", report["holds"][0])
+        self.assertNotIn("ADMIT RESUME", "\n".join(report["lines"]))
+        d.record(self.state, job, "RECONCILE", proof_deadline="later")
+        self.assertNotIn("ADMIT RESUME", "\n".join(d.queue(args, permit)["lines"]))
+
     def test_simultaneous_passes_serialize_claim_then_allow_disjoint_work(self):
         first = self.lane("first", {10: "NX"}, paths={"10/C-0": "docs", "10/C-1": "src/a"})
         other = self.lane("other", {11: "NSX"}, paths={"11/C-0": "docs/sub", "11/C-1": "src",
