@@ -130,6 +130,8 @@ For an astrid-dev task, use the plan's named `release/17/plan-<PP>` branch in as
 - **Pushes and hosted CI:** Managers may push task and plan branches and run free hosted CI in public repositories. Record reservations and exact candidate receipts. Use normal review and close. Merge to main through a PR whose checks pass. Budget stays $0 and live GPU is excluded. [Lead ruling with owner go](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409002271)
 - **Saving:** Prioritize shared outcome contract and save recovery. Plan 63 owns Plan 04's independent verdict; credit later closure, do not rerun without cause. Preserve 18/80 evidence and dependencies, no new writers for them. Retain existing import, commit, undo and save correctness, without new command surface.
 
+- **Plan 38 experiments, 12 Dec.** [Owner-approved design and isolated tests](../../../plans/38-one-process-identity/evidence/2026-12-12-crash-scope.md) cover the private Runtime pause and separate crash proof. Route results to Core immediately. Keep original waits for ordinary shutdown. No production dispatch, pin, rollout or review-round consumption from these experiments.
+
 ## Cut line and coordination
 
 Never slip: no harm on supported install, update or save journeys. Coordinate 09-B installer functions `core.py`/`outcome.py` with Agent #697 (38-08U), one writer per function; credit 29 A to `core.py:update_required`; reuse existing update/rollback journey, not deferred 31 automation. Coordinate 94 transfer/approval seam with actual 90 producer. Do not launch 10 or change the Pinokio launcher pin; prove existing behavior or explicitly limit advertised routes with owner.
