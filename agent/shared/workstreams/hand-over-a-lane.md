@@ -16,6 +16,8 @@ One orchestrator answers for this lane. Each plan keeps its authorized manager o
 
 Owner instruction, current release assignments and linked lane brief, latest rulings, lane and plan board cursors, task rows, live schedules, processes and receipts on the source host. Identify the destination session, route approvals, spend limits and durable proof store.
 
+Use the [transfer records](../../../docs/handoffs/lane-transfer-records.md) for the source, preview comparison and first STATUS. The [Claude Code Cloud example](../../../docs/handoffs/2026-12-12-cloud-lane.md) includes a standby prompt.
+
 ## Procedure
 
 Move decision authority at a breakpoint. Leave execution where its state lives until it can move safely.
