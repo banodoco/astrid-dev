@@ -142,7 +142,7 @@ class TaskDispatchTests(unittest.TestCase):
         with patch.object(d.time, "sleep", side_effect=parent):
             result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30)
         self.assertEqual(result, message)
-        self.assertEqual(d.record(state, job, "READY-PROOF")["agent"], "author")
+        self.assertEqual(d.record(state, job, "READY-PROOF")["native_agent"], "author")
         with self.assertRaises(ValueError):
             d.relay(state, job.holder, "second")
 

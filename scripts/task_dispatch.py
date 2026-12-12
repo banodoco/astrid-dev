@@ -80,7 +80,7 @@ def record(state_dir, job, status, **fields):
     target = state_dir / (job.holder + ".json")
     if target.exists():
         previous = json.loads(target.read_text())
-        for key in ("progress", "base_sha", "agent"):
+        for key in ("progress", "base_sha", "native_agent"):
             if key in previous:
                 fields.setdefault(key, previous[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
@@ -117,30 +117,30 @@ def relay(state_dir, holder, agent, message=None):
     row, = matches
     os.kill(row["dispatcher_pid"], 0)  # liveness check only
     prompt = Path(row["prompt"])
-    owner = prompt.with_name("agent")
+    owner = prompt.with_name("author.txt")
     if message is None:
         with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
             f.write(agent)
         os.link(f.name, owner)
-        return dict(row, agent=agent, instructions=prompt.read_text())
+        return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
         f.write(message)
     os.link(f.name, prompt.with_name("answer.txt"))
-    return dict(holder=holder, agent=agent, submitted=True)
+    return dict(holder=holder, native_agent=agent, submitted=True)
 
 
 def native_reply(job, state_dir, prompt, worktree, deadline):
     """One trusted, same-host Codex parent relays a fresh subagent's final message."""
     reply = prompt.with_name("answer.txt")
-    owner = prompt.with_name("agent")
+    owner = prompt.with_name("author.txt")
     agent = None
     record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid())
     while time.monotonic() < deadline:
         if agent is None and owner.exists():
             agent = owner.read_text()
-            record(state_dir, job, "RUNNING", agent=agent, worktree=str(worktree),
+            record(state_dir, job, "RUNNING", native_agent=agent, worktree=str(worktree),
                    prompt=str(prompt), dispatcher_pid=os.getpid())
         if agent and reply.exists():
             record(state_dir, job, "RUNNING", worktree=str(worktree))

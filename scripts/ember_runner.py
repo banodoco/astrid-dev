@@ -611,8 +611,8 @@ def run_card(
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
         if provider == "codex" and allowed_paths:
-            prompt += ("" if native_handoff else "If Git metadata is read-only, ")
-            prompt += ("request a controller commit only on success. Reply with "
+            prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
+            prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
                        "Proof: <selectors> line, and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
