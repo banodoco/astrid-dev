@@ -4,19 +4,21 @@
 
 **Goal:** A creator, agent or independent developer can author, inspect, validate, edit, exchange and render supported timelines without Astrid, using an open composition language and a shared semantic toolkit that hosts can adopt instead of reimplementing timeline rules.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-format-orchestrator
 
 **Estimate:** Provisional 40–65 human engineering days (8–13 five-day weeks; central estimate 55), including the independent reference implementation and conformance. See [Shared end-state and ownership](end-state.md); re-estimate at v0 review.
 
-**Waiting on:** independent scope challenge, exact source and interchange inventory, agreed v0 boundary, independent repository/package and implementation authority. Astrid release placement is not a dependency of this project.
+**Waiting on:** independent scope challenge, exact source and interchange inventory, agreed v0 boundary, independent repository/package and implementation authority. Release 18 is the planning home. Astrid adoption is not a completion condition.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
 **Vision gaps:** [LS-007 — Open creative documents](../../vision/gaps/LS-007-open-creative-documents.md) (primary) · [LS-006 — Independent creative foundation](../../vision/gaps/LS-006-independent-creative-foundation.md) (supporting).
 
 **Contributes to closure:** LS-007: initial open timeline specification and independent timeline authoring/tool witnesses for E1 and E3; timeline-side resource and variant selection semantics toward E2. Cross-domain proof and full gap closure remain separate.
+
+**Delivery lane:** [Release 18 · timeline-format](../../releases/18/briefs/timeline-format.md). Prepared for planning. The lane brief controls launch and the task table records dependencies.
 
 ## Outcome and scope
 
@@ -36,7 +38,7 @@ Astrid already has a shared schema, an immutable shot/occurrence contract, revis
 
 ## Sequence and readiness
 
-Inventory and pin sources; derive core and complex fixture; design text/semantic model, resources and extensions in parallel; reconcile tooling, conformance and standards compatibility; independent challenge and v0 decision; only then scope/authorize standalone implementation. The downstream adoption project has its own independent scope, evidence and release decisions. [Tasks](tasks.md) distinguish design cards from contingent implementation outcomes. Record exact repository, routes, checks, effort and review stops before dispatch. No product run, release assignment or spend is authorized by this planning update.
+Inventory and pin sources; derive core and complex fixture; design text/semantic model, resources and extensions in parallel; reconcile tooling, conformance and standards compatibility; independent challenge and v0 decision; only then scope/authorize standalone implementation. The downstream adoption project has its own independent scope, evidence and release decisions. [Tasks](tasks.md) distinguish design cards from contingent implementation outcomes. Record exact repository, routes, checks, effort and review stops before dispatch. No product run or spend is authorized by this planning update.
 
 Aim first for a bounded, independently useful timeline (roughly 20–30 engineering days of cumulative effort): ordinary media/audio, nested placement, exact timing, validate/format/edit and a small render witness. Expand only against the accepted complex and extension witnesses; this early milestone does not replace full Plan 129 completion.
 

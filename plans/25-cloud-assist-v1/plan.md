@@ -4,51 +4,47 @@
 
 **Goal:** Keep the project database and files local while approved cloud agents, generation APIs and a remote video renderer perform work, returning editable results with consent, cost controls and recovery.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.4
 
-**Estimate:** TBD
+**Estimate:** 9–15 engineering days for the Release 18 Agent slice, provisional until the worker and current Runtime contract are checked. Live trials and any Runtime migration are separate.
 
-**Waiting on:** scope agreement; approved providers and cost limits; local-file custody contract
+**Waiting on:** Supervised 34/R18-0 acceptance and lane admission for the Dev main audit. Agent tasks require verified Release 18 refs. Custody waits on F3 and compatible Runtime authority. Managed selection and rented render have separate handoffs.
 
 **Start here:** read [Astrid development skill](../../agent/start.md), follow the [shared run contract](../../agent/shared/run-contract.md), and review [tasks](tasks.md) and [inputs](inputs.md). Priority, owner, estimate and status live **only** in [plans/index.md](../index.md).
 
 **Vision gaps:** [F-005 — Local projects cannot yet use coherent cloud execution](../../vision/gaps/F-005-local-files-cloud-assist.md) (primary); [F-003 — dependable creative execution](../../vision/gaps/F-003-creative-execution.md) and [F-002 — safe user control](../../vision/gaps/F-002-safe-user-control.md) (supporting). Do not claim those cross-cutting gaps closed on V1 alone.
 
-## Goal and boundaries
+**Contributes to closure:** F-005. Demonstrate generation and render in a local project with explicit cloud work and verifiable return. Agent hosting remains unproven.
 
-Ship a **cloud-assisted local-first Astrid**: user's project database, timeline and durable files remain on their machine; optional cloud services carry out approved agent work, model generation and video rendering, with outputs returned into the same editable local project. This is **not** a fully hosted workspace or a cloud database.
+## Outcome and scope
 
-**Included:** a cloud-agent execution route supporting agent-family workflows under existing Astrid Runtime/Agent task authority; selected remote image generation via suitable APIs; a remote video-rendering service for a real timeline/project; explicit provider choice/consent, credentials and spend controls; scoped transfer of required inputs; local result reconciliation, provenance, cancellation and recovery. The first proof can be bounded to one provider/engine per capability with clear unsupported cases.
+Choose per operation. Keep the project, timeline and durable media local. Generate a clip locally and finish its timeline on rented compute, or generate remotely and finish locally. Choose a hosted model directly when the service offers a compatible action. Show the selected operation, implementation, destination, files leaving the device, cost bound and return location before consent. Default to existing behavior. Never silently change backend, model or destination.
 
-**Not included:** relocating or syncing the canonical project database to the cloud, persistent cloud asset library, general hosted login/accounts, multi-user tenancy, unlimited provider compatibility, rewriting Astrid orchestration, or replacing FFmpeg/Remotion simply because rendering runs remotely. [Plan 26](../26-fully-hosted-v2/plan.md) owns hosted persistence and user accounts.
+| Choice | What runs | First witness |
+| --- | --- | --- |
+| Local | Installed engine or renderer on the creator’s machine | Existing H3 and managed timeline |
+| Rented GPU | Approved Astrid worker using a retained machine | RunPod generation and one managed-media render |
+| Serverless worker | Approved Astrid job on a per-call worker | [Modal](../133-modal-execution/plan.md) generation |
+| Managed model API | One advertised operation with a provider-defined model | fal.ai image and WaveSpeed music |
 
-## Existing work to build upon
+This is a compatibility matrix, not a promise that every combination works. Managed APIs accept their own declared inputs. No arbitrary pack code, engine selection, GPU lease or render target is inferred. Renting a GPU host proves where a render ran. Hardware acceleration needs separate device and encoder proof. Preserve local rendering with no transfer.
 
-- [Reigh Worker Orchestrator](https://github.com/banodoco/reigh-worker-orchestrator) documents RunPod GPU pools, API orchestration for fal and Wavespeed, worker lifecycle and deployment tooling. It is a **source donor to evaluate, not an established production dependency**: [Astrid's rename/satellite dispositions](https://github.com/banodoco/astrid-agent/blob/main/tools/astrid-rename/satellites.md) mark it deprecated, and current deployment is unverified.
-- [Astrid Agent cloud/local execution routes](https://github.com/banodoco/astrid-agent/blob/main/docs/reference/where-things-run.md), existing agent orchestration and current Runtime task/artifact custody must be checked at their actual revisions before proposing new agents or provider adapters.
-- [Plan 12](../12-multiple-inference-routes/plan.md) and [Plan 20](../20-zero-to-first-image/plan.md) own other inference/onboarding foundations; don't duplicate their work. Reuse existing App timeline/editor, generation paths and media renderer as far as possible.
+## Existing work and decision
 
-## Proposed sequence (not authorized)
+Reuse the existing v3 backend descriptors and model catalogue, generation actions, renderer pack, render task adapter and local Runtime publication. [Source inspection](inputs.md) distinguishes an available child process from an integrated remote product. Share approved resource identity, fences, limits and result checks where the seams actually match. Keep provider requests, native jobs and render payloads typed. Avoid a new queue, a generic provider switch or a separate pack format.
 
-1. **Audit first.** Record immutable source revisions, existing Reigh worker orchestrator capabilities, deprecation/current deployment status, Astrid Agent/Runtime cloud execution, render options and capability gaps. Decide what to retain/retire. Never create a parallel task authority.
-2. **Provider decision.** Compare a small set of cloud agent-runtime APIs, image-generation APIs and remote rendering strategies on security, task lifecycle, price, logs, cancellation, latency and implementation effort. Choose intentionally; no provider is implied by this plan.
-3. **Local-data custody contract.** Define input staging, content hashes, temporary remote retention, consent and spend, secure secrets, progress/cancel/retry and local project/artifact identity. Ensure agents have least authority and may not silently upload project files.
-4. **Agent family in cloud.** Run one approved family/multi-step agent workflow remotely using existing task semantics; ensure logs, tool permissions, cancellation and output return are verifiable.
-5. **Generation and render.** Demonstrate one remote image-generation route and one remote video-render route from a real Astrid project. Remote render may use existing FFmpeg/Remotion components behind a service; choosing a new engine requires separate evidence.
-6. **Integrate and qualify.** Return and reconcile artifacts locally, preserve edits and database authority; test failure, cancellation, budget limits and interrupted connections end to end.
+## Sequence and readiness
 
-## Project interface and handoff
+[Release 18](../../releases/18/briefs/portable-generation.md) authorizes the bounded offline C25-01/02 audit, C25-03 custody, C25-05 generation and rendering and related C25-06 proof. The reviewed F3 contract and prior evidence can unblock engineering before full T8. C25-03 still requires landed F3 and focused replay. All final checks remain due. See [tasks](tasks.md). The [original V1 scope](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/25-cloud-assist-v1) including C25-04 cloud agents and full C25-06 qualification stays at 0.4. No hosted database, new account system, App redesign, remote agent family, arbitrary timeline, new renderer or scheduler. [Plan 26](../26-fully-hosted-v2/plan.md) retains hosted persistence.
 
-**Consumes:** current Runtime project/task/artifact custody, Agent execution contracts, existing generation/rendering paths and verified donor facts recorded in [inputs.md](inputs.md). These are starting points to inspect, not assumed-live cloud services.
+## Interfaces and handoff
 
-**Produces:** a qualified, versioned contract for approved remote agent/generation/render jobs, temporary input staging, progress/cancel/retry, spend/permissions and **reconciliation back into the authoritative local project**. Record the integrated candidate and exact evidence in the completion PR. [Hosted V2](../26-fully-hosted-v2/plan.md) may reuse those proven contracts, but must independently qualify cloud-owned persistent data and account boundaries.
+Plan 25 owns public preview, adapters, approved transport and the hybrid transcript. Reuse 32’s durable attempt semantics, 12’s explicit selection and 17’s public entry boundary. The host retains the existing Runtime task, its attempt and settlement. No plan here edits Runtime. If the admitted request cannot bind destination, authorization and input identity under existing authority, stop and send the Lead a minimal contract change for separate scope. Protect the landed renderer interface with Plan 128’s owner. Give the Qualifier pinned inputs, allowed transfers, managed request IDs, worker image, exact commands, returned digests and cleanup limits.
 
 ## Completion
 
-With local project files and database clearly retained, a creator can instruct their agent to complete approved cloud work, generate an image, render a video and recover editable results in the local workspace. Evidence names exact versions/providers, transfer/retention behavior, spend/cancel controls and non-success tests. This is not proof of fully hosted Astrid.
-
-**Authorization:** queued proposal only. Owner, provider and cost approvals, source identity, credentials, tests and integration destination require a later scoped decision. No deployment or spending authorized here.
+Offline acceptance requires both mixed directions on one ordinary editable timeline, an unchanged local control and two distinct managed service fixtures with no implicit fallback. Separately, the Qualifier replays the [installed evidence rows](../34-real-gpu-proof/evidence/qualification.md) under approved bounds. The user can reopen verified results in the same project after restart. An interrupted or uncertain charge never becomes an automatic retry. A missing live case blocks its claim. The wider V1 goal remains open.

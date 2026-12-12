@@ -1,0 +1,47 @@
+# Inputs — Run a generation job on Modal
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Accepted — on 12 Dec 2026 the owner opened all seven offline [lane](../../releases/18/briefs/portable-generation.md) builds and Release 18 product branches in Codex session `01a266c5-867b-7000-b3de-8089d51846ab` ([board #4080](https://github.com/banodoco/astrid-dev/issues/4080)). Build and test the Modal pack offline through M5. No GPU, paid use, deployment, external transfer or publication.
+
+**Prior art:** [RunPod transport](https://github.com/banodoco/astrid-agent/blob/fc7f52217183ef595262af63df6bab43e8863234/astrid/packs/runpod/remote_placement.py#L127-L166) couples a pod claim to file transfer. [Modal jobs](https://modal.com/docs/guide/job-queue) return a call ID. [FunctionCall](https://modal.com/docs/reference/modal.FunctionCall) supports cancellation. [Model volumes](https://modal.com/docs/guide/model-weights) let the worker reuse pinned weights. Recheck SDK semantics and pin the supported version at R18-0.
+
+**Approach:** Use a separate `cloud_tools` pack contributing `modal` to `generation.machine`. This intentionally tests that contribution keys can differ from pack names. Keep the optional SDK import inside the admitted entry. Reuse the standard credential references and [Plan 132 transfer findings](../132-faster-cloud-takes/plan.md). Never import RunPod transport or assume a retained lease.
+
+**Challenge:** Reviewed — [Independent Astra planning review](evidence/sense-check.md) accepted the corrected plan at [`9d3b708d`](https://github.com/banodoco/astrid-dev/blob/9d3b708d/plans/133-modal-execution/tasks.md). Recheck on the joined base.
+
+**Proof and limits:** Offline provider doubles and a generated clip exercise the normal task boundary. Simulated responses cannot prove remote capacity, price, cancellation timing, output quality or warm performance. Preserve all [H3 build checks](https://github.com/banodoco/astrid-dev/issues/3819#issuecomment-7560455150).
+
+**Review rounds:** Owner accepted the proposed limit on 12 Dec 2026. R (at most 1 round) by a fresh independent Astra Extra High reviewer after M5 covers lifecycle and cost controls. Planning critiques consume none.
+
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
+
+**Readiness:** 2026-12-12 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:0fd254af456257f41105872fe92f2ebc9189dc0955b0aebf9e122455e76c38a3
+## Owner decisions
+
+The orchestrator adopted the following proposed bounds under the owner’s offline authorization. Live limits require separate approval.
+
+- D1 — Require explicit selection of an operator-deployed, pinned worker. If the selected deployment or approved model cache is absent, give setup instructions before submission. No implicit deployment or provider substitution.
+- D2 — Allow one job at a time for the first proof. Require a conservative cost ceiling including setup, storage and transfer or refuse to submit. Plan 34 records separate live consent. The former Plan 132 authorization does not transfer.
+
+## Source identities
+
+Planning references only. [Agent](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234) at `fc7f52217183ef595262af63df6bab43e8863234`, [Dev](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866) at `373d248fbb6457a37170905d624946ec2943c866`. Agent `release/18/main` and `release/18/plan-133` were cut and verified on 12 Dec at `fc7f52217183ef595262af63df6bab43e8863234`. Recheck both before admission. Audit available sources on Dev main under R18-0 and reconcile again on the actual Agent base before M1 or M2. Record astrid-agent `release/18/main` and `release/18/plan-133` SHAs, retained upstream commits, fixture identities and proof commands before affected work. Land through that plan branch into the release branch.
+
+## R18-0 audit — 12 Dec 2026
+
+Audited on Dev `25def457a5f5dbd701e3ad0c89436764342f8de9` against a fresh astrid-agent clone. `git rev-parse HEAD` in that clone returned astrid-agent `main` at `3bff5f5358fdf89ee5a331245042e56c48838b4e`, which is not the audit base. `git branch -r --list "origin/release/18/*"` listed `release/18/main`, `plan-12`, `plan-133`, `plan-17`, `plan-25`, `plan-32` and `plan-47`. Remote listing confirmed every one of those branches at `fc7f52217183ef595262af63df6bab43e8863234`. The approved base is an ancestor of the plan head because both are that SHA. Any M1 or M2 checkout must be placed at `fc7f5221` before its proof runs.
+
+**Selectors.** These existing files exist at `fc7f5221` and keep the task proof commands valid: `tests/core/extensions/test_generation_machine_point.py`, `tests/packs/test_b2_integrated_closure.py`, `tests/packs/test_pack_layout_contract.py`, `tests/test_setup_skill_pack.py`, `tests/integrations/test_remote_machine_cpu.py` and `scripts/worker-env/agent-pytest.sh`. These files do not exist yet and their tasks create them: the four `tests/packs/cloud_tools/test_*.py` files and `tests/integrations/test_modal_generation_cpu.py`. There is no `astrid/packs/cloud_tools/` package at the pin.
+
+**Symbols and changed assumptions.** The cited prior art checks out: `PodOps` starts at `astrid/packs/runpod/remote_placement.py:127` in the pinned tree. The `generation.machine` protocol at the pin is lease-shaped — `claim`, `start`, `poll`, `cancel`, `fetch`, `release` in `astrid/packs/generation/extensions/points/machine_protocol.py` — and no durable intent, fence or approval API exists in `placement.py` or `machine_run.py` at the pin. F3 has therefore not landed on `release/18/main`, so the M3 gate stands as written. M1 and M2 must keep their pack-local transport interface free of the lease shape. One planning sentence is now outdated: the release refs are cut, not uncut. No other task scope or proof changed under this audit.
+
+**SDK pin — provisional, recheck at M3.** No `modal` dependency exists at the pin. PyPI listed `modal` 1.7.0 as the latest stable on 12 Dec 2026, with `requires_python >=3.11,<3.16`, which fits the project's `>=3.11`. Pre-releases `1.7.1.dev*` exist and must not be pinned. The docs reference confirms the `spawn` to `FunctionCall` poll and fetch shape, but M3 must recheck version and semantics against the installed pin, not against docs HEAD. Optional-dependency strategy follows repo precedent: heavy optionals stay out of core (commented `pyannote.audio`, dev-extra pinned `runpod-lifecycle`) or enter as a platform-gated core dependency like `runpod`. M3 records the chosen form with the Lead's pin ruling. The import stays inside the admitted entry either way. The worker environment script runs an isolated `<checkout>.env/venv` built by `agent-setup.sh`, so `modal` must be installed there before M3's intercepted SDK tests. M1, M2 and M5's offline transport need no `modal` install.
+
+**Fixtures.** The tiny H3 fixture M5 pins is not yet identified by digest anywhere in this plan. `astrid/packs/h3_av`, `tests/integrations/test_h3_runtime_qualified_handle_cpu.py` and the `_pinned_source.py` pinning mechanism exist at the pin. M5 must record the fixture identity and digest in these inputs before it writes its test.
+
+## References
+
+[Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)

@@ -4,20 +4,21 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner approved recording Plan 129 and explicitly narrowed its focus to an open timeline format on 2026-12-07; exact v0 semantics, implementation scope and review are not yet agreed. Next: independently challenge the scope and record the precise implementation decision with a linked approval before dispatch.
+**Scope decision:** Accepted — by owner on 12 Dec 2026 after the [native guide](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) went live. Start the investigation and design tranche through RS1. Use the [lane record](https://github.com/banodoco/astrid-dev/issues/4074). Stop before OCD-6 for a separate decision on v0 and implementation. No production changes, paid usage or publication.
 
 **Prior art:** [TimelineConfig TS/Zod](https://github.com/banodoco/timeline-schema/blob/main/typescript/src/schemas.ts), [Runtime composition](https://github.com/banodoco/astrid-runtime/blob/main/contract/schemas/shot-composition.json), [Agent show](https://github.com/banodoco/astrid-agent/blob/main/astrid/packs/timeline/cli_show.py), [cut sheets](https://github.com/banodoco/astrid-agent/blob/main/astrid/sdk/timeline_sheet.py), [fixture](https://github.com/banodoco/astrid-agent/blob/main/tests/fixtures/timeline_editing/tiny.sheet), [native authoring limits](https://github.com/banodoco/astrid-agent/blob/main/docs/timeline-authoring-capabilities.md). Current main source inspection in the conversation showed one-level nesting and partial native sheet edit coverage. [Plan 100](../100-language-independent-foundation/architecture.md#creative-domains-one-resource-contract-separate-engines) already proposes shared resources with separate engines. [Plan 126](../126-timeline-statuses/plan.md) supplies status/shot-plan direction; [Plan 37](../37-generate-time-destination/plan.md) captures generation variants/destination. Further media/3D inventory is pending. The [Astrid Video checked-in timeline and renderer examples](standard-and-tooling.md#existing-evidence-to-reuse) provide concrete prior art for optional controls, media bindings, cue-driven movement and world time; the local .astrid project was not accessible.
 
 **Approach:** Timeline-only. Adopt the proposed shared-engine boundary in [Shared end-state and ownership](end-state.md): Plan 129 owns the portable semantic implementation, Plan 130 the product representation and rendering migration, Plan 102 the authoritative editing cutover. Compare existing interchange (including OpenTimelineIO), full textual serialization and structured interchange with a faithful text view. Aim for independent spec, direct text editing, validator/formatter, language-neutral operations, extension declarations, independent render and conformance witnesses. Evaluate a single Rust core with Python/TypeScript bindings (including WASM where useful) against simpler shared CLI/protocol and reuse options; measure the integration surface before committing. Astrid is prior art, not a dependency; its authoritative integration and migration belong to Plan 130. See [standard and tooling brief](standard-and-tooling.md).
 
-**Challenge:** Pending — independent critique required for interchange semantics, prior-art reuse, scope, variants and extension safety. Next: commission a source-backed simplification review at the design stop; no review claimed.
+**Challenge:** Reviewed — independent [lane sense check](../../releases/18/evidence/timeline-format.md) and [combined check](../../releases/19/evidence/timeline-handoff.md) accepted the prepared placement on 11 Dec 2026. Findings and dispositions are linked there. The technical design challenge at RS1 remains outstanding.
 
-**Proof and limits:** Initial record is planning only. Define core and complex fixtures, exact validation/round-trip and independent-tool oracles, extension negative cases and render witness. Implementation phases require separate scope and evidence; no live CLI run or product qualification performed.
+**Proof and limits:** Investigation and design only. Define core and complex fixtures, exact validation/round-trip and independent-tool oracles, extension negative cases and render witness. Implementation phases require separate scope and evidence; no live CLI run or product qualification performed.
 
-**Review rounds:** Pending — recommend one design stop before v0 implementation and one conformance review for each separately approved standalone tranche. Next: agree limits and exact tests before dispatch.
+**Review rounds:** Owner agreed 12 Dec 2026. RS1 at most 1 round on portable semantics and the reuse decision, then R at most 2 rounds on the integrated plan result. Total at most 3. Planning sense checks are separate.
 
-**Run start:** Pending — no run authorized. Next: review scope, pin sources and obtain separate investigation authority; agree independent repository, licensing and landing authority before any implementation; no Astrid release placement is needed to complete this project.
+**Run start:** Lane [timeline-format](../../releases/18/briefs/timeline-format.md): the brief records the owner's go, authority and limits. Owner go through RS1 only. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-12 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:a3830faaa34e4c73471ad6c1ff9e2af847de9edbbc9069c16f3a7870323525d5
 ## Owner decisions
 
 - D1 — 2026-12-07: owner requested recording the aspiration, gap and investigation on main, then narrowed the project to the open timeline format. Direct human text editing and validation, language-neutral tool interaction and extensibility are explicit goals. Writing and other domains remain vision context only; no implementation run or release is assigned.
@@ -36,9 +37,11 @@
 
 - D9 — Proposed 2026-12-09 planning revision requested by the owner after the codebase/effort discussion: make the independent library the home of general timeline semantics shared by Astrid and other tools. Reconcile Plans 129/130/102 using the [Shared end-state and ownership](end-state.md). The 40–65 day estimate and Rust/binding recommendation are provisional author proposals, not accepted scope, implementation authorization, or measured forecasts. Preserve prior owner requirements and the independent review gate.
 
+- **D10 — Release placement (owner, 11 Dec 2026).** The owner requested the entire independent build in Release 18 and an integration lane in Release 19. This plan belongs to [Release 18 · timeline-format](../../releases/18/briefs/timeline-format.md). Placement supersedes earlier scheduling notes only. Scope, review budget and run authority remain pending.
+
 ## Source identities
 
-Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. No product branch or release assigned.
+Planning snapshot: astrid-dev main aa8032132e32741e4bf984935280e16dff256279. Source links above were inspected on main, not pinned as an integrated release tuple; before investigation record exact Runtime/Agent/App/schema and media/3D revisions, current plan states and evidence. This earlier snapshot did not identify a product branch.
 
 ## References
 

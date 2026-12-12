@@ -1060,12 +1060,18 @@ def _dev_is_38_continuation(ctx, row):
 
 def _dev_38_continuation_state(row):
     original = _DEV_38_CONTINUATIONS[row.task_id][3]
+    # When Plan 38 became an R17 plan, its closed continuations stopped being
+    # moves. Preserve the exact historical text and never admit a new claim in this form.
+    retained = row.progress.startswith("Retained in ")
+    if retained:
+        original = "Retained in " + original
     pattern = (re.escape(original) + r"(?:; holder: ([A-Za-z0-9][A-Za-z0-9_.:/-]*))?"
                r"(?:; (\[x\] merged [0-9a-f]{40}; READY-PROOF \S+; proof \S+; claims left: \S.*))?")
     match = re.fullmatch(pattern, row.progress)
     holders = re.findall(r"(?:^|;\s*)holder:\s*", row.progress)
     closes = re.findall(r"(?:^|;\s*)\[x\] merged\b", row.progress)
-    if not match or (match[2] and not match[1]) or len(holders) > 1 or len(closes) > 1:
+    if (not match or (retained and not match[2]) or (match[2] and not match[1])
+            or len(holders) > 1 or len(closes) > 1):
         raise ValueError(f"{row.task_id}: invalid, ambiguous or oversized continuation record")
     return original, match[1], match[2]
 
@@ -1211,9 +1217,11 @@ _DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
 _DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
 
 
-def _dev_dependencies(ctx, row, ignored=None):
+def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
-    left to the manager and, when `ignored` is a list, appended to it."""
+    left to the manager and, when `ignored` is a list, appended to it.
+    Collect external (plan, row) pairs separately when requested. A whole
+    plan has no single row. The return value remains local cards only."""
     depends = row.depends_on.strip()
     if depends in {"—", "-", ""} or depends.casefold() == "none" or re.match(r"none\s*[;.,]", depends, re.I):
         return ()
@@ -1238,6 +1246,8 @@ def _dev_dependencies(ctx, row, ignored=None):
             if len(matches) == 1:
                 raise _DevWaiting(message, f"Plan {number} {card}")
             raise ValueError(message)
+        if cross_plan is not None:
+            cross_plan.append((number, matches[0]))
 
     def check_plan_done(number):
         try:
@@ -1247,6 +1257,8 @@ def _dev_dependencies(ctx, row, ignored=None):
         status = re.search(r"^\*\*Status:\*\*\s*(\S+)", text, re.M)
         if not status or status[1].casefold() != "done":
             raise ValueError(f"{row.task_id}: plan dependency Plan {number} is not done")
+        if cross_plan is not None:
+            cross_plan.append((number, None))
 
     clauses = []
     # A note in brackets ("CC-1.1 (same unit)") annotates a dependency; it names nothing.
@@ -1469,12 +1481,14 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
     _dev_records_landing_receipt(ctx, row, receipt)
     _dev_close_run(ctx, repository, head, proof, [], require_green=True)
+    return head
 
 
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
-    branch, and its proof ran on (or names) that merge."""
+    branch, and its proof ran on (or names) that merge. Return verified
+    repository/landing pairs for callers checking a downstream base."""
     progress = (_dev_38_continuation_state(row)[2] if _dev_is_38_continuation(ctx, row)
                 else row.progress)
     carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
@@ -1483,15 +1497,15 @@ def _dev_dependency_merge(ctx, row, board, run):
     proof_only = _DEV_PROOF_ONLY.fullmatch(progress or "")
     if proof_only:
         _dev_proof_only_dependency(ctx, row, board, run, *proof_only.groups())
-        return
+        return ()
     records_landed = _DEV_RECORDS_LANDED_ONLY.fullmatch(progress or "")
     if records_landed:
         _dev_records_landed_dependency(ctx, row, board, run, *records_landed.groups())
-        return
+        return (records_landed.groups()[:2],)
     landed = _DEV_LANDED_ONLY.fullmatch(progress or "")
     if landed:
         _dev_landed_dependency(ctx, row, board, run, *landed.groups())
-        return
+        return (landed.groups()[:2],)
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
                          r"proof (\S+); ((?:also [^;]*; )*)claims left: (\S.*)", progress or "")
     if not match:
@@ -1559,6 +1573,7 @@ def _dev_dependency_merge(ctx, row, board, run):
                 else f"https://github.com/{other}/actions/runs/{other_proof}")
         if _dev_close_run(ctx, other, sha, link, []) != link:
             raise ValueError(f"dependency proof for {other} is not the recorded canonical proof link")
+    return ((repository, merge), *((other, sha) for other, sha, _, _ in others))
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -2953,6 +2968,24 @@ def _dev_admission_row(ctx, row, posts):
         return row
 
 
+def _dev_corrects_start(post, original):
+    """A deployer may correct its own receipt across sessions, without restarting the writer."""
+    header, _, text = post["body"].partition("\n\n")
+    cited = re.match(r"CORRECTION to #(\d+)/(\d+)\b", text)
+    if not cited or cited[2] != original["id"]:
+        return False
+    if original.get("url") and not original["url"].endswith(f"/{cited[1]}#issuecomment-{cited[2]}"):
+        return False
+    current = dict(_DEV_HEADER_FIELD.findall(header))
+    prior = dict(_DEV_HEADER_FIELD.findall(original["body"].split("\n\n", 1)[0]))
+    if not all(current.get(key) and current[key] == prior.get(key) for key in ("run", "from")):
+        return False
+    chats = re.findall(r"(?m)^chat:[ \t]*(\S+)", text)
+    bases = re.findall(r"(?m)^base:[ \t]*(\S+)", text)
+    return (len(chats) == len(bases) == 1 and _DEV_CHAT_LINK.fullmatch(chats[0]) is not None
+            and re.fullmatch(r"[0-9a-f]{40}", bases[0]) is not None)
+
+
 def _dev_start_ack(body):
     """`(chat, base)` from a start ACK's body, or None when it names no chat. A start ACK names its
     chat on a `chat:` line, or (as written before the line existed) as a ChatGPT link anywhere."""
@@ -3077,11 +3110,29 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if named is None or named == entry["holder"]:
                     del held[card]
             continue
+        start = _dev_start_ack(body) if kind == "ACK" else None
         for entry in held.values():
             holder = entry["holder"]
+            if start and post["reply_to"] in entry["reservation_ids"]:
+                # Only the first chat receipt starts this writer. Earlier messages cannot
+                # nudge it, and replaying the receipt is not fresh holder activity.
+                if entry["chat"] is not None:
+                    if _dev_corrects_start(post, entry["start_ack"]):
+                        entry["chat"], entry["base"] = start
+                    continue
+                if not post["body"].partition("\n\n")[2].startswith("CORRECTION to "):
+                    entry["start_ack"] = post
+                    entry["chat"], entry["base"] = start
+                    entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                    if post["sender"] == holder:
+                        entry["ref"] = post["id"]
+                continue
             if post["sender"] == holder:
+                answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
+                if start and not answers_resume:
+                    continue  # An ACK for another reservation is not this holder's reply.
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
-                if entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
+                if answers_resume:
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
                     entry["resume"], entry["stop"] = None, None
@@ -3094,16 +3145,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
-                elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                    # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
-                    # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
-                    entry["chat"], entry["base"] = _dev_start_ack(body)
             elif (kind == "RESUME" and holder in post["to"]
                   and (post["sender"] in orchestrators or post["sender"] in leads)):
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                entry["chat"], entry["base"] = _dev_start_ack(body)
-                entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
                     entry["resume"], entry["stop"] = None, None
@@ -3200,7 +3244,7 @@ def _dev_account_cap(release_text):
     return int(found[1]) if found else None
 
 
-def _dev_account_open(workspace, release, now, counted):
+def _dev_account_open(workspace, release, now, counted, local=(), visible=None):
     """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
     plan number to open writers already read; plans are read once each."""
     from records import is_lane_brief, lane_brief, lane_deployer
@@ -3219,14 +3263,18 @@ def _dev_account_open(workspace, release, now, counted):
         # Raised after the plans read before it, as a brief-by-brief walk would.
         failure = exc
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), numbers)
+    seen = set(visible or ())
     for number, outcome in zip(numbers, holders):
+        found = outcome.result()[1]
+        seen.update((number, s["holder"]) for s in found if s["state"] in _DEV_OPEN_STATES)
         counted[number] = sum(
             s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
-            for s in outcome.result()[1]
+            for s in found
         )
     if failure is not None:
         raise failure
-    return sum(counted.values())
+    return sum(counted.values()) + sum(n in counted and not _dev_is_ember_holder(holder)
+                                       for n, holder in set(local) - seen)
 
 
 def _dev_split_active_plans(workspace, plans):
@@ -3379,19 +3427,30 @@ def _dev_task_holder_lines(workspace, args):
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
     account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
+    visible = {(s["plan"], s["holder"]) for s in states if s["state"] in _DEV_OPEN_STATES}
     if account_cap is not None:
         counted = {
             n: sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
                    for s in states if s["plan"] == n)
             for n in plans
         }
-        account_open = _dev_account_open(workspace, release, now, counted)
+        account_open = _dev_account_open(workspace, release, now, counted,
+                                         getattr(args, "dispatch_holders", ()), visible)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates, checks = [], []
     for number, ready_lines in zip(plans, readies):
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
+        attention = getattr(args, "attention", None)
+        if attention is not None:
+            for row in ctx.rows:
+                if (_DEV_REVIEW.fullmatch(row.task_id) and _DEV_REVIEW_STARTED.search(row.progress)
+                        and not _dev_closed(row, ctx)):
+                    attention.append(f"REVIEW [{number}] {row.task_id} {row.progress}")
         for ready in ready_lines.result():
+            if attention is not None and ready.startswith(("REVIEW ", "CHECK ", "WAITING ")):
+                kind, _, detail = ready.partition(" ")
+                attention.append(f"{kind} [{number}] {detail}")
             if ready.startswith("CHECK ") and _DEV_NO_PLAN_BRANCH in ready:
                 # Not admitted, and shown: only the orchestrator can cut the missing branch.
                 checks.append(f"CHECK [{number}] {ready.removeprefix('CHECK ')}")
@@ -3407,9 +3466,32 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    # Scope new work before slot allocation. Existing holders and resumes
+    # across the entire lane still count against the same limits.
+    eligible = getattr(args, "dispatch_filter", None)
+    if eligible is not None:
+        candidates = [c for c in candidates if eligible(*c)]
+    first = getattr(args, "dispatch_first", None)
+    if first:
+        # Stable promotion of an already eligible card. Resumes and all
+        # lane, provider and account caps still apply inside _dev_admissions.
+        candidates.sort(key=lambda c: f"{c[0]}/{c[1]}" != first)
+    effective_ember_cap = ember_cap
+    if ember_cap is not None:
+        unseen = set(getattr(args, "dispatch_holders", ())) - visible
+        effective_ember_cap -= sum(n in plans and _dev_is_ember_holder(holder) for n, holder in unseen)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
-    return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    def select(excluded):
+        remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
+        admits = _dev_admissions(states, cap, per_tick, free, remaining, room,
+                                 ember=ember, ember_cap=effective_ember_cap)
+        return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    if getattr(args, "dispatch_snapshot", None) is not None:
+        # A local preparation failure can free a slot without another board read.
+        args.dispatch_snapshot.select = select
+    return select(set())
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two
@@ -5437,7 +5519,7 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         if _dev_is_38_continuation(ctx, other):
             run = _dev_board_run(workspace, board)
             _dev_dependency_merge(ctx, other, board, run)
-        # A READY-PROOF is optional since the close rewrite: when one parses,
+        # A READY-PROOF is optional for an ordinary merge: when one parses,
         # it adds its author; the merge in the reviewed range is what counts,
         # and the commit trailers below name the authors either way.
         links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
@@ -5445,11 +5527,12 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         proof = None
         if len(links) == 1:
             try:
-                _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
+                comment, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
                 authors.add(message.from_session)
             except ValueError:
                 proof = None
-        merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
+        records = _DEV_RECORDS_LANDED_ONLY.fullmatch(other.progress)
+        merged = None if records else re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
             # A later round re-reviews the integrated result. Closed findings from this stop's
             # earlier rounds (record corrections, carries and declines) are ordering dependencies,
@@ -5458,13 +5541,28 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 continue
             # An earlier closed review stop that lists this card already
             # reviewed it; for this round it is only an ordering dependency
-            # (Plan 90 R and WS-2). Any other unmerged card still refuses.
+            # (Plan 90 R and WS-2).
             if any(stop.task_id != row.task_id and re.fullmatch(r"RS\d+[a-z]?", stop.task_id)
                    and _dev_closed(stop, ctx)
                    and any(dep.task_id == other.task_id for dep in _dev_dependencies(ctx, stop))
                    for stop in ctx.rows):
                 continue
-            raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            if not records:
+                raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            # A records PR can squash the worker's head. Verify the PR and closure again,
+            # bind its worker to the original head, and review the actual landing on main.
+            repository, landing, _, _, ready, _ = records.groups()
+            run = _dev_board_run(workspace, board)
+            head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
+            if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
+                raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
+            if not proof or links != [ready] or proof[1].casefold() != repository or proof[3] != head:
+                raise ValueError(f"{other.task_id}: READY-PROOF must identify the records PR head")
+            chain = _dev_holder_chain(ctx, board, other.task_id)
+            if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
+                raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
+            authors.add(_dev_author(message))
+            continue
         landed = merged[1]
         found = _dev_review_ranges_holding(ranges, landed)
         if not found:

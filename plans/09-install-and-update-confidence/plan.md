@@ -24,7 +24,7 @@
 
 On Linux standard install, Windows 11 direct install and Apple Silicon direct install, a creator can install and update while work runs; a failed update rolls back automatically, preserves projects, media, packs and sign-in, and explains why. Uninstall keeps data and reinstall reopens the project. Other setups are named limits. The [scope review](evidence/2026-12-02-scope-review.md) records the evidence and decisions. (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
 
-**Release 17 must:** the support matrix; hosted Mac and Windows update, forced rollback, second update and uninstall/reinstall proof; a free-space check on each disk before download; Windows locked-file and service-stop handling; safe permanent refusal of Windows Release 0; lived-in Releases 15 and 16 on all three routes, existing Release 13 rows, and Release 10 Hivemind on Linux. Preserve the existing shared transaction.
+**Release 17 must:** the support matrix; hosted Mac and Windows update, forced rollback, second update and uninstall/reinstall proof; a free-space check on each disk before download and enforced disk limits throughout App bootstrap and Agent installation; Windows locked-file and service-stop handling; safe permanent refusal of Windows Release 0; lived-in Releases 15 and 16 on all three routes, existing Release 13 rows, and Release 10 Hivemind on Linux. Preserve the existing shared transaction.
 
 **Should:** IU-13 schema lock handoff; UR-15g/h and, after Plan 38, UR-15d/i; block silent downgrades; pruning, IU-10, IU-21 and the remaining IU-20. No workspace schema change merges into `release/17/main` until IU-13 passes; if none is planned, IU-13 remains a should.
 
@@ -63,6 +63,8 @@ The design keeps the concepts few:
 IU-14 ships first, in Release 13 (owner, 12 Nov); then the gate (IU-15), before the refactor it protects (IU-18). [Phase 2 evidence](inputs.md#phase-2-upgrade-safe-installed-state).
 
 ## Completion
+
+Under [D9](inputs.md#owner-decisions), prove the shipped installers and Agent stop before exceeding the budget on each destination. Include allocations that disappear between observations. Prove normal installation and recovery still work. Keep the App pin blocked until all five targets have measured receipts on one eligible revision.
 
 On the frozen candidate, hosted evidence on all three routes records each stage: install the current release, create lived-in state, update while busy, force failure and rollback, check the project, update again, uninstall keeping data, reinstall and reopen. Also prove the Windows locked-file case, Linux Release 10 Hivemind, and disk refusal before download. One attended Windows 11 non-admin Defender-on run and one Apple Silicon Mac run use the same script and capture service-manager output; an early diagnostic session and final sessions are batched with Plans 10, 30 and 80. Every matrix cell passes or is a named limit; one independent review round closes the work.
 

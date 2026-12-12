@@ -117,22 +117,19 @@ class EmberRunnerTests(unittest.TestCase):
                     )
                 if cmd[0] == "gh":
                     seen["gh_calls"].append((cmd, input))
-                    if cmd[:3] == ["gh", "run", "list"]:
+                    if cmd[2].endswith("/dispatches"):
+                        self.assertEqual(json.loads(input), {
+                            "ref": "task/126/TS-2", "inputs": {"selectors": "tests/test_ts2.py"},
+                            "return_run_details": True})
+                        return subprocess.CompletedProcess(cmd, 0, json.dumps({"workflow_run_id": 99901}), "")
+                    if cmd[2].endswith("/actions/runs/99901"):
                         head_sha = subprocess.run(
                             ["git", "-C", str(remote_repo), "rev-parse", "refs/heads/task/126/TS-2"],
                             check=True, capture_output=True, text=True,
                         ).stdout.strip()
-                        return subprocess.CompletedProcess(
-                            cmd, 0,
-                            stdout=json.dumps([{"databaseId": 99901, "headSha": head_sha, "status": "completed", "conclusion": "success", "url": "https://github.com/banodoco/astrid-agent/actions/runs/99901"}]),
-                            stderr="",
-                        )
-                    if cmd[:3] == ["gh", "run", "view"]:
-                        return subprocess.CompletedProcess(
-                            cmd, 0,
-                            stdout=json.dumps({"status": "completed", "conclusion": "success", "url": "https://github.com/banodoco/astrid-agent/actions/runs/99901"}),
-                            stderr="",
-                        )
+                        run = self._product_run(head_sha, head_branch="task/126/TS-2",
+                                                inputs={"selectors": "tests/test_ts2.py"})
+                        return subprocess.CompletedProcess(cmd, 0, json.dumps(run), "")
                     if cmd[:2] == ["gh", "api"]:
                         return subprocess.CompletedProcess(
                             cmd, 0, stdout=".github/workflows/focused-proof.yml\n", stderr=""
@@ -185,7 +182,8 @@ class EmberRunnerTests(unittest.TestCase):
              mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
              mock.patch.object(otto_dev, "_dev_task_row", return_value=row), \
              mock.patch.object(otto_dev, "_dev_board", return_value=board), \
-             mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={}):
+             mock.patch.object(otto_dev, "_dev_branch_pairs",
+                               return_value={"banodoco/astrid-agent": "release/17/plan-126"}):
             spec = ember_runner.load_card_spec(Path("/nonexistent"), "126", "CT-1", repo_override="astrid-agent",
                                                branch_override="release/17/plan-126")
         self.assertIsInstance(spec.board_number, int)
@@ -234,7 +232,7 @@ class EmberRunnerTests(unittest.TestCase):
             orchestrator="dependable-orchestrator", run_id="r17-dependable")
 
     def _gh_stub(self, seen, *, pulls, runs, jobs=None, api_404=False):
-        """A gh stub: git is real, muse commits, and the two list calls answer as told."""
+        """Real fixture git, simulated worker and GitHub."""
         real_run = subprocess.run
 
         def fake(cmd, cwd=None, env=None, text=None, capture_output=None, timeout=None, check=False,
@@ -251,21 +249,31 @@ class EmberRunnerTests(unittest.TestCase):
                 subprocess.run(["git", "-C", str(wt), "commit", "-m",
                                 f"RS1.18: record the stage-1 evidence\n\nProof: test_check_docs.py"],
                                check=True, capture_output=True)
+                seen["head"] = real_run(["git", "-C", str(wt), "rev-parse", "HEAD"], check=True,
+                                        text=True, capture_output=True).stdout.strip()
+                if pulls:
+                    pulls[0] = self._pr(seen["head"], **pulls[0])
                 return subprocess.CompletedProcess(
                     cmd, 0, stdout=json.dumps({"type": "step_start", "step": 1}) + "\n", stderr="")
             seen["gh_calls"].append((cmd, input))
             if cmd[:2] == ["gh", "api"]:
                 if api_404:
-                    # astrid-runtime has no .github/workflows/focused-proof.yml in this fixture.
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 404: Not Found")
-                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-            if cmd[:3] == ["gh", "pr", "list"]:
-                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(pulls), stderr="")
-            if cmd[:3] == ["gh", "run", "list"]:
-                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(runs), stderr="")
-            if cmd[:3] == ["gh", "run", "view"]:
-                payload = {"jobs": jobs} if jobs is not None else {}
-                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload), stderr="")
+                if "/contents/" in cmd[2]:
+                    return subprocess.CompletedProcess(cmd, 0, ".github/workflows/focused-proof.yml", "")
+                if "/pulls?" in cmd[2]:
+                    payload = pulls
+                elif cmd[2].endswith("/pulls"):
+                    self.assertTrue(json.loads(input)["draft"])
+                    pulls.append(self._pr(seen["head"]))
+                    payload = pulls[0]
+                elif "/runs?" in cmd[2]:
+                    payload = {"workflow_runs": [self._records_run(seen["head"], **run) for run in runs]}
+                elif cmd[2].endswith("/jobs"):
+                    payload = {"jobs": jobs}
+                else:
+                    self.fail(f"unexpected request {cmd}")
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(payload), "")
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
         return fake
@@ -303,33 +311,158 @@ class EmberRunnerTests(unittest.TestCase):
                                     check=True, capture_output=True, text=True).stdout.strip()
             self.assertEqual(pushed, result["head_sha"])
 
+    def _pr(self, sha, **overrides):
+        return {"number": 3947, "state": "open", "base": {"ref": "main", "sha": "a" * 40},
+                "head": {"repo": {"full_name": "banodoco/astrid-dev"}, "ref": "task/125/RS1.18",
+                         "sha": sha}, **overrides}
+
+    def _records_run(self, sha, **overrides):
+        return {"id": 4932202, "path": ".github/workflows/docs.yml", "event": "pull_request",
+                "head_branch": "task/125/RS1.18", "head_sha": sha, "pull_requests": [self._pr(sha)],
+                "status": "completed", "conclusion": "success", "run_attempt": 1, **overrides}
+
+    def _jobs(self):
+        return [{"name": name, "status": "completed", "conclusion": "success"}
+                for name in ["documentation", *(f"documentation-tests ({i})" for i in range(6))]]
+
+    def _product_run(self, sha, **overrides):
+        return {"id": 99901, "path": ".github/workflows/focused-proof.yml", "event": "workflow_dispatch",
+                "repository": {"full_name": "banodoco/astrid-agent"}, "head_branch": "task/125/RS1.18",
+                "head_sha": sha, "status": "completed", "conclusion": "success", **overrides}
+
+    def test_product_requires_dispatch_receipt_and_exact_identity(self):
+        for changed in [None, {"head_sha": "stale"}, {"inputs": {"selectors": "wrong.py"}},
+                        {"event": "push"}, {"head_branch": "main"}, {"id": 12},
+                        {"path": "other.yml"}, {"repository": {"full_name": "other/repo"}},
+                        {"conclusion": "failure"}, {"status": "in_progress"}]:
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._seed_remote(root, "astrid-agent")
+                seen = {"gh_calls": []}
+                fake = self._gh_stub(seen, pulls=[], runs=[])
+
+                def api(repo, endpoint, deadline, **kwargs):
+                    if endpoint.endswith("/dispatches"):
+                        return {} if changed is None else {"workflow_run_id": 99901}
+                    self.assertEqual(endpoint, "actions/runs/99901")
+                    return self._product_run(seen["head"], **changed)
+
+                with mock.patch.object(ember_runner, "_proof_api", side_effect=api):
+                    result = self._run_card(self._spec(repo="banodoco/astrid-agent", proof="Unit tests"),
+                                            root, fake, timeout_seconds=1)
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertTrue(result["reason"])
+                self.assertNotIn("READY-PROOF", result["post"])
+                self.assertEqual(sum(cmd[1:3] == ["issue", "comment"] for cmd, _ in seen["gh_calls"]), 1)
+
+    def test_product_rejects_trailer_substitution_before_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root, "astrid-runtime")
+            seen = {"gh_calls": []}
+            spec = self._spec(repo="banodoco/astrid-runtime", proof="tests/test_required.py::test_case")
+            result = self._run_card(spec, root, self._gh_stub(seen, pulls=[], runs=[]))
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("differs from the card", result["reason"])
+            self.assertFalse(any(cmd[2].endswith("/dispatches") for cmd, _ in seen["gh_calls"]))
+
+    def test_wrong_records_pr_never_creates_a_replacement_or_polls_actions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            fake = self._gh_stub(seen, pulls=[self._pr("old")], runs=[])
+            result = self._run_card(self._spec(), root, fake, create_records_pr=True)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("does not match", result["reason"])
+            self.assertFalse(any(cmd[2].endswith("/pulls") or "/actions/" in cmd[2]
+                                 for cmd, _ in seen["gh_calls"]))
+
+    def test_refresh_retries_only_the_previous_head_of_the_same_draft(self):
+        old = self._pr("old", draft=True)
+        branch = old["head"]["ref"]
+        refresh = ember_runner.RecordsRefresh(old["number"], "old", old["base"]["sha"])
+        for pulls in ([], [old, old], [dict(old, number=12)], [dict(old, draft=False)],
+                      [dict(old, state="closed")], [self._pr("other", draft=True)],
+                      [dict(old, base=dict(old["base"], sha="other"))],
+                      [dict(old, base=dict(old["base"], ref="other"))],
+                      [dict(old, head=dict(old["head"], ref="other"))],
+                      [dict(old, head=dict(old["head"], repo={"full_name": "other/repo"}))]):
+            with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", return_value=pulls) as api, \
+                    mock.patch.object(ember_runner.time, "sleep") as sleep, self.assertRaises(ember_runner.ProofError):
+                ember_runner.find_records_pr(self._spec().repo, branch, "new", 100, refresh=refresh)
+            api.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_refresh_stops_at_retry_limit_or_original_deadline(self):
+        old = self._pr("old", draft=True)
+        refresh = ember_runner.RecordsRefresh(old["number"], "old", old["base"]["sha"])
+        response = subprocess.CompletedProcess([], 0, stdout=json.dumps([old]))
+        for deadline, reads, waits in ((100, 7, [5] * 6), (2, 1, [2])):
+            with self.subTest(deadline=deadline), mock.patch.object(ember_runner, "_run", return_value=response) as run, \
+                    mock.patch.object(ember_runner.time, "monotonic") as clock, \
+                    mock.patch.object(ember_runner.time, "sleep") as sleep:
+                clock.return_value = 0
+
+                def advance(seconds):
+                    clock.return_value += seconds
+
+                sleep.side_effect = advance
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.find_records_pr(self._spec().repo, old["head"]["ref"], "new", deadline, refresh=refresh)
+                self.assertEqual(run.call_count, reads)
+                self.assertEqual(run.call_args_list[0].kwargs["timeout"], min(deadline, 45))
+                self.assertEqual(sleep.call_args_list, [mock.call(seconds) for seconds in waits])
+
+    def test_selector_extraction_preserves_node_and_tsx(self):
+        self.assertEqual(ember_runner.extract_proof_selectors(
+            "", "`tests/test_one.py::test_two` and `src/file.test.tsx`", "banodoco/astrid-runtime"),
+            "tests/test_one.py::test_two src/file.test.tsx")
+
+    def test_records_matrix_needs_complete_distinct_successful_jobs_and_aggregate(self):
+        jobs = self._jobs()
+        run = self._records_run("head")
+        for invalid in [[], jobs[1:], jobs[:-1], jobs + [jobs[-1]], jobs[:-1] + [jobs[1]],
+                        jobs + [dict(jobs[1], name="documentation-tests")],
+                        [dict(jobs[0], conclusion="failure")] + jobs[1:],
+                        [dict(jobs[1], name="documentation-tests", conclusion="skipped")],
+                        jobs[:-1] + [dict(jobs[-1], status="queued")],
+                        jobs[:-1] + [dict(jobs[-1], conclusion="cancelled")]]:
+            with self.subTest(invalid=invalid), self.assertRaises(ember_runner.ProofError):
+                ember_runner._check_records_jobs(run, invalid)
+
+    def test_records_draft_requires_opt_in_and_supports_unpartitioned_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            fake = self._gh_stub(seen, pulls=[], runs=[{}], jobs=[
+                {"name": "documentation-tests", "status": "completed", "conclusion": "success"}])
+            result = self._run_card(self._spec(), root, fake, create_records_pr=True)
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(sum(cmd[2].endswith("/pulls") for cmd, _ in seen["gh_calls"]), 1)
+
     def test_run_ember_card_proves_on_the_records_pr_for_astrid_dev(self):
         """An astrid-dev card dispatches no workflow: its proof is its records PR's shards."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             self._seed_remote(tmp_path)
-            runs = [
-                {"databaseId": 4932201, "name": "Documentation integrity", "status": "completed",
-                 "conclusion": "success", "url": "https://github.com/banodoco/astrid-dev/actions/runs/4932201"},
-                {"databaseId": 4932202, "name": "Documentation integrity", "status": "completed",
-                 "conclusion": "success", "url": "https://github.com/banodoco/astrid-dev/actions/runs/4932202"},
-            ]
-            jobs = [{"name": "documentation-tests", "status": "completed", "conclusion": "success"}]
+            runs = [{"id": 4932201}, {"id": 4932202}, {"id": 4932203, "head_sha": "old"},
+                    {"id": 4932204, "pull_requests": [{"number": 12}]}]
             seen = {"gh_calls": []}
-            fake = self._gh_stub(seen, runs=runs, jobs=jobs, pulls=[
-                {"number": 3947, "url": "https://github.com/banodoco/astrid-dev/pull/3947", "state": "OPEN"}])
+            fake = self._gh_stub(seen, runs=runs, jobs=self._jobs(), pulls=[{}])
             result = self._run_card(self._spec(), tmp_path, fake)
 
             self.assertEqual(result["status"], "READY-PROOF")
             self.assertEqual(result["records_pr"], 3947)
-            self.assertEqual(result["run_ids"], [4932201, 4932202])
+            self.assertEqual(result["run_ids"], [4932202])
             main_sha = subprocess.run(
                 ["git", "-C", str(tmp_path / "remote" / "astrid-dev.git"), "rev-parse", "refs/heads/main"],
                 check=True, capture_output=True, text=True).stdout.strip()
             self.assertEqual(result["base_sha"], main_sha, "a records card starts at main, not the plan branch")
             self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])
             self.assertIn("records PR #3947", result["post"])
-            self.assertIn("run 4932201", result["post"])
+            self.assertIn("run 4932202", result["post"])
             self.assertIn("test_check_docs.py", result["post"])
             self.assertNotIn("secret-test-key", result["post"])
 
@@ -338,15 +471,10 @@ class EmberRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             self._seed_remote(tmp_path)
-            runs = [
-                {"databaseId": 4932201, "name": "Documentation integrity", "status": "completed",
-                 "conclusion": "success", "url": "https://example.test/1"},
-                {"databaseId": 4932202, "name": "Documentation integrity", "status": "completed",
-                 "conclusion": "success", "url": "https://example.test/2"},
-            ]
-            jobs = [{"name": "documentation-tests", "status": "completed", "conclusion": "failure"}]
+            jobs = self._jobs()
+            jobs[-1]["conclusion"] = "failure"
             seen = {"gh_calls": []}
-            fake = self._gh_stub(seen, runs=runs, jobs=jobs, pulls=[{"number": 3947, "url": "p", "state": "OPEN"}])
+            fake = self._gh_stub(seen, runs=[{"id": 4932201}, {"id": 4932202}], jobs=jobs, pulls=[{}])
             result = self._run_card(self._spec(), tmp_path, fake)
 
             self.assertEqual(result["status"], "BLOCKED")
@@ -363,10 +491,11 @@ class EmberRunnerTests(unittest.TestCase):
             self._seed_remote(tmp_path)
             seen = {"gh_calls": []}
             fake = self._gh_stub(seen, runs=[], pulls=[])
-            result = self._run_card(self._spec(), tmp_path, fake, timeout_seconds=1)
+            result = self._run_card(self._spec(), tmp_path, fake, timeout_seconds=30)
 
             self.assertEqual(result["status"], "BLOCKED")
             self.assertIn("no records PR", result["reason"])
+            self.assertFalse(any(cmd[2].endswith("/pulls") for cmd, _ in seen["gh_calls"]))
             self.assertNotIn("READY-PROOF", result["post"])
             self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])
 

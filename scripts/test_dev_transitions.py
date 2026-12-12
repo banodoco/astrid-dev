@@ -1528,6 +1528,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(dependent.ok, dependent.render())
         self.assertNotIn("unmerged dependencies", dependent.render())
 
+    def test_review_start_checks_a_records_pr_squashed_onto_main(self):
+        landed, head, receipt, run = self.records_landing()
+        # As in the timeline lanes, the release records a provisional, uncut branch.
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            self.plan_branch, f"release/17/plan-{self.plan}"), encoding="utf-8")
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        self.accepted("task-close", *self.records_close_args(landed, receipt, run),
+                      "--ready-proof", ready)
+
+        def review(reviewer, base):
+            return (self.plan, "R", "--session", self.ORCHESTRATOR, "--reviewer", reviewer,
+                    "--base", base, "--head", landed)
+
+        self.refused("wrote covered code", "review-start", *review(self.WORKER, self.base))
+        self.refused("records landing is not in the reviewed range", "review-start",
+                     *review(self.REVIEWER, landed))
+        state = self.state()
+        post, = [item for item in state["comments"][str(self.board)] if item["html_url"] == ready]
+        original = post["body"]
+        post["body"] = original.replace(head, landed)
+        self.set_state(state)
+        self.refused("READY-PROOF must identify the records PR head", "review-start",
+                     *review(self.REVIEWER, self.base))
+        post["body"] = original.replace(f"from_session: {self.WORKER}", "from_session: other-worker")
+        self.set_state(state)
+        self.refused("not from a recorded holder", "review-start", *review(self.REVIEWER, self.base))
+        post["body"] = original
+        state["runs"][run]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("not a green completed run", "review-start", *review(self.REVIEWER, self.base))
+        state["runs"][run]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("review-start", *review(self.REVIEWER, self.base))
+
     def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
         landed, head, receipt, run = self.records_landing()
         args = self.records_close_args(landed, receipt, run)
@@ -3580,6 +3615,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertRegex(self.tasks.read_text(encoding="utf-8"),
                          r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
         self.assertIn("| R1.1 Fix the edge (blocking) | N | D-1 |", self.tasks.read_text(encoding="utf-8"))
+        # A finding goes back through ordinary admission. A review is never
+        # offered as another author card, even when it still has rounds left.
+        from unittest.mock import patch
+        import task_dispatch
+        self.lane(plans=f"{self.plan}. At most 2 open writers and 1 new starts per tick.\n- **Programmatic dispatch:** on\n- **Ember:** on")
+        with patch.object(task_dispatch, "ROOT", self.root):
+            report = task_dispatch.queue(SimpleNamespace(plan=int(self.plan)))
+        self.assertIn((self.plan, "R1.1", "EMBER"), report["candidates"], report)
+        self.assertTrue(any("verdict: HOLD" in line for line in report["attention"]), report)
 
     def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
         self.lane_plan()
@@ -6533,6 +6577,61 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.check()
 
 
+class DevTaskPulseLaneTests(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.workspace = SimpleNamespace(root=Path(root.name))
+        self.releases = self.workspace.root / get_workspace().relative_path("releases")
+        self.releases.mkdir(parents=True)
+        for release, cap in ((17, 9), (18, 4)):
+            (self.releases / f"{release}.md").write_text(
+                f"**State:** Draft\n- **ChatGPT account:** at most {cap} open writers.\n", encoding="utf-8")
+        split = mock.patch("otto_dev._dev_split_active_plans", return_value=([], [1]))
+        split.start()
+        self.addCleanup(split.stop)
+
+    def brief(self, release, name, listed):
+        path = self.releases / str(release) / "briefs" / f"{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"**Lane:** {name}\n**Releases:** {listed}\n\n## Roles\n\n"
+                        "- **Deployer:** `dp`. Plans: 1. At most 2 open writers and 1 new starts per tick.\n",
+                        encoding="utf-8")
+        return path.relative_to(self.workspace.root).as_posix()
+
+    def pulse(self, lane, release=None):
+        from task_flow import task_pulse_lines
+
+        return task_pulse_lines(self.workspace, SimpleNamespace(lane=lane, release=release, hours=1))
+
+    def test_explicit_lane_outside_default_release_uses_its_own_cap(self):
+        path = self.brief(18, "portable", "18")
+        for lane in (path, "portable"):
+            with self.subTest(lane=lane):
+                lines = self.pulse(lane)
+                self.assertIn("open 0 of 4", lines[1])
+                self.assertTrue(any(line.startswith("lane portable:") for line in lines))
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(path, release=17)
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(None)
+
+    def test_continuing_lane_prefers_default_unless_release_is_given(self):
+        self.brief(16, "core", "16, continuing in 17, continuing in 18")
+        self.assertIn("open 0 of 9", self.pulse("core")[1])
+        self.assertIn("open 0 of 4", self.pulse("core", release="18")[1])
+
+    def test_duplicate_lane_name_needs_a_path_or_release(self):
+        self.brief(17, "core", "17")
+        path = self.brief(18, "core", "18")
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.pulse("core")
+        self.assertIn("open 0 of 4", self.pulse(path)[1])
+        self.assertIn("open 0 of 9", self.pulse("core", release=17)[1])
+
+
 class DevTaskFlowReadTests(unittest.TestCase):
     """Flow and pulse share the read-once scope used by task ready, across the whole command."""
 
@@ -6735,6 +6834,73 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         lane.update(ready=0, hand=["CS-4"])
         self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
                       "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
+
+    def test_explicit_chat_correction_preserves_proof_and_activity(self):
+        # #2822/7635384878 corrects the deployer's own start after a session handoff.
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: org/repo", minutes_ago=29)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF OK", minutes_ago=20)
+        before = self.states()["A-1"]
+        self.assertEqual(before["state"], "proof")
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        correction = f"CORRECTION to #2822/{ack} only.\n{new}"
+        for reply, body in [(reservation, new), ("999", correction),
+                            (reservation, correction.replace(ack, "999")),
+                            (reservation, correction.replace("chat:", "old:")),
+                            (reservation, correction + "\nbase: org/repo")]:
+            self.post("ACK", "new-session", reply_to=reply, body=body)
+        self.post("ACK", "other", reply_to=reservation, body=correction)
+        self.comments[-1]["body"] = self.comments[-1]["body"].replace("from: worker", "from: unrelated")
+        self.assertEqual(self.states()["A-1"], before)
+        self.post("ACK", "new-session", reply_to=reservation, body=correction)
+        self.assertEqual(self.states()["A-1"], dict(before, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
+    def test_start_correction_alone_cannot_start_a_chat_or_clear_a_nudge(self):
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/999.\n{new}")
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation, minutes_ago=9,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: old")
+        self.post("MESSAGE", self.DEPLOYER, to="h-a1", minutes_ago=8)
+        prior = self.states()["A-1"]
+        self.assertEqual(prior["state"], "nudged")
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/{ack}.\n{new}",
+                  minutes_ago=1)
+        self.assertEqual(self.states()["A-1"], dict(prior, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
+    def test_first_start_ack_discards_only_messages_before_this_chat_started(self):
+        # RS1.8 (#3162 7639859893): a role held the reservation, but its session posted
+        # the start. A MESSAGE to that role while it had no chat was not a writer nudge.
+        reservation = self.reserve("A-1", self.ORCH, chat=False, minutes_ago=180)
+        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="other card", minutes_ago=90)
+        ack = "chat: https://chatgpt.com/c/fresh\nbase: abc123"
+        self.post("ACK", "session-1", reply_to="999", body=ack, minutes_ago=8)
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        self.post("ACK", "session-1", reply_to=reservation, body=ack, minutes_ago=7)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["chat"], found["base"]),
+                         ("active", "https://chatgpt.com/c/fresh", "abc123"))
+        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="post STATUS now", minutes_ago=6)
+        nudged = self.states()["A-1"]
+        self.assertEqual(nudged["state"], "nudged")
+        for sender, reply in (("session-1", reservation), (self.ORCH, "999"), (self.ORCH, f"m{reservation}")):
+            self.post("ACK", sender, reply_to=reply, body=ack, minutes_ago=2)
+            self.assertEqual(self.states()["A-1"], nudged)
+        self.post("STATUS", self.ORCH, body="working", minutes_ago=1)
+        self.assertEqual(self.states()["A-1"]["state"], "active")
+
+    def test_start_ack_preserves_stops_and_duplicate_does_not_refresh_a_stale_chat(self):
+        for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
+            reservation = self.reserve(card, holder, chat=False, minutes_ago=120)
+            self.post(stop, holder, body=stop, minutes_ago=90)
+            self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/late")
+        reservation = self.reserve("A-3", "h-a3", minutes_ago=100)
+        self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123")
+        self.assertEqual({card: item["state"] for card, item in self.states().items()},
+                         {"A-1": "proof", "A-2": "blocked", "A-3": "stale"})
+
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
         # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.

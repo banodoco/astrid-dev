@@ -6,7 +6,9 @@ description: The deployer's tick for normal (N) cards, run as Muse Ember workers
 
 ## When to use
 
-At each tick of a [deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
+If Roles says `- **Programmatic dispatch:** on`, use the [dispatcher setup and combined limits](../../../docs/task-dispatch.md) and [orchestrator recovery procedure](../orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). Preserve unpushed work. Skip the chat tick, retries and cleanup below.
+
+Use this workstream at each tick of a [chat deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
 
 Two ideas cover the cases the steps don't:
 - **Only the venue changes.** An Ember worker is a holder like any chat. It is claimed with `task claim`, has a start record, posts READY-PROOF or BLOCKED on its plan board, and is accepted by `task accept`. The orchestrator can't tell the two apart except by the start record's `chat:` line.
