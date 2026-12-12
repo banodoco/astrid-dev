@@ -254,6 +254,25 @@ class ContinuationClaimTests(unittest.TestCase):
             self.assertTrue(carry.MARKER.fullmatch(progress))
             self.assertFalse(dev._dev_closed(self.row(card), self.ctx))
 
+    def test_retained_prefix_is_only_for_completed_historical_continuations(self):
+        for card in dev._DEV_38_CONTINUATIONS:
+            original = self.row(card).progress
+            held = original + "; holder: author-a"
+            close = ("; [x] merged " + "a" * 40 + "; READY-PROOF https://example.test/ready"
+                     + "; proof https://example.test/proof; claims left: none")
+            retained = "Retained in " + held
+            target = self.row(card, retained + close)
+            with self.subTest(card=card):
+                self.assertTrue(dev._dev_closed(target, self.ctx))
+                self.assertEqual(dev._dev_38_continuation_state(target),
+                                 (retained.split("; holder:")[0], "author-a", close[2:]))
+                self.assertFalse(carry.MOVED.match(target.progress))
+            for invalid in ("Retained in " + original, retained, "Retained in " + original + close,
+                            "Retained in " + target.progress, target.progress + "; holder: b",
+                            target.progress + close, target.progress.replace("Release 17", "Release 18")):
+                with self.subTest(card=card, invalid=invalid), self.assertRaises(ValueError):
+                    dev._dev_closed(self.row(card, invalid), self.ctx)
+
     def test_other_plan_is_not_the_exception(self):
         row = self.row("38-02")
         for number, release, repo in ((39, 17, "banodoco/astrid-dev"),
