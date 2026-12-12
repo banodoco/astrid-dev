@@ -2,7 +2,7 @@
 
 [Release 18 build](briefs/timeline-format.md) · [Release 19 integration](../19/briefs/timeline-integration.md) · [Scope PR](https://github.com/banodoco/astrid-dev/pull/4053)
 
-**Owner launch, 12 December 2026.** The shared Codex parent supervises Plan 129 beyond RS1 under the [current format Go](briefs/timeline-format.md) and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. No build before the v0 decision and upstream terms. No spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
+**Owner launch, 12 December 2026.** The shared Codex parent supervises the complete independent Plan 129 build under the [current format Go](briefs/timeline-format.md) and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. Record the approved decision at OCD-6 and verify the private upstream and no-cost proof route before implementation dispatch. No spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
 
 ## One orchestrator and two dispatchers
 
@@ -53,7 +53,7 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 ## First passes
 
-**Release 18.** Run OCD-1 alone after design authorization. Inventory source pins, original ownership, tests and installed evidence separately. Trace one shot through the sheet, edit provider and compositor. Keep product checkouts read-only. Confirm the proposed evidence file in each card before dispatch. After acceptance split OCD-2 (Astra), OCD-3 (Ember) and OCD-4 (Astra) across disjoint evidence files. Rejoin for OCD-2a and OCD-5. Hold implementation at the v0 decision.
+**Release 18.** The investigation, RS1 corrections and comparison are complete. [Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covers the standalone build. Record the decision at OCD-6 in Dev. Keep the local seed distinct from the private hosted upstream. Confirm the branch mapping, CI and allowed paths before admitting OCD-7. After the contract lands, overlap corpus, identity and clocks on separate paths. Rejoin for the demo and final review. Never publish without separate approval.
 
 **Release 19.** While 129 runs, prepare the read-only compatibility inventory, sample projects, proposed selectors and external handoffs. Trace one Python and one JavaScript source with two placements, distinct controls and a changed media input. Record inspection, editing, rerendering, stale proxies and undo separately across App and Agent. Check Plans 125, 126 and 128 by installed version. Bring missing control edits back to the owner as explicit coverage gaps. Preparation cannot pass AOT-1. Start AOT-1 alone after the reviewed OCD-12 package and product baseline arrive. Then overlap AOT-2 with TE-1 after the reviewed Plan 100 NF-3 boundary and Plan 106 investigation are verified. Respect the [remaining joins](../../plans/130-adopt-open-timeline-format/integration.md).
 
