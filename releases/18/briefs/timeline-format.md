@@ -18,7 +18,7 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Provisional `banodoco/astrid-dev: release/18/plan-129` for any in-repo release deliverables. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. Start with read-only OCD-1. Implementation waits for the design decision and its own authority. | Planning PRs to astrid-dev main. Design records on `banodoco/astrid-dev: release/18/plan-129` through RS1. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
 
 Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Record the actual package location, maintainers, license, CI and release route in Plan 129 inputs. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
@@ -58,6 +58,8 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 - **Manager board, Plan 129:** https://github.com/banodoco/astrid-dev/issues/4084
 
 ## Standing rulings
+
+- **Plan 129 only (owner, 12 Dec 2026).** Start the design records branch from [astrid-dev main at 4945aad5](https://github.com/banodoco/astrid-dev/commit/4945aad5ce892d9b8ce80cf41aca3da3e5d85644). Leave the shared release branch untouched. Use draft records PRs for hosted proof. After inspection, integrate the verified task heads on the plan branch and record the exact merges for review and the eventual plan PR. Keep progress records on main. Stop at RS1. This ruling does not authorize a release landing.
 
 - **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
