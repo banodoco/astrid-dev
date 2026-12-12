@@ -10,7 +10,7 @@
 
 **Estimate:** 52–75 human engineering days, central estimate 62, including the independent reference implementation and conformance. OCD-6 retained this estimate. Reassess it after the demo.
 
-**Waiting on:** OCD-7 contract and focused proof in `banodoco/teimlein` before the corpus, identity and clock tasks can start. Astrid adoption is separate.
+**Waiting on:** The reference corpus, document identity and clock evaluation can proceed in parallel after OCD-7. Their verified results join before reference rendering. Astrid adoption is separate.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
