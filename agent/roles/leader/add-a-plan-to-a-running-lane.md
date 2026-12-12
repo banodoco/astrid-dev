@@ -6,15 +6,13 @@ description: Add a plan to a lane that is already running, in the order the lane
 
 ## When to use
 
-The owner asks for a plan to join a release whose lanes are running, or lifts a hold on a plan already in one. The Lead runs it, and hands the claim to the lane's orchestrator. A release that has not started its lanes uses [prepare a release](../../shared/workstreams/scope-release.md) instead.
+The owner has chosen this running deployer lane and authorised the plan to start. For a proposal, a different release or an unresolved hold, first [check placement and authority](place-a-project-in-a-release.md).
 
 ## Outcome
 
 The plan is active in one lane with its own board, its cards read READY or name what they wait on, and `task ready --lane` and `task pulse --lane` run clean for every lane.
 
-Two ideas cover the cases the steps don't:
-- **A lane only lists a plan once the plan has a board.** The orchestrator's `plan claim` opens the board and records it. The Deployer line lists the plan only after that claim is on main. On 8 Dec 2026, Plan 132 was listed first, and every lane's tools refused for an hour.
-- **Check the pack the way CI does.** A plain `check` skips the new-pack checks, so run it against the base. Plan 132's PR failed CI twice on sections the plain check had passed.
+The orchestrator's claim records the plan board on main before the Deployer line lists it. Reversing that order blocked every lane for an hour on 8 Dec 2026.
 
 ## Inputs
 
