@@ -4,6 +4,27 @@ This guide covers the repository's standard-library check registry, generated vi
 
 Scripts read the workspace's structure from [`scripts/workspace.py`](../scripts/workspace.py), never from literal paths.
 
+## Develop Astrid-dev and Otto together
+
+For local development, keep a separate [Otto checkout](https://github.com/banodoco/otto) beside Astrid-dev.
+From the Astrid-dev root, use a dedicated environment so the dispatcher and qualification jobs keep their own installations.
+
+```bash
+python3 -m venv ../astrid-dev.env/otto-dev
+source ../astrid-dev.env/otto-dev/bin/activate
+bash env/otto-setup.sh --editable ../otto
+python3 scripts/astrid_dev.py check
+```
+
+The installer verifies the import location. New Python processes read Python source edits immediately.
+Rerun setup after changing package metadata, dependencies or entry points.
+Test shared fixes in Otto and run the affected Astrid-dev checks in this environment.
+Record both Git revisions and any local changes with the evidence.
+
+Use a separate clean environment and `bash env/otto-setup.sh` without arguments for the version in
+`otto.toml`. CI, live dispatch and installed qualification keep that pinned path.
+Editable checks do not qualify a release or change the consumer pin.
+
 ## Add a check
 
 A check is a `checks.Check` with a one-line id, trigger (`always` or `pr`), description, and callable accepting `checks.Context` and returning error strings. Implement the rule, then add its `Check(...)` to `checks.REGISTRY`. The smallest PM-3 registration diff added one entry, alongside the `_generated_views` rule:
