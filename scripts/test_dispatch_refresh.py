@@ -71,20 +71,24 @@ class DispatchRefreshTests(unittest.TestCase):
 
         def api(repo, endpoint, deadline, *, payload=None):
             head = git("rev-parse", branch)
-            if endpoint.endswith("/dispatches"):
-                self.assertEqual(payload, {"ref": branch, "inputs": {"selectors": spec.proof},
-                                           "return_run_details": True})
-                proofs.append(head)
-                if during_proof and len(proofs) == 1:
-                    advance()
-                return {"workflow_run_id": len(proofs)}
-            if endpoint == f"actions/runs/{len(proofs)}":
-                failed = red and head != workers[0]
-                return fixture._product_run(proofs[-1], id=len(proofs), run_attempt=1,
-                                            conclusion="failure" if failed else "success")
+            self.assertFalse(endpoint.endswith("/dispatches"))
             if endpoint.endswith("/attempts/1/jobs?per_page=100"):
                 return dict(total_count=1, jobs=[dict(name="proof", head_sha=proofs[-1], run_id=len(proofs),
                                                       run_attempt=1, status="completed", conclusion="success")])
+            if not records:
+                self.assertIsNone(payload)
+                if "/runs?" in endpoint:
+                    proofs.append(head)
+                    if during_proof and len(proofs) == 1:
+                        advance()
+                else:
+                    self.assertEqual(endpoint, f"actions/runs/{len(proofs)}")
+                failed = red and head != workers[0]
+                message = git("show", "-s", "--format=%B", head)
+                self.assertEqual(message.split("\n\n")[-1], "Proof: " + spec.proof)
+                run = fixture._push_run(head, id=len(proofs), head_commit={"id": head, "message": message},
+                                        conclusion="failure" if failed else "success")
+                return {"total_count": 1, "workflow_runs": [run]} if "/runs?" in endpoint else run
             # The PR and hosted run can retain the original base even after main advances.
             pr_base = start if original_pr_base else git("rev-parse", dest)
             pr = fixture._pr(head, base={"ref": dest, "sha": pr_base}, draft=True)

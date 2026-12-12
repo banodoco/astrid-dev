@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import task_dispatch as d
 import test_ember_runner
@@ -53,7 +53,7 @@ class HostedProofTests(unittest.TestCase):
         self.stub(d, "prepare", side_effect=lambda *a: self.job)
         self.stub(d, "free_window")
         self.remote = self.stub(d, "remote_base", self.base)
-        self.stub(d.runner, "load_card_spec", s)
+        self.load = self.stub(d.runner, "load_card_spec", s)
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
         self.stub(d.dev, "_dev_deployer_plan", True)
         self.task = SimpleNamespace(progress="holder: " + self.holder)
@@ -68,12 +68,16 @@ class HostedProofTests(unittest.TestCase):
         ]
         self.stub(d.dev, "_dev_comments", self.comments)
         self.worker = self.stub(d.runner, "run_card", side_effect=self.author)
-        self.run = fixture._product_run(self.head, run_attempt=1, status="queued", conclusion=None)
+        self.run = fixture._push_run(self.head, status="queued", conclusion=None)
+        self.listings = 0
         self.job_data = dict(run_id=self.run["id"], name="proof", run_attempt=1, head_sha=self.head,
                              status="completed", conclusion="success")
         self.dispatches = []
         self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
-        self.post = self.stub(d.runner, "_run", side_effect=self.comment)
+        self.post = Mock(side_effect=self.comment)
+        run = d.runner._run
+        self.stub(d.runner, "_run", side_effect=lambda cmd, **kw: (
+            run(cmd, **kw) if cmd[0] == "git" else self.post(cmd, **kw)))
 
     def receipt(self):
         return d.receipts(self.args.state_dir)[0]
@@ -86,6 +90,12 @@ class HostedProofTests(unittest.TestCase):
 
     def hosted(self, repo, endpoint, deadline, *, payload=None):
         row = self.receipt()
+        if "/runs?" in endpoint:
+            self.assertIsNone(payload)
+            self.assertEqual((row["status"], row["proof_event"], row["proof_state"], row["run_id"]),
+                             ("PROOF_PENDING", "push", "listing", None))
+            self.listings += 1
+            return {"total_count": 1, "workflow_runs": [self.run]}
         if endpoint.endswith("/dispatches"):
             self.assertEqual((row["status"], row["head_sha"], row["holder"]),
                              ("DISPATCHING", self.head, self.holder))
@@ -122,12 +132,31 @@ class HostedProofTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual((self.receipt()["status"], self.receipt()["holder"]), ("READY-PROOF", self.holder))
         self.assertIn("type: READY-PROOF", self.comments[-1]["body"])
-        self.assertEqual(self.dispatches, [dict(ref=f"task/{self.key}", inputs={"selectors": self.spec.proof},
-                                               return_run_details=True)])
+        self.assertEqual(self.dispatches, [])
+        self.assertEqual(self.listings, 1)
         for action in (self.worker, self.claim, self.ack, self.post):
             action.assert_called_once()
 
+    def use_manual_route(self):
+        spec = self.spec = replace(self.spec, repo="banodoco/astrid-runtime")
+        self.load.return_value = spec
+        self.permit["cards"][self.key]["repo"] = spec.repo
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.job = replace(self.job, spec=spec, authority=d.proof_authority(self.permit, spec))
+        self.run.update(repository={"full_name": spec.repo}, event="workflow_dispatch")
+
+    def test_manual_product_keeps_one_dispatch_and_polls_its_receipt(self):
+        self.use_manual_route()
+        self.start()
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF", self.receipt())
+        self.assertEqual(self.dispatches, [dict(ref=f"task/{self.key}", inputs={"selectors": self.spec.proof},
+                                               return_run_details=True)])
+        self.assertEqual(self.listings, 0)
+        self.post.assert_called_once()
+
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
+        self.use_manual_route()
         self.api.side_effect = d.runner.ProofUnavailable("lost response")
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "RECONCILE")
@@ -139,6 +168,58 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.receipt()["status"], "RECONCILE")
         self.api.assert_called_once()
         self.post.assert_not_called()
+
+    def test_empty_then_unavailable_listing_resumes_only_the_same_push(self):
+        self.api.side_effect = [{"total_count": 0, "workflow_runs": []}, d.runner.ProofUnavailable("offline")]
+        initial = self.start()
+        self.assertEqual((initial["proof_state"], initial["run_id"]), ("listing", None))
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["attempt"], initial["attempt"])
+        self.assertEqual(self.receipt()["proof_deadline"], initial["proof_deadline"])
+        self.api.side_effect = self.hosted
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF", self.receipt())
+        self.assertEqual(self.receipt()["run_id"], self.run["id"])
+        self.assertEqual(self.dispatches, [])
+        self.worker.assert_called_once()
+        self.post.assert_called_once()
+
+    def test_lost_listing_read_recovers_without_redispatch_or_deadline_reset(self):
+        self.api.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual((row["status"], row["proof_state"]), ("PROOF_PENDING", "listing"))
+        self.api.side_effect = self.hosted
+        self.run.update(status="completed", conclusion="success")
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertEqual(self.receipt()["proof_deadline"], row["proof_deadline"])
+        self.assertEqual(self.dispatches, [])
+        self.worker.assert_called_once()
+        self.post.assert_called_once()
+
+    def test_ambiguous_push_listing_and_missing_pinned_id_never_dispatch(self):
+        self.api.side_effect = [{"total_count": 2, "workflow_runs": [self.run, dict(self.run, id=1)]}]
+        d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual(row["status"], "RECONCILE")
+        d.save(self.args.state_dir/(self.holder + ".json"),
+               dict(row, status="PROOF_PENDING", proof_state="active", run_id=None))
+        self.assertIn("receipt", d.tick(self.args)["holds"][0])
+        self.api.assert_called_once()
+        self.post.assert_not_called()
+
+    def test_legacy_dispatch_receipt_keeps_exact_manual_run_without_lookup(self):
+        initial = self.start()
+        initial.pop("proof_event")
+        d.save(self.args.state_dir/(self.holder + ".json"), initial)
+        self.run["event"] = "workflow_dispatch"
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertEqual(self.listings, 1)
+        self.assertEqual(self.dispatches, [])
+        self.post.assert_called_once()
 
     def test_unavailable_then_overdue_preserves_url_without_worker_block(self):
         initial = self.start()
@@ -210,7 +291,8 @@ class HostedProofTests(unittest.TestCase):
         clean.assert_not_called()
         self.assertEqual(self.receipt()["proof_state"], "failure")
         self.assertIn("failure", self.receipt()["reason"])
-        self.assertEqual(len(self.dispatches), 1)
+        self.assertEqual(self.dispatches, [])
+        self.assertEqual(self.listings, 1)
         self.post.assert_not_called()
 
     def test_changed_destination(self):
@@ -238,7 +320,7 @@ class HostedProofTests(unittest.TestCase):
 
     def test_changed_attempt_cancelled_or_wrong_job_cannot_publish(self):
         initial = self.start()
-        for run, job in [(dict(run_attempt=2), {}), (dict(conclusion="cancelled"), {}),
+        for run, job in [(dict(event="workflow_dispatch"), {}), (dict(run_attempt=2), {}), (dict(conclusion="cancelled"), {}),
                          (dict(inputs={"selectors": "other"}), {}), ({}, dict(name="unrelated")),
                          ({}, dict(conclusion="skipped")), ({}, dict(head_sha="stale"))]:
             with self.subTest(run=run, job=job), patch.dict(self.run, run), patch.dict(self.job_data, job):
