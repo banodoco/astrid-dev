@@ -2,7 +2,7 @@
 
 [Release 18 build](briefs/timeline-format.md) · [Release 19 integration](../19/briefs/timeline-integration.md) · [Scope PR](https://github.com/banodoco/astrid-dev/pull/4053)
 
-**Owner launch, 12 December 2026.** The shared Codex parent supervises the complete independent Plan 129 build under the [current format Go](briefs/timeline-format.md) and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. OCD-7 is complete. [D13](../../plans/129-open-creative-documents/inputs.md#owner-decisions) records the public development upstream and the verified free proof route. No spending, migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
+**Owner launch, 12 December 2026.** The shared Codex parent supervises the complete independent Plan 129 build under the [current format Go](briefs/timeline-format.md) and read-only preparation for Plans 130 and 102. This supersedes the earlier hold for that scope only. At most one RS1 and two R rounds per plan. OCD-7 is complete. [D13](../../plans/129-open-creative-documents/inputs.md#owner-decisions) records the public development upstream and the verified free proof route. Only the [Plan 129 Modal exception](briefs/timeline-format.md#standing-rulings) permits spending. No migration or publication. The [native Astra workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) was published first.
 
 ## One orchestrator and two dispatchers
 
@@ -18,7 +18,7 @@ The two ten-minute schedules are programmatic passes, staggered by five minutes.
 
 ## Model binding and capacity
 
-Record these model bindings in the actual [run template](../../agent/shared/run-contract/run.yaml) after verifying availability on the selected host.
+Until execution transfers, the serving Codex parent uses the following routes. Record these model bindings in the actual [run template](../../agent/shared/run-contract/run.yaml) after verifying availability on the selected host.
 
 | Work | Worker | Handling |
 | --- | --- | --- |
@@ -29,7 +29,21 @@ Record these model bindings in the actual [run template](../../agent/shared/run-
 
 If a model or venue is unavailable, leave the card unclaimed and identify the missing capability. A second Ember failure goes to the orchestrator for an explicit X escalation. Keep the existing branch and attempt history. Route changes never add review rounds.
 
-Three simultaneous disjoint tasks and three starts per pass **per lane across both models**, subject to lower account, host and provider limits. The CLI counts Ember separately. Compute remaining combined capacity before every claim, including open, in-flight and unresolved stale holders. A zero value for `--free` alone cannot stop Ember. Recheck global capacity and reservations on each claim. Keep one writer per function, including shared manifests and lockfiles. No concurrent work on the same board transition.
+Three simultaneous disjoint tasks and three starts per pass **per lane across all routes**, subject to lower account, host and provider limits. The CLI counts Ember separately. Compute remaining combined capacity before every claim, including open, in-flight and unresolved stale holders. A zero value for `--free` alone cannot stop Ember. Recheck global capacity and reservations on each claim. Keep one writer per function, including shared manifests and lockfiles. No concurrent work on the same board transition.
+
+### Plan 129 on Claude Code
+
+Apply the [owner ruling](briefs/timeline-format.md#standing-rulings) to new author assignments after the [lane handover](../../agent/shared/workstreams/hand-over-a-lane.md). Verify the named deployer, exclusive reservations, old writer stop and actual worker bindings before the first take. Moving orchestration alone leaves dispatch with its existing parent. Preserve the R19 read-only watch and the separate independent review route.
+
+| Card | Worker | Verify before accepting a result |
+| --- | --- | --- |
+| N | Muse Ember 1.1 Standard | Existing Ember runner, Contributor off, free window checked at every start |
+| X | GLM-5.4 via Modal | One isolated Codex CLI worker using the Modal provider for that process only. Verify the actual model, holder and cost receipt |
+| S | Fresh Claude Opus subagent | One bounded card per subagent. Verify Opus and the returned agent ID, then recover that same ID for follow-up |
+
+The [current dispatcher](../../docs/handoffs/2026-12-12-cloud-lane.md) has an Astra-specific X/S path. Never pass GLM or Opus through `--native-astra`. Before using the Claude routes, exclude those cards from the old queue and verify a single authorized claim, isolated checkout, pinned base and exact-head proof returned to the original holder. Hold any unsupported route and report it on [#4074](https://github.com/banodoco/astrid-dev/issues/4074). No fallback or extra queue.
+
+**Modal budget.** The serving deployer tracks one [Plan 129 cap](briefs/timeline-format.md#standing-rulings) on [#4075](https://github.com/banodoco/astrid-dev/issues/4075). Before each X start or retry, reserve its enforceable maximum against the cap less settled charges and all outstanding reservations. Serialize updates by holder and attempt. Reconcile against provider usage before releasing any balance. Carry totals and open reservations through handover. If cost is unknown, the limit cannot be enforced or the remaining balance is insufficient, hold X and report the blocker. Keep independent eligible work moving.
 
 ## Activation checklist
 
@@ -53,7 +67,7 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 ## First passes
 
-**Release 18.** The investigation, RS1 corrections and comparison are complete. [Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covers the standalone build. The [contract](https://github.com/banodoco/teimlein/pull/4) landed on `c2ce80892190a2a6afad81ca34dec2cd60a83d78`. The [joint proof](https://github.com/banodoco/teimlein/actions/runs/49020129734) passed. Follow the [parallel work agreement](briefs/timeline-format.md#parallel-work-after-ocd-7) for OCD-7a, OCD-8a and OCD-8b only. Keep later waits until verified integration. Rejoin for the demo and final review. Never publish without separate approval.
+**Release 18.** The investigation, RS1 corrections and comparison are complete. [Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covers the standalone build. The contract, clock, identity and reference corpus passed the [combined checks](https://github.com/banodoco/teimlein/actions/runs/49030947004) at the [verified plan tip](https://github.com/banodoco/teimlein/tree/20f5a6537f0402b6d1bc69a664514d45ac35d750). Follow the [parallel work agreement](briefs/timeline-format.md#parallel-work-on-text-inspection-and-rendering) for OCD-8, OCD-9a and OCD-10a only. Keep later waits until verified integration. Rejoin for the demo and final review. Never publish without separate approval.
 
 **Release 19.** While 129 runs, prepare the read-only compatibility inventory, sample projects, proposed selectors and external handoffs. Trace one Python and one JavaScript source with two placements, distinct controls and a changed media input. Record inspection, editing, rerendering, stale proxies and undo separately across App and Agent. Check Plans 125, 126 and 128 by installed version. Bring missing control edits back to the owner as explicit coverage gaps. Preparation cannot pass AOT-1. Start AOT-1 alone after the reviewed OCD-12 package and product baseline arrive. Then overlap AOT-2 with TE-1 after the reviewed Plan 100 NF-3 boundary and Plan 106 investigation are verified. Respect the [remaining joins](../../plans/130-adopt-open-timeline-format/integration.md).
 
@@ -61,9 +75,11 @@ A records PR needs green documentation tests and separate inspection of the prom
 
 Use one shared parent pointer every 15 minutes. Read both active briefs on main, reconcile each lane separately and use its own sign-off and board. Report cross-lane handoffs and unresolved decisions to the Lead. Verify both actual wake times. Stop a lane’s passes when it pauses or closes.
 
+For Plan 129, apply [the editing and OTIO decision](briefs/timeline-format.md#editing-and-otio) at each handoff. Check the relevant worker scope and proof before dispatch and the actual result before acceptance. At OCD-9c, verify the three interoperability findings before lifting dependent waits.
+
 > Hourly check-in as shared timeline orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/timeline-dispatch.md on banodoco/astrid-dev main.
 
 When eligible, the two staggered ten-minute Ember timers invoke the script directly under their respective lane permits. They open no chats and perform no agent check-ins. Each uses its own clean main checkout, the same state directory and shared base clones. Run preflight before enabling a timer. Keep unrelated work moving when another lane needs recovery.
 
 
-Set `"astra_transport": "native"` in each permit. An active Codex parent runs the supervised `--native-astra` pass and handles take/reply through proof. Never schedule an unattended native pass. Confirm the actual model and effort, preserve uncertain work, verify the current destination and exact run, then record the next owner and per-board cursors. Stop author admission at the current brief’s scope limit, and stop the corresponding timer on pause or closure. Retire the shared parent when both scopes finish or the owner stops it.
+For the Codex parent only, set `"astra_transport": "native"` in each Astra permit. An active Codex parent runs the supervised `--native-astra` pass and handles take/reply through proof. Never schedule an unattended native pass. Confirm the actual model and effort, preserve uncertain work, verify the current destination and exact run, then record the next owner and per-board cursors. Stop author admission at the current brief’s scope limit, and stop the corresponding timer on pause or closure. Retire the shared parent when both scopes finish or the owner stops it.

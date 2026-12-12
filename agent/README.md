@@ -34,6 +34,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [Work on an Astrid vision gap](shared/workstreams/gap.md)
 - [Full GPU validation](shared/workstreams/gpu-validate.md)
 - [Get to green](shared/workstreams/green.md)
+- [Hand over a lane](shared/workstreams/hand-over-a-lane.md)
 - [Hand over work](shared/workstreams/hand-over.md)
 - [Improve astrid-dev](shared/workstreams/improve.md)
 - [Iterate on one Astrid change](shared/workstreams/iterate.md)
