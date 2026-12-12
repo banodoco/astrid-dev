@@ -4248,12 +4248,54 @@ def _dev_task_branch_tips(ctx, row, repository):
     return names, [(name, tip) for name in names if (tip := _dev_remote_tip(repository, name))]
 
 
-def _dev_task_branch_tip(ctx, row, repository):
-    tips = _dev_task_branch_tips(ctx, row, repository)[1]
-    return tips[0][1] if tips else None
+def _dev_scratch_proof(ctx, board, row, message, proof, *, comment_id=None, retry=False):
+    """A retained focused proof can be submitted and recorded, never used by task accept."""
+    card = _DEV_READY_PROOF_CARD.match(proof[0])
+    repository, branch, sha = proof[1].casefold(), proof[2], proof[3]
+    if (not card or card[1] != row.task_id
+            or not re.fullmatch(rf"proof/{ctx.number}/[A-Za-z0-9][A-Za-z0-9._-]*", branch)):
+        raise ValueError("READY-PROOF must name the exact card and its plan's proof branch")
+    _dev_branch(ctx, repository)
+    author = message.from_session
+    holder = _DEV_HOLDER.search(row.progress)
+    chain = _dev_holder_chain(ctx, board, row.task_id)
+    if (message.from_role not in {"worker", author}
+            or message.run != _dev_board_run(ctx.workspace, board)
+            or not chain or chain[-1][0] != author
+            or (comment_id is not None and chain[-1][1] >= comment_id)
+            or (not retry and (not holder or holder[1] != author
+                               or _dev_open_reservation(ctx, board, row.task_id) != author))):
+        raise ValueError("scratch READY-PROOF requires the recorded holder's reservation on this board")
+    if _dev_remote_tip(repository, branch) != sha:
+        raise ValueError(f"scratch READY-PROOF must name the live tip of {branch}")
+    run_repo, run_id = _dev_accept_run(repository, proof[4])
+    if not run_id or run_repo.casefold() != repository:
+        raise ValueError("scratch READY-PROOF must name an Actions run in the same repository")
+    run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    if (not _dev_exact_green_run(run, sha) or run.get("head_branch") != branch
+            or run.get("path") != ".github/workflows/focused-proof.yml"
+            or (run.get("head_repository") or {}).get("full_name", "").casefold() != repository):
+        raise ValueError("scratch READY-PROOF requires green focused proof on the exact branch and SHA")
+    return f"https://github.com/{repository}/actions/runs/{run_id}"
 
 
-def _dev_close_task_commit(ctx, row, repository, merge, args):
+def _dev_close_scratch(ctx, board, row, repository, merge, args):
+    """Only after landing, with no task branch, verify the retained scratch against its own proof."""
+    if not getattr(args, "branch_retained", False) or getattr(args, "branch_deleted", False):
+        raise ValueError("scratch READY-PROOF requires --branch-retained without --branch-deleted")
+    item = _dev_linked_comment(ctx, board, args.ready_proof)
+    message, proof = _dev_ready_document(ctx.workspace, item.get("body") or "")
+    if (proof[1].casefold() != repository or proof[3] != merge
+            or (getattr(args, "task_sha", None) or merge) != merge):
+        raise ValueError("retained scratch must be the exact merged commit in its recorded repository")
+    retry = _dev_closed(row, ctx) and f"merged {merge}; READY-PROOF {args.ready_proof};" in row.progress
+    url = _dev_scratch_proof(ctx, board, row, message, proof, comment_id=item["id"], retry=retry)
+    if args.run != url:
+        raise ValueError(f"retained scratch requires the READY-PROOF run {url}")
+    return url
+
+
+def _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item):
     """The card's commit in the merge, as (sha, task branch or None).
 
     --task-sha, when given, is the card's commit. Otherwise any task branch
@@ -4267,14 +4309,12 @@ def _dev_close_task_commit(ctx, row, repository, merge, args):
         if not _dev_dependency_ancestor(repository, task_sha, merge):
             raise ValueError(f"{row.task_id}: merge {merge} does not contain --task-sha {task_sha}")
         return task_sha, None
-    names, tips = _dev_task_branch_tips(ctx, row, repository)
     for name, tip in tips:
         if _dev_dependency_ancestor(repository, tip, merge):
             return tip, name
     tried = [f"{name} at {tip}" for name, tip in tips]
-    if not tips and getattr(args, "ready_proof", None):
-        item, _ = _dev_issue_comment(ctx, args.ready_proof)
-        found = re.search(r"(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])", item.get("body") or "")
+    if ready_item:
+        found = re.search(r"(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])", ready_item.get("body") or "")
         if found and _dev_dependency_ancestor(repository, found[0], merge):
             return found[0], None
         if found:
@@ -4367,16 +4407,25 @@ def _dev_close_evidence(workspace, args, warnings=None):
             raise ValueError(f"{row.task_id}: merge is not on the recorded plan branch {repository}:{branch} "
                              f"(compare {merge[:12]}...{branch} is neither ahead nor identical)")
         release_merge = f"plan tip {tip} merged into release/{ctx.release}/main, "
-    task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args)
-    proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
-    args.session = _dev_close_session(workspace, ctx, args, warnings)
     board = _dev_board(ctx)
+    names, tips = _dev_task_branch_tips(ctx, row, repository)
+    ready_item = _dev_issue_comment(ctx, ready)[0] if ready and not tips else None
+    # A scratch proof must never fall back to the first SHA and "branch deleted",
+    # even with --task-sha or when the caller forgot --branch-retained.
+    if ready_item and re.search(r"(?m)^READY-PROOF[ \t]+[^\n]*[ \t]proof/", ready_item.get("body") or ""):
+        if release_merge:
+            raise ValueError("retained scratch must already be on the recorded plan branch")
+        proof = _dev_close_scratch(ctx, board, row, repository, merge, args)
+        kept = merge
+    else:
+        task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item)
+        proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
+        # An explicit task SHA may name a commit whose task branch still exists.
+        kept = task if task_branch else tips[0][1] if tips else None
+    args.session = _dev_close_session(workspace, ctx, args, warnings)
     claims = _dev_one_line(getattr(args, "claims_left", None), "none stated")
     review = _dev_one_line(getattr(args, "review", None), "not recorded")
     ready = ready or "none"
-    # Report the branch as it is: --task-sha or a READY-PROOF SHA can name the
-    # commit while the card's task branch still exists.
-    kept = task if task_branch else _dev_task_branch_tip(ctx, row, repository)
     branch_state = f"branch retained at {kept}" if kept else "branch deleted"
     # The closed line states only what close checked; cleanup is not checked.
     closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
@@ -5488,10 +5537,11 @@ def _dev_task_close_args(parser):
     parser.add_argument("--session", help="the closing session; an unrecorded one is only warned")
     parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
                         help="orchestrator only where lane brief grants merge authority")
-    # Accepted so earlier commands still run; not checked.
     parser.add_argument("--checkout", help="accepted; not used")
     parser.add_argument("--review", help="recorded in the closed line only")
-    for flag in ("--branch-deleted", "--branch-retained", "--worktree-removed"):
+    parser.add_argument("--branch-retained", action="store_true",
+                        help="with no task branch, verify the holder's retained proof/<plan>/ branch")
+    for flag in ("--branch-deleted", "--worktree-removed"):
         parser.add_argument(flag, action="store_true", help="accepted; not checked")
 
 
@@ -6232,7 +6282,9 @@ def _dev_submit_state(workspace, args):
         if role != "worker":
             raise ValueError("READY-PROOF is the task holder's format")
         _, proof = _dev_ready_document(workspace, document)
-        if not _dev_names_task_branch(ctx, _dev_task_row(ctx, args.card), proof[2]):
+        if proof[2].startswith("proof/"):
+            _dev_scratch_proof(ctx, board, row, message, proof)
+        elif not _dev_names_task_branch(ctx, row, proof[2]):
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
     else:
