@@ -51,6 +51,7 @@
         "scripts/test_dev_transitions.py",
         "scripts/test_dispatch_accept.py",
         "scripts/test_dispatch_load.py",
+        "scripts/test_dispatch_proof.py",
         "scripts/test_dispatch_refresh.py",
         "scripts/test_dispatch_workers.py",
         "scripts/test_ember_runner.py",
