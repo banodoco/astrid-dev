@@ -4,15 +4,15 @@
 
 **Goal:** Keep the project database and files local while approved cloud agents, generation APIs and a remote video renderer perform work, returning editable results with consent, cost controls and recovery.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.4
 
 **Estimate:** 9–15 engineering days for the Release 18 Agent slice, provisional until the worker and current Runtime contract are checked. Live trials and any Runtime migration are separate.
 
-**Waiting on:** scope, lane go, approved custody and provider choices. The two integrations wait on the shared host and SDK handoffs.
+**Waiting on:** Supervised 34/R18-0 acceptance and lane admission for the Dev main audit. Agent tasks require verified Release 18 refs. Custody waits on F3 and compatible Runtime authority. Managed selection and rented render have separate handoffs.
 
 **Start here:** read [Astrid development skill](../../agent/start.md), follow the [shared run contract](../../agent/shared/run-contract.md), and review [tasks](tasks.md) and [inputs](inputs.md). Priority, owner, estimate and status live **only** in [plans/index.md](../index.md).
 
@@ -39,7 +39,7 @@ Reuse the existing v3 backend descriptors and model catalogue, generation action
 
 ## Sequence and readiness
 
-[Release 18](../../releases/18/briefs/portable-generation.md) proposes the bounded C25-01/02 audit, C25-03 custody, C25-05 generation and rendering and related C25-06 proof. Use [tasks](tasks.md). The [original V1 scope](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/25-cloud-assist-v1) including C25-04 cloud agents and full C25-06 qualification stays at 0.4. No hosted database, new account system, App redesign, remote agent family, arbitrary timeline, new renderer or scheduler. [Plan 26](../26-fully-hosted-v2/plan.md) retains hosted persistence.
+[Release 18](../../releases/18/briefs/portable-generation.md) authorizes the bounded offline C25-01/02 audit, C25-03 custody, C25-05 generation and rendering and related C25-06 proof. The reviewed F3 contract and prior evidence can unblock engineering before full T8. C25-03 still requires landed F3 and focused replay. All final checks remain due. See [tasks](tasks.md). The [original V1 scope](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/25-cloud-assist-v1) including C25-04 cloud agents and full C25-06 qualification stays at 0.4. No hosted database, new account system, App redesign, remote agent family, arbitrary timeline, new renderer or scheduler. [Plan 26](../26-fully-hosted-v2/plan.md) retains hosted persistence.
 
 ## Interfaces and handoff
 

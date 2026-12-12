@@ -4,9 +4,9 @@
 
 **Goal:** Creators can see which local, RunPod and Modal combinations actually returned usable media on the selected release candidate and which remain unsupported.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** @AstridPseudon
+**Owner:** portable-generation-orchestrator
 
 **Estimate:** 2–4 engineering days for matrix design and evidence review. Hardware time and spend depend on approved cells.
 

@@ -2,8 +2,8 @@
 
 **Lane:** portable-generation
 **Releases:** 18
-**State:** running — supervision and offline records only. One supervised first attempt.
-**Go:** Owner, 12 Dec 2026 in the designated Codex session. Open this lane now. Plan 34 offline work on Dev main with full qualification retained and one final review. No worker until [#4065](https://github.com/banodoco/astrid-dev/pull/4065) and this brief are on main, readiness, claim and preflight pass. No product branch, GPU, paid use or publication.
+**State:** running — all seven projects open for offline engineering, with one supervised first task.
+**Go:** [Owner direction, 12 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805) in the designated Codex session. Start 34/R18-0 alone after the brief and [dispatcher](https://github.com/banodoco/astrid-dev/pull/4065) land, claim and preflight pass. Expand after acceptance. No GPU, paid use, live upload, deployment or publication.
 **Orchestrator:** route S, designated Codex session `01a266c5-867b-7000-b3de-8089d51846ab`, signing `portable-generation-orchestrator`.
 **Reviewer:** fresh independent native Astra Extra High session per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
 **Board:** [#4080, `board: lane portable-generation`](https://github.com/banodoco/astrid-dev/issues/4080) · [deployer #4081](https://github.com/banodoco/astrid-dev/issues/4081)
@@ -18,21 +18,21 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | After scope, go, D1/D2 and reconciliation of T8 and the Plan 132 baseline. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
-| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after F3 lands, the first GPU record is read and the earlier completion gate is met or explicitly varied. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
-| [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | After go and its D1/D2. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
-| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | After W4 lands and the owner lifts the pause for these rows. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
-| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | After go and confirmed install route. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
-| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit after go. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
-| [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | After go for offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
+| [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | Reconcile T8 and 132 at R18-0. Check CT-6 before changing the host. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
+| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after reviewed F3 lands, prior evidence is checked, CT-3 custody is resolved and the consumer replays the contract. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
+| [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | Use a pinned operator deployment and one job at a time in offline tests. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
+| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | The owner lifted the pause for this slice. Start after F3, E1 and W4 land and replay. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
+| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | Audit early. Verify the approved install route before IP1. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
+| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit early. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
+| [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | First supervised R18-0, then offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
 
-The first exception is Plan 34 on astrid-dev main. All other branch entries are planning metadata. Verify the approved Release 18 base, pins and each plan’s decisions before enabling its cards. R18-0 records work targets Dev main through a records PR. No product branches have been cut by this lane.
+Use astrid-dev main for records through PRs. Do not base a worker on the old Dev release ref. Agent `release/18/main` and all six Agent plan branches were cut from `release/17/main` at [fc7f5221](https://github.com/banodoco/astrid-agent/commit/fc7f52217183ef595262af63df6bab43e8863234) on 12 December. Verify actual tips and replay prerequisites before product work. Do not advance Runtime or change the shared release pins from this lane.
 
 **Strategy.** Keep generation, the public author journey and local return together until one installed candidate proves all three. The dependency chain runs from F3 through W4 and PG17-4 to both IP4 and MIX, then qualification and Q3. M5 also gates IP4. Every project can have work in flight as soon as its own prerequisites allow. There is no fixed number of concurrent projects, managers or lanes.
 
-**Parallel work.** After authority and each applicable R18-0, pursue 32’s contract, 133’s M1 and M2, 47’s installer baseline and 34’s offline evidence design independently. Inspect 12’s prerequisites and audit 25 early. Keep 17 paused. After F3 lands, release E1, M3 and C25-03 individually when their remaining conditions clear. After W4, 17 needs the narrow lift, IP2 needs both public references and RT2 needs RT1 and the reconciled host. After PG17-4, API1 can proceed even if render staging waits on 128. Do not delay unrelated tasks for a slow producer.
+**Parallel work.** After each applicable R18-0, pursue 32’s contract, 133’s M1 and M2, 47’s installer baseline and 34’s offline evidence design independently. Inspect 12’s prerequisites and audit 25 early. Hold 17 for its producer landings. After F3 lands, release E1, M3 and C25-03 individually when their remaining conditions clear. After W4, 17 needs the replayed public contract, IP2 needs both public references and RT2 needs RT1 and the reconciled host. After PG17-4, API1 can proceed even if render staging waits on 128. Do not delay unrelated tasks for a slow producer.
 
-**First dispatch.** Only 34/R18-0. Confirm one reservation, correct checkout, exact pushed head, hosted proof, outstanding claims, acceptance and cleanup before adding work. Then admit Q1 and Q2 in dependency order. Keep Q3 held. For later authorised plans check [repository capacity](../../../agent/roles/orchestrator/lane-orchestrator.md#rules) across both providers. After RS1, check three Astra cards in 32. After F3, check 12/E1, 133/M3 and 25/C25-03 independently.
+**First dispatch.** Only 34/R18-0. Confirm one reservation, correct checkout, exact pushed head, hosted proof, outstanding claims, acceptance and cleanup before adding work. Then admit Q1 and the independent R18-0 records of 133, 47, 25, 32 and 12 as slots and their own gates allow. Give downstream work a slot as soon as its dependencies and permitted paths clear. Q2 follows Q1. Keep Q3 held. Check [repository capacity](../../../agent/roles/orchestrator/lane-orchestrator.md#rules) across both providers. After RS1, check three Astra cards in 32. After F3, check 12/E1, 133/M3 and 25/C25-03 independently.
 
 **Landing rule.** A producer’s final task can finish before its plan lands. The orchestrator keeps the affected consumer waiting until the Lead merges the producer, the consumer branch includes that revision and its focused replay passes. Recheck changed pins. If Modal lands first, IP4 still verifies both Modal and Wan on the joined revision. A change to a shared function has one writer at a time. Disjoint edits can progress concurrently with a recorded merge order.
 
@@ -49,7 +49,7 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 - **Start.** Owner launch recorded here and on the lane board. Check main, scheduler, provider terms, shared state and holders before admission. Confirm an active plan and current permit. Never launch a second controller for the same pass.
 - **Dispatch.** Use Otto eligibility, reservation, dedicated workspaces, branch push, proof and cleanup. Ordinary passes use Muse Ember Standard for N. The parent takes each X and S through the supervised native handoff, checks model and base and immediately relays the worker’s actual final message after it stops. Preserve uncertain work.
 - **Proof.** Workers run focused CPU checks on pinned checkouts in the Agent worker environment or Dev checkout. The orchestrator verifies the merged result and owns full plan proof. A skipped or unexecuted required case blocks its claim. The Lead and Qualifier own installed and paid work under the [qualification bar](../qualification.md).
-- **Reviews.** Plan 34 has one final R, after Q3. The other review budgets remain proposed. Reserve capacity for due independent reviews before author starts. Use [review](../../../agent/roles/manager/review.md) on exact ranges. No author permit for reviewers.
+- **Reviews.** One final R per plan, after Q3 for 34. Plan 32 also has one RS1 before the contract fan-out. Count prior consumption and stop at each allowed maximum. Reserve capacity for due independent reviews before author starts. Use [review](../../../agent/roles/manager/review.md) on exact ranges. No author permit for reviewers.
 - **Check-ins.** Follow [lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence). Report changed bases, overdue decisions, proofs awaiting acceptance and ready work left undispatched with its reason.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md). The deployer uses mechanical task acceptance only. The orchestrator handles exceptions and opens plan PRs. The Lead lands 32, then 12 and 133 in either order. Land 17 after 12, 47 after 17 and 133, and 25 after 17 and the render handoff. Either 25 or 47 can land first. Recheck the other on the merged tree. Land 34 after the installed trials. Record each landing and replay the affected proofs on the joined candidate.
 
@@ -72,9 +72,17 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run) chain.
 - **Owner:** controls scope, exceptions, go, spend and publication.
 
+- **Plan board, Plan 34:** https://github.com/banodoco/astrid-dev/issues/4086
+- **Plan board, Plan 32:** https://github.com/banodoco/astrid-dev/issues/4087
+- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088
+- **Plan board, Plan 133:** https://github.com/banodoco/astrid-dev/issues/4089
+- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090
+- **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
+- **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
+
 ## Standing rulings
 
-- **Owner direction (12 Dec 2026).** This go supersedes the earlier lane hold for supervision and Plan 34 offline records. Preserve all remaining prerequisites, scope and spend limits. No paid fallback.
+- **Owner direction (12 Dec 2026).** All seven offline slices are open. Reviewed, landed F3 and documented review of the prior evidence can unblock engineering before full T8. Keep the bounded API 1 adapter and every final qualification obligation. The narrow Plan 17 lift covers only this exercise.
 - **Base decision.** Use the approved Release 18 integration point descended from Release 17. Never stack this lane on the raw 132 or 128 branches. Before 32, verify the CT-6 behavior on that base or agree a narrow reconciliation with the Lead. Before rented rendering, verify 128 and its matched Runtime. Hold the affected consumer alone. See the [rehearsal](../evidence/portable-generation/process.md#branch-and-dispatch-rehearsal).
 - **Release authority:** [Release 18](../../18.md#rulings) remains provisional. Its Lead decides cross-lane pins and merges within approved scope.
 
@@ -94,8 +102,8 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 
 ## Owner only
 
-- Before activating the other slices confirm their decisions, limits and bases. Resolve [32 D1/D2](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 D1–D3](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and the [17 narrow lift](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions).
-- Confirm explicit predeployed Modal selection, one-job limits, [managed targets, transfer limits and rented render](../../../plans/25-cloud-assist-v1/inputs.md#owner-decisions), installed pack policy and mandatory controls in the other plans. Require separate written cost, data, time, region and cleanup limits before any upload, deployment or charge. Only the owner can change scope, approve spend or authorize publication.
+- The [32 ordering and compatibility decisions](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 engineering scope](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and [17 author exercise](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions) apply to this lane only. Broader commitments remain open.
+- Use explicit predeployed Modal selection, one-job limits, [managed targets, transfer limits and rented render](../../../plans/25-cloud-assist-v1/inputs.md#owner-decisions), installed pack policy and mandatory controls in the other plans. Require separate written cost, data, time, region and cleanup limits before any upload, deployment or charge. Only the owner can change scope, approve spend or authorize publication.
 
 ## Launch
 
@@ -107,4 +115,4 @@ Resume portable-generation from the current brief, boards and shared receipts. V
 
 ## Status
 
-Read `python3 scripts/astrid_dev.py release status 18` and the lane board once opened.
+Read `python3 scripts/astrid_dev.py release status 18` and the lane board by cursor.

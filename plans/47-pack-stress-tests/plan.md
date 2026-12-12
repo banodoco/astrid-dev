@@ -4,15 +4,15 @@
 
 **Goal:** An author can install, use, update and roll back a separately distributed generation pack while a creator keeps working project media and understandable choices.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.3
 
 **Estimate:** 3–5 engineering days for the generation slice only
 
-**Waiting on:** Release 18 decision on the backend proof, lane go and the staged handoffs below. Frontend and mixed coverage remain separate.
+**Waiting on:** Supervised Plan 34 R18-0 acceptance and cleanup before the Dev audit. IP1 also requires verified Agent release and plan refs and confirmation of the existing approved installer. The producer waits below apply to IP2 and IP4. Frontend and mixed coverage remain separate.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 
@@ -32,7 +32,7 @@ Reuse [Plan 06](../06-packs/plan.md), the existing transaction tests and staged 
 
 ## Sequence and readiness
 
-Audit fixtures after the lane opens. Build the installer baseline after R18-0. Wait for landed F3 and W4 before IP2. Run the independent author journey when PG17-4 and M5 have landed. One writer owns the installed-pack fixture. Production fixes return to the owning plan with a minimal reproducer. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
+Audit the customer install route on the best available pinned source. Confirm it on the Release 18 base before IP1. Build the installer baseline after R18-0. Wait for landed F3 and W4 before IP2. Run the independent author journey when PG17-4 and M5 have landed. One writer owns the installed-pack fixture. Production fixes return to the owning plan with a minimal reproducer. Follow the [lane landing rule](../../releases/18/briefs/portable-generation.md#plans-and-order) on the [task cards](tasks.md). Verify producer ancestry and digests, replay focused success and refusal cases on the consumer branch and repeat after any pin change.
 
 ## Interfaces and handoff
 
