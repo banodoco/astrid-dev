@@ -3086,11 +3086,24 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if named is None or named == entry["holder"]:
                     del held[card]
             continue
+        start = _dev_start_ack(body) if kind == "ACK" else None
         for entry in held.values():
             holder = entry["holder"]
+            if start and post["reply_to"] in entry["reservation_ids"]:
+                # Only the first chat receipt starts this writer. Earlier messages cannot
+                # nudge it, and replaying the receipt is not fresh holder activity.
+                if entry["chat"] is None:
+                    entry["chat"], entry["base"] = start
+                    entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                    if post["sender"] == holder:
+                        entry["ref"] = post["id"]
+                continue
             if post["sender"] == holder:
+                answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
+                if start and not answers_resume:
+                    continue  # An ACK for another reservation is not this holder's reply.
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
-                if entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
+                if answers_resume:
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
                     entry["resume"], entry["stop"] = None, None
@@ -3103,16 +3116,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
-                elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                    # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
-                    # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
-                    entry["chat"], entry["base"] = _dev_start_ack(body)
             elif (kind == "RESUME" and holder in post["to"]
                   and (post["sender"] in orchestrators or post["sender"] in leads)):
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                entry["chat"], entry["base"] = _dev_start_ack(body)
-                entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
                     entry["resume"], entry["stop"] = None, None
