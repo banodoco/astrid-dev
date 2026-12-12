@@ -117,7 +117,7 @@ Measured result:
 - `status` is `preview`.
 - `would_status` is `accepted`.
 - `receipt` is `None`. No edit receipt exists for this case.
-- `canonical_document` and `document_digest` are present (`document_digest` `sha256:620da423eb30aecf15985e0230330d27be50fb01ef0330e61b5713f009690e61` in the reproduced run).
+- `canonical_document` and `document_digest` are present (`document_digest` `sha256:620da423eb30aecf15985e0230330d27be50fb01ef0330e61b5713f009690e66` in the reproduced run).
 - Original head unchanged after the preview: `film-parent-v1` with publication `txn-55c0651b2cd64255ae06e73f9708220a`.
 
 ### Projection of the preview document to flat render input
