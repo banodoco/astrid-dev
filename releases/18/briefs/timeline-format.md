@@ -2,8 +2,8 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** running — post-RS1 corrections and format decision
-**Go:** Owner, 12 Dec 2026. Proceed beyond RS1. Run RS1.1 then RS1.2 on the same inventory and run OCD-5a independently in parallel. Record the v0 decision at OCD-6 once the owner terms are settled. Keep the existing plan branch. No release landing, product changes, paid usage or publication.
+**State:** running — standalone R18 build authorized, decision record first
+**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. Record the approved v0 terms at OCD-6. Verify the private repository, branch identity and proof route before dispatching implementation. The orchestrator owns technical decisions and verified private merges. No Astrid release landing, product changes, migration, paid usage or publication.
 **Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
@@ -18,7 +18,7 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Owner go for the agreed tranche. The single RS1 round is closed. Implementation needs the recorded v0 decision, repository and terms. | Planning PRs to astrid-dev main. Design records on `banodoco/astrid-dev: release/18/plan-129` through the v0 decision. Independent repository, base, plan branch and SHA to record at OCD-6 before implementation. |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Record OCD-6 on the accepted evidence. Start OCD-7 only after OCD-6 and upstream verification. | Design records on `banodoco/astrid-dev: release/18/plan-129`. Planning PRs target main. Add the separate implementation mapping after private access and branch checks. |
 
 Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Record the actual package location, maintainers, license, CI and release route in Plan 129 inputs. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
@@ -31,7 +31,7 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 **Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including evidence locations, independent repository decision status and which design tasks are permitted.
-- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run OCD-1 alone. Then allow up to three independent work items on separate surfaces. Agree the example and the time/identity interface before splitting model, clocks and test data. Reconcile interfaces before parallel client and producer work. No implementation under design-only authority.
+- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run OCD-1 alone. Then allow up to three independent work items on separate surfaces. Agree the example and the time/identity interface before splitting model, clocks and test data. Reconcile interfaces before parallel client and producer work. The owner authorized the full independent build. A local repository alone cannot satisfy hosted proof.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree. The orchestrator reruns the published examples on a fresh CPU environment with pinned dependencies, no Astrid checkout or credentials. Verify decoded frames and audio, command results, hostile or missing input diagnostics and independent interpretation. Record any hardware-dependent claim left open.
 - **Reviews.** RS1 protects the grammar, extension boundary and implementation choice. R covers the combined standalone result before OCD-12. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). After delegation the orchestrator merges task branches. The orchestrator accepts one immutable candidate. Land independent code by the agreed upstream PR route. The Lead handles any release branch and the owner controls publication. Send the exact accepted package to both consumers.
@@ -92,8 +92,8 @@ Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. 
 
 ## Status
 
-[RS1 returned HOLD](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) on the [six design records](https://github.com/banodoco/astrid-dev/tree/becf9b9f63c012f191380857c689302a2d445a34/plans/129-open-creative-documents/evidence). Its only round closed with two nonblocking findings. Both findings touch the same inventory file. Prove each against the latest accepted plan tip. OCD-5a writes a separate record. Do not start a second RS1 round.
+[Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covers the full standalone scope. The owner retains ownership and publication control. The orchestrator manages development and verified private merges until a permanent maintainer is appointed. Preserve the existing review budget and independent final review.
 
-The reviewer recommends comparing a constrained OpenTimelineIO profile with a small editable document. The test would trim only the second placement, update its shared source while the first stays pinned, then reopen both and reject a conflicting revision. The owner has yet to choose the v0 scope, repository, rights and maintainers. Use the Go above for admission. Do not treat the reviewer’s suggested terms as an owner ruling.
+The [single RS1 round](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) closed. Both corrections and the representation comparison are in the [accepted evidence](https://github.com/banodoco/astrid-dev/tree/232950d85325708da30928fe3ff0ba5584982691/plans/129-open-creative-documents/evidence). Do not start another RS1. See [the approved terms](../../../plans/129-open-creative-documents/inputs.md#owner-decisions).
 
-Read `python3 scripts/astrid_dev.py release status 18` and the lane board once opened. Progress lives in the linked task tables.
+The intended private host is `banodoco/open-timeline`. The current integration could not create it. Keep the local seed separate from Dev and verify repository visibility, exact base, dispatch access and a no-cost proof route before activating its branch mapping. Leave the shared release branch untouched.
