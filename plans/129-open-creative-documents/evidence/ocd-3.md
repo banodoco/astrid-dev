@@ -47,7 +47,8 @@ Hand checks: 96 − 24 = 72 frames, so [0,72) is filled exactly. Output frame 71
 | Frozen dependency snapshot | A publication's closed per-placement record: definition revision, family, member, asset digest and selection source, as resolved at publication. Reopening uses it and ignores working defaults and working pins. It records digests and locators; it is not a byte store. | A working-document pin or selection |
 | Resolved asset | The member a placement evaluates to after selection, location and digest checks. | The family, or the display name |
 | Placement (use) | One use of a definition in a composition, with its own position, source offset and local overrides. Café-1 and Café-2 are two placements of one definition. | The definition itself |
-| Default-following scope (per family) | For one family, the placement carries no local member choice or pin. It resolves to that family's current default member. Trim, position and gain alone leave this unchanged. | Pinned for that family; a placement-wide state |
+| Inherited choice (per family) | The placement has no local member choice or pin for this family. R2 determines which shared choice it inherits. Trim, position and gain leave this unchanged. | A guarantee that the family default wins |
+| Default-following scope (per family) | R2 reaches the family default only when the placement, selected definition revision and document all lack a choice or pin for that family. | A placement-wide state |
 | Local scope (per family) | For one family, the placement carries its own member choice or asset digest pin. It is insulated from that family's default moves, for that family only. | A copy of the definition; insulation for other families |
 | Local override | A placement-owned value unrelated to asset identity: trim, source offset, track position, gain. It must survive a change of resolved member (Map 1) and never insulates member identity for any family. | A new definition, or a pin |
 | Composition alternative | A revision of a reusable composition definition (for example shot revision 7 versus 8). A placement follows the current revision or fixes one revision. Fixing the revision is not the same as freezing all resolved bytes. | An asset alternative, or a publication snapshot |
@@ -94,43 +95,57 @@ asset cafe-plate@rev8
 
 ## Placement scope: default-following and local
 
-Scope is decided per placement and per family. A placement may follow the default for picture and pin sound, or the reverse. The table reads once per family.
+Scope is decided per placement and per family. A placement may follow the default for picture and pin sound, or the reverse. The table reads once per family. An explicit document selection is separate from the family default even when both are stored in the document (C6).
 
 | Scope (for one family) | Stored on the placement | Effect of moving that family's default |
 | --- | --- | --- |
-| Default-following | No member choice and no asset digest pin for that family. Position, source offset and local overrides may still be present; they are not a selection. | The placement resolves to the new default for that family. All followers for that family move together. |
+| Inherited from the definition or document | No local member choice or asset digest pin for that family. | The winning shared selection under R2 stays in effect. Moving the family default alone leaves the chosen member unchanged. |
+| Default-following | No local member choice or asset digest pin, and no definition or document selection for that family. | The placement resolves to the new default for that family. All followers for that family move together. |
 | Local asset pin | Member identity plus asset digest pin for that family. | No effect for that family. The placement keeps the pinned member and bytes. |
 | Local alternative selection | A chosen member for that family, with or without an asset digest pin. | No effect on the choice for that family. Without a pin the member is named but its bytes are not fixed in the working document; publication must snapshot the resolved digest or refuse under a pinned-only policy (R10). |
-| Override only (still default-following) | Trim, source offset, position or gain. No asset choice and no pin. | Identity still follows the default for that family, and the overrides are kept unchanged (Map 1). An override alone never insulates identity. |
+| Override only (still inherited) | Trim, source offset, position or gain. No local asset choice and no pin. | The overrides stay unchanged. Identity moves only if R2 reaches the family default (Map 1). An override alone never insulates identity. |
 
 Rules that follow from the acceptance scope case:
 
-- Pin one use to the original, move the default, and only the follower changes ([acceptance](../acceptance.md#café-twice)). A local pin or choice is therefore a placement-local fact for one family. It is never written into the shared definition, and it never alters an existing publication; changing a published result takes a new publication.
-- Editing the shared definition (changing the plate) changes every default-following placement that uses it. Trimming one placement never edits the definition. The two operations target different objects and diagnostics must say which object was targeted. A trim, move or gain change on a placement does not pin its asset identity: the trimmed placement's media still follows the family default until a local member choice or asset digest pin for that family insulates only that selected identity.
+- Start with two family-default followers. Pin one use to the original, move the default, and only the follower changes ([acceptance](../acceptance.md#café-twice)). A local pin or choice is a placement-local fact for one family. It is never written into the shared definition, and it never alters an existing publication. Changing a published result takes a new publication.
+- Changing the shared plate in a new definition revision changes every use that follows that revision and inherits its plate choice. Trimming one placement never edits the definition. The two operations target different objects and diagnostics must say which object was targeted. A trim, move or gain change leaves the winning selection under R2 intact.
 - Local overrides are placement-owned and asset-unrelated. A member change must not rewrite them. The only exception is a capacity failure: if the new member cannot supply the requested source range, resolution reports the range failure (R9). It does not silently clamp the trim to fit.
 - Scope is per placement, per family. Pinning Café-1's picture asset says nothing about Café-1's sound, and nothing about Café-2. There is no placement-wide hidden pin, and any document-level selection is explicit and reported like any other scope (R2).
 
 ## Composition alternatives
 
-A reusable composition definition has revisions, just as a family has members, but the levels fix different things. Fixing a definition revision selects recorded definition content; it does not freeze all resolved bytes. In a working document, each level follows its own default unless fixed at that level:
+A reusable composition definition has revisions, just as a family has members, but the levels fix different things. First identify the fixed or current definition revision. Its recorded content supplies the composition choice, if any, to [R2](#resolution-and-pinning-rules-proposed), the sole working rule for member selection.
 
-| Choice | What it fixes | What still follows the default |
+| Working choice | What it fixes | What remains open |
 | --- | --- | --- |
-| Fix definition revision 7 | The definition content recorded at rev 7, including rev 7's recorded locators, selections and asset digest pins as recorded there. A revision identity covers that definition content, not the bytes behind its references. | Floating asset references recorded in rev 7 still follow their family defaults at resolution. Only asset references already digest-pinned in rev 7 are byte-fixed there. |
-| Follow definition default | The definition's current revision, whatever it now records | Everything inside follows that revision's own rules, plus any placement-local choice below. A new current revision replaces the recorded content wholesale. |
+| Fix definition revision 7 | Rev 7's recorded locators, selections and asset digest pins. Only references already digest-pinned there fix bytes at this level. | R2 still applies. With no local choice and no recorded member choice or pin, the placement inherits a document selection if present, otherwise the family default. A named member without a digest still selects that member but leaves its bytes floating. |
+| Follow definition default | The current revision supplies the recorded content. A new current revision replaces that content wholesale. | R2 applies to each family using the new revision's recorded choices. |
+| Document selection (one family) | The member for uses that inherit this document choice under R2 | The family default remains independently editable. Clearing the selection exposes that default for those uses. |
 | Placement-local asset pin or selection (one family) | Only that family's member identity and, with a pin, its bytes, for that placement | The definition revision choice and every other family |
-| Frozen dependency snapshot (publication, not a working choice) | Per placement: definition revision, family, member, asset digest and selection source, closed at publication | Nothing. Working default moves and new working pins do not alter the existing publication. |
 
-Precedence for one family in a working document, highest first: placement-local asset pin or selection; then the asset pin or selection recorded in the selected definition revision; then the family default. The definition-revision choice (fix one revision or follow the current one) only decides which recorded layer supplies the middle step; it does not promote floating references in that layer into frozen bytes. If a placement-local pin names a family that the selected definition revision does not have, resolution reports the missing family instead of borrowing another revision's asset. Publication is the only step that freezes resolved bytes for all placements at once (R10); a publication-shaped read uses the snapshot instead of this working order.
+If a placement-local pin names a family that the selected definition revision does not have, resolution reports the missing family instead of borrowing another revision's asset.
 
-Worked example — two levels (unnumbered, not a fifth map). Family `cafe-plate` default is member rev 8 / `D8`. Shot definition rev 7 records `cafe-plate` pinned to rev 7 / `D7`; shot rev 8 (the current definition default) records it floating, with no digest pin. (1) Follow rev 8, no local asset choice: resolves rev 8 / `D8`, source `family-default`, through rev 8's floating reference. (2) Follow rev 8, with a placement-local asset pin to rev 7 / `D7`: resolves rev 7 / `D7`, source `local-pin`; the local pin outranks both the followed revision's floating reference and the family default. (3) Fix shot rev 7, no local asset choice: resolves rev 7 / `D7`, source `composition-selection`; rev 7's recorded pin outranks the family default. Variant: if rev 7 had recorded `cafe-plate` as floating instead, fixing rev 7 alone would still resolve rev 8 / `D8` in the working document, because a revision fix does not freeze a floating reference. Publishing that variant either snapshots the then-resolved `D8` per placement or, under a pinned-only policy, refuses; neither outcome rewrites an earlier publication.
+**Worked example — definition revision and asset choice.** Begin with trimmed Café-2 and no local asset choice. Both picture members are available, match their symbolic digests and supply at least 96 frames. The `cafe-plate` family default stays at member rev 8 / `D8`. The current shot revision 8 records the family with no member choice or pin. Shot revision 7 records a pin to member rev 7 / `D7`. Apply the changes in order. Every row keeps the 12-frame trim, output [72,132) and source [24,84), so output frame 131 still shows source frame 83.
+
+| Working change to Café-2's inputs | Winning member | Source under R2 |
+| --- | --- | --- |
+| Follow shot revision 8. The document selects member rev 7. | rev 7 / `D7` | `document-selection` wins over the family default even though Café-2 has no local pin. |
+| Clear the document selection. | rev 8 / `D8` | `family-default` now wins because all stronger choices are absent. |
+| Select member rev 8 in the document. | rev 8 / `D8` | `document-selection` wins even though the member matches the family default. |
+| Fix shot revision 7, keeping the document selection. | rev 7 / `D7` | `composition-selection` wins through the revision's recorded pin. |
+| Select member rev 8 locally for Café-2 without a digest pin, keeping shot revision 7 fixed. | rev 8 / `D8` | `local-selection` overrides the recorded pin for this placement alone. |
+| Replace that local choice with a pin to member rev 8 / `D8`. | rev 8 / `D8` | `local-pin` now requires those exact bytes for Café-2. |
+
+Two variants start from the cleared document selection in the second row. Keeping shot revision 8 and adding a local pin to rev 7 gives `D7` by `local-pin`. Alternatively, if shot revision 7 recorded only the family, fixing that revision without a local choice would still give `D8` by `family-default`. Fixing a revision alone leaves a floating reference floating.
+
+**Publication (R10).** Publishing the latter variant snapshots the resolved `D8` or, under a pinned-only policy, refuses. Only publication freezes the resolved dependencies for all placements at once. A publication read uses its frozen snapshot in place of R2. Neither working choices nor a new publication rewrite an earlier snapshot.
 
 Cycle note: nested composition references must be acyclic for resolution ([acceptance conflicts](../acceptance.md#café-twice) require a cycle case). A cycle is a resolution refusal naming the cycle, not a partial evaluation. Clock and identity invariants for cycles belong to OCD-2; this file claims only the refusal shape.
 
 ## Resolution and pinning rules (proposed)
 
 - R1. Parse, inspect, format and validate never resolve media and never execute a producer. Resolution happens only in an explicitly admitted context (render, publish, export, or a named resolve query).
-- R2. Effective selection order in a working document, highest first, per placement and per family: placement-local asset pin; placement-local alternative selection; asset pin or selection recorded in the selected definition revision (`composition-selection`); document-level selection; family default. Fixing a definition revision chooses the recorded layer; it does not freeze floating references in it. A trim, position or gain override never appears in this order because it selects no member. Publication-shaped reads use the frozen snapshot instead (R10). The winning source is reported with every result (R12). A difference between scopes is not an error; it is the mechanism pins exist for (choice C3).
+- R2. For each placement and family in a working document, take the first present choice in this order — placement asset pin (`local-pin`), placement member choice (`local-selection`), pin or member choice recorded in the selected definition revision (`composition-selection`), document choice (`document-selection`), family default (`family-default`). Only absence allows the next choice. A failed check never triggers fallback. Fixing a definition revision selects its recorded content without freezing floating references. Trim, source offset, position and gain select no member. Report the winning source (R12). Different choices across scopes are valid (C3). Conflicting choices at the same scope are refused under R7. Publication reads use R10.
 - R3. A file locator resolves against the document's declared base, which for a portable example is the document folder. It never resolves against the process working directory, and a display name is never a locator. Querying by display name returns every matching placement; ambiguity is reported, not chosen.
 - R4. If an asset digest pin is present, candidate bytes must match it exactly. Mismatch is `DIGEST_MISMATCH`: hard failure for that placement, no substitution, no fall-forward to the default, no nearest-file guess.
 - R5. A claimed pin without a digest is `MISSING_DIGEST`. The placement stays in the document, `UNRESOLVED`. Publication of that placement is refused until a digest is supplied (choice C4). A floating reference with no pin claim may resolve by locator alone in a working document; at publication it is either frozen by snapshotting its resolved digest or refused under a pinned-only policy (R10), never published as if already frozen.
@@ -144,11 +159,11 @@ Cycle note: nested composition references must be acyclic for resolution ([accep
 
 ## Hand maps
 
-Shared setup for Maps 1–4, reset per Map. Family `cafe-plate`, role picture. Member rev 7 (digest `D7`, at least 96 frames) is the initial default. Member rev 8 (digest `D8`) is assumed to hold at least 96 frames wherever a Map moves the default to it; a shorter rev 8 would trigger R9 instead, and each Map says so where it matters. Café-1 at [0,72), source offset 24. Café-2 at [72,144), source offset 24. Both default-following for `cafe-plate` unless a Map says otherwise. Sound is the unchanged [0,144) score, 288,000 samples per channel, in every Map.
+Reset for each of Maps 1–4 independently of the worked example. Both uses share definition revision 7, which declares the picture family `cafe-plate` without a member choice or pin. The document makes no separate selection. Neither placement has a local member choice or pin unless a map adds one. Thus R2 initially reaches `family-default` for both uses. Member rev 7 (`D7`) is the initial default. Assume available, digest-matching members with at least 96 frames each (`D7`, `D8`) except where a map varies these conditions. Insufficient source coverage triggers R9. Café-1 starts at [0,72), Café-2 at [72,144), both with source offset 24. Sound is the unchanged [0,144) score, 288,000 samples per channel, in every map.
 
 ### Map 1 — Unrelated local override survives a default move
 
-Hand change, in order: (1) trim Café-2's end by 12 frames as a placement-local override; (2) move the family default from rev 7 to rev 8. The trim is unrelated to asset identity: it names no member and no digest, so it does not pin Café-2 for the `cafe-plate` family. Café-2 therefore stays default-following for that family and its media moves to rev 8 with Café-1, while the trim itself is unchanged.
+Trim Café-2's end by 12 frames, then move the family default from rev 7 to rev 8. The trim names no member and no digest. With no placement, definition or document selection, both uses still reach the family default. Café-2's media moves to rev 8 with Café-1 while its trim stays unchanged.
 
 | Object | Expected result | Hand check |
 | --- | --- | --- |
@@ -157,11 +172,11 @@ Hand change, in order: (1) trim Café-2's end by 12 frames as a placement-local 
 | Gap and score | Gap [132,144) black; score identical, 288,000 samples per channel | 12 gap frames; 144 / 24 × 48,000 = 288,000 |
 | Definition | Rev 7 definition not edited by the trim; rev 8 becomes the default member | The trim lives on the Café-2 placement only |
 
-Expected diagnostics: none. The point of Map 1: a default move changes identity for both followers, because a local trim does not pin identity, and changes no placement-owned fact. Only a local member choice or asset digest pin for the same family would insulate that identity. If rev 8 held fewer than 96 frames, Café-1's source [24,96) would fail R9 with `RANGE_EXCEEDS_MEMBER` and Café-2's [24,84) might still pass; neither range would be silently clamped.
+Expected diagnostics: none. The default move changes identity for both followers and changes no placement-owned fact. Any stronger choice under R2 would shield the affected use from that move. If rev 8 held fewer than 96 frames, Café-1's source [24,96) would fail R9 with `RANGE_EXCEEDS_MEMBER` and Café-2's [24,84) might still pass. Neither range would be silently clamped.
 
 ### Map 2 — Relocation of the document folder
 
-Setup: a self-contained folder `cafe/` holds the document and `media/cafe-plate.rev7.mov`. Both placements use the file locator `media/cafe-plate.rev7.mov` with pin `D7`. Hand change: move the whole folder, layout unchanged, from one absolute root to another. Resolve again from the new location, with a working directory elsewhere.
+A self-contained folder `cafe/` holds the document and `media/cafe-plate.rev7.mov`. Both placements select rev 7 by `family-default`. The member's file reference carries the locator `media/cafe-plate.rev7.mov` and digest pin `D7`, which verifies bytes without adding a placement choice. Move the whole folder, layout unchanged, from one absolute root to another. Resolve again from the new location, with a working directory elsewhere.
 
 | Variant | Expected result |
 | --- | --- |
@@ -179,7 +194,7 @@ Reset ranges to the before-trim state ([0,72) and [72,144)) so only selection va
 | Object | Expected result | Why |
 | --- | --- | --- |
 | Café-1 | [0,72), source [24,96), resolves rev 7 / `D7`, source `local-pin` | Local pin outranks the family default (R2). This is the acceptance scope case: pin one use, move the default, only the follower changes. |
-| Café-2 | [72,144), source [24,96), resolves rev 8 / `D8`, source `family-default` | No local selection, so the new default applies. Output 72 shows source 24 of rev 8. |
+| Café-2 | [72,144), source [24,96), resolves rev 8 / `D8`, source `family-default` | No placement, definition or document selection intervenes. Output 72 shows source 24 of rev 8. |
 | Report | Names the overridden default for Café-1 (`local-pin` over `family-default` rev 8 / `D8`, basis recorded) | Cross-scope difference is reported, not an error (R2, R12; choice C3) |
 
 Hand change, second half: a merged or hand-edited document now carries two local pins on Café-1 for the same family: rev 7 / `D7` and rev 8 / `D8`.
