@@ -310,7 +310,7 @@ def release_brief(text: str, *, strict: bool = True, root: Path | None = None) -
     header = re.split(r'^## ', text, maxsplit=1, flags=re.M)[0]
     fields: dict[str, list[str]] = {}
     for key, separator, value in key_value_lines(header, style="bold"):
-        if separator and key in {"Release", "State", "Kind"}:
+        if separator and key in {"Release", "State", "Kind", "Release lead", "Opened"}:
             fields.setdefault(key, []).append(value)
     title_match = RELEASE_TITLE.search(header)
     # Duplicated release headings or membership sections are ambiguous
@@ -364,6 +364,8 @@ def release_brief(text: str, *, strict: bool = True, root: Path | None = None) -
         "title": title_match.group(2) if title_match else None,
         "state": fields.get("State", [None])[0],
         "kind": kinds[0] if kinds else "patch",
+        "lead": fields.get("Release lead", [None])[0],
+        "opened": fields.get("Opened", [None])[0],
         "highlight": sections["Highlight"],
         "plans": plans,
         "plan_links": links,
