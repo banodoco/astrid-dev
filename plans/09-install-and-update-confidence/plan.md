@@ -64,7 +64,7 @@ IU-14 ships first, in Release 13 (owner, 12 Nov); then the gate (IU-15), before 
 
 ## Completion
 
-Under [D9](inputs.md#owner-decisions), prove the shipped installers and Agent stop before exceeding the budget on each destination. Include allocations that disappear between observations. Prove normal installation and recovery still work. Keep the App pin blocked until all five targets have measured receipts on one eligible revision.
+Under [D9](inputs.md#owner-decisions), prove the shipped installers and Agent enforce the aggregate file budget on each destination before writing. Measure directory and filesystem metadata separately and include that allowance once in the same revision’s capacity total. Include allocations that disappear between observations. Prove normal installation and recovery still work. Keep the App pin blocked until all five targets have measured receipts on one eligible revision.
 
 On the frozen candidate, hosted evidence on all three routes records each stage: install the current release, create lived-in state, update while busy, force failure and rollback, check the project, update again, uninstall keeping data, reinstall and reopen. Also prove the Windows locked-file case, Linux Release 10 Hivemind, and disk refusal before download. One attended Windows 11 non-admin Defender-on run and one Apple Silicon Mac run use the same script and capture service-manager output; an early diagnostic session and final sessions are batched with Plans 10, 30 and 80. Every matrix cell passes or is a named limit; one independent review round closes the work.
 
