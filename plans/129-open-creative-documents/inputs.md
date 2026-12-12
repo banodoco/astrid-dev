@@ -43,7 +43,11 @@
 
   The owner retains ownership. The orchestrator manages technical decisions, development and verified private merges pending appointment of a permanent maintainer. Apply Apache-2.0 to original code, CC BY 4.0 to original specification prose and CC0 to original synthetic fixtures where rights permit. Preserve third-party rights. No public release, publication, paid use, product change or migration.
 
-  The intended private repository is `banodoco/open-timeline`. The independent local Git repository `open-timeline` has `main` and `release/18/plan-129` at `1b4ed268ba7c4eb10355c07421955406f36119d2` with governance and license texts. GitHub denied creation to the integration. No hosted base is asserted. Verify private visibility and exact remote refs, permissions and no-cost CI before enabling implementation dispatch. Land reviewed changes by private PR and retain an immutable candidate for the two consumers.
+  The independent local Git repository `open-timeline` has `main` and `release/18/plan-129` at `1b4ed268ba7c4eb10355c07421955406f36119d2` with governance and license texts. Land reviewed changes by private PR and retain an immutable candidate for the two consumers.
+
+- **D12 — Implementation host (owner, 12 Dec 2026).** The owner supplied a replacement repository and approved changing its visibility to Private and seeding it while empty. This supersedes the proposed destination in OCD-6. Use the repository identity recorded in the shared parent handoff. Never infer the GitHub target from the local directory name.
+
+  Require GitHub visibility `private` before uploading. The boolean `private` can also be true for `internal`. Verify the repository identity and check all remote refs before the initial push. Preserve any existing history. Confirm both hosted branches, task and PR permissions, and passing and failing focused tests with a verified no-cost runner before enabling the implementation mapping. Keep OCD-7 waiting until those checks pass.
 
 ## Source identities
 
