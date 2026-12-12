@@ -68,7 +68,7 @@ Rejected:
 
 **Review rounds:** RS1, at most 1 round, on the gate (AG-1), the clip-data decision (AG-A8) and the frame-rate contract (AG-A9). Every later card relies on these: a late finding in the gate would mean re-proving every landed card, and one in either contract would mean redoing the fixtures. Final R, at most 2 rounds. Both are done by the high-judgment review role. The owner confirms.
 
-**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
+**Run start:** Pending — the Release 18 [agent-green lane brief](../../releases/18/briefs/agent-green.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. On the go, replace this with the pointer form `Lane [agent-green](../../releases/18/briefs/agent-green.md): the brief records the owner's go, authority and limits.` The retired [Release 17 green brief](../../releases/17/briefs/green.md) and the run records below are history, not current authority.
 
 **Historical Release 16 run authorization (inactive):** Authorized by Hannah on 24 November 2026 in session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph, confirming D1 and D3–D15 as recommended (D12 was already decided). It covered every task in [tasks.md](tasks.md): AG-0 to AG-2, AG-P1, AG-P2, Wave A, RS1, Wave B, Wave C, AG-10 and R. This session is no longer accountable for the plan.
 Historical/inactive Release 16 run details below; they do not authorize Release 17 work.
@@ -84,6 +84,8 @@ Historical/inactive Release 16 run details below; they do not authorize Release 
 ## Owner decisions
 
 - **STOP:** The owner lifts the STOP on astrid-dev#1826; the green lane resumes astrid-agent#618 (AG-1). (owner, 30 Nov 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9))
+- **Fifth lane in Release 18, on Claude (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** asked whether Plan 91 (get Agent's test suite green, about 1,874 failures in ~150 causes) should come back into Release 18 as a fifth lane run on Claude — Opus re-measures and categorises and reviews every batch for cheating, Sonnet workers fix ordinary causes and Opus the hard ones, skipping files Release 17's open plans touch until it freezes, and lifting the old stop on #1826 — the owner answered, verbatim: "Yes, fifth lane now". It overrides the run contract's Codex-first default for this lane only. Claude workers are primary: Sonnet for `N`, Opus for `X` and `S`, an Opus orchestrator, and an independent Opus reviewer per batch. The plan lands only in astrid-agent `release/18/plan-91`, then `release/18/main`, never `release/17/*`. It bases on Release 17's Agent release-branch head `f7efe996fec5c32a7d6be3f73211ed6a4362282d`, merging forward and preserving `release/16/plan-91` at `514499debc902643a03aee3f0ed68b710c5d3ead` and draft astrid-agent#618. Workers iterate with local pytest in their own containers. Hosted CI only confirms batches by test id, and pauses while a Release 17 landing or qualification run is queued. Files touched by Release 17's open Plans 38, 121, 63, 09, 94 and 122, and by the dependable and H3 lanes' Agent work, wait for Release 17's freeze. Harm-class product bugs found go to the Release 17 Lead first; other product bugs go to Release 18's sweep (Plan 135) as issues. The [triage rules'](tasks.md#triage-rules) anti-hiding bar is unchanged: no loosened assertion, skip, widened deadline, stub input or growing baseline. The [agent-green brief](../../releases/18/briefs/agent-green.md) holds the phases and limits.
+- **Release names (Lead, 12 Dec 2026):** D1's release, and the `release/16/*` names in D4, D7 and D15, now read as Release 18 and `release/18/*`; this is the Lead's reading, not an owner decision.
 
 On 24 November 2026, in this plan's session, Hannah answered D12 and agreed in conversation with the other recommendations below. On the same day, in the run's launch message (session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph), she confirmed D1 and D3–D15 as recommended, so every row below is decided. D2 and D12 were decided earlier.
 
@@ -107,6 +109,7 @@ On 24 November 2026, in this plan's session, Hannah answered D12 and agreed in c
 
 ## Source identities
 
+- **Release 18 base (12 Dec 2026):** astrid-agent `release/18/plan-91`, not yet cut, from `f7efe996`, landing in `release/18/main`; the lane's Phase 0 re-measures there and re-checks every overlap against Release 17's open plans ([brief](../../releases/18/briefs/agent-green.md#plans-and-order)). The bullets below record the Release 15 and 16 bases and are history.
 - astrid-agent `release/15/main` at `b324d7c1`: measured above. The head on 24 November is `a09ea669`, and the critique and ambiguity passes read it; its runs were cancelled. AG-0 cuts from the head of the day and re-measures.
 - astrid-agent `main` at `c0ad6b54aadd21630d98bb5039613e37efe92a8f` (the published Release 14): measured for comparison.
 - astrid-agent `release/14/plan-39` at `2ef74155a1a984101408b19b4e1e4fd274f3178e`: reference only; nothing is ported.

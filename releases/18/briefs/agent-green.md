@@ -1,0 +1,112 @@
+# Lane brief — Agent green
+
+**Lane:** agent-green
+**Releases:** 18
+**State:** prepared; written 12 Dec 2026 after the owner brought Plan 91 back into Release 18 as a fifth lane, run on Claude; awaiting the owner's go on this brief
+**Go:** Pending — the owner's go on this brief.
+**Orchestrator:** route S, hosted: a Claude Opus cloud session that holds the moving ceiling and landing correctness and also holds the manager role Plan 91's `tasks.md` names, signing `agent-green-orchestrator`; session not yet started.
+**Reviewer:** an independent Claude Opus session per batch, separate from every author in that batch and from the orchestrator, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
+**Board:** `board: lane agent-green`, the orchestrator's board, opened at launch. It also serves as Plan 91's board.
+
+This brief is the orchestrator's master document ([orchestrator](../../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the agent-green lane runs. Its plan, order, rulings and limits live here; the [release page](../../18.md) and Plan 91's `tasks.md` link to it and never copy it. It replaces the retired [Release 17 green brief](../../17/briefs/green.md) for Plan 91 only.
+
+## Outcome
+
+A red Agent check means a new regression. Every job of the Agent's `CI` and `Lanes` workflows is green on `release/18/main`, and on `main` once Release 18 is published, and stays green; `Chat service` and the two Windows workflows stay green. Each failing test is fixed at its cause, retired or made redundant under D5 with a citation, or left visibly red on the ceiling with an issue. Nothing is hidden. The ceiling is empty or holds only owner-accepted D3 and D6 entries, and the required checks are listed for the owner to turn on.
+
+The [10 Dec Agent `main` run](../evidence/scoping/2026-12-12-plans-infra-green-install.md#ci-today) failed about 777 unit tests with about 326 errors, 13 on darwin, and every integration shard and opt-in: roughly flat against the 24 Nov measurement (1,874 distinct failing job and test ids in about 150 causes). Plan 39 (Runtime and App) stays out of this lane and release; it follows once the Agent proves the method.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [91 Agent main green](../../../plans/91-agent-main-green/plan.md) | 18 | Phase 0 at launch. Phase 1 after Phase 0's evidence is published and AG-1's gate rejects its injected failures. Phase 2 after Release 17's freeze. Phase 3 after Phases 1 and 2 | astrid-agent `release/18/plan-91`, not yet cut, from Release 17's Agent release-branch head `f7efe996fec5c32a7d6be3f73211ed6a4362282d`; it lands in `release/18/main` (now `fc7f5221`, which `f7efe996` is 30 commits ahead of). astrid-dev `release/18/plan-91` for records |
+
+These are the lane's phases; R18-0 maps the plan's tasks onto them.
+
+- **Phase 0, at launch.** R18-0: cut the plan branch, then carry draft [Agent #618](https://github.com/banodoco/astrid-agent/pull/618) (AG-1, head `c2d423de` on `claude/happy-tesla-3ldban`) forward onto it by merge. Keep `release/16/plan-91` at `514499debc902643a03aee3f0ed68b710c5d3ead` and #618 as recorded. Re-measure every `CI` and `Lanes` job on the base by distinct (job, test id), from complete `-rA` logs, counting each job's tests ([green §2](../../../agent/shared/workstreams/green.md#2-measure)). CI [49029954194](https://github.com/banodoco/astrid-agent/actions/runs/49029954194) and Lanes [49029979782](https://github.com/banodoco/astrid-agent/actions/runs/49029979782) were dispatched on `f7efe996` and in progress on 12 Dec. Use them if every job has a usable result. Otherwise dispatch under the pause rule. Seal the result as `ci/agent-ceiling.tsv`, keyed by job family. Refresh the cause triage on Opus with `evidence/cluster_failures.py` and `evidence/make_wave_c.py`. Re-sort the prune pass and Waves A–C, and mark each card free or held against Release 17's files. Rewrite the cards in `tasks.md`, then publish the evidence under `plans/91-agent-main-green/evidence/release-18-f7efe996/` and post STATUS.
+- **Phase 1.** Fix the free cards in wave order: AG-P1 and AG-P2 first, then Wave A, RS1 (AG-1, AG-A8 and AG-A9, if free), Wave B, then Wave C from RS1's regenerated list.
+- **Phase 2.** After Release 17's freeze, merge `release/17/main` forward and re-measure the held files. Then run the held cards in the same wave order. AG-A8, AG-B7 and AG-B10 (Plan 121's selectors), the Plan 38 custody tests (D3) and the installer cards AG-A5 and AG-B5 (Plan 09) are expected here.
+- **Phase 3.** AG-2 lists the required checks (D4), and the owner turns them on. AG-10's three green nights then one green run on `release/18/main`, then the final R.
+
+**Critical handoffs.** Phase 0's sealed ceiling is the artifact every batch compares with; its first consumer is AG-1's injected-failure review. RS1's verdicts on the gate, the clip-data decision (D13) and the frame-rate contract (D8) gate Wave C's regeneration. Release 17's freeze gates Phase 2. Its focused replay is the held files' re-measure on the merged-forward base.
+
+**Rehearsal and early work.** No [lane rehearsal](../../../agent/shared/workstreams/sense-check.md#rehearse-a-lane) verdict yet; the Lead links one here before asking for the go. The early start is recorded under Standing rulings ([early work](../../../agent/shared/workstreams/scope-release.md#decide-what-can-start-early)).
+
+## Queue
+
+[Plan 91 tasks](../../../plans/91-agent-main-green/tasks.md). Its first line asks for the R18-0 rewrite to this brief and Phase 0's results.
+
+## How it runs
+
+**Option:** hosted, on Claude. The orchestrator manages Plan 91 itself. It runs one Claude worker per card in its own container and worktree: Sonnet for `N` cards, Opus for `X` and `S`. This lane's owner ruling replaces the run contract's Codex-first default ([Codex in Claude cloud](../../../agent/shared/workstreams/codex-in-claude-cloud.md)) and its [route table](../../../agent/shared/run-contract.md#routing-and-bindings). There are no Codex workers, no managers and no deployer.
+
+- **Start.** After the owner's go and launch, follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure). Verify astrid-dev main carries this brief with State `running` and the go, and that Plan 91 is in [Release 18's Included plans](../../18.md#included-plans). Check the heads: `f7efe996`, `release/18/main`, `release/16/plan-91` and #618. Check whether Release 17 has frozen, and whether a Release 17 landing or qualification run is queued. Open the lane board and post STATUS naming R18-0 and Phase 0. Post one line on the old mailbox [#1826](https://github.com/banodoco/astrid-dev/issues/1826) saying its STOP is lifted and the run continues on the lane board.
+- **Dispatch.** The orchestrator alone dispatches, on each card's [route](../../../agent/shared/run-contract.md#routing-and-bindings) as bound above. Run at most 5 open writers, one card per worker and one writer per function. A held card waits for Phase 2 and is never split to dodge the hold. Before a card touches a file another Release 18 lane reserves, post the function list on that lane's board and the [Lead board #4341](https://github.com/banodoco/astrid-dev/issues/4341). Workers follow the [triage rules](../../../plans/91-agent-main-green/tasks.md#triage-rules) and never touch the ceiling. A card at twice its size stops: `N` moves to `X`, and `X` to `S` or the owner (rule 6).
+- **Proof.** Workers iterate and prove with local pytest in their own containers: `bash scripts/worker-env/agent-setup.sh`, then `bash scripts/worker-env/agent-pytest.sh -q -rA <files>` on the card's files. Each card's ids must be red on the base and green on the task head. A `baseline-diff.py` run over files that import the changed code must show no new failure. Hosted CI only confirms by test id. After up to five accepted cards, the orchestrator dispatches full `CI` and `Lanes` on `release/18/plan-91` and compares them with the ceiling by `env/baseline-diff.py`. A new or missing id fails the batch; NO-RESULT is never a pass. Env and flaky cards the container cannot reproduce are confirmed in their batch, or by one `tests` and `repeat` dispatch of their own ids where rule 3 needs 20 trials. Only the orchestrator edits the ceiling, and only to remove ids that passed in a hosted batch run.
+- **Reviews.** Each batch gets an independent Opus review, read-only, on the exact batch range, before its cards stay merged. The reviewer checks each change for hiding: a loosened or deleted assertion, a skip, xfail or deselect, a widened deadline, timeout or retry, a stub or default input, ceiling growth, or a deletion without a D5 citation or covering test. Each deletion list gets the D5 check. A finding reverts or reworks its card. Plan review rows: RS1 at most 1 round, final R at most 2 rounds, each by a fresh Opus reviewer. The orchestrator records rounds used and turns findings into R rows or recorded declines.
+- **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) using the table below.
+- **Merges.** The orchestrator owns [task acceptance](../../../agent/shared/pipeline.md#branches-and-pull-requests). It merges cards into `release/18/plan-91`, reverts any card whose batch shows a new failure, and merges `release/18/main` forward. It opens the plan PR into `release/18/main`. The Lead lands it after RS1 and at each phase's end, each with a by-id CI comparison, and never into `release/17/*`.
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | ceiling count and ids cleared; batch run in flight; Release 17 freeze and any queued Release 17 landing or qualification run; held-file list changes; product-bug issues filed | lane done |
+| Zoom-out | off | none | — |
+
+Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
+
+## Roles
+
+- **Orchestrator:** accountable for Plan 91 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may: cut and merge forward the plan branch; dispatch hosted runs within the pause rule; ratchet the ceiling down; split or re-route a card; move a card between Phases 1 and 2 as the held-file list changes; and edit Plan 91's records.
+- **Plan boards:** Plan 91 uses the lane board; mailbox #1826 takes no new work.
+- **Workers:** Claude, one per card in its own container: Sonnet for `N`, Opus for `X` and `S`.
+- **Reviewer:** one independent Opus reviewer per batch and per [review](../../../agent/roles/manager/review.md) row, never an author of the work reviewed.
+- **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run); the Lead for cross-lane and release decisions.
+- **Owner:** see Owner only.
+
+## Standing rulings
+
+Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this lane adds or narrows.
+
+- **Fifth lane, on Claude:** Plan 91 is back in Release 18 as its own lane. Opus re-measures, categorises and reviews every batch for cheating. Sonnet workers fix ordinary causes and Opus the hard ones. Files Release 17's open plans touch wait for its freeze, and the old STOP on #1826 is lifted. Claude workers are primary, overriding the run contract's Codex-first default for this lane only. The owner's words: "Yes, fifth lane now" ([Plan 91 inputs](../../../plans/91-agent-main-green/inputs.md#owner-decisions); owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Early start:** Release 18 opens while Release 17 is unpublished. This lane lands only into astrid-agent `release/18/plan-91`, then `release/18/main`, never `release/17/*`. It bases on `f7efe996`, merging forward and preserving `release/16/plan-91` at `514499de` and draft #618. Release 17's CI comes first: pause this lane's hosted runs while a Release 17 landing or qualification run is queued, and stop if Release 17's Lead reports contention. When Release 17 publishes, merge `release/17/main` forward and re-measure the affected files (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Release 17's files wait:** Phase 2 holds any file touched by Release 17's open Plans 38, 121, 63, 09, 94 and 122, or by the dependable and H3 lanes' Agent work. Phase 0 records the list from those plans' open Agent branches against `release/17/main` and their open rows' scopes. It is refreshed before each batch (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Product bugs:** a bug found is filed as an issue. A harm-class bug (data, install or update damage, a film that cannot render) goes first to Release 17's Lead on [#2696](https://github.com/banodoco/astrid-dev/issues/2696). Any other goes to Release 18's sweep ([Plan 135](../../../plans/135-release-18-friction-sweep/plan.md)) through the fixes lane's board. Its ids stay visibly red on the ceiling with the issue link under D6 (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Anti-hiding bar:** unchanged. No loosened assertion, skip, xfail, widened deadline, stub input or growing baseline. A change to an assertion's meaning, a product deadline (D14) or a Runtime release (D8) is the owner's (owner, 24 Nov 2026; restated 12 Dec 2026).
+- **Known red:** none ruled yet. Phase 0's ceiling is the lane's known-red list until it is empty.
+
+## Context
+
+- **Decisions and their reasons:** the [infrastructure, green and install scoping](../evidence/scoping/2026-12-12-plans-infra-green-install.md#plan-91-agent-main-green) gives the current CI state, collisions and size (55–72 engineering days). Its back-burner recommendation is superseded by the owner's fifth-lane decision. [Plan 91 inputs](../../../plans/91-agent-main-green/inputs.md#owner-decisions) hold D1–D15 and the planning evidence. The [AG-0 measurement](../../../plans/91-agent-main-green/evidence/release-15-514499de/README.md) and the [critique](../../../plans/91-agent-main-green/evidence/critique.md) are the method's record.
+- **Skills:** [get to green](../../../agent/shared/workstreams/green.md) (mode B), [iterate](../../../agent/shared/workstreams/iterate.md), the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md) and the [review workstream](../../../agent/roles/manager/review.md). Plan 91 writes `cluster_failures.py` and `make_wave_c.py`, which belong in `env/` next.
+
+## Cut line and coordination
+
+- **Never slips:** the anti-hiding bar, and a ceiling that only falls. No batch lands new or missing red on `release/18/main`.
+- **Moves first:** the long tail and Phase 3 (Wave C rows still open, AG-10 and the final R), carried to a later release with the ceiling still in force. The lane gates nothing in Release 18's qualification.
+- **Release 17:** Plan 121 owns the commit-contract repairs in `sync.py` failure handling and `_commit_patch.py` inverse images. AG-A8, AG-B7 and AG-B10 supply failing selectors and verify the joined result after the freeze. Plan 38 owns the custody and host-spawn tests (D3). Plan 09 holds the installer files.
+- **Portable generation:** Plan 32 holds the machine-host files: `astrid/core/execution/{generic_host,machine_host,machine_attempts,machine_run,target_provider}.py`, `astrid/sdk/{generation,invocation}.py` and `machine_protocol.py`. A card that needs them (AG-B11 at least) posts its function list on [#4080](https://github.com/banodoco/astrid-dev/issues/4080) and waits for agreement.
+- **OpenShell and fixes:** OpenShell's 15-2 edits `astrid/core/execution/custody_broker.py`. Plan 135's Agent rows and Plan 30's installer and update rows are the fixes lane's. Overlaps are settled function by function on each other's boards, and the Lead rules disputes.
+- **CI:** Release 17's runs first, then the other Release 18 lanes. This lane runs one hosted batch at a time, and at most two Agent CI runs run at once release-wide. The Lead staggers release-branch runs. Once AG-1 works, every completed `release/18/main` run is also compared with the ceiling (D7).
+
+## Owner only
+
+- Scope, including Plan 39's entry and any change to the support line (D5).
+- Money, including any paid runner.
+- Required-check settings and branch protection (D4).
+- Credentials.
+- The plan's reserved calls: D3 and D6 ceiling acceptances, D8's Runtime release, D14's product deadlines, and the go on this brief.
+
+## Launch
+
+The owner sends this one line to a new orchestrator session ([start a session](../../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/18/briefs/agent-green.md on banodoco/astrid-dev main. Created by session session_011EzfVzMCDZDp8DvVAuAzaV, signing release-18-lead.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 18` and this lane's board. Do not keep a second copy here.

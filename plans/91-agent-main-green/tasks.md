@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
+Release 18 scope set 12 Dec 2026: the [agent-green lane brief](../../releases/18/briefs/agent-green.md) holds the phases, base, routes and limits. As its first unit, R18-0, the lane orchestrator rewrites these cards to the Release 18 scope and Phase 0's results: the re-measured ids on `f7efe996`, the sealed ceiling, the refreshed causes and waves, and each card marked free or held until Release 17's freeze. That replaces the Release 15 and 16 bases, the packets and mailbox names, and Plans 77 and 88's stacking below. Until then the rows below are the planning record; the triage rules apply unchanged.
+
 **Task ids:** `AG-<n>` for the gate and the end, `AG-P1` and `AG-P2` (the prune pass), `AG-A<n>` (Wave A, the large causes), `AG-B<n>` (Wave B, the middle) and `AG-C<n>` (Wave C, the long tail, generated in [wave-c-cards.md](evidence/release-15-b324d7c1/wave-c-cards.md)). Plan 39 row ids are kept in brackets.
 
 **Base:** `release/15/main` until `release/16/main` is cut, merged forward as it moves; the plan lands in `release/16/main` (D1, moved to Release 16 by the owner on 24 November 2026). The plan branch is `release/16/plan-91` in astrid-agent, cut at `514499de`; `release/15/plan-91`, cut first at the same commit, is superseded and unused. Cards whose files an unlanded plan also edits follow the [base choice](inputs.md#source-identities).
