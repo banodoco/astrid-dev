@@ -1,0 +1,66 @@
+# Plan 38 · Who can prove a host has stopped?
+
+12 December 2026 · Release 17 · Independent architecture and sequencing review
+
+**HOLD on implementing the proposed macOS recovery design.** Keep the move to Runtime. Change the order of work so the team tests the two hardest assumptions before waiting for a full integration. This is a review record only. It changes no scope, task status, reservation, proof rule or release decision.
+
+## The decision in plain language
+
+When Astrid restarts a worker, the old worker may have left helpers running. If Astrid starts a second copy too early, both may act on the same work. If it always refuses to start again, a crash can leave a user stuck. We need to say exactly when automatic recovery is possible and give the user a credible way back when it is not.
+
+**One rule in Runtime, evidence from the processes that did the work.** Put the common rule for starting, stopping and replacing a worker in the existing Runtime protocol. The process that created a child knows whether it actually collected that child's exit result. A new process looking at a list of running programs cannot recreate a lost result.
+
+| Responsibility | Proposed owner |
+|---|---|
+| Process identity, platform checks, common rules for deciding when replacement is safe, and the list of source files to verify | Runtime's existing shared `runtime_protocol` package |
+| Supervised host and the attempt to stop or restart it | The Runtime supervisor waits for its host. The Runtime controller initiating shutdown checks the final result across daemon exit. |
+| Detached hosts that outlive the SDK caller, helper completion, pack-specific busy state and registration | The measured Agent host and the actual parents of its helpers. The later caller verifies their evidence. |
+| Software identity before launch | Agent still creates its boot manifest. Both sides independently measure against the shared definition, preserving the pre-import checks. |
+| Release compatibility | One Core integration owner updates the exact Runtime revision used by Agent. No second writer of generated files. |
+
+This preserves the [existing architecture](https://github.com/banodoco/astrid-dev/blob/328669c83c5196551ed1aa35bc3399a47bc85549/plans/38-one-process-identity/plan.md#L20-L54). The plan already shares identity primitives and the source definition. A common rule for completing shutdown is a proposal. It does not imply a new system service, moving every worker under the Runtime daemon or making an Agent callback a second decision maker.
+
+## Findings and proposed dispositions
+
+1. **A caller can die after acknowledging receipt. Blocking.** The current [shutdown sequence](https://github.com/banodoco/astrid-runtime/blob/054a9fa945858d4488c04fd608977aed12948ff0/runtime_protocol/daemon.py#L264-L282) closes the listener before stopping supervised services. Keeping a private connection open helps the live caller. It still leaves a gap after that caller acknowledges the result and before it verifies exit, registration and all remaining work. A retry can clear [the stopping record](https://github.com/banodoco/astrid-runtime/blob/054a9fa945858d4488c04fd608977aed12948ff0/astrid_runtime/bootstrap.py#L1835-L1865) once the daemon is gone. **Adopt** a shared completion check for normal stop and [source restart](https://github.com/banodoco/astrid-runtime/blob/054a9fa945858d4488c04fd608977aed12948ff0/astrid_runtime/bootstrap.py#L3004-L3012). Interrupt each transition and prove an incomplete attempt cannot silently become success.
+
+2. **Saving a flag alone does not solve recovery. Blocking, owner decision.** A second file in the same restorable directory can disappear or go back to an earlier version with the first. **Narrow the earlier proposal** to a feasibility check. Identify an independent way of knowing that this particular lifetime was registered and remains unresolved, even if ordinary state was restored. Check every restart, cleanup, update and rollback route. Unresolved state may only block replacement. It cannot grant permission to act on a process or declare an earlier stop successful. Specify what a user sees and what independently verifiable condition could admit a fresh lifetime. No such condition is proven. Until one is, preserve the work, explain the refusal and keep replacement blocked. [Prior independent review](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7650224420).
+
+3. **One test asks a dead parent to supply evidence. Blocking for that recovery case.** In the [fixture](https://github.com/banodoco/astrid-agent/blob/c4f054dce2d313b4acd472c94755f0478b6807c5/tests/sdk/test_host_recovery.py#L30-L34) the leader starts its own child. The [harness](https://github.com/banodoco/astrid-agent/blob/c4f054dce2d313b4acd472c94755f0478b6807c5/tests/sdk/test_host_recovery.py#L137-L153) ends the leader while [the child is still alive](https://github.com/banodoco/astrid-agent/blob/c4f054dce2d313b4acd472c94755f0478b6807c5/tests/sdk/test_host_recovery.py#L306-L312). The leader cannot later collect that child's exit. **Adopt** a parent-by-parent map before fixture edits. Prove a supported, equivalent launch where the original waiter survives, or ask the owner to resolve the conflict between automatic recovery and the original-parent requirement. Keep the existing success requirement and the unowned-launch refusal control distinct. No weaker test or unapproved replacement of a supported launch path.
+
+4. **Shutdown can wait on itself. Blocking.** A [maintenance task](https://github.com/banodoco/astrid-runtime/blob/054a9fa945858d4488c04fd608977aed12948ff0/runtime_protocol/server.py#L159-L201) can be admitted just before the caller takes the [database write lock](https://github.com/banodoco/astrid-runtime/blob/054a9fa945858d4488c04fd608977aed12948ff0/runtime_protocol/lifecycle.py#L263-L297). The task needs to write, shutdown waits for it, and the caller waits for shutdown. **Adopt** an explicit order. Stop admitting writes, finish admitted work, then take the lock and recheck. Test a paused maintenance task, refusal before shutdown starts, and slow shutdown. Verify that safe refusal restores normal operation.
+
+5. **Several preparation tasks wait on a release build they do not consume. Nonblocking for analysis.** Only the final consumer tests and shared edits require that build. **Split preparation from integration** as below. Keep the coordinated landing, shared files and native evidence serialized where needed.
+
+## Proposed order of work
+
+Change when teams can start investigating. Keep the final checks on the actual software that would ship. The following assignments are proposals, not dispatch instructions. No existing hold or task dependency changes here.
+
+| Start together after the work is authorized | First deliverable | What it can proceed without | Stop condition |
+|---|---|---|---|
+| Runtime owner, supervised Mac stop (38-L9, L9a) | Show what happens if either participant disappears at each step from accepting the stop through the next launch. Name the source of independent evidence needed to recover. | A finished Agent pin or changes to the detached host | No credible recovery after the caller dies or old state is restored |
+| Agent owner, detached Mac hosts (38-L11, L12) | Map each supported launcher, parent, helper and first observation of exit. Demonstrate which process can still give authoritative results after the launcher leaves. Start with the dead-leader case. | Runtime landing for this read-only map | A required result has no surviving source or needs a new trust boundary |
+| Linux consumer and integration owner (38-L8) | Map the accepted 38-L7 evidence to the exact registration checks and negative cases. Reconcile Agent plan, local reference and release changes in a read-only comparison. | The Mac decision for the comparison and test design | Any shared pin or production edit before the approved pair |
+| Independent verification owner (38-L10 and 38-11 preparation) | Map all seven existing recovery assertions to supported launch paths and negative controls. Separate the copied-root baseline issue. Prepare native Linux, macOS and Windows test inventories and reviewers. | The implementation for the inventory | No change to a fixture, expectation or review verdict from this work |
+
+**First checkpoint.** Core brings one table of supported cases to the Lead. For each, identify who owns the work, who can observe its end, what survives interruption, who may authorize replacement and how a user recovers from refusal. If the team cannot fill in a row, bring that specific product choice back before building more code. Do not spend a final integrated review round on an inventory.
+
+**Implementation once agreed.** Separate Runtime's supervised stop work from the detached Agent design. Divide Agent edits by the functions they actually touch. Keep one integration owner for shared registration and retirement functions in `host_bootstrap.py`. A separate author may prepare disjoint `generic_host.py` work only after the parent map, scope and reservations are approved. Preserve the existing Linux producer and test each platform on its own OS. Do not introduce a second implementation for convenience.
+
+**Join once.** Review the two Runtime producers together. Land Runtime first. One integration owner then updates Agent's two locks and 17 mappings from that exact revision. Prove the Linux registration, supervised and detached Mac cases, and Windows behavior on the same pair. Compare failures by test ID, account for every missing ID and preserve the original rejection cases. The Lead owns the coordinated landing. Keep the integrated review and handoff in 38-11.
+
+**Downstream.** Prepare Plan 121 and Plan 87 test inventories and the EA-2f compatibility review while work proceeds. Integrated 38 is the prerequisite for the dependent work. Plan 35 also needs 121 XC-2. EA-2f gets the next compatible shared writer slot before Plan 126 RS1.15. Keep the [phase-two work](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413574228) outside the freeze decision. None of these preparations grants a release pass.
+
+## What the next decision should cover
+
+Authorize a bounded design and evidence pass across the four tracks. The first question is whether the current guarantees can be met using the existing Runtime and measured Agent. The exit criterion is a demonstrable recovery rule and a viable parent for each required wait, or a specific counterexample and the smallest decision needed. This is separate from approving a new storage format, a protocol, a privileged service or weaker recovery guarantees.
+
+If no independent recovery condition exists, give the owner a concrete choice. Retain the guarantees and evaluate a separate source of authority with its own failure analysis, or explicitly narrow the supported recovery promise. A longer-lived process can also fail. An ordinary pending flag is only adequate under a narrower assumption that its storage cannot be removed or rolled back. Neither alternative is approved here.
+
+## Evidence and limits
+
+Astra High reviewed the design independently with two Luna helpers covering Runtime and Agent source. The Lead checked the assertions against the linked revisions, board evidence and preserved logs. This was an architecture review. No new native test, hosted proof or implementation review was run.
+
+- [Plan and dependencies at the reviewed revision](https://github.com/banodoco/astrid-dev/blob/328669c83c5196551ed1aa35bc3399a47bc85549/plans/38-one-process-identity/tasks.md#L101-L113). [Linux producer](https://github.com/banodoco/astrid-runtime/actions/runs/48953692855) accepted on Runtime plan `054a9fa9`. [The local Mac prototype](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7649752372) at `4073be46` passed 25 cooperative tests. It does not establish a real Agent shutdown or recovery after a caller crash.
+- [Agent plan](https://github.com/banodoco/astrid-agent/blob/c4f054dce2d313b4acd472c94755f0478b6807c5/runtime.lock.json) uses Runtime `6887d5ff`. [Release Agent](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/runtime.lock.json) still uses `35a1cda7`. Neither uses the newer Linux producer. The [measured comparison](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7646140639) also included local Agent `be1a234a`. Its seven Mac regressions and the separate baseline failure are distinct from the 25 prototype cases.
+- [Direct-host boundary](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7647959332), [seven-case fixture map](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7647634522), [coordinated landing order](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7647406671) and [current hold](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7650256480). The fixture contradiction applies to that specific arrangement. The real [engine and listener](https://github.com/banodoco/astrid-agent/blob/c4f054dce2d313b4acd472c94755f0478b6807c5/astrid/core/execution/generic_host.py#L17503-L17563) have distinct roles and require their own mapping.
