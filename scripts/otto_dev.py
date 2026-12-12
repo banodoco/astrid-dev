@@ -3083,7 +3083,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     answers that holder's claim and ends nothing here (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator or recorded release Lead counts, and a holder's own STATUS after its BLOCKED ends the block but
     keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER, or a release Lead's
-    DECISION, to the BLOCKED ends it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
+    DECISION, to the BLOCKED ends it once a `delivered:` ACK replies to that answer. A retained
+    BLOCKED requires an explicit instruction on that stop before any delivery or holder activity
+    can end it. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered), blocked (a BLOCKED nothing has answered) and
@@ -3091,18 +3093,21 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     resume admitted counts as open among them."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
     held = {}
+    seen_blocks = set()
     for post in posts:
         body, kind = post["body"], post["kind"]
+        if kind == "BLOCKED":
+            seen_blocks.update(_dev_post_ids(post))
         found = marker.search(body)
         if found and kind == "STATUS":
             # One open RESERVATION per card: a claim while another holder's is open is refused
             # (`_dev_reservation_problems`), so a duplicate RESERVATION post must not re-point the
             # card and strand the holder still working on it (Plan 17 38-L6, #2686 7606334471).
-            if found[1] in held and held[found[1]]["holder"] != found[2]:
+            if found[1] in held and (held[found[1]]["holder"] != found[2] or held[found[1]]["retained"]):
                 continue
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
-                              "base": None, "stop": None, "ref": post["id"], "resume": None,
+                              "base": None, "stop": None, "retained": False, "ref": post["id"], "resume": None,
                               "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
@@ -3133,18 +3138,23 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     if post["sender"] == holder:
                         entry["ref"] = post["id"]
                 continue
+            on_block = (entry["stop"] and entry["stop"][0] == "blocked"
+                        and post["reply_to"] in entry["blocked_ids"])
             if post["sender"] == holder:
                 answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
+                if entry["retained"] and not answers_resume and kind != "BLOCKED":
+                    continue  # Activity alone cannot lift a retained stop.
                 if start and not answers_resume:
                     continue  # An ACK for another reservation is not this holder's reply.
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
                 if answers_resume:
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
-                    entry["resume"], entry["stop"] = None, None
+                    entry["resume"], entry["stop"], entry["retained"] = None, None, False
                 if kind == "READY-PROOF":
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
+                    entry["resume"] = None
                     entry["stop"] = ("blocked", post["id"])
                     entry["blocked_ids"], entry["answers"], entry["answer"] = _dev_post_ids(post), set(), None
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
@@ -3153,18 +3163,34 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     entry["stop"] = None
             elif (kind == "RESUME" and holder in post["to"]
                   and (post["sender"] in orchestrators or post["sender"] in leads)):
+                # Legacy RESUMEs need no reply id, except after a HOLD. Never transfer an
+                # instruction on an earlier BLOCKED to another stop or reservation.
+                if (entry["retained"] or post["reply_to"] in seen_blocks) and not on_block:
+                    continue
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
-                    entry["resume"], entry["stop"] = None, None
+                    entry["resume"], entry["stop"], entry["retained"] = None, None, False
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                 elif re.search(r"(?m)^admitted:", body):
                     entry["resume"]["admitted"] = True
             elif (((kind in ("RULING", "ANSWER") and post["sender"] in orchestrators)
                    or (kind == "DECISION" and post["sender"] in leads))
-                  and post["reply_to"] in entry["blocked_ids"]):
-                entry["answers"] |= _dev_post_ids(post)
-                entry["answer"] = {"id": post["id"], "admitted": False}
+                  and on_block):
+                first = body.partition("\n\n")[2].partition("\n")[0]
+                if first.startswith("disposition:"):
+                    if holder not in post["to"] or first not in ("disposition: HOLD", "disposition: RESUME"):
+                        continue
+                    # A correction supersedes even an admitted reply. Its late ACK cannot
+                    # release this stop. Keep the guard through delivery of the new instruction.
+                    entry["answers"], entry["answer"], entry["resume"] = set(), None, None
+                    if first == "disposition: HOLD":
+                        entry["retained"] = True
+                    else:
+                        entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
+                elif not entry["retained"]:
+                    entry["answers"] |= _dev_post_ids(post)
+                    entry["answer"] = {"id": post["id"], "admitted": False}
             elif (kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^admitted:", body) and not re.search(r"(?m)^delivered:", body)):
                 entry["answer"]["admitted"] = True

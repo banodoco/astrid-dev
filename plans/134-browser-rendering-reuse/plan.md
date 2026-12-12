@@ -35,7 +35,7 @@ The current scene surface already runs HTML and waits for a requested source tim
 3. **Make browser authoring reusable, 4–9 days.** Supply the shared helper and three examples. Use the existing capture machinery wherever it meets the measured need. A faster implementation has to earn its inclusion. Keep the existing renderer available for its supported cases.
 4. **Prove the combination, 2–4 days.** Repeat edits, real renders and a fourth author's example. Deliver reproducible evidence, compatibility limits and recovery instructions.
 
-[Release 18](../../releases/18.md) planning belongs with [Dependable](../../releases/16/briefs/dependable.md). No new lane or change to current dispatch. If the joined base, capacity or evidence is late, carry the unproved work. Neither the release cut nor the independent format waits. Retain the prior renderer and cache behavior for releases without this feature.
+[Release 18](../../releases/18.md) planning stays with [Dependable](../../releases/16/briefs/dependable.md) until the owner chooses a lane at scoping. See the [Lead handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7653374835). No dispatch change. If the joined base, capacity or evidence is late, carry the unproved work. Neither the release cut nor the independent format waits. Retain the prior renderer and cache behavior for releases without this feature.
 
 ## Interfaces and handoff
 

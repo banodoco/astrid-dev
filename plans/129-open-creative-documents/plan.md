@@ -8,9 +8,9 @@
 
 **Owner:** timeline-format-orchestrator
 
-**Estimate:** 52–75 human engineering days, central estimate 62, including the independent reference implementation and conformance. Re-estimate at OCD-6 and the demo.
+**Estimate:** 52–75 human engineering days, central estimate 62, including the independent reference implementation and conformance. OCD-6 retained this estimate. Reassess it after the demo.
 
-**Waiting on:** OCD-6 decision record and verified private repository and proof route. The owner authorized the full standalone build. Astrid adoption is separate.
+**Waiting on:** Verified private repository access, branch mapping and a no-cost proof route before OCD-7. The owner authorized the full standalone build. Astrid adoption is separate.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 

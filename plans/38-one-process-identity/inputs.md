@@ -114,6 +114,8 @@ Every parallel implementation found, by `git grep` at Agent `ff40f2c` and Runtim
 
 ## Owner decisions
 
+**12 Dec 2026, Release 17.** Owner to Lead, “Can you please execute that reorganization?” and “breaking that dependency cycle so that things run smoother.” [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7652521997) on the [independent review](https://github.com/banodoco/astrid-dev/pull/4259), [Core handoff](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7652534167). Split independent design and proof preparation now. Keep the approved outcomes, reservations, review limits, production admission and landing controls. No weaker fixture or substitute authority.
+
 Decided (9 Nov 2026, [planning session](https://claude.ai/code/session_011EzfVzreGCJJQnTuXpbib9)):
 - the scope and the queue position, after release 12 is published;
 - completion is all green on three OSes, with no xfail, skip or manual lane;
@@ -135,6 +137,8 @@ Open, each with a recommendation:
 6. **D6 Windows host-only start.** Recommend keeping it in scope if E1 shows it needs a control-channel transport change beyond the provider (row E1.1, S, about +1–2 days).
 7. **D7 Linux custody under a seccomp sandbox (no pidfd).** Recommend that it stays a named refusal here (L1) and that a fallback belongs to Plan 15.
 8. **D8 Priority.** Recommend queuing it after Plans 31 and 30. User exposure is none by default, and it unblocks host-only CPU hosts on Linux and Windows.
+
+**12 Dec 2026, recovery experiment.** Asked whether to expand the design to cover a private Runtime pause before shutdown and independent proof specifically for crash recovery, retaining ordinary original-parent waits and requiring verified evidence before replacement, the owner replied “Yes, design and test both changes before any production rollout”. [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7652902561) and [test boundaries](evidence/2026-12-12-crash-scope.md).
 
 ## Source identities
 

@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner requested a separate Release 18 project and an Astra sanity check in the 12 December 2026 planning conversation, following the [renderer experiment](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7651845983). The owner asked which lane fits. The scope PR proposes Dependable, queued and outside the release cut criteria. No implementation go was given. Next: owner to decide placement and the two-round budget on the scope PR.
+**Scope decision:** Pending — The owner requested a separate Release 18 project and an Astra sanity check in the 12 December 2026 planning conversation, following the [renderer experiment](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7651845983). The owner asked which lane fits. The [Lead handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7653374835) confirms Dependable as planning contact only. The owner chooses Dependable or a separate Rendering lane at scoping. Unproved work can slip past the cut. No implementation go was given. Next: owner to decide placement and the two-round budget on the scope PR.
 
 **Prior art:** In the [planner](https://github.com/banodoco/astrid-agent/blob/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py#L60-L174), adjacent uses of an adapter become one localized timeline. [Assembly](https://github.com/banodoco/astrid-agent/blob/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py#L544-L632) computes one content key, publishes a transparent intermediate and substitutes a media clip. Its records already expose frames and hits. A local planner experiment simulated 14 adjacent clips with one shared scene. The one window covered all 1,344 frames. A voice move preserved its key. A change to one clip source changed the whole key. This was a key comparison, not a measured export speedup. See also [segment reuse idea #2294](https://github.com/banodoco/astrid-dev/issues/2294).
 
@@ -16,11 +16,11 @@
 
 **Review rounds:** Proposed maximum two total. RS1 once for the verified split rule and browser execution boundary before implementation. R once for the integrated result. The planning sense check is separate. Owner confirmation remains open.
 
-**Run start:** Pending — Planning only. Next: the owner and Lead confirm scope, review budget, exact sources and a separate go in the [Dependable brief](../../releases/16/briefs/dependable.md) before any dispatch.
+**Run start:** Pending — Planning only. Next: the owner and Lead confirm scope, review budget, exact sources and a separate go in the chosen lane’s brief before any dispatch.
 
 ## Owner decisions
 
-- **D1 — Placement.** On 12 December the owner requested a separate Release 18 project. Recommend the existing Dependable lane, which covers renderer qualification (87), preview copies (125) and assembly (128). Its brief already spans 18. Timeline-format owns the independent standard. Portable generation covers inference and execution destinations. Neither owns product clip caching. A dedicated lane would duplicate renderer coordination. Default from 12 December 2026 until accepted is queued, no launch.
+- **D1 — Placement.** On 12 December 2026 the owner requested a separate Release 18 project. The [Dependable response](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7652974895) identifies a shared writer in `ffmpeg/elements.py`. Keep 125 cache work and 128 runner coordination together unless a Rendering lane has verified independent capacity for experiments. That option needs a separate brief, owner attention and an agreed handoff before integration. Keep Plan 87 qualification with its present owner. Both options preserve existing holds and require the owner’s choice before activation.
 - **D2 — Review and authority.** Recommend the two bounded reviews above. One final review alone would discover invalid cache assumptions after both implementations depend on them. Default from 12 December 2026 is no dispatch until confirmed. The existing lane go and deployer list do not cover this project.
 
 ## Source identities

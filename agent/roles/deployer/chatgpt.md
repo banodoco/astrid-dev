@@ -46,7 +46,7 @@ For every browser action and relay recovery, follow [Drive ChatGPT through the O
    `chat: none` and `base: none` mean the start record (the ACK with `chat:` and `base:` lines) is not on the board yet. A card whose claim or acceptance is not yet on `main` still counts, so a claim you made a minute ago is never started twice. Each state, the post its `act-on` names, and whether it counts as an open writer:
    - `unstarted`: claimed, no start record yet. act-on: the RESERVATION. Open. Start or release it (step 5).
    - `active`: working. act-on: the holder's last post. Open.
-   - `blocked`: the holder posted BLOCKED and nothing has answered it. act-on: the BLOCKED. Not open: its chat is idle.
+   - `blocked`: the holder posted BLOCKED and awaits a reply or has a [retained stop](../orchestrator/orchestrate-deployer-lane.md) (`disposition: HOLD`). Do not deliver a superseded reply. act-on: the BLOCKED. Not open: its chat is idle.
    - `blocked, reply waiting`: the orchestrator's RESUME, RULING or ANSWER to a BLOCKED is not yet admitted. act-on: that reply. Not open. Only `--free` may admit it (step 5).
    - `stale`: no post and no push for 60 minutes. act-on: the holder's last post. Open. Nudge it (step 4).
    - `nudged`: a MESSAGE to the holder since its last post. act-on: the holder's last post. Open.
