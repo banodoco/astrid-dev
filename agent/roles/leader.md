@@ -49,7 +49,7 @@ Prepare a release with [Prepare a release](../shared/workstreams/scope-release.m
 
 ## Always: Lead responsibilities
 
-1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope. **Keep every lane's queue deeper than its free slots:** load a lane's next plan ([add a plan to a running lane](leader/add-a-plan-to-a-running-lane.md)) before its current ones run dry. A lane with free slots and nothing READY is the Lead's miss, not the lane's.
+1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope. **Keep every lane's queue deeper than its free slots:** [place the next plan](leader/place-a-project-in-a-release.md) before its current ones run dry. A lane with free slots and nothing READY is the Lead's miss, not the lane's.
 2. **Keep responsibility clear.** Each plan run names one accountable agent: the lane's orchestrator, or the plan manager outside a lane. Plan-level work (tasks, reviews, plan-branch merges, proofs) is theirs; release-level work (the lane split, landing order, qualification, publication, cross-lane pins) is yours. A ChatGPT packet session owns only its packet. Your attention is the release's scarcest resource: spend it on decisions and the whole release, and send fact-finding, diagnosis and tool fixes to subagents or the lanes.
 3. **Judge results.** Use Otto's [accept-or-rework and canonical task-record rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/leader.md#always-lead-responsibilities) for decisions within your release authority.
 4. **Keep progress legible.** Own [release reconciliation](../shared/workstreams/release.md#reconcile-plan-status) at every check-in and landing, regardless of delivery workstream. Use the generated status to decide what to start, unblock, qualify or close; require the accountable plan agent to correct source records and verify those corrections on `main`. Maintain the release's master page (its Lanes, Timeline and Rulings). Tell the owner what moved, what is blocked and which decisions need them, in plain words rather than the lanes' terms.
@@ -72,9 +72,7 @@ They apply in every workstream. Only the named Otto rules are incorporated; the 
 
 ## Divide the release into lanes
 
-A [lane](../shared/glossary.md) is the set of plans one orchestrator answers for, with one brief in `releases/<N>/briefs/`. **You propose the lanes and the owner chooses them.** Follow [Lanes, divided with the owner](leader/lane-orchestrators.md): propose two or three groupings with a recommendation, stop for the owner's choice, record the agreed split in the master page's Lanes table, and only then write briefs. The owner gives the go on each brief and sends each launch. To create an orchestrator, follow [start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board and its launch. Re-lane only with the owner, at a real change. The rules below are what a good grouping rests on.
-
-To add a plan to a lane that is already running, follow [add a plan to a running lane](leader/add-a-plan-to-a-running-lane.md).
+For a whole release, [propose groupings](leader/lane-orchestrators.md). For one new plan, [place a project in a release](leader/place-a-project-in-a-release.md). The owner chooses the split before you write briefs and gives each [launch](../shared/workstreams/start-session.md#procedure).
 
 ## Workstreams
 
