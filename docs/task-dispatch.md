@@ -61,7 +61,7 @@ python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --prefli
 python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1
 ```
 
-Keep the second process alive. From a second terminal on that host use the same `--state-dir` on every command. Act immediately on a new RUNNING receipt for this pass with a prompt path. The default 45 minutes includes work and proof.
+Keep the second process alive through the handoff. Use its `--state-dir` in a second terminal on that host. Act immediately on a RUNNING receipt with a prompt. The default 45 minutes covers the author and local tests. [Hosted product proof](#follow-hosted-product-proof) has its own clock.
 
 ```sh
 python3 scripts/task_dispatch.py --status
@@ -83,6 +83,14 @@ Once activated, a scheduler can repeat the command per lane at staggered interva
 
 Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
 
+## Follow hosted product proof
+
+After a product push, check `--status`. Keep the original holder, grant and state directory. A PROOF_PENDING receipt identifies the exact commit and hosted run. Repeat the authorized `--execute` pass with that card in the permit, even with no new candidates. Read `proofs` for updates. Ordinary passes can check a native proof without launching an author. Other disjoint work can proceed. A successful pass can leave proof pending.
+
+Allow 210 minutes from the first dispatch, including queue time. An unavailable status is inconclusive. Before acting on a stalled DISPATCHING or PUBLISHING receipt, check the original workflow and board for an existing run or post. Never retry a dispatch or send another author because a local wait ended. Reconcile uncertain, stale, cancelled or overdue runs with the orchestrator. Inspect a confirmed failure before assigning a repair.
+
+READY-PROOF still requires verification and acceptance. Records PRs, standalone runners and [forward merges](#integrate-clean-changes) retain their own proof paths.
+
 ## Recover a timer or transfer hosts
 
 Pause old timers first. Use the same `--state-dir` as the scheduler for every status, preview and preflight. Compare each CLAIMING, CLAIMED, stale RUNNING and RECONCILE record with its individual board reservation, the progress branch and PR, the original process and `git worktree list` in the relevant base clone. A partial batch can leave receipts for cards that never acquired a reservation. Resolve missing or superseded posts and PRs before archiving the matching receipt. Release only confirmed stopped holders with `--expected-holder`. Supervise retries on the preserved task branch with a distinct holder. Establish one active host before resuming timers.
@@ -99,7 +107,7 @@ For dependencies across projects, verify the upstream landing is present on the 
 
 Automate steps with one verifiable outcome. Escalate when choosing a version, changing scope or judging evidence. The orchestrator delegates this per card within its existing authority. No extra daemon, agent or merge queue is needed. Old permits keep their previous behavior.
 
-1. For a card that may follow its destination, add `"integration": "clean"` to its grant before launch. Preflight shows `clean_refresh`. Use this only when another hosted run is authorized. A `base_sha` pin disables refresh. If a sibling lands during editing or proof, the controller can advance the worker branch once and rerun the original proof within the same worker deadline. The destination must descend from the starting base. The merge must have exactly the original file changes, including modes and blob IDs, relative to the new destination. A competing writer cannot be overwritten.
+1. To let a card follow its destination, grant `"integration": "clean"` before launch. Confirm `clean_refresh` in preflight. This authorizes one refresh and another hosted run if a sibling lands during editing or proof. A `base_sha` pin disables refresh. The destination must descend from the starting base. The merge must preserve the exact changes, modes and blob IDs relative to the new destination. A competing writer cannot be overwritten.
 2. On READY-PROOF, perform [the outcome, diff and evidence checks](../agent/shared/workstreams/close-task.md#steps). For an authorized single-product card with no outstanding claims or review gate, add `"accept_sha": "<full READY-PROOF head_sha>"` to that same grant after inspection. This approves that exact change and a clean forward merge with identical changes. Keep this field out of new worker grants. For example, the following is a completed card’s grant inside `cards`, with placeholders to replace.
 
    ```json
@@ -126,7 +134,7 @@ The runner removes clean worktrees and local task refs after pushing. Recover di
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.

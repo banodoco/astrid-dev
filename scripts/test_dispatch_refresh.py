@@ -80,7 +80,11 @@ class DispatchRefreshTests(unittest.TestCase):
                 return {"workflow_run_id": len(proofs)}
             if endpoint == f"actions/runs/{len(proofs)}":
                 failed = red and head != workers[0]
-                return fixture._product_run(proofs[-1], id=len(proofs), conclusion="failure" if failed else "success")
+                return fixture._product_run(proofs[-1], id=len(proofs), run_attempt=1,
+                                            conclusion="failure" if failed else "success")
+            if endpoint.endswith("/attempts/1/jobs?per_page=100"):
+                return dict(total_count=1, jobs=[dict(name="proof", head_sha=proofs[-1], run_id=len(proofs),
+                                                      run_attempt=1, status="completed", conclusion="success")])
             # The PR and hosted run can retain the original base even after main advances.
             pr_base = start if original_pr_base else git("rev-parse", dest)
             pr = fixture._pr(head, base={"ref": dest, "sha": pr_base}, draft=True)
