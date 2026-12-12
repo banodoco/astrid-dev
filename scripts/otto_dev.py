@@ -1571,7 +1571,13 @@ def _dev_dependency_merge(ctx, row, board, run):
             raise ValueError(f"dependency merge {other}@{sha} is not on the recorded plan branch")
         link = (other_proof if not other_proof.isdigit()
                 else f"https://github.com/{other}/actions/runs/{other_proof}")
-        if _dev_close_run(ctx, other, sha, link, []) != link:
+        actions = _DEV_ACTIONS_RUN.fullmatch(link)
+        if actions and actions[1].casefold() != other.casefold():
+            checked = _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, claims,
+                                                 other, sha, _comment, link)
+        else:
+            checked = _dev_close_run(ctx, other, sha, link, [])
+        if checked != link:
             raise ValueError(f"dependency proof for {other} is not the recorded canonical proof link")
     return ((repository, merge), *((other, sha) for other, sha, _, _ in others))
 
@@ -4733,6 +4739,7 @@ def _dev_accept_checks(workspace, args, problems):
                                          f"{ctx.number}; wait for its verdict",
                                          f"deployer: wait for the verdict on {other.task_id}, then rerun"))
     run_id = None
+    primary = dict(repository=repository, sha=sha, message=message, comment=comment, run=None)
     if proof is not None:
         def inherited(red):
             if forward is not None and _dev_accept_check(problems, _dev_accept_repaired, workspace, ctx, board,
@@ -4744,9 +4751,13 @@ def _dev_accept_checks(workspace, args, problems):
         def repaired():
             return bool(forward is not None and _dev_accept_check(
                 problems, _dev_accept_repaired, workspace, ctx, board, args, message, comment, forward))
+        evidence = {}
+        before = len(problems)
         run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
-                                    forward=forward, repaired=repaired)
-    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
+                                    forward=forward, repaired=repaired, evidence=evidence)
+        if run_id and len(problems) == before:
+            primary["run"] = evidence
+    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems, primary)
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
     if proof is not None:
@@ -4790,10 +4801,11 @@ def _dev_accept_checks(workspace, args, problems):
 
 
 def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False,
-                       forward=None, repaired=lambda: False):
-    """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
-    branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
-    failures from the base. Each failed check joins `problems`; the checks after the tip check still run.
+                       forward=None, repaired=lambda: False, evidence=None, shared=None):
+    """The id of the Actions run a READY-PROOF names, or the canonical URL `shared` returns for exact
+    primary-run evidence, after checking it is a green run on the exact task branch tip, or a completed
+    red one that `inherited(run_id)` finds ruled as inheriting all its failures from the base. Each failed
+    check joins `problems`; the checks after the tip check still run.
     With `forward`, the forward-merge of the proven tip (`_dev_accept_forward`), the task branch may
     also point at that merge, or at any commit that contains the proven tip. When `repaired()`
     finds the orchestrator's `repaired by forward-merge` RULING for it, the forward run, checked green on
@@ -4814,6 +4826,9 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
                                      "worker: post a READY-PROOF that names the Actions run of the proof"))
         return None
     if run_repository.casefold() != repository:
+        shared_url = shared(run_repository, run_id) if shared else None
+        if shared_url:
+            return shared_url
         problems.append(_dev_problem(f"{row.task_id}: the run belongs to {run_repository}, not {repository}",
                                      f"worker: post a READY-PROOF whose run is in {repository}"))
     try:
@@ -4824,6 +4839,8 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is missing in {repository}",
                                      "worker: run the proof on the tip, then post a READY-PROOF naming that run"))
         return None
+    if evidence is not None and _dev_exact_green_run(run, sha):
+        evidence.update(repository=repository, run_id=run_id, head_sha=run.get("head_sha"))
     if (run.get("head_sha") != sha and not _dev_proof_child(repository, sha, run.get("head_sha"), text)
             and not (forward and repaired())):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
@@ -5033,12 +5050,92 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     return run_id if len(problems) == found else None
 
 
+def _dev_exact_green_run(run, sha):
+    # A primary may use a proof child, repaired run or inherited failure. A shared proof may not.
+    return (isinstance(run, dict) and run.get("head_sha") == sha and run.get("status") == "completed"
+            and run.get("conclusion") == "success")
+
+
+def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sha, other_comment,
+                           run_repository, run_id):
+    """The canonical URL when a secondary proof names the exact validated primary run and an
+    orchestrator's RULING binds both proofs, both repository/SHA pairs and that run. Otherwise None."""
+    evidence = primary.get("run") or {}
+    if (evidence.get("repository") != run_repository.casefold()
+            or str(evidence.get("run_id")) != str(run_id)
+            or evidence.get("head_sha") != primary["sha"]):
+        return None
+    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"]):
+        return None
+    body = _dev_parse_message(
+        workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    for repo, tip in ((primary["repository"], primary["sha"]), (other, other_sha)):
+        if not re.search(rf"(?<![\w.-]){re.escape(repo)}(?:@|\s+){tip}\b", body, re.I):
+            return None
+    if not any(match[1].casefold() == primary["repository"] and match[2] == str(run_id)
+               for match in _DEV_ACTIONS_RUN.finditer(body)) and not re.search(
+            rf"\brun\s+#?{run_id}\b", body, re.I):
+        return None
+    proof_ids = (primary["comment"].get("id"), other_comment.get("id"))
+    if any(identity is None or not re.search(rf"(?<!\d){re.escape(str(identity))}(?!\d)", body)
+           for identity in proof_ids):
+        return None
+    return f"https://github.com/{evidence['repository']}/actions/runs/{evidence['run_id']}"
+
+
+def _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, claims,
+                               other, sha, comment_id, link):
+    """Revalidate a recorded shared run against both original READY-PROOFs and their approval."""
+    try:
+        primary_comment, primary_message, primary_proof = _dev_worker_ready(
+            ctx.workspace, ctx, board, row, ready_link)
+        primary_sha = primary_proof[3]
+        if (primary_proof[1].casefold() != repository
+                or not _dev_dependency_ancestor(repository, primary_sha, merge)):
+            raise ValueError("shared run's primary proof does not match the recorded merge")
+        run_repository, run_id = _dev_accept_run(repository, primary_proof[4])
+        canonical = f"https://github.com/{run_repository.casefold()}/actions/runs/{run_id}"
+        if not run_id or run_repository.casefold() != repository or link != canonical:
+            raise ValueError("shared run is not the primary READY-PROOF's run")
+        approved = re.search(r"\(approved by (https://github\.com/[^\s()]+)\)", claims)
+        if not approved:
+            raise ValueError("shared run has no recorded approval")
+        args = SimpleNamespace(approved=approved[1])
+        run = _dev_api("GET", f"/repos/{run_repository}/actions/runs/{run_id}")
+        if not _dev_exact_green_run(run, primary_sha):
+            raise ValueError("shared run is not green on the exact primary proof head")
+        other_link = (f"https://github.com/{ctx.repository}/issues/{board['number']}"
+                      f"#issuecomment-{comment_id}")
+        other_comment, other_message, other_proof = _dev_worker_ready(
+            ctx.workspace, ctx, board, row, other_link, (repository,))
+        if _dev_author(other_message) != _dev_author(primary_message):
+            raise ValueError("shared proofs have different authors")
+        if other_proof[1].casefold() != other.casefold() or other_proof[3] != sha:
+            raise ValueError("shared run's secondary proof does not match the recorded merge")
+        other_run = _dev_accept_run(other, other_proof[4])
+        if (other_run[0].casefold(), other_run[1]) != (run_repository.casefold(), run_id):
+            raise ValueError("secondary READY-PROOF does not name the shared run")
+        primary = dict(repository=repository, sha=primary_sha, message=primary_message,
+                       comment=primary_comment,
+                       run=dict(repository=run_repository.casefold(), run_id=run_id,
+                                head_sha=run.get("head_sha")))
+        checked = _dev_accept_shared_run(ctx.workspace, ctx, board, args, primary, other, sha,
+                                         other_comment, run_repository, run_id)
+        if checked != link:
+            raise ValueError("shared run approval does not bind both proofs")
+    except (ValueError, _DevProblem) as error:
+        raise ValueError(f"dependency proof for {other} is not the recorded canonical shared run") from error
+    return link
+
+
 _DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40})@(\S+)")
 
 
-def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
+def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems, primary):
     """A multi-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
-    recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
+    recorded plan repository, from the same holder, each on its exact task branch tip with a green
+    run or an approved inherited failure naming that specific run and a comparison run,
+    or an explicitly approved share of the exact green primary run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
@@ -5076,9 +5173,23 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
             continue
         merge, reference = forwards.pop(other, (None, None))
         landing = sha
-        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
+        # A combined RULING replies to the primary. Require the exact secondary run as
+        # well as a comparison run, so a verdict about the primary alone cannot cover it.
+        def inherited(red):
+            return bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                          ctx, board, args, primary["message"], primary["comment"], red))
+        shared = None
+        if not merge:
+            def shared(run_repository, shared_id):
+                return _dev_accept_check(problems, _dev_accept_shared_run, workspace, ctx, board, args,
+                                         primary, other, sha, comment, run_repository, shared_id)
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, inherited,
+                                    forward=merge, shared=shared)
         if merge:
-            forward_run = _dev_accept_forward(row, other, pairs[other], sha, merge, reference, problems)
+            forward_run = _dev_accept_forward(
+                row, other, pairs[other], sha, merge, reference, problems,
+                inherited=lambda red: bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                                             ctx, board, args, message, comment, red)))
             if forward_run is not None:
                 landing = merge
                 run_id = forward_run
@@ -5094,7 +5205,8 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
 
 def _dev_accept_also_text(also):
     """The Progress and MERGED words for a card's other repositories; empty for one repository.
-    A run id is sufficient beside its repository and is the established compact record form."""
+    A run id is sufficient beside its repository and is the established compact record form; a
+    cross-repository shared run keeps its canonical Actions URL so dependency checks retain its owner."""
     return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} "
                    f"run {item['run']}; " for item in also)
 
@@ -5583,6 +5695,54 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     return authors
 
 
+def _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts):
+    """Recover a missing start declaration, never an approval, from the recorded round."""
+    if len(ranges) != 1 or ctx.review_uncut or not row.progress.startswith("[ ] rounds used: 1 of 1"):
+        raise ValueError("reconciliation requires one open, counted round on one fetched plan branch")
+    (base, head, root), = ranges.values()
+    history = _dev_git(root, "show", "-s", "--format=%P %T", head)
+    fields = history.stdout.split()
+    if history.returncode or len(fields) != 2:
+        raise ValueError("reconciliation requires a single-parent metadata commit")
+    parent, tree = fields
+    original = _dev_git(root, "rev-parse", parent + "^{tree}")
+    if (original.returncode or original.stdout.strip() != tree
+            or base == parent or not _dev_ancestor(root, base, parent)):
+        raise ValueError("reconciliation requires the reviewed parent's identical tree and range")
+
+    # Read the canonical plan thread, not an arbitrary supplied verdict document.
+    comments = {str(item["id"]): item for item in _dev_comments(ctx, board)}
+    prefix = f"https://github.com/{ctx.repository}/issues/{board['number']}#issuecomment-"
+    if (any(not re.fullmatch(r"[1-9][0-9]*", key) or key not in comments
+            or prefix + key + ")" not in row.progress for key in receipts)
+            or not int(receipts[0]) < int(receipts[1]) < int(receipts[2])):
+        raise ValueError("reconciliation needs three ordered receipts already linked on this review row")
+    request, result, binding = messages = [
+        _dev_parse_message(workspace, comments[key]["body"]) for key in receipts]
+    managers = _dev_role_ids(workspace, ctx, "manager")
+    if (request.from_session not in managers or reviewer in managers
+            or any(m.from_session != request.from_session or m.run != request.run for m in messages)
+            or request.run not in {_dev_board_run(workspace, board), f"release-{ctx.release}"}
+            or [m.message_type for m in messages] != ["REQUEST", "REVIEW", "NOTE"]
+            or request.to_session != reviewer or result.reply_to != receipts[0]
+            or binding.reply_to != receipts[1]):
+        raise ValueError("reconciliation requires the original manager, reviewer and reply chain")
+    card = rf"\b{re.escape(row.task_id)}\b"
+
+    def mentions(body, *tokens):
+        return all(re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", body) for value in tokens)
+
+    if (not re.search(card, request.body) or not mentions(request.body, base)
+            or not re.search(rf"(?m)^ACCEPT\b[^\n]*{card}[^\n]*round 1 of 1\b", result.body)
+            or not re.search(r"(?m)^CONFIRMED\b", binding.body)
+            or not mentions(result.body, reviewer, base, parent, tree)
+            or not mentions(binding.body, reviewer, parent, head, tree, prefix + receipts[1])
+            or not re.search(rf"(?m)^Signed: .*{re.escape(reviewer)}", binding.body)
+            or not any(other.progress.startswith(f"[x] merged {head};")
+                       for other in _dev_review_covered(ctx, row))):
+        raise ValueError("receipts must bind the same review, accepted parent, tree and covered landing")
+
+
 def _dev_review_start_state(workspace, args):
     ctx = _dev_context(workspace, args)
     row, used, maximum = _dev_review_row(ctx, args.card)
@@ -5602,11 +5762,16 @@ def _dev_review_start_state(workspace, args):
         if declaration in row.progress:
             return ctx, row, row.progress
         raise ValueError(f"{row.task_id}: round {used} already started with another reviewer or head")
-    if used >= maximum:
+    receipts = getattr(args, "reconcile", None)
+    if receipts and (previous or used != 1 or maximum != 1 or "verdict:" in row.progress):
+        raise ValueError("reconciliation only restores a missing one-of-one declaration")
+    if used >= maximum and not receipts:
         raise ValueError(f"{row.task_id}: review at maximum {maximum}; no further round")
     if _dev_closed(row, ctx):
         raise ValueError(f"{row.task_id}: review already accepted")
     board = _dev_board(ctx)
+    if receipts:
+        _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts)
     authors = _dev_review_author_evidence(workspace, ctx, row, ranges, board)
     if reviewer in authors:
         raise ValueError(f"{row.task_id}: reviewer {reviewer} wrote covered code; "
@@ -5626,7 +5791,8 @@ def _dev_review_start_state(workspace, args):
                     raise ValueError("this reviewer already reviewed a round of this row")
                 raise ValueError(f"this reviewer already reviewed a round of {verdict[1]}; "
                                  "each review round needs a fresh reviewer session")
-    progress = f"rounds used: {used + 1} of {maximum}; {declaration}"
+    number = used if receipts else used + 1
+    progress = f"rounds used: {number} of {maximum}; {declaration}"
     if len(progress) > 600:
         raise ValueError("review declaration exceeds Progress cell limit; record a bounded review")
     return ctx, row, progress
@@ -6090,6 +6256,8 @@ def _dev_submit_effects(workspace, args):
 def _dev_review_start_args(parser):
     _dev_card_args(parser)
     parser.add_argument("--reviewer", required=True, help="fresh recorded reviewer session")
+    parser.add_argument("--reconcile", nargs=3, metavar=("REQUEST", "REVIEW", "BINDING"),
+                        help="restore an already counted round from three linked plan comment IDs")
     parser.add_argument("--repository", help="covered owner/repository (default if unique)")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)

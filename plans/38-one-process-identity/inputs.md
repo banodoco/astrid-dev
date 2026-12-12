@@ -62,6 +62,7 @@ The estimate grows from 4–6 days to 10–13 because of those additions. An adv
 
 **Review stops and rounds:** confirmed by the owner. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan including R2; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 - **RS1 after the provider (P1, P2r), at most 2 rounds.** A1, A2, A3, L1, F1, C1 and C2 all build on that API and its closure file. A late finding would redo both brokers' imports and the vendored lock.
+- **RS1a, Linux service launch interface, at most 1 round.** The [Lead approved this additional review](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7647375701) on 12 Dec before landing 38-L7. [Round 1](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7647411581) compares the frozen Runtime producer with the measured Agent. Require native Linux evidence before disposition. Preserve the final integrated 38-11 review and its remaining round.
 - **The final review (R), at most 3 rounds.** It is security, custody and cross-repository work.
 - **The phase 2 review (R2), at most 2 rounds.**
 
