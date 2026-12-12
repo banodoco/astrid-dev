@@ -378,6 +378,42 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertFalse(any(cmd[2].endswith("/pulls") or "/actions/" in cmd[2]
                                  for cmd, _ in seen["gh_calls"]))
 
+    def test_refresh_retries_only_the_previous_head_of_the_same_draft(self):
+        old = self._pr("old", draft=True)
+        branch = old["head"]["ref"]
+        refresh = ember_runner.RecordsRefresh(old["number"], "old", old["base"]["sha"])
+        for pulls in ([], [old, old], [dict(old, number=12)], [dict(old, draft=False)],
+                      [dict(old, state="closed")], [self._pr("other", draft=True)],
+                      [dict(old, base=dict(old["base"], sha="other"))],
+                      [dict(old, base=dict(old["base"], ref="other"))],
+                      [dict(old, head=dict(old["head"], ref="other"))],
+                      [dict(old, head=dict(old["head"], repo={"full_name": "other/repo"}))]):
+            with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", return_value=pulls) as api, \
+                    mock.patch.object(ember_runner.time, "sleep") as sleep, self.assertRaises(ember_runner.ProofError):
+                ember_runner.find_records_pr(self._spec().repo, branch, "new", 100, refresh=refresh)
+            api.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_refresh_stops_at_retry_limit_or_original_deadline(self):
+        old = self._pr("old", draft=True)
+        refresh = ember_runner.RecordsRefresh(old["number"], "old", old["base"]["sha"])
+        response = subprocess.CompletedProcess([], 0, stdout=json.dumps([old]))
+        for deadline, reads, waits in ((100, 7, [5] * 6), (2, 1, [2])):
+            with self.subTest(deadline=deadline), mock.patch.object(ember_runner, "_run", return_value=response) as run, \
+                    mock.patch.object(ember_runner.time, "monotonic") as clock, \
+                    mock.patch.object(ember_runner.time, "sleep") as sleep:
+                clock.return_value = 0
+
+                def advance(seconds):
+                    clock.return_value += seconds
+
+                sleep.side_effect = advance
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.find_records_pr(self._spec().repo, old["head"]["ref"], "new", deadline, refresh=refresh)
+                self.assertEqual(run.call_count, reads)
+                self.assertEqual(run.call_args_list[0].kwargs["timeout"], min(deadline, 45))
+                self.assertEqual(sleep.call_args_list, [mock.call(seconds) for seconds in waits])
+
     def test_selector_extraction_preserves_node_and_tsx(self):
         self.assertEqual(ember_runner.extract_proof_selectors(
             "", "`tests/test_one.py::test_two` and `src/file.test.tsx`", "banodoco/astrid-runtime"),
