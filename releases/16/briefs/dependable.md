@@ -41,6 +41,7 @@ Dependable carries forward selected Release 16 work. It does not gate the Releas
 | [125 Element runtime adapters](../../../plans/125-element-runtime-adapters/plan.md) | 17 | Stage 1 RS1 closed. EA-2 builds on Agent `d7fce4e3` ([order](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7564437357)). [EA-2 and EA-3 continue in Release 18](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7560166323). EA-3b needs real Safari and a genuine HEVC-alpha fixture. The orchestrator owns acceptance and release under [Roles](#roles). | astrid-agent: `release/17/plan-125` cut at `3280b4d652d3842ea8ba9bd2c7548d06dbfa2a46`, stage 1 at `d008045f720acab92d956c6ff2a0ffa8c606c9d0`; EA-2 source `d7fce4e35ece5bbc618c51fbf279a8f984b1157a`; astrid-dev: `release/17/plan-125` at `3764a058eba44d424ce7205128320de136a38884` ([#3855](https://github.com/banodoco/astrid-dev/pull/3855)).; banodoco/astrid-runtime: `release/17/plan-125` cut at `958814ba037c217d4b8435e45a26f330b316a4b5` (10 Dec 2026). |
 | [128 Pack renderers, assembled by FFmpeg](../../../plans/128-pack-renderers-assembled/plan.md) | 17 | [RS1.3a and CR-9 carried to Release 18](https://github.com/banodoco/astrid-dev/pull/4021). No sixth attempt. | astrid-agent: `release/17/plan-128`, cut from `release/17/main` at `84602b4d3dc2978f15691ace1acf5449fbe2b5d9` (7 Dec 2026); astrid-app: `release/17/plan-128`, cut from `release/17/main` at `bf30631f044350cb0d787000d384cd15fe1775af` (7 Dec 2026); astrid-runtime: `release/17/plan-128`, cut from `release/17/main` at `def73d7c7042cda2d533c5a0756cdd20d897c5cc` (8 Dec 2026, for CR-3's Runtime half). |
 | [132 Faster cloud takes](../../../plans/132-faster-cloud-takes/plan.md) | 17 | [One warm M round already approved](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7555580243). The owner runs it or supplies the original RTX 5090 host and project at `f7b2a7df`. Record the `prof.py` phase table and median against 290 s. No substitute rental or extra round. | astrid-agent: `release/17/plan-132`, cut from `release/17/main` at activation |
+| [134 Browser rendering and independent shot reuse](../../../plans/134-browser-rendering-reuse/plan.md) | 18 | Queued only. No start under the current go, deployer list or capacity. [Handoff](#cut-line-and-coordination). | Agent branch uncut |
 
 ## Queue
 
@@ -121,6 +122,8 @@ Release 16 cut times, pins and named manager assignments below are historical. T
 - **Skills:** the [run contract](../../../agent/shared/run-contract.md), [pipeline](../../../agent/shared/pipeline.md) and workstreams linked above; no lane-specific skill.
 
 ## Cut line and coordination
+
+- **[Release 18](../../18.md) · Plan 134.** Coordinate with 87 for renderer qualification, 125 for cache ownership and 128 for the common runner. Keep the existing dispatch list, holds and budgets unchanged. The Lead must confirm scope, a separate go and capacity before any start. Only independent experiments can precede the [integration check](../../../plans/134-browser-rendering-reuse/tasks.md). Share the producer examples with Plan 129 without adding a dependency. Carry any unproved work at the cut.
 
 - **Release blockers:** the Linux update must succeed and the exact Runtime/Agent pair must qualify.
 - **Carry:** Plan 38 continues in Release 17 under the accepted fallback.
