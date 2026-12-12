@@ -51,3 +51,20 @@ The ordinary job still failed overall. Using the full logs of jobs 149933597696 
 On macOS, compare [job 150347862943](https://github.com/banodoco/astrid-agent/actions/runs/48888293115/job/150347862943) with [149933597704](https://github.com/banodoco/astrid-agent/actions/runs/48770648105/job/149933597704). Each ran 62 IDs. All 13 failures were inherited. There were no missing or newly failing IDs.
 
 Hold integration pending full comparison against the release branch and served baselines. This checkpoint grants no landing or qualification credit.
+
+## Full repair comparison, 12 December
+
+[Full CI 48888293115](https://github.com/banodoco/astrid-agent/actions/runs/48888293115) ran on `296f8869e70045b5e0e85f10b80fe0c768a7347a`. Its only parent is the previous PR head. No pins changed. The full [original candidate run](https://github.com/banodoco/astrid-agent/actions/runs/48884883058) had the same two new binding failures. The repaired head passes both. All 16 listing IDs passed on [repaired shard 2](https://github.com/banodoco/astrid-agent/actions/runs/48888293115/job/150347863206).
+
+Compare the complete logs using `python3 -I env/baseline-diff.py --strict`. Combine the eight Ubuntu unit logs for each side in shard order. Keep Darwin separate. The repaired unit job IDs, in order, are 150347863311, 150347863206, 150347863123, 150347863025, 150347863414, 150347863299, 150347863237 and 150347863212.
+
+| Test group | R17 base IDs | Repair IDs | Newly failing | Inherited failures | Fixed vs R17 | Missing vs R17 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ubuntu unit | 36,659 | 36,708 | 0 | [1,073](full-unit-inherited.txt) | [2](full-unit-fixed.txt) | 0 |
+| Darwin | 62 | 62 | 0 | [13](full-darwin-inherited.txt) | 0 | 0 |
+
+The [R17 base](https://github.com/banodoco/astrid-agent/actions/runs/48770648105) is `fc7f52217183ef595262af63df6bab43e8863234`. All 49 added unit IDs are present without new failures. The head passed fast checks, boundary, both wheel builds and the Windows native installer job. The unit and Darwin jobs remain red on the listed inherited failures.
+
+Adding the [served R16 baseline](https://github.com/banodoco/astrid-agent/actions/runs/47052288252) at `d6e0ef6334ec20598eb9a6d9c290989dde7bd727` gives 35,740 served unit IDs and no additional regressions. The combined strict comparison reports [43 missing served IDs](served-only-absences.txt). I checked all 43 against all eight R17 base logs. None was present before this change. Treat them as a pre-existing release coverage gap, with no deletion attributed to this PR. Keep them visible for release reconciliation. The combined comparison reports one fixed unit ID and the same 13 inherited Darwin failures.
+
+The Lead fast-forwarded [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) to the tested repair. The [PR subset](https://github.com/banodoco/astrid-agent/actions/runs/48907494623) still requires its own disposition. No release ref or qualification decision follows from this record alone.
