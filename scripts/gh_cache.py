@@ -8,6 +8,8 @@ written atomically so concurrent processes on one machine share them safely.
 
 `ASTRID_GH_CACHE=0` turns the cache off; `ASTRID_GH_CACHE_STATS=1` prints a
 one-line count of 304 and 200 responses to stderr when the process exits.
+Slow attempts (5s or more) and retries report only bounded metadata to stderr.
+A transient failure can retry once, with at most 10s of sleep.
 """
 from __future__ import annotations
 
@@ -86,39 +88,40 @@ def _prune(directory: Path) -> None:
 
 
 def _parse(stdout: str):
-    """(status, etag, body text) from `gh api -i` output."""
+    """(status, headers, body text) from `gh api -i` output."""
     parts = re.split(r"\r?\n\r?\n", stdout, maxsplit=1)
     head, body = parts[0], parts[1] if len(parts) > 1 else ""
     lines = head.splitlines()
     match = _STATUS.match(lines[0]) if lines else None
     status = int(match[1]) if match else None
-    etag = None
-    for line in lines[1:]:
-        name, sep, value = line.partition(":")
-        if sep and name.strip().lower() == "etag":
-            etag = value.strip()
-    return status, etag, body
-
-
-def _rate_limit_delay(stdout: str) -> int | None:
-    """Seconds to wait before one retry of a rate-limited response, if GitHub supplied them."""
-    head = re.split(r"\r?\n\r?\n", stdout, maxsplit=1)[0]
-    lines = head.splitlines()
-    match = _STATUS.match(lines[0]) if lines else None
-    if not match or int(match[1]) not in (403, 429):
-        return None
     headers = {}
     for line in lines[1:]:
         name, sep, value = line.partition(":")
         if sep:
             headers[name.strip().lower()] = value.strip()
+    return status, headers, body
+
+
+def _rate_limit_delay(headers: dict[str, str]) -> int | None:
+    """Seconds until a limited GET may retry, if GitHub supplied them."""
     retry_after = headers.get("retry-after", "")
-    if retry_after.isdigit():
-        return min(int(retry_after), 900)
+    if re.fullmatch(r"[0-9]{1,12}", retry_after):
+        return int(retry_after)
     reset = headers.get("x-ratelimit-reset", "")
-    if headers.get("x-ratelimit-remaining") == "0" and reset.isdigit():
-        return min(max(int(reset) - int(time.time()) + 1, 1), 900)
+    if headers.get("x-ratelimit-remaining") == "0" and re.fullmatch(r"[0-9]{1,12}", reset):
+        return max(int(reset) - int(time.time()) + 1, 1)
     return None
+
+
+def _target(endpoint: str) -> str:
+    """Only fixed route names and bounded numeric identifiers may reach diagnostics."""
+    path, _, query = endpoint.partition("?")
+    issue = re.fullmatch(r"/?repos/[^/]+/[^/]+/issues/([0-9]{1,12})(/comments)?", path)
+    target = "search" if path.lstrip("/").startswith("search/") else "rest"
+    if issue:
+        target = f"issue={issue[1]}" + (" comments" if issue[2] else "")
+    page = re.search(r"(?:^|&)page=([0-9]{1,9})(?:&|$)", query)
+    return target + (f" page={page[1]}" if page else "")
 
 
 def _report() -> None:
@@ -139,16 +142,47 @@ def get(endpoint: str):
     if cached is not None:
         command += ["-H", f"If-None-Match: {cached['etag']}"]
     command.append(endpoint)
-    for attempt in range(2):
+    target = _target(endpoint)
+    for attempt in (1, 2):
+        start = time.monotonic()
+        delay = None
         try:
             result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60, check=False)
-        except (OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
-            raise ValueError(f"gh api GET {endpoint} could not complete") from exc
-        status, etag, body = _parse(result.stdout or "")
-        delay = _rate_limit_delay(result.stdout or "") if attempt == 0 and result.returncode else None
-        if delay is None or delay > _RATE_LIMIT_MAX_WAIT:
-            break
+        except subprocess.TimeoutExpired:
+            reason, delay = "timeout", 1
+        except (OSError, UnicodeError):
+            reason = "could not complete"
+        else:
+            status, headers, body = _parse(result.stdout or "")
+            reason = f"http={status or 'none'} exit={result.returncode}"
+            if (status == 304 and cached is not None) or (status == 200 and not result.returncode):
+                break
+            limited = re.search(r"(?:API|secondary) rate limit", result.stderr or "", re.I)
+            if status in (403, 429) or (status is None and limited):
+                delay = _rate_limit_delay(headers)
+                if limited or delay is not None or status == 429 or headers.get("x-ratelimit-remaining") == "0":
+                    reason += " rate limited"
+                    reset = headers.get("x-ratelimit-reset", "")
+                    if re.fullmatch(r"[0-9]{1,12}", reset):
+                        reason += f" reset={reset}"
+                    if delay is not None:
+                        reason += f" wait={delay}s"
+            elif status in (500, 502, 503, 504):
+                delay = _rate_limit_delay(headers) if "retry-after" in headers else 1
+            elif status is None and result.returncode == 1 and re.search(
+                    r"connection reset by peer|i/o timeout|TLS handshake timeout|unexpected EOF|"
+                    r"context deadline exceeded|temporary failure in name resolution",
+                    result.stderr or "", re.I):
+                reason += " transport"
+                delay = 1
+        detail = f"gh api GET {target} failed {reason} attempt={attempt} elapsed={time.monotonic() - start:.2f}s"
+        if attempt == 2 or delay is None or delay > _RATE_LIMIT_MAX_WAIT:
+            raise ValueError(detail)
+        print(f"{detail} retrying in {delay}s", file=sys.stderr)
         time.sleep(delay)
+    elapsed = time.monotonic() - start
+    if elapsed >= 5:
+        print(f"gh api GET {target} slow {reason} attempt={attempt} elapsed={elapsed:.2f}s", file=sys.stderr)
     if status == 304 and cached is not None:
         # gh exits 1 on a 304; the status line, not the exit code, says what happened.
         STATS["304"] += 1
@@ -157,17 +191,11 @@ def get(endpoint: str):
         except OSError:
             pass
         return cached["body"]
-    if status != 200 or result.returncode:
-        detail = ""
-        if delay is not None and delay > _RATE_LIMIT_MAX_WAIT:
-            reset = re.search(r"(?im)^x-ratelimit-reset:\s*(\d+)", result.stdout or "")
-            timing = f"reset {reset[1]}" if reset else f"retry in {delay} seconds"
-            detail = f"; rate limited, {timing}"
-        raise ValueError(f"gh api GET {endpoint} failed (exit {result.returncode or 1}{detail})")
     try:
         parsed = json.loads(body)
-    except ValueError as exc:
-        raise ValueError(f"gh api GET {endpoint} returned invalid JSON") from exc
+    except ValueError:
+        raise ValueError(f"gh api GET {target} returned invalid JSON attempt={attempt} elapsed={elapsed:.2f}s") from None
+    etag = headers.get("etag")
     STATS["200"] += 1
     if etag:
         _store(endpoint, etag, parsed)
