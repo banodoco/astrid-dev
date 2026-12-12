@@ -107,6 +107,62 @@ class ReceiptsTest(unittest.TestCase):
                     cell(self.observed, "F.fal-image")["provider_request_id"]
         self.assertEqual([], check(self.expected, self.observed))
 
+    def test_duplicate_provider_charge_b_and_d_blank_label_rejected(self):
+        # B and D are fixed Modal cells: a blank provider label on D (or
+        # its settlement) must not disguise the repeated billed request.
+        req = cell(self.observed, "B")["provider_request_id"]
+        cell(self.observed, "B")["provider"] = "modal"
+        cell(self.observed, "D")["provider"] = ""
+        cell(self.observed, "D")["provider_request_id"] = req
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "D", "id": "settle-d-blank",
+            "provider": "", "provider_request_id": req, "status": "settled"})
+        self.observed["spend"]["total_usd"] += 0.25
+        self.assertRejected("duplicate provider charge")
+
+    def test_duplicate_provider_charge_b_and_d_false_runpod_label_rejected(self):
+        # A false RunPod label on D must not split the fixed Modal
+        # namespace shared by B and D.
+        req = cell(self.observed, "B")["provider_request_id"]
+        cell(self.observed, "B")["provider"] = "modal"
+        cell(self.observed, "D")["provider"] = "RunPod"
+        cell(self.observed, "D")["provider_request_id"] = req
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "D", "id": "settle-d-runpod",
+            "provider": "runpod", "provider_request_id": req, "status": "settled"})
+        self.observed["spend"]["total_usd"] += 0.25
+        self.assertRejected("duplicate provider charge")
+
+    def test_duplicate_runpod_e_arms_one_labelled_modal_rejected(self):
+        # Both RunPod E arms share the frozen runpod namespace, even when
+        # one arm (or its settlement) is falsely labelled Modal.
+        req = "req-e-runpod-1"
+        cell(self.observed, "E.runpod-comfyui")["provider_request_id"] = req
+        cell(self.observed, "E.runpod-wan")["provider"] = "modal"
+        cell(self.observed, "E.runpod-wan")["provider_request_id"] = req
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "E.runpod-comfyui", "id": "settle-e-comfy",
+            "provider_request_id": req, "status": "settled"})
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "E.runpod-wan", "id": "settle-e-wan",
+            "provider": "modal", "provider_request_id": req, "status": "settled"})
+        self.observed["spend"]["total_usd"] += 0.5
+        self.assertRejected("duplicate provider charge")
+
+    def test_implicit_b_modal_vs_f_fal_same_request_id_allowed(self):
+        # Unlabelled B is still fixed Modal, so reusing the fal.ai request
+        # id string with a separate B settlement is a distinct namespace.
+        fal_req = cell(self.observed, "F.fal-image")["provider_request_id"]
+        cell(self.observed, "B").pop("provider", None)
+        cell(self.observed, "B").pop("destination", None)
+        cell(self.observed, "B")["provider_request_id"] = fal_req
+        for settlement in self.observed["settlements"]:
+            if settlement["cell"] == "B":
+                settlement.pop("provider", None)
+                settlement.pop("destination", None)
+                settlement["provider_request_id"] = fal_req
+        self.assertEqual([], check(self.expected, self.observed))
+
     def test_unknown_spend(self):
         self.observed["spend"]["unknown_usd"] = 0.25
         self.assertRejected("unknown spend")

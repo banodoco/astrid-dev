@@ -77,13 +77,31 @@ def str_list(value):
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
-def request_namespace(cell, settlement=None):
-    """Provider namespace for a request id, from recorded provider evidence.
+def request_namespace(cell=None, settlement=None, cell_key=None, expected=None):
+    """Provider namespace for a request id.
 
-    A provider_request_id is only namespaced by its provider (or the
-    destination carrying it). When neither side records one, sameness of
-    the id cannot be proved distinct, so callers must fail closed.
+    Known cells use a fixed namespace that no observed label can change:
+    B and D are Modal, E cells follow the frozen E_AXES destinations, and
+    managed F cells follow the required provider in the frozen expected
+    record. A blank or false provider label on those cells (or on their
+    settlements) therefore never disguises a duplicate request, and an
+    unlabelled B still counts as Modal against a fal.ai F request. Other
+    cells fall back to recorded provider evidence; when neither side
+    records one, sameness of the id cannot be proved distinct, so callers
+    must fail closed.
     """
+    key = cell_key
+    if not is_nonempty_str(key) and isinstance(cell, dict):
+        key = cell.get("key")
+    if key in ("B", "D"):
+        return "modal"
+    if key in E_AXES:
+        return E_AXES[key][1].lower()
+    if is_nonempty_str(key) and key in F_ALL:
+        managed = expected.get("managed_cases") if isinstance(expected, dict) else None
+        case = managed.get(key) if isinstance(managed, dict) else None
+        if isinstance(case, dict) and is_nonempty_str(case.get("provider")):
+            return case["provider"].strip().lower()
     for source in (settlement, cell):
         if isinstance(source, dict):
             for field in ("provider", "destination"):
@@ -599,9 +617,10 @@ def check_settlements(expected, observed, by_key):
             seen_requests.add(pair)
             valid_pairs.append((sid, pair))
             # One provider request can be billed once, under any cell or
-            # settlement id. Distinct providers keep distinct namespaces,
-            # but only when both providers are actually recorded.
-            namespace = request_namespace(by_key.get(cell_key), s)
+            # settlement id. Distinct fixed provider namespaces stay
+            # distinct; an absent or false observed label cannot split one.
+            namespace = request_namespace(by_key.get(cell_key), s,
+                                          cell_key=cell_key, expected=expected)
             for prev_req, prev_ns, prev_sid, prev_cell in charge_claims:
                 if prev_req == req and same_request_namespace(prev_ns, namespace):
                     errors.append(
@@ -668,7 +687,7 @@ def check_settlements(expected, observed, by_key):
         req = by_key[key].get("provider_request_id")
         if not is_nonempty_str(req):
             continue
-        namespace = request_namespace(by_key[key])
+        namespace = request_namespace(by_key[key], cell_key=key, expected=expected)
         for prev_req, prev_ns, prev_key in cell_claims:
             if prev_req == req and same_request_namespace(prev_ns, namespace):
                 errors.append(
