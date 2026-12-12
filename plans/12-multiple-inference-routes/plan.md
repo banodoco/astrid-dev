@@ -4,15 +4,15 @@
 
 **Goal:** Let creators explicitly choose Wan2GP for a supported video job on the same local or rented machine path as ComfyUI, with H3 still the video default.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.3
 
-**Estimate:** 6–9 engineering days for the proposed Release 18 Agent slice, excluding live qualification.
+**Estimate:** 6–9 engineering days for the Release 18 Agent slice, excluding live qualification.
 
-**Waiting on:** Release 18 lane go, owner disposition of the legacy E1 prerequisites, and Plan 32 F3 integrated handoff.
+**Waiting on:** Supervised acceptance and cleanup of Plan 34 R18-0 for the Dev records check. E1 also needs the [prior evidence review and CT-3 custody check](inputs.md#owner-decisions) and Plan 32 F3 reviewed, landed and replayed on the designated Agent Release 18 base.
 
 **Start:** [Astrid agent start](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Portable generation brief](../../releases/18/briefs/portable-generation.md).
 
@@ -22,7 +22,7 @@
 
 ## Outcome and scope
 
-The proposed Release 18 slice lets an explicit video request choose `wan2gp.generate_video`. Describe, preview and execution must agree on the entry, engine contribution, machine platform and verified recipe. A mismatched request fails before provisioning. Unpinned default video stays on H3 through VibeComfy. A user can still select an attached ComfyUI server without transferring ownership.
+The Release 18 slice lets an explicit video request choose `wan2gp.generate_video`. Describe, preview and execution must agree on the entry, engine contribution, machine platform and verified recipe. A mismatched request fails before provisioning. Unpinned default video stays on H3 through VibeComfy. A user can still select an attached ComfyUI server without transferring ownership.
 
 Implement the existing Wan2GP engine methods, Linux environment and model locks, a native persistent session, and engine resolution for both bundled and admitted installed resources. Bound the first case to one documented text-to-video model and Linux platform with reproducible inputs. Publish the exact support limits. Do not equate an installed recipe with working inference.
 
@@ -32,11 +32,11 @@ The [source map](inputs.md#source-identities) identifies the registered Wan2GP s
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a read-only reconciliation of the 10 November order. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. No task here requires its implementation. This queued proposal grants no run, machine, spending or publication authority.
+[Tasks](tasks.md) start with a Dev records PR documenting the first GPU report and current Agent baseline. This can precede F3. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. The [lane](../../releases/18/briefs/portable-generation.md) requires claim, permit and preflight before dispatch. The go covers offline engineering only.
 
 ## Interfaces and handoff
 
-Consume the exact integrated F3 Agent SHA and its admitted job, placement, trust and result contract. W4 hands [Plan 17](../17-vibecomfy-extensibility/plan.md) a callable entry and qualified engine reference for its independent workflow, [Plan 47](../47-pack-stress-tests/plan.md) a digest-checked installed engine resource path, and Plan 34 a reproducible Linux case. Record the exact tested tree, recipe and dependency digests, selectors, refusals and outstanding claims. Link the integrated Agent PR and completion record when they exist.
+Consume the exact integrated F3 Agent SHA and its admitted job, placement, trust and result contract. After review and Lead landing, W4 hands [Plan 17](../17-vibecomfy-extensibility/plan.md) a callable entry and qualified engine reference for its independent workflow, [Plan 47](../47-pack-stress-tests/plan.md) a digest-checked installed engine resource path, [Plan 25](../25-cloud-assist-v1/plan.md) the reconciled E1 host and Plan 34 a reproducible Linux case. Record the exact tested tree, recipe and dependency digests, selectors, refusals and outstanding claims. Link the integrated Agent PR and completion record when they exist. Each consumer verifies ancestry and replays its focused proof before using the handoff.
 
 ## Completion
 

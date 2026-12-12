@@ -4,15 +4,15 @@
 
 **Goal:** A pack author can offer one short-video tool with explicit ComfyUI and Wan2GP implementations, and a creator can see which one will run and why before spending anything.
 
-**Status:** paused
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.3
 
 **Estimate:** 4–6 engineering days for the Release 18 slice after Plan 12 W4, excluding installation and live inference.
 
-**Waiting on:** The owner's 9 November hold remains. Release 18 preparation only. An explicit lift, lane go and landed Plan 12 W4 precede the first card.
+**Waiting on:** Supervised Plan 34 R18-0 acceptance and cleanup, the verified Agent release and plan branches, and landed F3, E1 and W4 replayed on the consumer branch. The [pause lift](inputs.md#owner-decisions) covers only this Release 18 slice.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 
@@ -34,11 +34,11 @@ The [November design](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a source and compatibility check after [Plan 32 F3](../32-generation-placement-targets/tasks.md) and [Plan 12 E1 through W4](../12-multiple-inference-routes/tasks.md) land. Document the author surface first. Have a separate author use only that guide and public APIs. Record every undocumented dependency as a defect against the supplying card. The author cannot patch the host to make the example pass. All work here is offline CPU work after authorization.
+[Tasks](tasks.md) start with a source and compatibility check after [Plan 32 F3](../32-generation-placement-targets/tasks.md) and [Plan 12 E1 through W4](../12-multiple-inference-routes/tasks.md) land. Document the author surface first. Have a separate author use only that guide and public APIs. Record every undocumented dependency as a defect against the supplying card. The author cannot patch the host to make the example pass. Only offline CPU work is authorised. Verify producer ancestry, digests and focused success and refusal cases on the consumer branch before clearing each wait. Repeat after any pin change.
 
 ## Interfaces and handoff
 
-Consume the landed Agent revisions for job submission, model and engine lookup, entry selection, pin resolution and refusal before spend. Record the precise public names and model constraints at R18-0. Pass the same pack tree, example request, two explicit bindings, negative cases and CLI/SDK transcript to [Plan 47](../47-pack-stress-tests/plan.md) for clean installation and [Plan 34](../34-real-gpu-proof/plan.md) for live runs. [Plan 133](../133-modal-execution/plan.md) contributes a provider independently. No Modal-specific behavior enters this pack.
+Consume the landed Agent revisions for job submission, model and engine lookup, entry selection, pin resolution and refusal before spend. Record the precise public names and model constraints at R18-0. Pass the same pack tree, example request, two explicit bindings, negative cases and CLI/SDK transcript to [Plan 47](../47-pack-stress-tests/plan.md) for clean installation, [Plan 25](../25-cloud-assist-v1/plan.md) for managed selection and [Plan 34](../34-real-gpu-proof/plan.md) for live runs. [Plan 133](../133-modal-execution/plan.md) contributes a provider independently. No Modal-specific behavior enters this pack.
 
 ## Completion
 

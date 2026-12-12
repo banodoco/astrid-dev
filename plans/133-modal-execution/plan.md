@@ -4,13 +4,13 @@
 
 **Goal:** A creator can send an existing H3 take to Modal, follow or cancel it and receive verified media in the same project, then use the same provider with a compatible native Wan2GP entry.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Estimate:** 5–9 engineering days for the provider and offline proof, provisional
 
-**Waiting on:** Release 18 placement, owner decisions D1–D2 and lane go. Use Plan 32 F3 for integration. Live work belongs to Plan 34.
+**Waiting on:** Supervised 34/R18-0 acceptance and lane admission for the Dev main audit. Agent tasks require verified Release 18 refs. M3 waits for landed Plan 32 F3. Live work belongs to Plan 34.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 
@@ -30,7 +30,7 @@ Ship a conventional pack with a declared contribution. Include preflight, deploy
 
 ## Sequence and readiness
 
-After the base audit, prepare a fake transport and deterministic payload independently. Integrate with F3 only once it lands. Use H3 first. Plan 12 proceeds independently. The provider has no dependency on Wan2GP internals. Hand the unchanged combination to Plan 34 after both producers land. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
+The [Release 18 lane](../../releases/18/briefs/portable-generation.md) authorizes the offline build. After admission and the R18-0 base audit, prepare a fake transport and deterministic payload independently. The reviewed F3 contract and prior evidence can unblock engineering before full T8. M3 still requires the F3 landing, ancestry and focused replay. All final checks remain due. Use H3 first. Plan 12 proceeds independently. The provider has no dependency on Wan2GP internals. Hand the unchanged combination to Plan 34 after both producers land.
 
 ## Interfaces and handoff
 
