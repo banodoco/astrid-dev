@@ -43,7 +43,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Each check-in reads `python3 scripts/astrid_dev.py task pulse` and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
-To take over a running release, follow [take over as Lead](leader/take-over-as-lead.md).
+Use [Hand over a release](../shared/workstreams/hand-over-a-release.md) to transfer duties and [Take over as Lead](leader/take-over-as-lead.md) to assume the Lead role.
 
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
 

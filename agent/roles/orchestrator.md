@@ -56,6 +56,8 @@ When a lane names a [deployer](deployer.md), you take the plan managers’ decis
 
 Report where managers stand and who must act next.
 
+During a release transfer, follow [Hand over a release](../shared/workstreams/hand-over-a-release.md) to record pending lane decisions and retained holders.
+
 **Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `chatgpt` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
 
 **Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on your board is not in force for the next session. It holds current state only, at most 2,500 words with Standing rulings at most 900. When you replace a manager, or are replaced, [hand over](../shared/workstreams/hand-over.md).

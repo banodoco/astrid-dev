@@ -22,8 +22,8 @@ Everything a Lead needs lives in the release page and on the boards: if it isn't
 
 1. **Read the release page** as a newcomer: Rulings (what you may do alone), Waiting on the owner, Lanes, Check-ins.
 2. **Read the Lead board** from the last Lead STATUS, ZOOM or HANDOVER, and each lane board's latest STATUS.
-3. **Take the role.** Post a STATUS on the Lead board naming your session, and record it in the Lanes table's Lead row in your first PR.
-4. **Schedule your check-ins** from the Check-ins table, one pointer each ([check-in](../../shared/workstreams/check-in.md#schedule-and-resume)), and stop the previous session's ([your host's notes](../../shared/workstreams/run-in-claude-code-cloud.md)).
+3. **Verify the transfer** under [Hand over a release](../../shared/workstreams/hand-over-a-release.md). Confirm the owner's decision, the previous Lead's stop and your registration in the Lanes table before acting. Post your first STATUS on the Lead board naming your session and acknowledging the handoff.
+4. **Schedule your check-ins** from the Check-ins table, [one pointer per depth](../../shared/workstreams/check-in.md#schedule-and-resume). Verify a wake before relying on each schedule.
 5. **Pick up open pull requests** you or the previous Lead opened: merge each once its checks pass.
 6. **Run a check-in** now.
 

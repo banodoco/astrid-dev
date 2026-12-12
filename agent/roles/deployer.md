@@ -10,6 +10,8 @@ A brief with `- **Programmatic dispatch:** on` assigns first attempts to the [sc
 
 Keep the lane's worker chats busy, up to the cap, with no judgement.
 
+During a release transfer, follow [Hand over a release](../shared/workstreams/hand-over-a-release.md) to reconcile shared capacity and verify exclusive custody before new takes.
+
 ## Authority
 
 **May:**

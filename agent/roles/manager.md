@@ -39,6 +39,8 @@ Investigate, implement or coordinate, qualify and hand off.
 
 Report exact sources, proof and remaining work.
 
+During a release transfer, follow [Hand over a release](../shared/workstreams/hand-over-a-release.md) to preserve open task heads, proof and unanswered replies.
+
 Terms follow the [glossary](../shared/glossary.md). Follow the [run contract](../shared/run-contract.md) for authorization, proof and review.
 
 ## The answer

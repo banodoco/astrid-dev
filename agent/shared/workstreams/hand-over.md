@@ -8,6 +8,8 @@ description: Hand in-flight work to whoever replaces a session or an author, in 
 
 When a session or an author is replaced, or when work moves to another release. An orchestrator, a manager or the Lead runs it for the work it answers for.
 
+For a change of Lead, lane team or dispatch host within a running release, start with [Hand over a release](hand-over-a-release.md).
+
 ## Outcome
 
 The replacement starts from the master document and one HANDOVER post, never from anyone's memory, and no unit has two writers.
