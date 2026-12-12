@@ -2,8 +2,8 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** running — standalone R18 build, core contract next
-**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. OCD-6 is complete. Use the owner-approved public repository `banodoco/teimlein` and free hosted CI for development. Admit only OCD-7 after preflight. No Astrid release landing, product changes, migration, paid usage or publication.
+**State:** running — standalone R18 build, corpus, identity and clocks
+**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. OCD-7 is complete. Use the owner-approved public repository `banodoco/teimlein` and free hosted CI for development. After preflight admit only OCD-7a, OCD-8a and OCD-8b. No Astrid release landing, product changes, migration, paid usage or publication.
 **Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-format-orchestrator`. Owns the reuse decision and independent conformance handoff.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
@@ -18,7 +18,7 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | OCD-6 and upstream checks complete. OCD-7 starts alone. | `banodoco/astrid-dev: release/18/plan-129`; `banodoco/teimlein: release/18/plan-129` |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Contract verified. Three independent cards may start. | `banodoco/astrid-dev: release/18/plan-129`; `banodoco/teimlein: release/18/plan-129` |
 
 Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Keep planning and progress PRs on astrid-dev main. Use the upstream plan branch for implementation and [D13 and D14](../../../plans/129-open-creative-documents/inputs.md#owner-decisions) for the verified base and CI evidence. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
@@ -26,12 +26,22 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 [Plan 129 execution units](../../../plans/129-open-creative-documents/tasks.md) own the work. The RS1 estimate is 52–75 engineering days, central 62, including investigation, comparison, demonstration and full handoff. Re-estimate after the design decision and demo. The five-day exercise may identify more design work.
 
+## Parallel work after OCD-7
+
+[Contract and tiny example](https://github.com/banodoco/teimlein/tree/c2ce80892190a2a6afad81ca34dec2cd60a83d78) are the shared input. Start from that exact plan tip for the first batch. If it moves, verify the new base includes the contract and reconcile before starting or merging. Each worker owns only its card's literal paths. Use the existing Python environment, standard library and focused tests. Use the `open_timeline` namespace without shared initialization, packaging or lockfile edits.
+
+- OCD-7a derives immutable expectations from the written rules and runs the offline manifest interface in §14.1. Never generate expected values using the model or clock under test.
+- OCD-8a consumes the decoded compact view. Keep authored times as exact unit-bearing values. Index by definition and revision, scope member IDs to that pair and placement IDs to the owning track. Return structured paths and diagnostic codes.
+- OCD-8b accepts exact times, rates, offsets and speeds independently of the document model. Use rational arithmetic through composition. Report absolute half-open boundaries in frames or per-channel samples. Convert to native doubles only at the OTIO boundary.
+
+Verify each card alone, then integrate in sequence on the latest verified plan tip through upstream PRs. Recheck every affected selector together. Keep later waits until their evidence is on main. A conflict, ambiguous interface or changed proof goes back to the orchestrator.
+
 ## How it runs
 
 **Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including evidence locations, independent repository decision status and which design tasks are permitted.
-- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run OCD-7 alone. After acceptance and separate admission, allow up to three independent work items on separate surfaces. Agree the example and the time/identity interface before splitting model, clocks and test data. Reconcile interfaces before parallel client and producer work. The owner authorized the full independent build. A local repository alone cannot satisfy hosted proof.
+- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run the three admitted cards on separate paths under the agreement below. Reconcile interfaces before parallel client and producer work. The owner authorized the full independent build. A local repository alone cannot satisfy hosted proof.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree. The orchestrator reruns the published examples on a fresh CPU environment with pinned dependencies, no Astrid checkout or credentials. Verify decoded frames and audio, command results, hostile or missing input diagnostics and independent interpretation. Record any hardware-dependent claim left open.
 - **Reviews.** RS1 protects the grammar, extension boundary and implementation choice. R covers the combined standalone result before OCD-12. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). After delegation the orchestrator merges task branches. The orchestrator accepts one immutable candidate. Land independent code by the agreed upstream PR route. The Lead handles any release branch and the owner controls publication. Send the exact accepted package to both consumers.
@@ -47,7 +57,7 @@ Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and
 
 ## Roles
 
-- **Orchestrator:** accountable for 129, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It owns technical decisions. Under [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) it may merge verified R18 development changes only into the Teimlein plan branch.
+- **Orchestrator:** accountable for 129, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It owns technical decisions. Under [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) the orchestrator may merge tasks only after verifying the R18 changes and only into the Teimlein plan branch `release/18/plan-129`.
 - **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
