@@ -2962,6 +2962,24 @@ def _dev_admission_row(ctx, row, posts):
         return row
 
 
+def _dev_corrects_start(post, original):
+    """A deployer may correct its own receipt across sessions, without restarting the writer."""
+    header, _, text = post["body"].partition("\n\n")
+    cited = re.match(r"CORRECTION to #(\d+)/(\d+)\b", text)
+    if not cited or cited[2] != original["id"]:
+        return False
+    if original.get("url") and not original["url"].endswith(f"/{cited[1]}#issuecomment-{cited[2]}"):
+        return False
+    current = dict(_DEV_HEADER_FIELD.findall(header))
+    prior = dict(_DEV_HEADER_FIELD.findall(original["body"].split("\n\n", 1)[0]))
+    if not all(current.get(key) and current[key] == prior.get(key) for key in ("run", "from")):
+        return False
+    chats = re.findall(r"(?m)^chat:[ \t]*(\S+)", text)
+    bases = re.findall(r"(?m)^base:[ \t]*(\S+)", text)
+    return (len(chats) == len(bases) == 1 and _DEV_CHAT_LINK.fullmatch(chats[0]) is not None
+            and re.fullmatch(r"[0-9a-f]{40}", bases[0]) is not None)
+
+
 def _dev_start_ack(body):
     """`(chat, base)` from a start ACK's body, or None when it names no chat. A start ACK names its
     chat on a `chat:` line, or (as written before the line existed) as a ChatGPT link anywhere."""
@@ -3092,7 +3110,12 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
             if start and post["reply_to"] in entry["reservation_ids"]:
                 # Only the first chat receipt starts this writer. Earlier messages cannot
                 # nudge it, and replaying the receipt is not fresh holder activity.
-                if entry["chat"] is None:
+                if entry["chat"] is not None:
+                    if _dev_corrects_start(post, entry["start_ack"]):
+                        entry["chat"], entry["base"] = start
+                    continue
+                if not post["body"].partition("\n\n")[2].startswith("CORRECTION to "):
+                    entry["start_ack"] = post
                     entry["chat"], entry["base"] = start
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                     if post["sender"] == holder:
