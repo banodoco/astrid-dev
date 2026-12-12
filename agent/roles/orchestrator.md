@@ -42,7 +42,11 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 Dispatch, advise and unblock according to the run.
 
 - **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
-- **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
+- **Land the card.** For each unmoved card, take or route the smallest authorized step toward landing this hour. When [focused proof with no new failures](../shared/pipeline.md#who-proves-what) exists, never add a workflow, wrapper, diagnostic or review in place of landing.
+- **Challenge a blocking dependency.** When a stop gates other cards or repeats without progress, name the first consumer and the exact result it needs. Withhold that result. Route independent preparation or a focused counterexample now. Verify the start from a receipt, act on each result and preserve holds, independence and shared reservations.
+- **Flag the decision early.** For impossible evidence, conflicting instructions or a change only the Lead can make, send one linked REQUEST immediately. Use both lines below in your check-in, filling the decision time with the next check if no earlier deadline applies.
+  - REQUEST to Lead — trace, affected work, recommended resolution preserving the contract, work continuing, decision due by ___.
+  - Lane STATUS — change or no progress, verified start receipt or still waiting, next actor and trigger. At the next check verify starts and follow up on the same request for new evidence or a missed decision time.
 
 ## Lanes with a deployer
 
