@@ -87,7 +87,7 @@ class DispatchIntegrationTests(unittest.TestCase):
     def dispatch(self, provider, model, effort, *, stale=False, native=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        root = Path(tmp.name).resolve()  # /var is a symlink on macOS, as seen by the worker.
         env = mock.patch.dict(os.environ, {
             "PATH": os.environ["PATH"], "HOME": str(root), "META_API_KEY": "fixture",
             "GIT_ALLOW_PROTOCOL": "file",
