@@ -636,6 +636,10 @@ def run_card(
         else:
             steps = sum('"turn.completed"' in line for line in proc.stdout.splitlines())
         if proc.returncode or (provider == "muse" and parse_muse_terminal_reason(proc.stdout)):
+            # Surface a launch failure without relaying private provider diagnostics.
+            if provider == "codex" and not steps and re.search(
+                    r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
+                raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
             raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
 
         stage = "checking worker changes"

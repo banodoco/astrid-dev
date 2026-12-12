@@ -83,6 +83,19 @@ class WorkerTests(unittest.TestCase):
                 self.assertNotIn("GH_TOKEN", env)
                 self.assertNotIn("META_API_KEY", env)
 
+    def test_codex_launch_auth_failure_reports_action_without_provider_output(self):
+        self.worker.return_value = subprocess.CompletedProcess(
+            ["codex"], 1, stdout='{"message":"unexpected status 401 Unauthorized: private"}',
+            stderr="sensitive details")
+        result = self.codex()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("HTTP 401", result["reason"])
+        self.assertIn("verify worker sign-in", result["post"])
+        self.assertNotIn("sensitive", str(result))
+        self.assertNotIn("private", str(result))
+        self.assertEqual(list(self.trees.iterdir()), [])
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
 

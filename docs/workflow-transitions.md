@@ -6,6 +6,24 @@ Run these commands from a checkout of astrid-dev with its declared Otto version 
 
 Append `--dry-run` after the transition verb (or after its arguments) to validate and preview edits and posts without performing them. It can still read files, git refs and GitHub through `gh api` REST. Inspect the receipt and exit status; a refusal names the missing facts. Do not retry with invented identities, proof or authority. Keep the receipt with the existing evidence, then publish the record edits by the authorized PR route. The runner is idempotent for the same recorded inputs; inspect interrupted effects before retrying.
 
+## How a dispatched card moves through the system
+
+Follow one attempt by lane, plan, card and holder. Two plans can both have a card called `C-0`. A timer invokes one bounded pass. The queue is recomputed each time, so there is no second task database to keep in sync.
+
+| Step | Evidence to read | What happens next |
+| --- | --- | --- |
+| Select | Current brief, plan task rows and plan boards | Otto combines dependencies, review stops, open reservations and replies. The dispatcher narrows that view by permit, capacity, route, base and path conflicts. A plan filter still respects sibling work. |
+| Reserve | Board RESERVATION and progress PR | Under one host lock the dispatcher runs `task claim` in a temporary records clone. The board can hold a card before the PR reaches main. The clone goes away when the batch finishes claiming. |
+| Author | Holder ACK, base SHA and local attempt receipt | The lock is released before workers run. Each gets its own Git worktree from a shared base clone. N runs Muse Ember. X and S run Codex Astra at high and xhigh. A worktree isolates edits but shares the host and Git repository. |
+| Prove | Task branch, exact tested head and hosted run | The runner checks the holder, base and outgoing history. It pushes a new task ref, requests focused tests or checks the records PR, then reports READY-PROOF or BLOCKED. The parent checks the evidence and remaining claims. |
+| Land | Accepted task, MERGED reply, progress and review records | The authorized integrator lands the change. The parent publishes progress beyond reservations. An independent HOLD can add finding rows, which enter the same queue once recorded and eligible. Plan completion has its own merge and PR requirements. |
+
+Scratch space can disappear. Keep the shared state directory and base clones between passes. A clean worktree can be removed after push. Recover dirty or unpushed work in place. If a board post, push or PR may have succeeded, reconcile the local receipt against each remote effect before any retry. A missing receipt on another host proves nothing. See [recovery and host transfer](task-dispatch.md#recover-a-timer-or-transfer-hosts).
+
+Before widening a batch, prove one authorized card per provider on that host. A model listing cannot establish a working session. On a launch HTTP 401, pause admissions for that provider, verify sign-in and reconcile its holders. Keep the assigned routes. Check the scheduler independently at each [parent check-in](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in).
+
+If a sibling moves a product plan branch, the worker can integrate its new head and submit fresh proof. Alternatively the authorized orchestrator can build a forward merge with the current plan head as first parent and the proved tip as second, push it for hosted testing and supply `--forward-merge <merge-sha> --forward-run <run-url>` with the original `task accept` arguments. Verify the run covers the task on that exact merge. The command validates the supplied merge and advances the ref. It never creates the merge.
+
 ## Commands
 
 | Command (after the prefix) | Who runs it and what it records |
