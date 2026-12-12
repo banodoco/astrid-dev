@@ -242,6 +242,14 @@ Counts are timeline-named files at the pins (`git ls-files`); they size the surf
 | timeline-schema | `tests/test_materialize_output.py`, `typescript/tests/resolveTheme.test.ts` | `pytest` + TS test | Materialisation + theme resolution only; no timeline-edit tests |
 | timeline-composition | `typescript/tests/scaffold.test.ts` | TS test | Scaffold smoke only |
 
+RS1.1 adds the entry points the filename totals above do not identify because they name counts, not coverage, and because one file has no `timeline` in its path. Each file below was read at its pin and is unrun in this correction.
+
+- Agent `tests/sdk/test_timeline_show_views.py` (native show): `timelines show` complete cut table, paging, script, `--at`, `--clips` and working-copy views, and exact published revision identity. Unrun.
+- Agent `tests/core/rendering/test_managed_asset_identity.py` (managed resource, renderer): managed-media digest derived from the media record, materializer refusal on digest mismatch or opaque id without digest, and dropping only the redundant own-object route. Unrun.
+- Runtime `tests/test_timeline_media_selection.py` (variant selection): immutable media-selection reads and commit pins, selector decoding and refusals, and capture-then-accept recording the exact pin. Unrun.
+- Runtime `tests/test_timeline_pack_inputs.py` (pack): exact project-pack Documents and portable CAS custody at the Runtime host boundary, with real-admission cases qualifying only the Document boundary. Unrun.
+- Runtime `tests/test_timeline_render_publication.py` (renderer): fenced, atomic and exactly replayable render publication, and refusal or resume of a prepared checkpoint after cancel, stale fence or restart. Unrun.
+
 Local runs in this correction (source checkouts, not installs): astrid-dev `test_check_docs.py` (49 tests OK) and `test_document_structure.py` (6 tests OK) via `unittest discover` from the original commit selectors, and the single trace probe above reproduced from the script in this file. The original draft recorded Runtime film-fixture and Agent sheet suite runs; this correction did not re-run those suites and does not claim them, and it does not claim that every named native capability was run. The records PR `documentation-tests` shards are the proof venue for this file; a local pass is not the proof.
 
 ## Gaps recorded
