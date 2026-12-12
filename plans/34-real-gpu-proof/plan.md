@@ -2,68 +2,40 @@
 
 **Project:** Real-GPU proof of generation
 
-**Goal:** Build the repeatable "full GPU validation" skill (astrid-dev-gpu-validate: every slot and h3_av across placements, VibeComfy smoke first, pod census, $20 per run, evidence record, a release gate for generation changes) and do its first run after Plan 32 ($24, fixing every issue found).
+**Goal:** Creators can see which local, RunPod and Modal combinations actually returned usable media on the selected release candidate and which remain unsupported.
 
 **Status:** queued
 
 **Owner:** @AstridPseudon
 
-**Estimate:** about 1 day plus RunPod spend
+**Estimate:** 2–4 engineering days for matrix design and evidence review. Hardware time and spend depend on approved cells.
 
-**Waiting on:** Plan 33 review passed; owner's go and budget
+**Waiting on:** Shared dispatcher landing, readiness and claim for the first offline record on main. Live work needs separately approved bounds and a pinned candidate.
 
-**Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
+**Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 
 **Vision gaps:** [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (primary) · [Portable generation](../../vision/gaps/F-008-portable-generation.md) (supporting).
 
-**Contributes to closure:** F-008 step 1b: every default slot and h3_av produce real outputs on RunPod, with models downloaded once to the storage volume and a warm pod reused. Milestone A, proven on hardware.
-
-## Owner direction (9 Nov 2026): a repeatable protocol, not a one-off
-
-This plan **builds a skill, `skills/astrid-dev-gpu-validate/SKILL.md` ("full GPU validation"), and does its first run.** After that, real-GPU proof is the skill, run again, not a new project.
-- **The protocol:**
-  - a fixed matrix of every default slot and h3_av × RunPod, local-managed (where a GPU exists) and attached;
-  - first a VibeComfy-only smoke on the same pod, so model or node failures are told apart from routing failures;
-  - a pod census before and after every run, a hard budget per run, and every pod released;
-  - one dated evidence record per run in astrid-dev, `skills/astrid-dev-gpu-validate/records/<date>-<short-sha>.md` (the Agent revision under test), with pass or fail per cell, spend and pod ids;
-  - each failure goes to astrid-dev-bugfix: reproduced on CPU where possible, fixed, re-run live.
-- **When it runs:**
-  - when the owner asks ("run full GPU validation");
-  - as a required gate in `astrid-dev-release` for any release that touches generation, for which this plan edits the release skill.
-  No schedule for now.
-- **Budget:** $20 per run of the skill (owner, 9 Nov). The first run, this plan, has $24 (owner, 9 Nov; previously $25), with "fix every issue you find".
-- **The first run happens after Plan 32 completes,** on its integrated revision.
+**Contributes to closure:** F-008 steps A and D. Preserve the full defaults matrix and add separate proof of engine and provider independence on the joined candidate.
 
 ## Outcome and scope
 
-The CPU-proven generation path from [Plan 32](../32-generation-placement-targets/plan.md) produces real outputs on real GPUs. **Owner, 8 Nov:** the first pass, on Plan 33's route, is dropped, because Plan 32 replaces how a RunPod job runs. This plan now runs once, after Plan 32. The proof is image, edit, voice, music, sound effects, and h3_av on the Matrix clip (80.886–83.305 s), each sent to the owner. Plans 33 and 32 are CPU only, so this plan proves what CPU cannot: real inference, real model downloads, real custom-node installs, and RunPod capacity.
+Use the existing [GPU validation workstream](../../agent/shared/workstreams/gpu-validate.md) for all default slots and H3 on supported routes. Add a Release 18 evidence supplement for Modal, native Wan and the independent installed tool. Include separate managed service and hybrid render evidence for Plan 25. Product workers prepare and evaluate offline evidence. The Lead runs paid steps with the Qualifier. This planning change allocates no GPU or budget.
 
-- **Included:**
-  1. **VibeComfy smoke on one pod.** Run each slot's workflow directly with VibeComfy's own commands, with no Astrid routing. This separates "this model or node fails on a GPU" from "our routing is wrong", and fills the storage volume once.
-  2. **The Astrid route.** Run every slot on Plan 32's one path on RunPod, using the volume cache and warm reuse.
-  3. **A pod census** before and after every run.
-  4. **Local-managed voice on a real GPU.** Run voice through Astrid's managed local install, with the real weights present. Plan 33's CPU harness can't run this case, because VibeComfy verifies each model's sha256 (the `gpu`-marked `test_runpod_slot_path_cpu.py::test_local_managed_voice`). Run it where a local GPU exists; otherwise run it on the pod as a local placement.
-  5. **Locally too,** where hardware exists: the same matrix on Plan 32's one path.
-- **Fixes are included** (owner, 8 Nov: "fix every issue you find"). Each real-hardware failure is reproduced on CPU where possible, fixed as a repair task on Plan 32's integration line (route X or S), then re-run live. The run stops only when every slot passes or the budget is spent.
-- **Budget:** $24 of RunPod spend for the whole plan (owner, 9 Nov; was $25 on 8 Nov). A pod census runs before and after every run, and spend is recorded per run.
+The [10 November handoff](handoff.md), R12-P1 and G1–G5 remain historical obligations. Account for each in Q1. Keep the existing GPU gate, including G5 concerns about checked model roots, volume reuse, polling and large transfers. No renewal of previous spend, volume wipe or automatic repair authority. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/34-real-gpu-proof) retain the full original scope, decisions and outstanding work.
 
 ## Existing work and decision
 
-Built from the live attempts of 7–8 Nov 2026 and the path review on the merge-run desk (`banodoco/astrid-overnight-2026-11-05`, `merge-run/path-review/`). The owner set the order on 8 Nov: Plan 33 on CPU, then this plan, then Plan 32. Later the same day the owner started Plan 32 alongside Plan 33, so this plan's first pass now runs in parallel with Plan 32, once Plan 33 lands. See [inputs.md](inputs.md#planning-evidence).
+Reuse the protocol requested on 9 November, including the direct VibeComfy smoke, the full matrix and a before/after resource census. Keep the [first record](https://github.com/banodoco/astrid-dev/pull/260) partial. Never promote an offline replay to live evidence. See [the decision record](inputs.md).
 
 ## Sequence and readiness
 
-Starts as soon as Plan 32's CPU tasks and review pass, with the $24 budget approved (owner, 9 Nov). Check the account balance first. See [tasks.md](tasks.md).
+Prepare the matrix and admission checklist during implementation. Wait for the independent producer receipts before combining them. Require an installed candidate before release qualification. If any paid route lacks authorization, record it as unrun and keep it outside claims of support. The [Release 18 lane](../../releases/18/briefs/portable-generation.md) is prepared. [Task cards](tasks.md) require a recorded go before dispatch.
 
 ## Interfaces and handoff
 
-- **Consumes:** Plan 32's landing candidate.
-- **Produces:** recorded outputs and run records with exact revisions, plus a list of real-hardware failures, each routed to its owning plan.
+Consume the exact integrated Agent, App, Runtime and VibeComfy versions, pack and model digests, F3, W4, M5, PG17-4 IP4 and MIX receipts. The Qualifier owns the candidate verdict. Store redacted live evidence under the release’s normal evidence path, linked by a dated Dev index. Never copy account details or project data into public artifacts.
 
 ## Completion
 
-- Every slot and h3_av has a real output recorded against the tested revisions.
-- Local-managed voice has a real output, and Plan 33's `gpu`-marked case passes on it.
-- The 95.8 GB is downloaded at most once, a second job reuses a warm pod, and the census ends empty.
-- Every failure is recorded with its owning plan.
-- **Limits:** one region and the GPU types available there; this is not a performance qualification.
+For each required cell record actual proof or a specific blocker. A pass requires usable output, matching project media, one publication and a clean resource census. The Wan plus Modal cell uses the same engine and provider revisions as the two control runs on the same integrated candidate. Any pairing change invalidates both controls. No unrun required cell can count toward lane closure. Release cuts require an explicit disposition.
