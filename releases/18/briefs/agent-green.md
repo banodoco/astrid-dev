@@ -20,7 +20,7 @@ The [10 Dec Agent `main` run](../evidence/scoping/2026-12-12-plans-infra-green-i
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [91 Agent main green](../../../plans/91-agent-main-green/plan.md) | 18 | Phase 0 at launch. Phase 1 after Phase 0's evidence is published and AG-1's gate rejects its injected failures. Phase 2 after Release 17's freeze. Phase 3 after Phases 1 and 2 | astrid-agent `release/18/plan-91`, not yet cut, from Release 17's Agent release-branch head `f7efe996fec5c32a7d6be3f73211ed6a4362282d`; it lands in `release/18/main` (now `fc7f5221`, 30 commits behind it). astrid-dev `release/18/plan-91` for records |
+| [91 Agent main green](../../../plans/91-agent-main-green/plan.md) | 18 | Phase 0 at launch. Phase 1 after Phase 0's evidence is published and AG-1's gate rejects its injected failures. Phase 2 after Release 17's freeze. Phase 3 after Phases 1 and 2 | astrid-agent: `release/18/plan-91`, not yet cut, from `release/18/main` at `f7efe996fec5c32a7d6be3f73211ed6a4362282d` (Release 17's Agent head; fast-forwarded 12 Dec), landing in `release/18/main`. astrid-dev: `release/18/plan-91` for records |
 
 These are the lane's phases; R18-0 maps the plan's tasks onto them.
 
