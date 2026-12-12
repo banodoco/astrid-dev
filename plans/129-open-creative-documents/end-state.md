@@ -1,12 +1,28 @@
 # Open timeline: shared end-state and ownership
 
-2026-12-09 — proposed refinement after the owner's discussion of the actual Astrid codebase and human engineering effort. This is a joint planning design for [129](plan.md), [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md), not accepted implementation scope, a release assignment or a run start. Preserve the existing [design principles](design-principles.md) and [standard/tooling requirements](standard-and-tooling.md). Independent challenge and exact source/profile selection still precede implementation.
+Updated 12 Dec 2026 for [Plan 129](plan.md) under [D15](inputs.md#owner-decisions). The receiving boundaries for [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md) describe the intended handoff. Their activation and product decisions remain separate.
 
 ## Goal
 
 An open, human-readable, machine-editable timeline describes **composition, not creation**. A person, agent or external developer can compose ordinary audiovisual media with arbitrary compatible creative producers, validate and edit it, and render a declared supported profile without Astrid. Astrid uses the same semantic implementation, while providing the collaborative editing environment, generation and media management, authoritative revision storage, grants, recovery and execution infrastructure.
 
 The end state is not merely an export format alongside a private timeline engine. For supported semantics the standard is authoritative about what a document and edit mean; the independent library provides one reference implementation; Astrid Runtime remains authoritative about what is admitted and committed. Other conforming implementations remain free to implement the public standard in any language.
+
+## What a creator edits
+
+The [v0 contract](https://github.com/banodoco/teimlein/blob/20f5a6537f0402b6d1bc69a664514d45ac35d750/spec/contract.md) defines one logical document in two encodings. The normal workflow starts with the editable JSON. A profile-aware reader can also open a conforming OTIO file. Pick one input revision for an edit. Never reconcile two independently modified files by timestamp or require the author to keep both.
+
+| Artifact | Who uses it | What stays stable |
+| --- | --- | --- |
+| [Editable JSON](https://github.com/banodoco/teimlein/blob/20f5a6537f0402b6d1bc69a664514d45ac35d750/examples/tiny.json) | Creator or agent | Definition revisions, placement IDs, exact times, selectors, notes and extensions. The v0 header retains its profile ID and OTIO version. No mandatory companion file. |
+| [Guarded operation](https://github.com/banodoco/teimlein/blob/20f5a6537f0402b6d1bc69a664514d45ac35d750/corpus/cafe/ops/trim.json) and result | CLI, Python, TypeScript and future hosts | A basis, target, preconditions, semantic changes, affected IDs and diagnostics. Clients can issue a small edit without patching serialized OTIO objects. |
+| OTIO profile and interchange report | Editorial tools and the profile reader | Generate native tracks, clips, gaps, references and rates from the accepted revision. Check them against profile metadata on import. Report exact, requires convention, export only or refused for each feature. |
+| Evaluation and media output | Render and producer adapters | Resolve time, inputs and required capabilities for a declared range. Keep generated pictures, samples and proxies separate from editable instructions. Opening the document invokes no producer. |
+| Versioned handoff | Plans 130 and 102 | One implementation, operation examples, capability and loss matrix, artifact hashes and independently checked fixtures. The receiving host owns persistence, authorization, commits and undo. |
+
+**Worked edit.** Starting from [the original cut](https://github.com/banodoco/teimlein/blob/20f5a6537f0402b6d1bc69a664514d45ac35d750/corpus/cafe/inputs/basis.json), target `C0/picture/u2` and change its duration from 72 to 60 frames. The film stays 144 frames long. The evaluator derives a 12-frame picture gap. The OTIO writer emits the gap and updates native ranges. The agent never edits the gap or duplicates the trim on the score. The later pin and default changes are separate operations.
+
+**Demo choice.** Keep the profile when the stock reader sees a useful cut and one edit preserves all authored intent through the profile reader. If an external tool changes only native timing or strips required metadata, diagnose the mismatch and preserve the original. Limit the compatibility claim to demonstrated behavior. If routine edits require duplicate manual maintenance, a second embedded document or OTIO-specific client logic, compare the same failing case against an adapter over a native model. Before any switch, document old-file readback, version negotiation, migration, rollback and the effect on both clients. File size alone cannot decide the outcome.
 
 ## Target architecture
 
@@ -38,6 +54,7 @@ open-timeline/
   core/          model, parse/format, structural/semantic validation,
                  exact time, resource reference contracts, composition
                  evaluation, query, edit, diff, capability declarations
+  interchange/   OTIO projection, consistency checks and per-feature losses
   rendering/     bounded reference compositor, adapter contract,
                  ordinary media and independent Python/JS witnesses
   bindings/      Python and TypeScript access to the common implementation
@@ -46,7 +63,7 @@ open-timeline/
   conformance/   independent reader/editor/renderer fixtures and oracles
 ```
 
-Rust for the pure engine, PyO3 or an equivalent Python binding, and WASM for a browser binding are leading design candidates given Plan 102's prior direction. Compare reuse of existing code, a portable executable and coarse-grained CLI/protocol before choosing. A shared implementation matters more than a specific language; a normative public specification cannot require Rust. Profile expensive paths before choosing FFI/WASM versus batched calls. Do not duplicate the general-purpose editing rules in Python and TypeScript, or force every host to use the reference renderer.
+These are responsibilities. Keep the existing Python modules in place where practical. The v0 reference path is Python behind one language-neutral batch CLI. Keep OTIO object construction, native time conversion and metadata mapping inside the interchange implementation. The core owns exact clocks, placement resolution and change semantics. Test ordinary JSON inspection and editing with the OTIO adapter disabled. Test OTIO conversion separately with the pinned reader. Measure before adding native or browser bindings.
 
 The portable model includes precise time and placement, tracks, nested compositions, references, ordering and AV semantics, with explicit capability profiles for richer effects, curves, variants and extensions. A minimal file should need no pack or custom schema. Typed optional controls and inputs allow a raw timed JS/Python element to evolve into a sophisticated world or motion element. The grammar remains declarative. The resource resolver and adapter execute only in an explicitly admitted context; parse/format/show/validate must not execute arbitrary referenced code. Distinguish structural, semantic, resource and renderer-capability diagnostics; unsupported does not automatically mean structurally invalid. The first reference renderer proves core media/audio/alpha compositing and the existing complex/extension witnesses; it is not a mandate to replace all production rendering engines.
 
