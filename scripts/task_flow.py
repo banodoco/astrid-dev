@@ -248,19 +248,22 @@ def current_release(workspace):
     return min((n for n, s in state.items() if s == "draft" and n > final), default=max(state))
 
 
-def lane_briefs(workspace, release):
-    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
+def _deployer_briefs(workspace):
+    """Yield each deployer brief once, with all releases listed in its header."""
     from workspace import get_workspace
 
     folder = get_workspace().relative_path("releases").as_posix()
-    found = []
     for path in sorted(workspace.root.glob(f"{folder}/*/briefs/*.md")):
         text = path.read_text(encoding="utf-8")
         header = re.search(r"(?m)^\*\*Releases:\*\*\s*(.*)$", text)
         numbers = re.findall(r"\d+", header[1]) if header else []
-        if str(release) in numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
-            found.append((path.relative_to(workspace.root), text))
-    return found
+        if numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
+            yield path.relative_to(workspace.root), text, numbers
+
+
+def lane_briefs(workspace, release):
+    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
+    return [(path, text) for path, text, numbers in _deployer_briefs(workspace) if str(release) in numbers]
 
 
 def account_cap(workspace, release):
@@ -405,15 +408,29 @@ def task_pulse_lines(workspace, args):
 def _task_pulse_lines(workspace, args):
     now = getattr(args, "now", None) or datetime.now(timezone.utc)
     hours = getattr(args, "hours", None) or 3
-    release = getattr(args, "release", None) or current_release(workspace)
-    briefs = lane_briefs(workspace, release)
-    if getattr(args, "lane", None):
-        briefs = [(path, text) for path, text in briefs if path.stem == args.lane or path.as_posix() == args.lane]
-    if not briefs:
-        raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+    requested = getattr(args, "release", None)
+    release = requested if requested is not None else current_release(workspace)
+    lane = getattr(args, "lane", None)
+    if lane:
+        matches = [(path, text, numbers) for path, text, numbers in _deployer_briefs(workspace)
+                   if lane in (path.stem, path.as_posix()) and (requested is None or str(requested) in numbers)]
+        if not matches:
+            scope = f" for release {requested}" if requested is not None else ""
+            raise ValueError(f"lane brief {lane!r} with a Deployer line not found{scope}")
+        if len(matches) > 1:
+            raise ValueError(f"ambiguous lane {lane!r}. Use a root-relative brief path")
+        path, text, numbers = matches[0]
+        # Continuing lanes keep the current release's cap when listed, otherwise use their first release.
+        if str(release) not in numbers:
+            release = numbers[0]
+        briefs = [(path, text)]
+    else:
+        briefs = lane_briefs(workspace, release)
+        if not briefs:
+            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
     lead_flags = []
-    if not getattr(args, "lane", None):
+    if not lane:
         # The Lead's own obligations: release contributions unplaced or waiting on its by-id gate.
         import release_contributions
         try:

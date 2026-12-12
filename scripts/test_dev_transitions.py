@@ -6511,6 +6511,61 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.check()
 
 
+class DevTaskPulseLaneTests(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.workspace = SimpleNamespace(root=Path(root.name))
+        self.releases = self.workspace.root / get_workspace().relative_path("releases")
+        self.releases.mkdir(parents=True)
+        for release, cap in ((17, 9), (18, 4)):
+            (self.releases / f"{release}.md").write_text(
+                f"**State:** Draft\n- **ChatGPT account:** at most {cap} open writers.\n", encoding="utf-8")
+        split = mock.patch("otto_dev._dev_split_active_plans", return_value=([], [1]))
+        split.start()
+        self.addCleanup(split.stop)
+
+    def brief(self, release, name, listed):
+        path = self.releases / str(release) / "briefs" / f"{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"**Lane:** {name}\n**Releases:** {listed}\n\n## Roles\n\n"
+                        "- **Deployer:** `dp`. Plans: 1. At most 2 open writers and 1 new starts per tick.\n",
+                        encoding="utf-8")
+        return path.relative_to(self.workspace.root).as_posix()
+
+    def pulse(self, lane, release=None):
+        from task_flow import task_pulse_lines
+
+        return task_pulse_lines(self.workspace, SimpleNamespace(lane=lane, release=release, hours=1))
+
+    def test_explicit_lane_outside_default_release_uses_its_own_cap(self):
+        path = self.brief(18, "portable", "18")
+        for lane in (path, "portable"):
+            with self.subTest(lane=lane):
+                lines = self.pulse(lane)
+                self.assertIn("open 0 of 4", lines[1])
+                self.assertTrue(any(line.startswith("lane portable:") for line in lines))
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(path, release=17)
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(None)
+
+    def test_continuing_lane_prefers_default_unless_release_is_given(self):
+        self.brief(16, "core", "16, continuing in 17, continuing in 18")
+        self.assertIn("open 0 of 9", self.pulse("core")[1])
+        self.assertIn("open 0 of 4", self.pulse("core", release="18")[1])
+
+    def test_duplicate_lane_name_needs_a_path_or_release(self):
+        self.brief(17, "core", "17")
+        path = self.brief(18, "core", "18")
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.pulse("core")
+        self.assertIn("open 0 of 4", self.pulse(path)[1])
+        self.assertIn("open 0 of 9", self.pulse("core", release=17)[1])
+
+
 class DevTaskFlowReadTests(unittest.TestCase):
     """Flow and pulse share the read-once scope used by task ready, across the whole command."""
 
