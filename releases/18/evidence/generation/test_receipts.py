@@ -72,6 +72,41 @@ class ReceiptsTest(unittest.TestCase):
         self.observed["settlements"].append(dup)
         self.assertRejected("duplicate settlement")
 
+    def test_duplicate_provider_charge_b_and_d_rejected(self):
+        # B and D bill the same provider request under distinct settlement
+        # ids, with the total corrected to include the second charge.
+        cell(self.observed, "D")["provider_request_id"] = \
+            cell(self.observed, "B")["provider_request_id"]
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "D", "id": "settle-d-dup",
+            "provider_request_id": cell(self.observed, "B")["provider_request_id"],
+            "status": "settled"})
+        self.observed["spend"]["total_usd"] += 0.25
+        self.assertRejected("duplicate provider charge")
+
+    def test_duplicate_provider_charge_settlement_under_other_cell_rejected(self):
+        # The duplicate is billed under another cell's settlement even
+        # though that cell does not itself claim the request.
+        self.observed["settlements"].append({
+            "amount_usd": 0.25, "cell": "D", "id": "settle-d-other",
+            "provider_request_id": cell(self.observed, "B")["provider_request_id"],
+            "status": "settled"})
+        self.observed["spend"]["total_usd"] += 0.25
+        self.assertRejected("duplicate provider charge")
+
+    def test_same_request_id_distinct_providers_allowed(self):
+        # Separate providers have separate request namespaces: the same
+        # request id string from Modal (B) and fal.ai (F.fal-image) is
+        # not a duplicate charge.
+        cell(self.observed, "B")["provider"] = "modal"
+        cell(self.observed, "B")["provider_request_id"] = \
+            cell(self.observed, "F.fal-image")["provider_request_id"]
+        for settlement in self.observed["settlements"]:
+            if settlement["cell"] == "B":
+                settlement["provider_request_id"] = \
+                    cell(self.observed, "F.fal-image")["provider_request_id"]
+        self.assertEqual([], check(self.expected, self.observed))
+
     def test_unknown_spend(self):
         self.observed["spend"]["unknown_usd"] = 0.25
         self.assertRejected("unknown spend")
@@ -213,6 +248,18 @@ class ReceiptsTest(unittest.TestCase):
     def test_released_resource_still_in_after_all_rejected(self):
         self.observed["census"]["after_all"].append("res-0")
         self.assertRejected("still in census after_all")
+
+    def test_created_by_run_resource_in_before_rejected(self):
+        self.observed["census"]["before"].append("res-0")
+        self.assertRejected("created by this run was already present in census before")
+
+    def test_released_resource_still_present_after_cleanup_rejected(self):
+        # A pre-existing resource reported released must also be gone
+        # after cleanup, not merely absent from the owned census.
+        for resource in self.observed["resources"]:
+            if resource["id"] == "pod-foreign":
+                resource["released"] = True
+        self.assertRejected("marked released but still present")
 
     def test_duplicate_resource_id_rejected(self):
         self.observed["resources"].append(copy.deepcopy(self.observed["resources"][0]))
