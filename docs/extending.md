@@ -6,15 +6,23 @@ Scripts read the workspace's structure from [`scripts/workspace.py`](../scripts/
 
 ## Develop Astrid-dev and Otto together
 
-For local development, keep a separate [Otto checkout](https://github.com/banodoco/otto) beside Astrid-dev.
-From the Astrid-dev root, use a dedicated environment so the dispatcher and qualification jobs keep their own installations.
+Start from the commit in `otto.toml` in a fresh sibling checkout. A newer Otto may
+require a different board transport or workspace adapter. Run these setup commands
+once from the Astrid-dev root with Python 3.11 or later.
 
 ```bash
 python3 -m venv ../astrid-dev.env/otto-dev
 source ../astrid-dev.env/otto-dev/bin/activate
-bash env/otto-setup.sh --editable ../otto
+pin="$(python3 -c 'import tomllib; print(tomllib.load(open("otto.toml", "rb"))["otto"]["commit"])')"
+git clone --no-checkout https://github.com/banodoco/otto.git ../otto-astrid
+git -C ../otto-astrid switch -c astrid-dev-local "$pin"
+bash env/otto-setup.sh --editable ../otto-astrid
 python3 scripts/astrid_dev.py check
 ```
+
+On later sessions activate the same environment. To compare a different Otto revision,
+use a separate checkout and environment. Keep the compatible development checkout
+available for ordinary Astrid work.
 
 The installer verifies the import location. New Python processes read Python source edits immediately.
 Rerun setup after changing package metadata, dependencies or entry points.
