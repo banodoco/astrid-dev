@@ -8,7 +8,7 @@ description: Run a Lead, orchestrator or manager, and the workers it starts, fro
 
 For a single lane arriving from another machine, follow [Hand over a lane](hand-over-a-lane.md) before setting check-ins.
 
-When a Lead, orchestrator or manager runs in a Claude Code cloud session: at its start, when it takes over from another session, and whenever it starts workers in its own container, whichever route they use (`N` Ember, `X` GLM through Codex, `S` Opus subagents).
+When a Lead, orchestrator or manager runs in a Claude Code cloud session: at its start, when it takes over from another session, and whenever it starts workers in its own container, whichever route they use (`N` Ember, `X` GLM, `S` Opus subagents).
 
 ## Outcome
 
@@ -38,7 +38,7 @@ Two ideas cover the cases the steps don't:
 7. **One card, one worktree, one background task.**
    - Keep one full clone per repository under `~/ember/base/<repo>`, fetched at every check-in. Only the orchestrator or manager touches the base clones.
    - Each card gets a fresh `git worktree` on `task/<PP>/<id>`, cut from the plan branch's current head.
-   - Start each worker with the Bash tool's `run_in_background` and a timeout above the worker's own: `scripts/ember_runner.py` for `N` ([Ember workers](../../roles/deployer/ember.md)), one `codex exec` per card with its own `CODEX_HOME` for `X` ([Codex in Claude Cloud](codex-in-claude-cloud.md#use-codex-for-the-workers-under-a-claude-manager)), or a fresh Opus subagent in the worktree for `S`, checking the model in the tool result.
+   - Start each worker with the Bash tool's `run_in_background` and a timeout above the worker's own: `scripts/ember_runner.py` for `N` ([Ember workers](../../roles/deployer/ember.md)), the brief's `X` runner for `X`, with its own home and spend ledger per attempt (for GLM, the harness the brief names; Codex as in [Codex in Claude Cloud](codex-in-claude-cloud.md#use-codex-for-the-workers-under-a-claude-manager)), or a fresh Opus subagent in the worktree for `S`, checking the model in the tool result.
    - Run as many as the brief's cap and the file clusters allow: one writer per file or function, never two workers in one worktree.
 8. **Collect, merge, clean.** When a worker exits:
    - It has pushed its task branch, or it has not. If it has, the runner deletes its clean worktree and local branch itself. If it has not (it died, or left changes), push its work to the task branch first, then delete the worktree. Never delete unpushed work.
