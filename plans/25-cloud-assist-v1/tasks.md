@@ -6,7 +6,7 @@ Run R18-0 as a [Dev main records PR](https://github.com/banodoco/astrid-dev/issu
 
 **Task ids:** R18-0, C25-03, API1, API2, RT1, RT2, MIX, R.
 **Critical path:** R18-0 → C25-03 → API1 and RT1 → respective API2 and RT2 → MIX → R. Authorize the branches independently after the shared gate.
-**Test inventory:** Agent root unless specified. Extend named tests and add the new files below. Pin checkouts, use generated inputs, deny outbound traffic and record executed test IDs. Deselected, missing or skipped required cases block the handoff.
+**Test inventory:** Agent root unless specified. Extend named tests and add the new files below. Pin checkouts, use generated inputs, deny outbound traffic and record executed test IDs. Deselected, missing or skipped required cases block the handoff. **R18-0 pin (12 December 2026, provisional):** Agent `fc7f52217183ef595262af63df6bab43e8863234` for `origin/release/18/main` and `origin/release/18/plan-25` (fresh-clone `HEAD` was `3bff5f5358fdf89ee5a331245042e56c48838b4e` on `main`), plus prereqs `895d941de01a5443f1d8098fb32e0e41a144511d`; Runtime `6887d5ffa3791ea2751a3b3cac453f561c82bd47` (fresh-clone `HEAD` was `958814ba037c217d4b8435e45a26f330b316a4b5`). At those pins the three Runtime files collect 124 cases with 107 passed and the 17 publication-authority cases failing on the absent `astrid.packs.video_editing` publisher, so RT1, RT2 and publisher-dependent C25-03 claims stay held until a matched pair replays all 17. Recheck every pin on the joined base before C25-03. See the [R18-0 audit](inputs.md#r18-0-audit--c25-01-and-c25-02-decision-12-december-2026).
 
 ## Execution units
 
