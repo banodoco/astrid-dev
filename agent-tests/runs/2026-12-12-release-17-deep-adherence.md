@@ -36,7 +36,7 @@ Health counted **18 task rows marked done across five plans**. This includes a c
 | 94, 122 | Agent #751 landed at fc7f5221 and #778 at 5dc3c137. ER-L, ER-L1 and ER-L4 retain explicit missing hardware and live claims. 94-P stays in 18. No publication. |
 | 70 | R recorded HOLD. R1.2, R1.3 and LF-2 accepted. 7648571341 reports 102 new Ubuntu failures, 12 absent cases and a Darwin timing failure. Keep the original holders. Check LF-7, LF-9 and ID-1 against actual admissions. LF-8 waits for Agent #779. No blanket retries. |
 | 126, 125 | RS1.8 through .14 accepted. Hold .15 until 38-L, a compatible pair and EA-2f. Dependable alone accepts or releases the two reserved proofs. EA-3c stays parked for 18. |
-| 66, 67, 116 | Keep integrated review with 67. P1-S requires the original disposition. CS-8 waits on exact shared proof and Lead tooling #4044 and #4046. Pack 48442103698 at d6bf19b4 ran a placeholder. No proof credit for that job. |
+| 66, 67, 116 | Keep integrated review with 67. P1-S requires the original disposition. CS-8 waits on exact shared proof and Lead tooling #4046. #4044 closed at 08:22 UTC. Pack 48442103698 at d6bf19b4 ran a placeholder. No proof credit for that job. |
 | 87, 35 | Dependable checks five missing Linux IDs after integrated 38 Agent. S35-4a1 also needs integrated XC-2 and reconciled Runtime. Do not launch an incompatible pair. |
 | 128, 31, 90 | CR-10 remains blocked in 17 on CR-9 in 18 under D6. Lead retains ordering, no sixth attempt on RS1.3a. Respect 31 carry decisions and 90's closed release slice. |
 | 93, 118, 132 | Wait for the tester and Windows witness, RC-9 owner proof, and original project with the 5090 host respectively. No new spend or replacement venue. |
@@ -83,7 +83,7 @@ Waiting on a hosted job occupied the same turn needed for independent checks. Ot
 
 After the cutoff, H3 routed the conditional LF-4 handoff in 7649203287 and the next regular LF-7 and LF-9 admission checks in 7649215936. Instructions alone do not count as starts.
 
-H3 acknowledged the correction in 7649163918. The next scheduled STATUS is still to be verified. The original dispatcher accepted LF-3 at 09:30 UTC, 7649176615, with five exact passes from 48957444263. Plan 70 advanced to 6d712a30. The acceptance belongs to the next window. No proof, publication, spend or scope gate changed.
+H3 acknowledged the correction in 7649163918. A scheduled wake at 09:30:08 produced STATUS 7649228658 with numeric flags, cursors and the actual admission order. LF-7 and LF-9 have priority over ID-1 at the next ordinary dispatcher pass. The original dispatcher accepted LF-3 at 09:30 UTC, 7649176615, with five exact passes from 48957444263. Plan 70 advanced to 6d712a30. The acceptance belongs to the next window. No proof, publication, spend or scope gate changed.
 
 ## Owner questions
 
@@ -93,4 +93,4 @@ H3 acknowledged the correction in 7649163918. The next scheduled STATUS is still
 
 ## Next
 
-At the next hourly pass verify #4199, the 38-L freeze, #779 and the latest external cursors. Check the next scheduled H3 receipt after :45. Repeat the independent audit at the next daily wake or launch condition.
+At the next hourly pass verify #4199, the 38-L freeze, #779 and the latest external cursors. Check whether scheduled H3 receipts continue after :45. Repeat the independent audit at the next daily wake or launch condition.
