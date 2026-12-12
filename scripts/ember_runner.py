@@ -331,8 +331,11 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
 
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
-                             start_ref: str | None = None) -> str:
+                             start_ref: str | None = None, native: bool = False) -> str:
     author = "Muse Ember" if provider == "muse" else "Codex Astra"
+    instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
+                   if native else f"Commit on {task_branch}, cut from that SHA.")
+    trailer = "Return" if native else "Put them on your last commit as"
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
         f"created by deployer {spec.lane}-deployer-manager. "
@@ -342,9 +345,9 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"Outcome: {spec.outcome}. "
         f"May touch: {spec.scope}, and the fixtures its tests pin to. Must not touch: anything else.\n"
         f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
-        f"Commit on {task_branch}, cut from that SHA. Open no pull request.\n"
+        f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
-        f"Put them on your last commit as a trailer line, `Proof: <selectors>` "
+        f"{trailer} a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
@@ -528,6 +531,7 @@ def run_card(
     model: str,
     effort: str | None = None,
     muse_cli_login: bool = False,
+    native_handoff: Callable[[Path, Path, float], str] | None = None,
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -560,6 +564,8 @@ def run_card(
     else:
         raise ValueError("unknown worker provider")
     allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
+    if native_handoff and (provider != "codex" or not allowed_paths):
+        raise ValueError("native handoff requires a scoped Codex author")
     if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
            for p in allowed_paths):
         raise ValueError("allowed paths must be repository-relative")
@@ -583,7 +589,7 @@ def run_card(
     start_time = time.monotonic()
     stage = "fetch"
     base_sha = head_sha = ""
-    created = pushed = False
+    created = pushed = awaiting_agent = False
     steps = 0
     try:
         _fetch_origin(base_git, start_time + timeout_seconds)
@@ -601,11 +607,12 @@ def run_card(
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
-                                          provider=provider, start_ref=start_ref)
+                                          provider=provider, start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
         if provider == "codex" and allowed_paths:
-            prompt += ("If Git metadata is read-only, request a commit only on success. Reply with "
+            prompt += ("" if native_handoff else "If Git metadata is read-only, ")
+            prompt += ("request a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
                        "Proof: <selectors> line, and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
@@ -621,7 +628,7 @@ def run_card(
                     raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
                 cmd.append("--api-key-stdin")
                 stdin = os.environ["META_API_KEY"] + "\n"
-        else:
+        elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
             stdin = prompt_file.read_text(encoding="utf-8")
@@ -629,18 +636,30 @@ def run_card(
             stage = "start acknowledgement"
             on_start(base_sha)
             stage = f"{provider} exec"
-        proc = subprocess.run(cmd, cwd=str(worktree_path), env=_worker_env(provider, cache_dir),
-                              input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
-        if provider == "muse":
-            steps = parse_muse_json_steps(proc.stdout)
+        if native_handoff:
+            awaiting_agent = True
+            try:
+                message = native_handoff(prompt_file, worktree_path, start_time + timeout_seconds)
+            except Exception:
+                return dict(status="RECONCILE", reason="native reply missing or invalid, verify worker stopped",
+                            base_sha=base_sha, worktree=str(worktree_path))
+            awaiting_agent = False
+            if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
+                raise _WorkerBlocked("native worker changed Git history")
+            response.write_text(message, encoding="utf-8")
         else:
-            steps = sum('"turn.completed"' in line for line in proc.stdout.splitlines())
-        if proc.returncode or (provider == "muse" and parse_muse_terminal_reason(proc.stdout)):
-            # Surface a launch failure without relaying private provider diagnostics.
-            if provider == "codex" and not steps and re.search(
-                    r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
-                raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
-            raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
+            proc = subprocess.run(cmd, cwd=str(worktree_path), env=_worker_env(provider, cache_dir),
+                                  input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+            if provider == "muse":
+                steps = parse_muse_json_steps(proc.stdout)
+            else:
+                steps = sum('"turn.completed"' in line for line in proc.stdout.splitlines())
+            if proc.returncode or (provider == "muse" and parse_muse_terminal_reason(proc.stdout)):
+                # Surface a launch failure without relaying private provider diagnostics.
+                if provider == "codex" and not steps and re.search(
+                        r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
+                    raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
+                raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
 
         stage = "checking worker changes"
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
@@ -759,7 +778,7 @@ def run_card(
         reason = f"{stage} failed"
     finally:
         shutil.rmtree(prompt_dir, ignore_errors=True)
-        if created and base_sha:
+        if created and base_sha and not awaiting_agent:
             safe_head = head_sha if pushed else base_sha
             current = _run([*git, "rev-parse", "HEAD"], check=False)
             head_sha = current.stdout.strip()

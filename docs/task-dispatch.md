@@ -19,7 +19,7 @@ A prepared, paused or finished lane returns no candidates. For a running lane re
 
 1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named deployer, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
 2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
-3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The dispatcher stops admitting work 45 minutes before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. X and S require the approved Astra model at high and xhigh respectively in `codex debug models`. There is no automatic substitution. CLI availability does not establish quota. Keep credentials out of permits and logs.
+3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The dispatcher stops admitting work 45 minutes before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. X and S require the approved Astra model at high and xhigh respectively. Confirm both in `codex debug models` for CLI workers or use the [native parent handoff](#use-native-codex-subagents). There is no automatic substitution. A model listing cannot establish quota or sign-in. Keep credentials out of permits and logs.
 4. Save an expiring local permit outside the checkout. Copy the brief hash from preview. The following example is deliberately inactive. Specify literal repository-relative files or directories for each approved card. Declare any proof still owed after hosted tests in `claims_left`. Use `none` only if that test covers the entire claim.
 
 ```json
@@ -49,6 +49,31 @@ python3 scripts/task_dispatch.py --lane "$LANE" --execute "$PERMIT" --limit 1
 Preflight performs reads and takes the local lock. It never claims, posts or runs a model. Execution reserves through Otto, pushes a progress branch with the changed task records, opens its PR, verifies the holder and acknowledges the base before launch. The runner gives each author a new worktree and checks every outgoing commit against the permitted paths. Worktrees isolate edits. They do not sandbox a process with host access. Use a dedicated host for unattended Muse execution.
 
 A product card needs explicit focused test selectors on the row and a supported hosted workflow. A records card needs a draft PR against main and the documentation checks on that PR. The runner reports the exact tested head and preserves the outstanding claims. Joined builds, visual acceptance, installed behavior, live data and independent review need their own evidence. The parent must check the actual evidence before accepting anything.
+
+## Use native Codex subagents
+
+Use this route when a trusted Codex parent with permission to delegate is active on the worker host. The parent checks its available models, efforts and free subagent slots before reserving. Python cannot launch chat subagents or verify the model the parent actually used. Do not schedule this pass unattended.
+
+Set `"astra_transport": "native"` beside `"astra"` in the permit. Ordinary timer passes with that permit skip X and S. The parent's `--native-astra` pass selects only X and S. Both share the same state directory, task reservations and capacity. Reserve a slot for a due independent review before taking more authors.
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1
+```
+
+Keep the second process alive. From a second terminal on that host use the same `--state-dir` on every command. Act immediately on a new RUNNING receipt for this pass with a prompt path. The default 45 minutes includes work and proof.
+
+```sh
+python3 scripts/task_dispatch.py --status
+python3 scripts/task_dispatch.py --take-native "$HOLDER" --agent "$NAME"
+python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"
+```
+
+1. Choose a fresh short agent name. Take the prompt once. If already taken, check the existing agent with the original parent.
+2. Between take and reply, use the parent’s native subagent tool with a fresh context, that name, the returned model and effort. Send the exact instructions and absolute worktree path. Confirm the base. The agent edits only permitted files, runs the checks and leaves Git metadata alone.
+3. After the agent stops, relay its final message verbatim through stdin. Success requires one `COMMIT <file>` line per changed file followed by `Proof: <selectors>`. A failure report cannot authorize a commit. Submission only acknowledges delivery. Read the original process result and the board for proof. On a missing response or interrupted handoff preserve the worktree and reconcile before replacing the worker.
+
+For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
 
 ## Parent check every 30 minutes
 

@@ -109,6 +109,23 @@ class DispatchLoadTests(unittest.TestCase):
         self.boards[int(plan)][card]["state"] = "proof"
         return dict(status="READY-PROOF")
 
+    def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
+        args = self.lane("mixed", {101: "NXS"})
+        permit = json.loads(args.execute.read_text())
+        permit["astra_transport"] = "native"
+        args.execute.write_text(json.dumps(permit))
+        self.stub(d, "command", lambda *a: self.fail("unexpected CLI model lookup"))
+        self.stub(d.shutil, "which", lambda n: n if n == "muse" else None)
+        normal = d.tick(args)
+        self.assertEqual([r["card"] for r in normal["results"]], ["C-0"])
+        args.native_astra = "gpt-6.3-astra"
+        self.assertIn("matching Astra", d.tick(args)["holds"][0])
+        self.assertEqual(len(self.boards[101]), 1)
+        args.native_astra = permit["astra"]
+        native = d.tick(args)
+        self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in native["results"]],
+                         [("C-1", "high", "native"), ("C-2", "xhigh", "native")])
+
     def test_one_two_and_many_plans_drain_in_bounded_mixed_batches(self):
         for plans, routes in (([10], "NXNS"), ([11, 12], "NX"), (range(20, 52), "NX")):
             with self.subTest(count=len(plans)):

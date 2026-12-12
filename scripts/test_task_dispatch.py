@@ -122,6 +122,30 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((result["status"], result["run_id"], result["progress"]),
                          ("RECONCILE", 45, "progress-url"))
 
+    def test_native_single_consumer_and_exact_reply(self):
+        job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        message = "COMMIT a\nProof: test_a.py"
+
+        def parent(_):
+            self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+            with self.assertRaises(FileExistsError):
+                d.relay(state, job.holder, "second")
+            with self.assertRaises(ValueError):
+                d.relay(state, job.holder, "second", message)
+            d.relay(state, job.holder, "author", message)
+            with self.assertRaises(FileExistsError):
+                d.relay(state, job.holder, "author", "duplicate")
+
+        with patch.object(d.time, "sleep", side_effect=parent):
+            result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30)
+        self.assertEqual(result, message)
+        self.assertEqual(d.record(state, job, "READY-PROOF")["agent"], "author")
+        with self.assertRaises(ValueError):
+            d.relay(state, job.holder, "second")
+
     def test_orchestrator_is_first_signature_and_not_a_lane_default(self):
         self.assertEqual(d.runner._extract_orchestrator(
             "**Orchestrator:** signing \x60first\x60. Dispatcher signing \x60second\x60."), "first")

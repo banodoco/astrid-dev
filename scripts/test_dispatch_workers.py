@@ -96,6 +96,13 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(list(self.trees.iterdir()), [])
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
 
+    def test_native_disconnect_preserves_even_a_clean_workspace(self):
+        result = self.codex(native_handoff=mock.Mock(side_effect=TimeoutError()))
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertTrue(Path(result["worktree"]).is_dir())
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
 

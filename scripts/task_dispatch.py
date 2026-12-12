@@ -13,7 +13,9 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import uuid
 
@@ -35,6 +37,7 @@ class Job:
     effort: str | None
     paths: tuple[str, ...]
     expected_base: str = ""
+    native: bool = False
 
 
 def context(plan):
@@ -62,7 +65,7 @@ def acknowledge(job, base_sha):
     actor = dev._dev_deployer(ctx)["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
-    label = "ember" if job.provider == "muse" else "codex"
+    label = "astra-native" if job.native else "ember" if job.provider == "muse" else "codex"
     body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
                            "ACK", body, tag, role="deployer", reply_to=reply)
@@ -77,12 +80,13 @@ def record(state_dir, job, status, **fields):
     target = state_dir / (job.holder + ".json")
     if target.exists():
         previous = json.loads(target.read_text())
-        for key in ("progress", "base_sha"):
+        for key in ("progress", "base_sha", "agent"):
             if key in previous:
                 fields.setdefault(key, previous[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
                  repo=spec.repo, paths=job.paths, board=spec.board_url, status=status,
                  model=job.model, effort=job.effort, claims_left=spec.claims_left,
+                 transport="native" if job.native else "cli",
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
     save(target, entry)
@@ -102,6 +106,47 @@ def reason(exc):
     if isinstance(exc, subprocess.TimeoutExpired):
         return "external command timed out"
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
+
+
+def relay(state_dir, holder, agent, message=None):
+    """Take a prompt once, then return that named agent's final answer once."""
+    matches = [r for r in receipts(state_dir) if r["holder"] == holder and r["status"] == "RUNNING"
+               and r.get("transport") == "native" and r.get("prompt")]
+    if len(matches) != 1 or not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
+        raise ValueError("need a waiting native holder and a unique --agent name")
+    row, = matches
+    os.kill(row["dispatcher_pid"], 0)  # liveness check only
+    prompt = Path(row["prompt"])
+    owner = prompt.with_name("agent")
+    if message is None:
+        with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+            f.write(agent)
+        os.link(f.name, owner)
+        return dict(row, agent=agent, instructions=prompt.read_text())
+    if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
+        raise ValueError("wrong agent, empty or oversized final message")
+    with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+        f.write(message)
+    os.link(f.name, prompt.with_name("answer.txt"))
+    return dict(holder=holder, agent=agent, submitted=True)
+
+
+def native_reply(job, state_dir, prompt, worktree, deadline):
+    """One trusted, same-host Codex parent relays a fresh subagent's final message."""
+    reply = prompt.with_name("answer.txt")
+    owner = prompt.with_name("agent")
+    agent = None
+    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid())
+    while time.monotonic() < deadline:
+        if agent is None and owner.exists():
+            agent = owner.read_text()
+            record(state_dir, job, "RUNNING", agent=agent, worktree=str(worktree),
+                   prompt=str(prompt), dispatcher_pid=os.getpid())
+        if agent and reply.exists():
+            record(state_dir, job, "RUNNING", worktree=str(worktree))
+            return reply.read_text()
+        time.sleep(1)
+    raise ValueError("native handoff expired, check the parent and worker before recovery")
 
 
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
@@ -129,12 +174,15 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False):
 
     try:
         check_holder(job)
+        options = {}
+        if job.native:
+            options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
             muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
             before_push=guard_push, before_post=guard_post,
-            base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache")
+            base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         return record(state_dir, job, status, **{
             k: result[k] for k in ("head_sha", "base_sha", "reason", "worktree", "run_id",
@@ -225,6 +273,11 @@ def queue(args, permit=None, *, snapshot=None):
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
         # Otto collects each plan's review signals before allocating starts.
+        if getattr(args, "native_astra", None) and route not in ("X", "S"):
+            return False
+        if (permit and permit.get("astra_transport") == "native" and route in ("X", "S")
+                and not getattr(args, "native_astra", None)):
+            return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
@@ -379,9 +432,15 @@ def prepare(key, admission, permit, args):
             raise ValueError("expected an explicit Astra model ID")
     else:
         raise ValueError("unsupported route or provider mismatch")
-    if not shutil.which(provider):
+    native = bool(getattr(args, "native_astra", None))
+    if native and (provider != "codex" or permit.get("astra_transport") != "native"
+                   or args.native_astra != model):
+        raise ValueError("native handoff requires an approved matching Astra model and transport")
+    if provider == "codex" and not native and permit.get("astra_transport", "cli") != "cli":
+        raise ValueError("this permit does not allow the Codex CLI")
+    if not native and not shutil.which(provider):
         raise ValueError(f"{provider} is unavailable")
-    if provider == "codex":
+    if provider == "codex" and not native:
         models = json.loads(command("codex", "debug", "models"))["models"]
         if not any(m["slug"] == model and any(level["effort"] == effort for level in
                                              m["supported_reasoning_levels"]) for m in models):
@@ -394,7 +453,7 @@ def prepare(key, admission, permit, args):
     if chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
-    return Job(spec, holder, provider, model, effort, tuple(paths), base)
+    return Job(spec, holder, provider, model, effort, tuple(paths), base, native)
 
 
 def command(*argv, cwd=None):
@@ -489,7 +548,8 @@ def tick(args):
                 report["lines"] = snapshot.select(excluded)
                 report["candidates"] = admissions(report["lines"], *snapshot.limits)
         if not args.execute or not jobs:
-            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model,
+            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
+                                       transport="native" if j.native else "cli",
                                        repo=j.spec.repo, base=j.expected_base) for j in jobs]
             return report
         current()
@@ -513,6 +573,9 @@ def main():
     scope_args.add_argument("--lane")
     scope_args.add_argument("--plan", type=int)
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
+    scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
+    parser.add_argument("--agent", help="fresh native subagent name for take/reply")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
@@ -521,14 +584,26 @@ def main():
     parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
     parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
     parser.add_argument("--muse-cli-login", action="store_true")
+    parser.add_argument("--native-astra", metavar="MODEL",
+                        help="live Codex parent available for X/S subagents on this host")
     args = parser.parse_args()
+    relaying = args.take_native is not None or args.reply_native is not None
+    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None):
+        parser.error("take/reply cannot launch a pass")
+    if relaying != bool(args.agent):
+        parser.error("use --agent with --take-native or --reply-native")
+    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect):
+        parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
     try:
-        if args.status:
+        if relaying:
+            report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
+                           None if args.take_native else sys.stdin.read(8193))
+        elif args.status:
             report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
         elif args.inspect:
             report = inspect_scope(args)

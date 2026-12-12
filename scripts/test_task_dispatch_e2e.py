@@ -81,7 +81,10 @@ class DispatchIntegrationTests(unittest.TestCase):
     def test_success_for_wrong_head_blocks(self):
         self.dispatch("codex", "gpt-6-astra", "high", stale=True)
 
-    def dispatch(self, provider, model, effort, *, stale=False):
+    def test_native_parent_handoff_to_proof_without_codex_cli(self):
+        self.dispatch("codex", "gpt-6.3-astra", "xhigh", native=True)
+
+    def dispatch(self, provider, model, effort, *, stale=False, native=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -96,6 +99,10 @@ class DispatchIntegrationTests(unittest.TestCase):
         spec = replace(fixture._spec(repo="banodoco/astrid-agent", proof="tests/test_inputs.py"),
                        scope="`inputs.md`", route="N" if provider == "muse" else "X")
         job = dispatch.Job(spec, "dependable-RS1.18-w1", provider, model, effort, ("inputs.md",))
+        if native:
+            job = replace(job, spec=replace(spec, route="S"), native=True)
+            for key, value in (("user.name", "Author"), ("user.email", "test@example.invalid")):
+                subprocess.run(["git", "-C", base / "astrid-agent", "config", key, value], check=True)
         branch = f"task/{spec.plan}/{spec.card}"
         state = root / "state"
 
@@ -126,6 +133,7 @@ Proof: tests/test_inputs.py' -- inputs.md
             if cmd[0] == "git":
                 return real_run(cmd, **kwargs)
             if cmd[0] in ("muse", "codex"):
+                self.assertFalse(native)
                 self.assertTrue(Path(kwargs["cwd"]).is_relative_to(root))
                 running, = dispatch.receipts(state)
                 self.assertEqual((running["status"], running["base_sha"]), ("RUNNING", start))
@@ -150,7 +158,16 @@ Proof: tests/test_inputs.py' -- inputs.md
                 self.fail(f"unexpected command: {cmd}")
             return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
 
+        def parent(_):
+            self.assertTrue((root / "ack").exists())
+            request = dispatch.relay(state, job.holder, "author")
+            self.assertIn("Leave edits uncommitted", request["instructions"])
+            self.assertEqual(request["base_sha"], start)
+            (Path(request["worktree"]) / "inputs.md").write_text(provider)
+            dispatch.relay(state, job.holder, "author", "COMMIT inputs.md\nProof: tests/test_inputs.py")
+
         with mock.patch.object(subprocess, "run", run), \
+                mock.patch.object(dispatch.time, "sleep", side_effect=parent if native else None), \
                 mock.patch.object(dispatch, "check_holder"), \
                 mock.patch.object(dispatch, "acknowledge", side_effect=lambda *_: (root / "ack").touch()) as ack:
             result = dispatch.run_one(job, state, base)
