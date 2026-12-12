@@ -65,7 +65,8 @@ def check_supervised_permit(args, permit):
     if (source.get("vcs_info", {}).get("commit_id") != pin or
             Path(otto.__file__).resolve() != installed.locate_file("otto/__init__.py").resolve()):
         raise ValueError("R17 requires the installed Otto pin without import overrides")
-    check_activation(permit, scope(args)[1], (ROOT / "releases/17.md").read_text())
+    release = ROOT / get_workspace().relative_path("releases") / "17.md"
+    check_activation(permit, scope(args)[1], release.read_text(encoding="utf-8"))
 
 
 def check_activation(permit, brief, release):
