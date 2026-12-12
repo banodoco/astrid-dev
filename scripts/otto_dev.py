@@ -5594,6 +5594,54 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     return authors
 
 
+def _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts):
+    """Recover a missing start declaration, never an approval, from the recorded round."""
+    if len(ranges) != 1 or ctx.review_uncut or not row.progress.startswith("[ ] rounds used: 1 of 1"):
+        raise ValueError("reconciliation requires one open, counted round on one fetched plan branch")
+    (base, head, root), = ranges.values()
+    history = _dev_git(root, "show", "-s", "--format=%P %T", head)
+    fields = history.stdout.split()
+    if history.returncode or len(fields) != 2:
+        raise ValueError("reconciliation requires a single-parent metadata commit")
+    parent, tree = fields
+    original = _dev_git(root, "rev-parse", parent + "^{tree}")
+    if (original.returncode or original.stdout.strip() != tree
+            or base == parent or not _dev_ancestor(root, base, parent)):
+        raise ValueError("reconciliation requires the reviewed parent's identical tree and range")
+
+    # Read the canonical plan thread, not an arbitrary supplied verdict document.
+    comments = {str(item["id"]): item for item in _dev_comments(ctx, board)}
+    prefix = f"https://github.com/{ctx.repository}/issues/{board['number']}#issuecomment-"
+    if (any(not re.fullmatch(r"[1-9][0-9]*", key) or key not in comments
+            or prefix + key + ")" not in row.progress for key in receipts)
+            or not int(receipts[0]) < int(receipts[1]) < int(receipts[2])):
+        raise ValueError("reconciliation needs three ordered receipts already linked on this review row")
+    request, result, binding = messages = [
+        _dev_parse_message(workspace, comments[key]["body"]) for key in receipts]
+    managers = _dev_role_ids(workspace, ctx, "manager")
+    if (request.from_session not in managers or reviewer in managers
+            or any(m.from_session != request.from_session or m.run != request.run for m in messages)
+            or request.run not in {_dev_board_run(workspace, board), f"release-{ctx.release}"}
+            or [m.message_type for m in messages] != ["REQUEST", "REVIEW", "NOTE"]
+            or request.to_session != reviewer or result.reply_to != receipts[0]
+            or binding.reply_to != receipts[1]):
+        raise ValueError("reconciliation requires the original manager, reviewer and reply chain")
+    card = rf"\b{re.escape(row.task_id)}\b"
+
+    def mentions(body, *tokens):
+        return all(re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", body) for value in tokens)
+
+    if (not re.search(card, request.body) or not mentions(request.body, base)
+            or not re.search(rf"(?m)^ACCEPT\b[^\n]*{card}[^\n]*round 1 of 1\b", result.body)
+            or not re.search(r"(?m)^CONFIRMED\b", binding.body)
+            or not mentions(result.body, reviewer, base, parent, tree)
+            or not mentions(binding.body, reviewer, parent, head, tree, prefix + receipts[1])
+            or not re.search(rf"(?m)^Signed: .*{re.escape(reviewer)}", binding.body)
+            or not any(other.progress.startswith(f"[x] merged {head};")
+                       for other in _dev_review_covered(ctx, row))):
+        raise ValueError("receipts must bind the same review, accepted parent, tree and covered landing")
+
+
 def _dev_review_start_state(workspace, args):
     ctx = _dev_context(workspace, args)
     row, used, maximum = _dev_review_row(ctx, args.card)
@@ -5613,11 +5661,16 @@ def _dev_review_start_state(workspace, args):
         if declaration in row.progress:
             return ctx, row, row.progress
         raise ValueError(f"{row.task_id}: round {used} already started with another reviewer or head")
-    if used >= maximum:
+    receipts = getattr(args, "reconcile", None)
+    if receipts and (previous or used != 1 or maximum != 1 or "verdict:" in row.progress):
+        raise ValueError("reconciliation only restores a missing one-of-one declaration")
+    if used >= maximum and not receipts:
         raise ValueError(f"{row.task_id}: review at maximum {maximum}; no further round")
     if _dev_closed(row, ctx):
         raise ValueError(f"{row.task_id}: review already accepted")
     board = _dev_board(ctx)
+    if receipts:
+        _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts)
     authors = _dev_review_author_evidence(workspace, ctx, row, ranges, board)
     if reviewer in authors:
         raise ValueError(f"{row.task_id}: reviewer {reviewer} wrote covered code; "
@@ -5637,7 +5690,8 @@ def _dev_review_start_state(workspace, args):
                     raise ValueError("this reviewer already reviewed a round of this row")
                 raise ValueError(f"this reviewer already reviewed a round of {verdict[1]}; "
                                  "each review round needs a fresh reviewer session")
-    progress = f"rounds used: {used + 1} of {maximum}; {declaration}"
+    number = used if receipts else used + 1
+    progress = f"rounds used: {number} of {maximum}; {declaration}"
     if len(progress) > 600:
         raise ValueError("review declaration exceeds Progress cell limit; record a bounded review")
     return ctx, row, progress
@@ -6101,6 +6155,8 @@ def _dev_submit_effects(workspace, args):
 def _dev_review_start_args(parser):
     _dev_card_args(parser)
     parser.add_argument("--reviewer", required=True, help="fresh recorded reviewer session")
+    parser.add_argument("--reconcile", nargs=3, metavar=("REQUEST", "REVIEW", "BINDING"),
+                        help="restore an already counted round from three linked plan comment IDs")
     parser.add_argument("--repository", help="covered owner/repository (default if unique)")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
