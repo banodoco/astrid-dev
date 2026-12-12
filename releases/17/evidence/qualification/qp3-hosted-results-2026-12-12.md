@@ -21,5 +21,6 @@ Records only. No candidate verdict, no freeze. Hosted runs dispatched under Lead
 
 - No served run is recorded for Runtime, App or the Agent Lanes workflow; those comparisons use R16-pin or same-head control push runs, as the cut baseline did. The Agent unit and Darwin comparison is against the recorded served run.
 - A run on the Release 17 head is not a pass of any Q row; Q1 stays open for the frozen candidate.
+- Q2 R112 tests (Plan 94-B and 94-F): `test_download_compute_gate.py::test_r112_live_external_imports_refuse_before_link_or_fetch[False]` and `[True]`, `test_computes_rung.py::test_r112_live_prestartup_mismatch_cannot_borrow_isolated_success` and `::test_r112_actual_selected_process_is_a_justified_positive_control` PASSED in hosted Agent CI 49029954194 (read from the unit shard logs; no `test_r112` id failed). The earlier failures (`ModuleNotFoundError: No module named 'astrid'`) were specific to the worker environment, as the Lead ruled they would be if they passed here.
 - Re-runs: one allowed re-run of the App Lanes failed jobs (attempt 2) reproduced both failures. No other re-run was made.
 - Dependable-authored App fixes and the Runtime merge SHA are read again by ID after each merge.
