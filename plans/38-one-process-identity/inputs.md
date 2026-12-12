@@ -136,6 +136,8 @@ Open, each with a recommendation:
 7. **D7 Linux custody under a seccomp sandbox (no pidfd).** Recommend that it stays a named refusal here (L1) and that a fallback belongs to Plan 15.
 8. **D8 Priority.** Recommend queuing it after Plans 31 and 30. User exposure is none by default, and it unblocks host-only CPU hosts on Linux and Windows.
 
+**12 Dec 2026, recovery experiment.** Asked whether to expand the design to cover a private Runtime pause before shutdown and independent proof specifically for crash recovery, retaining ordinary original-parent waits and requiring verified evidence before replacement, the owner replied “Yes, design and test both changes before any production rollout”. [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7652902561) and [test boundaries](evidence/2026-12-12-crash-scope.md).
+
 ## Source identities
 
 - **Base:** each repository's `main` after release 12 is published. Record the exact SHAs at T0.
