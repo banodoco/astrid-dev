@@ -23,7 +23,7 @@ Every action uses the intended tab, every send is verified by the role's deliver
 - The recorded chat URL for an existing worker, and the card's route instructions for a new one.
 - The role page's delivery check and dead-chat rules.
 
-One writer per tab; one lane per sentinel. `action: "close"` releases only the OMP driver, while `page.close()` really closes a tab. A target missing from the relay is not proof that its chat closed.
+One writer per tab; one lane per sentinel. `action: "close"` releases only the OMP driver, while `page.close()` really closes a tab. A target missing from the relay is not proof that its chat closed. If the list shows the lane sentinel but the standard driver cannot find it, use the Lead’s verified exact-target OMP launcher after coordinated recovery. Require one page at the exact lane URL. Stop on zero or multiple matches. Count recovery across both roles and the Lead so a handoff never repeats the same restart.
 
 ## Procedure
 
