@@ -1,6 +1,6 @@
 # Release 17 · Agent 122 landing check, 11 December 2026
 
-**Hold [Agent #778](https://github.com/banodoco/astrid-agent/pull/778).** The [Lead decision](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7636291279) keeps the shared Agent client and lock changes behind this gate. Runtime 38 already landed. No release branch moved in this check.
+**Initial hold on [Agent #778](https://github.com/banodoco/astrid-agent/pull/778).** The [Lead decision](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7636291279) keeps the shared Agent client and lock changes behind this gate. Runtime 38 already landed. No release branch moved in this check.
 
 ## Exact inputs
 
@@ -67,4 +67,21 @@ The [R17 base](https://github.com/banodoco/astrid-agent/actions/runs/48770648105
 
 Adding the [served R16 baseline](https://github.com/banodoco/astrid-agent/actions/runs/47052288252) at `d6e0ef6334ec20598eb9a6d9c290989dde7bd727` gives 35,740 served unit IDs and no additional regressions. The combined strict comparison reports [43 missing served IDs](served-only-absences.txt). I checked all 43 against all eight R17 base logs. None was present before this change. Treat them as a pre-existing release coverage gap, with no deletion attributed to this PR. Keep them visible for release reconciliation. The combined comparison reports one fixed unit ID and the same 13 inherited Darwin failures.
 
-The Lead fast-forwarded [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) to the tested repair. The [PR subset](https://github.com/banodoco/astrid-agent/actions/runs/48907494623) still requires its own disposition. No release ref or qualification decision follows from this record alone.
+The Lead fast-forwarded [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) to the tested repair. The [PR subset](https://github.com/banodoco/astrid-agent/actions/runs/48907494623) received a separate disposition below. No release ref or qualification decision follows from this record alone.
+
+## Final PR gate · 12 December 2026
+
+RULING — I clear the inherited red unit check and its aggregate for [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) on 296f8869e70045b5e0e85f10b80fe0c768a7347a into fc7f52217183ef595262af63df6bab43e8863234 only. This is a plan landing decision. No candidate, pin, publication or qualification approval.
+
+`ci compare: proof 48907494623 vs base 48770648105 (fc7f5221, given with --base): new 0, already failing 90, fixed 0, missing 16`
+`ci compare: proof 48888293115 vs base 48770648105 (fc7f5221, given with --base): new 0, already failing 1086, fixed 2, missing 0`
+
+[PR shard](https://github.com/banodoco/astrid-agent/actions/runs/48907494623/job/150414083723) omits 16 test_listing.py IDs. All passed on shard 2 of the [full run](https://github.com/banodoco/astrid-agent/actions/runs/48888293115) on this same head. [Full, inherited and served comparisons](https://github.com/banodoco/astrid-dev/tree/main/releases/17/evidence/2026-12-11-agent-122) retain all R17 coverage. All 43 served-only gaps predate this change. No new failure is excused. Windows, boundary, fast checks, chat, reference, execution-size and proof passed. Synthetic merge tree a4f4dc0894c813b54371b21222f258ff4a314dff equals the tested head. The [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2690#issuecomment-7642703463) applied after rechecking both inputs.
+
+[PR comparison output](repaired-pr-comparison.txt) · [inherited failures](preexisting.txt) · [listing IDs on shard 2](missing.txt)
+
+### Landing receipt
+
+[Merge 5dc3c137](https://github.com/banodoco/astrid-agent/commit/5dc3c1370b476cb315b3246312cc77971297641c) landed at 02:48:02 UTC with parents `fc7f5221` and `296f8869`. Its tree is exactly `a4f4dc0894c813b54371b21222f258ff4a314dff`. All 6,019 PR shard IDs and results matched full shard 1. [Full shard 2](https://github.com/banodoco/astrid-agent/actions/runs/48888293115/job/150347863206) passed the 16 listing IDs. The duplicate release pushes for [CI](https://github.com/banodoco/astrid-agent/actions/runs/48921355907), [Lanes](https://github.com/banodoco/astrid-agent/actions/runs/48921355814), [Chat](https://github.com/banodoco/astrid-agent/actions/runs/48921355842) and [Windows](https://github.com/banodoco/astrid-agent/actions/runs/48921355840) were cancelled after verification under the [identical-tree rule](../../../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in). [Core owns 38-L](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7642720837). Installed qualification remains separate.
+
+Plan 122 changed two repositories. [Dev #4042](https://github.com/banodoco/astrid-dev/pull/4042) and [Agent #778](https://github.com/banodoco/astrid-agent/pull/778) cover those changes. The [completed tasks](../../../../plans/122-release-17-friction-sweep/tasks.md) use the Runtime and App as inputs. Neither had a Plan 122 branch on the remote when checked on 12 December. Both uncut placeholders are retired from the branch table. No branch was deleted or credited as merged.
