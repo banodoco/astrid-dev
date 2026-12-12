@@ -114,6 +114,8 @@ Every parallel implementation found, by `git grep` at Agent `ff40f2c` and Runtim
 
 ## Owner decisions
 
+**12 Dec 2026, Release 17.** Owner to Lead, “Can you please execute that reorganization?” and “breaking that dependency cycle so that things run smoother.” [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7652521997) on the [independent review](https://github.com/banodoco/astrid-dev/pull/4259), [Core handoff](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7652534167). Split independent design and proof preparation now. Keep the approved outcomes, reservations, review limits, production admission and landing controls. No weaker fixture or substitute authority.
+
 Decided (9 Nov 2026, [planning session](https://claude.ai/code/session_011EzfVzreGCJJQnTuXpbib9)):
 - the scope and the queue position, after release 12 is published;
 - completion is all green on three OSes, with no xfail, skip or manual lane;
