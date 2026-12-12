@@ -11,9 +11,11 @@ python3 scripts/task_dispatch.py --plan 102
 python3 scripts/task_dispatch.py --status
 ```
 
-Start with `--inspect` on current main. It shows the configured mode, dispatcher's plans, go and suggested next action without contacting a board. Check the named host and scheduler separately. An empty local state directory cannot establish that a lane is idle. A lane preview reads live boards for running deployers.
+On current main, `--inspect` shows local configuration, plans, go and next action. Verify host and scheduler separately. Empty local state cannot prove inactivity.
 
-A prepared, paused or finished lane returns no candidates. For a running lane read `attention` for review stops, waiting work and checks. Read `lines` for holds, replies and capacity. A plan must belong to a lane with a named deployer and the standalone line `- **Programmatic dispatch:** on` in Roles. Without it, raw Otto suggestions in `lines` are information for the existing deployer only. Filtering by plan preserves sibling reservations and waiting resumes. The dispatcher also applies the lane and per-pass limits across both providers. It does not launch a reviewer, a resumed holder or a multi-repository writer.
+**Preview starts zero workers and checks no permit.** Running lanes read live boards. `ADMIT` shows possibilities. Read `preview.handoffs` for the shortlist. N needs Ember. Native X/S requires the [supervising parent](#use-native-codex-subagents). Compare `--status` and boards before retrying. Reconcile existing holders. For unclaimed work, name who will preflight or report the blocker and next check.
+
+Only running lanes with a named deployer and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing deployer. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
 
 ## Prepare a supervised first pass
 

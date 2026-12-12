@@ -174,6 +174,7 @@ class DispatchLoadTests(unittest.TestCase):
         args = self.lane("review", {10: "X", 11: "S"}, starts=1)
         self.review.add(10)
         report = d.tick(args)
+        self.assertNotIn("preview", report)
         self.assertIn("REVIEW [10] RS1 due", report["attention"])
         self.assertEqual([r["plan"] for r in report.get("results", [])], ["11"], report)
 
@@ -254,12 +255,58 @@ class DispatchLoadTests(unittest.TestCase):
         stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
         self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat deployer")
 
+    def test_preview_identifies_next_operator_without_claiming_or_checking_permits(self):
+        args = self.lane("preview", {10: "X", 11: "NXS"})
+        self.review.add(10)
+        args.execute = None
+        report = d.tick(args)
+        self.assertIn("ADMIT START [11] C-2", report["lines"])
+        preview = report["preview"]
+        self.assertEqual(preview["workers_started"], 0)
+        self.assertEqual(preview["permit"], "not checked")
+        ember, high, extra = preview["handoffs"]
+        self.assertEqual([(h["task"], h["route"]) for h in (ember, high, extra)],
+                         [("11/C-0", "N"), ("11/C-1", "X"), ("11/C-2", "S")])
+        self.assertIn("Ember", ember["next_action"])
+        self.assertNotIn("--native-astra", ember["next_action"])
+        for handoff in (high, extra):
+            self.assertIn("parent", handoff["next_action"])
+            self.assertIn("--native-astra", handoff["next_action"])
+        args.native_astra = "gpt-6-astra"
+        self.assertEqual(d.tick(args)["preview"]["handoffs"], [high, extra])
+        self.assertFalse(self.state.exists())
+        self.assertFalse(any(self.boards.values()))
+
+    def test_preview_does_not_mistake_an_n_start_for_astra_when_ember_is_off(self):
+        args = self.lane("off", {10: "N"})
+        path = self.root / self.plans[10].lane_path
+        path.write_text(path.read_text().replace("- **Ember:** on", ""))
+        args.execute = None
+        report = d.tick(args)
+        self.assertIn("ADMIT START [10] C-0", report["lines"])
+        handoff, = report["preview"]["handoffs"]
+        self.assertEqual(handoff["route"], "N")
+        self.assertIn("reconcile", handoff["next_action"])
+        self.assertNotIn("Astra", handoff["next_action"])
+
+    def test_preview_reconciles_a_local_attempt_even_if_the_board_lags(self):
+        args = self.lane("lag", {10: "XN"})
+        job = d.prepare("10/C-0", "START", json.loads(args.execute.read_text()), args)
+        args.execute = None
+        for status in ("RUNNING", "RECONCILE", "PROOF_PENDING", "READY-PROOF"):
+            d.record(self.state, job, status)
+            prior, sibling = d.tick(args)["preview"]["handoffs"]
+            self.assertIn("Reconcile", prior["next_action"])
+            self.assertNotIn("--preflight", prior["next_action"])
+            self.assertIn("Ember", sibling["next_action"])
+
     def test_browser_deployer_never_takes_programmatic_tasks(self):
         args = self.lane("browser", {10: "NX"})
         path = self.root / self.plans[10].lane_path
         path.write_text(path.read_text().replace("- **Programmatic dispatch:** on", ""))
         report = d.queue(args)
         self.assertIn("existing deployer", report["holds"][0])
+        self.assertEqual(report["preview"]["handoffs"], [])
         self.assertFalse(report["candidates"])
         self.assertFalse(self.boards[10])
 
