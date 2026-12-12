@@ -14,7 +14,7 @@ import test_ember_runner
 
 class DispatchRefreshTests(unittest.TestCase):
     def exercise(self, *, during_edit=False, during_proof=False, conflict=False, records=False,
-                 red=False, integrate=True):
+                 red=False, integrate=True, lag=False, original_pr_base=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -42,6 +42,7 @@ class DispatchRefreshTests(unittest.TestCase):
         seed = home / "seed"
         git("switch", "--detach", start, cwd=seed)
         workers, proofs, posts, drafts = [], [], [], []
+        pushes, stale = [], []
 
         def advance():
             file = "inputs.md" if conflict else "sibling.md"
@@ -52,6 +53,8 @@ class DispatchRefreshTests(unittest.TestCase):
 
         def run(cmd, **kwargs):
             if cmd[0] == "git":
+                if "push" in cmd:
+                    pushes.append(cmd)
                 return real(cmd, **kwargs)
             if cmd[0] == "muse":
                 wt = Path(kwargs["cwd"])
@@ -78,8 +81,13 @@ class DispatchRefreshTests(unittest.TestCase):
             if endpoint == f"actions/runs/{len(proofs)}":
                 failed = red and head != workers[0]
                 return fixture._product_run(proofs[-1], id=len(proofs), conclusion="failure" if failed else "success")
-            pr = fixture._pr(head, base={"ref": dest, "sha": git("rev-parse", dest)}, draft=True)
+            # The PR and hosted run can retain the original base even after main advances.
+            pr_base = start if original_pr_base else git("rev-parse", dest)
+            pr = fixture._pr(head, base={"ref": dest, "sha": pr_base}, draft=True)
             if endpoint.startswith("pulls?"):
+                if lag and head != workers[0] and len(stale) < 2:
+                    stale.append(head)
+                    pr["head"]["sha"] = workers[0]
                 return [pr] if drafts else []
             if endpoint == "pulls":
                 drafts.append(payload)
@@ -100,6 +108,9 @@ class DispatchRefreshTests(unittest.TestCase):
                 mock.patch.object(d.runner, "_proof_api", side_effect=api), mock.patch.object(subprocess, "run", run):
             result = d.run_one(job, home / "state", base, muse_cli_login=True)
         self.assertEqual(len(workers), 1, result)
+        if lag:
+            self.assertEqual(len(pushes), 2)  # Worker push and one refresh.
+            self.assertEqual(len(stale), 2)
         self.assertEqual(result["status"], d.receipts(home / "state")[0]["status"])
         if conflict or not integrate or (during_edit and during_proof):
             self.assertEqual(result["status"], "RECONCILE", result)
@@ -114,6 +125,8 @@ class DispatchRefreshTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED" if red else "READY-PROOF", result)
         tip = git("rev-parse", branch)
         dest_tip = git("rev-parse", dest)
+        if original_pr_base:
+            self.assertNotEqual(start, dest_tip)
         self.assertEqual(git("show", "-s", "--format=%P", tip), f"{dest_tip} {workers[0]}")
         self.assertEqual(git("diff", "--name-only", dest_tip, tip), "inputs.md")
         self.assertEqual(git("show", tip + ":inputs.md"), "authored")
@@ -143,6 +156,15 @@ class DispatchRefreshTests(unittest.TestCase):
 
     def test_record_progress_during_docs_proof_reuses_the_same_draft(self):
         self.exercise(records=True, during_proof=True)
+
+    def test_records_refresh_waits_for_the_same_draft_to_show_the_new_head(self):
+        with mock.patch.object(d.runner.time, "sleep") as sleep:
+            self.exercise(records=True, during_proof=True, lag=True)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_records_refresh_keeps_the_pr_base_when_main_advances(self):
+        with mock.patch.object(d.runner.time, "sleep"):
+            self.exercise(records=True, during_proof=True, lag=True, original_pr_base=True)
 
     def test_conflict_requires_orchestrator(self):
         self.exercise(during_edit=True, conflict=True)

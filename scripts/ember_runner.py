@@ -155,22 +155,43 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path):
     return False
 
 
-def find_records_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict | None:
+@dataclass(frozen=True)
+class RecordsRefresh:
+    number: int
+    previous_head: str
+    pr_base: str
+
+
+def find_records_pr(repo: str, branch: str, head_sha: str, deadline: float, *,
+                    refresh: RecordsRefresh | None = None) -> dict | None:
+    """Only a just-refreshed draft may briefly report its exact pre-push head."""
     from urllib.parse import urlencode
 
     query = urlencode({"head": f"{repo.split('/')[0]}:{branch}", "base": "main", "state": "open"})
-    pulls = _proof_api(repo, f"pulls?{query}", deadline)
-    if pulls == []:
-        return None
-    if not isinstance(pulls, list) or len(pulls) != 1:
-        raise ProofError("could not identify a unique open records PR")
-    pr = pulls[0]
-    if (type(pr.get("number")) is not int or pr["state"] != "open"
-            or pr["head"]["repo"]["full_name"] != repo
-            or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha
-            or pr["base"]["ref"] != "main" or not pr["base"]["sha"]):
-        raise ProofError(f"records PR does not match {branch} at {head_sha} targeting main")
-    return pr
+    # Six five-second waits, with up to 15 seconds of additional API time.
+    retries = 6 if refresh else 0
+    if refresh:
+        deadline = min(deadline, time.monotonic() + 45)
+    for remaining in range(retries, -1, -1):
+        pulls = _proof_api(repo, f"pulls?{query}", deadline)
+        if pulls == [] and not refresh:
+            return None
+        if not isinstance(pulls, list) or len(pulls) != 1:
+            raise ProofError("could not identify a unique open records PR")
+        pr = pulls[0]
+        if (type(pr.get("number")) is not int or pr["state"] != "open"
+                or pr["head"]["repo"]["full_name"] != repo or pr["head"]["ref"] != branch
+                or pr["base"]["ref"] != "main" or not pr["base"]["sha"]):
+            break
+        if refresh and (pr["number"] != refresh.number or pr.get("draft") is not True
+                        or pr["base"]["sha"] != refresh.pr_base):
+            break
+        if pr["head"]["sha"] == head_sha:
+            return pr
+        if not refresh or pr["head"]["sha"] != refresh.previous_head or not remaining:
+            break
+        time.sleep(min(5, _remaining(deadline)))
+    raise ProofError(f"records PR does not match {branch} at {head_sha} targeting main")
 
 
 def _records_run(repo: str, pr: dict, deadline: float) -> dict | None:
@@ -224,14 +245,15 @@ def prove_on_records_pr(
     base_sha: str,
     start_time: float,
     create_records_pr: bool = False,
+    refresh: RecordsRefresh | None = None,
     before_post: Callable[[dict], None] | None = None,
 ) -> dict:
     """Verify one complete records PR run for the exact pushed head."""
     pr = run = None
     reason = ""
     try:
-        pr = find_records_pr(spec.repo, task_branch, head_sha, deadline)
-        if pr is None and create_records_pr:
+        pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
+        if pr is None and create_records_pr and not refresh:
             _proof_api(spec.repo, "pulls", deadline, payload={
                 "head": task_branch, "base": "main", "draft": True,
                 "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
@@ -249,7 +271,8 @@ def prove_on_records_pr(
         _check_records_jobs(run, jobs["jobs"])
         current = find_records_pr(spec.repo, task_branch, head_sha, deadline)
         if (not current or current["number"] != pr["number"]
-                or current["base"]["sha"] != pr["base"]["sha"]):
+                or current["base"]["sha"] != pr["base"]["sha"]
+                or (refresh and current.get("draft") is not True)):
             raise ProofError("records PR changed during proof")
     except ProofError as exc:
         reason = str(exc)
@@ -725,13 +748,13 @@ def run_card(
         deadline = start_time + timeout_seconds
         stage = "board post"
 
-        def prove(base_sha, head_sha):
+        def prove(base_sha, head_sha, *, refresh=None):
             if records_proof_route(spec.repo):
                 return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
                                            no_post=True, poll_interval=poll_interval,
                                            deadline=deadline, steps=steps, base_sha=base_sha,
                                            start_time=start_time, create_records_pr=create_records_pr,
-                                           before_post=before_post)
+                                           refresh=refresh, before_post=before_post)
 
             run_id = run_url = conclusion = None
             reason = ""

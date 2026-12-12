@@ -171,7 +171,7 @@ def authorize_refresh(args, permit, spec):
         raise ValueError("lane brief changed, verify authority before integration")
 
 
-def clean_forward(clone, spec, base, head, target, guard):
+def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
     """Update only the task ref. Require exactly the original file delta on a newer destination."""
     branch = f"refs/heads/task/{spec.plan}/{spec.card}"
 
@@ -192,15 +192,21 @@ def clean_forward(clone, spec, base, head, target, guard):
     merge = git("commit-tree", tree, "-p", target, "-p", head, "-m",
                 f"Integrate {spec.plan}/{spec.card} on {target[:12]}")
     guard()
+    refresh = None
     if runner.records_proof_route(spec.repo):
         pr = runner.find_records_pr(spec.repo, branch.removeprefix("refs/heads/"), head, time.monotonic() + 30)
-        if pr and pr.get("draft") is not True:
-            raise ValueError("records PR is no longer a draft")
+        if expected_pr is not None and (not pr or pr["number"] != expected_pr):
+            raise ValueError("records PR changed before integration")
+        if pr:
+            if pr.get("draft") is not True:
+                raise ValueError("records PR is no longer a draft")
+            # GitHub can retain the original PR base. Check the actual destination independently below.
+            refresh = runner.RecordsRefresh(pr["number"], head, pr["base"]["sha"])
     if remote_base(clone, spec, head) != target:
         raise ValueError("destination advanced again before integration")
     # Compare-and-swap only. The previous tip is always the second parent.
     git("push", f"--force-with-lease={branch}:{head}", "origin", f"{merge}:{branch}")
-    return merge
+    return merge, refresh
 
 
 def prove_current(job, clone, base, head, prove, *, authorize):
@@ -210,6 +216,7 @@ def prove_current(job, clone, base, head, prove, *, authorize):
         check_holder(job)
 
     original = head
+    refresh = None
     result = {}
     try:
         while True:
@@ -217,9 +224,10 @@ def prove_current(job, clone, base, head, prove, *, authorize):
             if target != base:
                 if head != original:
                     raise ValueError("destination advanced twice, coordinate the next landing")
-                head = clean_forward(clone, job.spec, base, head, target, guard)
+                head, refresh = clean_forward(clone, job.spec, base, head, target, guard,
+                                              expected_pr=result.get("records_pr"))
                 base = target
-            result = prove(base, head)
+            result = prove(base, head, refresh=refresh)
             if (result["status"] != "READY-PROOF"
                     and "records PR changed during proof" not in result.get("reason", "")):
                 break
@@ -654,7 +662,7 @@ def accept_product(args, permit, row, grant, persist):
         if not args.execute:
             return "proposed integration and focused rerun"
         persist(status="INTEGRATING", forward_base=base)
-        tip = clean_forward(clone, spec, row["base_sha"], head, base, guard)
+        tip, _ = clean_forward(clone, spec, row["base_sha"], head, base, guard)
         persist(forward_sha=tip)
         run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
         persist(status="PROVING", forward_run=run)

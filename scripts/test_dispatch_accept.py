@@ -62,7 +62,7 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session="worker"),
                   (None, spec.repo, "task/125/" + spec.card, "b"*40, f"{spec.proof} ({self.run_url})", "none")))
         self.base = self.stub(d, "remote_base", "c"*40)
-        self.clean = self.stub(d, "clean_forward", "d"*40)
+        self.clean = self.stub(d, "clean_forward", ("d"*40, None))
         self.dispatch = self.stub(d.runner, "dispatch_focus", 11)
         self.green = self.stub(d.runner, "focus_green", True)
         self.invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
