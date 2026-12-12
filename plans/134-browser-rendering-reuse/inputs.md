@@ -16,7 +16,7 @@
 
 **Review rounds:** Proposed maximum two total. RS1 once for the verified split rule and browser execution boundary before implementation. R once for the integrated result. The planning sense check is separate. Owner confirmation remains open.
 
-**Run start:** Pending — Planning only. Next: the owner and Lead confirm scope, review budget, exact sources and a separate go in the chosen lane’s brief before any dispatch.
+**Run start:** Pending — [Dependable](../../releases/16/briefs/dependable.md) is the planning contact only. Next: the owner and Lead confirm scope, review budget, exact sources and a separate go in the chosen lane’s brief before any dispatch.
 
 ## Owner decisions
 
