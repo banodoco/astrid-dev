@@ -4,7 +4,7 @@
 **Releases:** 18
 **State:** prepared; written 12 Dec 2026 after the owner brought Plan 91 back into Release 18 as a fifth lane, run on Claude; awaiting the owner's go on this brief
 **Go:** Pending — the owner's go on this brief.
-**Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, which holds the moving ceiling, landing correctness and Plan 91's manager role, signing `agent-green-orchestrator`; session not yet started (the Lead records its id).
+**Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, which holds the moving ceiling, landing correctness and Plan 91's manager role, signing `agent-green-orchestrator`; session `session_011EzfW1Q39aQizUKk6oj8ba` (created 12 Dec 2026, specifying the lane with the owner).
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per batch and per review row, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** `board: lane agent-green`, the orchestrator's board, opened at launch. It also serves as Plan 91's board.
 
