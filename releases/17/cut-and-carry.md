@@ -274,7 +274,7 @@ The workstreams assume that a freeze closes every row and that moved work is pic
 **A. release.md**
 
 - **A1. No live carry.** *Freeze the candidate* requires that every row left be `merged`, and has an unfinished plan "go to the owner". It does not say how unmerged plan rows leave while lanes keep working.
-  - *Edit:* add one sentence there: "At a cut with live lanes, each unmerged plan row is carried by [move-to-release › Carry at a cut](move-to-release.md#carry-at-a-cut) before the freeze; the tuple goes on the `**Cut:**` line."
+  - *Edit:* add one sentence there: "At a cut with live lanes, each unmerged plan row is carried by [move-to-release › Carry at a cut](../../agent/shared/workstreams/move-to-release.md#carry-at-a-cut) before the freeze; the tuple goes on the `**Cut:**` line."
 - **A2. No home for the tuple before publication.**
   - *Edit:* in step 10, add "Record the frozen tuple on the brief's `**Cut:**` line."
 - **A3. Entanglement and drift.** Step 6 says to keep plan branches current but sets no landing cadence and does not forbid merging another plan's branch. Plan 125's Agent branch is +47/−148 against `release/17/main`, mostly Plan 128 commits. Its Runtime branch is +56, about 36 from other plans. `release/18/plan-125-ea-2f` contains all of 17's plan-128 (§0).
@@ -286,7 +286,7 @@ The workstreams assume that a freeze closes every row and that moved work is pic
   - *Edit:* add a **Carry at a cut** subsection with the five steps of §3.1 (freeze the N plan branch, cut M from its head, N Lead sends the forward-merge candidate, M Lead merges, lane merges M main into the plan branch), citing *Keep the next release current* for the rest.
 - **B2. Whole-plan moves only.** *Defer work out, step 1* gives no rule for a plan part of which ships in N.
   - *Edit:* "Move rows (marker plus `(rows from Release N: …)`) when any claim ships in N's tuple; move the whole plan otherwise."
-- **B3. Hand-over assumes a new session.** The HANDOVER step via [hand-over.md](hand-over.md) ends with "the old session stops".
+- **B3. Hand-over assumes a new session.** The HANDOVER step via [hand-over.md](../../agent/shared/workstreams/hand-over.md) ends with "the old session stops".
   - *Edit:* "Under a carry the same orchestrator and holders continue; post the HANDOVER as a record and skip step 4."
 - **B4. Tool rules are missing.** It does not say that `plan move` needs the lane brief's Release cell set first, needs a single plan branch per repo chunk, and refuses own-release row markers.
   - *Edit:* add these as one line under step 1, or remove the need through §5 T5.
