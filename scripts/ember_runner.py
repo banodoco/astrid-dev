@@ -575,10 +575,28 @@ def publish_result(spec, result, no_post, before_post):
                             "--body-file", "-"], input_text=result["post"], timeout=30)
             if comment.stdout and comment.stdout.strip().startswith(spec.board_url + "#issuecomment-"):
                 result["comment"] = comment.stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            # A timed-out post may have arrived. Never send a contradictory BLOCKED.
+        except subprocess.TimeoutExpired:
+            # A timed-out post may have arrived. Never send a contradictory BLOCKED, and never post twice.
             result["post_failed"] = True
+        except (OSError, subprocess.SubprocessError):
+            # `gh issue comment` is porcelain and is refused in Claude Code cloud sessions (REST only):
+            # post the same body through the REST comments endpoint instead.
+            try:
+                url = _post_comment_rest(spec, result["post"])
+                if url:
+                    result["comment"] = url
+            except (OSError, subprocess.SubprocessError):
+                result["post_failed"] = True
     return result
+
+
+def _post_comment_rest(spec, body: str) -> str:
+    """Post one board comment with the REST API (`gh api`), for sessions where `gh issue comment` is refused."""
+    payload = json.dumps({"body": body})
+    posted = _run(["gh", "api", "--method", "POST", f"repos/{RECORDS_PROOF_REPO}/issues/{spec.board_number}/comments",
+                   "--input", "-", "--jq", ".html_url"], input_text=payload, timeout=30)
+    url = (posted.stdout or "").strip()
+    return url if url.startswith(spec.board_url + "#issuecomment-") else ""
 
 
 def focus_result(spec, holder, branch, base, head, selectors, run_id, reason="", workflow=DEFAULT_PROOF_WORKFLOW):
@@ -659,7 +677,7 @@ def run_ember_card(**kwargs) -> dict:
     return run_card(provider="muse", model=DEFAULT_MODEL, **kwargs)
 
 
-def _fetch_origin(base_git: list[str], deadline: float) -> None:
+def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -> None:
     """Serialize remote-tracking ref updates across workers sharing a clone."""
     common = _run([*base_git, "rev-parse", "--path-format=absolute", "--git-common-dir"])
     with (Path(common.stdout.strip()) / "ember-fetch.lock").open("a") as lock:
@@ -673,6 +691,12 @@ def _fetch_origin(base_git: list[str], deadline: float) -> None:
             except BlockingIOError:
                 time.sleep(min(0.05, remaining))
         _run([*base_git, "fetch", "origin"], timeout=remaining)
+        if plan_branch:
+            # A single-branch or shallow base clone does not track the plan branch by default: fetch it
+            # with an explicit refspec so `origin/<plan branch>` exists as the start ref.
+            remaining = max(deadline - time.monotonic(), 1.0)
+            _run([*base_git, "fetch", "origin",
+                  f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
 
 
 def run_card(
@@ -748,7 +772,7 @@ def run_card(
     created = pushed = awaiting_agent = retain = False
     steps = 0
     try:
-        _fetch_origin(base_git, start_time + timeout_seconds)
+        _fetch_origin(base_git, start_time + timeout_seconds, spec.plan_branch)
         has_remote = _run(
             [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,
@@ -997,7 +1021,11 @@ def main(argv: list[str] | None = None) -> int:
         muse_cli_login=args.muse_cli_login,
     )
     print(json.dumps({k: v for k, v in result.items() if k != "post"}, indent=2))
-    return 0 if result["status"] == "READY-PROOF" and not result.get("post_failed") else 1
+    if result.get("post_failed"):
+        print("ember_runner: the board post failed; the proof and branch are intact, post the READY-PROOF by hand",
+              file=sys.stderr)
+    # A green proof whose only failure was the board post is not a failed card: the JSON carries post_failed.
+    return 0 if result["status"] == "READY-PROOF" else 1
 
 
 if __name__ == "__main__":
