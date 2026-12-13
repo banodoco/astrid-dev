@@ -68,7 +68,7 @@
     "130",
     "102"
   ],
-  "redistribution": "by the three licences as source; no package registry; tag pending owner",
+  "redistribution": "by the three licences as source; no package registry",
   "published": false,
   "supersedes": {
     "handoff_id": "plan129-ocd12-handoff-1",
@@ -90,6 +90,7 @@
   "tag": {
     "name": "open-timeline-0.0.0.dev0",
     "target": "69596fb7058cf59a10dd287aae5ac3275f00e556",
-    "status": "pending owner; not created"
+    "type": "lightweight",
+    "status": "created by the owner, 13 Dec 2026"
   }
 }

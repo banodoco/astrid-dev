@@ -19,9 +19,7 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | Reconcile T8 and 132 at R18-0. Check CT-6 before changing the host. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
-| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after reviewed F3 lands, prior evidence is checked, CT-3 custody is resolved and the consumer replays the contract. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
 | [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | Use a pinned operator deployment and one job at a time in offline tests. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
-| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | The owner lifted the pause for this slice. Start after F3, E1 and W4 land and replay. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
 | [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | Audit early. Verify the approved install route before IP1. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
 | [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit early. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
 | [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | First supervised R18-0, then offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
@@ -38,7 +36,7 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 ## Queue
 
-[32](../../../plans/32-generation-placement-targets/tasks.md) · [12](../../../plans/12-multiple-inference-routes/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [17](../../../plans/17-vibecomfy-extensibility/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
+[32](../../../plans/32-generation-placement-targets/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
 
 ## How it runs
 
@@ -74,9 +72,9 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 
 - **Plan board, Plan 34:** https://github.com/banodoco/astrid-dev/issues/4086
 - **Plan board, Plan 32:** https://github.com/banodoco/astrid-dev/issues/4087
-- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088
+- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 133:** https://github.com/banodoco/astrid-dev/issues/4089
-- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090
+- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
 - **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
 
