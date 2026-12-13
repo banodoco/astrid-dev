@@ -4,9 +4,9 @@
 
 **Goal:** Creators can see which revision, media and transcripts they are sharing and reopen the archive with extension data intact.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW3SABzR8hdbAU5mw5P
 
 **Estimate:** 5–9 engineering days provisionally, including two for reproductions and compatibility checks.
 
