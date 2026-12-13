@@ -5262,7 +5262,7 @@ def _dev_exact_green_run(run, sha):
 
 
 def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sha, other_comment,
-                           run_repository, run_id):
+                           run_repository, run_id, as_posted=False):
     """The canonical URL when a secondary proof names the exact validated primary run and an
     orchestrator's RULING binds both proofs, both repository/SHA pairs and that run. Otherwise None."""
     evidence = primary.get("run") or {}
@@ -5270,7 +5270,10 @@ def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sh
             or str(evidence.get("run_id")) != str(run_id)
             or evidence.get("head_sha") != primary["sha"]):
         return None
-    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"]):
+    # A dependency read (`as_posted`) rechecks an accepted ruling: it stands if its author was the
+    # recorded orchestrator when it was posted (H3 rotated sessions after CS-8, #2696 7673579447).
+    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"],
+                              as_posted=as_posted):
         return None
     body = _dev_parse_message(
         workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
@@ -5325,7 +5328,7 @@ def _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, c
                        run=dict(repository=run_repository.casefold(), run_id=run_id,
                                 head_sha=run.get("head_sha")))
         checked = _dev_accept_shared_run(ctx.workspace, ctx, board, args, primary, other, sha,
-                                         other_comment, run_repository, run_id)
+                                         other_comment, run_repository, run_id, as_posted=True)
         if checked != link:
             raise ValueError("shared run approval does not bind both proofs")
     except (ValueError, _DevProblem) as error:
@@ -5468,14 +5471,45 @@ def _dev_holder_acknowledged(workspace, ctx, board, holder, proof_message, proof
     return False
 
 
-def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None):
+def _dev_orchestrators_at(ctx, when):
+    """The orchestrator sessions the lane brief's Orchestrator line recorded on main at `when`:
+    the brief at the last main commit before that time, read from GitHub, not a checkout."""
+    import base64
+    import binascii
+    from urllib.parse import quote
+
+    if ctx.lane is None:
+        return _dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    path = ctx.lane_path.as_posix()
+    if not isinstance(when, str) or not when:
+        raise ValueError("the ruling's posting time is unreadable")
+    commits = _dev_api("GET", f"/repos/{ctx.repository}/commits?sha=main&path={quote(path)}"
+                              f"&until={quote(when)}&per_page=1")
+    sha = commits[0].get("sha") if isinstance(commits, list) and commits and isinstance(commits[0], dict) else None
+    if not isinstance(sha, str) or not _DEV_SHA.fullmatch(sha):
+        raise ValueError(f"{path} has no commit on main before the ruling was posted ({when})")
+    result = _dev_api("GET", f"/repos/{ctx.repository}/contents/{quote(path)}?ref={sha}")
+    if (not isinstance(result, dict) or result.get("path") != path
+            or result.get("encoding") != "base64" or not isinstance(result.get("content"), str)):
+        raise ValueError(f"cannot read {path} at {sha[:12]}")
+    try:
+        text = base64.b64decode("".join(result["content"].split()), validate=True).decode("utf-8")
+    except (ValueError, UnicodeError, binascii.Error) as exc:
+        raise ValueError(f"cannot read {path} at {sha[:12]}") from exc
+    return _dev_named_identities(_dev_field(text.split("\n## ", 1)[0], "Orchestrator") or "", "orchestrator")
+
+
+def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None, as_posted=False):
     """Whether --approved is the orchestrator's RULING reply to this READY-PROOF, or the recorded
-    Release Lead's reply when the proof is routed to that Lead, by message_id or comment id."""
+    Release Lead's reply when the proof is routed to that Lead, by message_id or comment id.
+    A new approval is judged against today's Orchestrator line. With `as_posted`, a dependency
+    recheck judges an earlier ruling against the line as it stood when the ruling was posted."""
     link = getattr(args, "approved", None)
     if not link:
         return False
     try:
-        ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
+        comment = _dev_linked_comment(ctx, board, link)
+        ruling = _dev_parse_message(workspace, comment.get("body") or "")
     except ValueError as error:
         raise _DevProblem(str(error), "deployer: pass --approved as the orchestrator's RULING reply to this "
                                       "READY-PROOF, then rerun") from error
@@ -5484,11 +5518,19 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
         raise _DevProblem("--approved must be a RULING post that replies to the READY-PROOF",
                           "deployer: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
                           "then rerun")
-    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
+    if as_posted:
+        try:
+            orchestrators = _dev_orchestrators_at(ctx, comment.get("created_at"))
+        except ValueError as error:
+            raise _DevProblem(f"cannot read the orchestrator recorded when the ruling was posted: {error}",
+                              "orchestrator: check the lane brief's history on main, then rerun") from error
+    else:
+        orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
     leads = _dev_role_ids(workspace, ctx, "lead")
     lead_fallback = bool({ruling.from_session, ruling.from_role} & leads) and proof_message.to_role in leads
     if ruling.from_session not in orchestrators and not lead_fallback:
         raise _DevProblem(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
+                          f"{'when it was posted ' if as_posted else ''}"
                           f"({', '.join(sorted(orchestrators)) or 'none'}) or the Release Lead for a proof "
                           "routed to that Lead; the lane brief's Orchestrator line records the orchestrator's session",
                           "orchestrator: post the RULING from a recorded orchestrator session; for a Lead fallback, "
