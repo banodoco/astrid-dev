@@ -1,7 +1,7 @@
 # PG-1 capability evidence — the three installed examples
 
 Plan 138 · [Tasks](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) ·
-[Journey](journey.md) · [Timeline fit lane brief](../../../releases/18/briefs/timeline-fit.md)
+[Journey](../journey.md) · [Timeline fit lane brief](../../../releases/18/briefs/timeline-fit.md)
 
 13 December 2026. This file pins the three examples PG-2, PG-3 and PG-4 consume:
 a managed file with no producer, an installed Python RGBA producer, and a
@@ -311,7 +311,7 @@ once; failed windows (short, crash, wrong size, timeout at the 1.5 s test
 override) name the element and clip and cache nothing. The production
 timeout default remains 600 s. Cold and warm host cost (elapsed, CPU, peak
 memory, scratch, retained bytes, retries) is method-pinned by
-[journey](journey.md) local check 4 and is not measured here: no product
+[journey](../journey.md) local check 4 and is not measured here: no product
 command ran from Dev. Missing measurements are recorded as missing below,
 never as zero.
 
