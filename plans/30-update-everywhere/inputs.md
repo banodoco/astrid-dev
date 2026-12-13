@@ -6,7 +6,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Pending — the Release 18 [fixes lane brief](../../releases/18/briefs/fixes.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. Earlier scope and launch records are design history, not current authority.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 
