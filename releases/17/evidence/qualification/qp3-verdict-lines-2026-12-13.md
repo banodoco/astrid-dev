@@ -18,3 +18,21 @@ Records only. State lines for Q1 and Q7 as of 13 Dec 08:00 UTC, one per head rea
 ## Q7 — task recovery
 
 **Red by ID, inherited.** At agent `f7efe996` and again at `4cc6421f` the eight Q7 witness failures are all inherited (also failing in the served run): `test_bug14_settlement_liveness.py::test_conflict_fails_exact_owner_without_conflicting_evidence`, `test_fail_closed_g28.py::test_stalled_stage_deadline_publishes_before_stage_returns[settlement]`, `test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[cancelled]`, `[lease]`, `[source]`, `::test_prepared_submission_uses_current_attempt_receipts_and_private_provenance`, `::test_iteration_video_host_wiring_retains_exact_media_and_normal_submission` and `::test_iteration_video_logical_key_preserved_at_wire_boundary`. Runtime Q7 witnesses: 313 passed at `6887d5ff`. Fixing the eight is Plan 91 work (Release 18) per RULING 7661787075.
+
+## Classifications from same-commit attempt 2 of `094c27c1` (13 Dec, 09:15 UTC)
+
+Under Lead RULING 7666854164 the suspect ids are classified from the re-run of the same commit only. Agent CI 49049919041 and Lanes 49049919070, attempt 2; fixed-reference mode as above.
+
+| Id | Attempt 1 | Attempt 2 | Other pushes read | Classification |
+|---|---|---|---|---|
+| `tests/core/execution/test_fail_closed_g28.py::test_cancel_completion_error_propagates_and_retains_pending_evidence[False]` and `[True]` | failed | passed | passed on `f7efe996`, `32a13034`, `4cc6421f`; failed on #781's own PR run | **intermittent** |
+| `tests/core/execution/test_pidfd_callers.py::test_sandbox_custody_stops_a_real_tree_without_pidfds` | failed | passed | passed on the other three heads | **intermittent** |
+| Darwin `tests/packs/test_audio_render.py::AudioRenderTest::test_rendered_mp4_contains_audio_stream` | failed | passed | failed on `4cc6421f`; passed on `f7efe996` | **intermittent**; the Darwin render tests do not fail in a stable set: attempt 2 had one different regression, `tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke` |
+| `tests/integrations/test_command_timing_cli.py::test_fresh_cli_reports_elapsed_time_through_admission` | failed (`0.9 * 5.61 <= 4.71`) | passed | passed on `f7efe996`, `32a13034`, `4cc6421f` | **intermittent** (timing ratio under load) |
+| `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` | failed (pytest-timeout 120 s) | passed | passed on the other heads | **intermittent** (timing under load) |
+| `tests/editing_conformance/test_historical_shared_redo_authority.py::test_shared_redo_rechecks_source_archive_at_acceptance` | failed | failed | passed on `32a13034` and `4cc6421f` | **red by ID**: fails on this commit both times; dependable's demonstrated cause is random revision-id order (about 1 run in 4), test fix not landed |
+| `tests/timeline/test_local_media_streaming_runtime.py::test_configured_limit_rejects_before_body_and_digest_error_reaches_agent` | failed | failed | failed on all four heads read | **red by ID**: the Agent test is stale (dependable ANSWER 7662652054) |
+
+Agent CI attempt 2, unit shards: 0 regression, 2 no-baseline (the same focused-proof ids), 1,071 inherited, 18 fixed, and the 43 missing ids identical to `served-only-absences.txt` by identity. This is the same result as `f7efe996`. Darwin attempt 2: 62 ids each side, 13 inherited, 1 regression (the text-card id above).
+
+Reading across heads: Agent unit shards have no stable regression on any of the four heads read; the standing red rows are the Darwin render family (intermittent, cause not established), the shared-redo test and the stale test.
