@@ -1,20 +1,20 @@
-# Inputs — Choose exactly what a timeline archive carries
+# Inputs — Predictable timeline transfers
 
 ## Planning evidence
 
-**Scope decision:** Pending — On 13 December 2026 the owner requested projects from the five investigations, including potential Release 18 prerequisites. Next: decide the R18 archive scope and the portable sharing default.
+**Scope decision:** Pending — the owner requested all three plans in one Release 18 lane on 13 December 2026 ([scope PR](https://github.com/banodoco/astrid-dev/pull/4428)). Next: Confirm the sharing default and backup exception in D1. Placement carries no start or spending authority.
 
 **Prior art:** [Path cleanup](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/sdk/timeline_export.py#L51-L73), [element inventory](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/sdk/timeline_export.py#L192-L207) and [transcript collection](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/sdk/timeline_export.py#L345-L363) walk different parts of the saved data. [App transfer](https://github.com/banodoco/astrid-app/blob/bf30631f044350cb0d787000d384cd15fe1775af/src/tools/video-editor/lib/timeline-transfer.ts#L174-L184) requests a plan after flushing. Verify the selected publication across that gap. [Import](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/sdk/timeline_import.py#L212-L233) already validates sidecars.
 
 **Approach:** The [App ZIP path](https://github.com/banodoco/astrid-app/blob/bf30631f044350cb0d787000d384cd15fe1775af/src/tools/video-editor/lib/timeline-transfer.ts#L175-L238) streams the [action artifact](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/packs/rendering/actions/timeline_export_plan/run.py#L37-L47). The SDK replans independently. Reuse export planning for the disclosure screen and write from that reviewed selection. A second client-side inventory can drift. Avoid a field-name blacklist or turning off path cleanup. Keep legacy file reading. Stop and re-scope if existing public interfaces cannot carry the selection safely.
 
-**Challenge:** Reviewed — [independent scope check](../136-shot-windows-and-sound/evidence/sense-check.md) accepted the proposal. All three corrections were adopted. This is separate from task readiness and product review.
+**Challenge:** [Original investigation review](../136-shot-windows-and-sound/evidence/sense-check.md) and [revised lane rehearsal and sizing](../../releases/18/evidence/timeline-fit.md). Product review is separate.
 
 **Proof and limits:** An isolated ZIP produced with synthetic media and simulated transport contained draft and production transcript bodies despite zero associations. An unrelated media control stayed out. Opaque JSON pointers under source and media vanished while a sibling destination survived. Separate transition and clipType keys created phantom dependencies. These are legacy observations. Installed UI, older readers and actual transport still need testing.
 
-**Review rounds:** Proposed maximum one RS1 on transfer defaults, opaque data, publication and sidecar consistency and one final R on the combined result. Confirm before work.
+**Review rounds:** Proposed maximum one final R after ARC-6. ARC-1 and ARC-2 pin the existing interfaces and D1 examples. A new storage or consent contract requires a separate decision before dependent work. Confirm before work.
 
-**Run start:** Pending — no implementation or product access granted. Next: record authority, accountable session, bases and limits before dispatch.
+**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly after activation until pause or closure.
 
 ## Owner decisions
 

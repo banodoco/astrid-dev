@@ -1,6 +1,6 @@
-# Trim a shared shot and keep its sound in sync
+# Shot timing and sound
 
-**Project:** Trim a shared shot and keep its sound in sync
+**Project:** Shot timing and sound
 
 **Goal:** A creator can shorten one use of a shot without changing another use, spilling audio settings or shifting the score.
 
@@ -10,7 +10,7 @@
 
 **Estimate:** 8–13 engineering days provisionally, including 2 days for the reference cases. Re-estimate if the stored representation must change.
 
-**Waiting on:** Proposed for Release 18 alongside Plan 129. Needs owner scope, a named lead for the work, confirmed product pins and a separate go.
+**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and owner launch. Confirm single-use trim and sound semantics without ripple.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
@@ -28,7 +28,7 @@ Reuse guarded occurrence patches, the existing projection and Runtime history. V
 
 ## Sequence and readiness
 
-First pin two independent counterexamples. Review the smallest representation that round-trips before changing acceptance. Then test the edit path and sound mapping in parallel on a fixed contract. If a durable field, new registry verb or reader fence is required, stop that part, name the affected repositories and return the design and estimate for approval. Retain the failing fixture for Plan 102.
+First pin two independent counterexamples. Use SWN-2a to propose and RS1 to review the smallest representation that round-trips before changing acceptance. Then test the edit path and sound mapping in parallel on a fixed contract. If a durable field, new registry verb or reader fence is required, stop that part, name the affected repositories and return the design and estimate for approval. Retain the failing fixture for Plan 102.
 
 ## Interfaces and handoff
 
@@ -37,3 +37,7 @@ Give [Plan 130](../130-adopt-open-timeline-format/integration.md) the two source
 ## Completion
 
 On a disposable project, preview and save the second-use cut, reload, export, undo from the other client and reopen. Prove a single publication on retry, unchanged first use and source, a silent muted tone and a synchronized clap. Compare decoded sound and picture. Reject the wrong target, changed source revision and unsupported precision before writing. A refusal alone cannot complete the required cut.
+
+## Delivery
+
+Give [PG-5](../138-portable-producers-in-the-stage/journey.md) a runnable project builder, versioned expected frames and samples, request, inverse and retry evidence from SWN-7. Record the actual commands and hashes. Budget one local install and a replay after landing. Record CPU time and scratch space separately from engineering days.

@@ -1,6 +1,6 @@
-# Edit portable graphics in the Stage
+# Local graphics in the Stage
 
-**Project:** Edit portable graphics in the Stage
+**Project:** Local graphics in the Stage
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine without its producer.
 
@@ -8,9 +8,9 @@
 
 **Owner:** Unassigned
 
-**Estimate:** Skeleton. Allow 2–3 engineering days for capability mapping, then estimate from installed adapters.
+**Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 
-**Waiting on:** Unscheduled. Candidate follow-up to the R19 read and edit adapters. Needs product scope, installed capabilities and execution policy before implementation.
+**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and owner launch. Confirm the installed local producer subset and execution limits in D1.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
@@ -26,7 +26,7 @@ Reuse [125](../125-element-runtime-adapters/plan.md), [128](../128-pack-renderer
 
 ## Sequence and readiness
 
-Inventory capabilities first. The inspector and supported renderer mapping can then proceed separately. [130](../130-adopt-open-timeline-format/plan.md) owns representation and readback. [102](../102-one-timeline-engine/plan.md) owns proposals and guarded changes. Neither waits for this skeleton. Split implementation by installed adapter before requesting a run.
+Run PG-1 on the R18 installation alongside the other two plans. Build the App inspector and Agent output checks independently against those examples. Test the edit and offline fallback alone in PG-4. After the other plans land, run the [joined journey](journey.md) on the refreshed build, then request one final review. [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md) will reuse these examples in R19. No adoption branch or Teimlein binary is needed here.
 
 ## Interfaces and handoff
 
@@ -35,3 +35,7 @@ Consume immutable producer and input identities, source clock, parameters, statu
 ## Completion
 
 Change the tint on just the second use, preview, accept once, undo and reopen offline. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
+
+## Delivery
+
+Hand Plan 130 the reproducible local project, producer versions, approved parameters, output identities and comparison commands. Record unsupported combinations and measured cold and warm cost. A source-free clip passes as a rendered asset only. It cannot satisfy either editable example.

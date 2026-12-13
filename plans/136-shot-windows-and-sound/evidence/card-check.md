@@ -7,7 +7,8 @@ These are planning dependencies. Before readiness, reconcile each row with its a
 ```text
 SWN-1 | WAITING on scope, confirmed bases and start authority
 SWN-2 | WAITING on scope, confirmed bases and start authority
-RS1 | WAITING on SWN-1, SWN-2 and the proposed decision with its alternatives
+SWN-2a | WAITING on SWN-1, SWN-2
+RS1 | WAITING on SWN-2a
 SWN-3 | WAITING on RS1
 SWN-4 | WAITING on RS1 naming the mounted path and guarded request
 SWN-5 | WAITING on RS1

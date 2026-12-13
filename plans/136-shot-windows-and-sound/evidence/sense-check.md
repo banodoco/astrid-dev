@@ -7,3 +7,5 @@
 3. **Nonblocking, adopted in ARC-2, ARC-4 and ARC-4b.** [Import preparation](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/sdk/timeline_import_prepare.py#L190-L216) recursively rewrites matching keys. Compare a genuine association with an opaque field of the same name through export and import. Require preservation or an explicit stop before export.
 
 The reviewer found that independent R18 preparation need not block Plan 129 or patch qualification. [The handoff](../../130-adopt-open-timeline-format/integration.md#release-18-evidence) allows mapping with failing examples. Affected adoption claims wait for evidence. Keep [138](../../138-portable-producers-in-the-stage/plan.md) unscheduled. The proposed review limits are proportionate. Recheck individual cards before readiness.
+
+**Later scope, 13 December 2026.** The owner requested all three plans together. The [R18 rehearsal](../../../releases/18/evidence/timeline-fit.md) supersedes this initial placement and review recommendation.

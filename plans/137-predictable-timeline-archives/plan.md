@@ -1,6 +1,6 @@
-# Choose exactly what a timeline archive carries
+# Predictable timeline transfers
 
-**Project:** Choose exactly what a timeline archive carries
+**Project:** Predictable timeline transfers
 
 **Goal:** Creators can see which revision, media and transcripts they are sharing and reopen the archive with extension data intact.
 
@@ -10,7 +10,7 @@
 
 **Estimate:** 5–9 engineering days provisionally, including two for reproductions and compatibility checks.
 
-**Waiting on:** Proposed for Release 18 independently of 136 and 129. Needs archive policy, confirmed bases, ownership and a separate go.
+**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and owner launch. Confirm the sharing default and backup exception in D1.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
@@ -26,7 +26,7 @@ The archive writer already streams media and verifies its digest. Keep that writ
 
 ## Sequence and readiness
 
-Reproduce content selection and field collisions independently. Set the compatibility policy before editing the exporter. Serialize changes in the single Agent writer. Build the App summary against fixed examples in parallel. This plan covers current archives. Teimlein conversion and migration stay with [130](../130-adopt-open-timeline-format/plan.md).
+Reproduce content selection and field collisions independently. Pin the existing selection interface and synthetic cases in ARC-1 and ARC-2. Confirm D1 before changing sharing defaults. If preview cannot identify the exact dependency snapshot, hold dependent changes for a contract decision. Serialize changes in the single Agent writer. Build the App summary against fixed examples in parallel. This plan covers current archives. Teimlein conversion and migration stay with [130](../130-adopt-open-timeline-format/plan.md).
 
 ## Interfaces and handoff
 
@@ -35,3 +35,7 @@ Give AOT-4a and AOT-4b a versioned archive pair, normalized expected content, se
 ## Completion
 
 Transfer a small project to a clean disposable workspace. Inspect the ZIP independently, reopen and edit. Verify identifiers or documented remaps, media hashes, transcript choices, opaque extension fields and exact revision. Interrupt writing once and preserve the previous file. A missing required resource must be visible.
+
+## Delivery
+
+Give [PG-5](../138-portable-producers-in-the-stage/journey.md) the two writer commands, selected and excluded content digests, remap rules, reader matrix and interrupted-write control from ARC-6. Allow disk for both the untouched destination and temporary archive. Measure peak usage and cleanup after cancellation.

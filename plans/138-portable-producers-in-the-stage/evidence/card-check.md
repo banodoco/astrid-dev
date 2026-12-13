@@ -5,10 +5,11 @@
 These are planning dependencies. Before readiness, reconcile each row with its actual landed inputs, file owners, review limits, test commands and environment. No claim or dispatch is authorized.
 
 ```text
-PG-1 | WAITING on scope and authorization for the inventory
-RS1 | WAITING on PG-1 and the proposed decision with its alternatives
-PG-2 | WAITING on RS1, AOT-5c, TE-4
-PG-3 | WAITING on RS1, AOT-5d with an approved local execution path
-PG-4 | WAITING on PG-2, PG-3, AOT-4b, TE-4a
-R | WAITING on PG-4
+PG-1 | WAITING on scope, confirmed bases, installed environment and start authority
+PG-2 | WAITING on PG-1 capability examples
+PG-2a | WAITING on PG-2 and PG-1 commit path
+PG-3 | WAITING on PG-1 exact functions, approved installed render paths and cache identity
+PG-4 | WAITING on PG-2a, PG-3 and the local venue
+PG-5 | WAITING on PG-4, landed [136](../136-shot-windows-and-sound/tasks.md) and [137](../137-predictable-timeline-archives/tasks.md), refreshed 138 and a clean local venue
+R | WAITING on PG-5
 ```
