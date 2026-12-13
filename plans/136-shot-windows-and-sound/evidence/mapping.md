@@ -138,8 +138,22 @@ and validates the shared child clip list against it with the baseline being the
 same internal timeline (`:1034-1051`). The child did not change
 (`timing_changed` is false, `:514-515`) but the bound did (`:518`), so the
 check runs (`:519`) and the retained child clip, which ends after the new bound,
-fails (`:525`). The retained-overrun allowance cannot help: it requires an
-unchanged duration (`:480-484`). The pinned pairs are 7000 ms accepted, 6999
+fails (`:525`) unless `_retained_overrun_does_not_worsen` (`:442-484`)
+allows it, and for this request it does not. Its inputs are all present: the
+retained child has a prior row, and the baseline bound is u2's old
+`duration_ms` / 1000, 3 s, because the shot and internal timeline are the
+same (`:1034-1046`, passed as `baseline_bound` at `:1047-1051`). The clip
+passes every sameness test, since it did not change: all fields but its start
+(`:455-460`), its asset selection and registry entry (`:461-474`), and its own
+duration against its own prior duration (`:480-481`). It fails the last test
+(`:482-484`): the previous overrun is measured against the old bound and the
+current one against the new, and with the clip unchanged a bound 500 ms
+shorter makes the current overrun larger than the previous one whatever the
+previous one was (from 0 when the clip ended inside the old window, as in the
+SWN-1 fixture, where the child ends at 7 s inside a 10 s window), so
+`current_overrun <= previous_overrun` is false. The allowance keeps an old
+overrun alive across a start shift only; it never lets the window shrink past
+a retained clip. The pinned pairs are 7000 ms accepted, 6999
 and 6500 refused, with history unchanged on refusal
 (`test_doc_patch_occurrence_history.py:134-146`).
 
@@ -184,12 +198,18 @@ u2's row, in which case the undo is refused and nothing changes.
 
 Reading the source, and without running it: with content extent 3000 ms on both
 uses, the App would project u2's picture over [72,144) and not show the black
-gap in [132,144), while the Agent projects [72,132). An App test pins the
-content-derived rule (`data/shotCompositionProjection.test.ts:84-96`). This
+gap in [132,144), while the Agent projects [72,132). The rule that the
+authored `duration_ms` is not an input is read from the code
+(`data/shotCompositionTiming.ts:135-143`, `data/shotCompositionProjection.ts:706-715`),
+not from a test. The nearest App test pins only the cap: a still whose
+content-derived hold is 3 s is clamped to 1.5 s by the next same-lane
+occurrence (`data/shotCompositionProjection.test.ts:84-96`). This
 is a cross-client invariant that no pinned source settles: see open question 2.
 
-Runtime stores `duration_ms` on the occurrence row with a positivity check
-(`runtime_protocol/store.py:514`, `canonical_schema.py:423`) and copies it into
+Runtime stores `duration_ms` as a column of the occurrence row
+(`runtime_protocol/store.py:514`, the column list of
+`composition_revision_occurrences`) with a positivity check
+(`runtime_protocol/canonical_schema.py:423`, `CHECK (duration_ms > 0)`) and copies it into
 commit baselines (`runtime_protocol/timeline_commit_baseline.py:165`). Whether
 every Runtime reader accepts a window shorter than the content extent was not
 traced.
@@ -225,7 +245,7 @@ spelling for it, so it stays held (open question 5).
 | What changes | The occurrence row: `duration_ms` of one use | A clip inside the shared internal timeline, or a child clip moved with `placement.move` (`astrid/sdk/timeline/native_placement_commands.py:27-50`) | A new shot, revision, internal timeline and occurrence (`occurrenceDuplicateCapture.ts:128-246`; `AstridTimelineEditor.tsx:346-361`) |
 | Shared source | Unchanged; every other row equal | Changed for every use of that revision image | Original unchanged; a second definition exists |
 | Request | `doc.patch` on `parent`, section 2 | `doc.patch` on `internal-revision:<id>`, or a registry verb | `occurrence.duplicate` |
-| Agent at the pin | Refused `invalid_document` when a child outlasts the window | An overlong child is refused (`validation.py:519-525`; `tests/editing_conformance/test_commit_v2_validation.py`, `test_newly_overlong_child_is_refused_even_at_the_exact_boundary`) | Accepted; the reader rule for a copy is special-cased (`commit.py:1549-1555`) |
+| Agent at the pin | Refused `invalid_document` when a child outlasts the window | An overlong child is refused (`validation.py:519-525`; `tests/editing_conformance/test_commit_v2_validation.py`, `test_newly_overlong_child_is_refused_even_at_the_exact_boundary`). `placement.move` on a child clip of a shared shot (another occurrence places the same shot, `placement.owners` in `_recording.py:35-39`) is refused `unsupported_ownership` before any move (`native_placement_commands.py:27-33`) | The handler builds the copy and refuses a non-occurrence select (`unsupported_ownership`), legacy groups (`migration_needed`), a vanished source or reused identities (`astrid/sdk/timeline/native_occurrence_duplicate.py:60-95`). Acceptance through a commit is read from one Agent test, not run here: it commits an `occurrence.duplicate` together with a `doc.patch` on the copy to a scratch Runtime and reads the copy back (`tests/sdk/test_timeline_shots_sdk_runtime.py:8-31`). The reader check is not special-cased for it: the copy branch at `commit.py:1549-1555` applies only to a commit whose single record is `timeline.duplicate`, so an `occurrence.duplicate` is checked against the ordinary baseline (`:1546-1548,1556`). Whether a copy of this request's shared shot is accepted was not traced further |
 | Inverse | Same field set back | Provider-derived from the child change | Provider-derived; removes the bound created roots (`contract/commit-v2.md:1624-1626`) |
 | Sound | u2's instance is clipped; u1 unchanged | Every use's audio changes | A new instance on the new occurrence; identically keyed child tracks collide on both pinned merges |
 
