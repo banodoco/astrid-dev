@@ -20,6 +20,9 @@ Installed sequence).
 App `bf30631f`, Runtime `6887d5ff`, Dev `main` at
 `fb253c48f74f089072eb7ec29879d30fb56ff0c3` for this capture. A pin change
 invalidates the dependent comparisons in SWN-5 to SWN-7 and requires a replay.
+[126 RS1.3](../../126-timeline-statuses/tasks.md) has since merged upstream
+(`be4ee4a9`), so the skipped child status described below holds on these
+pinned bases only and may not reproduce on later ones.
 
 ## Outcome in one paragraph
 
@@ -78,8 +81,8 @@ tone does in the identity variant below.
   [track merge](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/core/timeline/shot_composition_projection.py#L357-L384)
   and App
   [track merge](https://github.com/banodoco/astrid-app/blob/bf30631f044350cb0d787000d384cd15fe1775af/src/tools/video-editor/data/shotCompositionProjection.ts#L313-L337).
-  The child definition, including its status, is skipped
-  ([126 RS1.3](../../126-timeline-statuses/tasks.md)).
+  On these bases the child definition, including its status, is skipped
+  ([126 RS1.3](../../126-timeline-statuses/tasks.md), since merged upstream).
 - Probe already recorded ([inputs](../inputs.md), Proof): swapping ordinals
   while retaining clip times changed the sole projected audio track between
   muted at 0.2 and audible at 1.0. That establishes projected settings only.
@@ -100,15 +103,15 @@ synthetic sound instead of programme audio. Half-open ranges throughout.
 | Object | Value |
 | --- | --- |
 | Picture rate and audio rate | 24 fps; 48 kHz, decoded PCM per channel (one frame = 2,000 samples) |
-| Tones | Tone A: 440 Hz sine; Tone B: 880 Hz sine; each peak 0.50 before gain, so peak after gain = 0.50 × gain |
+| Tones | Tone A: 440 Hz sine; Tone B: 880 Hz sine; sample n of the child clip is 0.50 × gain × sin(2π·f·n/48000), with n counted from source sample 0 of the definition (source-locked phase), so peak after gain = 0.50 × gain |
 | Shot definition | Café, revision 7, source frames [0,96), source in at frame 24 for both uses. Child track `audio` holds one linked clip over source [0,96): Tone A, settings (mute false, gain 0.2) |
 | Occurrence u1 (first use) | Timeline [0,72), source [24,96) |
 | Occurrence u2 (second use) | Timeline [72,144), source [24,96) |
 | Timeline length | 144 frames = 6.0 s = 288,000 samples per channel |
-| Free score | Top-level track `score`, timeline [0,144), one deterministic PCM pattern for the whole length |
+| Free score | Top-level track `score`, timeline [0,144), stereo 16-bit PCM. Generator: `x[0] = 136`, `x[k+1] = (1664525*x[k] + 1013904223) mod 2**32`; sample k (channels interleaved L, R from timeline sample 0) is the signed integer `(x[k+1] >> 18) - 8192`. Non-periodic, so any slip shows |
 | Linked audio in the base | Both uses project the same child clip: Tone A at peak 0.10 on two instances, u1 on [0,72) and u2 on [72,144). Window and instance key, not tone, tell them apart. Parent has no track `audio` |
 | Identity variant (V1 to V3, V7, V8) | Same geometry, but u2 uses a second definition, Bar, revision 1, built like Café (source [0,96), in at 24) whose child track is also id `audio` and holds Tone B, settings (mute false, gain 1.0). u1 stays the Café use |
-| Clap fixture (V5 only) | Definition Clap, revision 1, at 30000/1001 fps (one frame = 1,601.6 samples; 30 frames = 1.001 s = 48,048 samples), labelled source frames [0,300). Its child track `audio` holds one linked clip over source [0,300): silence except one full-scale sample at the first sample of source frame 150 (source sample 240,240). u1 timeline [0,120), source [60,180); u2 timeline [120,240), source [60,180). Score [0,240) = 384,384 samples per channel |
+| Clap fixture (V5 only) | Timeline and definition Clap, revision 1, both at 30000/1001 fps with 48 kHz audio (one frame = 1,601.6 samples; 30 frames = 1.001 s = 48,048 samples), labelled source frames [0,300). Its child track `audio` holds one linked clip over source [0,300): silence except one full-scale sample at the first sample of source frame 150 (source sample 240,240); settings (mute false, gain 1.0). u1 timeline [0,120), source [60,180); u2 timeline [120,240), source [60,180). Score [0,240) = 384,384 samples per channel, same generator |
 
 **Why a second definition.** One definition has one child `audio` content,
 and both Café uses read the same source window, so they cannot carry
@@ -126,6 +129,16 @@ bit-identity is on the score stem. The final mix or export is read only where
 a row says so (V4 gap, V8 output). Frequency identifies the instance in the
 identity variant; a checker that cannot tell Tone A from Tone B there proves
 nothing and fails the vector.
+
+**One rule for every level check.** Decode each stem to 32-bit float per
+channel (16-bit PCM value v reads as v/32768). A stated peak passes when the
+maximum absolute sample over the stated interval is within ±0.001 of it, so
+0.10 from 16-bit (about 0.09998) passes and 0.08 against 0.10 fails. Where a
+tone is stated, every sample must also match 0.50 × gain × sin(2π·f·n/48000)
+at its source sample n within ±0.001; that ties phase to the source, so V2's
+reversed order and the V4 and V5 shifts read the same source samples at the
+expected timeline times. Silence means every sample within ±0.001 of zero.
+"Bit-identical" (score) and peak indices (clap) are exact, with no tolerance.
 
 ## Vectors (normative readback)
 
@@ -145,10 +158,10 @@ fail ([tasks](../tasks.md), R).
 | V3 mute control | Identity variant, V2 order. Set Bar's child `audio` track (used only by u2) to (mute true, gain 1.0). | [0,72) unchanged: Tone A peak 0.10. [72,144): silence on the u2 instance, which is still present and keyed by u2. Unmuting restores Tone B at peak 0.50 with no other change. |
 | V4 linked trim | Base. Shorten u2 only: [72,144) to [72,132), source [24,84). Gap [132,144), total still 144 frames. | u1 picture and its Tone A instance unchanged. The u2 instance holds Tone A at peak 0.10 on [72,132) and silence on [132,144): the linked control clips with the occurrence. In the final mix, [132,144) holds the score alone. Shared source revision unchanged; first use still reads source [24,96). Score stem bit-identical at all 288,000 samples per channel. Frames 71, 72, 131, 132 read 95, 24, 83, black ([tasks](../tasks.md), Installed sequence). |
 | V5 linked clap shift | Clap fixture. Raise u2's source in-point by +1.001 s = 30 frames: source [60,180) to [90,210), window [120,240) unchanged. u1 and the score are not addressed. | The u2 clap peak moves from timeline sample 336,336 (frame 210, picture label 150) to 288,288 (frame 180, still label 150): 30 frames = 48,048 samples earlier, following the picture frame it was recorded with. u1's clap stays at 144,144 (frame 90). Score stem identical at all 384,384 samples per channel. Any other u2 peak index fails: unmoved, one frame off (about 1,602 samples) or millisecond-rounded. |
-| V6 free score invariant | Base. Apply the V4 trim and, separately, a linked-picture move to the base fixture in turn. | After each step the decoded score stem equals the base score sample for sample over its full length. Length changes only if the timeline length itself changes, and then only by the addressed timeline edit. No occurrence edit resamples, re-gains or slips the score. |
+| V6 free score invariant | Base. Step 1: the V4 trim. Step 2, from that state: move u2 12 frames later, timeline [72,132) to [84,144), source [24,84) unchanged; its Tone A instance moves with it and [72,84) is a gap. | After each step the decoded score stem equals the base score sample for sample over its full length. Length changes only if the timeline length itself changes, and then only by the addressed timeline edit. No occurrence edit resamples, re-gains or slips the score. |
 | V7 explicit bus | Identity variant. Route both occurrences' linked audio explicitly to one parent bus `mix`, settings (mute false, gain 0.8). No other change. | Exactly one projected bus stem. Under the proposed rule (bus gain replaces occurrence gain), [0,72) reads Tone A at peak 0.40 and [72,144) Tone B at peak 0.40. If RS1 makes the bus gain multiply instead, the expected peaks become 0.08 and 0.40 and this row is reissued; no other level passes. Then trim u2 as in V4: bus gain and [0,72) unchanged, Tone B 0.40 on [72,132), silence on [132,144). Muting the bus silences both tones; there is no second bus to leave audible. |
 | V8 status and collision | Identity variant. (a) Set u2 occurrence status `draft`. (b) Separately, set Bar's child `audio` track status `guide` with occurrence status `output`. (c) Separately, give the parent a loose output track also id `audio` holding a loose clip on timeline [0,144): 220 Hz sine, peak 0.50, settings (mute false, gain 0.5). | In (a) and (b) Tone B is absent from the output projection and the output mix/export, and present in the authored (Everything) projection; Tone A and the score are unaffected ([126 RS1.3](../../126-timeline-statuses/tasks.md)). In (c) the child instances read exactly as V1 while the parent stem reads 220 Hz at peak 0.25 over [0,144): the collision merges nothing. |
-| V9 exact time | One-use fixture at 24000/1001 fps (one frame = 1001/24000 s = 2,002 samples), occurrence at timeline frame 0. Run A moves the occurrence by one frame 100 times, saving and reopening; run B moves it once by 100 frames. Its linked clip moves with it (control 1), never alone. | Both runs put the occurrence start and its linked clip's first sample at frame 100 = 100100/24000 s = 200,200 samples. The vector expects this exact value, not a rounding: one rounding to 4,171 ms (200,208 samples) fails, and per-step rounding to 42 ms (4,200 ms, 201,600 samples) fails. No one-sample drift after decode. Historical playback of an earlier publication keeps its original placement. |
+| V9 exact time | One-use fixture at 24000/1001 fps (one frame = 1001/24000 s = 2,002 samples), occurrence at timeline frame 0. Run A moves the occurrence by one frame 100 times, saving and reopening; run B moves it once by 100 frames. Its linked clip moves with it (control 1), never alone. | Both runs put the occurrence start and its linked clip's first sample at frame 100 = 100100/24000 s = 200,200 samples. The vector expects this exact value, not a rounding: one rounding to 4,171 ms (200,208 samples) fails, and per-step rounding to 42 ms (4,200 ms, 201,600 samples) fails. No one-sample drift after decode. Historical playback: the publication saved before run A, reopened after both runs, still places the occurrence start and linked first sample at timeline sample 0. |
 
 ## Reading the vectors downstream
 
@@ -198,9 +211,9 @@ fail ([tasks](../tasks.md), R).
 
 - Not executed here: no installed or decoded-sample run backs these
   vectors yet. TF-1 is that run.
-- `python3 scripts/astrid_dev.py check` — run in this workspace before and
-  after this capture; see the commit `Proof:` trailer for the recorded
-  selector. Hosted documentation-tests shards on the records PR for
+- `python3 scripts/astrid_dev.py check` — run in the SWN-2 worktree and
+  passing before each commit of this file; the latest commit records it in
+  a `Proof:` line. Hosted documentation-tests shards on the records PR for
   `task/136/SWN-2` are the proof venue; a local pass is not the proof.
 - Readback: V1 against V2 (two distinct tones on identically keyed child
   tracks, reversed order at fixed times), V4 and V5 (linked trim and clap),
