@@ -1,6 +1,7 @@
 """Lane-brief check: one injected-failure test per contract §5 failure, and the real h3 brief passes."""
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import checks
@@ -276,6 +277,16 @@ class LaneBriefCheckTests(unittest.TestCase):
             make_root(root, {"releases/16/briefs/alpha.md": started}, run_starts={"66-alpha": pointer})
             self.assertEqual(lane_errors(root), [])
 
+    def test_releases_before_the_opened_record_are_exempt(self):
+        pointer = {"66-alpha": "**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md): the brief records the go.\n"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": brief(state="running", go="owner go 1 Dec 2026")},
+                      run_starts=pointer, unopened=(16,))
+            self.assertLess(16, checks.OPENED_RECORD_FROM)
+            self.assertEqual(lane_errors(root), [])
+
+    @mock.patch.object(checks, "OPENED_RECORD_FROM", 0)
     def test_failure_7_lane_runs_only_in_an_opened_release(self):
         pointer = {"66-alpha": "**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md): the brief records the go.\n"}
         started = brief(state="running", go="owner go 1 Dec 2026")

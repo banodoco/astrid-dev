@@ -410,11 +410,17 @@ def _lane_brief_files(root):
     return briefs
 
 
+OPENED_RECORD_FROM = 18
+
+
 def _unopened_releases(root, brief):
     """A running or paused lane needs every Draft release it serves to have opened: a named Lead and an **Opened:** record."""
     from records import release_brief
     messages = []
     for number in brief["releases"]:
+        # Releases before 18 opened before the **Opened:** record existed (Release 18 Lead, 12 Dec 2026).
+        if int(number) < OPENED_RECORD_FROM:
+            continue
         release_file = root / RELEASES / f"{number}.md"
         if not release_file.is_file():
             continue
