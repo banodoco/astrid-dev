@@ -24,7 +24,7 @@ Establish noninteractive permissions, use the documented Codex-hosting path and 
 
 Delegated work and remaining blockers have verified receipts and an authorized handoff; no silent permission or merge escalation occurred.
 
-Choose when a Claude Cloud session runs Codex in its container, either as **workers** (default) or, when justified, as a managed Codex process. Follow the general [Orchestrate role](../../roles/orchestrator.md) and [run contract](../run-contract.md); which model each route uses is the run contract's [table](../run-contract.md#routing-and-bindings). The scripts sit in the sibling folder [`codex-in-claude-cloud/`](codex-in-claude-cloud/): [`codex-runner.sh`](codex-in-claude-cloud/codex-runner.sh), [`codex-hold.sh`](codex-in-claude-cloud/codex-hold.sh), [`codex-hold-daemon.sh`](codex-in-claude-cloud/codex-hold-daemon.sh), [`board-read.sh`](codex-in-claude-cloud/board-read.sh), [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh) and the [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md). For managers in separate Codex Cloud chats use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
+Choose when a Claude Cloud session runs Codex in its container, either as **workers** (default) or, when justified, as a managed Codex process. Follow the general [Orchestrate role](../../roles/orchestrator.md) and [run contract](../run-contract.md); which model each route uses is the run contract's [table](../run-contract.md#routing-and-bindings). The scripts sit in the sibling folder [`codex-in-claude-cloud/`](codex-in-claude-cloud/): [`codex-runner.sh`](codex-in-claude-cloud/codex-runner.sh), [`codex-hold.sh`](codex-in-claude-cloud/codex-hold.sh), [`codex-hold-daemon.sh`](codex-in-claude-cloud/codex-hold-daemon.sh), [`board-read.sh`](codex-in-claude-cloud/board-read.sh), [`unit-watch.sh`](codex-in-claude-cloud/unit-watch.sh), [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh) and the [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md). For managers in separate Codex Cloud chats use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
 
 This page holds only what is specific to Codex. Waking, worktrees, cleanup and disk for any worker route are in [run in a Claude Code cloud session](run-in-claude-code-cloud.md).
 
@@ -156,10 +156,68 @@ If Codex can't continue without an answer, it posts its question and ends with `
 
 ### Run directory
 
-- `status`: one of `running`, `waiting`, `done`, `blocked` or `gave-up`.
+- `status`: one of `running`, `waiting`, `done`, `blocked` or `gave-up`; a worker unit can also end `uncertain` ([below](#running-release-17-x-units-under-keep-alive)).
 - `heartbeat`, `codex.log` and `result.md` (Codex's last message).
 - `runner.pid`, `runner.args` and `runner.env`, which the keep-alive and the daemon use to restart the runner, and `hold.log`, the restarts both have made.
 - `money.log`, `board` (the board and the two ids, written by the runner) and `host.cursor`.
+
+## Running Release 17 X units under keep-alive
+
+A Release 17 X unit started as `x-unit.sh <workdir> <prompt> <outdir> workspace-write` (Codex CLI on GLM-5.4 on Modal, with a private HOME and CODEX_HOME, and the key `MODAL_PROXY_TOKEN` passed by name) dies with no result when the container restarts. `codex-runner.sh` in unit mode (`CODEX_UNIT` set) runs the same unit and survives a restart by resuming the same Codex session. It needs no run board.
+
+**Once per container:**
+1. Copy the scripts beside `x-unit.sh`: `cp <astrid-dev>/agent/shared/workstreams/codex-in-claude-cloud/*.sh ~/r17w/bin/`.
+2. Put the provider settings your `x-unit.sh` gives Codex in `~/r17w/codex-glm.toml`, outside every repository (`chmod 600`). It names the key; it never holds it:
+
+   ```toml
+   model = "<GLM model id>"
+   model_provider = "modal-glm"
+   [model_providers.modal-glm]
+   name = "GLM-5.4 on Modal"
+   base_url = "<the private Modal base URL>"
+   env_key = "MODAL_PROXY_TOKEN"
+   ```
+
+   Copy any other provider setting (such as `wire_api`) from the config `x-unit.sh` writes, so the unit talks to Modal exactly as before.
+3. Install the daemon as in [restarts kill everything](#restarts-kill-everything), with the copied path. The hook in `~/.claude/settings.json` (the owner adds it, or approves the edit):
+
+   ```json
+   {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "timeout": 10,
+     "command": "setsid nohup \"$HOME\"/r17w/bin/codex-hold-daemon.sh >/dev/null 2>&1 </dev/null & exit 0"}]}]}}
+   ```
+
+   Start it once by hand with the same command. If an older daemon is running, stop it first (`kill "$(cat /tmp/codex-hold-daemon.lock.pid)"`) so the new copy takes the lock. Units list themselves in `~/codex/runs.txt`. The daemon inherits the session's environment, which is where `MODAL_PROXY_TOKEN` comes from; the runner checks that the name is set before it calls Codex, and never writes the value.
+
+**Launch each X unit** in place of the `x-unit.sh` line, with the Bash tool's `run_in_background` (timeout 7200000) as before, and a fresh `<outdir>` per unit:
+
+```bash
+CODEX_UNIT=<unit id> CODEX_SANDBOX=workspace-write CODEX_UNIT_CONFIG=~/r17w/codex-glm.toml CODEX_KEY_ENV=MODAL_PROXY_TOKEN \
+  ~/r17w/bin/codex-runner.sh <workdir> <prompt> <outdir> 0 </dev/null >/dev/null 2>&1; \
+  echo "unit: $(cat <outdir>/unit) status: $(cat <outdir>/status) resumed: $(cat <outdir>/resumed)"; tail -n 40 <outdir>/result.md
+```
+
+- Without a restart this is the same single `codex exec` as `x-unit.sh`, and the task ends when the unit ends, so you are notified as before. `0` means Codex is never resumed just because it stopped early; only a restart resumes it. The model comes from the config, or pass it as a fifth argument.
+- `<outdir>` holds `result.md` (Codex's last message), `codex.log`, `status`, `exit` (Codex's exit code), `unit`, `resumed`, and the unit's private `home/` and `codex-home/`. A resume needs `codex-home/`, so delete the folder only once the unit is recorded.
+- `workspace-write` keeps the limit in [always full access](#use-codex-for-the-workers-under-a-claude-manager): the unit cannot start sub-agents or a nested Codex, as under `x-unit.sh`.
+- To stop a unit on purpose, write `gave-up` to `<outdir>/status` before you stop its task; otherwise the daemon brings it back.
+
+**After a restart.** When the session starts again, the hook starts the daemon, which restarts the dead unit within 30 seconds. The runner resumes the same Codex session (`codex exec resume <session id>`), tells it to check the workdir before trusting half-done work, and adds one to `<outdir>/resumed`. The background task died with the container, so no notification comes: at your next wake read each live unit's `<outdir>/status`, and `~/codex/alerts.log`.
+
+**Reporting.** A resumed unit keeps its unit id. Report it as that unit with `resumed: N` from `<outdir>/resumed`, for example `unit: ts19-x3 status: done resumed: 1`. It is the same delivery continued, not a re-dispatch.
+
+**The never-rerun rule.** Keep-alive only ever resumes; it never sends a unit's prompt twice:
+- A restart resumes the same session. The runner refuses a unit folder whose status is `done`, `blocked`, `gave-up` or `uncertain`, and a lock lets only one runner work a unit.
+- If the unit died before Codex recorded its session id, the prompt may already have been delivered: the unit ends `uncertain` and nothing is sent.
+- A unit gets at most 3 restarts (`CODEX_UNIT_MAX_RESTARTS`). If it dies again, it ends `uncertain`, with the reason in `<outdir>/uncertain` and a line in `~/codex/alerts.log`.
+- `uncertain` is final. Report the unit UNCERTAIN with its `codex.log` tail and the workdir's state, and do not re-dispatch it.
+
+**N (Muse Ember) units cannot resume.** `scripts/ember_runner.py` has no resume path: each call adds a new worktree with `git worktree add -b task/<plan>/<card>`, runs one `muse exec` under a temporary HOME, and records no session id, and Muse's own `resume` is interactive only. Running it again would be a fresh duplicate delivery (and would stop at the existing local task branch). So keep-alive cannot bring an N unit back; it can only make its death visible. Wrap each N launch in `unit-watch.sh`:
+
+```bash
+~/r17w/bin/unit-watch.sh <unit id> <outdir> -- <the n-unit.sh or scripts/ember_runner.py command line>
+```
+
+It refuses an `<outdir>` that was used before, runs the command once with its output in `unit.log`, and records `exit` and `status`. If the container restarts meanwhile, the daemon marks the unit `uncertain` and adds a line to `~/codex/alerts.log`. Report it UNCERTAIN, and do not re-dispatch it.
 
 ## Known limits
 
