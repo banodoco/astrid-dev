@@ -58,9 +58,9 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 ## Roles
 
 - **Orchestrator:** accountable for all three projects, permits, acceptances, joins and status. Record its live session at activation.
-- **Deployer:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Reserved role name only until registered at launch. One shared host and ledger. At most 3 open writers and 3 starts per pass across all routes, within confirmed release capacity. Supervised passes at the parent cadence. Refer proof decisions, holds and reviews to the orchestrator. Link the deployer board at launch. No plan managers.
+- **Deployer:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Reserved role name only until registered at launch. One shared host and ledger. At most 3 open writers and 3 new starts per tick across all routes, within confirmed release capacity. Supervised passes at the parent cadence. Refer proof decisions, holds and reviews to the orchestrator. Link the deployer board at launch. No plan managers.
 - **Programmatic dispatch:** on
-- **Ember:** on, up to 3 within the shared cap. Configuration only. No timer or author while prepared.
+- **Ember:** on, at most 3 workers within the shared cap. Configuration only. No timer or author while prepared.
 - **Plan boards:** open and link 136, 137 and 138 at launch. Keep task receipts on their plan board.
 - **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md), never an author of that work.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
