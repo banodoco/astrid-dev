@@ -627,13 +627,25 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
           "-m", lines[-1], "--", *paths], cwd=worktree)
 
 
-def _worker_env(provider: str, cache_dir: Path) -> dict[str, str]:
+def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False) -> dict[str, str]:
+    """Minimal worker environment. HOME is a fresh empty directory unless keep_host_home."""
     keys = {"HOME", "USER", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME",
             "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR",
             "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
             "NODE_EXTRA_CA_CERTS"}
     keys.add("CODEX_HOME" if provider == "codex" else "MUSE_HOME")
     env = {key: os.environ[key] for key in keys if key in os.environ}
+    if not keep_host_home:
+        # A fresh, empty HOME keeps the operator's personal skills, agent config and
+        # login stores (for example ~/.claude/skills) out of the author's context.
+        host_home = Path(os.environ.get("HOME") or Path.home())
+        if provider == "codex":
+            env["CODEX_HOME"] = os.environ.get("CODEX_HOME") or str(host_home / ".codex")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        clean = Path(tempfile.mkdtemp(prefix="worker-home-", dir=cache_dir))
+        env["HOME"] = str(clean)
+        env["XDG_CONFIG_HOME"] = str(clean / ".config")
+        env["XDG_DATA_HOME"] = str(clean / ".local" / "share")
     env["UV_CACHE_DIR"] = str(cache_dir / "uv")
     env["pnpm_config_store_dir"] = str(cache_dir / "pnpm-store")
     env["npm_config_store_dir"] = str(cache_dir / "pnpm-store")
@@ -792,8 +804,14 @@ def run_card(
                 raise _WorkerBlocked("native worker changed Git history")
             response.write_text(message, encoding="utf-8")
         else:
-            proc = subprocess.run(cmd, cwd=str(worktree_path), env=_worker_env(provider, cache_dir),
-                                  input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+            # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
+            worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
+            try:
+                proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
+                                      input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+            finally:
+                if worker_env.get("HOME") != os.environ.get("HOME"):
+                    shutil.rmtree(worker_env["HOME"], ignore_errors=True)
             if provider == "muse":
                 steps = parse_muse_json_steps(proc.stdout)
             else:
