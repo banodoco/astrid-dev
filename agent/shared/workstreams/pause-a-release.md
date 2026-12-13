@@ -48,6 +48,7 @@ The owner asks to pause a running release, or part of one (some lanes, some plan
 4. **Bring work in flight to rest (orchestrator).** For each live worker:
    - **Finishing within 30 minutes:** let it finish, review it as usual, and record the acceptance.
    - **Otherwise:** tell it to stop at its next safe point and push to its task branch with a `WIP (paused)` commit.
+   - Push nothing anywhere else, and never suppress CI on a WIP push (no `[skip ci]`): let its runs finish. Work that exists only on one machine is lost when that session ends, so if a push is refused, stop and name the branch and SHA in the inventory, and the Lead takes it to the owner.
    - Then stop the worker.
    - Stop paid and live rows at once and tear them down, checking with the provider's own listing (`modal app list`, `modal container list`, the RunPod pod list).
 5. **Report the inventory (orchestrator).** Post on the lane board and send to the Lead:
@@ -71,7 +72,4 @@ The PAUSED STATUS is posted and the master document records the pause. Every aff
 
 ## Resume
 
-When the owner says resume:
-- The Lead posts RESUME on the same boards and turns the schedules back on.
-- The Lead merges the latest base into each parked plan branch (merge, never rebase).
-- Each orchestrator re-dispatches from its inventory, starting with the parked cards.
+Resume only on the owner's word, with [resume a release](resume-a-release.md), starting from this pause's ruling and inventories.
