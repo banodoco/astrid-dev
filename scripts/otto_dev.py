@@ -2051,7 +2051,9 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
         titles.add(f"board: release {ctx.release} plan {ctx.path.name.split(chr(45), 1)[0]}")
     title = title or _dev_board_title(ctx)
     endpoint = f"/repos/{ctx.repository}/issues"
-    reference = number if number is not None else _dev_board_reference(ctx)
+    # The plan's recorded link names its own board; a board asked for by title (a Lead board) is
+    # found by that title, never through the plan's link.
+    reference = number if number is not None else _dev_board_reference(ctx) if canonical else None
     if reference is not None:
         issue = _dev_api("GET", f"{endpoint}/{reference}")
         # A recorded link is the start record's own authority: number plus title.

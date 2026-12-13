@@ -7133,6 +7133,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 2)
         self.check()
 
+    def test_move_posts_to_the_lead_boards_when_the_plan_records_its_own_board(self):
+        """The Lead boards are found by title: a plan's recorded board link (Plan 125's
+        `Plan board, Plan 125: #3168`) names the plan's board, not a Lead board."""
+        _, target, ruling, args = self.move_fixture()
+        state = self.state()
+        number = state["next_issue"]
+        state["next_issue"] += 1
+        state["issues"].append({"number": number, "state": "open", "body": "Plan board.",
+                                "title": f"board: release 17 plan {self.plan}"})
+        state["comments"][str(number)] = []
+        self.set_state(state)
+        self.inputs.write_text(self.inputs.read_text(encoding="utf-8").replace(
+            "- **Check-ins:**", f"- **Board:** https://github.com/{self.REPOSITORY}/issues/{number}\n"
+            "- **Check-ins:**", 1), encoding="utf-8")
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)", target.read_text(encoding="utf-8"))
+        comments = self.state()["comments"]
+        self.assertEqual(comments[str(number)], [])
+        self.assertEqual(sum(len(items) for items in comments.values()), 2)
+
     def test_move_strips_the_destination_markers_on_the_moved_plans_rows(self):
         """A row carried to the destination already (`Release 18 (…) — `) would name the plan's own
         release once the plan moves there, which release-carry refuses. The move drops that prefix
