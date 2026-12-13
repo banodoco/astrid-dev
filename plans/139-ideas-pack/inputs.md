@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — On 13 Dec 2026 the owner told the Release 18 Lead what they want: several ideas per shot, each with assets and instructions; an idea becomes a pending task bound to a mechanism (for example the `h3_av` pack, through a recipe); its generation lands on the idea and so on the shot; the front end filters ideas, marks one done, chooses one, and adds one to the timeline. Ideas must be a **pack**, not core: data, commands and UI in the pack, with only minimal general primitives added to core. Plan 126's shot plan must move into the pack, and storage was left open ("a new table is not presumed"). This plan writes that down and replaces an earlier draft that built ideas into the core shot plan. Next: the owner accepts this scope and rules on D1 to D8.
+**Scope decision:** Pending — On 13 Dec 2026 the owner told the Release 18 Lead what they want: several ideas per shot, each with assets and instructions; an idea becomes a pending task bound to a mechanism (for example the `h3_av` pack, through a recipe); its generation lands on the idea and so on the shot; the front end filters ideas, marks one done, chooses one, and adds one to the timeline. Ideas must be a **pack**, not core: data, commands and UI in the pack, with only minimal general primitives added to core. Plan 126's shot plan must move into the pack, and storage was left open ("a new table is not presumed"). This plan writes that down and replaces an earlier draft that built ideas into the core shot plan. Next: the owner accepts this scope and rules on D1 to D8. Later that day the owner delegated the open decisions to the Release 18 Lead, who decided D1 to D8 as recommended (see Owner decisions). Not yet executed.
 
 **Prior art:** Read on 13 Dec 2026 at the commits in [Source identities](#source-identities). The findings, each cited in [design.md](design.md):
 
@@ -95,43 +95,43 @@ Each decision applies its default if it is not decided by its date.
 
   (b) commits into the timeline being edited and cannot hold task or media subjects. (c) puts a pack's data model into core, which is what this plan avoids.
 
-  Default by 20 Dec 2026: (a) now, (d) when Plan 57's PD-9 lands.
+  **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a) now, (d) when Plan 57's PD-9 lands.**
 - **D2: Where the shot brief lives.** Options:
   - (a) move it into an `ideas.brief` record and derive `take_ready` and `approved` from results and the timeline;
   - (b) keep it in `metadata.plan`, owned by the pack.
 
-  Recommendation: (a). It gives the pack one storage model, makes #841's rule structural, and the panel can edit the brief without a timeline commit. (b) keeps timeline undo for the brief, but splits the pack's data across two stores. Default by 20 Dec 2026: (a).
+  Recommendation: (a). It gives the pack one storage model, makes #841's rule structural, and the panel can edit the brief without a timeline commit. (b) keeps timeline undo for the brief, but splits the pack's data across two stores. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a).**
 - **D3: How the editor performs actions.** Plan 126 keeps the App read-only for plans. Options:
   - (a) the extension writes its own record fields directly, and Run, Retry, Use this one and Add to timeline go through a pack-command bridge (P4.3) that runs only commands the extension's own pack marks `app: true`, on the local Agent over loopback;
   - (b) record fields are written directly, and those four actions put the exact command in the chat box for the agent;
   - (c) read-only, with filters and links only.
 
-  Recommendation: (a). The owner asked for these actions in the front end, and (a) keeps one implementation of the admission and TS-17 and TS-18 rules. Default by 20 Dec 2026: (b), because it adds no new security surface, and the bridge can follow later.
+  Recommendation: (a). The owner asked for these actions in the front end, and (a) keeps one implementation of the admission and TS-17 and TS-18 rules. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a), the pack-command bridge, because the owner asked for these actions in the front end.**
 - **D4: The origin link on tasks.** Options:
   - (a) a defined `generation_intent.metadata.origin` convention, with no Runtime change;
   - (b) a typed Runtime `origin` field, a contract change across Runtime, the Agent and the App.
 
-  Recommendation: (a). Nothing needs to query tasks by origin, and (b) can follow if the App's task list should show "for: idea on shot" without reading the intent. Default by 20 Dec 2026: (a).
+  Recommendation: (a). Nothing needs to query tasks by origin, and (b) can follow if the App's task list should show "for: idea on shot" without reading the intent. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a).**
 - **D5: Completion.** Options:
   - (a) reconcile on read, plus an optional `ideas watch` using the existing event cursor;
   - (b) a core completion-hook service with a stored per-pack cursor.
 
-  Recommendation: (a). Task state is durable, so catch-up comes for free, and no daemon is needed. Default by 20 Dec 2026: (a).
+  Recommendation: (a). Task state is durable, so catch-up comes for free, and no daemon is needed. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a).**
 - **D6: Legacy `metadata.plan` after migration.** Options:
   - (a) `ideas migrate` removes it in one guarded commit once the records are written and checked;
   - (b) keep it as a frozen read-only copy.
 
-  Recommendation: (a). Two truths drift apart, and old archives still read through the compatibility path. Default by 20 Dec 2026: (b), because it does not destroy data, and the owner can switch to (a) later.
+  Recommendation: (a). Two truths drift apart, and old archives still read through the compatibility path. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a), after `ideas migrate` has written and checked the records.**
 - **D7: Release placement.** Options:
   - (a) IP-1 now as Release 18 preparation (read-only), with code in Release 19 after Plan 126 lands on a release main;
   - (b) code in Release 18.
 
-  Recommendation: (a). Release 18 is past its midpoint, Plan 126 is not on a release main, and Plan 137 owns the archive writer this release. Default by 16 Dec 2026: (a).
+  Recommendation: (a). Release 18 is past its midpoint, Plan 126 is not on a release main, and Plan 137 owns the archive writer this release. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a).**
 - **D8: Names and the second pack.** Options:
   - (a) pack `ideas` with CLI `astrid ideas …`, the old `timelines shots plan …` kept one release as an alias, and `review_notes` as the second pack;
   - (b) another name, or another second pack.
 
-  Recommendation: (a). `review_notes` also delivers #4325's review comments. Default by 20 Dec 2026: (a).
+  Recommendation: (a). `review_notes` also delivers #4325's review comments. **Decided (the Release 18 Lead, 13 Dec 2026, under the owner's delegation of that day ("you can make up your mind on the rest")): (a).**
 
 ## Source identities
 
