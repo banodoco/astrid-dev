@@ -8,6 +8,8 @@
 
 **Owner:** Unassigned
 
+**Target milestone:** 0.3
+
 **Estimate:** Allow 1–2 engineering days for the first reproduction. Estimate delivery only if it demonstrates a remaining gap.
 
 **Waiting on:** Unscheduled after R19. Needs a demonstrated editing workflow, a named external editor version and the reviewed R19 provider. No release assignment or run authority.

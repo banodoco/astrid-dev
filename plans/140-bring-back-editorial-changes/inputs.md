@@ -22,6 +22,8 @@
 
 D1. Prefer one explicitly supported return workflow. Alternative is export-only with a readable loss report. Do not promise arbitrary editor round trips. Default on 13 December 2026 is to leave unsupported cases unchanged and keep the project queued.
 
+D2. Proposed on 13 December 2026 for [0.3, Extensible foundations](../../strategy.md). Consider this for the next suitable release after R19 once a named editor can reproduce the gap. The first useful delivery is one external trim through the shared edit provider. This can proceed independently of Plan 139. Release placement remains open.
+
 ## Source identities
 
 The [Teimlein investigation snapshot](https://github.com/banodoco/teimlein/blob/095072aa23570241e07e2b5f87631229329bd285/spec/contract.md) is evidence only. Recheck the accepted package, release pins, installed adapters and overlapping writers. Record actual base and branch per repository only after placement. No destination has been allocated.

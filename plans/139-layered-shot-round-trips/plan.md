@@ -8,6 +8,8 @@
 
 **Owner:** Unassigned
 
+**Target milestone:** 0.3
+
 **Estimate:** Allow 1–2 engineering days for the first reproduction. Estimate delivery only if it demonstrates a remaining gap.
 
 **Waiting on:** Unscheduled after R19. Needs the AOT-2 loss inventory and a confirmed unsupported layered shot. No release assignment or run authority.

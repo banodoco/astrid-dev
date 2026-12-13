@@ -22,6 +22,8 @@
 
 D1. Prefer one reversible layered example over a general nesting redesign. Alternative is to leave this shape read-only with explicit loss reporting. Default on 13 December 2026 is to leave unsupported cases unchanged and keep the project queued.
 
+D2. Proposed on 13 December 2026 for [0.3, Extensible foundations](../../strategy.md). Consider this for R20 when its brief opens if the R19 loss inventory shows that a reusable layered shot still needs an extension. The first useful delivery is one editable overlap that survives transfer. Release placement remains open.
+
 ## Source identities
 
 The [Teimlein investigation snapshot](https://github.com/banodoco/teimlein/blob/095072aa23570241e07e2b5f87631229329bd285/spec/contract.md) is evidence only. Recheck the accepted package, release pins, installed adapters and overlapping writers. Record actual base and branch per repository only after placement. No destination has been allocated.
