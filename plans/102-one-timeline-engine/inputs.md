@@ -28,6 +28,10 @@
 
 - **D5 — Release placement (owner, 11 Dec 2026).** The owner requested the entire independent build in Release 18 and an integration lane in Release 19. This plan belongs to [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Placement supersedes earlier scheduling notes only. Scope, review budget and run authority remain pending.
 
+## Integration checks added 13 December 2026
+
+The owner requested the [first cut and extension checks](../130-adopt-open-timeline-format/first-cut.md) after the [integration investigation](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664266556). Recheck observations against the accepted package. [OCD-9d](https://github.com/banodoco/teimlein/commit/5df3df1a684557a0298b1870df59f12b5a70703a) already reports moved neighbours. Require product authorization for the actual affected windows. [Independent planning review](../../releases/19/evidence/first-cut.md). No change to review caps, product go or rollout authority. Re-estimate at the first replay.
+
 ## Source identities
 
 **Release 19 base decision before cut.** Record the overlap check on each repository, its locks and producer pins. Plan 130 stages on the agreed release base. Use that release base directly for disjoint 102 surfaces. For shared contracts or dependencies stack the affected 102 branch on the accepted 130 staging SHA, land after 130 and recheck after any forward merge. Record the actual choice and SHAs here before dispatch. No branch has been cut by this placement.

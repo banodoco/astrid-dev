@@ -32,6 +32,8 @@ Owner direction on 2026-12-07: first build the open timeline format independentl
 
 ## Sequence and readiness
 
+[Prove one cut](first-cut.md) on an exported copy before widening import. Make the time and layer mappings explicit. Require a pack-only renderer example on the new path and supply Plan 102 with the detached cut for its save and undo rehearsal.
+
 Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventory consumers and semantic mapping; challenge migration/cutover alternatives; prove export/import and read-only adapters on representative projects first; build reversible migration and client/renderer candidate adapters; integrate the Plan 102 authoritative edit-provider candidate before real-project migration, recovery and parity qualification; retire old representation paths only after accepted evidence. Prepare conversion, not destructive writes, before the jointly agreed cutover gate. [Tasks](tasks.md) are an outline, not dispatch authority. Resolve all unsupported data, capability and rollback decisions before write/cutover. No product run authorized.
 
 ## Interfaces and handoff
@@ -40,6 +42,7 @@ Consumes exact independent specification/grammar, supported profiles, semantic e
 
 ## Completion
 
+- AOT-4p preserves the first use and the full score. AOT-5e exercises a new renderer without host edits. AOT-7 records the replacement, remaining callers and removal condition for each duplicate path.
 - A representative set of real legacy Astrid projects converts and reopens in the open format; compare exact identities, timing, layer order, asset/variant references, shot definitions/occurrences, parameters, opaque extension fields, statuses, revision/history and render/audio behavior for the supported profiles. Document any unrepresentable material and its approved preservation or refusal; no silent drop.
 - The same migrated document is inspected/edited through text, visual editor and API with the existing authority, conflict/undo and publication semantics; independent tools can consume supported exported documents without Astrid. Verify rendering against agreed profile tolerances.
 - Exercise interrupted migration, duplicate identity, missing dependency, incompatible capability/version, unauthorized/stale writes, unknown extensions, backup and rollback. Existing publications remain reproducible; unresolved data remains accessible rather than corrupted.

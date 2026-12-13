@@ -11,7 +11,8 @@ The [authoring journeys](authoring.md) define the minimum proposed product behav
 | 129 OCD-12 | 130 AOT-1 and 102 TE-1 | Same independently usable version, digests, build instructions, edit and time vectors, portable profiles, explicit loss report and external readback. A demo is insufficient. |
 | 130 AOT-1 | 102 TE-1 | Installed baseline with exact release, Git revisions, dependencies, supported render packs and command registry. Also require the reviewed [100 boundary](../100-language-independent-foundation/tasks.md) after the [106 investigation](../106-creative-foundation-investigation/tasks.md). |
 | 130 AOT-3 | 102 TE-2 | Approved field and command mapping, permission boundary, per-operation compatibility rules and recovery design. |
-| 130 AOT-4 and AOT-5 | 102 TE-4a and TE-4 | Staged converter plus Agent and App readers, render adapters and source mappings tested against the same immutable inputs. No live conversion. |
+| 130 AOT-4p | 130 AOT-4b and 102 TE-3p | [First cut](first-cut.md#early-replay) with detached export, expected windows, decoded output and negative cases. No dependency on the mounted editor. |
+| 130 AOT-4 and AOT-5 plus 102 TE-3p | 102 TE-4a and TE-4 | Require the orchestrator’s joined save and undo receipt and the AOT-5e renderer check. Staged converter plus Agent and App readers, render adapters and source mappings tested against the same immutable inputs. No live conversion. |
 | 102 TE-5 and R | 130 AOT-6 | Reviewed candidate with exact provider and client pins, comparative receipts, installed performance evidence, known limits and list of operation paths still needed. This is the join before final migration testing. |
 | 130 AOT-6 and R | Release Lead | Reopen, output, interruption and rollback evidence on the combined candidate. AOT-7 identifies eligible removals, retained readers and the owner of every open exception. |
 
