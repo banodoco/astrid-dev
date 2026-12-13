@@ -72,7 +72,4 @@ The PAUSED STATUS is posted and the master document records the pause. Every aff
 
 ## Resume
 
-When the owner says resume:
-- The Lead posts RESUME on the same boards and turns the schedules back on.
-- The Lead merges the latest base into each parked plan branch (merge, never rebase).
-- Each orchestrator re-dispatches from its inventory, starting with the parked cards.
+Resume only on the owner's word, with [resume a release](resume-a-release.md), starting from this pause's ruling and inventories.
