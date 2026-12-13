@@ -575,5 +575,75 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertNotIn("READY-PROOF", result["post"])
             self.assertEqual([c[0][:2] for c in seen["gh_calls"] if c[0][:2] == ["gh", "workflow"]], [])
 
+class EmberRunnerCloudTests(unittest.TestCase):
+    """Claude Code cloud sessions refuse `gh issue comment` (porcelain) and shallow-clone the base repos."""
+
+    SPEC = type("Spec", (), {"board_number": 3162, "board_url": "https://github.com/banodoco/astrid-dev/issues/3162"})()
+
+    def test_post_falls_back_to_the_rest_comments_endpoint_when_issue_comment_is_refused(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if cmd[:3] == ["gh", "issue", "comment"]:
+                raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+            self.assertEqual(cmd[:4], ["gh", "api", "--method", "POST"])
+            self.assertIn("repos/banodoco/astrid-dev/issues/3162/comments", cmd)
+            self.assertEqual(json.loads(kwargs["input_text"]), {"body": "READY-PROOF ok"})
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.SPEC.board_url + "#issuecomment-99\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=fake_run):
+            result = ember_runner.publish_result(self.SPEC, {"post": "READY-PROOF ok"}, False, None)
+        self.assertNotIn("post_failed", result)
+        self.assertEqual(result["comment"], self.SPEC.board_url + "#issuecomment-99")
+        self.assertEqual(len(calls), 2)
+
+    def test_post_failed_only_when_both_routes_fail_and_a_timeout_never_retries(self):
+        def refuse(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=refuse) as run:
+            result = ember_runner.publish_result(self.SPEC, {"post": "x"}, False, None)
+        self.assertTrue(result["post_failed"])
+        self.assertEqual(run.call_count, 2)
+        with mock.patch.object(ember_runner, "_run", side_effect=subprocess.TimeoutExpired("gh", 30)) as run:
+            result = ember_runner.publish_result(self.SPEC, {"post": "x"}, False, None)
+        self.assertTrue(result["post_failed"])
+        run.assert_called_once()
+
+    def test_fetch_origin_fetches_the_plan_branch_with_an_explicit_refspec(self):
+        seen = []
+
+        def fake_run(cmd, **kwargs):
+            seen.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="/tmp/common.git\n", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ember_runner, "_run", side_effect=fake_run):
+            common = Path(tmp)
+            fake_run_out = subprocess.CompletedProcess([], 0, stdout=str(common) + "\n", stderr="")
+
+            def routed(cmd, **kwargs):
+                if "--git-common-dir" in cmd:
+                    return fake_run_out
+                seen.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.object(ember_runner, "_run", side_effect=routed):
+                ember_runner._fetch_origin(["git", "-C", "/base"], ember_runner.time.monotonic() + 60,
+                                           "release/17/plan-126")
+        self.assertIn(["git", "-C", "/base", "fetch", "origin"], seen)
+        self.assertIn(["git", "-C", "/base", "fetch", "origin",
+                       "+refs/heads/release/17/plan-126:refs/remotes/origin/release/17/plan-126"], seen)
+
+    def test_a_green_proof_with_only_a_failed_post_exits_zero_and_says_so(self):
+        for status, post_failed, code in (("READY-PROOF", True, 0), ("READY-PROOF", False, 0), ("BLOCKED", False, 1)):
+            with mock.patch.object(ember_runner, "run_ember_card",
+                                   return_value={"status": status, "post_failed": post_failed}), \
+                    mock.patch.object(sys, "stdout"), mock.patch.object(sys, "stderr") as err:
+                self.assertEqual(ember_runner.main(["126", "TS-1", "--holder", "h3-TS-1-e1"]), code)
+            if post_failed:
+                self.assertTrue(err.write.called)
+
+
 if __name__ == "__main__":
     unittest.main()
