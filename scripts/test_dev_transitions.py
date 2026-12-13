@@ -7133,6 +7133,65 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 2)
         self.check()
 
+    def test_move_strips_the_destination_markers_on_the_moved_plans_rows(self):
+        """A row carried to the destination already (`Release 18 (…) — `) would name the plan's own
+        release once the plan moves there, which release-carry refuses. The move drops that prefix
+        and keeps everything else, so each row reads closed or open exactly as before."""
+        import board_health
+        from otto_dev import (_DEV_HOLDER, _DEV_RECORDED_HOLD, _dev_closed, _dev_rows,
+                              _dev_unclaimed_progress)
+
+        source, target, ruling, args = self.move_fixture()
+        sha = "a" * 40
+        marker = "Release 18 (Lead, 6 Dec 2026; continue fresh) — "
+        closed = (f"[x] {marker}merged {sha}; READY-PROOF "
+                  "https://github.com/banodoco/astrid-dev/issues/1#issuecomment-1001; "
+                  "proof https://github.com/banodoco/astrid-dev/actions/runs/9; claims left: none")
+        cells = {
+            "D-1": f"{marker}[ ] not started; $0 CPU-only",
+            "D-2": closed,
+            "D-3": f"{marker}[ ] not started; holder: worker-wf3-test",
+            "D-4": "Release 18 (Lead RULING 7607395725, 11 Dec 2026) — [ ] waiting on the owner: a venue",
+            "D-5": "Release 19 (owner, 1 Dec 2026; continue fresh) — [ ] not started",
+        }
+        rows = "".join(f"| {card} Demo part | N | — | demo.py | python3 -m unittest test_demo | {cell} |\n"
+                       for card, cell in cells.items())
+        original = self.tasks.read_text(encoding="utf-8").replace(
+            "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |\n", rows, 1)
+        self.tasks.write_text(original, encoding="utf-8")
+        before = {row.task_id: row.progress for row in _dev_rows(original)}
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        moved = self.tasks.read_text(encoding="utf-8")
+        after = {row.task_id: row.progress for row in _dev_rows(moved)}
+        self.assertEqual(after, {
+            **before,
+            "D-1": "[ ] not started; $0 CPU-only",
+            "D-2": closed.replace(marker, "", 1),
+            "D-3": "[ ] not started; holder: worker-wf3-test",
+            "D-4": "[ ] waiting on the owner: a venue",
+        })
+        # Only those Progress cells changed, byte for byte.
+        self.assertEqual(moved, original.replace(marker, "").replace(
+            "Release 18 (Lead RULING 7607395725, 11 Dec 2026) — ", ""))
+        def reads(card, progress):
+            """Closed, held, on hold or open, in the order `task claim` asks; and board health's tick."""
+            row = SimpleNamespace(task_id=card, progress=progress)
+            held = _DEV_HOLDER.search(progress)
+            hold = None if held else _DEV_RECORDED_HOLD.match(progress)
+            state = ("closed" if _dev_closed(row) else f"held by {held[1]}" if held
+                     else f"hold {hold[1]} {hold[2].strip()}" if hold
+                     else "open" if _dev_unclaimed_progress(progress) else "not a claimable cell")
+            return state, board_health._done(progress)
+
+        expected = {"D-1": "open", "D-2": "closed", "D-3": "held by worker-wf3-test",
+                    "D-4": "hold waiting on the owner: a venue", "D-5": "open", "R": "not a claimable cell"}
+        for card in before:
+            with self.subTest(card=card):
+                self.assertEqual(reads(card, after[card]), reads(card, before[card]))
+                self.assertEqual(reads(card, after[card])[0], expected[card])
+        self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)", target.read_text(encoding="utf-8"))
+        self.check()
+
 
 class DevTaskPulseLaneTests(unittest.TestCase):
     def setUp(self):
