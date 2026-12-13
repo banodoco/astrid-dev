@@ -346,7 +346,9 @@ def lane_flags(lane, hours):
         names = ", ".join(str(number) for number in lane["inactive"])
         fix = (f"plan claim {names}" if len(lane["inactive"]) == 1 else f"plan claim each of {names}")
         flags.append(f"PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)")
-    for plan, stats in lane.get("plans", {}).items():
+    # `plans` here is the lane's per-plan stats key, not the plans directory; a lane built
+    # by hand without it has no plan to flag.
+    for plan, stats in {"plans": {}, **lane}["plans"].items():
         if stats.get("board_error"):
             flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
                          "exactly one board link for it, or remove it from the lane")
