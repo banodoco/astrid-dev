@@ -4,7 +4,7 @@
 **Releases:** 19
 **State:** prepared — read-only compatibility preparation only
 **Go:** Pending for product work. Owner, 12 Dec 2026 approved read-only preparation and dependency checks only. No claims, writes or migration.
-**Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-integration-orchestrator`. Owns the migration and cross-repository ordering.
+**Orchestrator:** Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-integration-orchestrator`. Owns read-only preparation and cross-repository sequencing. Product work remains gated.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · preparation only
 
@@ -67,7 +67,9 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Standing rulings
 
-- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
+- **Owner, 13 Dec 2026.** The [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304) moves read-only coverage to the serving R18 session. Codex stopped its reminder at 01:59:57 UTC. Use the existing Claude check-in with a separate #4076 cursor. Acknowledge the handover and answer the [owner’s integration question](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7664051278) there. Verify the next scheduled pass before marking the transfer complete. This supersedes the earlier supervision assignment only. Keep both product queues closed. No new timer, worker, review, spend or product action is authorized. Do not restart Codex without owner direction.
+
+- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original Codex supervision assignment ended on 13 December. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
 - **Placement only:** adopt the output of the [independent build](../../18/briefs/timeline-format.md) in a single product lane (owner, 11 Dec 2026).
 
@@ -90,7 +92,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Launch
 
-The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
+Use the existing Claude session for preparation. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/timeline-integration.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-integration-orchestrator.
