@@ -439,6 +439,27 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
         raise SystemExit("commit unavailable")
     sha, *parents = resolved.stdout.split()
     result = {"sha": sha, "parents": [{"sha": parent} for parent in parents]}
+elif path == "/commits" and method == "GET":
+    import subprocess
+
+    # The commits on main touching one path, newest first, committed no later than `until`.
+    command = ["git", "log", f"-n{size}", "--format=%H", f"refs/remotes/origin/{query['sha'][0]}"]
+    if "until" in query:
+        command.insert(3, f"--until={query['until'][0]}")
+    listed = subprocess.run(command + ["--", *query.get("path", [])],
+                            cwd=file.parent / "repo", text=True, capture_output=True)
+    result = [{"sha": sha} for sha in listed.stdout.split()]
+elif path.startswith("/contents/") and method == "GET":
+    import base64
+    import subprocess
+
+    name = path.removeprefix("/contents/")
+    shown = subprocess.run(["git", "show", f"{query['ref'][0]}:{name}"],
+                           cwd=file.parent / "repo", capture_output=True)
+    if shown.returncode:
+        raise SystemExit("404")
+    result = {"path": name, "type": "file", "encoding": "base64",
+              "content": base64.b64encode(shown.stdout).decode()}
 elif (match := re.fullmatch(r"/branches/(task/.+)", path)) and method == "GET":
     if match[1] not in state.get("branches", {}):
         raise SystemExit("404")
@@ -4061,7 +4082,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         other = self.state()["comments"][str(self.board)][-1]["html_url"]
         return agent, agent_branch, other, run, other_head
 
-    def shared_run_ruling(self, agent, other, other_sha, *, sender=None, omit=""):
+    def shared_run_ruling(self, agent, other, other_sha, *, sender=None, omit="", record=True):
         primary_id = self.ready.rsplit("-", 1)[1]
         other_id = other.rsplit("-", 1)[1]
         run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
@@ -4069,7 +4090,49 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 f"{self.REPOSITORY} {self.head}; {agent} {other_sha}; primary run {run} exercises both")
         if omit:
             body = body.replace(omit, "")
-        return self.ruling(sender=sender, body=body)
+        # A dependency read judges the ruling by the brief on main when it was posted.
+        if record:
+            self.record_brief(self.BRIEF_BEFORE)
+        approved = self.ruling(sender=sender, body=body)
+        self.post_at(approved, self.RULING_AT)
+        return approved
+
+    BRIEF_BEFORE, RULING_AT, BRIEF_AFTER = ("2026-12-11T21:53:58Z", "2026-12-12T09:59:20Z",
+                                            "2026-12-12T21:31:08Z")
+
+    def record_brief(self, when):
+        """Commit the working lane brief onto origin/main, committed at `when`."""
+        import os
+        import subprocess
+
+        brief = (self.releases / "17" / "briefs" / "dp.md").relative_to(self.root).as_posix()
+        env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when,
+                   GIT_INDEX_FILE=str(self.root.parent / "brief-index"))
+        main = subprocess.run(["git", "rev-parse", "--verify", "-q", "refs/remotes/origin/main"],
+                              cwd=self.root, text=True, capture_output=True).stdout.strip() or self.base
+
+        def git(*args):
+            result = subprocess.run(["git", *args], cwd=self.root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        git("read-tree", main)
+        blob = git("hash-object", "-w", brief)
+        git("update-index", "--add", "--cacheinfo", f"100644,{blob},{brief}")
+        commit = git("commit-tree", git("write-tree"), "-p", main, "-m", f"brief at {when}")
+        git("update-ref", "refs/remotes/origin/main", commit)
+
+    def post_at(self, link, when):
+        state = self.state()
+        comment = next(item for item in state["comments"][str(self.board)] if item["html_url"] == link)
+        comment["created_at"] = when
+        self.set_state(state)
+
+    def set_orchestrator(self, line):
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        current = next(item for item in text.splitlines() if item.startswith("**Orchestrator:**"))
+        brief.write_text(text.replace(current, f"**Orchestrator:** {line}"), encoding="utf-8")
 
     def plan_ref(self):
         return self.git("rev-parse", f"refs/remotes/origin/{self.plan_branch}")
@@ -4784,6 +4847,59 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         comments[-1]["body"] = comments[-1]["body"].replace(also, altered)
         self.set_state(state)
         self.refused("not the recorded canonical shared run", "task-claim", *claim)
+
+    def test_shared_run_dependency_judges_the_ruling_by_the_orchestrator_recorded_when_posted(self):
+        """CS-8 (#2696 7673579447): H3's orchestrator session rotated after its shared-run RULING.
+        The dependency still stands on that ruling; a ruling no recorded orchestrator posted does not."""
+        agent, _, other, _, other_head = self.shared_run_setup()
+        approved = self.shared_run_ruling(agent, other, other_head)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
+        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+
+        # The lane rotates its orchestrator after the ruling: today's line no longer names its author.
+        self.set_orchestrator("mailbox `h3-orchestrator`: session `session_011Rotated`")
+        self.record_brief(self.BRIEF_AFTER)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # A ruling from a session no brief ever recorded is still refused.
+        state = self.state()
+        ruling = next(item for item in state["comments"][str(self.board)] if item["html_url"] == approved)
+        original = ruling["body"]
+        ruling["body"] = original.replace(f"from_session: {self.ORCHESTRATOR}",
+                                          "from_session: session_011NeverRecorded")
+        self.assertNotEqual(ruling["body"], original)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        self.assertIn("session_011NeverRecorded, not a recorded orchestrator when it was posted",
+                      repr(self.cause(claim)))
+
+    def test_shared_run_dependency_refuses_a_ruling_from_an_orchestrator_recorded_only_later(self):
+        agent, _, other, _, other_head = self.shared_run_setup()
+        self.record_brief(self.BRIEF_BEFORE)
+        # Today's line names the later session, so accept takes its ruling; main recorded it only
+        # after the ruling was posted, so the dependency read refuses it.
+        self.set_orchestrator(f"mailbox `{self.ORCHESTRATOR}`: session `session_011Later`")
+        approved = self.shared_run_ruling(agent, other, other_head, sender="session_011Later", record=False)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
+        self.record_brief(self.BRIEF_AFTER)
+        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        self.assertIn("session_011Later, not a recorded orchestrator when it was posted",
+                      repr(self.cause(claim)))
+
+    def cause(self, claim):
+        """The inner refusal behind the dependency's shared-run refusal, read without a claim."""
+        import otto_dev
+        from types import SimpleNamespace as Args
+
+        ctx = otto_dev._dev_context(self.workspace, Args(plan=claim[0], to=None))
+        row = otto_dev._dev_task_row(ctx, "D-1")
+        board = otto_dev._dev_board(ctx)
+        run = otto_dev._dev_dependency_message(board.get("body") or "", "STATUS").run
+        with self.assertRaises(ValueError) as caught:
+            otto_dev._dev_dependency_merge(ctx, row, board, run)
+        return caught.exception.__cause__
 
     def test_accept_shared_run_refuses_unbound_or_forward_evidence(self):
         agent, agent_branch, other, run, other_head = self.shared_run_setup()
