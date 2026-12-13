@@ -31,7 +31,10 @@ REPOSITORIES = ("astrid-dev", "astrid-agent", "astrid-app", "astrid-runtime", "o
 # A repository name outside backticks switches which repository the following paths belong to.
 # `astrid-dev#3031` is an issue reference and a name after `/` is part of an owner/repo or a path.
 _TOKEN = re.compile(r"`([^`\n]+)`|(?<![\w/.-])(" + "|".join(map(re.escape, REPOSITORIES))
-                    + r")(?![\w#/.-])")
+                    + r")(?![\w#/.-])"
+                    # A bare path written in prose (`runtime_protocol/services.py, daemon.py`): a
+                    # directory path or a file name with an extension (38-L9, #2693 7664899054).
+                    r"|(?<![\w/.`-])((?:[\w.-]+/)*[\w-]+\.(?:py|ts|tsx|js|json|yaml|yml|toml|md|sh|rs|go))(?![\w/`-])")
 _PATH = re.compile(r"[\w.*?\[\]-]+(?:/[\w.*?\[\]-]*)*")
 _SHOWN = 12
 
@@ -45,7 +48,7 @@ def scope_paths(scope):
         if hit[2]:
             current = hit[2].casefold()
             continue
-        path = hit[1].strip().split("::", 1)[0].strip()
+        path = (hit[1] or hit[3]).strip().split("::", 1)[0].strip()
         # A path has a directory or a file extension; `_clip_identity` and `window_cache_key`
         # are symbols, `task/125/EA-2f` is a branch.
         if (not _PATH.fullmatch(path) or path.startswith(("task/", "release/"))
@@ -61,6 +64,9 @@ def in_scope(filename, patterns):
             if filename.startswith(pattern):
                 return True
         elif filename == pattern or fnmatch.fnmatchcase(filename, pattern):
+            return True
+        elif "/" not in pattern and filename.endswith("/" + pattern):
+            # A bare file name in prose (`daemon.py`) names that file in whatever directory it is.
             return True
     return False
 
@@ -115,8 +121,12 @@ def report(plan, card, scope, repository, number, get, allow=()):
              f"Files changed: {len(files)}; in card scope: {len(files) - len(outside) - len(allowed)}; "
              f"allowed by --allow: {len(allowed)}; out of scope: {len(outside)}"]
     problems = []
-    if not patterns:
+    if not patterns and outside:
+        # With every changed file named by --allow the acceptance is explicit; otherwise nothing
+        # declares where this card may write (CR-3d's Scope is prose only, #2696 7664895245).
         problems.append(f"the {card} row's Scope names no {short} files")
+    elif not patterns:
+        lines.append(f"Note: the {card} row's Scope names no {short} files; every file is allowed by name.")
     if len(commits) < pull.get("commits", 0) or len(files) < pull.get("changed_files", 0):
         problems.append(f"GitHub listed {len(commits)} of {pull.get('commits')} commits and "
                         f"{len(files)} of {pull.get('changed_files')} files; the listing is incomplete")

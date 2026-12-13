@@ -147,6 +147,34 @@ class ReportTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("Scope names no astrid-runtime files", lines[-1])
 
+    def test_prose_paths_and_bare_file_names_count_as_scope(self):
+        # The 38-L9 Scope cell writes its files in prose, not backticks (#2693 7664899054).
+        scope = ("Runtime only. Serialize ServiceSupervisor._attempt in runtime_protocol/services.py, "
+                 "daemon.py instance binding and focused tests. Writer branch: `task/38/38-L9-2`.")
+        self.assertEqual(ls.scope_paths(scope), {None: ["runtime_protocol/services.py", "daemon.py"]})
+        get = fake_api("task/38/38-L9-2", [commit("a", "38-L9: bind the owner")],
+                       ["runtime_protocol/services.py", "runtime_protocol/daemon.py", "tests/test_l9.py"],
+                       number=170)
+        lines, ok = ls.report(38, "38-L9", scope, "banodoco/astrid-runtime", 170, get)
+        self.assertFalse(ok)
+        self.assertEqual(lines[lines.index("Out of scope:") + 1:], ["  tests/test_l9.py", lines[-1]])
+        lines, ok = ls.report(38, "38-L9", scope, "banodoco/astrid-runtime", 170, get,
+                              allow=("tests/test_l9.py",))
+        self.assertTrue(ok, lines)
+
+    def test_a_prose_only_scope_passes_when_every_file_is_allowed_by_name(self):
+        # CR-3d's Scope names its route, generators and client in words only (#2696 7664895245).
+        files = ["door.py", "generators/generate.py"]
+        get = fake_api("release/18/plan-128-cr-3d", [commit("c", "CR-3d: freeze clip renders")], files,
+                       number=168)
+        scope = "the HTTP route and its contract fields, generators and the TypeScript client"
+        lines, ok = ls.report(128, "CR-3d", scope, "banodoco/astrid-runtime", 168, get, allow=files[:1])
+        self.assertFalse(ok)
+        self.assertIn("Scope names no astrid-runtime files", " ".join(lines))
+        lines, ok = ls.report(128, "CR-3d", scope, "banodoco/astrid-runtime", 168, get, allow=tuple(files))
+        self.assertTrue(ok, lines)
+        self.assertIn("every file is allowed by name", " ".join(lines))
+
     def test_listings_are_paged_and_an_incomplete_listing_flags(self):
         commits = [commit("e", f"EA-2f: step {i}") for i in range(130)]
         get = fake_api("release/18/plan-125-ea-2f", commits, IN_SCOPE, total_files=3500, number=166)
