@@ -456,6 +456,12 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     )
 
 
+# Long marked integration suites can outlast a worker's command limit; hosted proof runs them.
+INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integration`; for each `-m integration` "
+                          "command run just `--collect-only -q` on its files. Hosted proof runs the full "
+                          "integration suites on your pushed commit. Commit before you finish. ")
+
+
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
@@ -474,6 +480,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
+        f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
         f"{trailer} a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
@@ -643,6 +650,43 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
     _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
           "-m", lines[-1], "--", *paths], cwd=worktree)
+
+
+CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
+
+
+def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...]) -> bool:
+    """Commit in-scope edits a Muse worker left uncommitted after a clean finish.
+
+    Commits only when every changed, added or deleted path is inside the card's
+    allowed paths and the card names its focused selectors. Otherwise the index
+    is left unchanged and the caller reports BLOCKED as before.
+    """
+    if not allowed:
+        return False
+    selectors = extract_proof_selectors("", spec.proof, spec.repo)
+    if not selectors:
+        return False
+    _run(["git", "add", "--all"], cwd=worktree)
+    staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
+    paths = [p for p in staged.stdout.split("\0") if p]
+    try:
+        if not paths:
+            raise _WorkerBlocked("worker left no changes")
+        _check_scope(paths, allowed)
+    except _WorkerBlocked:
+        _run(["git", "reset", "-q"], cwd=worktree)
+        return False
+    _run(["git", "commit", "-q", "-m", f"{spec.card} ({spec.plan})", "-m", f"Proof: {selectors}"],
+         cwd=worktree)
+    return True
+
+
+def _note_controller_commit(result: dict) -> dict:
+    result = dict(result, controller_commit=CONTROLLER_COMMIT_NOTE)
+    if result.get("post"):
+        result["post"] = result["post"].rstrip("\n") + f"\nnote: {CONTROLLER_COMMIT_NOTE}\n"
+    return result
 
 
 def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False) -> dict[str, str]:
@@ -854,6 +898,13 @@ def run_card(
         if provider == "codex" and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        controller_committed = False
+        if (provider == "muse" and head_sha == base_sha
+                and _run([*git, "status", "--porcelain"]).stdout
+                and _controller_commit(worktree_path, spec, allowed_paths)):
+            # The worker finished cleanly (errors and timeouts raised above) but did not commit.
+            controller_committed = True
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if head_sha == base_sha or _run([*git, "status", "--porcelain"]).stdout:
             raise _WorkerBlocked("worker left no new commit or has uncommitted changes")
         _run([*git, "merge-base", "--is-ancestor", base_sha, head_sha])
@@ -903,7 +954,7 @@ def run_card(
                             worktree=str(worktree_path))
             result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
             retain = "worktree" in result
-            return result
+            return _note_controller_commit(result) if controller_committed else result
 
         def prove(base_sha, head_sha, *, refresh=None):
             if records_proof_route(spec.repo):
@@ -938,6 +989,8 @@ def run_card(
                         elapsed_seconds=round(time.monotonic() - start_time, 1))
 
         result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        if controller_committed:
+            result = _note_controller_commit(result)
         if result["status"] == "RECONCILE":
             return result
         return publish_result(spec, result, no_post, before_post)
