@@ -6,13 +6,13 @@ Astrid aims to help individuals and the community as a whole pursue artistic wor
 
 ## Four pillars
 
-### [A Tool for Artistic Ambition](pillars/artistic-ambition.md)
+### [Artistic Ambition](pillars/artistic-ambition.md)
 
-### [Agent-Powered Liquid Software](pillars/liquid-software.md)
+### [Molten Software](pillars/liquid-software.md)
 
-### [Intelligence That Compounds](pillars/compounding-intelligence.md)
+### [Compounding Intelligence](pillars/compounding-intelligence.md)
 
-### [A Shared Creative Endeavor](pillars/shared-endeavour.md)
+### [A Shared Endeavor](pillars/shared-endeavour.md)
 
 ## Four driving principles
 
