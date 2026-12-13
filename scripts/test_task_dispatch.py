@@ -62,7 +62,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_review_stops_author_until_verdict(self):
         self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
                                dict(state="running", lane="test", go="granted")))
-        self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
+        self.stub(d, "lane_dispatcher", dict(plans={121, 125}, session="deploy"))
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
@@ -79,7 +79,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["candidates"], [])
         self.assertIn("independent review", report["holds"][0])
 
-    def test_wrong_deployer_stale_brief_and_expiry_prevent_claim(self):
+    def test_lane_dispatcher_accepts_both_role_labels(self):
+        # New briefs say Dispatcher; briefs written before the rename say Deployer.
+        for label in ("Dispatcher", "Deployer"):
+            text = f"# Lane\n\n## Roles\n\n- **{label}:** `deploy`. Plans: 121, 125.\n"
+            self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {121, 125}})
+        self.assertIs(d.lane_deployer, d.lane_dispatcher)
+
+    def test_wrong_dispatcher_stale_brief_and_expiry_prevent_claim(self):
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         claim = self.stub(d, "claim")
@@ -153,8 +160,8 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_codex_preflight_binds_effort_and_claims(self):
         self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
-        self.stub(d.dev, "_dev_deployer_plan", True)
-        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a"*40)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless Muse Ember and Codex Astra worker runner for astrid-dev deployer lanes."""
+"""Headless Muse Ember and Codex Astra worker runner for astrid-dev dispatcher lanes."""
 from __future__ import annotations
 
 import argparse
@@ -471,7 +471,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
     trailer = "Return" if native else "Put them on your last commit as"
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
-        f"created by deployer {spec.lane}-deployer-manager. "
+        f"created by dispatcher {spec.lane}-deployer-manager. "
         f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "

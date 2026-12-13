@@ -870,10 +870,10 @@ class DevLabelledBoardTests(unittest.TestCase):
             self.board("board: release 17 qualifier", run_start=run_start)
 
 
-class DevOutsideLaneDeployerTests(unittest.TestCase):
-    """A plan with no lane of its own also takes the deployer named on a lane brief's Deployer
+class DevOutsideLaneDispatcherTests(unittest.TestCase):
+    """A plan with no lane of its own also takes the dispatcher named on a lane brief's Dispatcher
     line that lists its number (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Only the
-    deployer role: the plan's manager keeps its rights and manager-only actions stay refused."""
+    dispatcher role: the plan's manager keeps its rights and manager-only actions stay refused."""
 
     def setUp(self):
         from tempfile import TemporaryDirectory
@@ -894,7 +894,7 @@ class DevOutsideLaneDeployerTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"# Lane {lane}\n\n**Lane:** {lane}\n**Releases:** {release}, continuing in 17\n\n"
                         f"## Roles\n\n- **Orchestrator:** `{lane}-orchestrator`.\n"
-                        f"- **Deployer:** `{session}` (on Cloud). Plans: {plans} (QJ-1 only). "
+                        f"- **Dispatcher:** `{session}` (on Cloud). Plans: {plans} (QJ-1 only). "
                         "At most 6 open writers and 4 new starts per tick.\n\n## Standing rulings\n",
                         encoding="utf-8")
 
@@ -908,14 +908,14 @@ class DevOutsideLaneDeployerTests(unittest.TestCase):
 
         return otto_dev._dev_require_role(self.ctx.workspace, self.ctx, role, session)
 
-    def test_a_listed_lane_deployer_claims_and_the_manager_still_does(self):
+    def test_a_listed_lane_dispatcher_claims_and_the_manager_still_does(self):
         self.brief("dependable", "dependable-orchestrator", "31, 35, and 124")
         self.brief("h3", "h3-orchestrator", "66, 67")
-        self.assertEqual(self.role("dependable-orchestrator"), "deployer")
-        self.assertEqual(self.require("deployer", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.role("dependable-orchestrator"), "dispatcher")
+        self.assertEqual(self.require("dispatcher", "dependable-orchestrator"), "dependable-orchestrator")
         self.assertEqual(self.role("r17-qualifier"), "manager")
         self.assertEqual(self.require("manager", "r17-qualifier"), "r17-qualifier")
-        # Only the deployer role: no manager, orchestrator or lead right comes with it.
+        # Only the dispatcher role: no manager, orchestrator or lead right comes with it.
         for role in ("manager", "orchestrator", "lead"):
             with self.assertRaisesRegex(ValueError, f"is not recorded for role {role}"):
                 self.require(role, "dependable-orchestrator")
@@ -926,15 +926,15 @@ class DevOutsideLaneDeployerTests(unittest.TestCase):
         self.assertEqual(self.role("h3-orchestrator"), "manager")
         with self.assertRaisesRegex(ValueError, "'h3-orchestrator' is not recorded for role manager"):
             self.require(self.role("h3-orchestrator"), "h3-orchestrator")
-        with self.assertRaisesRegex(ValueError, "is not recorded for role deployer"):
-            self.require("deployer", "h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role dispatcher"):
+            self.require("dispatcher", "h3-orchestrator")
 
     def test_a_near_number_does_not_list_the_plan(self):
         import otto_dev
 
         self.brief("dependable", "dependable-orchestrator", "31, 1240")
         self.brief("h3", "h3-orchestrator", "12, 24 and 1124")
-        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"), set())
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"), set())
         self.assertEqual(self.role("dependable-orchestrator"), "manager")
         with self.assertRaisesRegex(ValueError, "is not recorded for role manager"):
             self.require("manager", "dependable-orchestrator")
@@ -944,11 +944,26 @@ class DevOutsideLaneDeployerTests(unittest.TestCase):
 
         self.brief("dependable", "dependable-orchestrator", "31, 124")
         self.brief("core", "core-orchestrator", "9, 124", release=17)
-        for call in (lambda: otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"),
+        for call in (lambda: otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"),
                      lambda: self.role("dependable-orchestrator"),
                      lambda: self.role("r17-qualifier")):
-            with self.assertRaisesRegex(ValueError, "ambiguous deployer for plan 124"):
+            with self.assertRaisesRegex(ValueError, "ambiguous dispatcher for plan 124"):
                 call()
+
+    def test_old_deployer_spellings_still_resolve(self):
+        # A brief written before the rename keeps the Deployer label, and callers may
+        # still pass the old role spelling; both resolve to the dispatcher.
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        path = self.root / "releases" / "16" / "briefs" / "dependable.md"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        self.assertEqual(self.role("dependable-orchestrator"), "dispatcher")
+        self.assertEqual(self.require("dispatcher", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.require("deployer", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"),
+                         otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"))
 
 
 class DevReleaseBranchHeadTests(unittest.TestCase):
@@ -1216,7 +1231,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                      "agent/roles/manager/review.md#steps"),
                     "review-verdict": "agent/roles/manager/review.md#the-reviewer-brief",
                     "submit": "agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox",
-                    "task-release": "agent/roles/deployer.md#responsibilities",
+                    "task-release": "agent/roles/dispatcher.md#responsibilities",
                     "plan-complete": "agent/shared/workstreams/land.md#record-plan-completion",
                     "plan-move": "agent/shared/workstreams/move-to-release.md#steps",
                 }
@@ -1762,7 +1777,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         new = "| D-1 Correct demo records | N | — | astrid-dev plans/demo.md |"
         self.assertIn(old, original)
         self.tasks.write_text(original.replace(old, new, 1), encoding="utf-8")
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
                       "--holder", self.WORKER)
         file = self.root / "wf3-records.md"
         file.write_text("# corrected records\n", encoding="utf-8")
@@ -1795,7 +1810,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         return (self.plan, "D-1", "--landed", f"{repository or self.REPOSITORY}@{landed}",
                 "--receipt", receipt, "--run", run,
                 "--claims-left", "record correction only; no code and no film proof",
-                "--session", self.DEPLOYER)
+                "--session", self.DISPATCHER)
 
     def test_close_closes_an_astrid_dev_card_on_its_records_pr(self):
         # RS1.18 (#3947): the green Documentation integrity run is on the PR head,
@@ -1817,10 +1832,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "claims left: record correction only; no code and no film proof, "
                       f"records PR {pull} on main; accepted receipt {receipt}", closed)
         self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:landed:{identity} -->", closed)
-        self.assertIn(f"from_session: {self.DEPLOYER}", closed)
+        self.assertIn(f"from_session: {self.DISPATCHER}", closed)
         # The board-only close also satisfies a dependent card before its progress PR lands.
         self.tasks.write_text(before, encoding="utf-8")
-        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                                 "--holder", "worker-2", dry_run=True)
         self.assertTrue(dependent.ok, dependent.render())
         self.assertNotIn("unmerged dependencies", dependent.render())
@@ -2187,7 +2202,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
 
     def test_a_recorded_hold_is_neither_ready_nor_claimable(self):
-        # dependable deployer, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
+        # dependable dispatcher, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
         # Progress said "[ ] blocked: receiving interface and writer reservation".
         from otto_dev import _dev_task_ready_lines
 
@@ -2282,7 +2297,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_task_ready_leaves_a_row_that_runs_on_the_owners_computer_to_the_owner(self):
-        # Plan 126 TS-25 was admitted to a deployer though its scope says it runs on the
+        # Plan 126 TS-25 was admitted to a dispatcher though its scope says it runs on the
         # owner's computer (#3149 7515706965).
         from otto_dev import _dev_task_ready_lines
 
@@ -3089,11 +3104,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertEqual(self.snapshot(), before)
 
     ORCHESTRATOR = "dp-orchestrator"
-    DEPLOYER = "dp-deployer"
+    DISPATCHER = "dp-deployer"
 
-    def lane(self, deployer=True, *, plans=None):
+    def lane(self, dispatcher=True, *, plans=None):
         """Turn the scratch plan into a lane plan: a brief with an orchestrator and, optionally, a
-        deployer line, and a Run start that points at it."""
+        dispatcher line, and a Run start that points at it."""
         from test_lane_briefs import brief
 
         text = brief("dp", releases="17", state="running", go="Given on 6 Dec 2026 by the owner",
@@ -3104,10 +3119,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                             f"(../../../plans/{self.folder.name}/tasks.md)")
         text = text.replace("**Orchestrator:** route X; session not yet started",
                             f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`")
-        if deployer:
+        if dispatcher:
             plans = self.plan if plans is None else plans
             text = text.replace("## Standing rulings", (
-                f"- **Deployer:** `{self.DEPLOYER}`. Plans: {plans}.\n\n## Standing rulings"), 1)
+                f"- **Dispatcher:** `{self.DISPATCHER}`. Plans: {plans}.\n\n## Standing rulings"), 1)
         briefs = self.releases / "17" / "briefs"
         briefs.mkdir(parents=True, exist_ok=True)
         (briefs / "dp.md").write_text(text, encoding="utf-8")
@@ -3120,20 +3135,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # Readiness is recorded against the plan's files as they now stand.
         self.invoke("plan-ready", self.plan)
 
-    def lane_plan(self, deployer=True):
+    def lane_plan(self, dispatcher=True):
         self.define()
-        self.lane(deployer)
+        self.lane(dispatcher)
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
 
-    def two_plan_lane(self, deployer_extra="", claim_other=True):
-        """A lane whose Deployer line covers this plan and a copy of it, in that order."""
+    def two_plan_lane(self, dispatcher_extra="", claim_other=True):
+        """A lane whose Dispatcher line covers this plan and a copy of it, in that order."""
         import shutil
         self.define(two_tasks=True)
         other = f"{int(self.plan) + 1}-wf3-scratch-two"
         shutil.copytree(self.folder, self.projects / other)
         self.other = str(int(self.plan) + 1)
-        self.lane(plans=f"{self.other}, {self.plan}. At most 3 open writers and 1 new starts per tick{deployer_extra}")
+        self.lane(plans=f"{self.other}, {self.plan}. At most 3 open writers and 1 new starts per tick{dispatcher_extra}")
         brief_path = self.releases / "17" / "briefs" / "dp.md"
         text = brief_path.read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith(f"| [Plan {self.plan[:2]}]"))
@@ -3161,12 +3176,12 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                             f"to: {to}\nto_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
         return str(identity)
 
-    def test_task_ready_lane_and_free_read_the_deployer_line_end_to_end(self):
+    def test_task_ready_lane_and_free_read_the_dispatcher_line_end_to_end(self):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
-        # Lane order is the Deployer line's (the copy first); one start, the line's per-tick limit.
+        # Lane order is the Dispatcher line's (the copy first); one start, the line's per-tick limit.
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.other}] D-1",
                                       "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"], lines)
         # The same through a plan of the lane, and by path.
@@ -3184,6 +3199,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             lane="releases/17/briefs/dp.md", free=0))[-1],
             "0 held, chatgpt open 0 of 3, ember running 0; free 0, 0 admitted")
 
+    def test_task_ready_reads_an_old_deployer_line_label(self):
+        # A lane brief written before the rename keeps the Deployer label; limits still read.
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual(lines[-2], f"ADMIT START [{self.other}] D-1", lines)
+
     def test_task_ready_lane_keeps_a_holder_a_duplicate_claims_release_does_not_drop(self):
         """The lane reader reads the plan board alone, so a duplicate RESERVATION on it and that
         claimant's own RELEASE must not drop the held card: `--held` still lists it under the real
@@ -3194,8 +3220,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
-        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-dup\n\n"
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-dup\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-dup -->")
         self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-dup\nreason: withdrawn")
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
@@ -3207,7 +3233,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_task_ready_held_and_free_send_each_identical_read_once(self):
         """One `task ready --held` or `--free` run sends each GitHub read at most once and lists
-        the same lines as reading one at a time (H3 deployer, #2696: 42 s past its 25 s limit)."""
+        the same lines as reading one at a time (H3 dispatcher, #2696: 42 s past its 25 s limit)."""
         import contextlib
         import threading
         from collections import Counter
@@ -3216,7 +3242,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         self.two_plan_lane()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         send, lock = otto.effects._api, threading.Lock()
 
         def run(args, scope=otto_dev._dev_reads_once):
@@ -3257,7 +3283,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 lane="dp", hours=24, now=datetime.now(timezone.utc))))
 
         self.two_plan_lane()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
         self.assertEqual(held[-1], "1 held, 1 open", held)
         self.assertIn("working 1 (unstarted 1", flow())
@@ -3288,7 +3314,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("free now 3  IDLE SLOTS", text)
         self.assertRegex(text, r"ready 2 \(")
         self.assertIn("last start none; last accept none", text)
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
         self.assertIn("working 1 (unstarted 1, active 0", text)
         self.assertIn("free now 2  IDLE SLOTS", text)
@@ -3343,11 +3369,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"plan {self.other}: board unresolved, not counted", pulse)
         # Writes keep refusing an ambiguous board; the other plan still claims.
         self.refused("ambiguous recorded manager board link", "task-claim", self.other, "D-1",
-                     "--session", self.DEPLOYER, "--holder", self.WORKER)
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
 
     def account_lanes(self, account_cap, opens, resume=False):
-        """Two deployer lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
+        """Two dispatcher lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
         copy and of this plan (faked from the boards); `account_cap` None leaves the page as is."""
         from unittest import mock
         import otto_dev
@@ -3365,7 +3391,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         if account_cap is not None:
             page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
                 "## Lanes\n\n- **ChatGPT account:** at most %d open writers across every lane "
-                "with a Deployer line.\n" % account_cap), 1), encoding="utf-8")
+                "with a Dispatcher line.\n" % account_cap), 1), encoding="utf-8")
 
         def holders(workspace, number, now):
             ctx = otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number)))
@@ -3425,7 +3451,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                         encoding="utf-8")
         page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
             "## Lanes\n\n- **ChatGPT account:** at most 9 open writers across every lane "
-            "with a Deployer line.\n"), 1), encoding="utf-8")
+            "with a Dispatcher line.\n"), 1), encoding="utf-8")
         import otto_dev
         from unittest import mock
 
@@ -3651,7 +3677,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
 
         def free():
             return _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
@@ -3664,7 +3690,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         old = self.board_post("RULING", self.ORCHESTRATOR, blocked, "Remains BLOCKED", self.WORKER)
         self.assertIn(admit + old, free())  # Legacy prose carries no disposition.
         self.board_post("RULING", self.ORCHESTRATOR, blocked, "disposition: HOLD", self.WORKER)
-        self.board_post("ACK", self.DEPLOYER, old, "delivered: 11:00")
+        self.board_post("ACK", self.DISPATCHER, old, "delivered: 11:00")
         held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
         self.assertIn(f"state: blocked act-on: {blocked}", held[0])
         self.assertEqual(held[-1], "1 held, 0 open")
@@ -3673,7 +3699,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         resume = self.board_post("RESUME", self.ORCHESTRATOR, f"m{blocked}", "Continue", self.WORKER)
         self.assertIn(admit + resume, free())
         self.assertIn("RESUME WAITING: D-1", pulse())
-        self.board_post("ACK", self.DEPLOYER, resume, "delivered: 11:02")
+        self.board_post("ACK", self.DISPATCHER, resume, "delivered: 11:02")
         self.assertNotIn("RESUME WAITING", pulse())
         self.assertEqual(free()[-1], "1 held, chatgpt open 1 of 3, ember running 0; free 5, 0 admitted")
 
@@ -3691,7 +3717,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
                       "--holder", self.WORKER)
         blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
         resume = self.state()["next_comment"]
@@ -3704,7 +3730,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_task_ready_free_admits_a_recorded_release_lead_decision(self):
         """38-L6 (#2693 7613438071): the Lead's DECISION answers the holder's BLOCKED directly;
-        requiring a second orchestrator relay hides a valid card from the deployer."""
+        requiring a second orchestrator relay hides a valid card from the dispatcher."""
         from otto_dev import _dev_task_ready_lines
 
         self.define()
@@ -3717,7 +3743,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER,
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
                       "--holder", self.WORKER)
         blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
         decision = self.state()["next_comment"]
@@ -3742,7 +3768,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.invoke("plan-ready", self.plan)
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
         ruling = self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: defer it")
         args = SimpleNamespace(lane="dp", free=5)
@@ -3769,10 +3795,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
         self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: land it")
-        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-r2\n\n"
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-r2\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-r2 -->")
         self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-r2\n"
                         "reason: waits on Release 18")
@@ -3815,7 +3841,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.lane_plan()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", "[ ] retained; holder: worker-2", 1),
                               encoding="utf-8")
@@ -3838,7 +3864,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
                       self.state()["comments"][str(self.board)][-1]["body"])
         self.refused(f"held by worker-2, not {self.WORKER}", "task-release", *release)
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", "worker-2")
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", "worker-2")
         lines = _dev_task_ready_lines(self.workspace, held)
         self.assertTrue(lines[0].startswith("HELD D-1 by worker-2 "), lines)
         self.assertFalse([line for line in lines if line.startswith("CHECK")], lines)
@@ -3853,18 +3879,18 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         held = self.tasks.read_text(encoding="utf-8")
         self.assertIn(f"[ ] holder: {self.WORKER}", held)
         holder = release_holder or self.WORKER
         if release_holder:
             # Another holder's RESERVATION and RELEASE of the card on the board.
-            self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {holder}\n\n"
+            self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {holder}\n\n"
                             f"<!-- otto:plan:{self.plan}:task:D-1:holder:{holder} -->")
         self.board_post("RELEASE", self.ORCHESTRATOR, body=f"RELEASE D-1 holder: {holder}\nreason: stopped\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:release:{holder} -->")
         if reclaim:
-            self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {self.WORKER}\n\n"
+            self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {self.WORKER}\n\n"
                             f"<!-- otto:plan:{self.plan}:task:D-1:holder:{self.WORKER} -->")
         self.assertEqual(self.tasks.read_text(encoding="utf-8"), held)
 
@@ -3881,7 +3907,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
                                       "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"],
                          lines)
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", "worker-2")
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", "worker-2")
         # The claim's record clears the released holder and names the new one.
         text = self.tasks.read_text(encoding="utf-8")
         self.assertIn("[ ] holder: worker-2 |", text)
@@ -3898,7 +3924,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
         self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
         self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", "worker-2")
+                     "--session", self.DISPATCHER, "--holder", "worker-2")
 
     def test_task_ready_a_board_release_older_than_the_holders_reservation_frees_nothing(self):
         from otto_dev import _dev_task_ready_lines
@@ -3909,9 +3935,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
         self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
         self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", "worker-2")
+                     "--session", self.DISPATCHER, "--holder", "worker-2")
 
-    def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
+    def test_orchestrator_activates_a_dispatcher_lane_plan_with_no_manager(self):
         self.define()
         self.lane()
         self.refused_role("not recorded", "plan-claim", self.plan, "--session", self.WORKER)
@@ -3919,41 +3945,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Owner:** " + self.ORCHESTRATOR + "\n",
                       (self.folder / "plan.md").read_text(encoding="utf-8"))
 
-    def test_lane_without_a_deployer_line_still_needs_a_manager(self):
+    def test_lane_without_a_dispatcher_line_still_needs_a_manager(self):
         self.define()
-        self.lane(deployer=False)
+        self.lane(dispatcher=False)
         self.refused("needs --manager", "plan-claim", self.plan, "--session", self.ORCHESTRATOR)
 
-    def test_deployer_claims_only_its_plans_cards_and_cannot_start_a_review(self):
+    def test_dispatcher_claims_only_its_plans_cards_and_cannot_start_a_review(self):
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.WORKER, "--holder", self.WORKER)
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.MANAGER, "--holder", self.WORKER)
-        # The refusal names the recorded deployer, so a spelling mismatch is visible.
-        self.refused_role(f"recorded for this plan: `{self.DEPLOYER}`; pass that exact name",
+        # The refusal names the recorded dispatcher, so a spelling mismatch is visible.
+        self.refused_role(f"recorded for this plan: `{self.DISPATCHER}`; pass that exact name",
                           "task-claim", *card, "--session", self.WORKER, "--holder", self.WORKER)
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         ready = self.ready_proof("D-1", self.WORKER, head)
         proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
         self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
         self.refused_role("not recorded for role manager", "review-start",
-                     self.plan, "R", "--session", self.DEPLOYER, "--reviewer", self.REVIEWER,
+                     self.plan, "R", "--session", self.DISPATCHER, "--reviewer", self.REVIEWER,
                      "--base", self.base, "--head", merge)
         self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
                       "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
 
-    def test_review_verdict_records_the_deployers_relay_on_the_orchestrators_request(self):
-        """A ChatGPT reviewer chat cannot post: the deployer relays its verdict under its own run and
-        the orchestrator records it (deployer.md; Plan 121 R, #2691 7510052992 was refused)."""
+    def test_review_verdict_records_the_dispatchers_relay_on_the_orchestrators_request(self):
+        """A ChatGPT reviewer chat cannot post: the dispatcher relays its verdict under its own run and
+        the orchestrator records it (dispatcher.md; Plan 121 R, #2691 7510052992 was refused)."""
         from otto.boards import BoardMessage, format_message
 
         self.lane_plan()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         ready = self.ready_proof("D-1", self.WORKER, head)
         proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
@@ -3975,18 +4001,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                    "--session", self.ORCHESTRATOR, "--as", "manager")
         self.document.write_text(post("HOLD", self.WORKER, body), encoding="utf-8")
         self.refused("verdict is for a different run", *verdict)
-        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
-        self.refused(f"REQUEST to {self.DEPLOYER} naming reviewer {self.REVIEWER}", *verdict)
-        # Only the orchestrator's REQUEST to the deployer counts.
+        self.document.write_text(post("HOLD", self.DISPATCHER, body), encoding="utf-8")
+        self.refused(f"REQUEST to {self.DISPATCHER} naming reviewer {self.REVIEWER}", *verdict)
+        # Only the orchestrator's REQUEST to the dispatcher counts.
         ask = f"REQUEST: start one fresh reviewer chat as {self.REVIEWER} for row R. Signed"
-        self.append_receipt(post("REQUEST", self.WORKER, ask, to=self.DEPLOYER, name="q1"))
+        self.append_receipt(post("REQUEST", self.WORKER, ask, to=self.DISPATCHER, name="q1"))
         self.refused("naming reviewer", *verdict)
         self.append_receipt(post("REQUEST", self.ORCHESTRATOR, ask, role="core-orchestrator",
-                                 to=self.DEPLOYER, name="q2"))
-        self.document.write_text(post("HOLD", self.DEPLOYER, body.replace(f"`{self.REVIEWER}`", "x")),
+                                 to=self.DISPATCHER, name="q2"))
+        # A pre-rename relay post carries the bare old role in `from:`; it is still the
+        # dispatcher's relay attempt, refused here only for not naming the reviewer.
+        self.document.write_text(post("HOLD", self.DISPATCHER, body.replace(f"`{self.REVIEWER}`", "x"), role="deployer"),
                                  encoding="utf-8")
         self.refused(f"must name the recorded reviewer {self.REVIEWER}", *verdict)
-        self.document.write_text(post("HOLD", self.DEPLOYER, body), encoding="utf-8")
+        self.document.write_text(post("HOLD", self.DISPATCHER, body), encoding="utf-8")
         self.accepted(*verdict)
         self.assertRegex(self.tasks.read_text(encoding="utf-8"),
                          r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
@@ -4001,21 +4029,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn((self.plan, "R1.1", "EMBER"), report["candidates"], report)
         self.assertTrue(any("verdict: HOLD" in line for line in report["attention"]), report)
 
-    def test_orchestrator_claims_a_deployer_plan_card_only_as_its_own_holder(self):
+    def test_orchestrator_claims_a_dispatcher_plan_card_only_as_its_own_holder(self):
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
         self.accepted("task-claim", *card, "--session", self.ORCHESTRATOR,
                       "--holder", self.ORCHESTRATOR)
 
-    def test_deployer_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
+    def test_dispatcher_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
         self.define(two_tasks=True)
         self.lane(plans="999")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
         self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
                       "--holder", self.WORKER)
 
@@ -4023,7 +4051,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False,
                      orchestrator_session="session_0orchestrator", posted_by_orchestrator=False):
-        """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
+        """A dispatcher lane with D-1 held by the worker, its task branch one commit ahead of the plan
         branch, a green run on that commit and the worker's READY-PROOF on the board. With
         `orchestrator`, the orchestrator holds D-1 as its own holder and posts the READY-PROOF from its
         real session id under its mailbox name."""
@@ -4032,7 +4060,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
                           "--holder", self.ORCHESTRATOR)
         else:
-            self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+            self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         file = self.root / "wf3-demo.py"
         file.write_text("# accept\n", encoding="utf-8")
         self.git("add", "wf3-demo.py")
@@ -4060,7 +4088,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
 
     def accept_args(self, *extra, session=None):
-        return (self.plan, "D-1", "--session", session or self.DEPLOYER, "--ready-proof", self.ready, *extra)
+        return (self.plan, "D-1", "--session", session or self.DISPATCHER, "--ready-proof", self.ready, *extra)
 
     def shared_run_setup(self):
         original = self.define
@@ -4177,9 +4205,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"MERGED D-1 {self.head}\nREADY-PROOF {self.ready}", merged.body)
         self.assertIsNone(__import__("otto_dev")._dev_open_reservation(
             __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
-                plan=self.plan, session=self.DEPLOYER)), __import__("otto_dev")._dev_board(
+                plan=self.plan, session=self.DISPATCHER)), __import__("otto_dev")._dev_board(
             __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
-                plan=self.plan, session=self.DEPLOYER))), "D-1"))
+                plan=self.plan, session=self.DISPATCHER))), "D-1"))
 
     def test_accept_is_allowed_to_the_orchestrator_and_refuses_other_sessions(self):
         self.accept_setup()
@@ -4399,7 +4427,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_accept_takes_the_proof_of_an_orchestrator_holding_the_card_as_its_own_holder(self):
         """Plan 94 ER-P1b (#2686 7529367727): the orchestrator holds the card under its mailbox name and
-        posts the READY-PROOF from its real session id; the deployer accepts it."""
+        posts the READY-PROOF from its real session id; the dispatcher accepts it."""
         self.accept_setup(orchestrator=True)
         self.accepted("task-accept", *self.accept_args())
         self.assertEqual(self.plan_ref(), self.head)
@@ -4407,7 +4435,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_accept_takes_the_orchestrators_proof_for_a_unit_it_runs(self):
         """core 38-L9 (#2693 7664466377): the worker is an X unit in the orchestrator's container with
         no board identity, so the orchestrator posts its READY-PROOF. It counts once the orchestrator
-        accepts it or the deployer passes the orchestrator's RULING on it; a plain deployer accept
+        accepts it or the dispatcher passes the orchestrator's RULING on it; a plain dispatcher accept
         does not take it."""
         self.accept_setup(posted_by_orchestrator=True)
         self.refused_accept(f"but {self.WORKER} holds the card")
@@ -4505,8 +4533,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         proof = self.board_message(int((ready or self.ready).rsplit("-", 1)[1]))
         text = format_message(BoardMessage(
             run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
-            from_role=role, to_role="deployer", message_type="RULING", reply_to=proof.message_id,
-            body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            from_role=role, to_role="dispatcher", message_type="RULING", reply_to=proof.message_id,
+            body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DISPATCHER),
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
 
@@ -4527,7 +4555,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_accept_takes_a_lead_ruling_only_for_a_proof_routed_to_that_lead(self):
         """A silent-orchestrator fallback routes the proof to the Release Lead; the Lead rules and
-        the recorded deployer still executes acceptance."""
+        the recorded dispatcher still executes acceptance."""
         self.accept_setup("Windows not run")
         approved = self.ruling(sender="omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174", role=self.LEAD)
         self.refused_accept("not a recorded orchestrator", "--approved", approved)
@@ -4803,7 +4831,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_accept_refuses_a_released_holder_that_progress_still_names(self):
         self.accept_setup()
         claimed = self.tasks.read_text(encoding="utf-8")
-        released = self.invoke("task-release", self.plan, "D-1", "--session", self.DEPLOYER,
+        released = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
                                "--expected-holder", self.WORKER, "--reason", "dead chat")
         self.assertTrue(released.ok, released.render())
         # A fresh checkout from before the release's progress PR merged still names the holder.
@@ -4884,7 +4912,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(expected, text)
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(expected, merged)
-        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
@@ -4922,7 +4950,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(also, text)
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(also, merged)
-        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
@@ -4956,7 +4984,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         agent, _, other, _, other_head = self.shared_run_setup()
         approved = self.shared_run_ruling(agent, other, other_head)
         self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
-        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
 
         # The lane rotates its orchestrator after the ruling: today's line no longer names its author.
         self.set_orchestrator("mailbox `h3-orchestrator`: session `session_011Rotated`")
@@ -4985,7 +5013,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         approved = self.shared_run_ruling(agent, other, other_head, sender="session_011Later", record=False)
         self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
         self.record_brief(self.BRIEF_AFTER)
-        claim = (self.plan, "D-2", "--session", self.DEPLOYER, "--holder", "worker-two")
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
         self.refused("not the recorded canonical shared run", "task-claim", *claim)
         self.assertIn("session_011Later, not a recorded orchestrator when it was posted",
                       repr(self.cause(claim)))
@@ -5138,7 +5166,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       f"https://github.com/{self.REPOSITORY}/actions/runs/{primary_run} "
                       f"(READY-PROOF {self.ready}), {also}claims left: none (approved by {approved}), "
                       f"branch retained at {self.head}", merged.body)
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
@@ -5193,7 +5221,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         merged = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(expected, merged)
         self.assertNotIn(stale, merged)
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
@@ -5270,7 +5298,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.define = lambda **_: original(two_tasks=True)
         self.accept_setup()
         self.accepted("task-accept", *self.accept_args())
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
@@ -5299,12 +5327,12 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             "READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
         self.assertEqual(self.snapshot(), before)
         # Claim agrees: D-2 is free, and the closed card is not offered again.
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
         self.tasks.write_text(main.replace(f"[ ] holder: {self.WORKER}", "[ ]"), encoding="utf-8")
         self.refused("closed on the plan board", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", "worker-two")
+                     "--session", self.DISPATCHER, "--holder", "worker-two")
 
     def test_accept_says_when_this_session_cannot_push_the_plan_branch(self):
         # H3 TOOL-FAULT #3149 7483664491: the ref update failed with only "gh api PATCH ... failed (exit 1)".
@@ -5317,7 +5345,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(result.status, "failed", result.render())
         self.assertIn("git push also failed: push -q: push: denied", result.render())
         self.assertIn(f"cannot push to {self.REPOSITORY}", result.render())
-        self.assertIn("deployer", result.render())
+        self.assertIn("dispatcher", result.render())
         self.assertNotEqual(self.plan_ref(), self.head)
 
     def test_accept_pushes_the_fast_forward_when_the_rest_ref_write_is_refused(self):
@@ -5340,9 +5368,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         comment_id = self.ready.rsplit("-", 1)[1]
         proof = self.board_message(int(comment_id))
         ruling = self.append_receipt(format_message(BoardMessage(
-            run=proof.run, message_id="ruling-by-comment-id", from_role="orchestrator", to_role="deployer",
+            run=proof.run, message_id="ruling-by-comment-id", from_role="orchestrator", to_role="dispatcher",
             message_type="RULING", reply_to=comment_id, body="RULING D-1 accept",
-            from_session=self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            from_session=self.ORCHESTRATOR, to_session=self.DISPATCHER),
             extra_types=self.workspace.config.board_type_extensions))
         self.accepted("task-accept", *self.accept_args("--approved", ruling))
         self.assertEqual(self.plan_ref(), self.head)
@@ -5361,9 +5389,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(parse_message(comments[-1]["body"], extra_types=extra).reply_to,
                          reservation.message_id)
 
-    def test_lane_without_a_deployer_line_keeps_the_manager_guards(self):
+    def test_lane_without_a_dispatcher_line_keeps_the_manager_guards(self):
         self.define(two_tasks=True)
-        self.lane(deployer=False)
+        self.lane(dispatcher=False)
         manager = f"dp-p{int(self.plan)}-manager"
         brief = self.releases / "17" / "briefs" / "dp.md"
         brief.write_text(brief.read_text(encoding="utf-8").replace(
@@ -5375,19 +5403,24 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
                      "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
         self.accepted("task-claim", self.plan, "D-1", "--session", manager, "--holder", self.WORKER)
 
-    def test_a_deployer_named_session_on_a_manager_line_is_not_a_manager(self):
+    def test_a_dispatcher_named_session_on_a_manager_line_is_not_a_manager(self):
         from otto_dev import _dev_named_identities
 
         line = "- **Manager:** Plan 66 `h3-deployer-manager`, `h3-p66-manager`"
         self.assertEqual(_dev_named_identities(line, "manager"), {"h3-p66-manager"})
+        self.assertEqual(_dev_named_identities(line, "dispatcher"), {"h3-deployer-manager"})
+        # The old role spelling still resolves to the same session.
         self.assertEqual(_dev_named_identities(line, "deployer"), {"h3-deployer-manager"})
+        dispatcher_line = "- **Manager:** Plan 66 `h3-dispatcher-manager`, `h3-p66-manager`"
+        self.assertEqual(_dev_named_identities(dispatcher_line, "manager"), {"h3-p66-manager"})
+        self.assertEqual(_dev_named_identities(dispatcher_line, "dispatcher"), {"h3-dispatcher-manager"})
 
     def test_two_overlapping_claims_give_one_winner_and_cite_the_board_reservation(self):
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         # Both claimants start from the same checkout: the card is unclaimed in the record.
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
@@ -5400,7 +5433,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_a_release_or_merged_reply_frees_the_reservation(self):
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
         for kind in ("RELEASE", "MERGED"):
@@ -5422,7 +5455,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_a_reservation_is_not_answered_by_a_release_or_merged_for_a_longer_card_id(self):
         # R1.1: `MERGED D-1.1` must not answer the RESERVATION for D-1 (Plan 70 has CC-12 and CC-12.1).
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
         self.tasks.write_text(before, encoding="utf-8")
@@ -5446,7 +5479,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         def held():
             return _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
 
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         release = (*card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
         self.accepted("task-claim", *card, "--holder", "h-d1-1")
         for rounds in (1, 2):
@@ -5473,7 +5506,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         for holder in ("h-d1-1", "h-d1-2"):
             self.accepted("task-claim", *card, "--holder", holder)
             released = self.invoke("task-release", *card, "--expected-holder", holder, "--reason", "chat did not open")
@@ -5495,11 +5528,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         branch = f"task/{int(self.plan)}/D-1"
         self.git("update-ref", f"refs/remotes/origin/{branch}", head)
-        release = (*card, "--session", self.DEPLOYER, "--reason", "dead chat")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "dead chat")
         self.refused("held by", "task-release", *release, "--expected-holder", "worker-other")
         before = self.snapshot()
         dry = self.invoke("task-release", *release, "--expected-holder", self.WORKER, dry_run=True)
@@ -5518,7 +5551,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = comments[-1]["body"]
         message = _dev_parse_message(self.workspace, posted)
         self.assertEqual(message.message_type, "RELEASE")
-        self.assertEqual(message.from_session, self.DEPLOYER)
+        self.assertEqual(message.from_session, self.DISPATCHER)
         self.assertEqual(message.reply_to, _dev_parse_message(self.workspace, reservation).message_id)
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: dead chat\n"
                       f"branch: {branch}\nhead: {head}\n", posted)
@@ -5526,7 +5559,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
         # A second release has nothing left to clear, and a new holder may claim the card.
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_release_keeps_the_notes_written_after_the_holder(self):
@@ -5534,19 +5567,19 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         held = f"[ ] holder: {self.WORKER}"
         self.assertIn(held, text)
         # Plan 09 09-B1: a ruling and a report recorded after the holder, naming a merged tree.
         note = "Lead ruling #2696; proof on the merged tree outstanding, no READY-PROOF yet"
         self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
         self.assertTrue(result.ok, result.render())
         rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
         self.assertEqual(rows["D-1"].progress, f"[ ] — {note}")
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_release_moves_notes_too_long_for_the_cell_onto_the_release_post(self):
@@ -5554,7 +5587,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         held = f"[ ] holder: {self.WORKER}"
         # Plan 09 09-B1: a hand-written cell far past 600 characters.
@@ -5562,7 +5595,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         note = note.strip()
         self.assertGreater(len(note), 600)
         self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
         self.assertTrue(result.ok, result.render())
         rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
@@ -5570,7 +5603,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat limit warning\n", posted)
         self.assertIn(f"notes: {note}\n", posted)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_claim_moves_notes_too_long_for_the_cell_onto_the_reservation_post(self):
@@ -5586,14 +5619,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertGreater(len(note), 600)
         old = rows["D-1"].progress
         self.tasks.write_text(text.replace(f"| {old} |", f"| [ ] — {note} |", 1), encoding="utf-8")
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         self.assertTrue(claim.ok, claim.render())
         rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
         self.assertEqual(rows["D-1"].progress,
                          f"[ ] — notes before claim are on the RESERVATION post; holder: {self.WORKER}")
         posted = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"RESERVATION D-1 holder: {self.WORKER}\nnotes: {note}", posted)
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
         self.assertTrue(result.ok, result.render())
 
@@ -5601,10 +5634,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.lane_plan()
         card = (self.plan, "D-1")
         before = self.tasks.read_text(encoding="utf-8")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         # The claim's progress PR has not reached main: the record shows no holder, the board does.
         self.tasks.write_text(before, encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat died: sends gone on reopen")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat died: sends gone on reopen")
         self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
                      "--expected-holder", "worker-other")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
@@ -5614,7 +5647,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat died", posted)
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_release_of_a_reservation_only_stale_hold_unblocks_accept(self):
@@ -5625,9 +5658,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         stale = "worker-b"
         # The stale holder's reservation follows the earlier holder's release; an unreleased
         # duplicate must not re-point the card under the holder-preservation contract.
-        self.board_post("RELEASE", self.DEPLOYER,
+        self.board_post("RELEASE", self.DISPATCHER,
                         body=f"RELEASE D-1 holder: {self.WORKER}")
-        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: {stale}\n\n"
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {stale}\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:{stale} -->")
         text = self.tasks.read_text(encoding="utf-8")
         progress = "[ ] fixed by the orchestrator; READY-PROOF is posted; the latest holder exited"
@@ -5657,13 +5690,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         rows = [line for line in text.splitlines() if line.startswith("| D-1 ")]
         self.assertEqual(len(rows), 1, text)
         without = text.replace(rows[0] + "\n", "", 1)
         self.tasks.write_text(without, encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "row split; no live chat")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "row split; no live chat")
         self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
                      "--expected-holder", "worker-other")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
@@ -5681,7 +5714,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("no row in tasks.md and no open RESERVATION", "task-release", *release,
                      "--expected-holder", self.WORKER)
         self.refused("no row in tasks.md and no open RESERVATION", "task-release", self.plan, "ZQ-9",
-                     "--session", self.DEPLOYER, "--reason", "none", "--expected-holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--reason", "none", "--expected-holder", self.WORKER)
 
     def test_release_frees_a_rowless_reservation_a_different_holders_release_did_not_answer(self):
         # Plan 09 (#2687 7437235050): 09-B split into merged 09-B1/09-B2 after its claim. Its own
@@ -5690,8 +5723,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # to recreate (the shared mismatch `_dev_open_reservation` had with `_dev_holder_states`).
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
-        self.board_post("STATUS", self.DEPLOYER, body=f"RESERVATION D-1 holder: worker-split\n\n"
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-split\n\n"
                         f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-split -->")
         self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-split\n"
                         "reason: split into D-1a and D-1b")
@@ -5715,31 +5748,36 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_release_refuses_an_unlisted_session_a_closed_card_and_a_multiline_reason(self):
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         tail = ("--expected-holder", self.WORKER, "--reason", "dead chat")
         self.refused_role("not recorded for role", "task-release", *card,
                           "--session", self.WORKER, *tail)
-        self.refused("one line", "task-release", *card, "--session", self.DEPLOYER,
+        self.refused("one line", "task-release", *card, "--session", self.DISPATCHER,
                      "--expected-holder", self.WORKER, "--reason", "dead\nchat")
         original = self.tasks.read_text(encoding="utf-8")
         self.tasks.write_text(original.replace(f"[ ] holder: {self.WORKER}", "[x] merged " + "a" * 40),
                               encoding="utf-8")
         try:
             self.refused("release an open non-review", "task-release", *card,
-                         "--session", self.DEPLOYER, *tail)
+                         "--session", self.DISPATCHER, *tail)
         finally:
             self.tasks.write_text(original, encoding="utf-8")
         # The orchestrator may release too: the lane's named authority over this plan.
         released = self.invoke("task-release", *card, "--session", self.ORCHESTRATOR, *tail)
         self.assertTrue(released.ok, released.render())
 
-    def test_health_and_closer_names_treat_a_deployer_session_as_a_duty_holder(self):
+    def test_health_and_closer_names_treat_a_dispatcher_session_as_a_duty_holder(self):
         import board_health
         from otto_dev import _dev_closer_mailbox
 
         self.assertTrue(board_health.HOURLY.search("h3-deployer"))
         self.assertTrue(_dev_closer_mailbox("h3-deployer"))
         self.assertFalse(_dev_closer_mailbox("h3-deployer", "manager"))
+        # New session names carry the dispatcher spelling; both roles match both names.
+        self.assertTrue(board_health.HOURLY.search("h3-dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-deployer", "dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-dispatcher", "deployer"))
 
     def test_active_plan_claim_accepts_owner_named_in_prose(self):
         self.define()
@@ -7451,7 +7489,7 @@ class DevTaskPulseLaneTests(unittest.TestCase):
         path = self.releases / str(release) / "briefs" / f"{name}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"**Lane:** {name}\n**Releases:** {listed}\n\n## Roles\n\n"
-                        "- **Deployer:** `dp`. Plans: 1. At most 2 open writers and 1 new starts per tick.\n",
+                        "- **Dispatcher:** `dp`. Plans: 1. At most 2 open writers and 1 new starts per tick.\n",
                         encoding="utf-8")
         return path.relative_to(self.workspace.root).as_posix()
 
@@ -7640,7 +7678,7 @@ class DevBulletedReadyProofTests(unittest.TestCase):
 
 class DevTaskReadyHoldersTests(unittest.TestCase):
     """`task ready --held/--free/--lane` reads: holder states from plan-board posts, and capacity."""
-    PLAN, ORCH, DEPLOYER = 66, "h3-orchestrator", "h3-deployer"
+    PLAN, ORCH, DISPATCHER = 66, "h3-orchestrator", "h3-deployer"
 
     def setUp(self):
         from datetime import datetime, timezone
@@ -7659,10 +7697,10 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
     def reserve(self, card, holder, chat=True, minutes_ago=30):
         marker = f"<!-- otto:plan:{self.PLAN}:task:{card}:holder:{holder} -->"
-        reservation = self.post("STATUS", self.DEPLOYER, body=f"RESERVATION {card} holder: {holder}\n\n{marker}",
+        reservation = self.post("STATUS", self.DISPATCHER, body=f"RESERVATION {card} holder: {holder}\n\n{marker}",
                                 minutes_ago=minutes_ago)
         if chat:
-            self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123",
+            self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123",
                       minutes_ago=minutes_ago - 1)
         return reservation
 
@@ -7684,7 +7722,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-5", "h-a5")
         self.post("READY-PROOF", "h-a5", body="READY-PROOF")
         self.reserve("A-6", "h-a6", minutes_ago=300)
-        self.post("MESSAGE", self.DEPLOYER, to="h-a6", body="post STATUS now")
+        self.post("MESSAGE", self.DISPATCHER, to="h-a6", body="post STATUS now")
         found = self.states()
         self.assertEqual({card: item["state"] for card, item in found.items()},
                          {"A-1": "unstarted", "A-2": "active", "A-3": "stale", "A-4": "blocked",
@@ -7700,13 +7738,13 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling", minutes_ago=150)
         self.post("RULING", self.ORCH, to="h-a1", reply_to=self.blocked_id("h-a1"), body="RULING go", minutes_ago=140)
         self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=100)
-        self.post("MERGED", self.DEPLOYER, reply_to=a1, body="MERGED A-1\n", minutes_ago=90)
+        self.post("MERGED", self.DISPATCHER, reply_to=a1, body="MERGED A-1\n", minutes_ago=90)
         # A-2: started by its own ACK (a manager-lane chat), then silent: stale.
         a2 = self.reserve("A-2", "h-a2", chat=False, minutes_ago=400)
         self.post("ACK", "h-a2", reply_to=a2, body="chat: https://chatgpt.com/c/own", minutes_ago=399)
         # Outside the window: counts nothing.
         self.reserve("A-3", "h-a3", minutes_ago=500)
-        self.post("RELEASE", self.DEPLOYER, body="RELEASE A-3 holder: h-a3", minutes_ago=400)
+        self.post("RELEASE", self.DISPATCHER, body="RELEASE A-3 holder: h-a3", minutes_ago=400)
         stats = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=3)
         self.assertEqual([(e["card"], e["what"]) for e in stats["events"]],
                          [("A-1", "claimed by h-a1"), ("A-1", "started"), ("A-1", "BLOCKED"),
@@ -7731,16 +7769,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         lane.update(open=0, free=1, started=0)
         self.assertIn("IDLE SLOTS: 1 free and 2 ready", "\n".join(render_pulse([lane], self.now, 3)))
         # Every flag names who clears it; an empty queue names the cards waiting on a hand check.
-        self.assertTrue(all(" — orchestrator: " in flag or " — deployer: " in flag
+        self.assertTrue(all(" — orchestrator: " in flag or " — dispatcher: " in flag
                             for flag in lane_flags(lane, 3)), lane_flags(lane, 3))
         lane.update(ready=0, hand=["CS-4"])
         self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
                       "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
 
     def test_explicit_chat_correction_preserves_proof_and_activity(self):
-        # #2822/7635384878 corrects the deployer's own start after a session handoff.
+        # #2822/7635384878 corrects the dispatcher's own start after a session handoff.
         reservation = self.reserve("A-1", "h-a1", chat=False)
-        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation,
+        ack = self.post("ACK", self.DISPATCHER, reply_to=reservation,
                         body="chat: https://chatgpt.com/c/83eb\nbase: org/repo", minutes_ago=29)
         self.post("READY-PROOF", "h-a1", body="READY-PROOF OK", minutes_ago=20)
         before = self.states()["A-1"]
@@ -7761,14 +7799,14 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
     def test_start_correction_alone_cannot_start_a_chat_or_clear_a_nudge(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
         new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
-        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/999.\n{new}")
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body=f"CORRECTION to #2822/999.\n{new}")
         self.assertEqual(self.states()["A-1"]["state"], "unstarted")
-        ack = self.post("ACK", self.DEPLOYER, reply_to=reservation, minutes_ago=9,
+        ack = self.post("ACK", self.DISPATCHER, reply_to=reservation, minutes_ago=9,
                         body="chat: https://chatgpt.com/c/83eb\nbase: old")
-        self.post("MESSAGE", self.DEPLOYER, to="h-a1", minutes_ago=8)
+        self.post("MESSAGE", self.DISPATCHER, to="h-a1", minutes_ago=8)
         prior = self.states()["A-1"]
         self.assertEqual(prior["state"], "nudged")
-        self.post("ACK", self.DEPLOYER, reply_to=reservation, body=f"CORRECTION to #2822/{ack}.\n{new}",
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body=f"CORRECTION to #2822/{ack}.\n{new}",
                   minutes_ago=1)
         self.assertEqual(self.states()["A-1"], dict(prior, chat="https://chatgpt.com/c/83ed", base="a" * 40))
 
@@ -7776,7 +7814,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         # RS1.8 (#3162 7639859893): a role held the reservation, but its session posted
         # the start. A MESSAGE to that role while it had no chat was not a writer nudge.
         reservation = self.reserve("A-1", self.ORCH, chat=False, minutes_ago=180)
-        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="other card", minutes_ago=90)
+        self.post("MESSAGE", self.DISPATCHER, to=self.ORCH, body="other card", minutes_ago=90)
         ack = "chat: https://chatgpt.com/c/fresh\nbase: abc123"
         self.post("ACK", "session-1", reply_to="999", body=ack, minutes_ago=8)
         self.assertEqual(self.states()["A-1"]["state"], "unstarted")
@@ -7784,7 +7822,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["chat"], found["base"]),
                          ("active", "https://chatgpt.com/c/fresh", "abc123"))
-        self.post("MESSAGE", self.DEPLOYER, to=self.ORCH, body="post STATUS now", minutes_ago=6)
+        self.post("MESSAGE", self.DISPATCHER, to=self.ORCH, body="post STATUS now", minutes_ago=6)
         nudged = self.states()["A-1"]
         self.assertEqual(nudged["state"], "nudged")
         for sender, reply in (("session-1", reservation), (self.ORCH, "999"), (self.ORCH, f"m{reservation}")):
@@ -7797,9 +7835,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
             reservation = self.reserve(card, holder, chat=False, minutes_ago=120)
             self.post(stop, holder, body=stop, minutes_ago=90)
-            self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/late")
+            self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/late")
         reservation = self.reserve("A-3", "h-a3", minutes_ago=100)
-        self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123")
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123")
         self.assertEqual({card: item["state"] for card, item in self.states().items()},
                          {"A-1": "proof", "A-2": "blocked", "A-3": "stale"})
 
@@ -7844,7 +7882,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
-        # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
+        # RESERVATION with its chat and base; after the switch the dispatcher saw `chat: none`.
         reservation = self.reserve("A-1", "h-a1", chat=False, minutes_ago=30)
         self.post("ACK", "h-a1", reply_to=reservation, minutes_ago=29,
                   body="ACK A-1\nchat: https://chatgpt.com/c/own\nbase: def456\n\nStopping now.")
@@ -7859,13 +7897,13 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         # A-1: claimed 100 min ago, started at 98, proof at 60, accepted at 40.
         self.reserve("A-1", "h-a1", minutes_ago=100)
         self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=60)
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-1\n", minutes_ago=40)
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-1\n", minutes_ago=40)
         # A-2: blocked.  A-3: stale (claimed 300 min ago, silent).  A-4: released.
         self.reserve("A-2", "h-a2", minutes_ago=50)
         self.post("BLOCKED", "h-a2", body="BLOCKED A-2 need a ruling", minutes_ago=20)
         self.reserve("A-3", "h-a3", minutes_ago=300)
         self.reserve("A-4", "h-a4", minutes_ago=30, chat=False)
-        self.post("RELEASE", self.DEPLOYER, body="RELEASE A-4 holder: h-a4", minutes_ago=5)
+        self.post("RELEASE", self.DISPATCHER, body="RELEASE A-4 holder: h-a4", minutes_ago=5)
         # A-5: proof posted 30 min ago, unanswered.
         self.reserve("A-5", "h-a5", minutes_ago=45)
         self.post("READY-PROOF", "h-a5", body="READY-PROOF", minutes_ago=30)
@@ -7901,16 +7939,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
         self.reserve("HF-4445", "dep-hf4445", chat=False, minutes_ago=40)
         self.reserve("QJ-1", "dep-qj1", chat=False, minutes_ago=35)
-        self.post("ACK", self.DEPLOYER, minutes_ago=30,
+        self.post("ACK", self.DISPATCHER, minutes_ago=30,
                   body="Started HF-4445 as dep-hf4445\nchat: x:6b15ded1-c414\nbase: " + "a" * 40)
-        # QJ-1's deployer claimed by name and acknowledges from its Claude Cloud session id.
-        self.post("ACK", "session_01abc", from_=self.DEPLOYER, minutes_ago=20,
+        # QJ-1's dispatcher claimed by name and acknowledges from its Claude Cloud session id.
+        self.post("ACK", "session_01abc", from_=self.DISPATCHER, minutes_ago=20,
                   body="ACK start record, holder dep-qj1, route X. chat: n:qj1-unit\nbase: " + "b" * 40)
         # Not starts: no chat token, a stranger's ACK, and a lane ACK naming no held card or holder.
         self.reserve("A-9", "h-a9", chat=False, minutes_ago=25)
-        self.post("ACK", self.DEPLOYER, minutes_ago=15, body="ACK A-9 queued, chat: none yet")
+        self.post("ACK", self.DISPATCHER, minutes_ago=15, body="ACK A-9 queued, chat: none yet")
         self.post("ACK", "someone-else", minutes_ago=14, body="A-9 chat: x:not-ours")
-        self.post("ACK", self.DEPLOYER, minutes_ago=13, body="ACK B-2 chat: x:other-card")
+        self.post("ACK", self.DISPATCHER, minutes_ago=13, body="ACK B-2 chat: x:other-card")
         posts = _dev_board_posts(self.comments)
         out = flow_stats(posts, self.PLAN, {self.ORCH}, self.now, hours=24)
         self.assertEqual(out["started"], 2)
@@ -7941,15 +7979,15 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
     def test_task_ready_held_reads_a_start_ack_that_names_its_chat_as_a_link(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
-        self.post("ACK", self.DEPLOYER, reply_to=reservation,
+        self.post("ACK", self.DISPATCHER, reply_to=reservation,
                   body="Started A-1 as h-a1: https://chatgpt.com/c/6b15ded1-c414. Bases: agent a1ddb142.")
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["chat"], found["base"]),
                          ("active", "https://chatgpt.com/c/6b15ded1-c414", None))
         # A link in an ACK to something else, or in another kind of post, starts nothing.
         other = self.reserve("A-2", "h-a2", chat=False)
-        self.post("STATUS", self.DEPLOYER, reply_to=other, body="see https://chatgpt.com/c/zz")
-        self.post("ACK", self.DEPLOYER, reply_to="999", body="https://chatgpt.com/c/zz")
+        self.post("STATUS", self.DISPATCHER, reply_to=other, body="see https://chatgpt.com/c/zz")
+        self.post("ACK", self.DISPATCHER, reply_to="999", body="https://chatgpt.com/c/zz")
         self.assertEqual(self.states()["A-2"]["state"], "unstarted")
 
     def test_task_ready_held_ignores_a_resume_from_anyone_but_the_orchestrator(self):
@@ -7959,9 +7997,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(self.states()["A-1"]["state"], "proof")
         resume = self.post("RESUME", self.ORCH, to="h-a1", body="continue")
         self.assertEqual(self.states()["A-1"]["state"], "resume waiting")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: 12:00")
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 12:01")
         self.assertEqual(self.states()["A-1"]["state"], "active")
 
     def test_task_ready_held_release_or_merged_reply_ends_the_hold(self):
@@ -7969,7 +8007,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-2", "h-a2")
         self.reserve("A-3", "h-a3")
         self.post("RELEASE", self.ORCH, body="RELEASE A-1 dead chat")
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-2 at abc")
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-2 at abc")
         self.post("STATUS", self.ORCH, body="RELEASE A-3 in prose only")
         self.assertEqual(set(self.states()), {"A-3"})
 
@@ -7981,7 +8019,7 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         real holder with no state, so the lane reader dropped the card)."""
         self.reserve("A-1", "h-a1")
         self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling")
-        self.post("STATUS", self.DEPLOYER, body=f"RESERVATION A-1 holder: h-other\n\n"
+        self.post("STATUS", self.DISPATCHER, body=f"RESERVATION A-1 holder: h-other\n\n"
                                                 f"<!-- otto:plan:{self.PLAN}:task:A-1:holder:h-other -->")
         self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: h-other")
         found = self.states()["A-1"]
@@ -7996,14 +8034,14 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         sha, run = "a" * 40, "https://github.com/o/r/actions/runs/9"
         ready = "https://github.com/o/r/issues/1#issuecomment-5"
         marker = f"<!-- otto:plan:{self.PLAN}:task:A-1:merge:{sha} -->"
-        accepted = self.post("MERGED", self.DEPLOYER, body=(
+        accepted = self.post("MERGED", self.DISPATCHER, body=(
             f"MERGED A-1 {sha}\nREADY-PROOF {ready}\n{marker}\nclosed: accepted by fast-forward, proof {run} "
             f"(READY-PROOF {ready}), claims left: none, branch retained at {sha}"))
         self.comments[-1]["html_url"] = f"https://github.com/o/r/issues/2#issuecomment-{accepted}"
         # A MERGED post by hand (no marker), another plan's marker, and a marker outside a MERGED post.
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-2 at abc")
-        self.post("MERGED", self.DEPLOYER, body=f"MERGED A-3 {sha}\n<!-- otto:plan:67:task:A-3:merge:{sha} -->")
-        self.post("STATUS", self.DEPLOYER, body=f"<!-- otto:plan:{self.PLAN}:task:A-4:merge:{sha} -->")
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-2 at abc")
+        self.post("MERGED", self.DISPATCHER, body=f"MERGED A-3 {sha}\n<!-- otto:plan:67:task:A-3:merge:{sha} -->")
+        self.post("STATUS", self.DISPATCHER, body=f"<!-- otto:plan:{self.PLAN}:task:A-4:merge:{sha} -->")
         found = _dev_board_closures(_dev_board_posts(self.comments), self.PLAN)
         self.assertEqual(set(found), {"A-1"})
         self.assertEqual((found["A-1"]["merge"], found["A-1"]["url"]),
@@ -8020,11 +8058,11 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
     def test_task_ready_held_a_merged_longer_card_id_does_not_end_the_hold(self):
         self.reserve("X-12", "h-x12")
         self.reserve("X-12.1", "h-x121")
-        self.post("MERGED", self.DEPLOYER, body=f"MERGED X-12.1 {'a' * 40}")
+        self.post("MERGED", self.DISPATCHER, body=f"MERGED X-12.1 {'a' * 40}")
         self.assertEqual(set(self.states()), {"X-12"})
         self.post("RELEASE", self.ORCH, body="RELEASE X-12.10 holder: h-other")
         self.assertEqual(set(self.states()), {"X-12"})
-        self.post("MERGED", self.DEPLOYER, body="MERGED X-12")
+        self.post("MERGED", self.DISPATCHER, body="MERGED X-12")
         self.assertEqual(set(self.states()), set())
 
     def test_task_ready_held_a_blocked_holder_reply_needs_an_admission(self):
@@ -8045,13 +8083,13 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
             self.reserve(f"A-{number}", f"h-a{number}")
             self.post("BLOCKED", f"h-a{number}", body="BLOCKED")
         self.assertEqual(self.admissions(6, 6), ["ADMIT START [66] B-1", "ADMIT START [66] B-2"])
-        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, body="RULING", reply_to=self.blocked_id("h-a6"))
+        ruling = self.post("RULING", self.ORCH, to=self.DISPATCHER, body="RULING", reply_to=self.blocked_id("h-a6"))
         self.assertEqual(self.admissions(6, 6), [f"ADMIT RESUME [66] A-6 to h-a6 reply: {ruling}",
                                                  "ADMIT START [66] B-1"])
         # Admitted, it counts as open until delivered, then it is active.
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="admitted: 12:00")
         self.assertEqual(self.states()["A-6"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="delivered: 12:01")
         self.assertEqual(self.states()["A-6"]["state"], "active")
 
     def test_retained_block_only_a_matching_instruction_reopens(self):
@@ -8064,14 +8102,14 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-1", "worker")
         blocked = self.post("BLOCKED", "worker")
         old = self.post("RESUME", self.ORCH, "worker", blocked)
-        self.post("ACK", self.DEPLOYER, reply_to=old, body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=old, body="admitted: 12:00")
         self.post("ANSWER", self.ORCH, "other", blocked, "disposition: HOLD")
         self.post("RULING", "other", "worker", blocked, "disposition: HOLD")
         self.assertEqual(state()["state"], "resume admitted")
         hold = self.post("DECISION", "lead", "worker", "m" + blocked, "disposition: HOLD\nKeep stopped")
         self.post("STATUS", "worker", body="Still waiting")
-        self.post("ACK", self.DEPLOYER, reply_to=old, body="delivered: 12:01")
-        self.post("ACK", self.DEPLOYER, reply_to=hold, body="delivered: 12:02")
+        self.post("ACK", self.DISPATCHER, reply_to=old, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=hold, body="delivered: 12:02")
         self.post("RESUME", self.ORCH, "worker", hold)
         self.post("RESUME", "lead", "worker")
         self.post("RESUME", self.ORCH, "other", blocked)
@@ -8085,9 +8123,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual((state()["state"], state()["ref"]), ("blocked", current))
         new = self.post("ANSWER", self.ORCH, "worker", current, "disposition: RESUME")
         self.assertEqual(state()["resume"], new)
-        self.post("ACK", self.DEPLOYER, reply_to=new, body="admitted: 12:03")
+        self.post("ACK", self.DISPATCHER, reply_to=new, body="admitted: 12:03")
         self.assertEqual(state()["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=new, body="delivered: 12:04")
+        self.post("ACK", self.DISPATCHER, reply_to=new, body="delivered: 12:04")
         self.assertEqual(state()["state"], "active")
 
     def test_retained_block_does_not_transfer_to_replacement(self):
@@ -8118,19 +8156,19 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(self.states()["A-1"]["state"], "proof")
 
     def test_task_ready_held_a_delivered_ruling_on_a_blocked_card_is_active_again(self):
-        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the deployer's
+        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the dispatcher's
         # `delivered:` ACK confirmed it in the chat, yet the card still read blocked.
         self.reserve("A-1", "h-a1")
         blocked = self.post("BLOCKED", "h-a1", body="BLOCKED need a ruling", minutes_ago=9)
-        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, reply_to=blocked,
+        ruling = self.post("RULING", self.ORCH, to=self.DISPATCHER, reply_to=blocked,
                            body="RULING A-1: refuse the case", minutes_ago=7)
-        self.post("RULING", "someone-else", to=self.DEPLOYER, reply_to=blocked, body="RULING", minutes_ago=7)
+        self.post("RULING", "someone-else", to=self.DISPATCHER, reply_to=blocked, body="RULING", minutes_ago=7)
         self.assertEqual(self.states()["A-1"]["state"], "blocked, reply waiting")
         # Admitted is not delivered (it counts as open), and a delivery of another post does not count.
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
-        self.post("ACK", self.DEPLOYER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
+        self.post("ACK", self.DISPATCHER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        delivered = self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
+        delivered = self.post("ACK", self.DISPATCHER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"], found["ref"]), ("active", None, delivered))
         # A later BLOCKED blocks the card again.
@@ -8166,34 +8204,34 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("STATUS", "h-a1", body="still waiting", minutes_ago=4)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"]), ("active", resume))
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 12:00", minutes_ago=2)
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 12:00", minutes_ago=2)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"]), ("active", None))
 
     def test_task_ready_held_a_late_delivered_ack_does_not_hide_the_holders_next_stop(self):
-        # Plan 126, 7 Dec 2026: the deployer ACKed delivery after the chats had already answered
+        # Plan 126, 7 Dec 2026: the dispatcher ACKed delivery after the chats had already answered
         # their RESUMEs, and READY-PROOF and BLOCKED read as active.
         for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
             self.reserve(card, holder)
             self.post("BLOCKED", holder, body="BLOCKED need a ruling", minutes_ago=9)
             resume = self.post("RESUME", self.ORCH, to=holder, body="go", minutes_ago=8)
-            self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: 11:52", minutes_ago=7)
+            self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: 11:52", minutes_ago=7)
             self.post(stop, holder, reply_to=resume, body=stop, minutes_ago=5)
-            self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 11:53", minutes_ago=2)
+            self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 11:53", minutes_ago=2)
         found = self.states()
         self.assertEqual((found["A-1"]["state"], found["A-1"]["deliver"]), ("proof", None))
         self.assertEqual((found["A-2"]["state"], found["A-2"]["deliver"]), ("blocked", None))
 
     def test_task_ready_held_reads_acks_that_reply_by_message_id(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
         self.assertEqual((self.states()["A-1"]["state"], self.states()["A-1"]["chat"]),
                          ("active", "https://chatgpt.com/c/y"))
         self.post("READY-PROOF", "h-a1", body="READY-PROOF")
         resume = self.post("RESUME", self.ORCH, to="h-a1", body="go")
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{resume}", body="admitted: 12:00")
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{resume}", body="delivered: 12:01")
         self.assertEqual(self.states()["A-1"]["state"], "active")
 
     def test_task_ready_held_not_stale_with_a_push_in_a_recorded_code_repository(self):
@@ -8280,9 +8318,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-6", "h-a6")
         self.post("READY-PROOF", "h-a6", body="READY-PROOF")
         resume = self.post("RESUME", self.ORCH, to="h-a6", body="go")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: now")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: now")
         self.assertEqual(self.admissions(6, 6), [])
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: now")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: now")
         self.assertEqual(self.admissions(6, 6), [])
 
     def test_task_ready_free_seventh_resume_stays_queued_until_a_slot_opens(self):
@@ -8292,16 +8330,16 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("READY-PROOF", "h-a7", body="READY-PROOF")
         self.post("RESUME", self.ORCH, to="h-a7", body="go")
         self.assertEqual(self.admissions(6, 6), [])
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-1")
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-1")
         self.assertEqual(len(self.admissions(6, 6)), 1)
         self.assertIn("ADMIT RESUME", self.admissions(6, 6)[0])
 
     def test_task_ready_free_limits_new_starts_per_tick(self):
         self.assertEqual(len(self.admissions(6, 6, per_tick=2)), 2)
 
-    def test_task_ready_lane_limits_come_from_the_deployer_line(self):
+    def test_task_ready_lane_limits_come_from_the_dispatcher_line(self):
         from otto_dev import _dev_lane_limits
-        text = ("# Lane\n\n## Roles\n\n- **Deployer:** `h3-deployer` (pilot). Plans: 66, 67 and 116. "
+        text = ("# Lane\n\n## Roles\n\n- **Dispatcher:** `h3-deployer` (pilot). Plans: 66, 67 and 116. "
                 "At most 6 open writers and 2 new starts per 10-minute tick.\n")
         order, cap, per_tick, _ = _dev_lane_limits(text)
         self.assertEqual((order, cap, per_tick), ([66, 67, 116], 6, 2))
