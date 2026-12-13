@@ -55,3 +55,16 @@ A real-project render and export receipt is NOT RUN: it needs a Chrome path and 
 | Q10 integrated journey | **NOT RUN, gated.** Needs the joined Tier 1 legs and the hosted journeys on the frozen cut (App `direct-journey.yml`, Agent `journey.yml`) plus the native legs; the quick-journey case (QJ-1) is the known blocker. Gap: none; scheduled in the run sheet. |
 | Q11 exact served version and manifest | **readbacks done, final read NOT RUN.** The served manifest, the App identity finding and the R17 App rebind were read on 12 Dec ([qp2-baseline-2026-12-12](qp2-baseline-2026-12-12.md)). The final exact read happens after publication and the owner decision; QP-2 is awaiting the owner's signature. Gap: none. |
 | Q12 friction and speed | **NOT RUN, limit stated.** Tier 2. No prior-release speed comparison was taken; the only measurements are CI shard times (about 75 to 115 minutes per Agent shard before #787, faster after). The comparison needs QP-4 on the frozen candidate. Gap: none. |
+
+## Same-commit rerun classification, Agent `20b5a48e` (13 Dec)
+
+CI run `49103166892`, attempt 2 against attempt 1, read by id from the shard logs (board comments 7674208303 and 7674208542).
+
+| id | attempt 1 | attempt 2 | class |
+|---|---|---|---|
+| `test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[oversize]` | failed | passed | intermittent |
+| `test_edit_inputs.py::test_three_edit_image_references_are_admitted` | failed | failed | reproducible under the #787 shards |
+| `test_installer_r0_entry.py::test_public_cli_log_becoming_unwritable_cannot_block_manager_recovery` | failed | failed | reproducible under the #787 shards |
+| `test_installer_r0_entry.py::test_sigkill_in_manager_stop_real_cli_rerun_recovers` | failed | failed | reproducible under the #787 shards |
+
+The Lead takes the fix (card QG-4). Q1 stays red by id until a new main passes. The full baseline-diff of attempt 2 against the served run is not recorded here.
