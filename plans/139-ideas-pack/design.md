@@ -117,11 +117,23 @@ A typed Runtime `origin` field is decision D4. The recommendation is not yet: no
 
 **Missing:**
 
-1. **The inspected subject.** The host knows when the inspector shows a shot occurrence (App r18 `src/tools/video-editor/components/PropertiesPanel/PropertiesPanel.tsx:285-291`), but extensions cannot learn which shot or occurrence is inspected, or read its revision metadata. Add `subject: {kind, id, occurrenceId?}` to the inspector-section render context, and a `when` predicate on it.
+1. **The inspected subject.** Clicking a shot's footage or its tab on the timeline already selects the shot (astrid-app #439, astrid-dev#3289, merged to `release/17/main` as 4ed3e078 and carried by App r18). The path is:
+   - the shot body and tab call `onSelectShotGroup` (App r18 `src/tools/video-editor/components/TimelineEditor/ShotGroupOverlay.tsx:128-145,320-339`);
+   - `handleSelectShotGroup` sets the inspector target `{kind: 'shotOccurrence', occurrenceId, shotId, revisionId, …}` (`src/tools/video-editor/components/TimelineEditor/TimelineCanvas.tsx:928-942`);
+   - the inspector shows the occurrence and its `metadata.plan` rows (`src/tools/video-editor/components/PropertiesPanel/PropertiesPanel.tsx:169-213,285-310,540`).
+
+   The host already passes this selection to inspector sections (`PropertiesPanel.tsx:46-91,528`; the `shotOccurrence` snapshot is typed at `src/tools/video-editor/runtime/extensionSurface.ts:861-892`), but the wrapper drops it: `render: (ctx, _sel) => originalRender(ctx)` (`extensionSurface.ts:935`). So extensions cannot learn which shot is inspected. Forward the snapshot to the section's renderer, and add a `when` predicate on its `kind`, so the same click shows the brief card and the ideas section.
 2. **Task state.** No task member exists on `ctx`. Add a read-only `ctx.creative.tasks.get(ids)` and `subscribe(ids, listener)`, backed by the host's existing event poller.
 3. **Running a pack command.** There is no path from an extension to an Agent command: `invokeProcess` returns "not available until M12" (App r18 `src/tools/video-editor/runtime/extensionContextFactory.ts:542-551`), and no RPC member exists. The App already reaches the local Agent bridge for tasks, the catalog and ACP chat. Its base is `/api/astrid` (App r18 `src/integrations/runtime/connection.ts:17-18,88-89`), used by the route modules in `src/integrations/astrid/` (`taskRoutes.ts`, `acpRoutes.ts`).
 
    Add `ctx.packCommands.run(command, args)`. It is limited to commands the extension's own pack marks `app: true` in its manifest, and it runs through the Agent bridge on loopback. This is the security-relevant part; see decision D3. Without it, buttons fall back to putting the exact command in the chat box, as Plan 126's card does with "Ask about this shot" (App p126 `src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx:225`).
+
+   **Where `/api/astrid` is served (IP-1).** In the local workspace, Vite proxies `/api/astrid/*` to `127.0.0.1:VITE_ASTRID_BRIDGE_PORT` (App r18 `config/vite/astridBridgeProxy.ts:26,75`), and the launcher sets that port to the Runtime's own port (`scripts/dev-local-workspace.mjs:703-708`). In the hosted build the Runtime's browser door serves `/api/astrid/*` through a route allowlist and forwards chat routes to the chat service (Runtime r18 `runtime_protocol/door.py:25,243-250`). So no Agent HTTP server sits behind `/api/astrid` today. The bridge therefore needs a new door route that forwards to a local Agent command process, in the way the door already forwards ACP chat; IP-8 builds it there.
+4. **A shot badge, for the timeline band and the Shots panel.** Two host surfaces show a shot, and no contribution kind lets a pack decorate either:
+   - The shot band label on the timeline. Plan 126 TS-23 puts its plan chip there (App p126 `src/tools/video-editor/components/TimelineEditor/ShotGroupOverlay.tsx:44-54,193-194`). A `timelineOverlay` cannot replace it: version 1 is ruler-only, with no track or shot anchor (App r18 `src/sdk/video/families/timelineOverlays.ts:13-15`).
+   - The Shots panel's row for each shot. astrid-app #438 (astrid-dev#3288, merged to `release/17/main` as 3de9fdba and carried by App r18) lists the open timeline's shot occurrences there: the editor publishes them to a small store (`src/shared/state/timelineShotsStore.ts:9-30`; published from `src/tools/video-editor/components/AstridTimelineEditor.tsx:136-141`), and `TimelineShotOccurrenceList` renders one row per occurrence, where a click seeks (`src/features/editor/components/TimelineShotOccurrenceList.tsx:12-44`; `ShotsPanelContent.tsx:162,219`). The panel renders outside the editor runtime, so it sees no contributions.
+
+   Add a `shotBadge` contribution: `render(ctx, {shotId, occurrenceId})` returns a small node, and optional `filters: [{id, label}]` with `matches(filterId, shot)`. The host renders badges inside the band label (where TS-23's chip sits) and, through the published store, at the end of each Shots panel row, each inside the existing contribution error boundary. The Shots panel shows the contributed filters above its list and hides rows that do not match. A row click keeps seeking and also selects the occurrence, so the inspector shows the brief card and ideas, as a timeline click does.
 
 ### P5. Pack-declared CLI commands — needed
 
@@ -153,14 +165,14 @@ A typed Runtime `origin` field is decision D4. The recommendation is not yet: no
 
 ## 3. Storage: options and recommendation
 
-The owner asked whether the pack needs its own table or database. On 13 Dec 2026 they also confirmed that packs will be allowed their own tables, with core tables and rows protected. That work is [Plan 57](../57-pack-database-extensions/plan.md) (packs extend the database; target milestone 0.3). Pack tables are therefore the end state for this pack's records. Until Plan 57 lands, the records are Runtime project documents, shaped so that each one becomes a table row with no redesign (see "Table-ready rules" below).
+The owner asked whether the pack needs its own table or database. On 13 Dec 2026 they also confirmed that packs will be allowed their own tables, with core tables and rows protected. That work is [Plan 57](../57-pack-database-extensions/plan.md) (packs extend the database; target milestone 0.3). Pack tables are therefore the end state for this pack's records. Until Plan 57 lands, the records are Runtime project documents, shaped so that each one becomes a table row with no redesign (see "Table-ready rules" below). Plan 57's recommended design ([its design.md](../57-pack-database-extensions/design.md)) gives each pack one Runtime-managed SQLite file per project, and a documents-to-tables import that this pack ships; "How the move to tables works" below follows it.
 
 | Concern | A. Shot or timeline metadata, namespaced per pack | B. Runtime project documents | C. Manifest-declared `documents` format | D. New table |
 | --- | --- | --- | --- | --- |
 | Exists today | Yes. Shot plans live at `metadata.plan` (Agent r18 `astrid/sdk/shot_plan.py:1-14`) | Yes: API, Agent SDK and CLI, App `ctx.creative.documents` | Declaration only; no consumer links it to B | No. Pack databases are refused (`canonical.py:892-895`) |
 | `.astrid` archives | Free: the whole bundle travels (test `tests/sdk/test_shot_plan.py:309`) | Needs P1.5, through Plan 137; a precedent exists for transcripts | Same as B | New export and import code |
 | Import re-ids shots | Free: metadata moves with the shot | Rewrite `subject.id` with the import id map | Same as B | New remap |
-| Revision history and undo | Every write is a timeline revision | Version counter only. Old versions are kept? **Pending (IP-1)** | Same as B | Whatever is built |
+| Revision history and undo | Every write is a timeline revision | Version counter only. Old versions are not kept: an update overwrites the content in place (Runtime r18 `runtime_protocol/service.py:5522`), there is no history table or delete route, and an idempotency receipt keeps the response body for 24 hours only (`runtime_protocol/store.py:4038-4071`) | Same as B | Whatever is built |
 | Async writeback | Commits into the timeline the creator is editing: the risk Plan 66 named | Touches only the record. The timeline changes only on an explicit action | Same as B | Same as B |
 | Concurrency | Guarded commit on the whole timeline head; conflicts with editor sessions | CAS per record (409 and retry) | Same as B | Whatever is built |
 | Subjects other than shots and clips | No (tasks, media and project have no timeline home) | Any subject id | Same as B | Any |
@@ -175,7 +187,7 @@ The owner asked whether the pack needs its own table or database. On 13 Dec 2026
 
 - **One record per idea.** Writebacks to different ideas never conflict, each idea keeps its own version, and two attempts of the same idea serialise on its CAS.
 - **One brief per shot,** with id `stable_document_id(project, "ideas.brief", shot_id)` so the subject lookup is a direct get.
-- Document content size limits: **Pending (IP-1)**. Attempts store the filled request (section 5), so the limit must be known.
+- **Size.** Runtime sets no content limit for ordinary document kinds; only transcripts (1 MiB) and app state (16 KiB) have one (Runtime r18 `runtime_protocol/service.py:143,5035,5079-5080,5399-5400`). The ceiling is the 64 MiB JSON request body (`runtime_protocol/server.py:267,337-345`). But listing reads every matching row of the project before paging (`service.py:5461-5472`), so large records slow every list. The pack therefore sets its own limits in `records.py`: 256 KiB per idea record and 64 KiB per stored request, refused with a clear error naming the idea. An idea that would exceed them needs fewer attempts kept inline, which the move to tables removes, since each attempt becomes its own row.
 
 ### Table-ready rules (so the move to Plan 57 tables is a data copy, not a redesign)
 
@@ -187,22 +199,34 @@ Every rule below holds from the first release of the pack. Plan 57's PD-9 relies
    - input rows gain an `id` (`i1`, …), assigned on add and never reused.
 
    Section 4's input rows take that `id`. Positions are never used as identity.
-2. **References are typed ids in their own fields, never paths or embedded copies.** That covers `subject {kind, id, occurrence_id}`, `task_id`, `run_id`, media ids and other records' ids. These become foreign keys to protected core resources and to the pack's own tables. A reference to something deleted is kept and flagged, never silently dropped. The delete rule is Plan 57's to set; see "Asks of Plan 57" below.
-3. **Filterable fields are top-level scalars,** for example `subject.kind`, `subject.id`, `done`, `archived`, `rev` and `updated_at`. No filter reaches into nested JSON, so each one maps to an indexed column. Derived state (planned, running, failed, generated, selected, on timeline) is computed when read and never stored, so there is nothing to keep in sync when the storage changes.
+2. **References are typed ids in their own fields, never paths or embedded copies.** That covers `subject {kind, id, occurrence_id}`, `task_id`, `run_id`, media ids and other records' ids. These become Plan 57 typed reference columns for core resources, and SQL foreign keys for the pack's own tables. A reference to something deleted is kept and reads as missing, never silently dropped; core deletes never cascade into pack data (Plan 57 design § 3.4). A part of another record is named `<document id>#<part>` (for example `#r1`); in tables it becomes a foreign key to that child row, `(idea_id, id)`. Another pack that refers to an idea or a result does so through the Ideas pack's exported read projection (Plan 57 design § 3.7). The shot subject `follow`s the shot; media, tasks and runs are always pinned.
+3. **Filterable fields are top-level scalars,** for example `subject.kind`, `subject.id`, `done`, `archived`, `rev` and `updated_at`. No filter reaches into nested JSON, so each one maps to an indexed column. An idea's derived state (section 5) is computed when read and never stored, so there is nothing to keep in sync when the storage changes. Its inputs are stored: each attempt's `last_state`, the latest Runtime task state, written when the panel sees the task event and on read, becomes an indexed column, so counts by task state are one query, as fresh as that write; `chosen` and `on timeline` come from the timeline snapshot the editor already holds.
 4. **One record module.** Every read and write goes through `astrid/packs/ideas/records.py` (IP-11), with a small interface: get, list(filter), put with an expected revision, archive. Nothing else in the pack, the CLI or the editor extension touches storage directly. The move to tables replaces that module only.
 5. **Per-record expected revision on every write.** This matches Plan 57's row-level expected revisions (PD-4). No write spans two records except through an explicit batch.
 6. **A populated fixture.** IP-21 keeps a document-backed project fixture: ideas with attempts, results, done marks, archived ideas and a dangling task reference. Plan 57's PD-9 migrates exactly this fixture and proves every id and every reference survives.
+7. **Kinds carry the pack's prefix.** Record kinds are always `ideas.<format>`. Plan 57 imports only kinds whose prefix is the importing pack's id, so this prefix is what lets the pack take its documents with it.
+8. **The document id and version carry over.** Each row keeps its `document_id` as its key and its document `version` as its row version, so an expected revision held by an open panel stays valid across the move.
 
 ### Asks of Plan 57 from this pack
 
-Plan 57's design (PD-1, PD-2) should answer these, because this pack needs them:
+Plan 57's design (PD-1, PD-2) should answer these, because this pack needs them. Its answers, in [Plan 57 design § 9](../57-pack-database-extensions/design.md#9-answers-to-plan-139s-asks), follow each ask in italics.
 
-- **References from pack rows to protected core resources** (shot occurrences in timeline revisions, Runtime tasks, CAS media). Which reference kinds are allowed, and what a reference does when its target is deleted: restrict, keep as a tombstone, or set to null.
-- **Indexed queries with counts** by subject and by state across a project, for the editor's filter and counts.
-- **Row change events** an App extension can subscribe to, so that an idea card updates when its run finishes (PD-5).
-- **Archive carriage** of rows whose subject is in an exported timeline, with ids rewritten on import (PD-6, with [Plan 137](../137-predictable-timeline-archives/plan.md)).
-- **A documents-to-tables migration step** that a pack can ship: read its own documents, write rows in one transaction, keep a read fallback until the migration is recorded, and support rollback.
-- **Writes from an App extension** to its own pack's rows through the mediated API. This ties in with this plan's D3.
+- **References from pack rows to protected core resources** (shot occurrences in timeline revisions, Runtime tasks, CAS media). Which reference kinds are allowed, and what a reference does when its target is deleted: restrict, keep as a tombstone, or set to null. *Typed reference columns for shot (with occurrence), clip, media, task, run, generation with its variant, project, timeline and document, each `follow` or `pinned`, checked on write; another pack's data only through its exported projection. On delete the row is kept as a tombstone and the reference reads as missing; there is no restrict and no automatic null. An import keeps a reference whose target is missing and lists it in its receipt, which is how this pack's fixture's dangling task reference survives.*
+- **Indexed queries with counts** by subject and by state across a project, for the editor's filter and counts. *Indexes declared in the pack's migrations, and a structured query with filters, `count` and `group_by`. Task-derived state is the indexed `last_state` (rule 3), as fresh as its last write; timeline-derived state comes from the timeline snapshot.*
+- **Row change events** an App extension can subscribe to, so that an idea card updates when its run finishes (PD-5). *A per-namespace change feed with a cursor and a held wait, and `ctx.packData.subscribe`. Run completion itself still arrives as a task event (P4.2); the reconcile it triggers writes rows, which the feed then reports.*
+- **Archive carriage** of rows whose subject is in an exported timeline, with ids rewritten on import (PD-6, with [Plan 137](../137-predictable-timeline-archives/plan.md)). *Plan 57 supplies row export and import primitives that rewrite declared reference columns through the archive's id map; the pack declares `idea` and `brief` as archive roots. What is selected and disclosed, orphans, collisions and a target without the pack are Plan 137's writer's choices, settled in Plan 57's PD-6.*
+- **A documents-to-tables migration step** that a pack can ship: read its own documents, write rows in one transaction, keep a read fallback until the migration is recorded, and support rollback. *Yes: declare, fence the kinds, copy in one transaction on the pack's file, publish, with recovery after a crash at any step and rollback until the first table write ("How the move to tables works" below).*
+- **Writes from an App extension** to its own pack's rows through the mediated API. This ties in with this plan's D3. *`ctx.packData.batch`, scoped to the extension's own pack, with expected versions and an idempotency key. On a local machine this guards against mistakes, not malice, because extensions share the App's privileges. Such writes skip the Python validation in `records.py`, so the field writes D3 (a) or (b) allows rely on the extension's own checks and, once in tables, on table constraints.*
+
+### How the move to tables works
+
+This follows Plan 57's documents-to-tables protocol ([Plan 57 design § 8](../57-pack-database-extensions/design.md#8-documents-to-tables)).
+
+1. **A new pack version declares storage.** Its manifest gains a `storage` section with `import_documents: [idea, brief]`, and migrations `0001_init.sql` (tables `idea`, `idea_input`, `idea_attempt`, `idea_result`, `brief`, `brief_input`, `brief_step`, with indexes on subject, `done`, `archived_at` and `last_state`) and `0002_import_documents.sql`, which reads the Runtime's `_astrid_import` table with `json_extract`. A new `idea_revision` table starts recording each `rev`'s want-fields from then on.
+2. **The Runtime moves the data, per project, on first use.** It fences `ideas.idea` and `ideas.brief` (document writes get a retryable 409), copies every record into rows in one transaction on the pack's file, checks every reference, records the migration, then lifts the fence onto the tables.
+3. **The pack switches with it.** `records.py` reads the namespace state: documents before the switch, tables after. Its `put` becomes a batch: an update of the idea row with its expected version, plus the child-row changes. The reserve step (section 5) is one such batch, so two concurrent runs of one idea still conflict on the idea row and only one reserves. Nothing else changes: commands, panel and protocol use the same ids, `rev`, attempts and results.
+4. **The documents stay** as a frozen read-only copy until the creator purges them. Until the first table write, the creator can go back to documents.
+5. **`ideas migrate` stays for `metadata.plan` only.** Moving records into tables is the pack's storage migration, not a command the creator runs.
 
 ## 4. Records
 
@@ -215,8 +239,8 @@ Plan 57's design (PD-1, PD-2) should answer these, because this pack needs them:
   "name": "Masked variation",
   "rev": 2,
   "instructions": "Keep the performance; replace only the lenses.",
-  "inputs": [{"media": "sha256:…", "use": "mask", "note": "Lens mask from the previs."},
-             {"make": "a still of the left lens reflecting Neo", "use": "keyframe", "at": 1.5, "note": "Still to make."}],
+  "inputs": [{"id": "i1", "media": "sha256:…", "use": "mask", "note": "Lens mask from the previs."},
+             {"id": "i2", "make": "a still of the left lens reflecting Neo", "use": "keyframe", "at": 1.5, "note": "Still to make."}],
   "inherit_brief_inputs": true,
   "binding": {"kind": "recipe", "entry": "h3", "template": "regional-mask",
               "set": {"strength": 0.6}, "placement": null},
@@ -234,7 +258,7 @@ Plan 57's design (PD-1, PD-2) should answer these, because this pack needs them:
 
 **Identity:**
 
-- The id is the Runtime `document_id`, from `records.new_id()` (`document:<uuid>`).
+- The id is the Runtime `document_id`, from `records.new_id()` (`document:<uuid>`). It stays the idea's key when the record becomes a table row (table-ready rule 8); attempts become rows keyed `(idea, n)`, results `(idea, id)` and inputs `(idea, id)`. The brief keeps its stable document id as its key, with a unique index on its shot, so `ideas brief` still finds it directly. An archive import into another project may give ideas new ids; Plan 137's writer rewrites every declared reference to them.
 - Commands also accept a short handle: `SHOT/<prefix>`, the shortest unique prefix (at least 6 hex characters) of the uuid among that shot's ideas, in the style of media short ids. It is computed, never stored, so concurrent `add` commands cannot collide. (A stored per-shot counter was rejected: with one record per idea there is no safe place to allocate it.)
 
 **`rev` (the revision).** It counts changes to "what we want":
@@ -329,7 +353,14 @@ The `recipe` binding builds a fill context through P6 and hands it to the existi
 
 **Crash after step 2.** The attempt stays `submitting` with no task id. The next `ideas sync` or `ideas run` resubmits **the stored request** with the same key. Runtime then either returns the task it already admitted or admits exactly one (Runtime r18 `runtime_protocol/store.py:3296-3307`). A changed request under the same key would be refused with 409; that is why the attempt stores the request, not just the idea.
 
-**Pending (IP-12): replay after the 24-hour window.** Keys are permanent, but replay bodies are kept for 24 hours (Runtime r18 `runtime_protocol/idempotency.py:3-6,17`). The behaviour of a replay after that window must be verified. Until then, a `submitting` attempt older than 24 hours is shown as `unknown` with "link the task by hand".
+**Replay after the 24-hour window (settled by reading the source; IP-12 tests it).** Keys are permanent, and replay bodies are kept for 24 hours (Runtime r18 `runtime_protocol/idempotency.py:1-27`). A task can never be admitted twice under one key, because runs are unique on `(project_id, idempotency_key)` (`runtime_protocol/canonical_schema.py:83-87`). When the stored request is resubmitted with the same key:
+
+- no task was admitted yet (the crash came before step 3): Runtime admits exactly one;
+- the task is still `queued`, `running` or `cancel_requested`: Runtime returns it, at any age (`runtime_protocol/store.py:3289-3295`);
+- the task is terminal and its receipt is older than 24 hours, or its stored spec has been retired: Runtime returns 409 `idempotency_window_expired`, and "the command was not executed again" (`store.py:3205-3210,3305`; `idempotency.py:60-67`);
+- the request differs: 409 "idempotency key was already used with different input" (`store.py:3233-3240`).
+
+On `idempotency_window_expired`, `ideas sync` finds the task by its key: every task resource carries its run's `idempotency_key` (`contract/schemas/task.json:6,17`; `runtime_protocol/service.py:8252`), so the pack pages `GET /v1/projects/{project_id}/tasks` (`contract/openapi/workspace-v1.yaml:239-265`) until it finds the key, then records the task id as step 4 would have. The attempt shows `unknown`, with "link the task by hand", only if no task carries the key.
 
 **Double-click in the panel** is the same path: the second call stops at step 1 or 2.
 
@@ -384,8 +415,17 @@ The pack ships one editor extension, `haus.astrid.ideas`: manifest `ui.ideas` wi
 
 ### Contributions
 
-1. **Shot inspector section** (`inspectorSection`, `before-default`, shown when the inspected subject is a shot occurrence; P4.1). From top to bottom:
-   - **Brief card.** This is Plan 126 TS-23's card moved into the pack, with the same content: overall note, line, on screen, method, steps as a checklist, inputs as thumbnails with tag chips, and dashed slots for `make` (App p126 `src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx:161-229`).
+Four front-end elements already tie a shot to the video editor's timeline. The pack keeps every one and extends it; none is lost when the shot plan leaves core:
+
+| Element today | Source | In the pack |
+| --- | --- | --- |
+| Clicking a shot's footage or tab selects the shot and shows its plan in the inspector | astrid-app #439 (astrid-dev#3289), App r18 `ShotGroupOverlay.tsx:128-145,320-339` → `TimelineCanvas.tsx:928-942` → `PropertiesPanel.tsx:285-310,540` | The same click shows the brief card and the ideas section (contribution 1), through P4.1 |
+| The inspector's shot plan card | Plan 126 TS-23, App p126 `src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx:161-229`; on release mains, the read-only rows at App r18 `PropertiesPanel.tsx:169-213` | The brief card at the top of contribution 1 |
+| The plan chip on the shot band | Plan 126 TS-23, App p126 `src/tools/video-editor/components/TimelineEditor/ShotGroupOverlay.tsx:44-54,193-194` | The ideas chip (contribution 2), through P4.4 |
+| The Shots panel listing the timeline's shots | astrid-app #438 (astrid-dev#3288), App r18 `src/features/editor/components/TimelineShotOccurrenceList.tsx:12-44`, `ShotsPanelContent.tsx:162,219` | An ideas summary and state filter on each row (contribution 3), through P4.4 |
+
+1. **Shot inspector section** (`inspectorSection`, `before-default`, shown when the inspected subject is a shot occurrence; P4.1). It appears on the same click that selects a shot today, from the timeline or from a Shots panel row. From top to bottom:
+   - **Brief card.** This is Plan 126 TS-23's card moved into the pack, with the same content: overall note, line, on screen, method, steps as a checklist, inputs as thumbnails with tag chips, and dashed slots for `make` (App p126 `src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx:161-229`). It replaces the host's read-only "Shot plan" rows (App r18 `PropertiesPanel.tsx:169-213`).
    - **Filter bar.** All · Draft · Pending · Queued or running · Failed · Completed · Chosen, plus a Done / Not done toggle and an archived toggle. These map onto the derived states: Queued or running covers `submitting`, `queued`, `running` and `unknown`; Completed is `--completed`. The choice is kept per user in extension settings (`ctx.services.settings`).
    - **Idea cards,** newest first, with chosen ideas pinned at the top. Each card has:
      - a header with the name, a state chip coloured from Plan 126's status palette (TS-2 colours) and a done check;
@@ -397,8 +437,11 @@ The pack ships one editor extension, `haus.astrid.ideas`: manifest `ui.ideas` wi
 
      An idea with no attempts shows **Run**. A result already placed shows "On timeline"; the chosen one shows "In use".
    - **Add idea:** an inline form for name, instructions and inputs, the inputs chosen from the asset panel by dragging.
-2. **Shot band chip** (`timelineOverlay`). It replaces TS-23's plan chip (App p126 `src/tools/video-editor/components/TimelineEditor/ShotGroupOverlay.tsx:11`) and shows "3 ideas · 1 running · 1 in use", with a hover summary.
-3. **Ideas panel** (`panel` in the asset panel). It lists ideas across the timeline with the same filters and project-wide counts. #4325's "planned, queued, running, failed, ready for review and selected" map to `pending`, `queued`, `running`, `failed`, `generated` and `chosen` ([#4325](https://github.com/banodoco/astrid-dev/issues/4325)). Clicking an idea selects its shot.
+2. **Shot band chip** (`shotBadge`, P4.4, on the band label). It replaces TS-23's plan chip, which sits beside the status chip on the shot band (App p126 `src/tools/video-editor/components/TimelineEditor/ShotGroupOverlay.tsx:44-54,193-194`), and shows the shot's ideas with counts and state, for example "3 ideas · 1 running · 1 in use", with a hover summary. It is not a `timelineOverlay`: those are ruler-only in version 1 (App r18 `src/sdk/video/families/timelineOverlays.ts:13-15`).
+3. **Shots panel rows** (`shotBadge`, P4.4, in the Shots panel). Each row of the timeline's shot list (App r18 `src/features/editor/components/TimelineShotOccurrenceList.tsx:26-41`) shows the same summary as the band chip. The pack contributes the same state filters as the inspector's filter bar, and the panel shows only the shots with matching ideas. A row click keeps seeking and also selects the shot, so the inspector shows contribution 1.
+4. **Ideas panel** (`panel` in the asset panel). It lists ideas across the timeline with the same filters and project-wide counts. #4325's "planned, queued, running, failed, ready for review and selected" map to `pending`, `queued`, `running`, `failed`, `generated` and `chosen` ([#4325](https://github.com/banodoco/astrid-dev/issues/4325)). Clicking an idea selects its shot.
+
+**Freshness.** Runtime documents emit no change events, and `ctx.creative.documents.onChange` fires only for writes made through that surface (App r18 `src/sdk/context.ts:108-109`; Runtime r18 `runtime_protocol/canonical_schema.py:97-101`). So while records are documents, the panel re-reads the ideas of the shots on screen when a task event for one of their attempts arrives (P4.2), when the panel gains focus, and every 10 seconds while it is visible. An edit made by the agent therefore appears within about 10 seconds. Plan 57's change feed replaces the poll once the pack is on tables.
 
 ### Who writes
 
