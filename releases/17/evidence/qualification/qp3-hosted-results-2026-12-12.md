@@ -31,3 +31,14 @@ Records only. No candidate verdict, no freeze. Hosted runs dispatched under Lead
 - Agent Lanes `test_shared_redo_rechecks_source_archive_at_acceptance`: dependable [ANSWER 7662831255](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7662831255): intermittent, about one run in four, because revision ids carry a random suffix and `shot_closure` orders by id; both failures in 12 instrumented runs had the `source` revision first. Disposition: fix the test; quarantine is not available. Proposed fix is test-only.
 - Both stay red by id for Q1 until a fix lands and is re-read on a hosted run.
 - App after #445 and #446 (head `0a22598b`): Lanes still fails. `checkout-lanes` now fails at the Playwright install step: "does not support chromium on ubuntu26.04-x64". `quick-journey` now fails in the seed fixture at `harness.ts:811`; the likely cause is a missing Runtime venv, not established. Vitest 21,665 of 21,666 (the inherited `workflowPins` id).
+
+## Re-reads after lane fixes (13 Dec)
+
+Run ids were posted on #2757 before reading (comment 7662949173). Push runs already existed on the new heads and were used instead of new dispatches.
+
+| Repo | Head | Run | By-ID result |
+|---|---|---|---|
+| astrid-runtime | `8d039c747e8d339aea1f95e8e44962edcdb37ab4` (after #164) | ci.yml 49046608707 | Against cut run 47132440520: 0 regression, 0 no-baseline, 0 fixed in unit ubuntu (477 inherited), unit macOS (476), portability ubuntu (7), portability macOS (8) and sandbox (488). Three jobs report 2 "missing" ids: `tests/test_runtime_boundary.py::test_workspace_inspection_forwards_selected_admission_budget_without_changing_report[False-None-120.0]` and `[True-None-120.0]`. They are renamed, not lost: #164 raised the default admission timeout from 120 to 600 s, so the parametrization ids became `[False-None-600.0]` and `[True-None-600.0]`, which PASSED in the candidate log. darwin-native, typescript-client, windows-realm-publication, boundary and the three host-spawn jobs: success. |
+| astrid-app | `0a22598bb3baf0341ffbd0fc640a10174a7c60d1` (after #445, #446) | tests.yml 49043433283 | 21,666 tests, 21,665 passed, 1 failed: the inherited `workflowPins` id. |
+| astrid-app | `0a22598b` | e2e.yml 49043433241 | Same as the first read: 98 of 99 failing ids identical to the cut run 47132893920; the one new id `[chromium-desktop] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: individual-release` fails again, so it is reproducible (2 of 2 observations); cause not established. |
+| astrid-app | `0a22598b` | lanes.yml 49043433224 | Still red: `checkout-lanes` fails at the new Playwright install step ("does not support chromium on ubuntu26.04-x64"); `quick-journey` fails in the seed fixture at `harness.ts:811` (likely a missing Runtime venv, not established). |
