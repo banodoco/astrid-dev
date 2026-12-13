@@ -7090,6 +7090,18 @@ class DevBulletedReadyProofTests(unittest.TestCase):
         self.assertIsNone(otto_dev._dev_ready_bulleted(
             self.BODY, ("banodoco/astrid-runtime", "banodoco/astrid-agent")))
 
+    def test_a_one_bullet_proof_is_read(self):
+        import otto_dev
+
+        body = ("READY-PROOF EA-3c\n"
+                "- astrid-agent release/18/ea3c-parity-fixture " + "c" * 40 + " hosted Lanes run 9: witness PASSED.\n"
+                "claims left: (1) one timeout id unconfirmed until a rerun.\n")
+        block = otto_dev._dev_ready_bulleted(body)
+        self.assertTrue(block.startswith("READY-PROOF EA-3c banodoco/astrid-agent release/18/ea3c-parity-fixture "))
+        match = otto_dev._DEV_READY_PROOF.search(block)
+        self.assertEqual(match[3], "c" * 40)
+        self.assertIn("unconfirmed until a rerun", match[5])
+
     def test_a_single_block_proof_is_not_rewritten(self):
         import otto_dev
 
