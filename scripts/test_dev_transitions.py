@@ -7248,6 +7248,45 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual({card: item["state"] for card, item in self.states().items()},
                          {"A-1": "proof", "A-2": "blocked", "A-3": "stale"})
 
+    def test_holder_recording_a_fresh_unit_is_activity_and_a_replay_is_not(self):
+        # h3 TS-19a round 2 (#3162 7664395762): the holder recorded a new X unit on its own
+        # reservation and the card still read stale.
+        for card, holder, chat in (("A-1", "h-a1", "x:fresh-2"), ("A-2", "h-a2", "x:first")):
+            reservation = self.reserve(card, holder, chat=False, minutes_ago=200)
+            self.post("ACK", holder, reply_to=reservation, minutes_ago=190, body="chat: x:first\nbase: abc")
+            self.post("ACK", holder, reply_to=reservation, minutes_ago=5, body=f"chat: {chat}\nbase: def")
+        found = self.states()
+        self.assertEqual({card: (item["state"], item["chat"]) for card, item in found.items()},
+                         {"A-1": ("active", "x:first"), "A-2": ("stale", "x:first")})
+
+    def test_cloud_orchestrator_holding_cards_by_role_name(self):
+        # h3-orchestrator claims TS-19a and TS-19b under its role name, while its board posts carry
+        # its Claude session ID in from_session and the role in from (#2696, 13 Dec 2026).
+        from datetime import timedelta
+        from otto_dev import _dev_board_posts, _dev_holder_states
+
+        def cloud(kind, body, minutes_ago, reply_to="none"):
+            self.next_id += 1
+            self.comments.append({"id": self.next_id, "created_at": (
+                self.now - timedelta(minutes=minutes_ago)).isoformat(), "body": (
+                f"run: r\nmessage_id: m{self.next_id}\nfrom: {self.ORCH}\nfrom_session: session_X\n"
+                f"to: lead\nto_session: all\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")})
+            return str(self.next_id)
+
+        for card in ("A-1", "A-2"):
+            self.reserve(card, self.ORCH, minutes_ago=200)
+        cloud("STATUS", "A-1 and A-2 units running", 5)
+        cloud("READY-PROOF", "READY-PROOF A-1 head abc", 4)
+
+        def states(orchestrators):
+            return {item["card"]: item["state"] for item in _dev_holder_states(
+                _dev_board_posts(self.comments), self.PLAN, orchestrators, self.now)}
+
+        # Its STATUS is holder activity; its proof stops only the card it names.
+        self.assertEqual(states({self.ORCH}), {"A-1": "proof", "A-2": "active"})
+        # A `from` that is not a recorded orchestrator never stands in for the holder.
+        self.assertEqual(states(set()), {"A-1": "stale", "A-2": "stale"})
+
     def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
         # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
         # RESERVATION with its chat and base; after the switch the deployer saw `chat: none`.
@@ -7583,6 +7622,35 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                                             {self.ORCH}, self.now, {"A-1": push})
         self.assertEqual([item["state"] for item in found], ["active"])
         self.assertEqual(self.states()["A-1"]["state"], "stale")
+
+    def test_task_ready_held_reads_a_push_to_a_later_attempt_branch(self):
+        from datetime import timedelta
+        from unittest import mock
+        import otto_dev
+
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=self.PLAN)
+        pushed = (self.now - timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
+        older = (self.now - timedelta(minutes=300)).isoformat().replace("+00:00", "Z")
+
+        def api(method, path):
+            if path == "/repos/banodoco/astrid-agent/git/matching-refs/heads/task/66/A-1-":
+                return [{"ref": "refs/heads/task/66/A-1-2", "object": {"sha": "b2"}},
+                        {"ref": "refs/heads/task/66/A-1-old", "object": {"sha": "zz"}}]
+            if path == "/repos/banodoco/astrid-agent/commits/b2":
+                return {"commit": {"committer": {"date": pushed}}}
+            if path == "/repos/banodoco/astrid-agent/commits/zz":
+                return {"commit": {"committer": {"date": (self.now).isoformat()}}}
+            if path == "/repos/banodoco/astrid-agent/branches/task/66/A-1":
+                return {"commit": {"commit": {"committer": {"date": older}}}}
+            raise ValueError("404 not found")
+
+        pairs = {"banodoco/astrid-agent": "release/17/plan-66"}
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            # The newest of the bare branch and its numbered attempts; other suffixes are not attempts.
+            self.assertEqual(otto_dev._dev_branch_push(ctx, "A-1"), self.now - timedelta(minutes=15))
+            # A card whose id is a prefix of another (A-1 / A-10) never reads the other's branch.
+            self.assertIsNone(otto_dev._dev_branch_push(ctx, "A-9"))
 
     def admissions(self, cap, free, per_tick=2, candidates=("B-1", "B-2", "B-3")):
         from otto_dev import _dev_admissions
