@@ -1,0 +1,2 @@
+tests/stage1/test_zero_shim_execution_pack_deletion.py
+astrid/core/execution/generic_host.py

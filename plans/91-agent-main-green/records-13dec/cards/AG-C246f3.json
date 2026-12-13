@@ -1,0 +1,35 @@
+{
+ "card": "AG-C246f3",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three visualize route tests use the current grammar (presets, pinned-revision client, refused --occurrence) and the test of the retired --mode inputs lane is deleted with its citation and its covering refusal test.",
+ "cause": "The visualize CLI retired --view/--mode/--context and the filmstrip --occurrence route and now needs a client that can pin the published revision (cli_visualize.py:114, :779, :899). occurrence: exit 2 '--occurrence is not supported yet'; forwards-options: 'unrecognized arguments: --view overview'; navigation: 'needs a client that can pin the published revision' and a --context leg; inputs-defaults: 'unrecognized arguments: --mode inputs'. AG-C246 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent 2edfc629d (6 Dec 2026, 'Align SDK admission, docs and tests with the one-sheet visualize page': --view, --mode, --context-style flags retired; tests/core/rendering/test_timeline_visualize_cli_grammar.py asserts them refused); 8432d07e8 (5 Dec 2026, 'Reject unresolved visualize selectors', cli_visualize.py:779); f289318eb (27 Oct 2026, pinned-revision client, cli_visualize.py:114). The four tests last changed 4177f5c56 (14 Oct) and 590edc8cd (19 Oct).",
+ "ids": [
+  "tests/packs/rendering/test_timeline_route_integration.py::test_show_and_visualize_preserve_one_normalized_occurrence_target",
+  "tests/packs/rendering/test_timeline_route_integration.py::test_visualize_forwards_admitted_contact_and_motion_options",
+  "tests/packs/rendering/test_timeline_route_integration.py::test_visualize_inputs_defaults_to_native_filmstrip_but_explicit_contact_rejects",
+  "tests/packs/rendering/test_timeline_route_integration.py::test_visualize_show_navigation_projects_frame_and_timestamp_to_ranges"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_timeline_route_integration.py"
+ ],
+ "evidence": "AG-C246 a1: 'assert 2 == 0' with '--occurrence is not supported yet'; SystemExit 2 for --view and --mode; 'timeline visualization needs a client that can pin the published revision'. tests/core/rendering/test_timeline_visualize_cli_grammar.py passes (22).",
+ "notes": [
+  "occurrence: keep the show leg; the visualize leg asserts the refusal (exit 2 and the 'not supported yet; use --range' message). This changes that leg from forward to refuse, per 8432d07e8; X reads it. Note in the report that show navigation still emits `visualize --occurrence` (astrid/packs/timeline/cli.py:1425) and parser help advertises it (astrid/core/cli/domain_timelines.py:1193); do not edit them.",
+  "forwards-options: --view overview -> --preset overview, expecting preset 'overview' (cli_visualize.py:258); other forwarded options unchanged.",
+  "navigation: give _Client an open_bundle returning a bundle whose base_parent.revision_id is set, drop --context 1, and set the expected range to the no-context radius (119/30..121/30 at 30 fps, cli.py:2320); keep the frame/timestamp projection claims.",
+  "inputs-defaults (retired): delete test_visualize_inputs_defaults_to_native_filmstrip_but_explicit_contact_rejects citing 2edfc629d; covering refusal: tests/core/rendering/test_timeline_visualize_cli_grammar.py::test_retired_paired_filmstrip_flags_are_not_public_cli_routes[--mode].",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "Proof: the 3 retargeted ids pass, the deleted one is listed with its citation, then this file and tests/core/rendering/test_timeline_visualize_cli_grammar.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,41 @@
+{
+ "card": "AG-B16d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written diagnosis of 'project pack compiled element descriptor is invalid' in the element-publication runtime tests, naming which side (Agent fixture/element code or Runtime) is wrong.",
+ "cause": "Hosted lanes:C11: runtime_protocol.errors.ConflictError 'project pack compiled element descriptor is invalid' raised in the Runtime (runtime_protocol/timeline_commit_inputs.py:295 at the old pin; re-locate at 35a1cda7). Locally all ids stop earlier at 'Project element admission needs the renderer Node: no Node v20.19.4', so the diagnosis needs Node from .node-version. One id of the file is AG-A7's reader-check refusal (lanes:C1).",
+ "ids": [
+  "tests/core/test_timeline_element_publication_runtime.py::test_acknowledged_rebased_lost_ack_restart_pagination_and_typed_intent",
+  "tests/core/test_timeline_element_publication_runtime.py::test_attached_selected_param_p1_survives_lost_ack_restart_and_undo",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_reselection_refuses_while_original_pin_params_succeed[None]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_reselection_refuses_while_original_pin_params_succeed[params1]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-None-None]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-None-existing1]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-None-existing2]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-params1-None]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-params1-existing1]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_same_selected_hold_reload_inverse_retry[False-params1-existing2]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_unchanged_params_noop_needs_no_snapshot[params0]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_legacy_unchanged_params_noop_needs_no_snapshot[params1]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_native_element_update_reload_guarded_inverse_and_exact_retry[False]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_preexisting_element_hold_flight_retries_exact_body",
+  "tests/core/test_timeline_element_publication_runtime.py::test_public_helper_native_refusal_preserves_error_and_flight",
+  "tests/core/test_timeline_element_publication_runtime.py::test_public_helper_restart_exact_retry_later_head_inverse_redo[False-None]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_public_helper_restart_exact_retry_later_head_inverse_redo[False-public-element]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_public_helper_restart_exact_retry_later_head_inverse_redo[True-None]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_public_helper_restart_exact_retry_later_head_inverse_redo[True-public-element]",
+  "tests/core/test_timeline_element_publication_runtime.py::test_raw_element_only_refusal_is_atomic[legacy]"
+ ],
+ "scope": [
+  "tests/core/test_timeline_element_publication_runtime.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Find the change that introduced the refusal (Agent element compiler vs Runtime validation) with its commit and date. A Runtime-side fix becomes a Runtime PR card (not Muse).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

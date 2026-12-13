@@ -1,0 +1,1 @@
+tests/packs/rendering/test_timeline_route_integration.py	retired	bf900dc8d (2026-12-05, parser removes --mode/--view/--context) + 2edfc629d (2026-12-06, refusal test)); covering refusal tests/core/rendering/test_timeline_visualize_cli_grammar.py::test_retired_paired_filmstrip_flags_are_not_public_cli_routes[--mode]

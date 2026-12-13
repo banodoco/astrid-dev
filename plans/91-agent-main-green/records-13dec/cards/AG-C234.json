@@ -1,0 +1,34 @@
+{
+ "card": "AG-C234",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 12 Remotion runtime probe id(s) in 1 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/core/rendering/test_remotion_runtime.py (12): ci:C145: FileNotFoundError: [Errno N] No such file or directory: '<path>; ci:C146: assert not True; ci:C138: IndexError: list index out of range; ci:C140: FileNotFoundError: [Errno N] No such file or directory: '<path>; ci:C56: AssertionError: assert (not True); ci:C6: FileNotFoundError: [Errno N] No such file or directory: '<path>; ci:C143: AttributeError: module 'ctypes' has no attribute 'WinDLL'; ci:C144: AssertionError: Traceback (most recent call last):; ci:C141: subprocess.TimeoutExpired: Command 'node' timed out after N seconds; ci:C142: AttributeError: module 'astrid.core.rendering.remotion_runtime' has no attribute '_probe_schema'; ci:C139: AssertionError: runtime validation needs an explicit absolute HOME. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/core/rendering/test_remotion_runtime.py::test_bad_runtime_refuses_render_with_preflight_reason_and_host_keeps_other_work[package]",
+  "tests/core/rendering/test_remotion_runtime.py::test_bad_runtime_refuses_render_with_preflight_reason_and_host_keeps_other_work[schema_origin]",
+  "tests/core/rendering/test_remotion_runtime.py::test_direct_status_runs_bounded_node_and_isolated_schema_checks",
+  "tests/core/rendering/test_remotion_runtime.py::test_filmstrip_backend_requires_schema_origin_before_registry_or_render",
+  "tests/core/rendering/test_remotion_runtime.py::test_foreign_schema_origin_is_unavailable[/foreign/banodoco_timeline_schema/__init__.py]",
+  "tests/core/rendering/test_remotion_runtime.py::test_foreign_schema_origin_is_unavailable[relative/__init__.py]",
+  "tests/core/rendering/test_remotion_runtime.py::test_installed_bundle_refuses_stale_provisioned_registry",
+  "tests/core/rendering/test_remotion_runtime.py::test_missing_home_preserves_windows_probe_environment",
+  "tests/core/rendering/test_remotion_runtime.py::test_real_isolated_schema_probe_uses_configured_origin",
+  "tests/core/rendering/test_remotion_runtime.py::test_real_owned_probe_cleanup_failure_is_fatal_through_host_preflight",
+  "tests/core/rendering/test_remotion_runtime.py::test_schema_probe_preserves_real_owned_cleanup_failure",
+  "tests/core/rendering/test_remotion_runtime.py::test_status_uses_explicit_server_environment"
+ ],
+ "scope": [
+  "tests/core/rendering/test_remotion_runtime.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "CA23 part: test_schema_probe_preserves_real_owned_cleanup_failure patches _probe_schema, which the product removed; name the removing commit (D5) or the replacement API. ctypes.WinDLL on Linux and HOME handling may be test bugs. Never resurrect a removed symbol as a shim.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 80
+}

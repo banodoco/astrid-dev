@@ -1,0 +1,31 @@
+{
+ "card": "AG-C241m1f1",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "lanes",
+ "goal": "A connected but unbound (blank) LoadImageMask.image input is refused by Astrid's live preflight before any upload, exactly as a blank connected LoadImage.image is, so the unbound_picker case raises ProductionEngineError again.",
+ "cause": "Pinned VibeComfy (pin 9d176376, astrid/packs/vibecomfy/pins.json:10) now treats ('LoadImageMask','image') as a dynamic file picker and exempts it from declared-choice validation, so the declared-choices check no longer catches an empty mask. Astrid's blank-loader guard at astrid/packs/vibecomfy/local_server_engine.py:159-160 covers LoadImage only; the mask was caught only incidentally by the choices check. First failure: `Failed: DID NOT RAISE ProductionEngineError` at tests/packs/h3_av/test_static_mask_preflight.py:145.",
+ "source": "Astrid's blank-refusal rule bb98c94c5 (2026-11-10) refuses connected blank image loaders; this card extends that same rule to the mask loader, the only other image picker VibeComfy now exempts. Diagnosis: /root/ember/runs/AG-C241m1/a1/final.md.",
+ "ids": [
+  "tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[unbound_picker]"
+ ],
+ "scope": [
+  "astrid/packs/vibecomfy/local_server_engine.py",
+  "tests/packs/h3_av/test_static_mask_preflight.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C241m1/a1/final.md (probe: unbound api image='', targets exclude LoadImageMask; _is_dynamic_file_choice('LoadImageMask','image')=True; validate issues=[]).",
+ "notes": [
+  "Extend the connected-blank refusal at local_server_engine.py:159-160 to LoadImageMask.image, for reached nodes only, mirroring the LoadImage branch. Do not special-case tests or fixture names.",
+  "Keep the test's ProductionEngineError expectation and its no-upload assertions. You may update only the `match=` text at test_static_mask_preflight.py:145 to the new refusal wording, and it must still name the mask input; say so in your report.",
+  "Do not change pins.json or any VibeComfy file.",
+  "Proof: the id, then invalid_channel and [accepted] siblings in the same file (record [accepted]'s first failure if it stays red; it is a separate cause), tests/packs/h3_av/test_local_server_mask_preflight.py and tests/packs/vibecomfy/test_blank_image_binding.py if present, all with the lanes filter.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

@@ -1,0 +1,2 @@
+AG-P1a residual: tests/packs/test_pack_run_cli_choices.py::PackRunCliChoicesTests::test_importable_pack_parsers_use_static_choices SUBFAILED(module='astrid.packs.rendering.actions.sprite_sheet.run', parser_path=(), dest='ai_upscale_provider') — StopIteration at test_pack_run_cli_choices.py:28; no removal citation found; route to a new card
+REVIEW-NOTE AG-P1e: tests deleted by 225ae22f/ecfa19c5 reappeared at f7efe996 — reviewer must confirm the reappearance was an accidental merge resurrection, not a deliberate restore

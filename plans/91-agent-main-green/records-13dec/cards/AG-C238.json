@@ -1,0 +1,35 @@
+{
+ "card": "AG-C238",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 8 Lanes integrations and journeys id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/integrations/test_dry_run_equals_live_run.py (4): lanes:C41 L24: KeyError: ('audio', 'transcribe'); lanes:C65 L24: astrid.sdk.media_handles.MediaHandleError: 'shaN:<hash>': no media in project <hash> matches shaN:<hash>; impo; lanes:C66 L24: ValueError: capability node requirement 'ComfyUI-HN-Motion-Context-MultiRef' does not match the worker pins | tests/integrations/test_pinned_source_cpu.py (1): lanes:C77 L24: AssertionError: assert N == N | tests/integrations/test_e2_publication_contract_roundtrip.py (1): lanes:C67 L26: AssertionError: assert 'publication_contract.render' in {} | tests/integrations/test_generic_host_remotion_render.py (2): lanes:C73 L26: assert None is not None; lanes:C58: tests/integrations/test_generic_host_remotion_render.py::test_installed_captured_command_r. Ceiling cause: L24, L26.",
+ "ids": [
+  "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-attached]",
+  "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-local-managed]",
+  "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-attached]",
+  "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-local-managed]",
+  "tests/integrations/test_pinned_source_cpu.py::test_cpu_install_keeps_product_model_lock_for_declarations",
+  "tests/integrations/test_e2_publication_contract_roundtrip.py::test_publication_contract_producer_upload_fenced_settlement_roundtrip",
+  "tests/integrations/test_generic_host_remotion_render.py::test_generic_host_normal_imported_theme_reaches_props_and_rejects_local_source",
+  "tests/integrations/test_generic_host_remotion_render.py::test_installed_captured_command_render_through_host"
+ ],
+ "scope": [
+  "tests/integrations/test_dry_run_equals_live_run.py",
+  "tests/integrations/test_pinned_source_cpu.py",
+  "tests/integrations/test_e2_publication_contract_roundtrip.py",
+  "tests/integrations/test_generic_host_remotion_render.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "L24: the research saw `git clone --shared` failures locally (a local artefact). Say whether the local first failure matches the hosted message; if the cause needs hosted ComfyUI fixtures, say so (route X).",
+  "L26 renderer toolchain/package drift: name the package and version each side expects (Remotion, @banodoco packages, Node). If the cause is the worker env (Node 20.19.4, npm cache), say env and stop.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

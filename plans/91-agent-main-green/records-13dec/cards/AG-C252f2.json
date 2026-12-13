@@ -1,0 +1,28 @@
+{
+ "card": "AG-C252f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The D124 (2, 2.0) parameter asserts what an equal numeric write now does (document unchanged, no materialization, stage-only inverse, redo equal), while the (1, True) and (True, 1) cases keep their materialization assertions.",
+ "cause": "test_single_inverse_keeps_endpoint_materializations_for_redo[2-2.0] expects two endpoint materializations (test_d124_shared_custody.py:82, 'assert 0 == 2'). clip.set-params now treats 2 and 2.0 as equal (astrid/sdk/timeline/_command_state.py:31-36 equal(), _scalar_commands.py:82-83) and keeps the literal stored value while still recording the write (_scalar_commands.py:92-99), so no materialization is created and the inverse is stage-only. 1 -> True changes type and still materializes. AG-C252 a1 diagnosis, spot-checked by line blame.",
+ "source": "astrid-agent 25b1e8ea1 (10 Nov 2026, 'timeline: moved motion elements fail closed ...'): added at _scalar_commands.py:92-99 'An equal value leaves params unchanged ... Keep the literal stored representation on an equal write (e.g. 1 versus 1.0), while recording the write so inverse/intervening-write guards still apply.' The test last changed 16bbd56db (25 Oct 2026), before it.",
+ "ids": [
+  "tests/sdk/test_d124_shared_custody.py::test_single_inverse_keeps_endpoint_materializations_for_redo[2-2.0]"
+ ],
+ "scope": [
+  "tests/sdk/test_d124_shared_custody.py"
+ ],
+ "evidence": "AG-C252 a1: 'assert 0 == 2' at test_d124_shared_custody.py:82; probe: 2 -> 2.0 leaves params {'x': 2} int, changed record keys [scalar.owner, scalar.target] only, inverse [inverse.stage]; [1-True] and the sibling test_patch_materialization_preserves_numeric_encoding pass.",
+ "notes": [
+  "Split (2, 2.0) out of the parametrization into its own test that asserts: document unchanged, 0 materializations, inverse stage-only, redo equal (_json-equal). Keep (1, True) and (True, 1) exactly as they are. This changes what the [2-2.0] case asserts to the behaviour the source states; say so in the report (X reads it).",
+  "The file imports helpers from tests/sdk/test_timeline_commit_provider.py (held, Plans 121/63): import only, never edit it.",
+  "Proof: the id (or its replacement test) and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

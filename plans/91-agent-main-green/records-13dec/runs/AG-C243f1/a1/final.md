@@ -1,0 +1,12 @@
+Changed: [test_executor_admission.py _pack fixture](/home/user/wt/91-AG-C243f1/tests/packs/test_executor_admission.py:37) migrated the manifest to schema_version 3 with pack_api "2.3", dropped the v2-only content field, and added documentation skill at docs/SKILL.md with the SKILL.md file moved there.
+Changed: [test_generation_verb_extensions.py _write_v3_pack](/home/user/wt/91-AG-C243f1/tests/packs/test_generation_verb_extensions.py:106) added pack_api "2.3"; the sibling loader fixture was left unchanged because it passes through load_pack_manifest and does not hit the discovery gate.
+Changed: [test_packs_validate.py aggregate-surface victim](/home/user/wt/91-AG-C243f1/tests/packs/test_packs_validate.py:1469) replaced the departed blender pack with the shipped runpod pack, including the [layout] prefix.
+Why: stale-test. The v2 fixture was quarantined before executor admission, the v3 generation fixture was quarantined for no pack_api declaration, and blender no longer ships so rmtree raised FileNotFoundError. Source: astrid-agent edaa8e7c1 (5 Nov 2026, v3-only retained pack framework), 6cb3c6504 (5 Nov 2026, pack_api declaration), and 5d841e305 (5 Nov 2026, 'Converge pack API 2.3 and retire verified migrated copies': blender leaves astrid/packs).
+Why: the documentation field is required because the v3 schema allows no content field and requires one of actions, ui, rendering, documents, documentation, or resources. Every assertion is unchanged except the runpod [layout] prefix that names the replacement victim pack.
+Ids now passing: tests/packs/test_executor_admission.py::ExecutorDescriptionAdmissionTest::test_discovery_skips_the_bad_executor_and_names_it_in_doctor
+Ids now passing: tests/packs/test_generation_verb_extensions.py::test_v3_pack_discovery_preserves_generation_verb_extensions
+Ids now passing: tests/packs/test_packs_validate.py::TestFirstPartyPacksRootValidation::test_inventory_and_layout_fail_under_one_aggregate_surface
+Still failing: none
+Proof: before any edit, `bash scripts/worker-env/agent-pytest.sh -v -rA <3 ids>` gave 3 failed with AssertionError 0 != 1, assert {} == declarations, and FileNotFoundError for packs/blender.
+Proof: after the fix, the same 3-id command gave 3 passed.
+Proof: `bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/test_executor_admission.py tests/packs/test_generation_verb_extensions.py tests/packs/test_packs_validate.py` gave 147 passed, 1 skipped (pre-existing non-root skip), and 2 subtests passed.

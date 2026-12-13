@@ -1,0 +1,31 @@
+{
+ "card": "AG-C274",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict for the three canonical-alias ids AG-P1b left red: the orchestrator API set and the product timeline parser's verbs and aliases ('import-scene') no longer match the test's lists.",
+ "cause": "ci:C317 orchestrator API canonical implementation ('Items in the second set but not the first'), ci:C318 timeline parser exposes only the supported verbs ('Items in the first set ...'), ci:C319 no obsolete aliases (('import-scene', 'import', ...) != ('import', ...)). AG-P1b (accepted a2) dropped this file's D10 rows; these three are not D10.",
+ "ids": [
+  "tests/test_canonical_aliases.py::CanonicalAliasTest::test_orchestrator_api_uses_canonical_implementation",
+  "tests/test_canonical_aliases.py::TimelineProductParserAliasTest::test_product_timeline_parser_exposes_only_the_supported_verbs",
+  "tests/test_canonical_aliases.py::TimelineProductParserAliasTest::test_product_timeline_parser_has_no_obsolete_aliases"
+ ],
+ "scope": [
+  "tests/test_canonical_aliases.py",
+  "astrid/packs/timeline/cli.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/10_unit shard 7 _ 8 (ubuntu-latest).txt:67655 (sibling rows).",
+ "notes": [
+  "Start only after AG-P1b has landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "For each id give the exact set difference and the commit that added each extra or missing name (git log -S on the verb, e.g. 'import-scene'), dated against the test's lines: stale-test (a deliberate addition; cite it), or product-bug (an obsolete alias came back; name the file).",
+  "astrid/packs/timeline/cli.py is held live (H3, dependable, R18 Plans 135 and 137): a product fix there is a hold, not an agent-green card.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.25,
+ "max_steps": 60
+}

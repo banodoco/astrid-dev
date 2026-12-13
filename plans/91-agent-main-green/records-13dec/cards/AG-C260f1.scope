@@ -1,0 +1,3 @@
+tests/timeline/test_effects_catalog.py
+tests/timeline/test_html_canvas_effect.py
+tests/timeline/test_local_media_streaming_runtime.py

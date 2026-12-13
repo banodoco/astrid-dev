@@ -1,0 +1,51 @@
+{
+ "card": "AG-B1d1",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict, per id, on whether pack discovery lost strictness (invalid trees no longer refused) or the tests use retired v2 layouts, with file:line in discovery.py / pack_validation.py.",
+ "cause": "Discovery now admits manifests only through loader.scan_packs(strict=False, ...) (astrid/core/pack/discovery.py:732-734) and places the runtime-owned hivemind pack first (:735-747). Invalid trees (duplicate ids, symlinks, alternate yaml, alias cycles) in tests/packs/test_pack_discovery_single_scan.py, test_pack_discovery_v3.py and test_pack_quarantine.py are no longer refused as expected; quarantine messages changed ('explicit schema upgrade. Migrate to v3'). Possibly a real regression (tasks.md AG-B1) or v2 fixtures (tests/removed.yaml, 71d43e00).",
+ "ids": [
+  "tests/packs/test_pack_discovery_single_scan.py::test_different_roots_keep_project_scan_and_do_not_leak_source_local",
+  "tests/packs/test_pack_discovery_single_scan.py::test_discovery_observes_edits_on_every_call",
+  "tests/packs/test_pack_discovery_single_scan.py::test_injected_scanner_keeps_argument_specific_authority_even_with_equal_roots",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[absent]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[hidden]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[manifestless]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_managed_identity_guard_is_unchanged",
+  "tests/packs/test_pack_discovery_single_scan.py::test_same_authority_reuses_full_scan_only_with_builtin_scanner[False-checkout]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_same_authority_reuses_full_scan_only_with_builtin_scanner[False-site-packages]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_same_authority_reuses_full_scan_only_with_builtin_scanner[True-checkout]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_same_authority_reuses_full_scan_only_with_builtin_scanner[True-site-packages]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[alternate]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[hidden]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[local]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[path]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[source]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_scan_reuse_preserves_strict_manifest_and_path_guards[symlink]",
+  "tests/packs/test_pack_discovery_v3.py::test_broken_source_remains_strict_and_core_shell_is_not_a_pack",
+  "tests/packs/test_pack_discovery_v3.py::test_external_broken_hidden_and_duplicate_roots_are_isolated[discover_pack_metadata]",
+  "tests/packs/test_pack_discovery_v3.py::test_layer_priority_and_managed_identity_are_preserved",
+  "tests/packs/test_pack_discovery_v3.py::test_v2_and_v3_discover_one_declared_skill[2]",
+  "tests/packs/test_pack_discovery_v3.py::test_v2_and_v3_discover_one_declared_skill[3]",
+  "tests/packs/test_pack_quarantine.py::test_doctor_section_lists_quarantine_with_error_and_fix",
+  "tests/packs/test_pack_quarantine.py::test_invalid_keyword_quarantines_only_that_pack",
+  "tests/packs/test_pack_quarantine.py::test_invoking_a_quarantined_capability_is_typed_unavailable",
+  "tests/packs/test_pack_quarantine.py::test_quarantine_owner_matches_declared_bare_labels",
+  "tests/packs/test_pack_quarantine.py::test_unapproved_capability_is_unavailable_without_stopping_host"
+ ],
+ "scope": [
+  "tests/packs/test_pack_discovery_single_scan.py",
+  "tests/packs/test_pack_discovery_v3.py",
+  "tests/packs/test_pack_quarantine.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Split ids into: v2-layout fixture (retire under D5 citing 71d43e00/tests/removed.yaml, or port to v3), hivemind-first expectation (stale-test, discovery.py:735-747), and v3 strictness lost (product-bug: give the smallest product fix and its size).",
+  "Product files astrid/pack_validation.py (H3 Plan 116) and discovery.py's neighbours in the H3 hold are held: a product fix card waits for the freeze. Never propose loosening duplicate/alias checks or dropping pytest.raises.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

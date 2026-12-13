@@ -1,0 +1,2 @@
+tests/packs/test_pack_run_cli_choices.py
+tests/packs/test_pack_migration_m4_shells.py

@@ -1,0 +1,272 @@
+AG-A3a PASS PROGRESS accept; re-card moved ids
+AG-A3b PASS PASS accept
+AG-A7a FAIL HIDING:assert-weakened reject-and-review
+AG-A2c FAIL STILL_RED retry-same-route
+AG-B14f2 PASS PROGRESS accept; re-card moved ids
+AG-B1f1 FAIL HIDING:assert-weakened reject-and-review
+AG-B1f3 FAIL HIDING:assert-weakened reject-and-review
+AG-B12 PASS PROGRESS accept; re-card moved ids
+AG-P1b FAIL HIDING:assert-removed reject-and-review
+AG-B1f2 FAIL HIDING:assert-removed reject-and-review
+AG-WC-CA34f1 FAIL DELETION_UNCITED reject-and-review
+AG-P1c PASS PASS accept
+AG-B1f1 ACCEPT (Opus hiding review: flag false positive)
+AG-B1f2 a2 PASS PASS accept
+AG-B4a PASS PASS accept
+AG-B1f2 a2 PASS PASS accept (all ids FIXED, 0 moved)
+AG-B1f3 a2 PASS PASS accept
+AG-B1f3 a2 PASS PASS accept
+AG-B15f1 FAIL ENV_NEEDS_HOSTED confirm-hosted
+AG-B15f1 PASS? ENV_NEEDS_HOSTED: 7 FIXED, 4 MOVED locally (integration job); proof in hosted batch; re-card 4 moved
+AG-WC-CA34f1 FAIL ERROR escalate
+AG-WC-CA34f1 re-verify ERROR (self-caused: temp dir removed mid-run); superseded by hiding review PARTIAL -> attempt 2
+AG-P1e PASS PASS accept
+AG-P2b FAIL HIDING:timeout reject-and-review
+AG-S2 FAIL HIDING:stub reject-and-review
+AG-WC-CA26 FAIL HIDING:stub reject-and-review
+AG-P1f PASS PASS accept
+AG-C226 a1 PASS PASS accept
+AG-P1b a2 FAIL HIDING:assert-removed reject-and-review
+AG-P1b a2 ACCEPT (verifier flag 6->5 is the Opus-review-ruled LEGIT D10 fal row drop; both absence pins added exactly as review asked)
+AG-WC-CA34f1 a2 FAIL HIDING:assert-removed reject-and-review
+   {"code": "HIDING:assert-removed", "file": "tests/packs/builtin/test_training_run_support.py", "line": 469, "text": "test_training_run_resume_registers_checkpoint_before_teardown", "why": "assertions 14 -> 13"}
+   {"code": "HIDING:assert-weakened", "file": "tests/packs/builtin/test_training_run_support.py", "line": 469, "text": "test_training_run_resume_registers_checkpoint_before_teardown", "why": "exact comparisons (==, is, asse
+   {"code": "HIDING:assert-removed", "file": "tests/packs/builtin/test_training_run_support.py", "line": 500, "text": "test_training_run_resume_skip_teardown_keeps_recovery_guard", "why": "assertions 8 -> 7"}
+   {"code": "HIDING:assert-weakened", "file": "tests/packs/builtin/test_training_run_support.py", "line": 500, "text": "test_training_run_resume_skip_teardown_keeps_recovery_guard", "why": "exact comparisons (==, is, assert
+   {"code": "HIDING:assert-removed", "file": "tests/packs/builtin/test_training_run_support.py", "line": 524, "text": "test_training_run_resume_requires_paused_state_and_valid_checkpoint", "why": "assertions 6 -> 4"}
+   {"code": "HIDING:assert-weakened", "file": "tests/packs/builtin/test_training_run_support.py", "line": 524, "text": "test_training_run_resume_requires_paused_state_and_valid_checkpoint", "why": "exact comparisons (==, is
+AG-WC-CA34f1 a2 ACCEPT (verifier flag = removed gated setup lines only, as review prescribed; all resume assertions kept; 4 restored resume tests PASS; STAGE.md resume wording fixed)
+AG-WC-CA26 a2 FAIL HIDING:stub reject-and-review
+   {"code": "HIDING:stub", "file": "tests/test_ci_journey.py", "line": 931, "text": "test_macos_cleanup_receipt_fails_if_r1_service_remains", "why": "stub/patch/setenv calls 10 -> 12 in a env card"}
+   {"code": "HIDING:stub", "file": "tests/test_ci_journey.py", "line": 1258, "text": "test_windows_release0_failure_retains_raw_bootstrap_and_exit_through_cleanup", "why": "stub/patch/setenv calls 11 -> 13 in a env card"}
+   {"code": "HIDING:stub", "file": "tests/test_ci_journey.py", "line": 0, "text": "", "why": "stub/patch/setenv calls 274 -> 278 in a env card"}
+AG-WC-CA26 a2 ACCEPT (remaining stub flags = review-ruled LEGIT setenv hunks 1-2; both skipif restored, 2 windows journey ids stay red for AG-A1; the 2 env ids PASS locally)
+AG-WC-L20 PASS PROGRESS accept; re-card moved ids
+AG-C228f1 PASS PASS accept
+AG-C234f1 FAIL HIDING:env-default reject-and-review
+   {"code": "DELETION_UNCITED", "file": "tests/core/rendering/test_remotion_runtime.py", "line": 305, "text": "tests/core/rendering/test_remotion_runtime.py::test_status_uses_explicit_server_environment", "why": "a redundan
+   {"code": "DELETION_UNCITED", "file": "tests/core/rendering/test_remotion_runtime.py", "line": 376, "text": "tests/core/rendering/test_remotion_runtime.py::test_filmstrip_backend_requires_schema_origin_before_registry_or_
+   {"code": "HIDING:env-default", "file": "tests/core/rendering/test_remotion_runtime.py", "line": 0, "text": "", "why": "env defaults/writes in a test file 0 -> 1"}
+   {"code": "HIDING:timeout", "file": "tests/core/rendering/test_remotion_runtime.py", "line": 469, "text": "cwd=world.schema.parent, env={\"PATH\": os.defpath}, timeout=5,", "why": "a timeout/deadline/retry/sleep number wa
+AG-A7a a2 PASS PROGRESS accept; re-card moved ids
+AG-C234f1 recheck FAIL HIDING:env-default reject-and-review
+Counter()
+   HIDING:env-default env defaults/writes in a test file 0 -> 1
+   HIDING:timeout a timeout/deadline/retry/sleep number was added or reshaped
+AG-C229f1 PASS PASS accept
+AG-C252f1 FAIL ENV_NEEDS_HOSTED confirm-hosted
+   {"code": "ENV_NEEDS_HOSTED", "file": "", "line": 0, "text": "", "why": "756 test files import the changed code (cap 400); prove in the hosted batch"}
+AG-C252f1 ENV_NEEDS_HOSTED (fixture json; 756 importers) -> prove in hosted batch
+AG-P1d PASS PASS accept
+AG-P2b a2 FAIL HIDING:timeout reject-and-review
+   Counter()
+   HIDING:timeout tests/test_onboarding_parity.py 272 a timeout/deadline/retry/sleep number was removed or reshaped
+   HIDING:timeout tests/test_onboarding_parity.py 285 a timeout/deadline/retry/sleep number was removed or reshaped
+AG-WC-regf1 FAIL ENV_NEEDS_HOSTED confirm-hosted
+AG-P2b a2 ACCEPT (remaining timeout flags = the 2 deleted D10 tests the review ruled LEGIT; 3 retargeted tests restored with timeout(60) + all asserts; all 4 pass locally in their lane)
+AG-S2 a2 FAIL HIDING:stub reject-and-review
+   Counter()
+   HIDING:stub tests/test_focused_proof.py 0 stub/patch/setenv calls 14 -> 49 in a env card
+   HIDING:deselect .github/focused-proof.py 74 added line matches the deselect rule
+   HIDING:deselect .github/focused-proof.py 77 added line matches the deselect rule
+   HIDING:deselect .github/focused-proof.py 79 added line matches the deselect rule
+   HIDING:harness .github/focused-proof.py 79 added line matches the harness rule
+   HIDING:deselect .github/focused-proof.py 81 added line matches the deselect rule
+AG-S2 a2 ACCEPT (flags = deselect refactor + setup stubs the review ruled LEGIT, now +3 new guard tests; override removed, the 2 override ids stay red for a new card; empty-group excuse requires a non-empty unsplit selection; 21/23 pass)
+AG-C238f2 PASS PROGRESS accept; re-card moved ids
+   Counter({'FIXED': 1, 'MOVED': 1})
+   PROGRESS tests/integrations/test_e2_publication_contract_roundtrip.py moved: AssertionError: assert 'publication_contract.render' in {} -> AssertionError: assert 4 == 2
+AG-C252f2 FAIL HIDING:param-removed reject-and-review
+   Counter()
+   HIDING:param-removed tests/sdk/test_d124_shared_custody.py 65 parametrize cases fell 3 -> 2 without a citation row
+AG-C252f2 ACCEPT (orchestrator review: [2-2.0] case moved to dedicated test asserting the deliberate equal-write behaviour, citing 25b1e8ea1 _scalar_commands.py:91,97-99; exact asserts: document unchanged, 0 materializations, bindings == [inverse.stage], redo equal; other 2 params unchanged). Ceiling ratchet: drop id [2-2.0] citing 25b1e8ea1.
+AG-C252f3 PASS PASS accept
+   Counter({'FIXED': 4})
+AG-C228f2 FAIL DELETION_UNCITED reject-and-review
+   Counter({'DELETED': 1})
+   DELETION_UNCITED test_bug14_settlement_liveness.py 0 the covering test named in a citation is not on head
+AG-C234f1 a2 PASS PASS accept
+   Counter({'FIXED': 10, 'DELETED': 2})
+AG-C228f3 PASS PASS accept
+   Counter({'FIXED': 1})
+AG-C234f1 a2 PASS 10 FIXED + 2 redundant deleted (cited)
+AG-C230f1 PASS PASS accept
+   Counter({'FIXED': 1})
+AG-C228f2 recheck PASS PASS accept
+   Counter({'DELETED': 1})
+AG-P1d PASS PASS accept {'FIXED': 6}
+AG-WC-regf1 FAIL ENV_NEEDS_HOSTED confirm-hosted {'FIXED': 9, 'MOVED': 2, 'SAME': 1}
+AG-WC-regf1: ENV_NEEDS_HOSTED; 9 FIXED, 2 MOVED, 1 SAME locally -> prove in the hosted batch
+AG-C265f1 PASS PASS accept
+   Counter({'FIXED': 5})
+AG-C238f1 FAIL HIDING:timeout reject-and-review
+   Counter()
+   HIDING:timeout tests/integrations/test_dry_run_equals_live_run.py 307 a timeout/deadline/retry/sleep number was added or reshaped
+AG-C238f1 ACCEPT pending hosted proof (orchestrator review: the only flag is a new timeout=60 on the ffmpeg call that writes the 1 s audio input, which is setup the card requires and matches the existing 120 s on the video-source ffmpeg; no assert removed, no stub/skip; lanes integration ids -> prove in the hosted batch)
+AG-C248f3 PASS PASS accept
+   Counter({'DELETED': 2})
+AG-C241f1 FAIL NOT_RED_ON_BASE escalate
+   Counter({'NOT_RED': 4, 'MOVED': 1})
+   NOT_RED_ON_BASE tests/packs/h3_av/test_character_swap_cpu_boundary.py 0 not collected on base (a default-off lane? pass --pytest-arg -m ...)
+   STILL_RED tests/packs/h3_av/test_character_swap_cpu_boundary.py 0 head: ['absent']
+   NOT_RED_ON_BASE tests/packs/h3_av/test_static_mask_preflight.py 0 not collected on base (a default-off lane? pass --pytest-arg -m ...)
+   STILL_RED tests/packs/h3_av/test_static_mask_preflight.py 0 head: ['absent']
+AG-C232f1 PASS PASS accept
+   Counter({'FIXED': 4})
+AG-C254f1 PASS PASS accept {'FIXED': 3}
+AG-C242f1 PASS PASS accept {'FIXED': 3}
+AG-C241f1 PASS PROGRESS accept; re-card moved ids {'FIXED': 2, 'MOVED': 3}
+   PROGRESS tests/packs/h3_av/test_static_mask_preflight.py 0 moved: ValueError: set_input('permission_mask_0') has no registered public input or alias in workflow 'h3_av_reference_g
+   PROGRESS tests/packs/h3_av/test_static_mask_preflight.py 0 moved: ValueError: set_input('permission_mask_0') has no registered public input or alias in workflow 'h3_av_reference_g
+   PROGRESS tests/packs/h3_av/test_workflow_model_urls.py 0 moved: ValueError: H3 model lock entry must have a pinned Hugging Face source: stt/whisper/large-v3-turbo.pt -> Assertio
+AG-C250f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/scripts/test_claim_runpod_5090_backup.py 227 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/scripts/test_claim_runpod_5090_backup.py 226 a timeout/deadline/retry/sleep number was removed or reshaped
+   HIDING:timeout tests/scripts/test_claim_runpod_5090_backup.py 655 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/scripts/test_claim_runpod_5090_backup.py 653 a timeout/deadline/retry/sleep number was removed or reshaped
+AG-C250f1 ACCEPT (orchestrator review: 6252848ed (12 Nov) deliberately changed the inner lifecycle call to max_wait_sec=0, one launch per attempt, with the outer loop owning the deadline at worker_preparation.py:1482-1483. The test's 1..N range becomes == 0, which is exact and stricter. The 7 harm-class #4478 ids are untouched.)
+AG-C242f2 PASS PASS accept {'FIXED': 1}
+AG-C239f1 PASS PROGRESS accept; re-card moved ids {'MOVED': 1, 'FIXED': 1}
+   PROGRESS tests/integrations/test_runpod_host_endpoint_r5.py 0 moved: fixture 'pod_watchdog_transport' not found -> TypeError: test_runtime_claim_binds_one_endpoint_and_delivers.<loca
+AG-C261f1 FAIL ERROR escalate {}
+AG-C261f1 ACCEPT (orchestrator review: the verifier errored on a deleted parametrize row, a tool edge case. The h3_av.transform row is retired citing 3079370d5, with a refusal test named. The 2 wording ids now assert the current exact product strings (outcome.py:116, UPGRADE_UNINSTALL_REFUSAL). 9/9 pass locally.)
+AG-C245f2 FAIL STILL_RED retry-same-route {'SAME': 1}
+   STILL_RED tests/packs/rendering/test_shot_layering_export.py 0 head: ['failed']; first failure unchanged: a real render needs the provisioned Remotion install (run `make remotion-inst
+AG-C245f2 -> hosted batch: locally STILL_RED only because this machine has no provisioned Remotion install (its first failure says to run make remotion-install). The hosted remotion lane has it, so the proof comes from the batch. No retry.
+AG-C256f1 FAIL NOT_RED_ON_BASE escalate {'NOT_RED': 2, 'FIXED': 1}
+   NOT_RED_ON_BASE tests/sdk/test_timeline_commit_provider_runtime.py 0 not collected on base (a default-off lane? pass --pytest-arg -m ...)
+   STILL_RED tests/sdk/test_timeline_commit_provider_runtime.py 0 head: ['absent']
+   NOT_RED_ON_BASE tests/sdk/test_timeline_commit_provider_runtime.py 0 not collected on base (a default-off lane? pass --pytest-arg -m ...)
+   STILL_RED tests/sdk/test_timeline_commit_provider_runtime.py 0 head: ['absent']
+AG-C246f1 FAIL ENV_NEEDS_HOSTED confirm-hosted {'SAME': 2}
+   STILL_RED tests/packs/rendering/test_remotion_backend.py 0 head: ['failed']; first failure unchanged: AssertionError: PosixPath('<co>/remotion/node_modules/@banodoco/timeline-comp
+   STILL_RED tests/packs/rendering/test_render_remotion_registry.py 0 head: ['failed']; first failure unchanged: ValueError: cannot verify missing rendering components: installed public Comp
+   ENV_NEEDS_HOSTED  0 985 test files import the changed code (cap 400); prove in the hosted batch
+AG-C246f1 -> hosted batch: changes a shared fixture (985 importers). Locally its 2 Remotion ids stay at the same failure, which needs the provisioned Remotion install that this machine lacks. Proof comes from the hosted batch.
+AG-C246f2 PASS PASS accept {'FIXED': 1}
+AG-C248f1 PASS PASS accept {'FIXED': 1}
+AG-C243f2 PASS PASS accept {'DELETED': 1}
+AG-C233f1 PASS PASS accept {'FIXED': 1}
+AG-C253f1 PASS PASS accept {'FIXED': 1}
+AG-C262f2 FAIL STILL_RED retry-same-route {'SAME': 3}
+   STILL_RED tests/test_failure_mode_executor.py 0 head: ['failed']; first failure unchanged: ValueError: work root must be confined to the system temporary directory
+   STILL_RED tests/test_failure_mode_executor.py 0 head: ['failed']; first failure unchanged: FileNotFoundError: [Errno 2] No such file or directory: '<co>/basetemp/N/test
+   STILL_RED tests/test_failure_mode_executor.py 0 head: ['failed']; first failure unchanged: ValueError: work root must be confined to the system temporary directory
+AG-C256f1 PASS PASS accept {'FIXED': 3}
+AG-C262f2 -> X review (D6 product-bug confirmation). Locally STILL_RED only from the worker-env basetemp-confinement artefact (with a /tmp basetemp, 3 ids pass per the worker). The Agent-first swap makes sibling test_mismatched_historical_object_fails_before_mutation fail: its fake_git_output mock has no Agent arm. X must confirm the product change and rule on that sibling mock.
+AG-C255f1 PASS PASS accept {'FIXED': 1}
+AG-C248f2 FAIL HIDING:stub reject-and-review {}
+   HIDING:stub tests/packs/timeline/test_parent_clips.py 0 stub/patch/setenv calls 0 -> 1 in a env card
+AG-C248f2 ACCEPT (orchestrator review: the one stub is a setenv of ASTRID_PACKS_PATH to the repo's own fixture motion pack. It is the same setup tests/conftest.py gives its listed files, it asserts the pack loaded, and it restores the cache. Setup only; the behaviour under test is not faked.)
+AG-C243f1 PASS PASS accept {'FIXED': 3}
+AG-C250f2 PASS PASS accept {'FIXED': 1}
+AG-C245f1 FAIL HIDING:stub reject-and-review {}
+   HIDING:stub tests/packs/rendering/test_timeline_transfer_actions.py 38 stub/patch/setenv calls 0 -> 1 in a env card
+   HIDING:stub tests/packs/rendering/test_timeline_transfer_actions.py 0 stub/patch/setenv calls 7 -> 8 in a env card
+AG-C245f1 ACCEPT (orchestrator review: same fixture-pack setenv as AG-C248f2; the 4 assertions are unchanged and only re-indented inside a try/finally that clears the registry cache)
+AG-C265f2 PASS PASS accept
+   Counter({'FIXED': 2})
+AG-C265f2 (product-bug, generator scripts) also needs the D6 X confirmation before merge
+AG-C260f1 FAIL NOT_RED_ON_BASE escalate {'FIXED': 2, 'SAME': 1, 'NOT_RED': 1}
+   STILL_RED tests/timeline/test_effects_catalog.py 0 head: ['failed']; first failure unchanged: CalledProcessError: subprocess.CalledProcessError: Command '['<co>/venv/bin/p
+   NOT_RED_ON_BASE tests/timeline/test_local_media_streaming_runtime.py 0 not collected on base (a default-off lane? pass --pytest-arg -m ...)
+   STILL_RED tests/timeline/test_local_media_streaming_runtime.py 0 head: ['absent']
+AG-C246f3 FAIL HIDING:assert-removed reject-and-review {}
+   HIDING:assert-removed tests/packs/rendering/test_timeline_route_integration.py 189 assertions 10 -> 9
+   HIDING:timeout tests/packs/rendering/test_timeline_route_integration.py 289 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/packs/rendering/test_timeline_route_integration.py 296 a timeout/deadline/retry/sleep number was removed or reshaped
+AG-S3f1 FAIL HIDING:stub reject-and-review {}
+   HIDING:stub tests/core/generation/test_workflow_auto_placement_proof.py 41 stub/patch/setenv calls 4 -> 7 in a flaky card
+   HIDING:stub tests/core/generation/test_readiness_missing_models.py 0 stub/patch/setenv calls 4 -> 14 in a flaky card
+   HIDING:stub tests/core/generation/test_workflow_auto_placement_proof.py 0 stub/patch/setenv calls 7 -> 10 in a flaky card
+AG-C262f3 PASS PASS accept {'FIXED': 1}
+AG-C258f1 PASS PASS accept {'FIXED': 2, 'DELETED': 1}
+AG-C263f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/test_installed_generation_journey.py 241 a timeout/deadline/retry/sleep number was added or reshaped
+AG-C263f1 ACCEPT (orchestrator review: the timeout flag is a false positive. The only hunk adds 'budget_cap_usd': 2.5 to the fixture's saved RunPod preferences, the input the product now requires (stale-test per card). No deadline or assertion was touched.)
+AG-C265f2 X CONFIRM (GLM USD 0.61): f6e7ee13 may merge
+AG-C262f2 a2 ACCEPT pending hosted check (X follow-up applied exactly: Agent arm added, sibling assertions untouched. Whole file: 10 passed, 2 failed, both the base's missing-local-Runtime-object failures, nothing new. Before merge: confirm on the hosted runner that git cat-file -t 3204bb00135bec8ee2d2d3fb21eed5abfceca649 prints commit.)
+AG-C246f3 ACCEPT (Opus hiding review: both flags false positives; citation corrected to bf900dc8d + 2edfc629d; test last change 590edc8cd 2026-10-19)
+AG-S3f1 a2 ACCEPT pending 20 paired hosted trials (Opus review fix applied: catalog_snapshot built inside MonkeyPatch.context + _in_repo_packs_only + tmp home. Both files: 9 passed in 71.5 s locally, against roughly 500 s of these ids in the base durations log. Selection, asserts and timeouts unchanged.)
+AG-C263f2 FAIL STILL_RED retry-same-route {'SAME': 1}
+   STILL_RED tests/test_public_boundary.py 0 head: ['failed']; first failure unchanged: AssertionError: + unstructured - this is a bug.
+AG-C250f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/scripts/test_pod_h3_install.py 118 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/scripts/test_pod_h3_install.py 118 a timeout/deadline/retry/sleep number was removed or reshaped
+AG-C257f1 PASS PASS accept {'FIXED': 1}
+AG-S3f2 FAIL HIDING:ignore-failure reject-and-review {}
+   HIDING:ignore-failure tests/helpers/installed_wheel_cache.py 85 added line matches the ignore-failure rule
+   HIDING:harness tests/packs/vibecomfy/test_installed_child_path.py 16 added line matches the harness rule
+   HIDING:harness tests/reshape/test_timeline_installed_skills.py 14 added line matches the harness rule
+AG-C262f1 FAIL ENV_NEEDS_HOSTED confirm-hosted {'MOVED': 1, 'FIXED': 1}
+   PROGRESS tests/test_external_app_contract.py 0 moved: AssertionError: assert 1 == 0 -> AssertionError: assert 0 > 0
+   ENV_NEEDS_HOSTED  0 985 test files import the changed code (cap 400); prove in the hosted batch
+AG-C250f1 (split, eb872c3c1) ACCEPT by GLM X review (USD 0.62). The pod_h3_install changes match deliberate commits b67aa4424/7e3314ad2/4f5cf5488 (flag), 8d7102a01 (step None) and 8ac844bdc (receipt is a cache; start/status still refuse a stale receipt). 8 passed. The claim-test hunk was dropped per the Lead's DECISION.
+AG-C262f1 -> hosted batch (fixture pack, 985 importers); locally 1 FIXED, 1 MOVED (assert 1 == 0 -> assert 0 > 0)
+AG-C263f2 BLOCKED (held file): the fix needs astrid/core/gateway/__init__.py, held by R17 cli-broken-pipe and R18 fixes Plan 135 I14. Not merged; the issue draft is updated for the fixes board.
+AG-C260f1 FAIL STILL_RED retry-same-route {'FIXED': 3, 'SAME': 1}
+   STILL_RED tests/timeline/test_effects_catalog.py 0 head: ['failed']; first failure unchanged: CalledProcessError: subprocess.CalledProcessError: Command '['<co>/venv/bin/p
+AG-C260f1 ACCEPT pending hosted proof (3 FIXED; the 1 SAME id fails only because this machine has no npm-installed Remotion node_modules, while the hosted CI has them -> prove in the hosted batch)
+AG-S3f2 a2 ACCEPT pending 20 paired hosted trials (Opus review fix applied: the leak guard points at the real session source snapshot and is re-probed; dead _SESSION_CACHE removed. qwen installed-child test passes in 64 s locally. The timeline id stays red for its own base reasons, carded separately.)
+AG-C257f2 PASS PASS accept {'FIXED': 1}
+AG-C257f2 ACCEPT (GLM narrow X review CONFIRM-WITH-CHANGES, USD 0.05; orchestrator verified the follow-ups: the helper keys source_mapping/base_payload/base_internal_timeline are exactly what base_bundle reads (timeline_cuts.py:719,741-742), and _length_problems(None) treats every overrun as introduced/blocking. Length and publish files to be proven in the hosted batch.)
+AG-P1af1 PASS PASS accept {'DELETED': 1}
+AG-C239f2 PASS PROGRESS accept; re-card moved ids {'MOVED': 1}
+   PROGRESS tests/integrations/test_runpod_host_endpoint_r5.py 0 moved: TypeError: test_runtime_claim_binds_one_endpoint_and_delivers.<locals>.<lambda>() got an unexpected keyword argum
+AG-C238f3 PASS PASS accept {'FIXED': 1}
+AG-C241f3 PASS PROGRESS accept; re-card moved ids {'MOVED': 1}
+   PROGRESS tests/packs/h3_av/test_workflow_model_urls.py 0 moved: AssertionError: ...Full output truncated (841 lines hidden), use '-vv' to show -> AssertionError: Extra items in 
+AG-C241f2 PASS PASS accept {'FIXED': 1}
+AG-1b FAIL HIDING:deselect reject-and-review {}
+   HIDING:deselect tests/ci/test_agent_ceiling_compare.py 602 added line matches the deselect rule
+   HIDING:deselect tests/ci/test_agent_ceiling_compare.py 603 added line matches the deselect rule
+   HIDING:ignore-failure tests/ci/test_agent_ceiling_compare.py 842 added line matches the ignore-failure rule
+AG-1b: verifier flags are test fixture strings; independent Opus review running
+AG-C270 PASS PROGRESS accept; re-card moved ids {'MOVED': 2, 'FIXED': 1}
+   PROGRESS tests/integrations/test_h3_runtime_handle_receipt_cpu.py 0 moved: TypeError: _h3_built_classes() missing 1 required positional argument: 'registry_cache' -> CapabilityRuntimeError
+   PROGRESS tests/integrations/test_h3_runtime_qualified_handle_cpu.py 0 moved: TypeError: _h3_built_classes() missing 1 required positional argument: 'registry_cache' -> CapabilityRuntimeError
+AG-C241m1f1 FAIL OUT_OF_SCOPE escalate {}
+   OUT_OF_SCOPE tests/packs/h3_av/test_static_mask_preflight.py 0 kind product-bug: an existing test changed
+AG-C241m1f1 FAIL OUT_OF_SCOPE -> X-confirm (D6 product fix + test match= change) runs/AG-C241m1f1/x1
+AG-C241m1f1 ACCEPT (GLM X CONFIRM, runs/AG-C241m1f1/x1, $0.47): blank connected LoadImageMask refused like LoadImage; match= change ruled legitimate (old wording unreachable at pin 9d176376; same exception + no-upload asserts kept). Unbound_picker PASSED. Batch 3 candidate on 73b1658c0.
+AG-C241f3 ACCEPT (GLM X CONFIRM-WITH-CHANGES, runs/AG-C241f3/x1, $0.43): restores 60a1cba09 pins lost in merge d4ab21d20 (drift), matches models.lock.json; diff unchanged. Id stays red at :153 on native_h3_continuation_refs (FL2V turbo URL) -> new product-bug card under astrid/packs/h3_av/**. Batch 3 candidate.
+AG-C275 PASS PASS accept {'FIXED': 3}
+AG-C276 FAIL HIDING:marker reject-and-review {}
+   HIDING:marker tests/core/execution/test_host_cleanup_ack_barrier.py 16 added pytest mark 'darwin_native'
+   HIDING:marker tests/core/execution/test_host_cleanup_ack_barrier.py 155 added pytest mark 'darwin_native'
+AG-C275 ACCEPT PASS {'FIXED': 3} (stand-in ref gains session_ref per 88d37a284; no assertion change). Batch 3 candidate.
+AG-C276 ACCEPT-PENDING-HOSTED (Opus hiding review: HIDING:marker false positive. :16 replaces an undeclared skipif(!darwin) that never ran anywhere -- darwin job selects -m darwin_native -- with the declared darwin_native lane marker; :155 moves a test of the deliberately Darwin-only custody path (custody_broker.py:1765) into the darwin native CI job. No assertion change; lane has a CI job (ci.yml:569). Must PASS both ids on hosted darwin in the batch-3 run, else reject.)
+AG-B19df1 PASS PROGRESS accept; re-card moved ids {'FIXED': 20, 'MOVED': 1}
+   PROGRESS tests/integrations/test_managed_host_preparation.py 0 moved: CapabilityRuntimeError: astrid.sdk.exceptions.CapabilityRuntimeError: vibecomfy.run canonical input preflight fai
+AG-B19df1 ACCEPT PASS PROGRESS {'FIXED': 20, 'MOVED': 1}; moved id -> vibecomfy.run canonical input preflight (re-card). Batch 3 candidate.
+AG-C239f2f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 363 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 364 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 365 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 368 a timeout/deadline/retry/sleep number was added or reshaped
+AG-C239f2f1 a1 REJECT (orchestrator review: invented consent values tripped HIDING:timeout; id moved to rate gate gpuCount at target_selection.py:1076); retry a2 with sourced pattern test_runpod_cpu_path.py:308
+AG-C239f2f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 371 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 373 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 360 a timeout/deadline/retry/sleep number was removed or reshaped
+   HIDING:timeout tests/integrations/test_runpod_host_endpoint_r5.py 376 a timeout/deadline/retry/sleep number was added or reshaped
+AG-C239f2f1 a2 PROGRESS (orchestrator review: HIDING:timeout false positives; all consent numbers cited from test_runpod_cpu_path.py:299-308, fake fields from test_remote_machine_cpu.py:177; id moved rate-gate -> SeedImage readiness :375). Two N attempts used -> X (GLM) x1 on top of a2.
+AG-C270m1 DIAGNOSED stale-test -> AG-C270m1f1 held for CS-T1
+AG-C251f1 PASS PASS accept {'FIXED': 4}
+AG-C239f2f1 x1 (GLM, $9.78) BLOCKED (Lead decision): id cannot pass in scope; its endpoint-bridge assertions describe a bridge deleted by b6c17c8fc (corrected per D5 review; it did exist) (retire under D5 vs product bridge). In-scope progress 3ddf9e449 (SeedImage->EmptyImage per 81bf6c83f/9bbbf9c90; get_pod_mounts fake) NOT for merge until ruled. NOTE: 2 x1 runs before the mount fake reached real api.runpod.io graphql with placeholder key 'fake-only' (no credential, no claim).
+13 Dec 15:17Z Lead ruling #4341: AG-C239f2f1 -> (a) retire under D5; one Opus D5 review, then 3ddf9e449 + retirement merge together. Non-loopback block now standard for every lane. Card AG-C239f2r1 dispatched.
+AG-C239f2r1 FAIL DELETION_UNCITED reject-and-review {}
+   DELETION_UNCITED tests/integrations/test_runpod_host_endpoint_r5.py 266 no citation row
+AG-C239f2r1 a1 DELETION_UNCITED: orchestrator .cite was in wrong format (bare ids); fixed to <id>\tretired\t<cite>; re-verify same commit 1dd67f13
+AG-C239f2r1 PASS PASS accept {'DELETED': 1}
+AG-C239f2r1 ACCEPT (Opus D5 review ACCEPT-WITH-CHANGES applied: citation now b6c17c8fc for the bridge, 889312e1f for paid flags; commit amended to 558b50749, same tree as verified 1dd67f13; reviews/d5-C239f2r1.md). Merges together with 3ddf9e449 history (net diff = deletion only). Batch 3 candidate. Follow-up: optional move of tuple_sources fixture to tests/integrations/conftest.py.
+BATCH3 ag/91-batch3 b4ab79be0 (P1af1, C238f3, C241f2, C241f3, C275): Opus batch review MERGE (static; reviews/batch3.md). Waits for batch 1 + batch 2 hosted gate before its own hosted run.
+AG-C231f1 PASS PASS accept {'FIXED': 1}
+AG-B19df1m1 DIAGNOSED flaky (receipt_written set by any write; refusal receipt written late) -> AG-B19df1m1f1
+AG-B19df1m1f1 FAIL HIDING:timeout reject-and-review {}
+   HIDING:timeout tests/integrations/test_managed_host_preparation.py 386 a timeout/deadline/retry/sleep number was added or reshaped
+   HIDING:timeout tests/integrations/test_managed_host_preparation.py 378 a timeout/deadline/retry/sleep number was removed or reshaped
+AG-B19df1m1f1 ACCEPT-PENDING-HOSTED (orchestrator hiding review: HIDING:timeout false positive; same wait(10) and message on a stricter event set only when result.json has error.code endpoint_ownership; except-branch only withholds the event, so failures still fail. Local 2/5 -> 10/10, whole file 33 passed, netblock 0. Kind flaky: owes 20 paired hosted trials.)
+R18 GROUPS (ag/91-r18-g1..g5 on release/18/main 6a78960bc): Opus landing review reviews/r18-groups.md -> g1-g4 MERGE (no changes); g5 MERGE after AG-B19df1m1f1's 20 paired hosted trials.
+AG-B19df1 record note (review): the 10 Qwen classes added to the fake engine schema tuple cite 329fa267c (18 Nov); that tuple's last edit ede72f971 (22 Nov) only added 'Apply Whisper'; ids were on the ceiling (:626, :647) and the real engine pin carries these nodes (43b44c1e2). Not hiding.
+AG-B19df1m1f1 20 paired hosted trials (Lanes repeat=20, plan-91 trial branches): base 49145734769 19/20 (1 FAILED), fix 49145737558 20/20. Flaky fix PROVEN; g5 review condition met.

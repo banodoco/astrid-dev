@@ -1,0 +1,28 @@
+{
+ "card": "AG-C248f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The create-slug test expects the CLI's two-field canvas config to carry tracks: [] (the no-preference projection that inherits the Runtime starter tracks).",
+ "cause": "astrid/packs/timeline/cli.py:107 sends 'tracks': [] and remote.py:607-622 special-cases exactly {tracks, theme_overrides} to inherit bootstrap tracks; test_cli_parity.py:153 asserts no tracks key. AG-C248 a1 diagnosis, dated in the full clone.",
+ "source": "astrid-agent ee3b4aef5 (1 Nov 2026, 'fix(timeline): retain bootstrap tracks for CLI defaults': 'The public CLI's two-field canvas config carries [] as its default/no-preference projection'). The test last changed 5fe6ce353 (26 Oct 2026), which had removed tracks from the CLI.",
+ "ids": [
+  "tests/packs/timeline/test_cli_parity.py::test_create_slug_names_the_new_timeline"
+ ],
+ "scope": [
+  "tests/packs/timeline/test_cli_parity.py"
+ ],
+ "evidence": "AG-C248 a1: \"assert 'tracks' not in {'theme_overrides': ..., 'tracks': []}\" at test_cli_parity.py:153.",
+ "notes": [
+  "Assert config['tracks'] == [] (exact) with a comment citing ee3b4aef5 and remote.py:607-622; keep the other assertions.",
+  "Do not touch test_publish_requires_a_message (uncarded: the retiring commit is not identified).",
+  "Proof: the id and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

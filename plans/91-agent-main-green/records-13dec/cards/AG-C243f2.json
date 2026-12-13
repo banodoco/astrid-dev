@@ -1,0 +1,30 @@
+{
+ "card": "AG-C243f2",
+ "mode": "fix",
+ "kind": "retired",
+ "job": "ci",
+ "goal": "h3_av.transform leaves PRESERVED_ORCHESTRATOR_IDS (retired by Plan 32 T6b-3) and the file asserts that the id now refuses, like test_retired_iteration_prepare_is_not_registered.",
+ "cause": "The preserved orchestrator h3_av.transform was deleted with the h3 stage actions; no shipped pack declares orchestrators (h3 now runs as the h3 entry of generate via vibecomfy.workflows), so orchestrator_registry.get raises KeyError (astrid/core/execution/orchestrator/registry.py:79). A user can still type the id, so a refusal assertion is required. AG-C243 a1 diagnosis, spot-checked.",
+ "source": "astrid-agent 3079370d5 (9 Nov 2026, 'Plan 32 T6b-3: retire the h3 stage actions and the input bundle') and 218a46d53 (9 Nov 2026, 'remove the legacy h3 action leftovers'); tests/core/test_orchestrator_manifest_schema.py:94 states 'h3_av.transform was the last built-in local orchestrator'. The test last changed a92ff8ed9 (31 Aug 2026).",
+ "ids": [
+  "tests/packs/test_public_id_resolution.py::test_preserved_orchestrator_id_resolves[h3_av.transform]"
+ ],
+ "scope": [
+  "tests/packs/test_public_id_resolution.py"
+ ],
+ "evidence": "AG-C243 a1: KeyError \"unknown orchestrator id 'h3_av.transform'\" at registry.py:79 via test_public_id_resolution.py:68; astrid/packs has no orchestrator.yaml.",
+ "notes": [
+  "Remove 'h3_av.transform' from PRESERVED_ORCHESTRATOR_IDS and add test_retired_h3_transform_orchestrator_is_not_registered: the id is absent from orchestrator_registry and get() raises KeyError matching 'unknown orchestrator id' (model: test_retired_iteration_prepare_is_not_registered, :76-79). If PRESERVED_ORCHESTRATOR_IDS becomes empty, keep the parametrized test only if pytest collects it without an empty-parameter skip; otherwise delete it with the same citation.",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "scripts/pod_session.py:117,540 still names h3_av.transform: report it, do not edit.",
+  "Proof: the id (deleted row listed with its citation), the new refusal test, the whole file and tests/core/test_orchestrator_manifest_schema.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

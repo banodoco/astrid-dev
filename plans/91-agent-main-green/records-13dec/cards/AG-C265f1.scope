@@ -1,0 +1,4 @@
+tests/test_skills_selected_composition.py
+tests/test_omp_agent.py
+tests/test_skills_cli.py
+astrid/agent_profiles/astrid.md

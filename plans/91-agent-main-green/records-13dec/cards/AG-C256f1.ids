@@ -1,0 +1,3 @@
+tests/sdk/test_timeline_commit_provider_runtime.py::test_public_undo_redo_persists_v2_effect_bindings[False]
+tests/sdk/test_timeline_commit_provider_runtime.py::test_public_undo_redo_persists_v2_effect_bindings[True]
+tests/sdk/test_timeline_checkout_history.py::test_checkout_accepted_inverse_reload_retry_and_redo_leave_draft_untouched

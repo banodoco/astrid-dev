@@ -1,0 +1,30 @@
+{
+ "card": "AG-C239",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 4 Lanes integrations and journeys id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/integrations/test_core_hivemind_installed.py (1): lanes:C64 L29: AssertionError: this integration must use the running Python N.N | tests/integrations/test_pinned_element_render_proof.py (1): lanes:C40 L29:  | tests/integrations/test_runpod_host_endpoint_r5.py (1): lanes:C40 L29:  | tests/journeys/test_cross_client.py (1): lanes:C84 L29: AssertionError: assert {'job.stderr'... 'video/webm'} == {'marker': 'i... 'video/webm'}. Ceiling cause: L29.",
+ "ids": [
+  "tests/integrations/test_core_hivemind_installed.py::test_zero_source_installed_core_discovers_and_invokes_read_write_with_fake_http",
+  "tests/integrations/test_pinned_element_render_proof.py::test_pinned_element_render_proof_on_standin",
+  "tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers",
+  "tests/journeys/test_cross_client.py::test_marker_executor_registers_runs_once_and_settles_a_png"
+ ],
+ "scope": [
+  "tests/integrations/test_core_hivemind_installed.py",
+  "tests/integrations/test_pinned_element_render_proof.py",
+  "tests/integrations/test_runpod_host_endpoint_r5.py",
+  "tests/journeys/test_cross_client.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "L29 mixed; C45-style missing fixture names are pure test bugs.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

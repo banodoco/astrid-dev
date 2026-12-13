@@ -1,0 +1,2 @@
+tests/test_recoverability_conformance.py::test_recoverability_conformance_zero_mode
+tests/test_sdk_public_surface.py::test_generate_facade_maps_contract_failures_and_openai_rejection

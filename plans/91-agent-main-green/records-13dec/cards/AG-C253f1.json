@@ -1,0 +1,27 @@
+{
+ "card": "AG-C253f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The unqualified-request test reads the placement keyword the SDK passes today (target= is a refused spelling).",
+ "cause": "test_openai_image_admission.py:251 reads seen['target'], but generation.py:2713 passes placement= and :791-795 rejects target=. The sibling capture test asserts placement (tests/test_sdk_public_surface.py:2371). AG-C253 diagnosis (events.jsonl), dated.",
+ "source": "astrid-agent a54ba1bc8 (12 Nov 2026, 'Generation SDK: a retired target= keyword is refused with \"use placement=\"', generation.py:791-795). The test last changed 7d419175b (9 Nov 2026).",
+ "ids": [
+  "tests/sdk/test_openai_image_admission.py::test_unqualified_target_request_keeps_local_comfyui_route"
+ ],
+ "scope": [
+  "tests/sdk/test_openai_image_admission.py"
+ ],
+ "evidence": "AG-C253 a1: KeyError 'target' at :251; probe: captured keys include placement='auto', execution=None, model=None, no target.",
+ "notes": [
+  "seen['target'] -> seen['placement'] with the same expected value; nothing else.",
+  "Proof: the id and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

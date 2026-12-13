@@ -1,0 +1,20 @@
+AG-C253f2 after AG-C252f1 lands
+AG-A10m1 after AG-A10 lands
+AG-A7am1 after AG-A7a lands
+AG-B14m1 after AG-B14f2 lands
+AG-C262m1 after AG-C262f1 lands
+AG-S3f3 after AG-S3f2 lands
+AG-A1 after AG-1b and AG-WC-CA26 land (and #787 in plan-91)
+AG-A2 after AG-1b and AG-A1 land
+AG-A2d BLOCKED on the RunPod source decision (Lead), then after AG-A2 and AG-A2c
+AG-C271 after AG-A2 lands
+AG-C272 after AG-A7c and AG-A2 land
+AG-P1df1 after AG-P1d lands
+AG-C273 after AG-P1d lands
+AG-C274 after AG-P1b lands
+AG-B9df1 after AG-P1b lands (same test file); card from runs/AG-B9d/a1/final.md, dates confirmed in full clone
+AG-B19df1 CLEARED 13 Dec (ruling 7672334003); carded
+AG-slotpath (8 ids test_runpod_slot_path_cpu.py) HELD by live task/67/CS-T1 (#4533 teardown, _drive :430-500); ready: 3 fix (registry_cache, 94d663f59) + 4 diagnose; [video/h3-local-managed] BLOCKED (owner, gpu-marked :798)
+AG-C241f3m1 HELD: native_h3_continuation_refs/workflow.py deleted by live release/17/plan-70 + plan-67 (7a6da6de1) and task/67/CS-J2; re-measure test_h3_workflow_model_urls_match_lock after they land. History: Ref2V switch deliberate (c61acfd93, 5 Nov); :146/:153 lock list older (60a1cba09).
+AG-C270m1f1 HELD until task/67/CS-T1 lands: fix calls _drive(execute_uploaded_job=True, pinned_install=pinned_worker_h3_managed_install) imported read-only from test_runpod_slot_path_cpu.py (CS-T1 rewrites _drive); green proof also gated by CS-T1 stale-engine boundary (engine_runner.py:284). Diagnosis runs/AG-C270m1/a1/final.md (stale-test; gate b09961b50 29 Nov 23:17 after test files 29 Nov 13:39).
+AG-C231f2 (ID2 product-bug, test_run_local::test_core_names_neither_build_nor_after_outputs; entries.py:1568 from 0b6aec086 21 Nov) HELD: entries.py edited by ~30 live branches (plan-67, CS-T1, CS-J2, plan-116); needs X confirm after.

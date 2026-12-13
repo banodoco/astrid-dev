@@ -1,0 +1,3 @@
+tests/core/generation/test_release_python.py::test_real_recipe_bootstrap_reaches_managed_cpython_3_12_10
+tests/core/generation/test_run_local.py::test_core_names_neither_build_nor_after_outputs
+tests/core/generation/test_trusted_inventory.py::test_catalog_trust_resolves_only_a_single_declared_missing_name

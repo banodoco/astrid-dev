@@ -1,0 +1,3 @@
+tests/integrations/test_managed_host_preparation.py
+tests/integrations/test_pod_owned_preparation.py
+astrid/core/generation/managed_preparation.py

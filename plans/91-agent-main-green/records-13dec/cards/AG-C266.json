@@ -1,0 +1,24 @@
+{
+ "card": "AG-C266",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 2 skills and agent profile id(s) in 2 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/test_skills_installed_composition.py (1): ci:C374: AssertionError: PosixPath('<path> | tests/test_skills_package_data.py (1): ci:C375: AssertionError: assert {'media', 'understanding'} <= {'_core', 're..., 'vibecomfy'}. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/test_skills_installed_composition.py::test_installed_core_help_profile_and_selected_empty_sync",
+  "tests/test_skills_package_data.py::test_retained_integrations_flow_through_existing_sync_selection"
+ ],
+ "scope": [
+  "tests/test_skills_installed_composition.py",
+  "tests/test_skills_package_data.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 60
+}

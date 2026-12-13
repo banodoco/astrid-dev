@@ -1,0 +1,50 @@
+{
+ "card": "AG-B19d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written verdict on why managed alignment fails at nodes_restore (node_restore_failed) before the sandboxed worker runs, in the managed-host and pod-owned preparation tests: a product defect in managed_preparation.py, a stale fixture, or an input the Lanes job does not provide.",
+ "cause": "L14 (lanes:C16, C19, C27, C32, C75, C76, C78): 'managed alignment command failed (step=nodes_restore, reason=node_restore_failed)', raised as CapabilityRuntimeError or IntegrityError, or seen as the steps list ['prepare', 'align', 'native-nodes'] plus a task_failed result. tests/integrations/test_managed_host_preparation.py was held stale-only by task/67/release-join-proof, but that branch's copy already equals release/17/main (checked 13 Dec), so the test-file hold has cleared. The product file astrid/core/generation/managed_preparation.py is still held live (dependable Plans 132 and 90), which is why this is a diagnose card.",
+ "ids": [
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[cancel-after-schema-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[cancel-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-ambient]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-default]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-explicit]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[health]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[receipt-after]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[receipt-before]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[repairs-before-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[schema-fails-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[start-fails-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[base]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[cancel]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[capsule]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[receipt-failure]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[report-cancel]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[stop-uncertain]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[success]",
+  "tests/integrations/test_managed_host_preparation.py::test_plain_workflow_preparation_does_not_write_beside_admitted_input",
+  "tests/integrations/test_pod_owned_preparation.py::test_managed_dry_preview_uses_receipt_model_root",
+  "tests/integrations/test_pod_owned_preparation.py::test_pod_job_prepares_once_and_runs_on_owned_engine[align]"
+ ],
+ "scope": [
+  "tests/integrations/test_managed_host_preparation.py",
+  "tests/integrations/test_pod_owned_preparation.py",
+  "astrid/core/generation/managed_preparation.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/lanes: grep 'test_pod_owned_preparation.py::test_pod_job_prepares_once_and_runs_on_owned_engine\\[align\\] -' (IntegrityError ... nodes_restore); research/lanes-causes-and-prune.md L14.",
+ "notes": [
+  "Run one id per cluster (C16, C19, C27, C32, C75, C76, C78) with the lanes filter and print the alignment command's whole output (the error says 'its whole output' is kept): name the node-restore step that fails and its input.",
+  "Say whether the failing input is something the fixture should stage (stale-test: cite the commit that added the requirement, dated against the test lines), something the Lanes job should provide (env: name the lanes.yml step; lanes.yml is held outside the #2686 AG-A1/A2 agreement), or a product defect (name the function in managed_preparation.py and its holders: dependable Plans 132 and 90).",
+  "Do not run anything that claims a pod; these tests use local fakes.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.5,
+ "max_steps": 80
+}

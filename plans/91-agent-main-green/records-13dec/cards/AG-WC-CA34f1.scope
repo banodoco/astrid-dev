@@ -1,0 +1,6 @@
+tests/packs/builtin/test_training_run_support.py
+tests/packs/builtin/test_training_run_ai_toolkit_support.py
+tests/packs/builtin/test_training_run_seinfeld_parity.py
+tests/packs/builtin/training_run/test_runtime_state_resume.py
+tests/packs/builtin/training_run/test_seinfeld_parity.py
+astrid/packs/training/actions/training_run/STAGE.md

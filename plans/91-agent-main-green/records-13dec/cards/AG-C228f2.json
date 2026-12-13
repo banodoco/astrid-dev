@@ -1,0 +1,30 @@
+{
+ "card": "AG-C228f2",
+ "mode": "fix",
+ "kind": "redundant",
+ "job": "ci",
+ "goal": "test_conflict_fails_exact_owner_without_conflicting_evidence is deleted as redundant with the passing host-rejection tests named below; the settlement_case fixture and every other test in the file stay.",
+ "cause": "The pinned Runtime now treats a digest as bytes identity rather than descriptor metadata (runtime_protocol/service.py:9845-9848, size-only check :9914-9921, comments state the relaxation), so the ingested source in this fixture settles successfully and the conflict the test needs never occurs ('Failed: DID NOT RAISE <class RuntimeError>', test_bug14_settlement_liveness.py:221). The host's behaviour on a definite settlement rejection (fail the exact owner, keep no conflicting evidence) is still asserted by passing tests. A rewrite to a real current Runtime conflict is unproved (staged data_base64 at service.py:9922 may skip the foreign-owner check) and would touch the Runtime pin (D8). AG-C228 a1 diagnosis.",
+ "ids": [
+  "tests/core/execution/test_bug14_settlement_liveness.py::test_conflict_fails_exact_owner_without_conflicting_evidence"
+ ],
+ "scope": [
+  "tests/core/execution/test_bug14_settlement_liveness.py"
+ ],
+ "evidence": "AG-C228 a1: DID NOT RAISE at :221; probe: _run returned state succeeded, service task completed, writes=1 failures=0. Covering tests pass locally: tests/core/execution/test_terminal_publication_replay.py::test_host_definite_rejection_remains_permanent[settlement-409] and tests/core/execution/test_bug14_settlement_liveness.py::test_rejection_requires_validation_response_and_exact_nonterminal_readback (6 passed).",
+ "notes": [
+  "Covering siblings (quote them as covering_passes after the deletion): tests/core/execution/test_terminal_publication_replay.py::test_host_definite_rejection_remains_permanent (settlement-409 case, :101) and test_bug14_settlement_liveness.py::test_rejection_requires_validation_response_and_exact_nonterminal_readback (:362). If on reading they do not assert the exact-owner failure without conflicting evidence, stop: do not delete, report the gap.",
+  "settlement_case is imported by test_terminal_publication_replay.py, test_hostwedge5_spool_permissions.py and test_hostwedge_recovery_scope.py: keep it and every helper; delete only the one function.",
+  "Prune (D5): delete only the listed redundant test functions; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "No Runtime pin change (D8) and no edit to the Runtime or astrid/.",
+  "Proof: collect-only and run the whole file and the three importing files; the two covering tests pass.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

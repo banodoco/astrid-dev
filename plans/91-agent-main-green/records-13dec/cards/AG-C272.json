@@ -1,0 +1,30 @@
+{
+ "card": "AG-C272",
+ "mode": "fix",
+ "kind": "env",
+ "job": "lanes",
+ "goal": "The authoring-media ABA test uses the Runtime checkout Lanes provides instead of a hard-coded workstation path, and finds its historical source Runtime a0dca169 there.",
+ "cause": "L19 (lanes:C108): 'Failed: no Runtime checkout: set ASTRID_RUNTIME_CHECKOUT to one (looked at [/home/user/work/wt/rt-pin-8ea0766f])'. The test overrides the job's ASTRID_RUNTIME_CHECKOUT with a workstation path (:1008, c3afeb6a8, 24 Oct 2026) before use_runtime(), then asks for use_runtime(commit='a0dca16975dfe8f5e762703b99d9791a16cf7fd7') (:1012), which the Lanes Runtime checkout does not fetch. AG-A2 adds that commit to lanes.yml's historical fetch list.",
+ "ids": [
+  "tests/timeline/test_authoring_media.py::test_real_runtime_document_script_same_alias_rebind_reload_undo_retry_and_aba"
+ ],
+ "scope": [
+  "tests/timeline/test_authoring_media.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/lanes/1_integration shard 4 _ 4.txt:55169 (sibling row of the same file).",
+ "notes": [
+  "Start only after AG-A7c and AG-A2 have landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "Delete the monkeypatch.setenv('ASTRID_RUNTIME_CHECKOUT', '/home/user/work/wt/rt-pin-8ea0766f') line so the job's checkout is used; change nothing else.",
+  "If the id then fails because a0dca169 is missing locally, fetch it into the worker's runtime checkout (`git -C <env>/runtime fetch --depth=1 origin a0dca169...`) for the proof only, and say so.",
+  "AG-A7c owns this file's output fixtures: keep its hunks unchanged.",
+  "Proof: the id, then the whole file (lanes filter).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

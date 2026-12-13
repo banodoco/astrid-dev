@@ -1,0 +1,33 @@
+{
+ "card": "AG-C243f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three pack fixtures are loadable under the v3/pack_api admission and the validate test deletes a pack that still ships, with every assertion unchanged.",
+ "cause": "(1) test_executor_admission.py:37 writes schema_version 2, so the loader quarantines the pack before executor admission (loader.py:261-273, 298-306) and doctor reports 0. (2) test_generation_verb_extensions.py:103-115 writes v3 without pack_api, so the external tmp pack is quarantined (pack_validation.py:75). (3) test_packs_validate.py:1469 deletes the mirrored 'blender' pack, which no longer ships in astrid/packs, so rmtree raises FileNotFoundError. AG-C243 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026, v3-only retained pack framework), 6cb3c6504 (5 Nov 2026, pack_api declaration) and 5d841e305 (5 Nov 2026, 'Converge pack API 2.3 and retire verified migrated copies': blender leaves astrid/packs). Tests last changed 3f34ae5c4 (14 Oct), 30c9294d6 (29 Oct), 7bacd0365 (2 Sep): all before.",
+ "ids": [
+  "tests/packs/test_executor_admission.py::ExecutorDescriptionAdmissionTest::test_discovery_skips_the_bad_executor_and_names_it_in_doctor",
+  "tests/packs/test_generation_verb_extensions.py::test_v3_pack_discovery_preserves_generation_verb_extensions",
+  "tests/packs/test_packs_validate.py::TestFirstPartyPacksRootValidation::test_inventory_and_layout_fail_under_one_aggregate_surface"
+ ],
+ "scope": [
+  "tests/packs/test_executor_admission.py",
+  "tests/packs/test_generation_verb_extensions.py",
+  "tests/packs/test_packs_validate.py"
+ ],
+ "evidence": "AG-C243 a1: 'AssertionError 0 != 1' at test_executor_admission.py:91 ('needs an explicit schema upgrade. Migrate to v3'); 'assert {} == {vibecomfy: ...}' at test_generation_verb_extensions.py:145 ('does not declare pack_api'); FileNotFoundError '.../packs/blender' at test_packs_validate.py:1469.",
+ "notes": [
+  "(1) Migrate the _pack fixture (:31-47) to a loadable v3 manifest (schema_version 3, pack_api '2.3', fields mirroring astrid/core/pack/cli_basic.py:125-134), keeping every assertion.",
+  "(2) Add pack_api '2.3' to _write_v3_pack (and the sibling loader fixture at :192-204 only if it hits the same gate).",
+  "(3) Replace the victim pack 'blender' with a first-party pack that ships (e.g. runpod) at :1469-1495, including the [layout] prefix, so the aggregate-surface assertions keep their meaning.",
+  "Proof: the 3 ids, then the 3 files whole.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

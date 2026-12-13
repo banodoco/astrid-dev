@@ -1,0 +1,3 @@
+tests/core/rendering/test_registry.py
+tests/core/rendering/test_registry_matrix.py
+tests/fixtures/renderer_packs/discovery/*

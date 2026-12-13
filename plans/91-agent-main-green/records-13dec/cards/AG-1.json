@@ -1,0 +1,40 @@
+{
+ "card": "AG-1",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The Agent ceiling gate on release/18/plan-91 compares a run with a ceiling sealed at f7efe996: an unchanged run passes, and every injected failure (new failure, lost id, bad or cancelled job, ceiling growth, new xfail) is refused.",
+ "cause": "Draft #618 (merged forward on this branch at its head) added workflow_dispatch inputs `tests` and `repeat` to .github/workflows/ci.yml and lanes.yml, scripts/ci/agent_ceiling_compare.py with tests in tests/ci/, and ci/agent-ceiling.tsv + ci/agent-baseline-passed.tsv sealed at 514499de. The base has moved to f7efe996: the sealed ceiling and pass list are stale, so the gate would misreport. The f7efe996 ceiling is sealed in astrid-dev at /home/user/wt/phase0-dev/plans/91-agent-main-green/evidence/release-18-f7efe996/agent-ceiling.tsv (1,930 rows, columns job_family, id, kind, cluster, cause, card). Full log archives of the two f7efe996 runs are unpacked at /root/ember/logs/f7efe996/ci and /root/ember/logs/f7efe996/lanes.",
+ "source": "astrid-dev releases/18/briefs/agent-green.md (Phase 0 and Proof): seal Phase 0's result as ci/agent-ceiling.tsv keyed by job family; the batch comparison refuses new or missing ids and NO-RESULT is never a pass.",
+ "ids": [
+  "tests/ci/test_agent_ceiling_compare.py"
+ ],
+ "scope": [
+  "ci/*",
+  "scripts/ci/agent_ceiling_compare.py",
+  "tests/ci/*",
+  ".github/workflows/ci.yml",
+  ".github/workflows/lanes.yml"
+ ],
+ "notes": [
+  "Regenerate ci/agent-ceiling.tsv from the f7efe996 sealed ceiling, keeping #618's header comment style but updating it to say 'sealed at f7efe996 (astrid-dev plans/91-agent-main-green/evidence/release-18-f7efe996)'. It must contain exactly the 1,930 (job family, id) rows, in the column layout agent_ceiling_compare.py reads.",
+  "Regenerate ci/agent-baseline-passed.tsv with `python3 -I scripts/ci/agent_ceiling_compare.py /root/ember/logs/f7efe996/ci /root/ember/logs/f7efe996/lanes --ceiling ci/agent-ceiling.tsv --write-passed ci/agent-baseline-passed.tsv` (read --help first) and update its header to f7efe996.",
+  "Then run the comparator on the same two unchanged log dirs with --ceiling and --baseline: it must exit 0. If it does not, find out why (for example unit shard 7 contains nested pytest output from tests/test_focused_proof.py, 'installed wheel' has no -rA rows, a Windows step runs with -rP) and fix the comparator so that an unchanged run passes while every check stays fail-closed. Never add an allowlist entry, skip or widened rule to make it pass.",
+  "Injected failures, each on a scratch copy of the logs under /tmp (never edit /root/ember/logs): (1) change one PASSED row and the job's result line to one more failure -> exit 1 'new failure'; (2) delete a passing test's row -> exit 1 'lost id'; (3) truncate one job log before its result line -> exit 1 'bad job'; (4) add a row to a copy of the ceiling and pass --base-ceiling with the original -> exit 1 'ceiling growth'; (5) turn a PASSED row into XFAIL -> exit 1 'new xfail'. Add these as tests in tests/ci/test_agent_ceiling_compare.py using small synthetic logs (not the 98 MB archives), and report the five real-archive results in your final message with the exact commands.",
+  "Do not edit .github/workflows/* in this card (the dispatch inputs are already merged from #618). Do not edit any test outside tests/ci/. ci/agent-moving-groups.tsv stays as is unless a group's message no longer matches anything at f7efe996; then report it, don't widen it.",
+  "Prove: `bash scripts/worker-env/agent-pytest.sh -v -rA tests/ci/test_agent_ceiling_compare.py` all pass, plus the unchanged-run exit 0 and the five injected exit 1 results.",
+  "ATTEMPT 2 \u2014 an independent review REJECTED attempt 1 (commit 3a3e3922, already on this branch; build on it). Fix every finding below; never by widening a rule.",
+  "B1 (blocking) scripts/ci/agent_ceiling_compare.py:53,:301,:421: jobs not in DEFAULT_EXPECT are never checked. Gate EVERY job in the archive that runs pytest: windows-native-and-installer (118 tests, including its -rP step), boundary, fast checks, both release wheel jobs, installed wheel, plus all unit/integration/darwin native/opt-in. Write baseline pass ids for all of them. A job that exists in the baseline archive and is missing, cancelled, truncated or has rows that don't match its result line is a bad job. Regenerate ci/agent-baseline-passed.tsv from /root/ember/logs/f7efe996/{ci,lanes}.",
+  "B2 (blocking) :204,:229: a job with no per-test summary rows (installed wheel runs without -rA; the Windows -rP step) must still be gated by its result-line counts: compare passed/failed/errors/skipped/xfailed counts per job (and per pytest invocation inside a job) with the baseline's; any new skip, xfail, fewer passed, or more failed than baseline fails. Prefer also making those jobs emit -rA summary rows: you may add `-rA` to the installed-wheel pytest command in .github/workflows/lanes.yml and switch the Windows step from -rP to -rA in ci.yml \u2014 selection must not change, only reporting.",
+  "B3 (blocking) ci/agent-moving-groups.tsv:8: the readiness-under-load group matches the whole readiness file and only needs 'unavailable' in the message. Add a job_family column and make each group name exact ids (no file-wide globs) and a message regex specific to the timing failure the Release 15 baseline recorded (read astrid-dev releases/15/evidence/agent-ci-baseline-8807f820/README.md in /home/user/banodoco/astrid-dev). Drop any group whose members all pass at f7efe996 (none of them failed there) \u2014 a dropped group only makes the gate stricter. Report the final list.",
+  "N4 :144,:114: a shard killed right after nested pytest output must be a bad job: take a job's own result line only from the outermost pytest session (e.g. the last result line after the job's own '= short test summary info =' of its own invocation, or by matching the session-start banner/rootdir of the outer run); add a test that truncates after the nested inner result line.",
+  "N5: record each pytest invocation's exit status from the log (GitHub prints 'Process completed with exit code N'); a job whose pytest exited non-zero with zero failing rows (session-level failure such as the thread/fd leak guards in tests/lanes.py:195) is a bad job unless the baseline job had the same session failure with the same message. Report the unit shard 6 baseline leak by name.",
+  "N6 :371: with repeat>1 keep every message per id; an id is 'moving' only if every failing iteration matches its group's message.",
+  "N7 .github/workflows/ci.yml:417 and lanes.yml: validate INPUT_TESTS: accept only test node ids / paths (reject any token starting with '-'), and fail the job (not exit 0) when a dispatch selects zero tests.",
+  "N8: add tests for B1, B2, B3, N4\u2013N7 in tests/ci/test_agent_ceiling_compare.py with small synthetic logs; flip test_a_run_without_summary_rows_is_counted_by_its_result_line to assert the stricter behaviour.",
+  "Prove: all tests/ci tests pass; the unchanged f7efe996 logs exit 0; and each reviewer injection now exits 1: (a) Windows -rP step '21 passed' -> '1 failed, 20 passed'; (b) installed wheel '3 passed' -> '2 passed, 1 skipped'; (c) a readiness id failing with 'model unavailable'; (d) unit shard 7 cut right after test_focused_proof's inner result line; plus the original five. Report each command and exit code."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 1,
+ "max_steps": 160
+}

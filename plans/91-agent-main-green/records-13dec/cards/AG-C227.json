@@ -1,0 +1,26 @@
+{
+ "card": "AG-C227",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "Every cell of the generation platform matrix in docs/reference/where-things-run.md cites real file:line evidence, and test_platform_matrix passes with its assertions unchanged.",
+ "cause": "tests/test_platform_matrix.py:18-20 requires every matrix cell to link ../../<file>#L<n>. Five cells added at or before f7efe996 carry prose only: the vibecomfy RunPod machine route cell (docs/reference/where-things-run.md:26, 'generate video --entry h3 --placement runpod ...') and four others ('Runs on the selected target ...', 'Same.' x2, 'RunPod machine: build runs on the controller ...'). Hosted ci:C366 (CA24): 'matrix cell lacks file:line evidence: RunPod machine route ...'. The docs drifted, not the test.",
+ "ids": [
+  "tests/test_platform_matrix.py::test_generation_platform_matrix_references_existing_packs_and_sources"
+ ],
+ "scope": [
+  "docs/reference/where-things-run.md"
+ ],
+ "notes": [
+  "Add links in the existing style, e.g. [placement.py:110](../../astrid/core/generation/placement.py#L110), pointing at the code that implements what each cell says (RunPod placement, target selection, controller/machine build split). Read the code; cite only lines that show the claim. If a cell's claim has no code behind it, rewrite the claim to what the code does and cite that.",
+  "Do not edit tests/test_platform_matrix.py, astrid/packs/_core/docs/SKILL.md (held, Plan 63) or docs/getting-started.md.",
+  "Run tests/test_platform_matrix.py and grep for other tests that read where-things-run.md (`grep -rl where-things-run tests`); run them too.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

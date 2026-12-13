@@ -1,0 +1,1 @@
+Diagnosis is in progress. The shard-tail hypothesis is already corrected by the logs: on f7efe996 the gap from the last result line to the durations block is 1–14s per shard (shard 1: ~103s of report printing), so shard wall time is test execution, not teardown. Local per-id timings for the remaining 19 ids are being collected before the final report.

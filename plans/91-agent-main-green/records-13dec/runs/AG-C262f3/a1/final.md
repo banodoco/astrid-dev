@@ -1,0 +1,5 @@
+Changed: scripts/check_journey_evidence.py — evaluate_gpu_matrix now also requires checks.one_runtime == "pass" on every GPU row (deduplicated against scenario checks), per docs/development/gpu-journey-receipts.md:39.
+Why: product-bug. The doc requires task_settled, workspace_content, one_runtime and unrelated_sentinel to pass on every row, but evaluate_gpu_matrix only looped contract checks and no GPU_MATRIX row lists one_runtime; the other three are enforced by evaluate(). Deleting one_runtime returned [].
+Ids now passing: tests/test_gpu_journey_receipts.py::test_complete_matrix_and_each_missing_field PASSED after the fix (FAILED before with AssertionError ('R1', ('checks', 'one_runtime')) at tests/test_gpu_journey_receipts.py:55).
+Still failing: none.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA tests/test_gpu_journey_receipts.py::test_complete_matrix_and_each_missing_field before fix: 1 failed; after fix: 1 passed. Then bash scripts/worker-env/agent-pytest.sh -v -rA tests/test_gpu_journey_receipts.py plus every test file importing check_journey_evidence (grep -rl under tests/, 18 files): 208 passed, 0 failed.

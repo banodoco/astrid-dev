@@ -1,0 +1,48 @@
+{
+ "card": "AG-A6d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written diagnosis of the ABI-1 fork binding failures that says whether the fork fixture builds bindings in an outdated shape (stale-test, with source) or restore_native_fork is wrong, and whether ABI-1 is retired (D5).",
+ "cause": "astrid/sdk/timeline/commit.py:794 restore_native_fork requires every binding to equal an exact expected record (:929 _require(binding == expected, 'fork native binding schema changed')); the runtime_abi fixture in tests/sdk/test_timeline_commit_provider.py (held by Plans 121/63) builds bindings in an older shape. recorder_abi 1 is still accepted (commit.py:911), so ABI-1 is not retired without a D5 citation. Locally test_authoring_undo_projection now fails with 'all authored fps declarations must retain their typed locations' (changed since 514499de).",
+ "ids": [
+  "tests/editing_conformance/test_authoring_item_observation_boundary.py::test_retained_source_copy_inverse_passes_the_same_runtime_validator[False]",
+  "tests/editing_conformance/test_authoring_item_observation_boundary.py::test_retained_source_copy_inverse_passes_the_same_runtime_validator[True]",
+  "tests/editing_conformance/test_authoring_undo_projection.py::test_final_stage_uses_authenticated_parent_after_retained_pin_removal[False]",
+  "tests/editing_conformance/test_authoring_undo_projection.py::test_final_stage_uses_authenticated_parent_after_retained_pin_removal[True]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_authentic_complete_abi1_binding_set_survives_history_and_inverse",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_authenticated_history_abi_preserves_original_fork_proofs[1-False]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_authenticated_history_abi_preserves_original_fork_proofs[absent-False]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_caller_annotations_and_recorder_schema_do_not_supply_history_abi",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[0]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[1.0]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[1]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[2.0]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[2]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[3]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[False]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[None]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[True]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[metadata10]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[metadata11]",
+  "tests/editing_conformance/test_fork_abi1_binding_set.py::test_malformed_authenticated_recorder_abi_fails_closed[metadata9]",
+  "tests/editing_conformance/test_recipe_occurrence_fork.py::test_reload_undo_redo_exact_and_replay[1]",
+  "tests/editing_conformance/test_recipe_occurrence_fork.py::test_reload_undo_redo_exact_and_replay[2]",
+  "tests/editing_conformance/test_recipe_occurrence_fork.py::test_undo_refuses_aba_and_surviving_owner"
+ ],
+ "scope": [
+  "tests/editing_conformance/test_fork_abi1_binding_set.py",
+  "tests/editing_conformance/test_recipe_occurrence_fork.py",
+  "tests/editing_conformance/test_authoring_item_observation_boundary.py",
+  "tests/editing_conformance/test_authoring_undo_projection.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "The fix will likely need tests/sdk/test_timeline_commit_provider.py (held by Plans 121 and 63): say exactly which lines, so the fix card can be queued for after the Release 17 freeze.",
+  "Say whether the fps-typed-locations refusal is D8 (rational fps) territory.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

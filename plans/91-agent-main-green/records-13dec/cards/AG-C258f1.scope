@@ -1,0 +1,2 @@
+tests/stage1/test_core_import_authority.py
+tests/stage1/test_generic_host_process_bootstrap_luna.py

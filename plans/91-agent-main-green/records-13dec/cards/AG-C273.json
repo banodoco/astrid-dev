@@ -1,0 +1,31 @@
+{
+ "card": "AG-C273",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict for the three zero-shim execution ids that AG-P1d left red: explicit ASTRID_PACKS_PATH discovery finds no pack, the external Python orchestrator refuses the installed Runtime origin, and the in-process Runtime/pack install authority is still present.",
+ "cause": "ci:C313 `assert [] == ['env_pack.demo']` (explicit ASTRID_PACKS_PATH without a default scan), ci:C312 (CA01) `ValueError: installed Runtime origin differs or is missing: runtime_protocol`, ci:C311 `assert not True` (in-process runtime and pack install authority absent). AG-P1d retargeted this file's process sample and fixed its one id; these three are a different cause each.",
+ "ids": [
+  "tests/stage1/test_zero_shim_execution_pack_deletion.py::test_generic_host_discovers_explicit_astrid_packs_path_without_default_scan",
+  "tests/stage1/test_zero_shim_execution_pack_deletion.py::test_generic_host_runs_external_python_orchestrator_from_admitted_pack",
+  "tests/stage1/test_zero_shim_execution_pack_deletion.py::test_in_process_runtime_and_pack_install_authority_are_absent"
+ ],
+ "scope": [
+  "tests/stage1/test_zero_shim_execution_pack_deletion.py",
+  "astrid/core/execution/generic_host.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/10_unit shard 7 _ 8 (ubuntu-latest).txt:67638.",
+ "notes": [
+  "Start only after AG-P1d has landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "For C312, say whether AG-A1's editable Runtime install (runtime_protocol loaded from the checkout) satisfies the origin check, so the id moves to AG-A1, or whether the check refuses any non-archive origin.",
+  "For C313 and C311, name the commit that changed discovery or authority after the test lines (git blame on the failing lines), and say stale-test, retired (with citation) or product-bug. generic_host.py is held live (Plan 38, dependable, R18 Plan 32): any fix there is not an agent-green card.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,37 @@
+{
+ "card": "AG-C252",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 11 SDK generation/admission id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/sdk/test_generation_verified_preparation_gr03.py (6): ci:C30 CA30: AssertionError: unexpected endpoint operation; ci:C275 CA30: AttributeError: 'NoneType' object has no attribute 'runtime_nodes'; ci:C274 CA30: AssertionError: assert 'qwen-image-N.N-turbo' == 'z-image' | tests/sdk/test_p1_case_corpus.py (3): ci:C278 CA30: AssertionError: nested-closure-trim; ci:C45 CA30: astrid.sdk.timeline._command_state.CommandError: cannot source-trim an image: images have no source window | tests/sdk/test_d124_shared_custody.py (1): ci:C270: assert N == N | tests/sdk/test_generation_source_retention.py (1): ci:C271: KeyError: 'shaN:<hash>'. Ceiling cause: CA30.",
+ "ids": [
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_complete_frozen_recipe_matches_members_and_detached_approval",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_missing_target_schema_fails_closed",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_opaque_target_model_alias_is_rejected",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_preparation_errors_do_not_try_another_catalog_candidate",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_randomness_is_resolved_before_binding_and_no_files_are_reopened_after_freeze",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_target_model_missing_from_actual_root_fails_closed",
+  "tests/sdk/test_p1_case_corpus.py::test_manifest_is_complete_and_snapshots_are_provenanced",
+  "tests/sdk/test_p1_case_corpus.py::test_real_canonical_documents_execute_the_recorded_edits[nested-closure-trim]",
+  "tests/sdk/test_p1_case_corpus.py::test_same_field_edit_is_a_real_refusal_case",
+  "tests/sdk/test_d124_shared_custody.py::test_single_inverse_keeps_endpoint_materializations_for_redo[2-2.0]",
+  "tests/sdk/test_generation_source_retention.py::test_public_workflow_freezes_execution_before_importer_changes_original[True]"
+ ],
+ "scope": [
+  "tests/sdk/test_generation_verified_preparation_gr03.py",
+  "tests/sdk/test_p1_case_corpus.py",
+  "tests/sdk/test_d124_shared_custody.py",
+  "tests/sdk/test_generation_source_retention.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "CA30: the GR03 endpoint double lacks operations the SDK now calls ('unexpected endpoint operation'), and a corpus fixture source-trims an image, which _trim_commands.py:71 refuses. AG-B21's other ids sit in tests/sdk/test_timeline_commit_provider.py (held, Plans 121/63): say whether a fix in these free files alone clears these ids.",
+  "Hiding risk: this file is a guard, ratchet, census or recorded snapshot. Never propose growing an allowlist, ratchet, baseline, census count, recorded case list or snapshot unless a source (plan task, brief line, decision, commit) states the new contract; quote it. A guard fix fixes the code that trips the guard, or retires the guard with a citation.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 80
+}

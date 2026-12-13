@@ -1,0 +1,37 @@
+{
+ "card": "AG-S3f1",
+ "mode": "fix",
+ "kind": "flaky",
+ "job": "ci",
+ "goal": "The auto-placement proof and the six readiness ids stop re-running cold full-catalog discovery per row/test, using module-scoped snapshots of the unchanging pack/catalog state, so they finish well inside the existing 120 s pytest-timeout with every row and assertion kept.",
+ "cause": "AG-S3 a3 (profiled): workflow_auto_placement_proof runs 63 rows through cli.main, each rebuilding facade entry discovery (astrid/sdk/generation.py:1914, 1928-1942) despite the frozen snapshot at test :14-27 (196 s local, 143 s hosted). Each readiness test's _slot calls defaults.listing (defaults.py:230), whose generation_rows/catalog_rows/ready_entries re-scan every pack (98 s of 115 s in discover_pack_metadata, loader.py:523, 376 manifest parses); siblings 38-53 s local, ~100 s hosted. Hosted they pass; under load they cross the 120 s timeout.",
+ "ids": [
+  "tests/core/generation/test_workflow_auto_placement_proof.py::test_non_registry_catalog_entries_use_default_placement",
+  "tests/core/generation/test_readiness_missing_models.py::test_a_partly_installed_default_names_only_what_is_missing",
+  "tests/core/generation/test_readiness_missing_models.py::test_defaults_is_ready_once_the_files_are_listed",
+  "tests/core/generation/test_readiness_missing_models.py::test_defaults_says_not_ready_when_the_server_lists_none_of_the_files",
+  "tests/core/generation/test_readiness_missing_models.py::test_list_and_defaults_agree_when_files_are_missing",
+  "tests/core/generation/test_readiness_missing_models.py::test_the_download_plan_and_readiness_agree[True]",
+  "tests/core/generation/test_readiness_missing_models.py::test_the_download_plan_and_readiness_agree[False]"
+ ],
+ "scope": [
+  "tests/core/generation/test_workflow_auto_placement_proof.py",
+  "tests/core/generation/test_readiness_missing_models.py"
+ ],
+ "evidence": "AG-S3 a3 final.md and /root/ember/runs/AG-S3/machine/durations.log (1309.58 s; readiness partly_installed Timeout 115-120 s), hosted --durations=40 in /root/ember/logs/f7efe996/ci/ unit shard 2 (~911 s for these ids).",
+ "notes": [
+  "Extend the module snapshot pattern already at test_workflow_auto_placement_proof.py:14-27 to ready_entries/_EntryDiscovery, reused across all 63 rows; the loop mutates no packs.",
+  "test_readiness_missing_models.py: a module-scoped fixture freezing load_default/catalog_rows/ready_entries; keep the fake server and _local_readiness live per test. Never cache a readiness verdict (it depends on server.installed).",
+  "Every row, parameter and assertion stays; no test is merged, split, skipped or deselected; never raise or remove a timeout; no product file changes (the loader manifest cache is uncarded: loader.py is held).",
+  "Proof (flaky rule): --durations=0 before/after for both files with identical pass/fail sets, then 20 paired hosted trials through the repeat input (record the base rate). Show the diff is fixture-only.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "ATTEMPT 2 (Opus hiding review, binding): keep the placement file exactly as it is. In the readiness file, fix only the catalog_snapshot fixture as below. Change no assertion, marker, server or frozen_catalog.",
+  "**Retry must** (readiness file only; keep the placement file as is):\n1. test_readiness_missing_models.py:82-117: take the snapshot under the same isolation the tests ran under in base. Change the fixture to `def catalog_snapshot(tmp_path_factory):` and do all the work inside `with pytest.MonkeyPatch.context() as m, _in_repo_packs_only():` (import from `scripts.gen_capability_index`, as the sibling file does at :11/:16). Inside that block:\n   - set `HOME`, `ASTRID_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, `ASTRID_WORKSPACE_CONFIG_DIR` and `paths.PROJECTS_ROOT_ENV` to fresh dirs under `tmp_path_factory.mktemp(\"catalog\")`;\n   - `m.delenv` the three `source_setup.SOURCE_*_ENV` variables (mirror tests/conftest.py:309-345);\n   - `m.setattr(Path, \"home\", lambda: <that dir>)`.\n2. In the same fixture, replace the manual `setattr` / `finally` restore of `entries.*` and `ModelRegistry.load_default` (:93-115) with `m.setattr(...)` on that context, so the classmethod descriptor is restored exactly. Keep the capture-then-freeze order.\n3. Change nothing else: no assertion, no marker, and no change to `server` or `frozen_catalog`.\n4. Proof:\n   - `--durations=0` on both files, before and after, with identical pass sets.\n   - Diff `.tmp-tests/workflow-table.json` between a base run and a head run of the placement test. It must be byte-identical, which proves the shared discovery changed no row result.\n   - The card's 20 paired hosted repeat trials. final.md says these were not run, and the flaky rule requires them. If workers cannot dispatch them, the coordinator must run them before merge.\n"
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

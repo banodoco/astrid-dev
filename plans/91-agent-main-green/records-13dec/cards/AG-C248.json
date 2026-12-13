@@ -1,0 +1,31 @@
+{
+ "card": "AG-C248",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 6 timelines CLI id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/packs/timeline/test_cli_parity.py (2): ci:C220: AssertionError: assert 'tracks' not in {'theme_overrides': {'visual': {'canvas': {'fps': N, 'height': N, 'widt; ci:C221: assert '-m/--message' in \"usage: astrid timelines [-h]\\n                        {import-scene,import,export,ch | tests/packs/timeline/test_parent_clips.py (1): ci:C223: AssertionError: assert N == N | tests/packs/timeline/test_show_clip_working_copy.py (2): ci:C224: AssertionError: PUBLISHED rev-N; ci:C225: AssertionError: PUBLISHED rev-N | tests/packs/timeline/test_verbs_working_copy.py (1): ci:C226: AttributeError: 'Timelines' object has no attribute 'history'. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/packs/timeline/test_cli_parity.py::test_create_slug_names_the_new_timeline",
+  "tests/packs/timeline/test_cli_parity.py::test_publish_requires_a_message",
+  "tests/packs/timeline/test_parent_clips.py::test_edit_on_a_mixed_timeline_edits_whichever_matched",
+  "tests/packs/timeline/test_show_clip_working_copy.py::test_the_flag_form_reads_the_working_copy",
+  "tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_form_reads_the_working_copy_the_same_way",
+  "tests/packs/timeline/test_verbs_working_copy.py::test_duplicate_is_all_or_nothing"
+ ],
+ "scope": [
+  "tests/packs/timeline/test_cli_parity.py",
+  "tests/packs/timeline/test_parent_clips.py",
+  "tests/packs/timeline/test_show_clip_working_copy.py",
+  "tests/packs/timeline/test_verbs_working_copy.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "This file is AG-B4a's fix scope: report only; a fix follows after AG-B4a. Timelines.history was removed (CA23): cite the removing commit or the replacement.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

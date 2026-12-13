@@ -1,0 +1,42 @@
+{
+ "card": "AG-WC-regf1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The rendering-registry ids whose only fault is v2 fixture packs pass once the generated and on-disk renderer fixture packs are schema v3 (rendering map, descriptor identity {pack_id}.{key}).",
+ "cause": "Generated packs (tests/core/rendering/test_registry.py:86, test_registry_matrix.py:86) and on-disk packs under tests/fixtures/renderer_packs/discovery/{source,cycle,env,extra} declare schema_version 2 with extensions.rendering lists; source admission quarantines them ('Migrate to v3', astrid/core/pack/loader.py:169-183), so the registry never sees rendering.remotion, rendering.ffmpeg-finalizer, local.renderer or the generated packs. A valid v3 pack loads and is eligible (diagnosis probe). V3 needs a rendering map with type/path under rendering/ and descriptor identity {pack_id}.{key} (astrid/core/pack/registry.py:272-280, astrid/core/rendering/registry.py:577-585).",
+ "ids": [
+  "tests/core/rendering/test_registry.py::test_default_loader_returns_all_three_registry_types",
+  "tests/core/rendering/test_registry.py::test_discovery_is_static_and_never_imports_or_executes_backend_code",
+  "tests/core/rendering/test_registry.py::test_manifest_permission_not_declared_by_pack_is_ineligible",
+  "tests/core/rendering/test_registry.py::test_priority_index_selects_the_lowest_index_and_conflicts_are_reported",
+  "tests/core/rendering/test_registry.py::test_renderer_manifest_cannot_register_the_facade_id",
+  "tests/core/rendering/test_registry.py::test_resolve_evidence_has_required_selection_and_trust_shape",
+  "tests/core/rendering/test_registry.py::test_source_and_project_local_candidates_are_executable",
+  "tests/core/rendering/test_registry_matrix.py::test_cross_layer_precedence_winner_is_recorded_in_evidence_and_conflicts",
+  "tests/core/rendering/test_registry_matrix.py::test_env_candidate_cannot_shadow_eligible_extra_in_natural_discovery_order",
+  "tests/core/rendering/test_registry_matrix.py::test_permission_deficiency_reason_lists_all_missing_permissions_sorted",
+  "tests/core/rendering/test_registry_matrix.py::test_resolve_evidence_records_canonical_selection_and_eligibility",
+  "tests/core/rendering/test_registry_matrix.py::test_static_load_and_read_surface_never_imports_fixture_backend_modules"
+ ],
+ "scope": [
+  "tests/core/rendering/test_registry.py",
+  "tests/core/rendering/test_registry_matrix.py",
+  "tests/fixtures/renderer_packs/discovery/*"
+ ],
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026) made v1/v2 manifests quarantine with 'Migrate to v3' (loader.py:169-183), after 71d43e00 (14 Oct 2026) moved every core pack to schema v3 (tests/removed.yaml entries for test_pack_migration_m4_shells.py; docs/development/testing-plan.md:151). Both test files (last changes 7c8aefcd0 18 Oct, 7bacd0365 2 Sep) and the discovery fixtures (7bacd0365, 2 Sep) predate edaa8e7c1.",
+ "evidence": "Local (agent-pytest.sh -v -rA both files): 22 failed, 7 passed. Unknown finalizer 'rendering.ffmpeg-finalizer' test_registry.py:154; unknown renderer 'rendering.remotion' :169, :497; unknown 'local.renderer' :369; IndexError inspect()[0] :462; 'Extra Shadow' == 'Source Winner' :191 (matrix the same); matrix test_env_candidate_cannot_shadow PackValidationError duplicate pack id/directory name at discovery.py:698.",
+ "notes": [
+  "Port _write_renderer_pack (both files) and _write_alias_to_absent_pack's insertion point to v3; port the on-disk fixture packs under tests/fixtures/renderer_packs/discovery/. tests/packs/test_b2_integrated_closure.py also reads that folder: run it before and after and report any change.",
+  "Do not touch tests/fixtures/renderer_packs/hello_renderer/* or other renderer_packs files (held by dependable Plans 125/128). Do not edit astrid/ (astrid/core/rendering/registry.py is held by Plans 125/128).",
+  "Not in this card: test_alias_cycle_is_rejected_as_structured_registry_error, the four test_cross_pack_*_rejected_by_v2_ownership ids, matrix test_cross_pack_alias_to_absent_canonical_fails_v2_admission and test_cross_pack_qualified_id_squatting_is_rejected_deterministically expect a raise where v3 admission quarantines (product question, see /root/ember/issues/pack-discovery-strict-admission.md); test_same_pack_conflict_report_is_deterministic, matrix test_ineligible_duplicate_manifest_is_excluded_from_conflicts_and_execution and test_multiple_conflicts_are_reported_in_deterministic_key_order cannot be expressed in v3 and need an X retire-or-rebuild call. Do not change their assertions; report their first failure after the port.",
+  "test_env_candidate_cannot_shadow_eligible_extra_in_natural_discovery_order raises the provisional duplicate check at discovery.py; if the v3 port does not clear it, leave it red and say so.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 90
+}

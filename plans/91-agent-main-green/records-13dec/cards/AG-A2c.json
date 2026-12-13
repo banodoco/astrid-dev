@@ -1,0 +1,34 @@
+{
+ "card": "AG-A2c",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The engine-release tests find the RunPod Lifecycle checkout CI already provides, because the test helper reads the name CI sets (ASTRID_TEST_LIFECYCLE_CHECKOUT).",
+ "cause": "Two names for one input: tests/_checkouts.py:78-81 (runpod_lifecycle_checkout) and tests/core/generation/test_engine_release.py:40,62 read ASTRID_RUNPOD_LIFECYCLE_CHECKOUT, while .github/workflows/ci.yml:75,242, lanes.yml:32, focused-proof.yml:43 and the worker env set ASTRID_TEST_LIFECYCLE_CHECKOUT (tests/integrations/test_runpod_host_endpoint_r5.py:44 already reads that name). Hosted ci:C15 (8 ids).",
+ "ids": [
+  "tests/core/generation/test_engine_release.py::test_actual_whole_wheels_build_extract_installed_canonical_dryrun",
+  "tests/core/generation/test_engine_release.py::test_archive_digest_tamper_refused_before_extraction",
+  "tests/core/generation/test_engine_release.py::test_explicit_entrypoint_verifier_refuses_fixture_and_tamper",
+  "tests/core/generation/test_engine_release.py::test_fixture_cannot_launch_install_or_startup",
+  "tests/core/generation/test_engine_release.py::test_production_build_refuses_incomplete_inputs",
+  "tests/core/generation/test_engine_release.py::test_provenance_must_bind_all_product_wheels",
+  "tests/core/generation/test_engine_release.py::test_retained_file_tamper_and_extra_file_refused",
+  "tests/core/generation/test_engine_release.py::test_retained_release_binds_plain_comfyui_and_selected_client"
+ ],
+ "scope": [
+  "tests/_checkouts.py",
+  "tests/core/generation/test_engine_release.py"
+ ],
+ "notes": [
+  "Make the helper read ASTRID_TEST_LIFECYCLE_CHECKOUT (the one name every workflow sets). Keep its refusal when the variable is unset or not a git checkout; never fall back to a derived non-git path or a default inside the test.",
+  "Do not edit any workflow (ci.yml/lanes.yml are held). Grep tests/ for other readers of ASTRID_RUNPOD_LIFECYCLE_CHECKOUT and list them; change only the two scope files.",
+  "Proof: the ids pass with ASTRID_TEST_LIFECYCLE_CHECKOUT set (agent-pytest.sh sets it), and with it unset they still refuse with the helper's own message.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 50
+}

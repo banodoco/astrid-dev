@@ -1,0 +1,1 @@
+tests/sdk/test_openai_image_admission.py::test_unqualified_target_request_keeps_local_comfyui_route

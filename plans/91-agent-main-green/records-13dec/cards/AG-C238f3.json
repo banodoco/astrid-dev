@@ -1,0 +1,30 @@
+{
+ "card": "AG-C238f3",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The E2 publication roundtrip expects the two product outputs plus exactly the host's two declared job logs (role log, job.stdout and job.stderr), in both the settled outputs and the uploads, with every per-product assertion kept.",
+ "cause": "MOVED after AG-C238f2 a1: with the v3 fixture pack admitted, the settlement now carries 4 outputs and :161 (base; head :163) `assert len(settled_outputs) == 2` fails 4 == 2. The generic host appends job.stdout/job.stderr log outputs to every settlement and uploads them with temporary durability (generic_host.py _log_outputs; tests/core/execution/test_host_log_outputs.py:51-52, :179-191). The two-output expectations at :161 and :165 predate that.",
+ "source": "astrid-agent 83eaa2402 (12 Nov 2026, 'The host publishes declared logs as role-log task outputs on success and failure', with tests/core/execution/test_host_log_outputs.py). The test function last changed e704b7842 (23 Oct 2026); the failing line is from e4a7bd515/cc8cc812e (Sep 2026).",
+ "ids": [
+  "tests/integrations/test_e2_publication_contract_roundtrip.py::test_publication_contract_producer_upload_fenced_settlement_roundtrip"
+ ],
+ "scope": [
+  "tests/integrations/test_e2_publication_contract_roundtrip.py"
+ ],
+ "evidence": "AG-C238f2 a1 final.md: 'assert 4 == 2 at len(settled_outputs) (settled outputs now also include job.stdout.log and job.stderr.log)'.",
+ "notes": [
+  "Start only after AG-C238f2 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-C238f2's files).",
+  "Read the actual settled outputs and uploads with -vv first. Then make :161 exact: the two product filenames plus exactly two outputs with role 'log' and variant keys {'job.stdout', 'job.stderr'}. If the logs are also uploaded, make :165-167 exact the same way and keep the per-product upload loop (:169-184) unchanged; assert the log uploads' role/durability only as test_host_log_outputs.py states them.",
+  "Do not filter the logs out and do not loosen any product-output assertion.",
+  "Proof: the id, then both AG-C238f2 files (lanes filter) and tests/core/execution/test_host_log_outputs.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.25,
+ "max_steps": 40
+}

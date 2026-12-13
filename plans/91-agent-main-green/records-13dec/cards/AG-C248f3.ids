@@ -1,0 +1,2 @@
+tests/packs/timeline/test_show_clip_working_copy.py::test_the_flag_form_reads_the_working_copy
+tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_form_reads_the_working_copy_the_same_way

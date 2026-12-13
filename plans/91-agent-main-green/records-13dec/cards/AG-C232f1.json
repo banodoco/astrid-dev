@@ -1,0 +1,35 @@
+{
+ "card": "AG-C232f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Four pack/registry fixtures follow the current loader and registry contracts (expected_pack_id keyword, same-namespace unknown dependency, loadable v3 manifests) and every existing assertion passes unchanged.",
+ "cause": "Fixtures lag three deliberate product changes. (1) loader.py:164 passes expected_pack_id to load_pack_manifest, but the fake at test_v3_core_worker_luna.py:43 accepts only path, so both packs are quarantined (assert [] == ['good'] at :53). (2) A dependency on an uninstalled namespace now marks the executor unavailable (registry.py:144-155) instead of raising; the fixture uses cross-namespace 'unknown.exec' (test_executor_registry_snapshot.py:207), so ExecutorRegistryError is not raised (:210). (3)/(4) Discovery quarantines non-v3 packs (loader.py:298), and both fixtures still write schema_version 2 (test_generation_backend_registry.py:391, test_generation_taxonomy_registry.py:74). AG-C232 a1 diagnosis, spot-checked in the worktree and dated in the full clone.",
+ "source": "astrid-agent 1d4c1b16e (7 Nov 2026, 'Fix managed source roots rejected by folder-name rule in pack scan': scan_pack_roots passes the declared pack id as expected_pack_id; 'default discovery quarantines schema v1/v2'); f609fe073 (7 Nov 2026, 'registry: mark executors unavailable when a dependency's pack is not installed') and 7a11902f8 (7 Nov, installed namespaces derived from registered executors); edaa8e7c1 (5 Nov 2026, v3-only retained pack framework) and 6cb3c6504 (5 Nov 2026, pack_api declaration). Test functions last changed 5aeba563e (16 Oct), 627d870ac (10 Jun), 8ef429c54 (27 Oct), e5b2f9598 (14 Oct): all before their sources.",
+ "ids": [
+  "tests/core/pack/test_v3_core_worker_luna.py::test_non_strict_pack_scan_quarantines_optional_failure_without_downgrading_discovery",
+  "tests/core/test_executor_registry_snapshot.py::ExecutorRegistrySnapshotTests::test_validate_all_detects_missing_dependency",
+  "tests/core/test_generation_backend_registry.py::test_pack_descriptor_roundtrip_and_discovery_are_inert",
+  "tests/core/test_generation_taxonomy_registry.py::test_load_default_generation_taxonomy_registry_adds_pack_declared_ids"
+ ],
+ "scope": [
+  "tests/core/pack/test_v3_core_worker_luna.py",
+  "tests/core/test_executor_registry_snapshot.py",
+  "tests/core/test_generation_backend_registry.py",
+  "tests/core/test_generation_taxonomy_registry.py"
+ ],
+ "evidence": "AG-C232 a1 (agent-pytest.sh -v -rA): 4 failed, 43 passed in the 4 files; first failures as quoted in cause; probes: v3 + pack_api '2.0' + documentation {kind: none} (pattern tests/core/pack/test_defaults.py:22) makes discovery include the backend and the taxonomy ids; 'a.unknown' raises 'depends on unknown executor'.",
+ "notes": [
+  "ID1: `def fake_load(path, *, expected_pack_id=None)`; keep both assertions.",
+  "ID2: change the fixture dependency to a same-namespace unknown id (e.g. 'a.unknown') and keep assertRaises(ExecutorRegistryError). The cross-namespace case stays covered by tests/test_registry_uninstalled_pack_deps.py:96 (run it as part of the proof).",
+  "ID3/ID4: convert the fixtures to valid v3 (schema_version 3, pack_api '2.0', documentation {kind: none, reason: Fixture.}); copy the shape of tests/core/pack/test_defaults.py:22. No assertion changes.",
+  "Proof: the 4 ids, then the 4 files whole (expect 47 passed) and tests/test_registry_uninstalled_pack_deps.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

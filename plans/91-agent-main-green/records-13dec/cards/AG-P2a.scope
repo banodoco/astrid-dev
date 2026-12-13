@@ -1,0 +1,4 @@
+tests/editing_conformance/test_authenticated_legacy_restore.py
+tests/editing_conformance/test_current_pair_reader.py
+tests/editing_conformance/test_m1_legacy_archive_read.py
+tests/sdk/test_timeline_checkout_history_runtime.py

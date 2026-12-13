@@ -1,0 +1,31 @@
+{
+ "card": "AG-C254f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The two commit-conflict tests load the recorded commit_conflict_409 case and the census lists the 11 recorded cases that the refreshed Runtime lock vendors.",
+ "cause": "The commit tests call commit_timeline (POST .../commit) but load publish_conflict_409, recorded against .../composition-revisions, so the exact-path assert fails (:138, :233, :249). CASES is glob-derived (:39) and yields 11 names including commit_conflict_409 and retired_route_410, while :104-107 lists the old 9. tests/test_vendor_lock.py:72,78-81 lists both new cases and keeps publish_conflict_409 as a historical fixture. AG-C254 a1 diagnosis, dated.",
+ "source": "astrid-agent c7b5bb122 (8 Dec 2026, 'Refresh the runtime lock and client against runtime 35a1cda7': runtime.lock.json:71 and the vendored recorded cases, with tests/test_vendor_lock.py naming commit_conflict_409 and retired_route_410). The three tests last changed b07064957 (24 Oct), c61c56d2f (26 Oct), c3ee3628d (16 Oct).",
+ "ids": [
+  "tests/sdk/test_runtime_response_conformance.py::test_commit_conflict_409_maps_to_conflict_and_keeps_its_details",
+  "tests/sdk/test_runtime_response_conformance.py::test_commit_conflict_409_migration_keeps_details_request_id_and_request",
+  "tests/sdk/test_runtime_response_conformance.py::test_every_recorded_case_is_present"
+ ],
+ "scope": [
+  "tests/sdk/test_runtime_response_conformance.py"
+ ],
+ "evidence": "AG-C254 a1: \"'/v1/projects...s/main/commit' == '/v1/projects...ion-revisions'\" at :138; census 'Left contains 2 more items' at :104. test_vendor_lock.py::test_one_root_lock_covers_all_known_runtime_paths and test_publish_conflict_409_maps_to_conflict_and_keeps_its_details pass.",
+ "notes": [
+  "Repoint both commit tests (:223-224, :239-240) to commit_conflict_409, keeping every detail/request-id assertion.",
+  "Set the census to exactly the 11 names the vendored directory holds, matching tests/test_vendor_lock.py; quote c7b5bb122 and test_vendor_lock.py in a comment. X reads the census change (it may only follow the cited source).",
+  "Do not touch the projectless, RLE scene or selected-param ids (uncarded).",
+  "Proof: the 3 ids, the whole file and tests/test_vendor_lock.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

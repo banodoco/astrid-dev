@@ -1,0 +1,29 @@
+{
+ "card": "AG-C228f3",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The generic-host GR03 private dispatch test offers the qwen-image-2.1-turbo models the producer selects first and expects that entry, with provider requests still forbidden.",
+ "cause": "astrid/sdk/generation.py:1113-1119 selects qwen-image-2.1-turbo first and never tries another candidate; the test's object_info and model names are z-image only (tests/core/execution/test_generic_host_verified_preparation_gr03.py:43-44, :185 target_info(vaes=('ae.safetensors',)), :197 entry 'z-image'), so role resolution fails (models.yaml:63-65 qwen role names) and the attached-missing path reads /internal/folder_paths (comfy_target.py:788-790,721,261), which the test forbids. AG-C228 a1 diagnosis, spot-checked (generation.py:1113-1119, blame of the test lines, catalog history).",
+ "source": "astrid-agent 8d96186db (31 Oct 2026, '006_GB_QWEN21_TURBO_R2') added qwen-image-2.1-turbo with a local t2i template to models.yaml, making the first preferred candidate selectable. The fixture and expectation lines last changed da41b15b2 (29 Oct 2026); the function's later edit ec2112e75 (9 Nov, engine_url) touched another assertion and its message records this test as already failing ('Pre-existing on base a89da8e').",
+ "ids": [
+  "tests/core/execution/test_generic_host_verified_preparation_gr03.py::test_private_dispatch_freezes_real_installed_producer_recipe"
+ ],
+ "scope": [
+  "tests/core/execution/test_generic_host_verified_preparation_gr03.py"
+ ],
+ "evidence": "AG-C228 a1: 'Failed: private producer submitted a provider request' at :187 via comfy_target.py:261 folder_paths; tests/sdk/test_generation_defaults_075a.py (qwen default, folder-list read on attached refusal) and the missing-model-attached tests pass (17 passed).",
+ "notes": [
+  "Update the fixture model names (:43-44), the target_info overrides (:185) and the expected entry (:197) to the qwen21 names and entry; keep request_json/submit_prompt forbidden and every prepared/references/digest assertion.",
+  "The SDK sibling tests/sdk/test_generation_verified_preparation_gr03.py is AG-C252f3's file: do not edit it.",
+  "Do not edit astrid/ (generation.py, generic_host.py held).",
+  "Proof: the id and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

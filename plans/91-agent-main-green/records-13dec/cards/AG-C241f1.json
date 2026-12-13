@@ -1,0 +1,51 @@
+{
+ "card": "AG-C241f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three H3 test files follow three deliberate product changes (shared models lock beyond H3, streamed managed import body, runtime bindings limited to workflow inputs) with every assertion kept.",
+ "cause": "(1) test_workflow_model_urls.py:95 applies the H3-only URL helper to all 38 shared-lock destinations and hits the non-HuggingFace Whisper row (ValueError at astrid/packs/h3_av/shared/generation.py:710). (2) _managed_import_wire_response (test_character_swap_cpu_boundary.py:600-601) hashes the body as bytes, but the SDK streams a BufferedReader (astrid/sdk/remote.py:1833-1842), so the import fails (tests/helpers/h3_cpu_runtime.py:747). (3) test_static_mask_preflight.py:73,81,147 compiles and submits unfiltered resolve_inputs bindings, including the custody-only permission_mask_0, which the pinned workflow rejects (:26); the product reports only workflow-input bindings (astrid/packs/h3_av/shared/planner.py:73-87). AG-C241 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent 4a89391f8 (16 Nov 2026, 'Lock transcription engine requirements': Whisper row in the shared lock; models lock 36 -> 38); the URL test last changed a45dd06c4 (9 Nov 2026). 70a35ca63 (26 Oct 2026, 'Add streamed timeline archive import': remote.py:1833-1842 opens the source as a binary stream for ingest_project_object_stream); the managed-import test and helper last changed 58cc4f6f1 (16 Oct) and 71d43e003 (14 Oct). f9276d16c (19 Nov 2026, 'Report only workflow runtime asset bindings', planner.py:73-87 'Only bindings exposed as workflow inputs are runtime bindings'); the mask test last changed b70a00db8 (30 Oct 2026).",
+ "ids": [
+  {
+   "id": "tests/packs/h3_av/test_character_swap_cpu_boundary.py::test_managed_import_both_ports_use_valid_stable_distinct_keys_and_real_results",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[accepted]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[invalid_channel]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[unbound_picker]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/h3_av/test_workflow_model_urls.py::test_h3_workflow_model_urls_match_lock",
+   "job": "ci"
+  }
+ ],
+ "scope": [
+  "tests/packs/h3_av/test_workflow_model_urls.py",
+  "tests/packs/h3_av/test_character_swap_cpu_boundary.py",
+  "tests/packs/h3_av/test_static_mask_preflight.py"
+ ],
+ "evidence": "AG-C241 a1 (agent-pytest.sh -v -rA): ValueError pinned-HF-source stt/whisper/large-v3-turbo.pt; RuntimeError H3 managed request import failed (h3_cpu_runtime.py:747); ValueError set_input(permission_mask_0) has no registered public input. Probes: reading the stream gives ok=True with a valid receipt; compiled workflow inputs equal bundle inputs once permission_mask_0 is dropped. Sibling tests/packs/h3_av/test_generation.py:164-167 already filters the lock to builder-active destinations.",
+ "notes": [
+  "(1) Derive locked_urls from the generation builder's active destinations (sibling pattern test_generation.py:164-167); keep len == 5 on that set and every superset assertion.",
+  "(2) In _managed_import_wire_response read the stream (body.read() when it has read) before sha256; digest and every assertion unchanged.",
+  "(3) Filter the bindings to bundle.workflow.inputs keys before _object_info (:81) and the production calls (:142, :147), mirroring planner.py:73-87; no assertion change. If accepted/invalid_channel/unbound_picker then fail on their own claims, record it and stop.",
+  "Do not touch test_h3_public_workspace_helper_pin_matches_current_shared_fixture (env: the B-evidence file is provisioned by no setup; uncarded) and do not edit astrid/packs/h3_av/** or tests/helpers/h3_cpu_runtime.py.",
+  "Proof: the 5 ids, then the three files whole and tests/packs/h3_av/test_generation.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

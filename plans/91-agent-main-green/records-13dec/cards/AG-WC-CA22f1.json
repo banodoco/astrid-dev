@@ -1,0 +1,40 @@
+{
+ "card": "AG-WC-CA22f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The 8 pack-declared element-kind and third-party integration ids pass with their fixture packs written as schema v3 (extensions.elements.kinds plus a rendering declaration), with no change to what each test asserts.",
+ "cause": "All eight fixtures write schema_version 2 packs with the v2 folder-scan layout; discovery quarantines v1/v2 manifests ('Migrate to v3 and add it again', astrid/core/pack/loader.py:170-175 and :298-302). Quarantined packs never reach the element-kind registry or the generation-backend registry, so 'widgets'/'glow' and backend 'synth' are unknown and astrid/core/pack/registry.py:147 lists built-in kinds only. The kind set is not closed in product code (astrid/core/timeline/onscreen.py:31 _ELEMENT_KINDS is defined and unused). Fixture sites: tests/core/test_element_kind_registry.py:714-726, tests/core/test_elements_cli.py:16-25, tests/timeline/test_timeline_elements_catalog.py:65-81, tests/fixtures/third_party_helpers.py:138,190,227. AG-WC-CA22 a1 diagnosis (spot-checked loader.py lines, onscreen.py:31 unused, the v3 precedent).",
+ "ids": [
+  "tests/core/test_element_kind_registry.py::PackDeclaredKindLoadingTest::test_load_pack_elements_derives_pack_declared_kinds",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_invalid_kind_error_lists_dynamic_valid_kinds",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_pack_declared_kind_is_searchable_in_cli",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_pack_declared_kind_works_in_cli",
+  "tests/test_third_party_integration.py::test_env_backend_pack_registers_descriptor_and_dispatches_generate_image",
+  "tests/test_third_party_integration.py::test_env_discovery_populates_sdk_discovery_dto",
+  "tests/test_third_party_integration.py::test_env_element_pack_validates_loads_lists_and_reaches_sdk",
+  "tests/timeline/test_timeline_elements_catalog.py::TimelineElementsCatalogTest::test_catalog_exposes_pack_declared_custom_kinds"
+ ],
+ "scope": [
+  "tests/core/test_element_kind_registry.py",
+  "tests/core/test_elements_cli.py",
+  "tests/timeline/test_timeline_elements_catalog.py",
+  "tests/fixtures/third_party_helpers.py"
+ ],
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026, 'Port retained pack framework and transaction baseline') made discovery quarantine v1/v2 manifests with 'Migrate to v3 and add it again' (loader.py:170-175, :298-302); 5e2c58d44 (10 Nov 2026, 'Pack: a v3 pack may ship elements of the element kinds it declares (Plan 29 R12)') states the v3 form and ported tests/test_sdk_public_surface.py:530 _write_demo_widget_pack to it. The four fixture files last changed 2 Sep-16 Oct 2026 (34393f72b, 8769a354c, 71d43e003), before both.",
+ "evidence": "AG-WC-CA22 a1 (agent-pytest.sh -v -rA, 8 ids): 8 failed. 'Lists differ: [] != [(widgets, glow, pack:demo)]'; '...transitions, widgets]' not found; 'element kind must be one of [effects, animations, transitions]' (pack/registry.py:147); KeyError \"unknown generation backend 'synth'\" (generation/backends/registry.py:133); KeyError 'third_party_backend' (test_third_party_integration.py:51). Every run logs 'quarantined optional pack ... Migrate to v3'. A scratch v3 probe loaded element, backend, discovery and capability.",
+ "notes": [
+  "Port each fixture to the v3 form of tests/test_sdk_public_surface.py:530 (_write_demo_widget_pack): schema_version 3, pack_api '2.0', documentation {kind: none, reason: ...}, keep extensions.elements.kinds and extensions.generation.backends, move the element under rendering/elements/<kind>/<id> and declare it in the rendering map. Read that helper; do not import it across test modules.",
+  "tests/test_third_party_integration.py is not in scope: its three ids are fixed through tests/fixtures/third_party_helpers.py. Run tests/fixtures/test_third_party_fixtures.py before and after and report any change.",
+  "In test_element_kind_registry.py change only the fixture of the failing id (:714); sibling tests that call load_pack_manifest directly pass today and stay as they are.",
+  "Do not edit astrid/ (astrid/core/element/catalog.py is held by dependable Plans 125/128; loader.py by H3 116/67). Do not resurrect v2 folder-scan support or relax quarantine.",
+  "Proof: the 8 ids, then the four test files in scope plus tests/test_third_party_integration.py, tests/fixtures/test_third_party_fixtures.py and tests/test_sdk_public_surface.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

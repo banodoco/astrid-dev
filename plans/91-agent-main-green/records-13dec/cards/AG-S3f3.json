@@ -1,0 +1,32 @@
+{
+ "card": "AG-S3f3",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The installed-wheel timeline skills test gives the child venv the Runtime protocol package without pointing a .pth at another interpreter's site-packages, and checks the current parent skill heading, so it passes hosted and locally with the isolation guard untouched.",
+ "cause": "Two layers (hiding review /root/ember/reviews/hiding-S3f2.md, 'Timeline stays red'). (1) env, hosted first failure: _add_runtime_protocol (base :106-113) writes runtime-protocol-source.pth containing Path(runtime_protocol.__file__).resolve().parent.parent. Hosted unit shards install the Runtime non-editably into the host interpreter (scripts/ci_install_runtime.py, ci.yml:128-129, since 497714c73, 20 Oct 2026), so that path is /opt/hostedtoolcache/.../site-packages, and probe_identity refuses it: ArtifactIdentityError 'foreign site-packages path leaked into child sys.path' (scripts/reshape/installed_artifact.py:1001-1004, from b9d89c6f0, 20 Aug 2026). Locally the Runtime is an editable source checkout, so the .pth passes. Both the guard and the CI install predate the test (d16c2ab78, 31 Oct 2026): the test only ever passed where runtime_protocol lives outside a site-packages. (2) stale-test, local first failure: `assert '# Timeline editing' in timeline_main` (base :131, head :139) but astrid/packs/timeline/docs/SKILL.md:7 is now '# Timeline'; the editing guidance moved to the timeline-editing skill.",
+ "source": "Layer 2: astrid-agent b2fe72bbe (17 Nov 2026, 'Timeline skills: one parent, show / visualize / visualize-advanced / editing; retire how-to-look': docs/SKILL.md heading -> '# Timeline', new docs/editing/SKILL.md '# Edit a timeline'). The assert line is from d16c2ab78 (31 Oct 2026). Layer 1 has no product source (env): the CI install of 497714c73 and the guard of b9d89c6f0 both predate the test.",
+ "ids": [
+  "tests/reshape/test_timeline_installed_skills.py::test_timeline_skill_lifecycle_on_installed_wheel"
+ ],
+ "scope": [
+  "tests/reshape/test_timeline_installed_skills.py"
+ ],
+ "evidence": "Hosted base shard 6 at f7efe996: FAILED in a 67.19 s call with ArtifactIdentityError foreign site-packages path ... /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages, raised from _add_runtime_protocol -> probe_identity (hiding-S3f2.md; AG-S3 a3's table wrongly read it as a pass). Local Python 3.11 (muse): fails at the heading assert. Local Python 3.13 times out building numpy 1.26.4 from sdist (not this card; see Round 6 uncarded).",
+ "notes": [
+  "Start only after AG-S3f2 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-S3f2's files).",
+  "Layer 1: when runtime_root lies inside a site-packages directory, copy the runtime_protocol package directory (and nothing else) into a fresh directory under the test workspace (outside any site-packages) and point the .pth there; when it is a source checkout, keep today's behaviour. Then call harness.probe_identity() exactly as now. Do not edit scripts/reshape/installed_artifact.py, do not relax or bypass any probe_identity check, and do not install from the network. If the copied package needs a sibling module, copy that too and name it.",
+  "Layer 2: assert the parent skill heading as a whole line ('\\n# Timeline\\n' in the text, or the first '# ' line equals '# Timeline'), with a comment citing b2fe72bbe. Do not weaken it to a substring that '# Timeline editing' would also match. X reads this change.",
+  "Keep AG-S3f2's helper wiring (tests/helpers/installed_wheel_cache.py, pytest_plugins) as it landed; this card edits only the test module.",
+  "Proof: the id locally on Python 3.11 if the worker has one (3.13 hits the numpy sdist build; report it and do not change the lock), then the hosted run of unit shard 6 is the proof of layer 1 (report it as hosted-pending).",
+  "Never raise the 120 s timeout.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.25,
+ "max_steps": 60
+}

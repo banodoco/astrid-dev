@@ -1,0 +1,29 @@
+{
+ "card": "AG-C232",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 4 core registries and timeline schema id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/core/pack/test_v3_core_worker_luna.py (1): ci:C121: AssertionError: assert [] == ['good'] | tests/core/test_executor_registry_snapshot.py (1): ci:C151: AssertionError: ExecutorRegistryError not raised | tests/core/test_generation_backend_registry.py (1): ci:C152: AssertionError: assert GenerationBackendDescriptor(backend_id='placement-probe', module='never_import', class_ | tests/core/test_generation_taxonomy_registry.py (1): ci:C153: AssertionError: assert 'vendor_mask_ref' in ('prompt', 'negative_prompt', 'seed', 'count', 'size', 'image_ref'. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/core/pack/test_v3_core_worker_luna.py::test_non_strict_pack_scan_quarantines_optional_failure_without_downgrading_discovery",
+  "tests/core/test_executor_registry_snapshot.py::ExecutorRegistrySnapshotTests::test_validate_all_detects_missing_dependency",
+  "tests/core/test_generation_backend_registry.py::test_pack_descriptor_roundtrip_and_discovery_are_inert",
+  "tests/core/test_generation_taxonomy_registry.py::test_load_default_generation_taxonomy_registry_adds_pack_declared_ids"
+ ],
+ "scope": [
+  "tests/core/pack/test_v3_core_worker_luna.py",
+  "tests/core/test_executor_registry_snapshot.py",
+  "tests/core/test_generation_backend_registry.py",
+  "tests/core/test_generation_taxonomy_registry.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "Hiding risk: this file is a guard, ratchet, census or recorded snapshot. Never propose growing an allowlist, ratchet, baseline, census count, recorded case list or snapshot unless a source (plan task, brief line, decision, commit) states the new contract; quote it. A guard fix fixes the code that trips the guard, or retires the guard with a citation.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

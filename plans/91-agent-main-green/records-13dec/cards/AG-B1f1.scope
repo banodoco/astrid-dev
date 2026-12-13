@@ -1,0 +1,3 @@
+tests/packs/test_pack_discovery_single_scan.py
+tests/packs/test_pack_discovery_v3.py
+tests/packs/test_pack_quarantine.py

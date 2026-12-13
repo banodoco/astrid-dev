@@ -1,0 +1,29 @@
+{
+ "card": "AG-C262m1",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict for test_external_app_runs_from_outside_repo's `orchestrator_count > 0`: does a default install still ship any orchestrator, and if not, which commit retired them (so the assertion becomes a cited retirement) or which product change dropped them by mistake.",
+ "cause": "MOVED after AG-C262f1 a1: with the executor switched to training.pool_merge, the external app reaches :144 `assert result['orchestrator_count'] > 0` and fails 0 > 0. Probe in that run: astrid.discover() yields 0 orchestrators and the default orchestrator registry lists (). Leads: the last built-in local orchestrator h3_av.transform was retired by 3079370d5 (9 Nov 2026; tests/core/test_orchestrator_manifest_schema.py:94 'h3_av.transform was the last built-in local orchestrator'); the training pack's graph actions (dataset_build, its child_actions youtube/editorial/understanding moved to poms_packs by ee39c2eb5/97feee116) may no longer register as orchestrators.",
+ "ids": [
+  "tests/test_external_app_contract.py::test_external_app_runs_from_outside_repo"
+ ],
+ "scope": [
+  "tests/test_external_app_contract.py",
+  "astrid/core/execution/orchestrator/registry.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C262f1/a1/final.md and moved.tsv (AssertionError assert 0 > 0 at test_external_app_contract.py:144).",
+ "notes": [
+  "Start only after AG-C262f1 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-C262f1's files).",
+  "Start from the AG-C262f1 tip. List every orchestrator declaration under astrid/packs at that tip and say why each does or does not register (walkers.iter_orchestrator_roots, _load_pack_orchestrators_from_packs, validate_all).",
+  "If no shipped pack declares an orchestrator on purpose, name the retiring commit(s) with dates against the test line (ffd7da0c2, 5 Jun 2026) so a fix card can replace the assertion with a cited one; note that a public discover() field that is always empty may itself be a product question for the owner.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,33 @@
+{
+ "card": "AG-C269",
+ "mode": "diagnose",
+ "kind": "flaky",
+ "job": "lanes",
+ "goal": "The cause of the intermittent 'CustodyError: host graph cleanup remains unresolved' in the audio/tts-attached dry-run cell: why host shutdown still had an accepted prompt to cancel on the attached Comfy target after the task had succeeded, on a slow runner only.",
+ "cause": "AG-1 Lanes 49066584122 attempt 1, integration shard 3 (2:15 shard; base 1:31): the task succeeded in 13 s, then the test's host shutdown failed. Chain: generic_host.py:7188 shutdown -> :7214 slot.shutdown -> :747 _ManagedLocalServerTaskAdapter.fence -> :733 _cleanup -> vibecomfy_local_server.py:156 cleanup_prompts -> comfy_target.py:339 cancel_prompt -> POST /queue -> URLError Connection refused (the test's attached fake Comfy server, socket guard tests/integrations/test_runpod_slot_path_cpu.py:380) -> ValueError 'comfy target /queue request failed' -> errors[0] of CleanupUncertainError at generic_host.py:7276. cleanup_prompts cancels every prompt journal whose queue_acceptance is 'accepted' (vibecomfy_local_server.py:140-156), so either the adapter was still current at shutdown (fence path) or the attempt's journal was not marked drained after success; and the fake server was already gone. The cell passed on the job re-run (attempt 2) and on base.",
+ "ids": [
+  "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/tts-attached]"
+ ],
+ "scope": [
+  "tests/integrations/test_dry_run_equals_live_run.py",
+  "tests/integrations/test_runpod_slot_path_cpu.py",
+  "astrid/core/execution/generic_host.py",
+  "astrid/core/generation/backends/vibecomfy_local_server.py",
+  "astrid/core/generation/backends/comfy_target.py"
+ ],
+ "evidence": "Failed: /root/ember/logs/ag1-09140fb2/first-attempt/1_integration shard 3 _ 4.txt :2723 (progress), :36725-37216 (traceback, captured stderr shows '[13s] succeeded'), summary :84569. Passed: /root/ember/logs/ag1-09140fb2/lanes/1_integration shard 3 _ 4.txt :2723. /root/ember/logs/ag1-09140fb2/shard3-rerun.txt.",
+ "notes": [
+  "Establish the order on the failing run: task success, adapter release vs host shutdown, fake Comfy server stop. Name the line that makes a succeeded attempt's accepted prompt still eligible for cancel at shutdown, and why it only shows on a slow runner.",
+  "Say whether the defect is in the host (fence cleans prompts of a finished attempt, or release does not clear the journal before shutdown can run) or in the test's teardown order (server stopped before host shutdown), with the commit that set each behaviour and its date against the cell (tts-attached rows of test_dry_run_equals_live_run.py).",
+  "tests/integrations/test_dry_run_equals_live_run.py is AG-C238f1's fix scope and generic_host.py is held: read only, and say who must land the fix.",
+  "Diagnose mode, kind flaky: read-only. Edit nothing. Find the cause of the intermittent failure; never propose a retry, a rerun, a longer timeout or budget, a looser deadline, or a skip/deselect. A fix that only makes the race less likely is not a cause.",
+  "Report: the exact sequence (thread/process, call site file:line) that produces the failure, why it depends on runner speed, a deterministic local reproduction if one exists (e.g. an injected delay at a named point in a scratch copy, not committed), the smallest fix with its files and their hold status, and what proof would show it (the AG-1 repeat input: 20 paired hosted trials).",
+  "The comparator must not absorb this id: do not propose adding it to any ceiling, baseline or known-flaky list.",
+  "Two hours of diagnosis at most.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.5,
+ "max_steps": 80
+}

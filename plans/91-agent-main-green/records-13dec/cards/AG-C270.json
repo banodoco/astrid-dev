@@ -1,0 +1,33 @@
+{
+ "card": "AG-C270",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The two H3 handle CPU tests pass a per-test VibeComfy registry cache to _h3_built_classes, as its other caller does, so they reach their admission assertions unchanged.",
+ "cause": "TypeError: _h3_built_classes() missing 1 required positional argument: 'registry_cache' (lanes:C74, C43). The helper in tests/integrations/test_runpod_slot_path_cpu.py:103 gained the parameter to seed the pinned Manager evidence locally (_seed_h3_manager_cache, :110). Its caller there passes `registry_cache = tmp_path / 'vibecomfy-registry-cache'` after `monkeypatch.setenv('VIBECOMFY_REGISTRY_CACHE', ...)` (:564-572); the two H3 files still call it with three arguments (handle_receipt :75, qualified_handle :56 in _h3_classes). Hold: these files were held stale-only by task/67/release-join-proof, whose content of both files already equals release/17/main (checked 13 Dec), so the hold is cleared.",
+ "source": "astrid-agent 94d663f59 (29 Nov 2026 22:37, 'test: exercise H3 public machine job with pinned CPU sources') added registry_cache to _h3_built_classes. The failing call lines were last changed by c518417a1 (16 Nov 2026 17:43, handle_receipt :75) and bff956d27 (16 Nov 2026 18:43, qualified_handle :56), and neither file changed after 29 Nov 13:39 (8b90e60f3).",
+ "ids": [
+  "tests/integrations/test_h3_runtime_handle_receipt_cpu.py::test_h3_digest_handle_is_admitted_with_prepared_source_receipt",
+  "tests/integrations/test_h3_runtime_qualified_handle_cpu.py::test_existing_digest_from_another_project_is_refused_before_h3_task",
+  "tests/integrations/test_h3_runtime_qualified_handle_cpu.py::test_qualified_prior_run_handle_admits_h3_without_asset_map"
+ ],
+ "scope": [
+  "tests/integrations/test_h3_runtime_handle_receipt_cpu.py",
+  "tests/integrations/test_h3_runtime_qualified_handle_cpu.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/lanes/3_integration shard 3 _ 4.txt:83968; full clone `git blame -L 103,103 f7efe996 -- tests/integrations/test_runpod_slot_path_cpu.py` = 94d663f59.",
+ "notes": [
+  "In each file create the cache as the sibling does (monkeypatch.setenv('VIBECOMFY_REGISTRY_CACHE', str(cache)) with cache = tmp_path / 'vibecomfy-registry-cache') and pass it as the fourth argument; thread monkeypatch into _h3_classes in the qualified file.",
+  "_seed_h3_manager_cache assigns pack_resolver.DEFAULT_CACHE_ROOT globally; before the call, monkeypatch.setattr that attribute to its current value so the test restores it on exit. Do not edit tests/integrations/test_runpod_slot_path_cpu.py (Plan 38 stale branches still change it).",
+  "No assertion change.",
+  "Proof: the 3 ids, then both files whole (lanes filter).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

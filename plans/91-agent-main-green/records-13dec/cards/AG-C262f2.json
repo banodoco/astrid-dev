@@ -1,0 +1,31 @@
+{
+ "card": "AG-C262f2",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "failure_mode_executor.execute() attributes a missing historical object to Agent first, the same order its own _source_inputs uses, so Agent-missing cases report Agent.",
+ "cause": "execute() resolves the Runtime object before the Agent object (scripts/failure_mode_executor.py:1301) while _source_inputs in the same file resolves Agent first (:275), so Agent-missing tests get Runtime attribution (assert 'Runtime' == 'Agent' at tests/test_failure_mode_executor.py:156, 174, 248). AG-C262 a1 diagnosis. Issue draft failure-tools-attribution-and-gpu-one-runtime.md.",
+ "ids": [
+  "tests/test_failure_mode_executor.py::test_agent_repository_override_is_truthful_and_does_not_mutate",
+  "tests/test_failure_mode_executor.py::test_cli_records_missing_historical_object_prerequisite",
+  "tests/test_failure_mode_executor.py::test_default_discovery_reports_the_actual_git_root_and_does_not_mutate"
+ ],
+ "scope": [
+  "scripts/failure_mode_executor.py",
+  "tests/test_failure_mode_executor.py"
+ ],
+ "evidence": "AG-C262 a1: under the default wrapper these first fail 'work root must be confined to the system temporary directory' (basetemp outside TMPDIR locally); with basetemp under TMPDIR they reproduce hosted exactly: 'Runtime' == 'Agent'.",
+ "notes": [
+  "Swap the Runtime/Agent resolution blocks in execute() to match _source_inputs; change nothing else. If test_mismatched_historical_object's mock then needs an Agent arm, stop and report (do not edit tests).",
+  "D6: an X check confirms the defect before landing.",
+  "Proof: the 3 ids (run with --basetemp under $TMPDIR if the confinement check fires locally; say so), the whole tests/test_failure_mode_executor.py (sibling Runtime tests at :118 must still pass).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "ATTEMPT 2 (X review, CONFIRM-WITH-CHANGES, binding): keep the scripts/failure_mode_executor.py swap. In tests/test_failure_mode_executor.py::test_mismatched_historical_object_fails_before_mutation, add an Agent arm to fake_git_output: ('rev-parse', f'{agent_ref}^{{commit}}') -> failure.RELEASE0_REFS['agent'] and ('cat-file','-t',agent_ref) -> 'commit'. Keep the existing Runtime arms (rev-parse of required still -> 'f'*40) and keep `raise AssertionError(args)` as the fallthrough. Do NOT touch that test's two assertions. Prove it with the whole file, run with --basetemp under the env tmp: expect 10 passed, 3 failed, where the 3 are the base's missing-local-Runtime-object failures, and nothing new."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

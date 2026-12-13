@@ -1,0 +1,48 @@
+{
+ "card": "AG-P1f",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The pod_bootstrap tests read the shipped payload (astrid/packs/runpod/pod_bootstrap.py SCRIPT) instead of the retired scripts/pod_bootstrap.sh, and pass.",
+ "cause": "tests/scripts/test_pod_bootstrap.py:11 sets SCRIPT = scripts/pod_bootstrap.sh, which no longer exists at f7efe996; the shipped shell payload is the SCRIPT string in astrid/packs/runpod/pod_bootstrap.py:8 (added 07694b6b, 1 Nov, 'keep RunPod preparation bootstrap payload and checks in pack'). The file already has the port helper _pack_bootstrap_script() at :403-411 ('Read the actual shipped shell payload, not the retired checkout shell script', 90e992c5, 5 Dec, Plan 94 94-E-P34) and 4 tests that use it pass. The 22 ids still read the removed file (hosted ci:C6 FileNotFoundError and its tail clusters).",
+ "source": "Plan 94 row 94-E-P34 / commit 90e992c5 (5 Dec 2026, 'repair shipped sanity path and scoped witnesses'): the shipped bootstrap payload is astrid/packs/runpod/pod_bootstrap.py SCRIPT, not scripts/pod_bootstrap.sh; 07694b6b (1 Nov) moved it into the pack. Both postdate the remaining tests' assertions, which were written against the checkout script.",
+ "ids": [
+  "tests/scripts/test_pod_bootstrap.py::test_bootstrap_root_override_writes_marker_and_avoids_workspace",
+  "tests/scripts/test_pod_bootstrap.py::test_existing_packages_skip_install_but_still_get_pip_and_a_matching_probe_check",
+  "tests/scripts/test_pod_bootstrap.py::test_fresh_boot_orders_noneditable_package_pip_and_probe_check",
+  "tests/scripts/test_pod_bootstrap.py::test_identity_refusal_prevents_workspace_and_success_marker",
+  "tests/scripts/test_pod_bootstrap.py::test_large_freeze_and_present_pip_skip_all_install_commands",
+  "tests/scripts/test_pod_bootstrap.py::test_marker_rerun_still_verifies_installed_astrid",
+  "tests/scripts/test_pod_bootstrap.py::test_marker_with_missing_lifecycle_repairs_install",
+  "tests/scripts/test_pod_bootstrap.py::test_missing_lifecycle_is_installed_into_existing_managed_environment",
+  "tests/scripts/test_pod_bootstrap.py::test_no_hardcoded_cache_paths_or_curl",
+  "tests/scripts/test_pod_bootstrap.py::test_no_secret_variables",
+  "tests/scripts/test_pod_bootstrap.py::test_pip_check_is_after_package_install_and_before_marker",
+  "tests/scripts/test_pod_bootstrap.py::test_probe_check_reinstalls_astrid_when_installed_module_differs",
+  "tests/scripts/test_pod_bootstrap.py::test_probe_check_runs_on_rerun_and_after_package_install_and_never_cleans_engine_state",
+  "tests/scripts/test_pod_bootstrap.py::test_realm_and_venv_overrides_are_honoured",
+  "tests/scripts/test_pod_bootstrap.py::test_setup_runtime_is_called_after_install_and_never_starts_a_runtime",
+  "tests/scripts/test_pod_bootstrap.py::test_setup_runtime_with_real_runtime_creates_workspace_once",
+  "tests/scripts/test_pod_bootstrap.py::test_setup_runtime_writes_profile_and_is_idempotent",
+  "tests/scripts/test_pod_bootstrap.py::test_strict_mode_and_marker",
+  "tests/scripts/test_pod_bootstrap.py::test_syntax_ok",
+  "tests/scripts/test_pod_bootstrap.py::test_unwritable_root_fails_clearly",
+  "tests/scripts/test_pod_bootstrap.py::test_uv_missing_fails_clearly_without_curl",
+  "tests/scripts/test_pod_bootstrap.py::test_vibecomfy_is_in_noneditable_package_step_before_marker"
+ ],
+ "scope": [
+  "tests/scripts/test_pod_bootstrap.py"
+ ],
+ "notes": [
+  "Port, don't delete: run each remaining test against _pack_bootstrap_script() (write it to a temp file for `bash -n` and execution), keeping every assertion. The research found the payload still has 'uv not found', 'cannot create or write', ASTRID_BOOTSTRAP_ROOT and --reinstall-package astrid.",
+  "The one case with no match in the payload (the 'fixture source identity refused' test) may be retired only with a citation (commit removing that check); otherwise leave it red and report.",
+  "Do not edit astrid/packs/runpod/pod_bootstrap.py or scripts/.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

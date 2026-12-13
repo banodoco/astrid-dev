@@ -1,0 +1,1 @@
+tests/core/generation/test_run_local.py::test_core_names_neither_build_nor_after_outputs

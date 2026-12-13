@@ -1,0 +1,1 @@
+tests/stage1/test_core_import_authority.py	retired	3079370d5 (2026-11-09, Plan 32 T6b-3 retires h3_av.transform); covering refusal tests/core/test_orchestrator_manifest_schema.py::test_no_builtin_local_orchestrator_remains_and_every_pack_manifest_validates_against_json_schema

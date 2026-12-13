@@ -1,0 +1,9 @@
+tests/core/generation/backends/test_qwen_21_turbo.py::test_generate_and_h3_share_vibecomfy_pin
+tests/core/generation/backends/test_qwen_21_turbo.py::test_public_lock_matches_workflow_assets
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-edit-edit-edit/qwen_image_2_1_turbo_edit]
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-t2i-image/qwen_image_2_1_turbo]
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_windows_recipe_accepts_updated_lock
+tests/core/generation/test_cli_gold_075b.py::test_auto_dry_run_resolves_the_slot_default[video-references]
+tests/core/generation/test_cli_gold_075b.py::test_runpod_dry_run_resolves_the_slot_default[video-references]
+tests/core/generation/test_edit_image_ref_admission.py::test_edit_dry_run_binds_the_reference_image
+tests/core/generation/test_generation_setup_walk.py::test_as_entry_no_run_saves_and_queues_nothing

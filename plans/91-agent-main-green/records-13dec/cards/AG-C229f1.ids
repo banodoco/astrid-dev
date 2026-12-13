@@ -1,0 +1,4 @@
+tests/core/generation/backends/test_qwen_21_turbo.py::test_public_lock_matches_workflow_assets
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-edit-edit-edit/qwen_image_2_1_turbo_edit]
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-t2i-image/qwen_image_2_1_turbo]
+tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_windows_recipe_accepts_updated_lock

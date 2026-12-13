@@ -1,0 +1,1 @@
+tests/packs/timeline/test_visualize_drafts.py::test_visualize_reads_the_working_copy_with_banner_and_changed_cuts

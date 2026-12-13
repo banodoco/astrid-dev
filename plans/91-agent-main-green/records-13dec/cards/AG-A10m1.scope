@@ -1,0 +1,2 @@
+tests/editing_conformance/*.py
+tests/editing_conformance/**/*.py

@@ -1,0 +1,1 @@
+tests/packs/rendering/test_shot_layering_export.py::test_real_export_shot_covers_lower_clip_and_empty_areas_reveal_it

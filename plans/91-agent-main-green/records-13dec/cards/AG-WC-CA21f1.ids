@@ -1,0 +1,2 @@
+tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_calls_event_append_entrypoints
+tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_takes_the_store_module_handle

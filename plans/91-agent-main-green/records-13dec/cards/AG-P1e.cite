@@ -1,0 +1,2 @@
+tests/test_timeline_editing_helpers.py	retired	astrid-agent commit 225ae22f (20 Oct 2026) removed retime and retime_with_ripple from astrid/sdk/timeline_editing.py and deleted these tests
+tests/timeline/test_authoring_bundle.py	retired	astrid-agent commit ecfa19c5 (20 Oct 2026) removed promote_approved_author

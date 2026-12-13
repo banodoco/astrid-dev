@@ -1,0 +1,33 @@
+{
+ "card": "AG-C251f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "LoopbackPod.record_count in tests/helpers/pod_jobs_runtime.py counts distinct admitted POST /jobs ids again, so the four held-budget ids compare the product charge against cumulative admissions and pass with their assertions unchanged.",
+ "cause": "assert (21 - 17) == (1 - 1) / (20 - 17) == (1 - 1) (ci unit shard 6). Only the pod.record_count leg fails; the charge delta (4 or 3) is correct. tests/helpers/pod_jobs_runtime.py:319-320 returns len(self.agent.jobs), but the pinned runpod-lifecycle AgentServer now evicts drained job records on the next admission (pod_agent.py evict_drained_jobs :675-682, called :874 in pin 9f88ef7), so len(agent.jobs) stays 1. Diagnosed by AG-C251 a1.",
+ "source": "runpod-lifecycle c47fa76 (3 Nov 2026 11:51, 'K27 count active pod jobs and reap drained output') introduced evict_drained_jobs; astrid-agent 303f12f5b (4 Nov 2026 07:40, POM, 'Align the Agent lifecycle test source with K27') first pinned it in pyproject.toml; the current pin 9f88ef7 (0c5a3bd4a, 16 Nov) still contains it (c47fa76 is an ancestor of 7f0b025e and 9f88ef7). The failing lines are older: record_count :319-320 from 53ad8d55b (29 Oct 2026 23:08), the assertions test_pod_held_budget.py:136, :236, :276 from 69959b221 (31 Oct 2026).",
+ "ids": [
+  "tests/scripts/test_pod_held_budget.py::test_late_staging_failure_measures_four_record_shortfall",
+  "tests/scripts/test_pod_held_budget.py::test_staged_candidate_plus_installer_h3_measured_budget",
+  "tests/scripts/test_pod_held_budget.py::test_staging_failure_and_exact_reconciliation_measured_allowance[lost-stage-response]",
+  "tests/scripts/test_pod_held_budget.py::test_staging_failure_and_exact_reconciliation_measured_allowance[terminal-stage-failure]"
+ ],
+ "scope": [
+  "tests/helpers/pod_jobs_runtime.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/1_unit shard 6 _ 8 (ubuntu-latest).txt:68967-68981; /root/ember/runs/AG-C251/a1/final.md; runpod-lifecycle `git log -S evict_drained_jobs` = c47fa76 (blobless clone /tmp/claude-0/s/347072209355/scratchpad/rl).",
+ "notes": [
+  "Edit only tests/helpers/pod_jobs_runtime.py: in LoopbackPod.factory's LocalTransport._request (:256-258), record the distinct job id of each successful POST /jobs into a set on the owner, and make record_count (:319-320) return the size of that set (0 before any admission). Do not edit tests/scripts/test_pod_held_budget.py.",
+  "record_count has other users (tests/scripts/test_pod_jobs.py 47 uses, tests/sdk/test_p4_ten_note_provider.py 2). After the fix run both files whole on base and head and report any id whose result changes; those files have their own unrelated stale failures (e.g. test_pod_jobs.py:290), which stay as they are.",
+  "No assertion change.",
+  "Proof: the 4 ids, then tests/scripts/test_pod_held_budget.py whole, then the two consumer files above base vs head.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

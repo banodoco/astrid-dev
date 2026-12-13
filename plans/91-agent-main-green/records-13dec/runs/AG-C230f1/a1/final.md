@@ -1,0 +1,8 @@
+Changed: [test_readiness_inputs_f04.py](/home/user/wt/91-AG-C230f1/tests/core/generation/test_readiness_inputs_f04.py:322) — code `missing_dependency` to `missing_node_pack`, fix scope `read_only` to `user_env`, added exact align argv assertion; status, node set and bytes assertions unchanged.
+Why: stale-test. Before fix: line 322 `assert False` (all codes `missing_dependency`). Probe of `entries.target_schema` emitted codes `['missing_node_pack', 'missing_node_pack']`, nodes SaveImage/Texture, bytes `[None, None]`, fix scope `user_env` argv `astrid generate align --apply --consent user_env --entry f04`. Source: astrid-agent bf4cde7b4 (1 Nov 2026 17:51, '047_ENGINE_ASSET_RECONCILE-r2: align locked managed generation assets') introduced `missing_node_pack` at entries.py:1369; 81bf6c83f (24 Nov 2026, 'P56 WS-0g: block deferred placement on unresolved imported node packs') introduced the `user_env` align fix at entries.py:1399-1402. Test last changed 93fb00da2 (1 Nov 2026 02:40), before both.
+Ids now passing: `tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported`
+Still failing: none
+Proof:
+- `bash scripts/worker-env/agent-pytest.sh -v -rA tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported` before fix: 1 failed (line 322).
+- `bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported'` after fix: 1 passed.
+- `bash scripts/worker-env/agent-pytest.sh -v -rA tests/core/generation/test_readiness_inputs_f04.py` after fix: 30 passed, 1 warning.

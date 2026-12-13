@@ -1,0 +1,34 @@
+{
+ "card": "AG-C241f3",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "The four Seitanism H3 example workflows again pin their MiniMax-H3 model URLs to the locked revision (no /resolve/main/), so the H3 workflow URL guard passes unchanged.",
+ "cause": "MOVED after AG-C241f1 a1: with the Whisper row excluded, test_h3_workflow_model_urls_match_lock now fails `assert '/resolve/main/' not in text` for workflows/seitanism_h3_av_extension/workflow.py (and the _fixed, _repaired and _verified siblings). These files were pinned to revision e5eb578a89295337b8ff433a035929ce0279e0b6 by 60a1cba09 together with the test, and that pin was lost in a merge: at d4ab21d20 the files equal parent 690cbe446 (unpinned, 5 x resolve/main) and drop the pinned side 3bac73026. No commit since re-pins them (git grep at f7efe996: only these 4 files under the guard's roots contain /resolve/main/). The runpod models lock still records revision e5eb578a... for all five rows (astrid/packs/runpod/models.lock.json), so the pinned URLs equal the locked URLs the test allows.",
+ "source": "Deliberate pin: astrid-agent 60a1cba09 (29 Oct 2026, '122: pin H3 workflow model URLs': the test plus these four workflow.py files and native_h3_continuation*). Regression: d4ab21d20 (31 Oct 2026 21:56, 'Astrid merge (M-AG) Merge GPU Agent source on published Runtime lane') took the unpinned side. The test's guard line dates from 60a1cba09 and is unchanged since, so the test is right and the data regressed.",
+ "ids": [
+  "tests/packs/h3_av/test_workflow_model_urls.py::test_h3_workflow_model_urls_match_lock"
+ ],
+ "scope": [
+  "workflows/seitanism_h3_av_extension/workflow.py",
+  "workflows/seitanism_h3_av_extension_fixed/workflow.py",
+  "workflows/seitanism_h3_av_extension_repaired/workflow.py",
+  "workflows/seitanism_h3_av_extension_verified/workflow.py"
+ ],
+ "evidence": "AG-C241f1 a1 final.md: 'AssertionError /resolve/main/ in workflows/seitanism_h3_av_extension/workflow.py'. Full clone: `git show 60a1cba09:workflows/seitanism_h3_av_extension_fixed/workflow.py` has the pinned URLs; `git diff 60a1cba09 f7efe996 -- workflows/seitanism_h3_av_extension*` shows only the 5 URL lines reverted per file, plus a later runtime-requirements change in _fixed/_repaired/_verified that must be kept.",
+ "notes": [
+  "Start only after AG-C241f1 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-C241f1's files).",
+  "In each of the four files replace `/resolve/main/` with `/resolve/e5eb578a89295337b8ff433a035929ce0279e0b6/` on the five MODEL_ASSETS url lines, exactly as 60a1cba09 wrote them (`git show 60a1cba09 -- <file>`). Change nothing else: keep the later requirements/custom_node_packs edits.",
+  "Product-bug route: X (D6) confirms the reading (merge regression of a deliberate pin), then N. workflows/ is not in the wheel (pyproject include = astrid*), so no packaged behaviour changes.",
+  "Do not edit the test or astrid/packs/h3_av/**. If the guard then fails on another file, record it and stop.",
+  "Proof: the id, then tests/packs/h3_av/test_workflow_model_urls.py whole and tests/packs/h3_av/test_generation.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.125,
+ "max_steps": 30
+}

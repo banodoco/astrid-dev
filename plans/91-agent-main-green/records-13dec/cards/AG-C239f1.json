@@ -1,0 +1,31 @@
+{
+ "card": "AG-C239f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The RunPod r5 integration test reaches its body with the RunPod fixtures it needs and the current SeedImage input name, and the cross-client journey expects the host's declared job log outputs next to the two marker outputs.",
+ "cause": "runpod r5: the test imports the retained fixture chain (test_runpod_host_endpoint_r5.py:24) whose case fixture needs pod_watchdog_transport/acknowledged_watchdog, defined only in tests/packs/runpod/conftest.py:15,:44 and so invisible under tests/integrations/ ('fixture pod_watchdog_transport not found'); behind that, :280/:283 delete SeedImage ckpt_name, but the vibecomfy fixture now names that input 'asset' (tests/packs/vibecomfy/test_local_server_run.py:50-60). cross-client: the generic host appends job.stdout/job.stderr log outputs to every settlement (generic_host.py:10127 _log_outputs, :12869), and tests/journeys/test_cross_client.py:139,:141 still assert exactly the two marker outputs. AG-C239 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent 8c4fea092 (14 Nov 2026, 'Claim and custody rows: fakes follow R13's watchdog, retry and lease contracts') added the watchdog fixtures to tests/packs/runpod/conftest.py, and 0c0d0cab7 (12 Nov 2026, 'Restore placement-less installed model coverage') renamed the SeedImage input; the r5 test last changed 7d419175b (9 Nov 2026). 83eaa2402 (12 Nov 2026, 'The host publishes declared logs as role-log task outputs on success and failure', with tests/core/execution/test_host_log_outputs.py); the journey test last changed 07e5da37d (21 Oct 2026).",
+ "ids": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers",
+  "tests/journeys/test_cross_client.py::test_marker_executor_registers_runs_once_and_settles_a_png"
+ ],
+ "scope": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py",
+  "tests/journeys/test_cross_client.py"
+ ],
+ "evidence": "AG-C239 a1 (lanes filter): runpod ERROR at setup \"fixture 'pod_watchdog_transport' not found\"; with -p tests.packs.runpod.conftest the body fails KeyError 'ckpt_name' at :280. cross-client: {'marker','marker_clip','job.stdout','job.stderr'} != {'marker','marker_clip'} at :139.",
+ "notes": [
+  "runpod: import pod_watchdog_transport and acknowledged_watchdog (and lease_https_transport if the chain needs it) from tests.packs.runpod.conftest beside line 24, as tests/test_setup_skill_branches.py:18-22 does; change ckpt_name to asset at :280 and :283. No assertion change.",
+  "cross-client: make :139 the exact four-entry media dict (job.stdout/job.stderr text/plain) and :141 exact over the actual ordinals, keeping marker 0 and marker_clip 1 (read the job.* ordinals from a -vv run first). Do not filter the log outputs out.",
+  "If the r5 body then fails on a host/Runtime boundary, record it and stop.",
+  "Proof: both ids, then both files and tests/packs/runpod/test_target_selection.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

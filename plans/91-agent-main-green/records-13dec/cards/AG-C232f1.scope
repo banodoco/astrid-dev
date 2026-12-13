@@ -1,0 +1,4 @@
+tests/core/pack/test_v3_core_worker_luna.py
+tests/core/test_executor_registry_snapshot.py
+tests/core/test_generation_backend_registry.py
+tests/core/test_generation_taxonomy_registry.py

@@ -1,0 +1,32 @@
+{
+ "card": "AG-C252f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The P1 corpus snapshot canonical_clip_trim.json again equals its declared source recipe_m2_clip_trim.json (the clip asset is a video), and manifest.json records that source's digest, so the provenance test and both recorded trim edits pass.",
+ "cause": "tests/sdk/fixtures/p1_feasibility/canonical_clip_trim.json:117 still has registry asset type 'image'; its declared source tests/editing_conformance/fixtures/recipe_m2_clip_trim.json has 'video', so test_p1_case_corpus.py:104 sees the source digest 0d12aa... differ from the manifest's 60fcc8..., and _trim_commands.py:70-71 refuses to source-trim an image in both execution cases. The diff snapshot vs source is only type image->video plus the propagated digests/revision_id. AG-C252 a1 diagnosis, spot-checked against history.",
+ "source": "astrid-agent c61e892b9 (27 Oct 2026, 'Fix source trimming for newly added timeline videos') changed astrid/sdk/timeline/_trim_commands.py and the source fixture recipe_m2_clip_trim.json ('type': 'image' -> 'video', content_digest f8784c... -> 648438...). The snapshot and manifest last changed c241aecaa / b1c25f5c3 (22 Oct 2026), before it.",
+ "ids": [
+  "tests/sdk/test_p1_case_corpus.py::test_manifest_is_complete_and_snapshots_are_provenanced",
+  "tests/sdk/test_p1_case_corpus.py::test_real_canonical_documents_execute_the_recorded_edits[nested-closure-trim]",
+  "tests/sdk/test_p1_case_corpus.py::test_same_field_edit_is_a_real_refusal_case"
+ ],
+ "scope": [
+  "tests/sdk/fixtures/p1_feasibility/canonical_clip_trim.json",
+  "tests/sdk/fixtures/p1_feasibility/manifest.json"
+ ],
+ "evidence": "AG-C252 a1 (agent-pytest.sh -v -rA): 'AssertionError: nested-closure-trim' digest 60fcc8... != source 0d12aa... (test_p1_case_corpus.py:104); 'CommandError: cannot source-trim an image' at _trim_commands.py:71 for nested-closure-trim (via :146) and same-field-conflict (via :166).",
+ "notes": [
+  "Regenerate the snapshot from its declared source the way the corpus was built (read c241aecaa and test_p1_case_corpus.py for the builder or the rule); the resulting diff against today's snapshot must be only the asset type and the values derived from it. Show that diff in the report.",
+  "Update source_sha256 in manifest.json for both cases that share the snapshot (nested-closure-trim, same-field-conflict). Change no other manifest field and no test file; the provenance assertion stays exact.",
+  "Do not edit tests/editing_conformance/** (AG-A10 and AG-A7 scope) or astrid/.",
+  "Proof: the 3 ids, then the whole of tests/sdk/test_p1_case_corpus.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

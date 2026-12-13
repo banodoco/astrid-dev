@@ -1,0 +1,3 @@
+tests/test_boundary_handoff.py
+tests/test_boundary_registration.py
+tests/test_canonical_entrypoint.py

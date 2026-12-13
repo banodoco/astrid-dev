@@ -1,0 +1,45 @@
+{
+ "card": "AG-S3",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "ids": [
+  "tests/core/generation/test_moved_data_composition.py::test_real_selected_manifest_composes_through_generation_cli",
+  "tests/core/generation/test_workflow_auto_placement_proof.py::test_non_registry_catalog_entries_use_default_placement",
+  "tests/packs/rendering/test_remotion_attempt_temp.py::test_sweep_122_i3_long_data_root",
+  "tests/core/generation/test_readiness_missing_models.py::test_a_partly_installed_default_names_only_what_is_missing",
+  "tests/core/generation/test_readiness_missing_models.py::test_defaults_is_ready_once_the_files_are_listed",
+  "tests/core/generation/test_readiness_missing_models.py::test_defaults_says_not_ready_when_the_server_lists_none_of_the_files",
+  "tests/core/generation/test_readiness_missing_models.py::test_list_and_defaults_agree_when_files_are_missing",
+  "tests/packs/vibecomfy/test_installed_child_path.py::test_installed_qwen_managed_child_path",
+  "tests/packs/h3_av/test_socket_intents.py::test_describe_intent_cli_groups_native_and_fixture_without_changing_normal_description[selector1]",
+  "tests/core/generation/test_readiness_missing_models.py::test_the_download_plan_and_readiness_agree[True]",
+  "tests/core/generation/test_readiness_missing_models.py::test_the_download_plan_and_readiness_agree[False]",
+  "tests/reshape/test_timeline_installed_skills.py::test_timeline_skill_lifecycle_on_installed_wheel",
+  "tests/packs/h3_av/test_remote_prepared_source_handoff.py::test_remote_snapshot_version_missing_changed_and_digest_refuse_before_compile",
+  "tests/test_setup_skill_branches.py::test_generation_defaults_fetch_saved_workflow_read_only_then_pins_it",
+  "tests/core/generation/test_entries.py::test_import_list_and_generate_entry",
+  "tests/test_installed_wheel_smoke.py::test_fresh_wheel_cli",
+  "tests/reshape/test_compare_baselines.py::test_tree_has_no_new_structure_violations",
+  "tests/core/generation/test_workflow_entry_replacement.py::test_workflow_cli_replacement_is_explicit_and_atomic",
+  "tests/packs/h3_av/test_skill_examples_admitted.py::test_installed_template_occurrence_dry_run_and_replay",
+  "tests/packs/h3_av/test_skill_examples_admitted.py::test_skill_recipe_links_resolve_to_installed_templates"
+ ],
+ "goal": "Explain why the 20 slowest unit tests and the unit shards' teardown tails take so long, and propose speed-ups that change how tests run, never what they test.",
+ "cause": "Phase 0 unit shards on f7efe996 (CI 49029954194) took 32 to 112 minutes of pytest each (shard wall times 1949-6714 s). The slowest calls are 47-166 s each (e.g. test_moved_data_composition.py::test_real_selected_manifest_composes_through_generation_cli 165.8 s; four test_readiness_missing_models.py ids at ~100 s each). The ci.yml comment at unit-shard says shard 7 has a ~35-minute tail after ~15 minutes of tests. Full per-job logs with --durations=40 are at /root/ember/logs/f7efe996/ci/*unit shard*.txt.",
+ "scope": [
+  "tests/**"
+ ],
+ "notes": [
+  "Read-only: edit nothing.",
+  "For each id: run it alone locally with `bash scripts/worker-env/agent-pytest.sh -v -rA --durations=0 <id>` and record setup/call/teardown time and where the time goes (sleeps, polling loops, subprocess startup, wheel builds, network waits, fixture rebuilds per test).",
+  "From the logs, measure each unit shard's tail: the time between the last test result line and the final result line, and what runs there (teardown of session fixtures, atexit, process reaping).",
+  "Propose only speed-ups that keep every assertion and input: shared session-scoped fixtures, cached builds, faster fakes that keep the same contract, removing fixed sleeps in favour of the condition they wait for. Never a skip, deselect, timeout change, retry, or product deadline change (D14).",
+  "Output a table: id, measured local time, hosted time, where the time goes, proposed speed-up, expected saving, risk.",
+  "ATTEMPT 2: attempt 1 ended early with only an interim note. Already established: shard tails are 1-14 s (shard 1 ~103 s of report printing), so wall time is test execution, not teardown. Now finish: run all 20 ids in ONE command (`bash scripts/worker-env/agent-pytest.sh -v -rA --durations=0 <all 20 ids>`), then profile only the 5 slowest locally (e.g. `-p no:cacheprovider --profile` is not available; use `python -X importtime` or py-spy only if installed, otherwise read the code paths). Do not stop until the final table is written: id, local time, hosted time, where the time goes (file:line), proposed speed-up, expected saving, risk. Also total the expected saving per unit shard.",
+  "ATTEMPT 3: the orchestrator already ran all 20 ids once on this machine. Do NOT rerun them all. The full log with --durations=0 -rA is /root/ember/runs/AG-S3/machine/durations.log (21m49s; 9 failed, 9 passed, 1 skipped, 1 error). The slowest calls were moved_data_composition 253s, workflow_auto_placement_proof 244s, timeline_installed_skills 120s, readiness partly_installed 120s and installed_qwen_managed_child_path 91s. Two of them sit at exactly 120.00s/119.97s, which looks like a timeout or wait ceiling. Task: read that log; for each of the 5 slowest, profile ONE run at a time (python -m cProfile, or py-spy if present, or pytest --durations with -k) and name the dominant cost (subprocess wheel build, pip install, network wait, sleep/poll, timeout). Then write the final report: a table of id, wall time, dominant cost with file:line, and a speed-up that keeps every assertion and selection (e.g. a session fixture that builds the wheel once, or a cached venv). Never propose skipping, deselecting or raising a timeout. Finish within 45 minutes; if profiling one id exceeds 8 minutes, record that and move on."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 120
+}

@@ -1,0 +1,1 @@
+tests/packs/test_pack_run_cli_choices.py	retired	d4665c5c3 (2026-11-05, removes the --ai-upscale-* arguments from astrid/packs/rendering/actions/sprite_sheet/run.py); refusal test tests/packs/test_pack_run_cli_choices.py::PackRunCliChoicesTests::test_sprite_sheet_parser_refuses_retired_ai_upscale_flags (added by this card)

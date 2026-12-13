@@ -1,0 +1,32 @@
+{
+ "card": "AG-C254",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 6 SDK generation/admission id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/sdk/test_projectless_admission.py (1): ci:C281: astrid.sdk.exceptions.CapabilityValidationError: OpenAI request contains undeclared inputs: execution, mode, m | tests/sdk/test_runtime_response_conformance.py (3): ci:C70: AssertionError: assert '/vN/projects...s/main/commit' == '/vN/projects...ion-revisions'; ci:C282: AssertionError: assert ['commit_conf...und_N', ...] == ['events_page...ict_N', ...] | tests/sdk/test_scene_real_public_summary_rle.py (1): ci:C283: AssertionError: assert [(N, N, 'COV..., ('empty',))] == [(N, N, 'COV..., ('empty',))] | tests/sdk/test_selected_param_neutral_stage.py (1): ci:C284: astrid.sdk.timeline._command_state.CommandError: selected PARAM authority is unavailable. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/sdk/test_projectless_admission.py::test_openai_generation_requires_explicit_publication_intent",
+  "tests/sdk/test_runtime_response_conformance.py::test_commit_conflict_409_maps_to_conflict_and_keeps_its_details",
+  "tests/sdk/test_runtime_response_conformance.py::test_commit_conflict_409_migration_keeps_details_request_id_and_request",
+  "tests/sdk/test_runtime_response_conformance.py::test_every_recorded_case_is_present",
+  "tests/sdk/test_scene_real_public_summary_rle.py::test_real_public_scene_answers_reach_rle_summary",
+  "tests/sdk/test_selected_param_neutral_stage.py::test_reselection_hold_param_preserves_exact_new_source[False]"
+ ],
+ "scope": [
+  "tests/sdk/test_projectless_admission.py",
+  "tests/sdk/test_runtime_response_conformance.py",
+  "tests/sdk/test_scene_real_public_summary_rle.py",
+  "tests/sdk/test_selected_param_neutral_stage.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "Recorded Runtime case list and paths: the Runtime pin moved 24e2c929 -> 35a1cda7 since 514499de; a re-record needs the Runtime commit that changed the route as its source.",
+  "Hiding risk: this file is a guard, ratchet, census or recorded snapshot. Never propose growing an allowlist, ratchet, baseline, census count, recorded case list or snapshot unless a source (plan task, brief line, decision, commit) states the new contract; quote it. A guard fix fixes the code that trips the guard, or retires the guard with a citation.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

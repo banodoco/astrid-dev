@@ -1,0 +1,41 @@
+{
+ "card": "AG-C245",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 5 rendering pack id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/packs/rendering/test_timeline_transfer_actions.py (2): ci:C183: AssertionError: assert {'check_only'...Fixture', ...} == {'check_only'...Fixture', ...}; lanes:C92 L25: AssertionError: ErrorObject(code='conflict', message='history_unavailable', details={'base': None, 'conflicts' | tests/packs/rendering/test_hyperframes_backend.py (1): lanes:C89 L26: astrid.core.rendering.errors.RendererUnsupportedError: rendering.remotion does not support this render request | tests/packs/rendering/test_shot_layering_export.py (1): lanes:C91 L26: AssertionError: assert ('@banodoco/t...on', 'N.N.N') == ('@banodoco/t...on', 'N.N.N') | tests/packs/rendering/test_normal_audio_http.py (1): ci:C175: AssertionError: assert [b'RIFF\\xaN\\x...xN \\xN\\xfN'] == [b'RIFF\\xaN\\x...\\xcN\\xN\\xN']. Ceiling cause: L25, L26.",
+ "ids": [
+  "tests/packs/rendering/test_timeline_transfer_actions.py::test_check_only_stages_project_scoped_summary_without_prepared_body",
+  {
+   "id": "tests/packs/rendering/test_timeline_transfer_actions.py::test_real_pack_host_invokes_timeline_transfer_actions_read_only",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/rendering/test_hyperframes_backend.py::test_hyperframes_remotion_combined_render",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/packs/rendering/test_shot_layering_export.py::test_real_export_shot_covers_lower_clip_and_empty_areas_reveal_it",
+   "job": "lanes"
+  },
+  "tests/packs/rendering/test_normal_audio_http.py::test_actual_normal_http_reused_materialized_root_survives_cleanup"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_timeline_transfer_actions.py",
+  "tests/packs/rendering/test_hyperframes_backend.py",
+  "tests/packs/rendering/test_shot_layering_export.py",
+  "tests/packs/rendering/test_normal_audio_http.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "L25 (mixed commit semantics) shares fixtures with L01/L02: start from a base with AG-A7a-c merged, or re-measure on f7efe996 and say whether the first failure is an L01 output.resolution/reader fault (AG-A7), an L02 clip-level opaque key (D13, AG-A8) or a separate cause. If it lands in astrid/sdk/timeline/_commit_patch.py, commit.py or sync.py (Plan 121), say so.",
+  "L26 renderer toolchain/package drift: name the package and version each side expects (Remotion, @banodoco packages, Node). If the cause is the worker env (Node 20.19.4, npm cache), say env and stop.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

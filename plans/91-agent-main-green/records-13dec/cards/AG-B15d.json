@@ -1,0 +1,48 @@
+{
+ "card": "AG-B15d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written diagnosis of the generation-runtime composition tests (duplicate core 'generation' pack, undeclared FAL_KEY, missing pack_api) that says whether each is a stale fixture (with a source) or a product bug (#1254).",
+ "cause": "tests/integrations/test_generation_runtime_composition.py builds a substitute `generation` pack that discovery refuses as a duplicate of the core pack (astrid/core/pack/discovery.py:521-525, 'duplicate pack id generation ... conflicts with a core pack', lanes:C9; added edaa8e7c, 5 Nov, which predates the test's last change 6909989b, 9 Nov); other ids hit 'undeclared secret environment variable FAL_KEY' (astrid/core/execution/generic_host.py:1996, _fixed_worker_environment; lanes:C15) where the test sets os.environ['FAL_KEY'] (:313) or credential_source FAL_KEY (:1172); fixture manifests at :111 are v3 and may lack pack_api (same as L07).",
+ "ids": [
+  "tests/integrations/test_generation_runtime_composition.py::test_production_i2i_command_uses_ordered_cas_through_https_connect_and_auth[False]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_i2i_command_uses_ordered_cas_through_https_connect_and_auth[True]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_i2i_rejects_extra_or_misordered_single_cas_inputs",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_qwen_edit_command_uses_ordered_cas_through_https_connect_and_auth[False]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_qwen_edit_command_uses_ordered_cas_through_https_connect_and_auth[True]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_runs_through_host_broker_http_substitute",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[0]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[1]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[None]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[klein-4b]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[klein-9b]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[qwen-inpaint]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_image_executor_consumes_cas_image_and_cleans_attempt[generate_image-generation.generate_image-flux-dev-t2i-0]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_image_executor_consumes_cas_image_and_cleans_attempt[generate_image-generation.generate_image-flux-dev-t2i-1]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_image_executor_consumes_cas_image_and_cleans_attempt[generate_image-generation.generate_image-flux-dev-t2i-None]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_image_executor_consumes_cas_image_and_cleans_attempt[generate_image_cloud_i2i-generation.generate_image_cloud_i2i-z-image-i2i-None]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_image_executor_consumes_cas_image_and_cleans_attempt[generate_image_edit-generation.generate_image_edit-qwen-image-edit-2511-edit-None]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_qwen_edit_failure_is_terminal_and_does_not_settle[estimate]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_qwen_edit_failure_is_terminal_and_does_not_settle[oversized_input]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_qwen_edit_failure_is_terminal_and_does_not_settle[oversized_output]",
+  "tests/integrations/test_generation_runtime_composition.py::test_registered_qwen_edit_failure_is_terminal_and_does_not_settle[scope]",
+  "tests/integrations/test_generation_runtime_composition.py::test_typed_character_animation_admission_consumes_ordered_cas_and_readback",
+  "tests/integrations/test_generation_runtime_composition.py::test_typed_image_admission_crosses_runtime_host_and_cas",
+  "tests/integrations/test_generation_runtime_composition.py::test_typed_video_enhance_admission_settles_variant_and_readback",
+  "tests/packs/test_vibecomfy_import_generic_host.py::test_import_edit_capture_history_runs_as_runtime_tasks_and_settles_lineage"
+ ],
+ "scope": [
+  "tests/integrations/test_generation_runtime_composition.py",
+  "tests/packs/test_vibecomfy_import_generic_host.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Read issue #1254 (astrid-dev) for the FAL_KEY question. Any product change to generic_host.py is held (Plans 38, 125, 128, 132, 32): say so in the proposed fix.",
+  "Because the discovery rule predates the test's last change, a stale-test fix needs another source (a plan task or brief line stating core packs cannot be shadowed); name it or call the kind unknown.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

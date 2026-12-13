@@ -1,0 +1,31 @@
+{
+ "card": "AG-C241f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The accepted static-mask preflight counts uploads against the workflow-input assets only (the runtime bindings), so the id passes with every other assertion unchanged.",
+ "cause": "MOVED after AG-C241f1 a1: once the custody-only permission_mask_0 binding is filtered out (AG-C241f1, per planner.py:73-87), the accepted case reaches :159 (head; base :155) `assert len(uploads) == len(staged.manifest['assets'])` and fails 2 == 3. The staged manifest still lists permission_mask_0 (custody-only, not a workflow input), so it is never uploaded; the upload count equals the workflow-input bindings. AG-C241f1 a1 final.md and moved.tsv, spot-checked in /home/user/wt/91-AG-C241f1.",
+ "source": "astrid-agent f9276d16c (19 Nov 2026, 'Report only workflow runtime asset bindings': astrid/packs/h3_av/shared/planner.py:73-87 'Only bindings exposed as workflow inputs are runtime bindings'). The failing line was written in b70a00db8 (30 Oct 2026, '262: cover generated H3 mask preflight'), which is also the test function's last change before AG-C241f1.",
+ "ids": [
+  "tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[accepted]"
+ ],
+ "scope": [
+  "tests/packs/h3_av/test_static_mask_preflight.py"
+ ],
+ "evidence": "AG-C241f1 a1 (lanes filter): [accepted] AssertionError assert 2 == 3 at test_static_mask_preflight.py:159; [invalid_channel] passes on the same head.",
+ "notes": [
+  "Start only after AG-C241f1 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-C241f1's files).",
+  "Change only the count at :159 to the manifest assets whose binding is a workflow input: `len([row for row in staged.manifest['assets'] if row['binding'] in bundle.workflow.inputs])`, with a one-line comment citing f9276d16c. Keep the mask_upload, queue_records and object_info-before-upload assertions.",
+  "Also assert that permission_mask_0 is not among the uploaded names, so the custody-only asset staying local is checked, not just counted.",
+  "Do not touch the [unbound_picker] row (AG-C241m1 diagnoses it) or any other file.",
+  "Proof: the id, then the whole file (lanes filter) and tests/packs/h3_av/test_generation.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.125,
+ "max_steps": 30
+}

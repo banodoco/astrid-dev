@@ -1,0 +1,36 @@
+{
+ "card": "AG-C261f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Two installer boundary tests follow the honest refusal wording and the post-handoff uninstall gate, and the h3_av.transform row of the canonical-entrypoint guard is deleted as retired.",
+ "cause": "outcome.py:116 now maps refused to 'the installer could not continue' (test_boundary_handoff.py:828 expects 'refused to continue'). cli.py:660-665 runs the post-handoff uninstall gate (boundary_handoff.py:497-505, tuple includes registration_journal) before the registration check (cli.py:931-933), so --uninstall gets UPGRADE_UNINSTALL_REFUSAL while --doctor still gets the registration message. h3_av/pack.yaml has no actions, so entrypoint.py:54-58 yields inputs={} for h3_av.transform. AG-C261 a1 diagnosis with dates, checked in the full clone.",
+ "source": "astrid-agent 896544e95 (15 Nov 2026, 'Installer: ... honest failure messages', issue 652; the handoff test last changed 43ede4808, 9 Nov); 27d66671d (4 Nov 2026 22:00, 'Refuse uninstall after R0 handoff'; the registration test last changed 64392ea03, 4 Nov 16:32). Retired: 3079370d5 (9 Nov 2026, Plan 32 T6b-3 removes h3_av.transform from pack.yaml and astrid-beta-capabilities.json; the entrypoint test last changed 375ead8bc, 27 Oct).",
+ "ids": [
+  "tests/test_boundary_handoff.py::test_cli_handled_handoff_refuses_policy_change_and_reports_saved_policy",
+  "tests/test_boundary_registration.py::test_other_cli_operations_refuse_pending_registration[--uninstall]",
+  "tests/test_canonical_entrypoint.py::test_guard_names_exact_public_sdk_action[h3_av.transform-required0]"
+ ],
+ "scope": [
+  "tests/test_boundary_handoff.py",
+  "tests/test_boundary_registration.py",
+  "tests/test_canonical_entrypoint.py"
+ ],
+ "evidence": "AG-C261 a1: actual '...the installer could not continue.' at :828; --uninstall stdout \"automatic uninstall after an upgrade isn't supported yet\" at test_boundary_registration.py:488 (--doctor passes); inputs={} at test_canonical_entrypoint.py:112.",
+ "notes": [
+  "handoff: expect 'Astrid did NOT update: the installer could not continue.'",
+  "registration: split by mode: --uninstall expects the upgrade-uninstall refusal text; --doctor keeps 'registration needs recovery'; rc, no-calls and journal assertions unchanged for both.",
+  "entrypoint: delete only the h3_av.transform parametrize row (:94-98) citing 3079370d5; keep the other rows. The refusal of the id is asserted by AG-C243f2's new test (tests/packs/test_public_id_resolution.py) and by tests/core/test_orchestrator_manifest_schema.py::test_no_builtin_local_orchestrator_remains_and_every_pack_manifest_validates_against_json_schema.",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "Do not touch tests/test_diagnostics_callers.py (product bug, issue draft installer-failed-update-reported-as-recovery.md).",
+  "Proof: the 3 ids (deleted row listed), then the 3 files and tests/test_installer_outcome_copy.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

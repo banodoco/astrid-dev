@@ -1,0 +1,27 @@
+{
+ "card": "AG-C257f2",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "timeline check blocks an introduced layer overrun on a candidate that records no base, instead of comparing the candidate with itself and calling every overrun pre-existing.",
+ "cause": "check.py:672-680 builds base_checkout = Checkout(base_bundle(candidate)), and timeline_cuts.py:741-742 falls back to the candidate's own internal_timeline when no base is recorded, so _length_problems(base) returns ([], [line]): the finding is classified pre-existing and never blocks. _length_problems documents blocking for introduced or touched overruns. AG-C257 a1 diagnosis (probe: _length_problems(None) returns ([line], [])). Issue draft timeline-check-and-render-refusal-details.md.",
+ "ids": [
+  "tests/sdk/test_timeline_film_length.py::test_a_layer_longer_than_its_middle_shot_blocks_check"
+ ],
+ "scope": [
+  "astrid/sdk/timeline/check.py"
+ ],
+ "evidence": "AG-C257 a1: AssertionError [] at tests/sdk/test_timeline_film_length.py:61; probe as in cause.",
+ "notes": [
+  "Build base_checkout only when the candidate records a base (base_internal_timeline / base_payload / source mapping); otherwise pass None so base-less overruns block. No test change.",
+  "D6: an X check confirms the test shows a real defect before landing; if the owner rules base-less checks must stay permissive, stop and hand back.",
+  "Proof: the id, then tests/sdk/test_timeline_film_length.py, tests/sdk/test_preexisting_violations_scoped.py and every test file importing astrid.sdk.timeline.check (grep).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

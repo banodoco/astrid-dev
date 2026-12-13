@@ -1,0 +1,3 @@
+tests/packs/rendering/test_timeline_storyboard.py::test_discord_inputs_sort_bare_then_numeric_through_ten
+tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_flag_distinguishes_media_shots_from_slots
+tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_shot_carries_prompt_metadata_and_authored_bounds

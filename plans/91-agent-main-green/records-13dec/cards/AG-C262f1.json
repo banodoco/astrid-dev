@@ -1,0 +1,30 @@
+{
+ "card": "AG-C262f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The external-app contract test resolves an executor that ships, and the external_pack fixture is a loadable v3 pack, with every assertion unchanged.",
+ "cause": "editorial.arrange moved to poms_packs (astrid-beta-capabilities.json:80-83) but test_external_app_contract.py:37 still resolves it (CapabilityNotFoundError at :136). tests/fixtures/external_pack/pack.yaml:1 is schema 2, quarantined by v3-only admission (loader.py:298; 'External pack script exited 1' at test_external_pack_contract.py:185). AG-C262 a1 diagnosis, dated.",
+ "source": "astrid-agent ee39c2eb5 (9 Nov 2026, 'Matrix: packs that moved to poms_packs are optional and name their pack', astrid-beta-capabilities.json:80-83 'Moved to poms_packs'; the app test last changed ffd7da0c2, 5 Jun); edaa8e7c1 (5 Nov 2026, v3-only admission; the pack test last changed 6982a7e44, 31 Aug).",
+ "ids": [
+  "tests/test_external_app_contract.py::test_external_app_runs_from_outside_repo",
+  "tests/test_external_pack_contract.py::test_external_pack_via_env_path"
+ ],
+ "scope": [
+  "tests/test_external_app_contract.py",
+  "tests/fixtures/external_pack/**"
+ ],
+ "evidence": "AG-C262 a1: unknown executor 'editorial.arrange'; quarantined optional pack 'external_pack' (Migrate to v3). Probe: v3 fixture (schema 3, pack_api '2.3', rendering/widgets/glow declaration, element under rendering/) yields env pack external_pack and 'widgets/glow element widgets', matching the test.",
+ "notes": [
+  "app: change the hardcoded executor to a shipped one (e.g. training.pool_merge); assertion meaning unchanged.",
+  "pack: migrate tests/fixtures/external_pack/pack.yaml to v3 as probed and move elements/widgets/glow/ under rendering/widgets/glow/; no test change. grep tests/ for other users of tests/fixtures/external_pack and run them.",
+  "Proof: both ids, both test files and every importer of the fixture.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

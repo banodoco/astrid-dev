@@ -1,0 +1,32 @@
+{
+ "card": "AG-C239f2f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The R5 endpoint test uses the current generate contract (claim a machine first, then call workflow() without paid controls), so it reaches its endpoint-binding and delivery assertions unchanged.",
+ "cause": "TypeError: GenerationFacade.workflow() got an unexpected keyword argument 'max_usd' (astrid/sdk/generation.py:634, reached from tests/integrations/test_runpod_host_endpoint_r5.py:361). Commit 889312e1f (12 Nov 2026, 'generate never rents and takes no paid flags') removed generate-time paid controls; the test lines date from c61acfd93 (5 Nov) and 7d419175b (9 Nov). Diagnosis: /root/ember/runs/AG-C239f2m1/a1/final.md.",
+ "source": "889312e1f (12 Nov 2026), which also converted its own tests to claim-then-generate; follow that pattern.",
+ "ids": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers"
+ ],
+ "scope": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C239f2m1/a1/final.md",
+ "notes": [
+  "Attempt 1 was rejected: it invented consent numbers (max_usd=1.5, preparation_seconds=0, execution_seconds=0, describe(max_hourly_usd=1, fresh_claim=True)), which the verifier flags as reshaped timeouts, and the id still failed at the claim rate gate ('pod-1 gpuCount was not reported by GraphQL', target_selection.py:1076, gate from 898d06019). Copy the claim exactly from the sourced sibling tests/integrations/test_runpod_cpu_path.py (claim call at :308; its describe/quote call, its PaidRunConsent fields and values, and whatever its RunPod fake reports for gpuCount and rate). Every number you write must come from that file; cite the line for each in your report. If this file's fake (inside test_runpod_host_endpoint_r5.py) must report gpuCount like the sibling's fake, add exactly the sibling's fields. Do not edit test_runpod_cpu_path.py.",
+  "Claim once before the first workflow call with PaidRunConsent and requested_idle_seconds=1800, exactly as the tests converted in 889312e1f do; then drop consent, max_usd, deadline, offer_digest, preparation_seconds, execution_seconds and idle_seconds from both workflow calls; keep wait, timeout_seconds, recovery_path and resume.",
+  "The claim must go only to the test's existing local RunPod fake. Before running, confirm the fake intercepts every RunPod API call (no real network); if the claim would reach the real RunPod API or any real credential, stop and hand back. Run with RUNPOD_API_KEY absent (agent-pytest.sh uses env -i).",
+  "Keep every assertion's meaning. If the idle expectation at about :385 must now come from the claim's requested_idle_seconds, change only its source, not the value it checks, and say so in the report.",
+  "Do not edit astrid/ or scripts/claim_runpod_5090_backup.py or its test.",
+  "Proof: the id, then the whole file, with the lanes filter.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "29e597ad8c5026a170509c757bc8f382131e2b73",
+ "size": 0.125,
+ "max_steps": 30
+}

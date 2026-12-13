@@ -1,0 +1,23 @@
+{
+ "card": "AG-B17d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written diagnosis of the one surviving process-control-leak id, which now fails at a different assertion (test_generate_target_journey.py:234).",
+ "cause": "AG-B17's L12 leak (process-global _process_control, Runtime runtime_protocol/platform.py:1229-1236, leaking between tests) cleared for 9 of 10 ids by f7efe996; the remaining id fails at tests/core/generation/test_generate_target_journey.py:234 (lanes:C50), a different assertion. Unknown whether it is still the leak (order-dependent) or a new cause.",
+ "ids": [
+  "tests/core/generation/test_generate_target_journey.py::test_public_image_command_registers_view_bytes_and_canonical_receipt[catalog]"
+ ],
+ "scope": [
+  "tests/core/generation/test_generate_target_journey.py",
+  "tests/conftest.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Run it alone and after an installer test in one process; report both outcomes.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

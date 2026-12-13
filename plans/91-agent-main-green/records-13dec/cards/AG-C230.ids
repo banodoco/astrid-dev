@@ -1,0 +1,8 @@
+tests/core/generation/test_moved_data_composition.py::test_explicit_renderer_inventory_never_reads_ambient_or_unselected_bytes[True]
+tests/core/generation/test_param_map_migration_parity.py::test_param_map_parity[hunyuan-foley-local-sfx-local-{'video_ref': 'video_ref', 'prompt': 'prompt', 'seed': 'seed'}-{}-True]
+tests/core/generation/test_param_map_migration_parity.py::test_param_map_parity[qwen-image-2.1-turbo-edit-edit-local-{'prompt': 'prompt', 'negative_prompt': 'negative_prompt', 'seed': 'seed', 'count': 'count', 'image_ref': 'image'}-{'prompt': 'prompt', 'seed': 'seed', 'count': 'count', 'image_ref': 'image', 'size': 'size', 'guidance_scale': 'guidance', 'steps': 'steps'}-True]
+tests/core/generation/test_param_map_migration_parity.py::test_param_map_parity[z-image-i2i-local-{'prompt': 'prompt', 'seed': 'seed', 'image_ref': 'image', 'size': 'size', 'strength': 'strength', 'guidance_scale': 'guidance', 'steps': 'steps'}-{'prompt': 'prompt', 'seed': 'seed', 'image_ref': 'image_ref', 'size': 'size', 'strength': 'denoise', 'guidance_scale': 'guidance', 'steps': 'steps'}-True]
+tests/core/generation/test_public_route_guard.py::test_public_generation_routes_use_the_registered_central_paths
+tests/core/generation/test_public_route_guard.py::test_route_guard_rejects_a_planted_public_bypass
+tests/core/generation/test_public_route_guard.py::test_route_guard_rejects_a_registered_method_that_skips_its_route
+tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported

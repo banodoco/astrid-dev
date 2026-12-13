@@ -1,0 +1,37 @@
+{
+ "card": "AG-B14m1",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written per-id verdict for the 12 AG-B14f2 ids that now stop at 'Composed frame capture cannot resolve admitted saved revision parent-1'.",
+ "cause": "MOVED after AG-B14f2 a1 (accepted, head dd9b2e8ed): CapabilityValidationError 'Composed frame capture cannot resolve admitted saved revision 'parent-1': Input inspection cannot open the exact parent comp...' for 12 ids. The other 4 moved ids need the installed Remotion package or ASTRID_REMOTION_PROJECT_DIR (env, hosted lanes provide them) and are not in this card.",
+ "ids": [
+  "tests/packs/rendering/test_live_source_label_native.py::test_cas_and_unclaimed_inputs_stay_uncertified[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[expansion]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[missing-media]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[metadata]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[prepared]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[ref]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[source]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_runtime_capture_ref_reaches_existing_host_source[False]"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_live_source_label_native.py"
+ ],
+ "evidence": "/root/ember/runs/AG-B14f2/a1/moved.tsv and verdict.json.",
+ "notes": [
+  "Start only after AG-B14f2 has landed on release/18/plan-91.",
+  "Decide whether the saved-revision inspection refusal is the test's fixture lacking a revision the product now requires (stale-test: name the commit and date it against the test lines) or a product defect.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

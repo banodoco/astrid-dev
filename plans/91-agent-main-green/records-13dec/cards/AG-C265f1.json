@@ -1,0 +1,38 @@
+{
+ "card": "AG-C265f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The five skills/agent ids use packs and skill paths that exist after the pack retirement and the notice move, and the packaged agent profile no longer points users at a retired pack guide.",
+ "cause": "Packs pixel, foley and media were retired from this repository; test_selected_declarations_drive_views_and_mcp selects pixel (tests/test_skills_selected_composition.py:35, StopIteration), test_external_dir_off_dry_run_is_read_only_through_cli installs foley (tests/test_skills_cli.py:68, KeyError unknown pack(s) foley), and test_packaged_profile_resolves_skills_inside_selected_installation checks packs/media/docs/SKILL.md (tests/test_omp_agent.py:143-146), which the shipped profile astrid/agent_profiles/astrid.md:29 still cites as its example of a pack guide. The installed prompt notice now names core/resources/skills/SKILL.md (astrid/omp_agent.py:657-665) while test_installed_prompt_notice_preserves_overrides_and_names_packaged_skills expects packs/_core/docs/SKILL.md (:159). AG-C265 a1 diagnosis, spot-checked (omp_agent.py:657, astrid.md:29, the three test sites, both commits).",
+ "source": "astrid-agent 5d841e305 (5 Nov 2026 19:54, 'Converge pack API 2.3 and retire verified migrated copies': retires 434 pack/test files incl. astrid/packs/foley/**, pixel, media after their external copies were verified) and 6cb3c6504 (5 Nov 2026 17:46, 'Connect retained pack CLI validation and build consumers': the notice path packs/_core/docs/SKILL.md -> core/resources/skills/SKILL.md in astrid/omp_agent.py). Test lines last changed: selected_declarations a68a62e47 (5 Nov 17:53), external_dir_off 019315c43 (3 Nov), packaged_profile and installed_prompt_notice c69974427 (14 Oct): all before the source that breaks them.",
+ "ids": [
+  "tests/test_skills_selected_composition.py::test_selected_declarations_drive_views_and_mcp",
+  "tests/test_omp_agent.py::test_installed_prompt_notice_preserves_overrides_and_names_packaged_skills",
+  "tests/test_omp_agent.py::test_packaged_profile_resolves_skills_inside_selected_installation",
+  "tests/test_skills_cli.py::test_external_dir_off_dry_run_is_read_only_through_cli[install]",
+  "tests/test_skills_cli.py::test_external_dir_off_dry_run_is_read_only_through_cli[sync]"
+ ],
+ "scope": [
+  "tests/test_skills_selected_composition.py",
+  "tests/test_omp_agent.py",
+  "tests/test_skills_cli.py",
+  "astrid/agent_profiles/astrid.md"
+ ],
+ "evidence": "AG-C265 a1 (agent-pytest.sh -v -rA, 11 ids): StopIteration at test_skills_selected_composition.py:35 (no pixel descriptor); KeyError \"unknown pack(s): ['foley']\" via astrid/skills/__init__.py:120 (test_skills_cli.py:68) for install and sync; `assert (True and False)` media is_file at test_omp_agent.py:146; expected packs/_core/docs/SKILL.md not in flags at :159. A probe showed generation selected by _sync_descriptors_for_harness and generation.generate_audio in the MCP prompt text and the committed capabilities index.",
+ "notes": [
+  "Retarget the retired-pack fixtures to shipped packs: pixel -> generation (sprites -> generate_audio, pixel.sprites -> generation.generate_audio) in test_skills_selected_composition.py; foley -> generation in test_skills_cli.py:68; keep every assertion about what selection, install and sync do.",
+  "Profile: change only the example sentence at astrid/agent_profiles/astrid.md:29 to an existing pack guide and an action it documents (check the file exists under astrid/packs/<pack>/docs/SKILL.md), and retarget test_omp_agent.py:142-146 to that same path; keep the is_file and in-prompt assertions.",
+  "Notice: expect core/resources/skills/SKILL.md in test_omp_agent.py:159 (source 6cb3c6504); keep the override and agent='scout' assertions.",
+  "Do not touch test_capability_index_check_is_non_mutating or test_tool_catalog_selection_preserves_declared_bindings (AG-C265f2, product fix in scripts/), test_generate_managed_dry_run_without_comfyui_returns_target_not_ready (uncarded: no dated source) or tests/test_skills_developer.py (owner call, issue draft developer-skill-default-dropped.md).",
+  "tests/test_skills_installed_composition.py also uses pixel; it is AG-C266's file and out of scope: report, do not edit.",
+  "Proof: the 5 ids, then the four files in scope (test files whole) and tests/test_skills_package_data.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

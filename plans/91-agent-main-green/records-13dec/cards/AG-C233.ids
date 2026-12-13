@@ -1,0 +1,2 @@
+tests/core/test_pack_coherence_elements.py::test_v3_element_resources_wire_helper_identity_into_both_projections
+tests/core/timeline/test_clip_fields.py::test_composition_and_string_entrance_shapes_are_refused[shape0]

@@ -1,0 +1,1 @@
+tests/sdk/test_wc6_completion_capture.py::test_session_calls_mounted_service_real_provider_and_port_offline

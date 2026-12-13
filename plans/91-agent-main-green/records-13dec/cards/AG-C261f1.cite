@@ -1,0 +1,1 @@
+tests/test_canonical_entrypoint.py	retired	3079370d5 (2026-11-09, Plan 32 T6b-3 removes h3_av.transform from astrid/packs/h3_av/pack.yaml); refusal tests/core/test_orchestrator_manifest_schema.py::test_no_builtin_local_orchestrator_remains_and_every_pack_manifest_validates_against_json_schema

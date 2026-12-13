@@ -1,0 +1,27 @@
+{
+ "card": "AG-C257f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The public-function rerun test expects the function-rerun overlap guard: the same-field rerun is refused intervening_write with a saved pending, and the explicit overwrite retry lands.",
+ "cause": "commit_session.py:148-181 (_function_rerun_conflict, called :1342-1355) diffs before/after bundles and refuses a re-evaluated same-field write before submission; the test (:142-160) expects transparent acceptance. Same-site refusal with saved pending and overwrite retry is the contract of passing runtime tests tests/sdk/test_timeline_clash_back_runtime.py:371-415 and :423-494. AG-C257 a1 diagnosis, dated.",
+ "source": "astrid-agent 5e352b0ae (23 Nov 2026, 'Capture occurrence timing in interim ripple edits', which brought _function_rerun_conflict to commit_session.py:148). The test last changed 68d54e15a (23 Oct 2026).",
+ "ids": [
+  "tests/sdk/test_timeline_public_command.py::test_public_function_rehydrates_returned_conflict_pair"
+ ],
+ "scope": [
+  "tests/sdk/test_timeline_public_command.py"
+ ],
+ "evidence": "AG-C257 a1: CommitConflict intervening_write at commit_session.py:1355; probe: with the guard disabled the old expectation passes (so only the guard changed the outcome).",
+ "notes": [
+  "Expect CommitConflict reason intervening_write, a saved pending with retry_fn, evaluations [Renamed Film, Peer name], then the explicit overwrite retry lands 'Peer name reviewed'. This changes the assertion's meaning to the guard's contract; X reads it. Never stub or disable the guard.",
+  "Proof: the id, the whole file and tests/sdk/test_timeline_clash_back_runtime.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

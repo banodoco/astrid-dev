@@ -1,0 +1,34 @@
+{
+ "card": "AG-C263f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three ids follow the RunPod setup's required budget cap, the rewritten entrypoint help and v3-only pack admission, with every other assertion kept.",
+ "cause": "runpod fake owner: target_selection.py:286-289 requires budget_cap_usd and the fixture machines.runpod dict (:239-241) omits it (RunPodSetupRequiredError). help: astrid/core/gateway/help.py:21-26 opens with 'Astrid: make and edit video timelines with a human...' and no longer says 'Astrid command gateway' (test_pipeline_dispatch_aliases.py:17); the phrase exists nowhere else. provider-route: the _pack fixture (test_provider_route_grant.py:160-178) is schema 1, quarantined before discovery (canonical.py:448-449, loader.py:298-306), so discover()[0] raises IndexError. AG-C263 a1 diagnosis, dated.",
+ "source": "astrid-agent 748625413 (10 Nov 2026, 'Add guided RunPod machine setup': budget_cap_usd required, target_selection.py:286-287; the journey test last changed 66cd0d65d, 7 Nov). 4886b0fd8 (31 Oct 2026, 'feat(timeline): improve first-run journey') and 42fd8f8f1 (1 Nov 2026) rewrote the entrypoint help (help.py:21-26); the help test last changed 41be6e072 (29 Oct). edaa8e7c1 (5 Nov 2026, v3-only discovery); the route-grant test last changed 0ec40e2d2 (31 Aug).",
+ "ids": [
+  "tests/test_installed_generation_journey.py::test_runpod_package_fake_owner",
+  "tests/test_pipeline_dispatch_aliases.py::PipelineDispatchAliasTest::test_root_help_explains_canonical_gateway",
+  "tests/test_provider_route_grant.py::test_tcp_only_broker_retires_udp_even_when_manifest_marks_broker_managed"
+ ],
+ "scope": [
+  "tests/test_installed_generation_journey.py",
+  "tests/test_pipeline_dispatch_aliases.py",
+  "tests/test_provider_route_grant.py"
+ ],
+ "evidence": "AG-C263 a1: RunPodSetupRequiredError 'missing budget_cap_usd'; \"'Astrid command gateway' not found\" at :17 (the rest of the test matches current help); IndexError at test_provider_route_grant.py:183 with 'schema_version must be integer 2 or 3' and the quarantine log. Passing siblings include budget_cap_usd (tests/packs/runpod/test_pack_actions.py:39).",
+ "notes": [
+  "runpod fake owner: add a positive budget_cap_usd to the fixture's machines.runpod dict. If the next failure is the read-only snapshot (the probe ids' cause), record it and stop: the probe ids are uncarded.",
+  "help: replace only the stale phrase with the current opening line of help.py:25; every other help assertion unchanged.",
+  "provider-route: migrate _pack to a minimal valid v3 pack (schema_version 3, id equal to the folder, string version, no content:, a documents/documentation branch as in tests/core/pack/test_source_setup.py:44-45). Verify on rerun that the executor's schema_version 1 is accepted under v3; if not, report and stop.",
+  "Do not touch test_generation_package_probe[False]/[True] (uncarded) or tests/test_public_boundary.py (AG-C263f2).",
+  "Proof: the 3 ids, then the 3 files.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

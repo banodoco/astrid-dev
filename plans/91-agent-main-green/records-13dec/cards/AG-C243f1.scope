@@ -1,0 +1,3 @@
+tests/packs/test_executor_admission.py
+tests/packs/test_generation_verb_extensions.py
+tests/packs/test_packs_validate.py

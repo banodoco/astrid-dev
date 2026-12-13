@@ -1,0 +1,31 @@
+{
+ "card": "AG-C271",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The D09 managed-scene tests take the Remotion project, the Node executable and the schema path from the inputs CI provides, with no workstation path left in the file, so they run in the unit job.",
+ "cause": "CA27 (ci:C38): FileNotFoundError '/home/user/work/runtimes/agent-remotion-composition14-255b6856'. The module defaults ASTRID_REMOTION_PROJECT_DIR to that workstation path (:33-38) and hard-codes NODE (:39, /home/user/work/toolchain/node-v20.19.4-linux-x64/bin/node) and SCHEMA (:40, a python3.13 venv site-packages) as fallbacks; the fixture then copies REMOTION/node_modules and sets ASTRID_NODE_EXECUTABLE and ASTRID_TIMELINE_SCHEMA_PYTHONPATH from them (:122-135).",
+ "ids": [
+  "tests/integrations/test_d09_managed_scene_only.py::test_public_checkout_check_uses_retained_managed_scene_result",
+  "tests/integrations/test_d09_managed_scene_only.py::test_saved_and_frozen_candidate_scene_only_use_real_managed_bundle[candidate]",
+  "tests/integrations/test_d09_managed_scene_only.py::test_saved_and_frozen_candidate_scene_only_use_real_managed_bundle[saved]"
+ ],
+ "scope": [
+  "tests/integrations/test_d09_managed_scene_only.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/2_unit shard 4 _ 8 (ubuntu-latest).txt:13367; research/ci-causes.md row CA27.",
+ "notes": [
+  "Start only after AG-A2 has landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "Read ASTRID_REMOTION_PROJECT_DIR and ASTRID_NODE_EXECUTABLE from the environment with no default; when either is unset, fail with a message naming the variable (AG-A2 sets both in the unit job). Take the schema path from ASTRID_TIMELINE_SCHEMA_PYTHONPATH when set, else from the running interpreter's purelib only if runtime_protocol is importable from there; otherwise fail naming the variable.",
+  "Hiding risk: never mark the file with the workstation lane (tests/lanes.py: manual, no CI job), and keep every pin check on the composition package (:136-140) unchanged.",
+  "Proof: run the venv python directly with the two variables set to this worktree's remotion project (after npm ci) and node, then unset each and show the refusal. Hosted: dispatch ci.yml with `tests` = this file after AG-A2 lands.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.25,
+ "max_steps": 40
+}

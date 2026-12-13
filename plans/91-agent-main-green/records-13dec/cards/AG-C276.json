@@ -1,0 +1,31 @@
+{
+ "card": "AG-C276",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The two Darwin audit-token tests run in the darwin native job, the lane whose platform the product requires, instead of failing in the Linux unit shard.",
+ "cause": "Linux unit shard 1 (ci): test_native_exec_changes_token_without_changing_process_lifetime ERRORs with 'undeclared skip (Skipped: Darwin native audit-token lifecycle)' (its hand-written skipif at :16 breaks the lane rule, tests/lanes.py:326-336), and test_real_private_peer_delayed_cleanup_ack_before_exit FAILs with CustodyError 'Darwin audit-token custody is unavailable', because RoleCustodyAuthority refuses every non-darwin platform by design (astrid/core/execution/custody_broker.py:1765-1766). Both tests exercise only Darwin audit tokens. The darwin_native lane exists with a CI job ('darwin native' runs -m \"darwin_native or remotion or chrome or codex_cli\"). Not held: the task/38/* branches that change this file are stale, not live per ruling 7672334003 (astrid-dev #2696; live Plan 38 work is only task/38/38-L8-2 and task/38/38-L13, neither touches it). (The 1-3 Dec task/38/* triage, custody-repair, g2-guard, diag-*, fix-*, parity-repair, stop-repair and assembly-final branches.)",
+ "source": "No product change is involved. The lane rule (f9e58fbdb, 22 Oct 2026) predates both tests (437a9df4d, 30 Oct 2026, '130: verify tracked H3 entry route'), so this is a misplaced lane (env), not a stale test. The Darwin-only refusal is custody_broker.py:1765-1766 at the base.",
+ "ids": [
+  "tests/core/execution/test_host_cleanup_ack_barrier.py::test_native_exec_changes_token_without_changing_process_lifetime",
+  "tests/core/execution/test_host_cleanup_ack_barrier.py::test_real_private_peer_delayed_cleanup_ack_before_exit"
+ ],
+ "scope": [
+  "tests/core/execution/test_host_cleanup_ack_barrier.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/11_unit shard 1 _ 8 (ubuntu-latest).txt:30100 (ERROR, undeclared skip) and :30200 (FAILED, CustodyError); same at batch1 (/root/ember/logs/batch1/ci/8_unit shard 1 _ 8 (ubuntu-latest).txt:29517, :29617).",
+ "notes": [
+  "Replace the skipif at :16 with @pytest.mark.darwin_native, and add @pytest.mark.darwin_native to test_real_private_peer_delayed_cleanup_ack_before_exit (:155). Use the marker as other tests/core/execution files do (e.g. test_custody_broker.py). Leave the file's other tests unmarked: they pass on Linux.",
+  "No other change: no assertion, timeout or body edit.",
+  "Proof: locally, the file whole must show no new failure and both ids deselected by the default addopts (they are no longer in the unit job). The ids themselves are proved only on the hosted darwin native job (ENV_NEEDS_HOSTED); if either fails there, record its first failure and leave it red.",
+  "Rule-2 start: a Darwin-only failure starts above Muse (RUNBOOK §2) if the Lead keeps that reason; the edit itself is mechanical.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

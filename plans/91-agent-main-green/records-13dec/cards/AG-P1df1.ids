@@ -1,0 +1,2 @@
+tests/stage1/test_thread_authority_cutover.py::test_live_pack_imports_do_not_reach_retired_thread_store
+tests/stage1/test_thread_authority_cutover.py::test_logo_dry_run_publishes_manifest_without_variant_sidecar

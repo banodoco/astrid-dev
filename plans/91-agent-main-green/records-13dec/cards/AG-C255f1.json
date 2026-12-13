@@ -1,0 +1,28 @@
+{
+ "card": "AG-C255f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The offline-port test's store delegate implements the store interface the current Runtime port factory calls first, and the session-layer outcome is asserted as the structured CommitOutcomeUnknown whose cause is not_ready.",
+ "cause": "The test's OfflineStore delegate lacks head() and the history/closure reads the pinned Runtime's port_factory calls first, so it raises AttributeError before the intended offline error; the SDK then wraps the not_ready CommitUnavailable as CommitOutcomeUnknown (timeline_outcome_unknown, details.cause.code not_ready; sync.py:124,1391), while the test expects 'not_ready' at the session layer (:323). AG-C255 a1 diagnosis, dated.",
+ "source": "astrid-agent f31564fd0 (27 Oct 2026, 'fix(timeline): structure commit outcomes and recover conflicts': CommitOutcomeUnknown, sync.py:124/1391) and c7b5bb122 (8 Dec 2026, Runtime lock refreshed to 35a1cda7, whose port_factory reads store.head first). The test last changed fff96c7d7 (25 Oct 2026).",
+ "ids": [
+  "tests/sdk/test_wc6_completion_capture.py::test_session_calls_mounted_service_real_provider_and_port_offline"
+ ],
+ "scope": [
+  "tests/sdk/test_wc6_completion_capture.py"
+ ],
+ "evidence": "AG-C255 a1: \"assert 'timeline_outcome_unknown' == 'not_ready'\" at :323; probe chain AttributeError 'OfflineStore' has no attribute 'head' (service.py:3417) -> CommitUnavailable not_ready (:3499) -> CommitOutcomeUnknown; probe3 with the completed delegate gives cause_is_primary True and capture.failures [].",
+ "notes": [
+  "Complete the delegate for the current store interface (head() returning the pub0/r0 pin, _history_read_identity, _history_entry_view raising the primary error, revision_closure returning {}), add service.cas if needed, and assert code 'timeline_outcome_unknown' with details['cause']['code'] == 'not_ready' (the not_ready claim stays, one level down; sibling tests/sdk/test_timeline_commit_wording_runtime.py:204). X reads this change at the session layer.",
+  "Do not touch test_preserved_original_and_mounted_source_attachment (uncarded: it pins the blob hash of tests/timeline/test_authoring_media.py, which AG-A7c is editing).",
+  "Proof: the id, the whole file and tests/sdk/test_timeline_commit_wording_runtime.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

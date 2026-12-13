@@ -1,0 +1,1 @@
+tests/test_public_boundary.py::test_actual_cli_diagnostics_missing_runtime_protocol_stays_in_bundle

@@ -1,0 +1,36 @@
+{
+ "card": "AG-C250",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 11 pod/claim scripts id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/scripts/test_claim_runpod_5090_backup.py (7): ci:C236: AssertionError: assert ('N.N',) == ('N.N', 'N....N.N', 'N.N'); ci:C234: AssertionError: assert N == N; ci:C235: AssertionError: assert {'N.N', 'N....N.N', 'N.N'} <= {'N.N'}; ci:C237: assert N <= N; ci:C66: Failed: DID NOT RAISE <class 'SystemExit'>; ci:C12 CA11: argparse.ArgumentError: argument command: invalid choice: 'publish' (choose from 'import-scene', 'import', 'ex | tests/scripts/test_pod_h3_install.py (2): ci:C12 CA11: argparse.ArgumentError: argument command: invalid choice: 'publish' (choose from 'import-scene', 'import', 'ex; ci:C252: AssertionError: assert 'valid' == 'invalid' | tests/scripts/test_cuda_default_sites.py (1): ci:C238: AssertionError: assert ('N.N',) is ('N.N', 'N.N', 'N.N', 'N.N') | tests/scripts/test_pod_action_source.py (1): ci:C239: assert (N == N). Ceiling cause: CA11.",
+ "ids": [
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_allocation_unknown_persists_secret_free_marker_and_never_opens_another_window",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_defaults_bound_unattended_claim_to_one_hour",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_exact_match_cuda_filter_default_claim_list_covers_every_13x_from_recipe_minimum",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_success_atomically_replaces_marker_with_claim_handle_and_leaves_pod_running",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_unbounded_wait_requires_explicit_flag[arguments0]",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_unbounded_wait_requires_explicit_flag[arguments1]",
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_wait_forever_is_explicit_and_storage_help_names_override",
+  "tests/scripts/test_pod_h3_install.py::test_fresh_canonical_install_refuses_nonprivate_volume_before_any_process",
+  "tests/scripts/test_pod_h3_install.py::test_receipt_only_diagnostic_is_private_and_cannot_start_or_repair[mismatch]",
+  "tests/scripts/test_cuda_default_sites.py::test_claim_script_reuses_the_module_default_list",
+  "tests/scripts/test_pod_action_source.py::test_receipt_diagnostic_checks_source_before_reading_and_never_creates_evidence[False]"
+ ],
+ "scope": [
+  "tests/scripts/test_claim_runpod_5090_backup.py",
+  "tests/scripts/test_pod_h3_install.py",
+  "tests/scripts/test_cuda_default_sites.py",
+  "tests/scripts/test_pod_action_source.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "These ids sit in ci:C12, whose top message is the timelines 'publish' argparse error; they are AG-P1 false prune leads (keeps, not prunes). Find each id's own argparse failure (changed script/CLI options) and its source.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 80
+}

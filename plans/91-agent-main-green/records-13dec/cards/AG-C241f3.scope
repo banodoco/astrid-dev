@@ -1,0 +1,4 @@
+workflows/seitanism_h3_av_extension/workflow.py
+workflows/seitanism_h3_av_extension_fixed/workflow.py
+workflows/seitanism_h3_av_extension_repaired/workflow.py
+workflows/seitanism_h3_av_extension_verified/workflow.py

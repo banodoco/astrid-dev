@@ -1,0 +1,28 @@
+{
+ "card": "AG-C245f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The shot-layering export test expects the installed @banodoco/timeline-composition to be the pinned tarball's version (0.0.19 today), read from the pin rather than a stale literal.",
+ "cause": "test_shot_layering_export.py:139 expects ('@banodoco/timeline-composition', '0.0.17'), but remotion/package.json:19 pins file:artifacts/banodoco-timeline-composition-0.0.19.tgz, the lockfile records 0.0.19 and the tarball manifest says 0.0.19. AG-C245 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent e4f3d13ec (16 Nov 2026, 'Pin shared placement package': remotion/package.json:19 -> 0.0.19 tarball). The test last changed 59c515125 (28 Oct 2026, 'Pin composition admission to the 0.0.17 package').",
+ "ids": [
+  "tests/packs/rendering/test_shot_layering_export.py::test_real_export_shot_covers_lower_clip_and_empty_areas_reveal_it"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_shot_layering_export.py"
+ ],
+ "evidence": "AG-C245 a1: locally ERROR at setup (no remotion/node_modules); static check: tarball package/package.json version 0.0.19 vs expected 0.0.17 at :139. Hosted lanes install via npm ci under Node 20.19.4.",
+ "notes": [
+  "Assert the installed package equals the pinned tarball manifest already read at :135-137 (name and version), or the literal 0.0.19 with a comment citing e4f3d13ec. Keep the exactness.",
+  "The hosted lanes run is the proof (local needs Node 20.19.4 and npm ci); report the static halves locally and do not fake node_modules.",
+  "Proof: the id (hosted lanes) and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

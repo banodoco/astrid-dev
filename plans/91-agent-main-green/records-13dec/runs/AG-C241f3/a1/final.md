@@ -1,0 +1,12 @@
+Changed: workflows/seitanism_h3_av_extension/workflow.py - replaced /resolve/main/ with /resolve/e5eb578a89295337b8ff433a035929ce0279e0b6/ on 5 MODEL_ASSETS url lines.
+Changed: workflows/seitanism_h3_av_extension_fixed/workflow.py - same 5 URL pins, nothing else.
+Changed: workflows/seitanism_h3_av_extension_repaired/workflow.py - same 5 URL pins, nothing else.
+Changed: workflows/seitanism_h3_av_extension_verified/workflow.py - same 5 URL pins, nothing else.
+Why: product-bug. Deliberate pin: astrid-agent 60a1cba09 (29 Oct 2026, '122: pin H3 workflow model URLs': the test plus these four workflow.py files and native_h3_continuation*). Regression: d4ab21d20 (31 Oct 2026 21:56, 'Astrid merge (M-AG) Merge GPU Agent source on published Runtime lane') took the unpinned side. The test guard dates from 60a1cba09 and is unchanged since, so the test is right and the data regressed. Lock astrid/packs/runpod/models.lock.json still records revision e5eb578a89295337b8ff433a035929ce0279e0b6 for all five rows.
+Ids now passing: none. tests/packs/h3_av/test_workflow_model_urls.py::test_h3_workflow_model_urls_match_lock still fails, but advanced past all four seitanism files.
+Still failing: tests/packs/h3_av/test_workflow_model_urls.py::test_h3_workflow_model_urls_match_lock - AssertionError at test_workflow_model_urls.py:153 for astrid/packs/h3_av/workflows/native_h3_continuation_refs/workflow.py: FL2V turbo locked URL missing (file carries Ref2V 0f7fb980 lora instead). Out of scope per card: do not edit test or astrid/packs/h3_av/**; recorded and stopping.
+Still failing: tests/packs/h3_av/test_generation.py::test_generation_assets_use_recipe_lock_revisions - AssertionError assert 38 == 5 at test_generation.py:60 (lock now has 38 models). Pre-existing, unrelated to workflows/ URL strings.
+Proof: before fix, bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/h3_av/test_workflow_model_urls.py::test_h3_workflow_model_urls_match_lock - 1 failed, AssertionError /resolve/main/ in workflows/seitanism_h3_av_extension/workflow.py:125.
+Proof: after fix, same command - 1 failed, new first failure above at line 153 on native_h3_continuation_refs.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/h3_av/test_workflow_model_urls.py tests/packs/h3_av/test_generation.py - 2 failed, 90 passed, 1 deselected.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/h3_av/test_generation.py::test_generation_assets_use_recipe_lock_revisions - 1 failed as above.

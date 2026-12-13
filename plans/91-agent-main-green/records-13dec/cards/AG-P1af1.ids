@@ -1,0 +1,1 @@
+tests/packs/test_pack_run_cli_choices.py::PackRunCliChoicesTests::test_importable_pack_parsers_use_static_choices SUBFAILED(module='astrid.packs.rendering.actions.sprite_sheet.run', parser_path=(), dest='ai_upscale_provider')

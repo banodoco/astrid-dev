@@ -1,0 +1,33 @@
+{
+ "card": "AG-C250f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three pod script tests follow the bounded capacity loop (max_wait_sec=0 per launch), the --models-root engine CLI with custody before helper identity, and the receipt-as-cache contract, keeping each refusal and identity check.",
+ "cause": "success: worker_preparation.py:1576 passes max_wait_sec=0 because the outer loop owns timing (:1481-1510, :1600); the test asserts 1 <= max_wait_sec (:653). fresh_canonical: the engine parser accepts only --models-root (astrid/core/engine_cli.py:53) and custody runs before helper identity (engine_runner.py:846-854); the test passes --model-cache-root (SystemExit 2 at test_pod_h3_install.py:120). receipt[mismatch]: _parse_receipt compares only engine/platform/placement/root (engine_runner.py:949-951) and format-checks recipe digests; the mismatch stays visible in receipt_identity_matches (pod_action_source.py:154-155); the test expects 'invalid' (:281). AG-C250 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent 6252848ed (12 Nov 2026, 'fix(runpod): journal each capacity retry and retain late creates': 'Zero asks lifecycle for one launch; the bounded loop owns timing'); the success test last changed 5e1f4ed6d (28 Oct). 7e3314ad2 and 4f5cf5488 (9 Nov 2026 21:44/22:44, Plan 32: '--models-root is local-only') and 47950c4a0 (12 Nov 2026, custody refusals first); the fresh test last changed a45dd06c4 (9 Nov 04:52). 8ac844bdc (12 Nov 2026, 'Engine install converges a stale root in place': 'The install receipt is now a cache, not an authority'); the receipt test last changed 6d1b5a9a7 (31 Oct).",
+ "ids": [
+  "tests/scripts/test_claim_runpod_5090_backup.py::test_success_atomically_replaces_marker_with_claim_handle_and_leaves_pod_running",
+  "tests/scripts/test_pod_h3_install.py::test_fresh_canonical_install_refuses_nonprivate_volume_before_any_process",
+  "tests/scripts/test_pod_h3_install.py::test_receipt_only_diagnostic_is_private_and_cannot_start_or_repair[mismatch]"
+ ],
+ "scope": [
+  "tests/scripts/test_claim_runpod_5090_backup.py",
+  "tests/scripts/test_pod_h3_install.py"
+ ],
+ "evidence": "AG-C250 a1: 'assert 1 <= 0' (max_wait_sec) at :653; SystemExit 2 at test_pod_h3_install.py:120; \"assert 'valid' == 'invalid'\" at :281. Scratch probes with exactly these changes passed and the refusal still precedes any process.",
+ "notes": [
+  "success: assert max_wait_sec == 0 (exact) citing 6252848ed. The same stale assertion sits at :226 in test_allocation_unknown_persists_secret_free_marker_and_never_opens_another_window; update it with the same citation, but that id is not this card's: its first failure stays the CUDA default list (product bug, issue draft claim-runpod-defaults-regressed.md). Report its first failure.",
+  "fresh_canonical: --model-cache-root -> --models-root and the expected helper step None; keep 'refusal precedes any process' exact.",
+  "receipt[mismatch]: expect state 'valid' and assert receipt_identity_matches['recipe_sha256'] is False, so the mismatch stays asserted. X reads this change of expected state.",
+  "Do not edit scripts/claim_runpod_5090_backup.py or the other claim ids (product bug, owner and D14 call). scripts/pod_session.py:516,518 still emits removed flags: report only.",
+  "Proof: the 3 ids, then both files whole (before/after list of failures).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

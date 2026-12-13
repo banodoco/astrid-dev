@@ -1,0 +1,32 @@
+{
+ "card": "AG-C275",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The three HTTPS production-composition cases give their stand-in deployment reference the session_ref field the composition now reads, so they reach their token and lookup assertions unchanged.",
+ "cause": "AttributeError: 'types.SimpleNamespace' object has no attribute 'session_ref' at astrid/packs/runpod/prepared_task.py:638 (create_managed_session_owner(pod, session_ref=reference.session_ref, ...)), all three states. The test replaces _reference_for_task with SimpleNamespace(task_id, runtime_instance_id, runtime_epoch) (tests/packs/runpod/test_https_transport.py:227-228); the real reference always carries session_ref (required static field, prepared_task.py:455). Not held: the task/38/* branches that change this file are stale, not live per ruling 7672334003 (astrid-dev #2696; live Plan 38 work is only task/38/38-L8-2 and task/38/38-L13, neither touches it). (task/38/triage-7 and task/38/r17e-proof-driver, both abandoned.) Not part of #4478: these ids are not among its 7 and never call the claim script, although the module imports it (:21).",
+ "source": "astrid-agent 88d37a284 (27 Oct 2026 23:21, 'Attach prepared workers to installer-owned engine sessions') added session_ref=reference.session_ref at prepared_task.py:637-638. The stand-in reference line :227 was last changed by 2fbd3819e (27 Oct 2026 19:33), and the file last changed at e198884d0 (27 Oct 23:10), both before it.",
+ "ids": [
+  "tests/packs/runpod/test_https_transport.py::test_https_production_composition_selects_claim_token_and_cleanup_needs_no_sidecar[claimed]",
+  "tests/packs/runpod/test_https_transport.py::test_https_production_composition_selects_claim_token_and_cleanup_needs_no_sidecar[cleanup_pending]",
+  "tests/packs/runpod/test_https_transport.py::test_https_production_composition_selects_claim_token_and_cleanup_needs_no_sidecar[release_pending]"
+ ],
+ "scope": [
+  "tests/packs/runpod/test_https_transport.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/lanes/3_integration shard 3 _ 4.txt:84098-84100 (traceback :52446-52454); same at batch1 (/root/ember/logs/batch1/lanes/2_integration shard 3 _ 4.txt). Full clone `git blame -L 637,638 73b1658c -- astrid/packs/runpod/prepared_task.py` = 88d37a284.",
+ "notes": [
+  "Add session_ref='comfyui' (the installer-owned engine session 88d37a284 composes, create_managed_session_owner's 'comfyui' branch, worker_session.py:465-476) to the SimpleNamespace at :227. Change nothing else in the test.",
+  "Do not edit astrid/packs/runpod/*, scripts/claim_runpod_5090_backup.py or tests/scripts/test_claim_runpod_5090_backup.py (#4478, owner D14).",
+  "No assertion change.",
+  "Proof: the 3 ids, then tests/packs/runpod/test_https_transport.py whole, with the lanes filter and again with the default filter.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

@@ -1,0 +1,32 @@
+{
+ "card": "AG-C229f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The four Qwen 2.1 lock ids check the Qwen rows exactly and the whisper transcription row exactly, instead of assuming the vibecomfy Windows lock holds only the three Qwen assets.",
+ "cause": "astrid/packs/vibecomfy/models.lock.json:35-40 now has a fourth row, large-v3-turbo (destination stt/whisper/large-v3-turbo.pt, repository/path null), matching the transcription asset in astrid/packs/generation/workflows/transcription/workflow.py:17 and the comfyui-whisper binding in recipe.windows-cu130.json. tests/core/generation/backends/test_qwen_21_turbo.py:22-26 assumes the lock is the three Qwen assets: assert 4 == 3 (:155), extra item stt/whisper/large-v3-turbo.pt (:185, both params), extra item None (:172). AG-C229 a1 diagnosis, spot-checked (lock rows, history).",
+ "source": "astrid-agent 4a89391f8 (16 Nov 2026, 'Lock transcription engine requirements') added the large-v3-turbo row to astrid/packs/vibecomfy/models.lock.json. The four test functions last changed 8d96186db (31 Oct) and a45dd06c4 (9 Nov), before it.",
+ "ids": [
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_public_lock_matches_workflow_assets",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-edit-edit-edit/qwen_image_2_1_turbo_edit]",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-t2i-image/qwen_image_2_1_turbo]",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_windows_recipe_accepts_updated_lock"
+ ],
+ "scope": [
+  "tests/core/generation/backends/test_qwen_21_turbo.py"
+ ],
+ "evidence": "AG-C229 a1 (agent-pytest.sh -v -rA, 9 ids): test_public_lock_matches_workflow_assets assert 4 == 3 (:155); test_shipped_graph_assets_match_indexed_recipe_lock[t2i] and [edit] extra item stt/whisper/large-v3-turbo.pt (:185); test_shipped_windows_recipe_accepts_updated_lock extra item None (:172).",
+ "notes": [
+  "Scope the Qwen equality checks to the rows with a repository set and keep them exact (graph assets and loader references equal those rows); add an exact assertion that the whisper row equals the transcription asset (destination, url, bytes, sha256). Show that mutating the whisper row makes the test fail again.",
+  "Do not touch test_generate_and_h3_share_vibecomfy_pin: whether foley/qwentts are Linux-only on purpose is an open owner question (uncarded).",
+  "Do not edit the lock, the recipes or astrid/.",
+  "Proof: the 4 ids and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

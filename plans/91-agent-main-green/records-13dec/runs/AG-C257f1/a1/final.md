@@ -1,0 +1,9 @@
+Changed: tests/sdk/test_timeline_public_command.py — imported CommitConflict; the test now expects CommitConflict reason intervening_write with retry_fn set to the edit function and a saved pending record, then retry(overwrite=True) landing as rebased with final name "Peer name reviewed" and the pending record landed.
+
+Why: stale-test. The test last changed 68d54e15a (23 Oct 2026) and expected transparent acceptance, but astrid-agent 5e352b0ae (23 Nov 2026, "Capture occurrence timing in interim ripple edits") brought _function_rerun_conflict to commit_session.py:148, so a same-field rerun is refused before submission. The same contract passes in tests/sdk/test_timeline_clash_back_runtime.py:371-415 and :423-494. The reproduced first failure was CommitConflict intervening_write at commit_session.py:1355. I did not stub or disable the guard.
+
+Ids now passing: tests/sdk/test_timeline_public_command.py::test_public_function_rehydrates_returned_conflict_pair
+
+Still failing: none
+
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/sdk/test_timeline_public_command.py::test_public_function_rehydrates_returned_conflict_pair' — 1 failed before the change, 1 passed after. bash scripts/worker-env/agent-pytest.sh -v -rA tests/sdk/test_timeline_public_command.py — 10 passed. bash scripts/worker-env/agent-pytest.sh -v -rA tests/sdk/test_timeline_clash_back_runtime.py — 18 setup errors in this worker env because runtime_protocol resolves to site-packages instead of the Runtime checkout; the same file run with the Runtime checkout first on PYTHONPATH passed 18 of 18. Importer files tests/packs/timeline/test_cli_status_publish.py and tests/packs/timeline/test_cli_parity.py — 80 passed, 9 failed pre-existing and unrelated (CLI publish command removed; first failure invalid choice 'publish'); this change did not touch product code.

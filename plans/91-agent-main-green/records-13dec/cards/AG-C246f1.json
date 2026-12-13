@@ -1,0 +1,29 @@
+{
+ "card": "AG-C246f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The local_effect_smoke fixture pack is a loadable v3 pack, so fixture-smoke-effect registers and both Remotion registry tests reach their own assertions.",
+ "cause": "tests/fixtures/local_effect_smoke/astrid/packs/local/pack.yaml:1 is schema v2; discovery quarantines it ('needs an explicit schema upgrade. Migrate to v3', loader.py:172), so fixture-smoke-effect never registers (hosted: KeyError unknown effects element, registry.py:154; ValueError unregistered effect clip type, run.py:914). AG-C246 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026, 'Port retained pack framework and transaction baseline': v3-only discovery) and 6cb3c6504 (5 Nov 2026, pack_api). The two tests last changed 5eae4fbf6 (26 Oct 2026) or earlier.",
+ "ids": [
+  "tests/packs/rendering/test_remotion_backend.py::RemotionBackendRegistryGenerationTest::test_render_provenance_matches_registry_and_local_overlay_discovery",
+  "tests/packs/rendering/test_render_remotion_registry.py::RenderRemotionRegistryGenerationTest::test_render_discovers_fixture_local_effect_assets_without_real_local_pack"
+ ],
+ "scope": [
+  "tests/fixtures/local_effect_smoke/**"
+ ],
+ "evidence": "AG-C246 a1: probe with load_default_registry(project_root=<fixture copy>) prints the v2 quarantine and 'fixture in effects: False'; a v3 copy (elements under rendering/elements, pack_api '2.0', rendering map) prints True, source pack:local. Locally both ids stop earlier on missing remotion/node_modules.",
+ "notes": [
+  "Migrate pack.yaml to schema 3 with pack_api '2.0' and a rendering: element map, and move elements/ to rendering/elements/ (model: astrid/packs/local/pack.yaml:38). No test file changes.",
+  "grep tests/ for every user of tests/fixtures/local_effect_smoke and run those files too.",
+  "Proof: hosted run of both ids (local needs Node 20.19.4 and npm ci); locally, the registry probe above and every importer file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

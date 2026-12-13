@@ -1,0 +1,28 @@
+{
+ "card": "AG-C242f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The B2 capability census pins the element count the catalog has had since FIX-25 registered three transition elements (24 -> 27), with the other three counts unchanged.",
+ "cause": "test_b2_integrated_closure.py:58-63 pins (11, 49, 0, 24); the registry now holds 27 elements (rendering 13 + local 14) because FIX-25 added slide-push, wipe and zoom-through element.yaml entries and pack.yaml declarations. AG-C242 a1 diagnosis, dated in the full clone.",
+ "source": "astrid-agent 9c7152de4 (22 Nov 2026, 'FIX-25: R13 transitions and phase effects open, edit, render and time in R14 (#481)': adds the three rendering elements). The census line last changed 9383bd6eb (14 Nov 2026, the same kind of pin update for executors 54 -> 49).",
+ "ids": [
+  "tests/packs/test_b2_integrated_closure.py::test_catalog_preserves_stage1_capability_census"
+ ],
+ "scope": [
+  "tests/packs/test_b2_integrated_closure.py"
+ ],
+ "evidence": "AG-C242 a1: (11, 49, 0, 27) == (11, 49, 0, 24) at :62; probe counts rendering 13 + local 14.",
+ "notes": [
+  "Change only the element pin 24 -> 27 and add a comment naming the three elements and 9c7152de4. Before editing, list the 27 element ids and show that the 3 new ones are exactly slide-push, wipe and zoom-through; if any other id moved, stop and report (the count may only follow the cited source).",
+  "X reads this census change (census growth is allowed only with the quoted source).",
+  "Proof: the id and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

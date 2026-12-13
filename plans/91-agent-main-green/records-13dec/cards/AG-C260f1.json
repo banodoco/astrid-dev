@@ -1,0 +1,47 @@
+{
+ "card": "AG-C260f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Four timeline tests follow v3-only pack admission, the D10 move of the am-* effects to poms_packs, personal-pack scaffolding and the Runtime's payload_too_large code, with exact assertions.",
+ "cause": "(1) test_effects_catalog.py:137 writes a schema 2 pack, quarantined (loader.py:172), so hash-probe never registers (:169 unexpectedly None). (2) test_effects_catalog.py:73 hardcodes 20 am-* effect ids that moved to poms_packs (astrid/resources/moved-elements.json:5); bundled-only generation emits audio-reactive-colour and text-card. (3) html_canvas_effect/run.py:179-185 scaffolds into the personal pack (pack_id personal, :79), the test expects a project-local pack (:36). (4) the pinned Runtime answers 413 payload_too_large (runtime_protocol/errors.py:114), the test expects protocol_error (:65). AG-C260 a1 diagnosis, dated.",
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026, v3-only discovery; fingerprint test last changed 34393f72b, 2 Sep); 25b1e8ea1 (10 Nov 2026, 'timeline: moved motion elements fail closed with a named dependency', moved-elements.json; registry test last changed 3120865af, 26 Oct); d4665c5c3 (5 Nov 2026, personal-pack scaffold in run.py:179-185; scaffold test last changed 25408e3b0, 16 Oct); c7b5bb122 (8 Dec 2026, Runtime lock 35a1cda7) and 7f1878bbb (6 Dec 2026, sync.py:186 treats 413/payload_too_large as the current variant); streaming test last changed f8c26902d (29 Nov 2026).",
+ "ids": [
+  {
+   "id": "tests/timeline/test_effects_catalog.py::EffectsCatalogTest::test_generated_fingerprint_changes_with_element_content",
+   "job": "ci"
+  },
+  {
+   "id": "tests/timeline/test_effects_catalog.py::EffectsCatalogTest::test_generator_outputs_package_owned_registries",
+   "job": "ci"
+  },
+  {
+   "id": "tests/timeline/test_html_canvas_effect.py::HtmlCanvasEffectExecutorTest::test_scaffold_writes_local_effect_and_report",
+   "job": "ci"
+  },
+  {
+   "id": "tests/timeline/test_local_media_streaming_runtime.py::test_configured_limit_rejects_before_body_and_digest_error_reaches_agent",
+   "job": "lanes"
+  }
+ ],
+ "scope": [
+  "tests/timeline/test_effects_catalog.py",
+  "tests/timeline/test_html_canvas_effect.py",
+  "tests/timeline/test_local_media_streaming_runtime.py"
+ ],
+ "evidence": "AG-C260 a1: 'unexpectedly None' at :169 with the v2 quarantine log; hosted ci:C391 EFFECT_IDS mismatch (locally masked by missing remotion/node_modules); PosixPath personal != project-local at test_html_canvas_effect.py:38; \"assert 'payload_too_large' == 'protocol_error'\" at :65. Probes: v3 fixture fingerprint changes with content; default registry lists only audio-reactive-colour and text-card from pack:rendering; real Runtime oversize 413 payload_too_large with reads [].",
+ "notes": [
+  "(1) Migrate the fixture to v3 (schema_version 3, pack_api, a rendering declaration for effects/hash-probe, element under rendering/elements/effects/hash-probe); assertions unchanged.",
+  "(2) Expect exactly ['audio-reactive-colour', 'text-card'] for EFFECT_IDS, citing moved-elements.json (D10); keep the animation and transition lines (:82-88) exact. Hosted CI is the proof (local needs npm-installed node_modules).",
+  "(3) Set HOME to the test's tmp dir and expect the personal pack paths and pack_id 'personal' (:36-56), exact equality kept; the test must never write the real personal pack.",
+  "(4) Expect code 'payload_too_large' only; status, message and refuse-before-body assertions unchanged.",
+  "Proof: the 4 ids (ci and lanes commands; the EFFECT_IDS id hosted), then the 3 files.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,34 @@
+{
+ "card": "AG-C270m1",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written per-id verdict on why the two H3 handle CPU tests, past the registry_cache TypeError fixed by AG-C270, now fail with CapabilityRuntimeError 'output build commitment differs from admitted task, attempt or role', and the smallest fix with its kind and source.",
+ "cause": "MOVED after AG-C270 a1 (accepted, e35dd7898): both ids now reach facade.video(entry='h3', ...) (handle_receipt :114, qualified_handle :117) and fail in astrid/sdk/generation.py:2460 _generate_on_target_impl; the generic host logs 'generic host claim failed: HostError: output build commitment differs from admitted task, attempt or role', raised at astrid/core/execution/build_commitment.py:101 (verify_output_commitments: the output's build_commitment dict != the admitted context for its role). The build-commitment gate was added by b09961b50 (29 Nov 2026 23:17, 'define optional pack-neutral build equality gate'), 066b60065 (30 Nov 03:41, 'Connect admitted build custody through execution and settlement') and da2c3d12b (30 Nov 15:51), all after the test files' last change 8b90e60f3 (29 Nov 13:39). Whether the fake H3 worker path (_h3_built_classes / _seed_h3_manager_cache in test_runpod_slot_path_cpu.py) returns a stale commitment (stale-test) or the product hook mis-binds task/attempt (product-bug) is not known. The refusal id test_existing_digest_from_another_project_is_refused_before_h3_task passes after AG-C270.",
+ "ids": [
+  "tests/integrations/test_h3_runtime_handle_receipt_cpu.py::test_h3_digest_handle_is_admitted_with_prepared_source_receipt",
+  "tests/integrations/test_h3_runtime_qualified_handle_cpu.py::test_qualified_prior_run_handle_admits_h3_without_asset_map"
+ ],
+ "scope": [
+  "tests/integrations/test_h3_runtime_handle_receipt_cpu.py",
+  "tests/integrations/test_h3_runtime_qualified_handle_cpu.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C270/a1/final.md; /root/ember/runs/AG-C270/a1/logs/002-head-ids0.log:149,570 (handle_receipt) and :1020,1372 (qualified). Hosted f7efe996 lanes shard 3 still shows the old TypeError for both ids; the sibling test_runpod_slot_path_cpu.py::test_h3_av_through_the_runpod_machine fails earlier on hosted (IntegrityError: engine comfyui is installed but stale), so no passing H3 sibling exists to compare against.",
+ "notes": [
+  "Base is the accepted AG-C270 fix commit e35dd7898 (task/91/AG-C270 a1); the ids fail differently before it. Start only once AG-C270 has landed on release/18/plan-91, or work from this base.",
+  "Compare, for the H3 output role, the admitted context (build_commitment.retain_context: namespace, digest, output_roles, task_id, attempt_id) with the build_commitment dict the output descriptor carries (producers: astrid/packs/h3_av/shared/stages.py, astrid/packs/h3_av/extensions/vibecomfy.workflows/hooks.py, astrid/core/generation/local_job.py, astrid/packs/vibecomfy/local_job.py). Name the differing key and who wrote each side; date it with git log/blame in the full clone /tmp/claude-0/s/347072209355/scratchpad/r4/full.",
+  "Read tests/core/execution/test_build_commitment_host.py and tests/core/generation/test_h3_build_after_outputs.py for the intended contract before calling it product-bug.",
+  "Do not read or propose edits to tests/integrations/test_runpod_slot_path_cpu.py as the fix (held by live task/67/CS-T1); reading its helpers is fine.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "e35dd7898eb423f728b19372852e5b8c06d44fb7",
+ "size": 0.25,
+ "max_steps": 60
+}

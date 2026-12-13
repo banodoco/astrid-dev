@@ -1,0 +1,32 @@
+{
+ "card": "AG-C252f3",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Four SDK GR03 verified-preparation ids use a target and model root that offer the catalog's first preferred producer, qwen-image-2.1-turbo, and expect that entry; request_json and submit_prompt stay forbidden.",
+ "cause": "_prepare_verified_image_recipe (astrid/sdk/generation.py:1113-1119) orders ('qwen-image-2.1-turbo', 'z-image', 'qwen-image-2512') and never selects another candidate after a preparation error (comment at :1119). The test fixtures (tests/sdk/test_generation_verified_preparation_gr03.py:28-52, target_info vaes=('ae.safetensors',)) offer only z-image models, so qwen role resolution fails and comfy_target.py:790 reads /internal/folder_paths, which the double refuses ('unexpected endpoint operation'); preparation-errors expects 'z-image' (:172). When the test was written qwen-image-2.1-turbo was not in the catalog, so z-image was the first available candidate. AG-C252 a1 diagnosis; the writer differs on the kind (the diagnosis says product-bug: selection ignores target availability) because the code states single-candidate selection on purpose and AG-C228 a1 reached the same stale-test verdict on the generic-host sibling.",
+ "source": "astrid-agent 8d96186db (31 Oct 2026, '006_GB_QWEN21_TURBO_R2') added qwen-image-2.1-turbo with a local t2i template to astrid/core/model_catalog/models.yaml (absent at b37482268, 30 Oct), which made the first entry of the existing preferred order selectable. The test file last changed da41b15b2 (29 Oct 2026), before it. models.yaml:50 calls the qwen21 paths the official defaults; tests/sdk/test_generation_defaults_075a.py:20,65-69 pins qwen21 as default and passes.",
+ "ids": [
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_complete_frozen_recipe_matches_members_and_detached_approval",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_preparation_errors_do_not_try_another_catalog_candidate",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_randomness_is_resolved_before_binding_and_no_files_are_reopened_after_freeze",
+  "tests/sdk/test_generation_verified_preparation_gr03.py::test_target_model_missing_from_actual_root_fails_closed"
+ ],
+ "scope": [
+  "tests/sdk/test_generation_verified_preparation_gr03.py"
+ ],
+ "evidence": "AG-C252 a1 (agent-pytest.sh -v -rA): complete/randomness/target-missing 'AssertionError: unexpected endpoint operation' via comfy_target.py:261,721,790; preparation-errors \"assert 'qwen-image-2.1-turbo' == 'z-image'\" at :172.",
+ "notes": [
+  "Change the fixture target/root to the qwen21 names the catalog declares (qwen_image_2.1_turbo_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors; check models.yaml:63-65 and the AG-C228f3 sibling) and the expected entry to qwen-image-2.1-turbo. Same assertion strength: prepared, frozen members, digest-canonical, no provider request.",
+  "Do not touch test_missing_target_schema_fails_closed (product bug, held generation.py, issue draft gr03-private-image-preparation-guards.md) or test_opaque_target_model_alias_is_rejected (uncarded: under qwen-first the exact-relative guard may be unreachable through the alias route; report whether it becomes reachable with qwen names, do not edit it).",
+  "Never add a fallback to another candidate in the test or product, and do not edit astrid/ (generation.py is held: R17 H3 116/67, fix branch, R18 Plan 32).",
+  "Proof: the 4 ids, then the whole file and tests/sdk/test_generation_defaults_075a.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

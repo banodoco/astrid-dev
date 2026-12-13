@@ -1,0 +1,27 @@
+{
+ "card": "AG-C262f3",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "evaluate_gpu_matrix requires the one_runtime check that docs/development/gpu-journey-receipts.md:39 lists as required, so a receipt missing it is refused.",
+ "cause": "evaluate_gpu_matrix only loops the contract checks (scripts/check_journey_evidence.py:2186) and no GPU_MATRIX row lists one_runtime (scripts/journey_matrix.py:349), although the receipts doc requires it. Deleting one_runtime from a receipt returns [] instead of an error. AG-C262 a1 diagnosis. Issue draft failure-tools-attribution-and-gpu-one-runtime.md.",
+ "ids": [
+  "tests/test_gpu_journey_receipts.py::test_complete_matrix_and_each_missing_field"
+ ],
+ "scope": [
+  "scripts/check_journey_evidence.py"
+ ],
+ "evidence": "AG-C262 a1: AssertionError ('R1', ('checks', 'one_runtime')) at tests/test_gpu_journey_receipts.py:55; probe: deleting task_settled, workspace_content or unrelated_sentinel is caught, one_runtime is not.",
+ "notes": [
+  "Require one_runtime in evaluate_gpu_matrix (in the checks the gate enforces for every row), with no change to scripts/journey_matrix.py unless that is the only place the gate reads required checks; if so, stop and report (it is outside scope).",
+  "D6: an X check confirms the defect before landing.",
+  "Proof: the id, the whole tests/test_gpu_journey_receipts.py and every test importing check_journey_evidence (grep); deleting one_runtime now errors.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

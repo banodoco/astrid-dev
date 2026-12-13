@@ -1,0 +1,2 @@
+tests/scripts/test_claim_runpod_5090_backup.py
+tests/scripts/test_pod_h3_install.py

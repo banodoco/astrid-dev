@@ -1,0 +1,4 @@
+tests/editing_conformance/test_authenticated_legacy_restore.py	retired	D12 (plans/91-agent-main-green/inputs.md): pre-Release-12 legacy archive restore retired; Runtime restore_backup refuses older_schema by default
+tests/editing_conformance/test_current_pair_reader.py	retired	D12 (plans/91-agent-main-green/inputs.md): pre-Release-12 legacy archive restore retired; Runtime restore_backup refuses older_schema by default
+tests/editing_conformance/test_m1_legacy_archive_read.py	retired	D12 (plans/91-agent-main-green/inputs.md): pre-Release-12 legacy archive restore retired; Runtime restore_backup refuses older_schema by default
+tests/sdk/test_timeline_checkout_history_runtime.py	retired	D5 (plans/91-agent-main-green/inputs.md): tests that rebuild a historical commit state are retired; needs Runtime commit d9e2a71e only to rebuild an older state

@@ -1,0 +1,34 @@
+{
+ "card": "AG-C229",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 9 core generation id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/core/generation/backends/test_qwen_21_turbo.py (5): ci:C99: AssertionError: assert {'comfyui-whi...NeNbNb')} == {'comfyui-hun...NaN'), ...}; ci:C97: AssertionError: assert N == N; ci:C52: AssertionError: assert {'diffusion_m....safetensors'} == {'diffusion_m....safetensors'}; ci:C98: AssertionError: assert {'diffusion_m....safetensors'} == {'diffusion_m....safetensors'} | tests/core/generation/test_cli_gold_075b.py (2): ci:C100: AssertionError: exit N; ci:C101: AssertionError: exit N | tests/core/generation/test_edit_image_ref_admission.py (1): ci:C109: AssertionError: { | tests/core/generation/test_generation_setup_walk.py (1): ci:C110: assert N == N. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_generate_and_h3_share_vibecomfy_pin",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_public_lock_matches_workflow_assets",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-edit-edit-edit/qwen_image_2_1_turbo_edit]",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_graph_assets_match_indexed_recipe_lock[qwen-image-2.1-turbo-t2i-image/qwen_image_2_1_turbo]",
+  "tests/core/generation/backends/test_qwen_21_turbo.py::test_shipped_windows_recipe_accepts_updated_lock",
+  "tests/core/generation/test_cli_gold_075b.py::test_auto_dry_run_resolves_the_slot_default[video-references]",
+  "tests/core/generation/test_cli_gold_075b.py::test_runpod_dry_run_resolves_the_slot_default[video-references]",
+  "tests/core/generation/test_edit_image_ref_admission.py::test_edit_dry_run_binds_the_reference_image",
+  "tests/core/generation/test_generation_setup_walk.py::test_as_entry_no_run_saves_and_queues_nothing"
+ ],
+ "scope": [
+  "tests/core/generation/backends/test_qwen_21_turbo.py",
+  "tests/core/generation/test_cli_gold_075b.py",
+  "tests/core/generation/test_edit_image_ref_admission.py",
+  "tests/core/generation/test_generation_setup_walk.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "Hiding risk: this file is a guard, ratchet, census or recorded snapshot. Never propose growing an allowlist, ratchet, baseline, census count, recorded case list or snapshot unless a source (plan task, brief line, decision, commit) states the new contract; quote it. A guard fix fixes the code that trips the guard, or retires the guard with a citation.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

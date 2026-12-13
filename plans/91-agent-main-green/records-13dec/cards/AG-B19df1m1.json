@@ -1,0 +1,27 @@
+{
+ "card": "AG-B19df1m1",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written verdict for the one AG-B19df1 id whose first failure moved: why the ambient-device refusal receipt carries no error, whether it is deterministic or order/timing dependent, its kind, and the smallest fix with its source and holds.",
+ "cause": "MOVED after AG-B19df1 a1 (PASS PROGRESS, head 0d48df9eb): base failure 'CapabilityRuntimeError: vibecomfy.run canonical input preflight failed: managed alignment command failed (step=nodes_restore, reason=node_restore_failed)' -> head failure \"TypeError: 'NoneType' object is not subscriptable\" at tests/integrations/test_managed_host_preparation.py:380 (`refused['error']['code'] == 'endpoint_ownership'`): after CUDA_VISIBLE_DEVICES is switched to 1, the second GenerationFacade().workflow call raises the expected 'Engine request does not match the bound launch or owner.' and receipt_written fires, but attempt/result.json has error None. The worker's own run reported all 21 ids passing, so the verifier's red may be order or timing dependent (which receipt write sets receipt_written, :372-379). Lines :372-380 date from 8cebc4e2a (14 Nov 2026; cites 47950c4a0, 12 Nov, 'Engine converge hands over from a dead owner; custody refusals say why'). Not clear from code.",
+ "ids": [
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-ambient]"
+ ],
+ "scope": [
+  "tests/integrations/test_managed_host_preparation.py"
+ ],
+ "evidence": "/root/ember/runs/AG-B19df1/a1/verdict.json (MOVED) and /root/ember/runs/AG-B19df1/a1/logs/002-head-ids0.log:13, :292 (traceback at :380); /root/ember/filler.log:134-135.",
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Base is the AG-B19df1 head (0d48df9eb), not batch 2. Report: the current first failure (local, with the command), run the id alone 5 times and with the full test_managed_host_preparation.py once (lanes filter) and say whether it is deterministic; which write produces the result.json read at :379 (host refusal receipt vs a late write of the earlier successful attempt) and whether the refusal receipt records error.code endpoint_ownership; the cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files and source (for stale-test, a commit that postdates :372-380, 14 Nov 2026) or why it is a product-bug.",
+  "Say whether the fix needs a held file: astrid/core/generation/managed_preparation.py (Plans 132, 90), engine_custody/generic host files (Plans 38, 125, 128, 132, H3 67), tests/integrations/test_pod_owned_preparation.py or tests/integrations/test_runpod_slot_path_cpu.py (live task/67/CS-T1), or the 'flaky' kind (needs paired hosted trials).",
+  "Hiding risk: never propose loosening the refusal check at :380, a retry, a wider wait or a skip; a timing fix must make the test wait on the specific refusal receipt, not on any receipt.",
+  "Every pytest run (reproduction and proof) must use a non-loopback network block: a pytest plugin written under $TMPDIR and loaded with -p (PYTHONPATH=$TMPDIR) that refuses any non-loopback socket connect and DNS lookup; report that it saw 0 external attempts.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run with -v -rA (not -q) and the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "0d48df9eb5f1ed143582320f96229824baf48e2c",
+ "size": 0.125,
+ "max_steps": 40
+}

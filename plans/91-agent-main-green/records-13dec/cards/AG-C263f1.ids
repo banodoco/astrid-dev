@@ -1,0 +1,3 @@
+tests/test_installed_generation_journey.py::test_runpod_package_fake_owner
+tests/test_pipeline_dispatch_aliases.py::PipelineDispatchAliasTest::test_root_help_explains_canonical_gateway
+tests/test_provider_route_grant.py::test_tcp_only_broker_retires_udp_even_when_manifest_marks_broker_managed

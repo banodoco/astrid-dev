@@ -1,0 +1,9 @@
+Changed: tests/sdk/test_d124_shared_custody.py — removed (2, 2.0) from test_single_inverse_keeps_endpoint_materializations_for_redo parametrization, leaving (1, True) and (True, 1) unchanged; added test_equal_numeric_write_is_document_unchanged_with_stage_only_inverse asserting document unchanged (_json-equal after the 2.0 write and after inverse), 0 materializations, inverse bindings exactly [inverse.stage], and redo _json-equal to the changed document.
+
+Why: Reproduced first failure: assert 0 == 2 at test_d124_shared_custody.py:82 in ...[2-2.0]. Kind: stale-test. This changes what the [2-2.0] case asserts, to the behaviour the source states (X reads it). Source: astrid-agent 25b1e8ea1 (10 Nov 2026, 'timeline: moved motion elements fail closed ...'): 'An equal value leaves params unchanged ... Keep the literal stored representation on an equal write (e.g. 1 versus 1.0), while recording the write so inverse/intervening-write guards still apply.' (astrid/sdk/timeline/_scalar_commands.py:91,97-99; equal() at _command_state.py:31-36 treats 2 and 2.0 as equal but bool separately, so 1->True still materializes.) Probe confirmed: 2->2.0 leaves params {'x': 2} int, changed bindings [scalar.owner, scalar.target], inverse [inverse.stage].
+
+Ids now passing: test_equal_numeric_write_is_document_unchanged_with_stage_only_inverse (replacement for [2-2.0]); test_single_inverse_keeps_endpoint_materializations_for_redo[1-True]; test_single_inverse_keeps_endpoint_materializations_for_redo[True-1]; whole file 8 passed in last run.
+
+Still failing: none.
+
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/sdk/test_d124_shared_custody.py::test_single_inverse_keeps_endpoint_materializations_for_redo[2-2.0]' before change: 1 failed (assert 0 == 2). After change: replacement plus [1-True] and [True-1]: 3 passed. Whole file: bash scripts/worker-env/agent-pytest.sh -v -rA tests/sdk/test_d124_shared_custody.py: 8 passed.

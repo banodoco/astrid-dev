@@ -1,0 +1,33 @@
+{
+ "card": "AG-P1df1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The thread-authority cutover tests stop importing packs that moved to poms_packs: the live-import guard checks only in-tree packs, and the logo dry-run test, whose whole subject is a moved pack, is retired under D10 with an absence pin.",
+ "cause": "CA06 (ci:C9): both ids fail with CalledProcessError because they import astrid.packs.iteration.actions.assemble.run, astrid.packs.video_editing.actions.iteration_video.run and astrid.packs.video_editing.actions.logo_ideas.run, which are no longer in the Agent tree. AG-P1d (accepted, FIXED 6) already moved this file's sidecar-writer sample to rendering actions and left these two ids red for a follow-up.",
+ "source": "D10 (plans/91-agent-main-green/inputs.md, decided 24 Nov 2026): 'Retire those tests in the Agent ... citing config/astrid-beta-capabilities.json, which records the move. The packs are tested in their own repository.' config/astrid-beta-capabilities.json records iteration.assemble (:497-500) and video_editing.logo_ideas (:1312-1314) as 'Moved to poms_packs'.",
+ "ids": [
+  "tests/stage1/test_thread_authority_cutover.py::test_live_pack_imports_do_not_reach_retired_thread_store",
+  "tests/stage1/test_thread_authority_cutover.py::test_logo_dry_run_publishes_manifest_without_variant_sidecar"
+ ],
+ "scope": [
+  "tests/stage1/test_thread_authority_cutover.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/10_unit shard 7 _ 8 (ubuntu-latest).txt:67481; /root/ember/runs/AG-P1d/x1/final.md ('Still failing (not this card's ids)').",
+ "notes": [
+  "Start only after AG-P1d has landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "test_live_pack_imports_do_not_reach_retired_thread_store: drop the three moved modules from the tuple and keep astrid.packs.generation.actions.generate_image_openai.run; add the in-tree rendering action run modules AG-P1d used for this file's sidecar sample (assemble_timeline, timeline_storyboard), so the guard still probes several live packs. Keep the probe and its assertion unchanged.",
+  "test_logo_dry_run_publishes_manifest_without_variant_sidecar: its subject is the moved logo_ideas action itself, so retire it under D10 (one prune row), and add test_moved_video_editing_pack_is_absent_from_the_agent asserting importlib.util.find_spec('astrid.packs.video_editing') is None (the refusal/absence pin, as AG-P1b added for its D10 rows).",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "Proof: the file whole, and tests/stage1/ -k 'cutover or zero_shim'.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 40
+}

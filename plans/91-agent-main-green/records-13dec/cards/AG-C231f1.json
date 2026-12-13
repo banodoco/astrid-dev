@@ -1,0 +1,30 @@
+{
+ "card": "AG-C231f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The catalog-trust test's fake attached client offers folder_paths as the real ComfyTargetClient does, so the id reaches ComfyModelMissing and its trust assertions unchanged.",
+ "cause": "Diagnosis AG-C231 ID3 (/root/ember/runs/AG-C231/a1/final.md). For an attached target, _capture_model_resolution builds ComfyModelMissing with placements=_attached_model_placements(client, ...) (astrid/core/generation/backends/comfy_target.py:787-790), which calls client.folder_paths() (:721; method at :256). The test's fake client is a SimpleNamespace with object_info, http_origin and target(kind='attached') only (tests/core/generation/test_trusted_inventory.py:110-111), so AttributeError: 'types.SimpleNamespace' object has no attribute 'folder_paths' replaces the expected ComfyModelMissing (ci:C120).",
+ "source": "astrid-agent 822c2501b (14 Nov 2026 12:12, 'Tell an attached ComfyUI user which model file to place, not to run the managed installer') added _attached_model_placements for attached targets (comfy_target.py:718, :787-790; then via client.request_json('/internal/folder_paths')), and 62b477093 (14 Nov 2026 14:21, 'Download attached models onto drives without hard links, and read the ComfyUI folder list once') moved it to client.folder_paths() (:721, :256). The fake client lines :110-111 and the whole test date from 7efe5bb65 (9 Nov 2026 23:48); the file has not changed since. Passing contract: tests/core/generation/test_missing_model_attached.py serves /internal/folder_paths for attached targets.",
+ "ids": [
+  "tests/core/generation/test_trusted_inventory.py::test_catalog_trust_resolves_only_a_single_declared_missing_name"
+ ],
+ "scope": [
+  "tests/core/generation/test_trusted_inventory.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/7_unit shard 2 _ 8 (ubuntu-latest).txt:8314 (fake client repr) and :8325 (comfy_target.py:721: AttributeError); full clone `git blame 73b1658c0 -- astrid/core/generation/backends/comfy_target.py` :718 = 822c2501b, :721/:256 = 62b477093; test lines :97-125 = 7efe5bb65.",
+ "notes": [
+  "Add folder_paths=lambda: {} to the SimpleNamespace fake at test_trusted_inventory.py:110 (an attached server that lists no model folders; the product treats a non-dict as {} at comfy_target.py:722). Do not edit astrid/core/generation/backends/comfy_target.py.",
+  "No assertion change: pytest.raises(ComfyModelMissing) and the trust assertions stay as they are.",
+  "Proof: the id, then tests/core/generation/test_trusted_inventory.py and tests/core/generation/test_missing_model_attached.py whole (default filter).",
+  "Every pytest run (reproduction and proof) must use a non-loopback network block: a pytest plugin written under $TMPDIR and loaded with -p (PYTHONPATH=$TMPDIR) that refuses any non-loopback socket connect and DNS lookup; report that it saw 0 external attempts.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.125,
+ "max_steps": 30
+}

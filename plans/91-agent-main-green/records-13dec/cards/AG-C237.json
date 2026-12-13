@@ -1,0 +1,31 @@
+{
+ "card": "AG-C237",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 3 editing_conformance tail id(s) in 3 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/editing_conformance/test_compile_contracts.py (1): ci:C156: AssertionError: assert {'app': {'ast... N}}}, ...} == {'app': {'ast... N}}}, ...} | tests/editing_conformance/test_historical_shared_redo_authority.py (1): lanes:C57: runtime_protocol.timeline_commit.CommitRejected: history_unavailable | tests/editing_conformance/test_recipe_m2_clip_trim.py (1): ci:C158: assert (N.N, N, N, N) == (N, N, N, N). No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/editing_conformance/test_compile_contracts.py::test_single_occurrence_cap_through_normal_managed_projection",
+  {
+   "id": "tests/editing_conformance/test_historical_shared_redo_authority.py::test_shared_redo_rechecks_source_archive_at_acceptance",
+   "job": "lanes"
+  },
+  "tests/editing_conformance/test_recipe_m2_clip_trim.py::test_native_speed_two_preserves_source_window_move_and_endpoint_length"
+ ],
+ "scope": [
+  "tests/editing_conformance/test_compile_contracts.py",
+  "tests/editing_conformance/test_historical_shared_redo_authority.py",
+  "tests/editing_conformance/test_recipe_m2_clip_trim.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "AG-A10's fix scope is the glob tests/editing_conformance/*.py: a fix card for these ids follows after AG-A10 merges; say whether the fix needs anything AG-A10 changes.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

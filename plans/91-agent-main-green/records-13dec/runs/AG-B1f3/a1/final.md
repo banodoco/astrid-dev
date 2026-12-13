@@ -1,0 +1,12 @@
+Changed: tests/core/generation/test_discovery_scope.py — added pack_api "2.0" to _pack and a _row selector by pack id; the demo, local and fixture-layer rows are now selected by id instead of row [0]; the cli-scope and admission tests now count and trigger only on the demo pack manifest load; the model registry test is fixed by pack_api alone.
+Why: stale-test. Fixture packs without pack_api are now quarantined, so the studio backend never registers, and discovery now admits the runtime hivemind pack first. Source: pack_api requirement in astrid-agent 6cb3c6504 (5 Nov 2026, "Connect retained pack CLI validation and build consumers"); hivemind-first in edaa8e7c1 (5 Nov 2026), intent at astrid/core/pack/discovery.py:736-739: "place it first so user/managed copies cannot shadow the bundled implementation in registries that honor discovery order". The test file last changed in b50a4e196 (1 Nov 2026), before both. Reproduced first: all 7 ids failed with the card's first-failure lines (for example ValueError unknown backend key "studio", KeyError "generation", "hivemind" where "local" and "Before" were expected).
+Ids now passing:
+test_changes_during_admission_do_not_publish_a_snapshot
+test_cli_scope_is_per_dry_run_and_is_reset_on_failure
+test_every_layer_and_same_size_manifest_edits_are_observed
+test_literal_project_root_does_not_alias_expanded_home
+test_model_registry_rediscovers_added_changed_and_duplicate_backends
+test_reuse_does_not_share_mutable_definitions
+test_symlinked_external_root_tracks_target_contents
+Still failing: none of the card ids. Not in this card, unchanged behaviour: test_changed_tree_is_readmitted_and_invalid_inputs_fail_closed[resource], [alternate], [symlink] and [duplicate_yaml] each fail first with "Failed: DID NOT RAISE PackValidationError" at test_discovery_scope.py:146.
+Proof: before the change, the 7 card ids with `bash scripts/worker-env/agent-pytest.sh -v -rA <ids>` gave 7 failed, and the whole file gave 11 failed and 9 passed. After the change, the same 7 ids gave 7 passed, and the whole file gave 16 passed and 4 failed (the 4 not-in-card ids above, rerun separately: 4 failed, all DID NOT RAISE at line 146). `grep -rl test_discovery_scope tests/` found no importing test file, and `git status` shows only the one changed test file.

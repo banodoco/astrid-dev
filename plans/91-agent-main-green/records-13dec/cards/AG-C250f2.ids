@@ -1,0 +1,1 @@
+tests/scripts/test_pod_action_source.py::test_receipt_diagnostic_checks_source_before_reading_and_never_creates_evidence[False]

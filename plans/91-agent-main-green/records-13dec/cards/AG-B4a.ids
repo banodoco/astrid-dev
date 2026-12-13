@@ -1,0 +1,9 @@
+tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv0-_cmd_words]
+tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv1-_cmd_lines]
+tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv2-_cmd_lint]
+tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv3-_cmd_discard]
+tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv4-_cmd_duplicate]
+tests/packs/timeline/test_cli_edit_flags.py::test_edit_parses_to_its_handler[argv0]
+tests/packs/timeline/test_cli_edit_flags.py::test_edit_parses_to_its_handler[argv1]
+tests/packs/timeline/test_cli_find.py::test_find_verb_registered_and_a_miss_suggests_nearest_phrases
+tests/packs/timeline/test_cli_v3_sweep_log.py::test_timeline_cli_binds_check_log_and_sweep_to_the_shared_client

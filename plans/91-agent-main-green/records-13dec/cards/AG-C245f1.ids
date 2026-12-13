@@ -1,0 +1,2 @@
+tests/packs/rendering/test_timeline_transfer_actions.py::test_check_only_stages_project_scoped_summary_without_prepared_body
+tests/packs/rendering/test_timeline_transfer_actions.py::test_real_pack_host_invokes_timeline_transfer_actions_read_only

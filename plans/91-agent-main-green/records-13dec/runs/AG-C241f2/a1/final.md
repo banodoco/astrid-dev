@@ -1,0 +1,9 @@
+Changed: tests/packs/h3_av/test_static_mask_preflight.py — count uploads against manifest assets whose binding is in bundle.workflow.inputs, with f9276d16c comment; assert permission_mask_0 not in uploaded names and staged_name uploaded once; mask_upload, queue_records and object_info-before-upload assertions kept.
+Why: stale-test. Before: assert 2 == 3 at :159. Manifest lists mask_0, permission_mask_0 (custody-only) and source_video; only workflow-input bindings upload. Source f9276d16c (19 Nov 2026) astrid/packs/h3_av/shared/planner.py:73-87: "Only bindings exposed as workflow inputs are runtime bindings". Test line from b70a00db8 (30 Oct 2026) predates it.
+Ids now passing: tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[accepted]
+Still failing: none for this card. Whole-file [unbound_picker] (AG-C241m1 scope, untouched): Failed DID NOT RAISE ProductionEngineError at :145. Unrelated test_generation_assets_use_recipe_lock_revisions: assert 38 == 5 at test_generation.py:60.
+Proof:
+bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' 'tests/packs/h3_av/test_static_mask_preflight.py::test_generated_static_mask_staging_and_live_preflight[accepted]' — before 1 failed, after 1 passed.
+bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' 'tests/packs/h3_av/test_static_mask_preflight.py' — 2 passed, 1 failed ([unbound_picker]).
+bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' 'tests/packs/h3_av/test_generation.py' — 1 passed, 85 deselected.
+bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/packs/h3_av/test_generation.py' — 84 passed, 1 failed, 1 deselected.

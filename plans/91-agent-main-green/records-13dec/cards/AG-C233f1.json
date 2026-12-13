@@ -1,0 +1,28 @@
+{
+ "card": "AG-C233f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The tmp-path element pack fixture declares pack_api, so it is admitted like every other external pack and the element-resource test passes with its assertions unchanged.",
+ "cause": "The fixture manifest in tests/core/test_pack_coherence_elements.py:35-54 omits pack_api; a tmp-path pack is external, and loader.py:314-315,423-438 quarantines it via pack_validation.py:269-273 (api_missing), so load_pack_elements returns () and :68 fails 0 == 1. Quarantine of pack_api-less external packs is deliberate and tested (tests/test_capability_ledger.py:212-224). AG-C233 a1 diagnosis, spot-checked.",
+ "source": "astrid-agent 6cb3c6504 (5 Nov 2026, 'Connect retained pack CLI validation and build consumers': external packs must declare pack_api) on top of edaa8e7c1 (5 Nov). The test function last changed 71d43e003 (14 Oct 2026).",
+ "ids": [
+  "tests/core/test_pack_coherence_elements.py::test_v3_element_resources_wire_helper_identity_into_both_projections"
+ ],
+ "scope": [
+  "tests/core/test_pack_coherence_elements.py"
+ ],
+ "evidence": "AG-C233 a1: 'assert 0 == 1' at test_pack_coherence_elements.py:68 with 'quarantined optional pack ... does not declare pack_api compatibility'; probe with pack_api '2.0' gives len 1 and both revisions change after edit.",
+ "notes": [
+  "Add \"pack_api\": \"2.0\" to the fixture manifest dict (:36-53). No assertion change.",
+  "Do not touch tests/core/timeline/test_clip_fields.py (its shape0 id is uncarded: moving the refusal to another layer changes the assertion's meaning and needs an owner/X ruling).",
+  "Proof: the id, then the whole file and tests/test_capability_ledger.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

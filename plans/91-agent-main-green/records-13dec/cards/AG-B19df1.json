@@ -1,0 +1,53 @@
+{
+ "card": "AG-B19df1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The managed-preparation fixtures stage what the current managed alignment and class probe require (a VibeComfy checkout with vibecomfy/comfy_nodes, and the stand-in server's workflow classes), so the 21 B19d ids reach their own assertions unchanged.",
+ "cause": "Diagnosis AG-B19d (/root/ember/runs/AG-B19d/a1/final.md). 20 ids: 'managed alignment command failed (step=nodes_restore, reason=node_restore_failed)': ManagedEnginePreparation._command (astrid/core/generation/managed_preparation.py:946-956) links VibeComfy's custom nodes before every align-mode nodes restore, and the session fixture's stand-in checkout (tests/core/generation/test_engine_custody.py:318-325) holds only tiny.py, so the venv's runpod_setup.py:386 raises FileNotFoundError for runtime/vibecomfy/vibecomfy/comfy_nodes. 1 id (test_managed_dry_preview_uses_receipt_model_root, trust mode) fails at the class probe (managed_preparation.py:635) because the stand-in _SERVER schema (tests/integrations/test_managed_host_preparation.py:42-45) lacks the default image workflow's ten classes; hosted shows the same first failure (lanes:84041). test_engine_custody.py was held only by abandoned or stale branches: Not held: the task/38/* branches that change this file are stale, not live per ruling 7672334003 (astrid-dev #2696; live Plan 38 work is only task/38/38-L8-2 and task/38/38-L13, neither touches it). (task/38/triage-1..7, triage-scratch-*, custody-repair, g2-guard, r17e-proof-driver.) proof/94/ER-P1b-patches-e6f995b3 and ER-P1b-venue-fix-f39d9f5c (6 Dec) hold the same file stale-only: their copy equals release/17/main and the base. managed_preparation.py stays held (Plans 132, 90) and is not edited.",
+ "source": "6675e1499 (16 Nov 2026 19:40, 'Link managed engine custom nodes') added the link step and stages comfy_nodes in its own unit test (tests/core/generation/test_managed_preparation.py:1255-1270); the fixture lines :316-325 and the content digest at :878 date from 5b8bfbbaf (27 Oct 2026). 329fa267c (18 Nov 2026 01:46, 'Check compiled workflow classes on the running worker engine') added the every-mode class probe; the dry-preview test lines date from 10 Nov (743d7bc14, bc092e38e, e596a792c) and _SERVER :43-45 from 10 Nov (f96644329, d4da4927e). :42 was touched on 22 Nov by ede72f971 only to add 'Apply Whisper'.",
+ "ids": [
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[cancel-after-schema-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[cancel-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-ambient]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-default]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-explicit]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[health]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[receipt-after]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[receipt-before]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[repairs-before-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[schema-fails-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[start-fails-no-worker]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[base]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[cancel]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[capsule]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[receipt-failure]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[report-cancel]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[stop-uncertain]",
+  "tests/integrations/test_managed_host_preparation.py::test_owned_doctor_retains_custody_through_preparation_completion[success]",
+  "tests/integrations/test_managed_host_preparation.py::test_plain_workflow_preparation_does_not_write_beside_admitted_input",
+  "tests/integrations/test_pod_owned_preparation.py::test_managed_dry_preview_uses_receipt_model_root",
+  "tests/integrations/test_pod_owned_preparation.py::test_pod_job_prepares_once_and_runs_on_owned_engine[align]"
+ ],
+ "scope": [
+  "tests/core/generation/test_engine_custody.py",
+  "tests/integrations/test_managed_host_preparation.py"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/lanes/3_integration shard 3 _ 4.txt:84040 (nodes_restore, align), :83984 (health steps), :84041 (dry preview class probe); diagnosis /root/ember/runs/AG-B19d/a1/final.md.",
+ "notes": [
+  "In the session fixture (test_engine_custody.py:318-325), commit a vibecomfy/comfy_nodes/__init__.py into the stand-in checkout with tiny.py (git add both). Try first WITHOUT vibecomfy/__init__.py, so the venv's real vibecomfy and its real link_vibecomfy_custom_node still run against package_root. Only if that still fails, mirror 6675e1499's staging (test_managed_preparation.py:1255-1270: vibecomfy/__init__.py, commands/__init__.py and a runpod_setup.py whose helper really creates the link). Never a no-op helper. Say in the hand-back which one you used.",
+  "Update the content-digest expectation at :878 to the digest of the new committed tree, computed the way the product writes source_content_digest (read that function; :878 currently spells it out for the one file tiny.py). Do not drop or loosen the comparison.",
+  "In test_managed_host_preparation.py:42, add the ten classes the dry-preview workflow needs (CFGGuider, CLIPLoader, EmptyLatentImage, KSamplerSelect, ManualSigmas, QwenImage21Cache, RandomNoise, SamplerCustomAdvanced, TextEncodeQwenImage21, VAEDecode) to the stand-in schema's name tuple, as the existing names are. Take the list from the id's own error, not from this note, if they differ.",
+  "Do not edit astrid/core/generation/managed_preparation.py (held, Plans 132 and 90), tests/integrations/test_pod_owned_preparation.py or tests/integrations/test_runpod_slot_path_cpu.py (held live by task/67/CS-T1).",
+  "No assertion change beyond the digest at :878.",
+  "Proof: the 21 ids (lanes filter), then test_managed_host_preparation.py and test_pod_owned_preparation.py whole (lanes filter), then test_engine_custody.py whole with the default filter AND the lanes filter: the session fixture is shared, so no test there may newly fail.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.25,
+ "max_steps": 50
+}

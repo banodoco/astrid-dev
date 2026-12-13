@@ -1,0 +1,2 @@
+tests/test_external_app_contract.py
+tests/fixtures/external_pack/**

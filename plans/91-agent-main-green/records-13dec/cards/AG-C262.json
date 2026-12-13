@@ -1,0 +1,31 @@
+{
+ "card": "AG-C262",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 6 top-level contract tests id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/test_external_app_contract.py (1): ci:C329: AssertionError: External app exited N | tests/test_external_pack_contract.py (1): ci:C330: AssertionError: External pack script exited N | tests/test_failure_mode_executor.py (3): ci:C332: AssertionError: assert 'Runtime' == 'Agent'; ci:C333: AssertionError: assert 'Runtime' == 'Agent'; ci:C331: AssertionError: assert 'Runtime' == 'Agent' | tests/test_gpu_journey_receipts.py (1): ci:C339: AssertionError: ('RN', ('checks', 'one_runtime')). No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/test_external_app_contract.py::test_external_app_runs_from_outside_repo",
+  "tests/test_external_pack_contract.py::test_external_pack_via_env_path",
+  "tests/test_failure_mode_executor.py::test_agent_repository_override_is_truthful_and_does_not_mutate",
+  "tests/test_failure_mode_executor.py::test_cli_records_missing_historical_object_prerequisite",
+  "tests/test_failure_mode_executor.py::test_default_discovery_reports_the_actual_git_root_and_does_not_mutate",
+  "tests/test_gpu_journey_receipts.py::test_complete_matrix_and_each_missing_field"
+ ],
+ "scope": [
+  "tests/test_external_app_contract.py",
+  "tests/test_external_pack_contract.py",
+  "tests/test_failure_mode_executor.py",
+  "tests/test_gpu_journey_receipts.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "The file's two other ids (ci:C73, historical release prerequisite) belong to AG-A2 (fetch depth in ci.yml, held); these three assert 'Runtime' == 'Agent' attribution.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

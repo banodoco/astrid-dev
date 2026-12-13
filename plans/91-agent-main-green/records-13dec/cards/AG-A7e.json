@@ -1,0 +1,48 @@
+{
+ "card": "AG-A7e",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The Lanes ids of the selected-schema / numeric-revision / element-inverse runtime tests pass once their fixtures write a complete output.",
+ "cause": "The commit-time reader check refuses a commit whose projected timeline fails the readers' strict schema: astrid/sdk/timeline/commit.py:1090-1105 (_check_readers -> reader_problem :1066-1087) calls astrid/core/timeline/reader_projection.py:242-257 (check_reader_projection -> validate_timeline). TimelineOutput in astrid/core/timeline/schema/timeline-config.schema.json requires [resolution, fps, file]. The fixture documents carry an `output` with fps only (e.g. the shared builder tests/sdk/test_timeline_commit_provider_document.py:27 writes output = {fps: {numerator, denominator}}; per-test fixtures then set output.fps = 24 but never resolution/file, e.g. tests/editing_conformance/test_commit_runtime_occurrence_media.py:198,203). Hosted (lanes:C1, Runtime service.py:3456) and local both refuse with \"Refused: after this edit render and visualize cannot open the result: 'resolution' is a required property. Nothing was committed.\" Hosted these ids fail in lanes:C1 (reader check). Locally (no Node v20.19.4) they stop earlier at 'Project element admission needs the renderer Node: no Node v20.19.4', so the worker needs Node from .node-version (worker env with `npm ci --prefix remotion`). tests/sdk/test_timeline_numeric_revision_runtime.py and test_element_inverse_source_retention.py build on tests/sdk/test_timeline_selected_schema_runtime.py's fixtures (:13,:20; :15).",
+ "source": "astrid-agent commit 86031e92 (17 Nov 2026, 'Check every timeline commit with the readers' eyes'): the commit provider now runs the readers' strict timeline/registry schema on every candidate and refuses an unreadable result (status invalid, reason unreadable_result). It postdates the fixture lines' last change; confirm per file with `git log -1 -- <file>` and quote the date in the report.",
+ "ids": [
+  "tests/sdk/test_element_inverse_source_retention.py::test_inverse_loads_original_object_after_readmission_and_restart",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_original_value_guards_keep_numeric_equivalence_and_bool_distinction[1-True-False]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_original_value_guards_keep_numeric_equivalence_and_bool_distinction[2-2.0-True]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_original_value_guards_keep_numeric_equivalence_and_bool_distinction[True-1-False]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[1-True]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[2-2.0]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[2-2]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[2.0-2.0]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[True-1]",
+  "tests/sdk/test_timeline_numeric_revision_runtime.py::test_native_params_exact_values_history_reload_retry_and_inverse[True-True]",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_http_attached_selected_param_retains_original_pin_after_v2_removal_restart",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_mixed_pack_readmission_keeps_old_and_new_native_param_sources",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_native_disjoint_staged_label_and_inverse_preserve_opaque[False]",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_native_disjoint_staged_label_and_inverse_preserve_opaque[True]",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_native_equal_json_opposite_selection_order_and_inverse_restore",
+  "tests/sdk/test_timeline_selected_schema_runtime.py::test_native_inverse_then_selection_and_params_use_staged_pin"
+ ],
+ "scope": [
+  "tests/sdk/test_timeline_numeric_revision_runtime.py",
+  "tests/sdk/test_timeline_selected_schema_runtime.py",
+  "tests/sdk/test_element_inverse_source_retention.py"
+ ],
+ "notes": [
+  "Fix the fixture: write a complete, valid `output` (resolution as the schema's string form, e.g. '1920x1080', and file if the next refusal asks for it) where each listed fixture builds or overrides `output`.",
+  "Do not edit tests/sdk/test_timeline_commit_provider_document.py (document_fixture is shared by ~74 files and carries the D8 rational fps that AG-A9 owns) nor native_word_anchor_fixture.py; override per fixture inside scope.",
+  "Do not touch astrid/ (reader_projection.py, commit.py, the schema): the reader check is intended (86031e92). Do not touch clip-level keys (opaque, namespaced data): that is AG-A8 / D13.",
+  "Do not edit tests/editing_conformance/test_native_batch_ingress.py, test_native_sheet_current_runtime.py, test_cli_first_media.py, test_owned_move_publish_runtime.py or the other AG-A10 files: AG-A10 is in flight there.",
+  "If an id then fails on a clip-level 'opaque'/namespaced key or 'text must be an object', stop on that id and report it as AG-A8 (D13).",
+  "Rule 1 first: re-measure with Node v20.19.4 available. If the local first failure is still the Node block, report ENV_NEEDS_HOSTED with the diff ready rather than guessing.",
+  "test_timeline_selected_schema_runtime.py also holds 4 Wave C ids (L25, 'selected PARAM authority is unavailable'): not this card's; leave them red.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

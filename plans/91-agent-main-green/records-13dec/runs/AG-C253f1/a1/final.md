@@ -1,0 +1,5 @@
+Changed: tests/sdk/test_openai_image_admission.py line 251, seen["target"] to seen["placement"] with same expected value "auto"; nothing else.
+Why: stale-test. Before fix the id failed with KeyError: 'target' at line 251. The SDK now passes placement= at generation.py:2713 and refuses target= at generation.py:791-795, and the sibling capture test asserts placement at tests/test_sdk_public_surface.py:2371. Source stated in card: astrid-agent a54ba1bc8 (12 Nov 2026, 'Generation SDK: a retired target= keyword is refused with "use placement="', generation.py:791-795); test last changed 7d419175b (9 Nov 2026).
+Ids now passing: tests/sdk/test_openai_image_admission.py::test_unqualified_target_request_keeps_local_comfyui_route
+Still failing: none
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/sdk/test_openai_image_admission.py::test_unqualified_target_request_keeps_local_comfyui_route' before fix: 1 failed (KeyError: 'target'); after fix: 1 passed. bash scripts/worker-env/agent-pytest.sh -v -rA tests/sdk/test_openai_image_admission.py: 30 passed. grep -rl test_openai_image_admission tests/: none, so no importer files to run.

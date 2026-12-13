@@ -1,0 +1,30 @@
+{
+ "card": "AG-C239f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The r5 RunPod endpoint test's preferences stub accepts the client keyword the SDK now passes, so the body runs past GenerationFacade().describe with every assertion unchanged.",
+ "cause": "MOVED after AG-C239f1 a1: the body now fails TypeError '<lambda>() got an unexpected keyword argument client' at astrid/sdk/generation.py:293. The test stubs target_selection.read_runpod_preferences with `lambda: c.prefs` (base :276), but _runpod_preferences passes `client=client` whenever the caller's Runtime connection serves app-state (generation.py:286-294). The sibling stub in tests/packs/runpod/test_machine.py:2338 already takes **kwargs. The test drives local fakes (retained pod transport, local Runtime); no pod is claimed.",
+ "source": "astrid-agent 5bbdbd4db (9 Nov 2026 13:07, 'T6d fix: read RunPod preferences from the caller's Runtime connection') and 781d5cc5a (9 Nov 2026 13:15, 'T6d fix: pass the client only when it serves app-state'). The stub line was last changed in c61acfd93 (5 Nov 2026) and the describe(placement=..., client=...) call at base :353 in 7d419175b (9 Nov 2026 03:15); no line of the test function changed after 9 Nov 03:15 (dfc167582 touched only the tuple_sources fixture).",
+ "ids": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers"
+ ],
+ "scope": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py"
+ ],
+ "evidence": "AG-C239f1 a1 (lanes filter): TypeError at generation.py:293 from the test line that calls describe (head :358); fixture setup and the SeedImage asset deletions pass on that head.",
+ "notes": [
+  "Start only after AG-C239f1 has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-C239f1's files).",
+  "Change the stub at base :276 (head :281) to `lambda **_kwargs: c.prefs`, as tests/packs/runpod/test_machine.py:2338 does. Leave the retained_host fixture's stub at base :89 alone unless the id itself reaches it; if it does, make the same one-token change and say so.",
+  "No assertion change. If the body then fails on a host/Runtime boundary, record the new first failure and stop.",
+  "Proof: the id, then the whole file (lanes filter) and tests/packs/runpod/test_machine.py -k preferences.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.125,
+ "max_steps": 30
+}

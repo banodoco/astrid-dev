@@ -1,0 +1,1 @@
+tests/stage1/test_vendored_workspace_client_parity_luna.py::test_vendored_client_operation_catalog_matches_typed_methods

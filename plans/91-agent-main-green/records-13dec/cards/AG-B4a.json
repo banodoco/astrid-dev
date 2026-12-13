@@ -1,0 +1,38 @@
+{
+ "card": "AG-B4a",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The timeline CLI dispatch tests assert handler identity through the current _provided() dispatch wrappers and pass.",
+ "cause": "Timeline verbs are now bound through astrid/core/cli/domain_timelines.py:53-70 (_provided / _provided_wrapper: a `run` closure that looks the helper up at call time, __name__ set, no __wrapped__). Tests compare the parsed handler by identity or __wrapped__: tests/packs/timeline/test_verbs_working_copy.py:110 ('assert <function _provided.<locals>.run> is <function guard.<locals>.wrap...>', ci:C25), test_cli_edit_flags.py:101 (\"'function' object has no attribute '__wrapped__'\", ci:C65), test_cli_find.py:10 (ci:C219), test_cli_v3_sweep_log.py:24 (\"assert 'run' == '_cmd_edit'\", ci:C222).",
+ "source": "astrid-agent commit edaa8e7c (5 Nov 2026, 'Port retained pack framework and transaction baseline', 107 files) introduced _provided/_provided_wrapper in astrid/core/cli/domain_timelines.py; it postdates test_verbs_working_copy.py (1 Nov), test_cli_edit_flags.py (24 Oct) and test_cli_find.py (14 Oct). test_cli_v3_sweep_log.py was last changed 2c781179 (5 Dec): find a later source for it or report that id as unknown.",
+ "ids": [
+  "tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv0-_cmd_words]",
+  "tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv1-_cmd_lines]",
+  "tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv2-_cmd_lint]",
+  "tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv3-_cmd_discard]",
+  "tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv4-_cmd_duplicate]",
+  "tests/packs/timeline/test_cli_edit_flags.py::test_edit_parses_to_its_handler[argv0]",
+  "tests/packs/timeline/test_cli_edit_flags.py::test_edit_parses_to_its_handler[argv1]",
+  "tests/packs/timeline/test_cli_find.py::test_find_verb_registered_and_a_miss_suggests_nearest_phrases",
+  "tests/packs/timeline/test_cli_v3_sweep_log.py::test_timeline_cli_binds_check_log_and_sweep_to_the_shared_client"
+ ],
+ "scope": [
+  "tests/packs/timeline/test_verbs_working_copy.py",
+  "tests/packs/timeline/test_cli_edit_flags.py",
+  "tests/packs/timeline/test_cli_find.py",
+  "tests/packs/timeline/test_cli_v3_sweep_log.py"
+ ],
+ "notes": [
+  "Keep the check as strong as before: assert the parsed handler resolves to the intended helper (e.g. `parsed.handler.__name__ == '_cmd_words'` AND that calling it dispatches to that helper via _lookup), not only a name.",
+  "Do not add functools.wraps or __wrapped__ to product code (domain_timelines.py is held by H3; cli_common.py is product).",
+  "test_verbs_working_copy.py also holds AG-A1's id (test_normal_commit_conflict_keeps_head..., held) and a Wave C id (test_duplicate_is_all_or_nothing: 'Timelines' object has no attribute 'history'): not this card's; leave them red.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

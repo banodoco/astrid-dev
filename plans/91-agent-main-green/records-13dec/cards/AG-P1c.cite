@@ -1,0 +1,1 @@
+tests/packs/timeline/test_cli_status_publish.py	retired	astrid-agent commit dba6e4e7 (23 Oct 2026) removed the timelines publish CLI verb; refusal kept by test_publish_still_requires_a_revision_message

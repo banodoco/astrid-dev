@@ -1,0 +1,33 @@
+{
+ "card": "AG-P1af1",
+ "mode": "fix",
+ "kind": "retired",
+ "job": "ci",
+ "goal": "The parser-choice table no longer lists sprite_sheet's ai_upscale_provider, whose --ai-upscale-* flags were removed with the fal upscaler, and a new refusal test shows the retired flag is rejected by the sprite_sheet parser.",
+ "cause": "test_pack_run_cli_choices.py:42 lists ('astrid.packs.rendering.actions.sprite_sheet.run', (), 'ai_upscale_provider'); _parser_action finds no action with that dest and raises StopIteration at :28 (AG-P1a a1 left the row red because its worktree had no history). In the full clone, d4665c5c3 removed add_choice_arg('--ai-upscale-provider', ...) and every --ai-upscale-* option (present at d4665c5c3^: sprite_sheet/run.py:504-512, 662) together with the FAL upscaler path; at f7efe996 the module has no 'ai-upscale' string. A user can still type the flag, so a refusal assertion is required (D5).",
+ "source": "astrid-agent d4665c5c3 (5 Nov 2026, 'Port retained core-pack consumers without moving-pack overlap': removes the --ai-upscale-* arguments and DEFAULT_FAL_UPSCALER from astrid/packs/rendering/actions/sprite_sheet/run.py). The table row was last changed 71d43e003 (14 Oct 2026).",
+ "ids": [
+  "tests/packs/test_pack_run_cli_choices.py::PackRunCliChoicesTests::test_importable_pack_parsers_use_static_choices SUBFAILED(module='astrid.packs.rendering.actions.sprite_sheet.run', parser_path=(), dest='ai_upscale_provider')"
+ ],
+ "scope": [
+  "tests/packs/test_pack_run_cli_choices.py"
+ ],
+ "evidence": "AG-P1a a1 final.md: 'SUBFAILED(module=astrid.packs.rendering.actions.sprite_sheet.run, dest=ai_upscale_provider) -- first failure StopIteration at test_pack_run_cli_choices.py:28'. Full clone: `git show d4665c5c3 -- astrid/packs/rendering/actions/sprite_sheet/run.py` deletes the add_choice_arg block for --ai-upscale-provider.",
+ "notes": [
+  "Start only after AG-P1a has landed on release/18/plan-91: cut the worktree from that tip (the id fails differently before it, and this card shares AG-P1a's files).",
+  "Delete only the sprite_sheet ai_upscale_provider row (:42); keep the upscale_filter row and every row AG-P1a kept.",
+  "Add test_sprite_sheet_parser_refuses_retired_ai_upscale_flags in this file: build_parser().parse_args([...required args..., '--ai-upscale-provider', 'fal']) raises SystemExit with code 2 and stderr naming the unrecognized --ai-upscale-provider (use contextlib.redirect_stderr). The id of that test goes in the .cite as the refusal test.",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "verify_card may report ERROR 'not found' for a removed table row (known tool bug, Round 6 tool note); if it does, hand back with the verdict and do not work around it.",
+  "Proof: the parent test (the deleted subtest listed with its citation), the new refusal test, the whole file and tests/packs/rendering/test_sprite_sheet.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.125,
+ "max_steps": 30
+}

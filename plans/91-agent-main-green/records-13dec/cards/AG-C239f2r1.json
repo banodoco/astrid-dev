@@ -1,0 +1,28 @@
+{
+ "card": "AG-C239f2r1",
+ "mode": "fix",
+ "kind": "retired",
+ "job": "lanes",
+ "goal": "Retire test_runtime_claim_binds_one_endpoint_and_delivers under D5 (Lead ruling on #4341, 13 Dec), because its central contract is a controller-side engine endpoint-binding bridge that the product does not have; the claim-first generate path it also walks is covered by passing tests.",
+ "cause": "The id's assertions (endpoint_binding ready, one enable_engine_proxy 'enable' event, target_binding, delivery through the local ComfyUI fake via the bridge) describe an endpoint bridge with no product code: endpoint_binding, enable_engine_proxy and relay_engine have 0 hits in astrid/. Generation runs on the claimed pod since 889312e1f (12 Nov 2026, 'generate never rents and takes no paid flags'). Evidence: /root/ember/runs/AG-C239f2f1/x1/final.md.",
+ "source": "Retiring change: 889312e1f (generate runs on a claimed machine). Ruling: release-18-lead, #4341, 13 Dec 2026 (AG-C239f2f1 is (a), retire under D5).",
+ "ids": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers"
+ ],
+ "scope": [
+  "tests/integrations/test_runpod_host_endpoint_r5.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C239f2f1/x1/final.md",
+ "notes": [
+  "Delete the test function test_runtime_claim_binds_one_endpoint_and_delivers and any helper, fixture, fake or import in this file that only it uses. If nothing else remains in the file, delete the file. Keep every other test in the file unchanged.",
+  "Before deleting, confirm by grep that no other test imports from this file; if one does, keep what it imports.",
+  "In the commit message, write the D5 citation: 'retired: controller-side engine endpoint bridge (no product code); generate on claimed pod since 889312e1f; covered by tests/integrations/test_remote_machine_cpu.py::test_machine_cli_claim_then_generate_reuses_pod_and_paid_expiry, tests/integrations/test_remote_machine_cpu.py::test_a_workflow_file_job_runs_on_the_machine_without_a_named_entry, tests/integrations/test_remote_machine_cpu.py::test_cold_run_then_warm_second_run_reuses_the_machine; ruling #4341 13 Dec'.",
+  "Do not edit any other file. Do not touch astrid/, tests/lanes.py, ci/*, scripts/claim_runpod_5090_backup.py or its test.",
+  "Proof: run the three covering ids (they must pass) with the lanes filter, and run any remaining tests in this file. Every run must use a non-loopback network block: a pytest plugin under $TMPDIR (passed with -p) that refuses any non-loopback socket connect and DNS lookup; report that it saw 0 external attempts.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "3ddf9e449",
+ "size": 0.0625,
+ "max_steps": 20
+}

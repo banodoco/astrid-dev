@@ -1,0 +1,11 @@
+Changed: tests/packs/runpod/test_models_lock_paths.py, lock guard now branches on the two engine_recipe forms (hf vs web must xor; web needs https url, hf needs repo-relative safe path).
+Changed: tests/packs/runpod/test_ratchet_invariants.py, extractor now resolves a Name comparator to the module-level RETAINED_OPERATION_POLICY dict keys; declared == operations unchanged.
+Changed: tests/packs/runpod/test_review_rest_v2.py, terminate test now expects reachable, GET, probe_status 200, access=reachable, delete_permission=unproven_until_used (dropped stale termination_authorised=unknown and watchdog=unavailable lines).
+
+Why: stale-test (confirmed by reproduction: large-v3-turbo path None; declared == set(); 'reachable' == 'unknown'). Sources: astrid-agent 4a89391f8 (16 Nov 2026, web-form Whisper lock row; lock test created 7a47044ef, 8 Nov); a5198a148 (14 Nov 2026, 'RunPod: one reuse-policy fence for every path that can spend or extend custody': RETAINED_OPERATION_POLICY, every operation classified; ratchet last changed ad02d5459, 12 Nov); 0460b621f (16 Nov 2026, 'Acknowledge armed watchdog after reachable pod probe': reachable/denied/unreachable plus delete_permission=unproven_until_used; review test last changed ff496e739, 13 Nov).
+
+Ids now passing: test_every_lock_path_is_repo_relative_and_safe; test_runpod_host_target_operations_match_manifest_metadata; test_terminate_action_is_not_write_permission.
+
+Still failing: card ids none. Untouched per card: test_every_runpod_exception_name_is_receipt_safe_or_explicitly_excluded, first failure "AssertionError: unclassified RunPod exception class names: ['RunPodPolicyMismatch']" (known product bug, no exclusion added).
+
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA <3 ids> -> 3 passed. Same runner on test_models_lock_paths.py + test_ratchet_invariants.py + test_review_rest_v2.py + test_pod_watchdog.py -> 56 passed, 1 failed (the untouched exception test above). Same runner on tests/core/generation/test_engine_recipe.py -k lock -> 2 passed. Exactness probe (/tmp/probe_guards.py): removing 'ls' from RETAINED_OPERATION_POLICY makes declared != operations; http web row and ../ hf row are both caught by the lock guard.

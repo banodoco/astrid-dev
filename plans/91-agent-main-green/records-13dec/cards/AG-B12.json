@@ -1,0 +1,46 @@
+{
+ "card": "AG-B12",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The OpenAI child-admission Lanes tests pass because their fixture pack declares pack_api and is no longer quarantined by discovery.",
+ "cause": "tests/core/execution/test_openai_child_admission.py:60-63 writes a fixture pack.yaml with schema_version 3 but no pack_api. Discovery quarantines it as api_missing ('Pack does not declare pack_api compatibility', astrid/pack_validation.py:75; the rule is stated at astrid/core/pack/cli_basic.py:132-134), so bridge.parent is never registered and every id fails with KeyError 'bridge.parent' at :72 (hosted lanes:C5, 21/21 reproduced locally).",
+ "source": "astrid-agent commit 6cb3c650 (5 Nov 2026, 'Connect retained pack CLI validation and build consumers') introduced api_missing quarantine for v3 packs without pack_api; the test was last changed fd67bc82 (30 Oct 2026). astrid/core/pack/cli_basic.py:132-134 states the rule: 'External v3 packs must declare the pack API they target, or discovery quarantines them'.",
+ "ids": [
+  "tests/core/execution/test_openai_child_admission.py::test_openai_authenticated_managed_jsonl_and_ref_order_reach_real_materialization",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_existing_child_limits_refuse_before_upload_or_admission[limit0]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_existing_child_limits_refuse_before_upload_or_admission[limit1]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_existing_child_limits_refuse_before_upload_or_admission[limit2]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_existing_child_limits_refuse_before_upload_or_admission[limit3]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[bad-image]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[duplicate-key]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[malformed-jsonl]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[missing-producer]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[oversized-image]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[oversized-jsonl]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[too-many-outputs]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[undelegated]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[unsafe-producer]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_invalid_producer_request_never_binds_uploads_or_admits[wrong-provider]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_jsonl_and_ordered_edit_refs_are_retained_before_binding_and_upload",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_managed_jsonl_custody_refusal_precedes_binding_and_mutation[malformed]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_managed_jsonl_custody_refusal_precedes_binding_and_mutation[oversized]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_managed_jsonl_custody_refusal_precedes_binding_and_mutation[unauthorized]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_managed_jsonl_custody_refusal_precedes_binding_and_mutation[wrong-hash]",
+  "tests/core/execution/test_openai_child_admission.py::test_openai_t2i_one_admitted_task_binds_frozen_outputs_and_replays"
+ ],
+ "scope": [
+  "tests/core/execution/test_openai_child_admission.py"
+ ],
+ "notes": [
+  "Add pack_api to the fixture manifest using the current PACK_API_VERSION constant (as cli_basic.py does: '%d.%d' % PACK_API_VERSION), not a hard-coded string.",
+  "Do not touch astrid/pack_validation.py (held by H3 Plan 116) or discovery code.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 50
+}

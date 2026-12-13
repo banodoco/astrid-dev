@@ -1,0 +1,2 @@
+tests/packs/vibecomfy/test_installed_child_path.py::test_installed_qwen_managed_child_path
+tests/reshape/test_timeline_installed_skills.py::test_timeline_skill_lifecycle_on_installed_wheel

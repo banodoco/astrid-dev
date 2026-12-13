@@ -1,0 +1,5 @@
+tests/packs/builtin/test_training_run_ai_toolkit_support.py	retired	30af70b47 (04_G17_HONEST_AVAILABILITY: training.checkpoint_review_sampler declared unavailable on purpose; re-declared 353b0c74c; astrid/packs/training/pack.yaml:48-53)
+tests/packs/builtin/test_training_run_seinfeld_parity.py	retired	30af70b47 (04_G17_HONEST_AVAILABILITY: training.checkpoint_review_sampler declared unavailable on purpose; re-declared 353b0c74c; astrid/packs/training/pack.yaml:48-53)
+tests/packs/builtin/test_training_run_support.py	retired	30af70b47 (04_G17_HONEST_AVAILABILITY: training.checkpoint_review_sampler declared unavailable on purpose; re-declared 353b0c74c; astrid/packs/training/pack.yaml:48-53)
+tests/packs/builtin/training_run/test_runtime_state_resume.py	retired	30af70b47 (04_G17_HONEST_AVAILABILITY: training.checkpoint_review_sampler declared unavailable on purpose; re-declared 353b0c74c; astrid/packs/training/pack.yaml:48-53)
+tests/packs/builtin/training_run/test_seinfeld_parity.py	retired	30af70b47 (04_G17_HONEST_AVAILABILITY: training.checkpoint_review_sampler declared unavailable on purpose; re-declared 353b0c74c; astrid/packs/training/pack.yaml:48-53)

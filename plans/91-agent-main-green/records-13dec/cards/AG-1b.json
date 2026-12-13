@@ -1,0 +1,28 @@
+{
+ "card": "AG-1b",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "Harden the AG-1 comparator (scripts/ci/agent_ceiling_compare.py) on three non-blocking findings from the third independent review. Every change must strictly tighten the gate or remove a false red. Nothing may loosen it.",
+ "cause": "Third review of 09140fb25 (ACCEPT) left these: (1) A header-opened (-v) run whose log ends exactly at its own result line is falsely reported truncated (summary_is_inner, :156-176, used at :194). The first fully green unit or integration shard would go red with no regression. (2) Any '===== selection N of M: ' line anywhere in a job log turns the counts check off for the whole job (:115, :280, :439, :470). A test's captured stdout can defeat it, and that check is the only one binding the installed-wheel and Windows inv-3 ids. (3) Dispatch `tests` accepts '@file' tokens (ci.yml:411-416, lanes.yml same loop).",
+ "source": "Third independent Opus review of AG-1 09140fb25 (ACCEPT with 4 non-blocking findings), 13 Dec 2026",
+ "ids": [
+  "tests/ci/test_agent_ceiling_compare.py"
+ ],
+ "notes": [
+  "(1) Treat a run as complete when its own final result line is the last pytest line of the step, whether or not a '##[error]Process completed' line follows. Keep the truncation check for logs cut before or inside the result line. Tests: unit shard with the exit-code line removed -> PASS; two-iteration dispatch repeat with unchanged contents -> PASS; a cut before the result line -> FAIL.",
+  "(2) Detect a dispatch repeat only from the step's own '##[group]Run' header (the dispatch step or the INPUT_REPEAT env), never from arbitrary log lines. Tests: a captured stdout line '===== selection 1 of 1: tests=' plus one passed->skipped must FAIL, for both the Windows job and the installed wheel, under -q and -rA.",
+  "(3) In the four dispatch blocks, refuse tokens that start with '@' (exit 2), next to the existing '-*' refusal. Add a test.",
+  "Do not change ci/agent-ceiling.tsv or the baseline files. Unchanged f7efe996 logs must still PASS, all existing tests must pass, and ruff must be clean. Starts after AG-1 merges into plan-91, from that head.",
+  "BASE: release/18/plan-91 at e8f3eba37, which already contains AG-1 and AG-1c (moving-group expiry, fail-closed, with the darwin-render-custody rows). Keep AG-1c's behaviour and tests intact. All 75 comparator tests must still pass, plus your new ones."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 1,
+ "max_steps": 160,
+ "scope": [
+  "scripts/ci/agent_ceiling_compare.py",
+  "tests/ci/test_agent_ceiling_compare.py",
+  ".github/workflows/ci.yml",
+  ".github/workflows/lanes.yml"
+ ]
+}

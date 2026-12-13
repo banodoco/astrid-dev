@@ -1,0 +1,2 @@
+tests/test_external_app_contract.py::test_external_app_runs_from_outside_repo
+tests/test_external_pack_contract.py::test_external_pack_via_env_path

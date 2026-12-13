@@ -1,0 +1,35 @@
+{
+ "card": "AG-C235",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 7 editing_conformance tail id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/editing_conformance/test_commit_runtime_source_copy.py (1): lanes:C56 L21: AttributeError: 'types.SimpleNamespace' object has no attribute 'receipt' | tests/editing_conformance/test_commit_runtime_first_clip.py (2): lanes:C37 L25: AssertionError: {'data': None, 'error': {'code': 'validation_error', 'details': {'base': {'publication_id': 't | tests/editing_conformance/test_commit_runtime_identity.py (3): lanes:C30 L25: runtime_protocol.errors.ConflictError: vN provider/baseline verification is pending; requests and fresh pins a | tests/editing_conformance/test_commit_runtime_numeric_params.py (1): lanes:C55 L25: AssertionError: assert (<class 'int'> is <class 'float'>). Ceiling cause: L21, L25.",
+ "ids": [
+  "tests/editing_conformance/test_commit_runtime_source_copy.py::test_production_duplicate_caller_uses_authenticated_semantic_and_archives_failures",
+  "tests/editing_conformance/test_commit_runtime_first_clip.py::test_empty_bootstrap_first_clip_client_commit_exact_reload_inverse_redo[False]",
+  "tests/editing_conformance/test_commit_runtime_first_clip.py::test_empty_bootstrap_first_clip_client_commit_exact_reload_inverse_redo[True]",
+  "tests/editing_conformance/test_commit_runtime_identity.py::test_fresh_shared_occurrence_retry_own_move_and_historical_restore[fresh]",
+  "tests/editing_conformance/test_commit_runtime_identity.py::test_occupied_shared_occurrence_destination_refuses_atomically[other-project]",
+  "tests/editing_conformance/test_commit_runtime_identity.py::test_occupied_shared_occurrence_destination_refuses_atomically[same-project]",
+  "tests/editing_conformance/test_commit_runtime_numeric_params.py::test_native_film_param_edit_preserves_exact_image_and_inverse[2-2.0-occurrence:occurrence-1/clip:clip-1]"
+ ],
+ "scope": [
+  "tests/editing_conformance/test_commit_runtime_source_copy.py",
+  "tests/editing_conformance/test_commit_runtime_first_clip.py",
+  "tests/editing_conformance/test_commit_runtime_identity.py",
+  "tests/editing_conformance/test_commit_runtime_numeric_params.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "L21: SimpleNamespace/fake doubles lack attributes the product now reads (stale fake). Name the product commit that started reading the attribute (source).",
+  "L25 (mixed commit semantics) shares fixtures with L01/L02: start from a base with AG-A7a-c merged, or re-measure on f7efe996 and say whether the first failure is an L01 output.resolution/reader fault (AG-A7), an L02 clip-level opaque key (D13, AG-A8) or a separate cause. If it lands in astrid/sdk/timeline/_commit_patch.py, commit.py or sync.py (Plan 121), say so.",
+  "AG-A10's fix scope is the glob tests/editing_conformance/*.py: a fix card for these ids follows after AG-A10 merges; say whether the fix needs anything AG-A10 changes.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

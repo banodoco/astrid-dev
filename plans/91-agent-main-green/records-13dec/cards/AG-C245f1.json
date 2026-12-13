@@ -1,0 +1,34 @@
+{
+ "card": "AG-C245f1",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The two timeline-transfer tests get the inputs their siblings get: the installed fixture motion pack for the am-snap-plate clip, and a Runtime started with the astrid authoring profile.",
+ "cause": "check_only: the empty.json fixture clip am-snap-plate inventories as a missing effect because the default install no longer carries astrid_motion, and tests/conftest.py:90-93 wires the fixture pack (ASTRID_PACKS_PATH=tests/fixtures/packs) only for sdk/editing_conformance, not this file. real_pack_host: real_runtime() at :214 starts with no authoring profile, so the Runtime registers no commit provider and create_empty (:254-258) is refused store_head_missing; every sibling caller passes authoring_profile='astrid'. AG-C245 a1 diagnosis, spot-checked.",
+ "ids": [
+  {
+   "id": "tests/packs/rendering/test_timeline_transfer_actions.py::test_check_only_stages_project_scoped_summary_without_prepared_body",
+   "job": "ci"
+  },
+  {
+   "id": "tests/packs/rendering/test_timeline_transfer_actions.py::test_real_pack_host_invokes_timeline_transfer_actions_read_only",
+   "job": "lanes"
+  }
+ ],
+ "scope": [
+  "tests/packs/rendering/test_timeline_transfer_actions.py"
+ ],
+ "evidence": "AG-C245 a1: missing_effects [{'id': 'am-snap-plate', ...}] != [] at :45; with ASTRID_PACKS_PATH=tests/fixtures/packs check_import_manifest returns no missing effects. Lanes: ErrorObject(code='conflict', message='history_unavailable') at :258, stderr store_head_missing; profile 'astrid' gives create_empty ok (controls tests/sdk/test_timeline_pristine_initialize_runtime.py::test_remote_create_empty_uses_live_commit_bootstrap_and_exact_replay and tests/stage1/test_runtime_client_cutover.py::test_empty_timeline_opens_as_composition_on_real_daemon pass).",
+ "notes": [
+  "check_only: monkeypatch.setenv('ASTRID_PACKS_PATH', <repo>/tests/fixtures/packs) and clear the default registry cache before and after, exactly as tests/conftest.py:97-107 does; do not edit tests/conftest.py. Proof of the input: with the env removed the same check still reports missing_effects.",
+  "real_pack_host: real_runtime(authoring_profile='astrid') at :214, nothing else. Its body past :260 was never reached; record any new first failure (it may be an L25 fault that depends on AG-A7a-c) and stop.",
+  "Proof: both ids (ci and lanes commands), then the whole file under both commands.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

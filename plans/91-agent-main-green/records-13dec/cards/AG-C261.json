@@ -1,0 +1,29 @@
+{
+ "card": "AG-C261",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 5 top-level contract tests id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/test_boundary_handoff.py (1): ci:C314: assert 'Astrid did NOT update: the installer refused to continue' in \"Astrid couldn't finish. Your work is kep | tests/test_boundary_registration.py (1): ci:C315: assert (N == N and 'registration needs recovery' in \"Astrid couldn't finish. Your work is kept.\\nAstrid was up | tests/test_canonical_entrypoint.py (1): ci:C320: assert \"'request': '<request>'\" in \"error: this pack (hN_av.transform) is not meant to be invoked directly; us | tests/test_diagnostics_callers.py (2): ci:C72: KeyError: 'outcome'. No cause assigned in the ceiling (Wave C tail).",
+ "ids": [
+  "tests/test_boundary_handoff.py::test_cli_handled_handoff_refuses_policy_change_and_reports_saved_policy",
+  "tests/test_boundary_registration.py::test_other_cli_operations_refuse_pending_registration[--uninstall]",
+  "tests/test_canonical_entrypoint.py::test_guard_names_exact_public_sdk_action[h3_av.transform-required0]",
+  "tests/test_diagnostics_callers.py::test_new_failed_job_is_not_hidden_by_prior_direct_journal[complete]",
+  "tests/test_diagnostics_callers.py::test_new_failed_job_is_not_hidden_by_prior_direct_journal[rolled_back]"
+ ],
+ "scope": [
+  "tests/test_boundary_handoff.py",
+  "tests/test_boundary_registration.py",
+  "tests/test_canonical_entrypoint.py",
+  "tests/test_diagnostics_callers.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

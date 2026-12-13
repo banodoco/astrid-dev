@@ -1,0 +1,5 @@
+tests/packs/test_portfolio_parity.py	retired	D10 (plans/91-agent-main-green/inputs.md); config/astrid-beta-capabilities.json "Moved to poms_packs" lines; evidence rows in runs/AG-P1b/a1/final.md
+tests/stage1/test_zero_shim_lane_c.py	retired	D10 (plans/91-agent-main-green/inputs.md); config/astrid-beta-capabilities.json "Moved to poms_packs" lines; evidence rows in runs/AG-P1b/a1/final.md
+tests/test_canonical_aliases.py	retired	D10 (plans/91-agent-main-green/inputs.md); config/astrid-beta-capabilities.json "Moved to poms_packs" lines; evidence rows in runs/AG-P1b/a1/final.md
+tests/test_creator_entry_declarations.py	retired	D10 (plans/91-agent-main-green/inputs.md); config/astrid-beta-capabilities.json "Moved to poms_packs" lines; evidence rows in runs/AG-P1b/a1/final.md
+tests/test_live_capability_discovery_fix.py	retired	D10 (plans/91-agent-main-green/inputs.md); config/astrid-beta-capabilities.json "Moved to poms_packs" lines; evidence rows in runs/AG-P1b/a1/final.md

@@ -1,0 +1,4 @@
+tests/packs/test_portfolio_parity.py
+astrid/packs/runpod/pack.yaml
+astrid/packs/training/pack.yaml
+astrid/packs/vibecomfy/pack.yaml

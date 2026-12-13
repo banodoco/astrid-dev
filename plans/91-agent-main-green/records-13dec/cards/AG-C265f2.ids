@@ -1,0 +1,2 @@
+tests/test_skills_selected_composition.py::test_capability_index_check_is_non_mutating
+tests/test_skills_selected_composition.py::test_tool_catalog_selection_preserves_declared_bindings

@@ -1,0 +1,2 @@
+tests/packs/test_pack_discovery.py
+tests/packs/test_pack_discovery_metadata.py

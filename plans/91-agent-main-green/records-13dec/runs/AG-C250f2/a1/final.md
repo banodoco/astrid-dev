@@ -1,0 +1,5 @@
+Changed: tests/scripts/test_pod_action_source.py line 363, added "-S" after "-I" in the child subprocess.run invocation; no assertion changed.
+Why: env - the venv editable-install .pth finder resolved astrid.core.engine_cli from the checkout despite -I, so the valid-selection child read a receipt (exit 0, receipt_state:not_read) instead of hitting the fake tree's missing engine modules and refusing with exit 1. -S disables site processing and its editable finder, isolating the child to the fake tree.
+Ids now passing: tests/scripts/test_pod_action_source.py::test_receipt_diagnostic_checks_source_before_reading_and_never_creates_evidence[False], [True] (from last -v -rA runs below)
+Still failing: none
+Proof: before fix `bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/scripts/test_pod_action_source.py::test_receipt_diagnostic_checks_source_before_reading_and_never_creates_evidence[False]'` = 1 failed (returncode 0 vs expected 1 at :366, stdout receipt_state:not_read); after fix same command plus [True] quoted id = 2 passed; `bash scripts/worker-env/agent-pytest.sh -v -rA tests/scripts/test_pod_action_source.py` = 47 passed.

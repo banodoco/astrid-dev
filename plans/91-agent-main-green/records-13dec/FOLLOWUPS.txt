@@ -1,0 +1,54 @@
+AG-C234 diagnosed: 10 stale-test + 2 redundant (remotion launch-bound redesign); needs fix card
+AG-S3 machine durations run in progress; a3 analysis after
+AG-C265 diagnosed: 9 stale-test (retired pixel/foley/media 5d841e305; default skills 90dbf03fe/f8b2a7281; SKILL.md path 6cb3c6504; generate --json envelope) + 2 product-bug (capability_index --check, tool_catalog selected_pack_ids never landed) -> fix card + issue draft
+AG-C252 diagnosed: GR03 6 (qwen-first model selection, see final.md), P1 corpus 3 stale snapshot, D124 1, +1; see final.md -> follow-up
+AG-C228 diagnosed: private-network 4 stale-test (fixture -m command vs selected namespace), bug14 stale-test (Runtime digest semantics), see final.md -> follow-up
+AG-C230 diagnosed: (1) suspected product-bug pack-import scan-all vs explicit inventory, (2) param_map parity stale-test x3, more in final.md -> follow-up
+AG-C238 diagnosed -> follow-up (see final.md)
+AG-C229 diagnosed: A-lock 4 stale-test (whisper row in models.lock), A-pin 1 unknown (foley/qwentts linux-only?), B 2 + C 1 + D product-bug (dry-run contract) -> follow-up
+AG-C250 diagnosed -> follow-up (see final.md)
+AG-C254 diagnosed -> follow-up (see final.md)
+AG-C262 diagnosed -> follow-up (see final.md)
+AG-C241 diagnosed -> follow-up (see final.md)
+AG-C246 diagnosed -> follow-up (see final.md)
+AG-C263 diagnosed -> follow-up (see final.md)
+AG-C248 diagnosed -> follow-up (see final.md)
+AG-S2 follow-up: new card for 2 ids test_exact_node_marker_override_is_per_selector, test_slash_parameter_marker_override (needs unshallowed git log -S exact_node_marker_override); AG-WC-CA26 follow-up: 2 windows journey ids need ci.yml step (AG-A1)
+AG-C242 diagnosed -> follow-up (see final.md)
+AG-C236 diagnosed -> follow-up (see final.md)
+AG-C258 diagnosed -> follow-up (see final.md)
+AG-C261 diagnosed -> follow-up (see final.md)
+AG-C232 diagnosed -> follow-up (see final.md)
+AG-C253 diagnosed -> follow-up (see final.md)
+AG-S3 DONE (a3): slowness = repeated cold full-catalog discovery (loader.py:523 YAML, 376 calls) + fresh pip installs per test; readiness/timeline/qwen cross 120s pytest-timeout under load. Speed-ups: stat-keyed manifest cache (loader, product, check held), module snapshot for auto_placement + readiness (test-side), session wheel build + PIP_CACHE_DIR for timeline/qwen. -> cards (never raise timeout)
+AG-C226 PASS 3/3 FIXED; AG-A7a a2 PROGRESS 51 MOVED (expected per review: opaque/D13 + provider-different-command + digest) -> 2 follow-up cards; AG-C234f1 cite fixed, env-default/timeout -> Opus review
+AG-C245 diagnosed -> follow-up (see final.md)
+AG-C233 diagnosed -> follow-up (see final.md)
+AG-C243 diagnosed -> follow-up (see final.md)
+AG-C251 diagnosed -> follow-up
+AG-C255 diagnosed -> follow-up
+AG-C239 diagnosed -> follow-up
+AG-C241f1 moved ids (3): static_mask permission_mask_0 public input x2; workflow_model_urls whisper non-HF -> next round
+verify_card: a deleted parametrize row of a cited retired id -> ERROR 'not found' (tool bug; AG-1b-like follow-up for tools)
+AG-C239f1 moved 1 -> next round
+follow-up product card: show->visualize --occurrence hint (cli.py:1425, domain_timelines.py:1193), cite 8432d07e8; retarget the occurrence test show-leg :212 with it
+FLAKY candidate: tests/packs/test_audio_render.py::AudioRenderTest::test_rendered_mp4_contains_audio_stream on darwin native. "candidate reconciliation budget ran out"; passed in the base run (the 2196 header is the -rA PASSES section, not a failure); failed in AG-1 run 49066581873 attempt 1 and passed on the job re-run (attempt 2), and failed in the AG-1 run 49066581873. Needs a flaky diagnosis card (cause first, never a retry). The comparator must not absorb it.
+FLAKY candidate: tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/tts-attached] (integration shard 3). "CustodyError: host graph cleanup remains unresolved". Passed in the base (1:31 shard); failed in AG-1 Lanes 49066584122 attempt 1 (slow runner, 2:15 shard). Needs a flaky diagnosis card: cause first, never a retry.
+NOTE: +51 deselected in integration shard 3 is explained: the 51 new tests/ci/test_agent_ceiling_compare.py tests (AG-1 itself) are deselected in the integration lane and run and pass in the unit shards.
+AG-C263f2 blocked: file doctor issue to fixes board #4423 with the tested patch
+From the S3f2 review, new cards needed:
+- timeline_installed_skills fails on hosted base with "ArtifactIdentityError: foreign site-packages path leaked into child sys.path" from _add_runtime_protocol (a .pth pointing at host site-packages): stale test or test bug, not flaky.
+- the outdated '# Timeline editing' heading assert at test_timeline_installed_skills.py:139 (SKILL.md:7 now '# Timeline'): stale-test decision.
+- the numpy 1.26.4 runtime lock pin has no Python 3.13 wheel (the worker env runs 3.13): env/lock question.
+- correct the AG-S3 a3 table: timeline was FAILED at 67 s on hosted, not passed.
+Follow-up: drop the sprite_sheet ai_upscale_provider row in test_pack_run_cli_choices.py, citing d4665c5c3 (confirm the add_argument removal first). Optional: P1c refusal test also asserts "invalid choice: 'publish'".
+FLAKY candidate 3: tests/packs/rendering/test_hyperframes_backend.py::test_hyperframes_real_media_render_through_public_service (integration shard 3). "RendererInternalError: render service failed: unverified child of missing owned parent". Passed on base; failed in batch 1 Lanes 49085955686. Same render-service family as the audio flake; AG-C269/C268 diagnoses may share its cause.
+Audio-render flake: failed 2 of 3 hosted darwin runs (AG-1 attempt 1 and batch 1). Recurring, not rare.
+AG-1b follow-up (N1/N2, non-blocking): treat a piece end as complete only when it is bounded by a following ##[group]Run or a genuine selection line, not by EOF
+AG-C241m1f1 side ids (on ceiling, out of scope): [accepted] assert 2 == 3 at test_static_mask_preflight.py:159 (same as C241f1-moved); test_trusted_inventory::test_catalog_trust_resolves_only_a_single_declared_missing_name AttributeError folder_paths at comfy_target.py:721 -> card next round
+AG-C241f3m1: test_workflow_model_urls::test_h3_workflow_model_urls_match_lock still red at :153 on astrid/packs/h3_av/workflows/native_h3_continuation_refs/workflow.py (Ref2V turbo 0f7fb980 vs lock FL2V turbo row); product-bug, decide both LoRAs vs lock row move; X confirm needed. Also test_generation::test_generation_assets_use_recipe_lock_revisions assert 38 == 5 :60
+AG-C276: hosted darwin proof of both ids in batch-3 CI run
+test_generation::test_generation_assets_use_recipe_lock_revisions: rewritten by live Plan 67 (CS-T1, CS-J2, plan-67); expect green when plan-67 lands. Hyperframes flake cand. 3 = #4532 custody path (transport.py:285 -> process_group.py:663): add as evidence on #4532.
+AG-C231 diagnosed: ID1 env needs a lanes.py lane + CI provisioning for real CPython 3.12.10 (Lead/#2686, not Muse); ID2 product-bug entries.py:1568 'build' guard hit (X); ID3 stale-test fake client lacks folder_paths (needs postdating source). runs/AG-C231/a1/final.md -> card next round
+AG-B19df1m1f1: 20 paired hosted trials of [device-ambient] (with AG-S3f1/S3f2 trials when Agent CI is idle)
+post-merge: watch first darwin-native push run for the 2 C276 ids (job skips pull_request); remove retired r5 id from ci/agent-ceiling.tsv:652 at next ceiling edit

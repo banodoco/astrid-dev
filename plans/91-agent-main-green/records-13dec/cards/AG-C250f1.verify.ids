@@ -1,0 +1,2 @@
+tests/scripts/test_pod_h3_install.py::test_fresh_canonical_install_refuses_nonprivate_volume_before_any_process
+tests/scripts/test_pod_h3_install.py::test_receipt_only_diagnostic_is_private_and_cannot_start_or_repair[mismatch]

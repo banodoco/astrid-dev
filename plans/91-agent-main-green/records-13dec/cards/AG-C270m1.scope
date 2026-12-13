@@ -1,0 +1,2 @@
+tests/integrations/test_h3_runtime_handle_receipt_cpu.py
+tests/integrations/test_h3_runtime_qualified_handle_cpu.py

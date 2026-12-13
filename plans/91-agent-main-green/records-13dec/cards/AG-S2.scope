@@ -1,0 +1,3 @@
+.github/workflows/focused-proof.yml
+.github/focused-proof.py
+tests/test_focused_proof.py

@@ -1,0 +1,1 @@
+Combined local run of all 20 ids is in progress; hosted times, shard tails, and code-path evidence are collected. Profiling of the five slowest and the final table follow once that run finishes.

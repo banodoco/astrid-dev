@@ -1,0 +1,33 @@
+{
+ "card": "AG-B9d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict for three v3-manifest ids: is 'a v3 manifest must not declare extensions:' the current contract (then the product must move each block), or does v3 keep extensions.astrid (then the test is stale)?",
+ "cause": "CA32 (ci:C29): AssertionError '<pack>/pack.yaml: v3 manifest must not declare extensions:' for runpod (pack.yaml:990 extensions.astrid.output_result_exemptions), training (:44 extensions.astrid.generation_availability) and vibecomfy (:1107 extensions.astrid.skills.default). Product code may still read these blocks, so deleting them could change behaviour. The rendering row is not in this card: astrid/packs/rendering/pack.yaml is held live (dependable 125/128, R18 Plan 135 and fix branches).",
+ "ids": [
+  "tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[runpod]",
+  "tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[training]",
+  "tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[vibecomfy]"
+ ],
+ "scope": [
+  "tests/packs/test_portfolio_parity.py",
+  "astrid/packs/runpod/pack.yaml",
+  "astrid/packs/training/pack.yaml",
+  "astrid/packs/vibecomfy/pack.yaml"
+ ],
+ "evidence": "/root/ember/logs/f7efe996/ci/1_unit shard 6 _ 8 (ubuntu-latest).txt:68394.",
+ "notes": [
+  "For each block, name the product code that reads it (grep extensions / output_result_exemptions / generation_availability / skills default) and the commit that added it; name the commit that added the 'must not declare extensions' rule to the test and to the v3 schema or validator, and date them against each other.",
+  "Verdict per id: stale-test (rule predates a deliberate extensions.astrid block; cite it) or product-bug (the block must move to its v3 field; name the field, the readers to change and their hold status).",
+  "tests/packs/test_portfolio_parity.py is AG-P1b's fix scope: read only, and say whether a follow-up must wait for AG-P1b.",
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test, a commit that postdates the failing test lines) or citation (for retired), and whether any file it needs is held by Release 17 or reserved by Release 18.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown).",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.25,
+ "max_steps": 60
+}

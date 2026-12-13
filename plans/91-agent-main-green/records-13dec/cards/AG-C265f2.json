@@ -1,0 +1,31 @@
+{
+ "card": "AG-C265f2",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "scripts/gen_capability_index.py has a non-mutating --check (exit 1 when stale, 0 when fresh) and scripts/gen_tool_catalog.generate takes an optional selected_pack_ids filter (default: all packs), so the two existing tests pass unchanged.",
+ "cause": "gen_capability_index.py:198-206 defines only --target, and main() returns 0 on every path (`return 0 if any_updated else 0`, :227), so `--check` exits 2 (argparse) and a stale index is never reported. gen_tool_catalog.py:100 `generate()` takes no arguments, so a selected-pack catalog cannot be produced (TypeError). Both APIs are absent from all reachable history (`git log -S`); the tests came in with a68a62e47 (5 Nov 2026) from retained P02 7ecd212b / PK06 49230810 without their product side. No contract states the features were dropped. AG-C265 a1 diagnosis, spot-checked (both script sites read at f7efe996).",
+ "ids": [
+  "tests/test_skills_selected_composition.py::test_capability_index_check_is_non_mutating",
+  "tests/test_skills_selected_composition.py::test_tool_catalog_selection_preserves_declared_bindings"
+ ],
+ "scope": [
+  "scripts/gen_capability_index.py",
+  "scripts/gen_tool_catalog.py"
+ ],
+ "evidence": "AG-C265 a1 (agent-pytest.sh -v -rA): SystemExit 2 'unrecognized arguments: --check' (tests/test_skills_selected_composition.py:82); TypeError unexpected keyword 'selected_pack_ids' (:95). Issue draft /root/ember/issues/skills-generators-check-and-selection.md.",
+ "notes": [
+  "Product fix only; do not edit tests/test_skills_selected_composition.py or any other test. The two ids are the proof as written.",
+  "--check mirrors gen_tool_catalog.py:121-138: compute the block, compare with the target file, print and return 1 when stale, return 0 when fresh, and never write. Without --check keep today's write behaviour and messages; fix the always-0 return only if a caller or test states the intended code, otherwise leave it and report.",
+  "selected_pack_ids: optional keyword, default None = every discovered pack (today's output byte-for-byte); an empty tuple gives no tools; a tuple filters _tool_rows by pack id. Keep sorting, duplicate-id refusal and the hashes.",
+  "Owner question carried from the diagnosis (D5 if retired instead): freshness is already gated by scripts/reshape/check_doc_references.py:562-595 and no caller uses --check. If the reviewer rules the --check test retired, stop and hand back; do not delete it in this card.",
+  "Proof: the 2 ids, then every test file importing either script: tests/test_skills_selected_composition.py, tests/test_artifact_manifest.py, tests/test_tool_catalog_v3.py, tests/core/generation/test_generation_index.py, tests/reshape/test_check_doc_references.py; `python scripts/gen_tool_catalog.py --check` and the capability index regeneration leave the committed files unchanged.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

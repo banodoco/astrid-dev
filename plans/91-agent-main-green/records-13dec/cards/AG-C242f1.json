@@ -1,0 +1,34 @@
+{
+ "card": "AG-C242f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "Three RunPod guards read the current lock forms, the RETAINED_OPERATION_POLICY dict and the current watchdog vocabulary, keeping each guard exact.",
+ "cause": "test_models_lock_paths.py:32 asserts every lock path is truthy, but models.lock.json:375 (large-v3-turbo) is the valid web form with path null (engine_recipe.py:477-488). test_ratchet_invariants.py:144-152 reads only literal-set comparators, but adapter.py:661 compares against RETAINED_OPERATION_POLICY (adapter.py:504-507), so declared == set(). test_review_rest_v2.py:55-59 expects unknown/termination_authorised=unknown, but pod_watchdog.py:122-155 reports access=reachable and delete_permission=unproven_until_used. AG-C242 a1 diagnosis (with commit dates), spot-checked in the full clone.",
+ "source": "astrid-agent 4a89391f8 (16 Nov 2026, web-form Whisper lock row; lock test created 7a47044ef, 8 Nov); a5198a148 (14 Nov 2026, 'RunPod: one reuse-policy fence for every path that can spend or extend custody': RETAINED_OPERATION_POLICY, every operation classified; ratchet last changed ad02d5459, 12 Nov); 0460b621f (16 Nov 2026, 'Acknowledge armed watchdog after reachable pod probe': reachable/denied/unreachable plus delete_permission=unproven_until_used, test_pod_watchdog.py and SKILL.md updated; review test last changed ff496e739, 13 Nov).",
+ "ids": [
+  "tests/packs/runpod/test_models_lock_paths.py::test_every_lock_path_is_repo_relative_and_safe",
+  "tests/packs/runpod/test_ratchet_invariants.py::test_runpod_host_target_operations_match_manifest_metadata",
+  "tests/packs/runpod/test_review_rest_v2.py::test_terminate_action_is_not_write_permission"
+ ],
+ "scope": [
+  "tests/packs/runpod/test_models_lock_paths.py",
+  "tests/packs/runpod/test_ratchet_invariants.py",
+  "tests/packs/runpod/test_review_rest_v2.py"
+ ],
+ "evidence": "AG-C242 a1 (agent-pytest.sh -v -rA): large-v3-turbo path None; declared {claim,keep,ls,release,setup,status} == set(); 'reachable' == 'unknown'. Probe: RETAINED_OPERATION_POLICY keys equal the manifest's declared set; _report_identity returns reachable, probe_status 200, delete_permission unproven_until_used.",
+ "notes": [
+  "ID1: branch on the two forms of engine_recipe.py:477-479: null path only with repository and revision null and an https url; otherwise a repo-relative safe path. The guard stays on every row.",
+  "ID3: let the extractor resolve a Name comparator to the module-level RETAINED_OPERATION_POLICY dict keys; keep declared == operations exact (it must fail again if a key is removed).",
+  "ID4: expect 'reachable', methods ['GET'], probe_status 200, access=reachable and delete_permission=unproven_until_used; keep the claim that a terminate action on a GET does not prove write permission.",
+  "Do not touch test_every_runpod_exception_name_is_receipt_safe_or_explicitly_excluded (product bug, issue draft runpod-policy-mismatch-receipt-class.md) and do not add any name to an exclusion set.",
+  "Proof: the 3 ids, then the 3 files, tests/packs/runpod/test_pod_watchdog.py and tests/core/generation/test_engine_recipe.py -k lock.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

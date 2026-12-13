@@ -1,0 +1,34 @@
+{
+ "card": "AG-WC-L20",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The media-only render and timeline export/import Lanes tests build their timelines through the commit route instead of the retired composition-revisions write, and pass.",
+ "cause": "The fixtures publish through a route the Runtime retired: tests/integrations/test_media_only_render_without_remotion.py:116 POSTs /v1/projects/<p>/timelines/<t>/composition-revisions and asserts 200/201 at :92; the Runtime answers 410 retired_route ('Submit a timeline commit instead of the retired save route'; Runtime runtime_protocol/service.py:468 'legacy timeline writes are retired; submit EditCommands through commitTimeline', pin 35a1cda7). tests/sdk/test_timeline_export.py and tests/sdk/test_timeline_import.py hit the same RetiredRouteError / HTTP 410 (lanes:C95, C96).",
+ "source": "The Runtime contract at the Agent's pinned Runtime 35a1cda7 (runtime.lock.json; 7 Dec 2026): runtime_protocol/service.py:468 refuses legacy timeline writes with 410 retired_route and names commitTimeline as the replacement. The worker must quote the Runtime commit or Agent pin-bump commit that made this the pinned behaviour and show it postdates each file's last change (test_media_only_render_without_remotion.py: 48160c98, 29 Nov). If it does not, report kind unknown.",
+ "ids": [
+  "tests/integrations/test_media_only_render_without_remotion.py::test_a_media_only_render_without_remotion_pins_revision_r_and_is_rendered_by_ffmpeg",
+  "tests/integrations/test_media_only_render_without_remotion.py::test_a_task_selecting_remotion_is_admitted_and_then_fails_with_the_remotion_reason",
+  "tests/integrations/test_media_only_render_without_remotion.py::test_a_timeline_ffmpeg_refuses_fails_with_ffmpegs_reasons_and_the_remotion_fault",
+  "tests/integrations/test_media_only_render_without_remotion.py::test_a_timeline_with_a_render_tail_fails_with_ffmpegs_reason_and_the_remotion_fault",
+  "tests/integrations/test_media_only_render_without_remotion.py::test_an_sdk_shaped_film_with_an_audio_clip_is_rendered_by_ffmpeg_without_remotion",
+  "tests/sdk/test_timeline_export.py::test_export_plan_closure_equals_runtime_publish_manifest",
+  "tests/sdk/test_timeline_import.py::test_cross_realm_timeline_export_import_reload_and_reimport"
+ ],
+ "scope": [
+  "tests/integrations/test_media_only_render_without_remotion.py",
+  "tests/sdk/test_timeline_export.py",
+  "tests/sdk/test_timeline_import.py"
+ ],
+ "notes": [
+  "Keep these tests (Release 17 added test_an_sdk_shaped_film_with_an_audio_clip_is_rendered_by_ffmpeg_without_remotion here, so the authors treat them as current). Rebuild the fixture timeline through the SDK/commit path (EditCommands via commitTimeline), keeping what each test asserts about rendering/export/import.",
+  "Do not add a fake route or stub the Runtime service.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

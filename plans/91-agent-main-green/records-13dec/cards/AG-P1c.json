@@ -1,0 +1,41 @@
+{
+ "card": "AG-P1c",
+ "mode": "fix",
+ "kind": "retired",
+ "job": "ci",
+ "goal": "The `astrid timelines publish` CLI tests are retired with the commit that removed the verb cited, or the card reports that no such citation exists.",
+ "cause": "`publish` is no longer a choice of the timelines CLI: hosted ci:C12 'argparse.ArgumentError: argument command: invalid choice: publish (choose from import-scene, import, export, checkout ...)'. The same file already asserts that hints no longer say 'timelines publish' (tests/packs/timeline/test_cli_status_publish.py:511), while :515-:620 still invoke `publish main ...`.",
+ "ids": [
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_cas_refusal_is_not_retried_or_reported_as_success[False]",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_cas_refusal_is_not_retried_or_reported_as_success[True]",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_forwards_key_and_force_to_sdk_once",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_human_output_is_a_short_summary_and_json_keeps_the_envelope",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_of_a_clean_working_copy_publishes_nothing",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_partial_narration_error_preserves_receipt_and_does_not_retry[False]",
+  "tests/packs/timeline/test_cli_status_publish.py::test_publish_partial_narration_error_preserves_receipt_and_does_not_retry[True]"
+ ],
+ "scope": [
+  "tests/packs/timeline/test_cli_status_publish.py"
+ ],
+ "notes": [
+  "Find the commit that removed the `publish` subparser (start from dba6e4e7, 23 Oct 'G5 current-only retirement delta'; then `git log -S\"'publish'\" -- astrid/packs/timeline/cli*.py astrid/core/cli/domain_timelines.py` on a deeper fetch). It must postdate the test's last change (97cf9fb4, 1 Nov, a merge) or the rows fail the citation check; if so, report kind unknown and stop.",
+  "If publishing is still reachable another way (an SDK publish(), an App route), keep the CAS/partial-narration behaviour tests by retargeting them to that path instead of deleting (D5: never delete current behaviour).",
+  "argparse refusal is the user-facing refusal for a removed verb; name an existing test that asserts it, or keep one.",
+  "Prune card (D5): delete only the listed test functions; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (D10-json|D12|D5-R0|commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines.",
+  "Every deletion needs a citation: D5's support line, D10 (config/astrid-beta-capabilities.json line recording 'Moved to poms_packs'), D12, a commit that actually deletes or renames the missing thing (show it with git show <sha> -- <path>), or a covering test id that PASSES locally (redundant). A row without one is not deleted.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and if a user can still reach the old path today, keep or add a test that asserts the refusal (as with 410 retired_route).",
+  "If a test's subject is current behaviour and the moved/removed thing is only a sample input, retarget it to an in-tree equivalent instead of deleting (kind becomes stale-test for that id; say so in the report).",
+  "After deleting, `pytest --collect-only` on every touched file and every file that imports from it (pytest_plugins, from tests.x import) must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "No product code, no conftest change, no assertion edits in kept tests.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\".",
+  "Orchestrator ruling after attempt 1: this card is kind retired, not stale-test. Triage rule 3's retired row cites the retiring change itself: astrid-agent commit dba6e4e7 (23 Oct 2026) removed the `timelines publish` CLI verb (_configure_publish, _cmd_publish and CommandSpec('publish') in astrid/packs/timeline/cli.py). The 'postdates the test's last change' requirement belongs to stale-test only; a later merge that carried the old test along does not un-retire the verb.",
+  "D5 also requires a refusal test where a user could still reach the old path: test_publish_still_requires_a_revision_message already asserts the CLI refuses `publish` (invalid choice, exit 2) and passes; keep it unchanged.",
+  "So: delete only the 7 card test functions that drive `timelines publish`, cite dba6e4e7 in a short comment at the top of the file or in your report, and keep every other test in the file. If any of the 7 also covers behaviour that still exists via `timelines commit` and is not covered by a passing commit-equivalent test, name it and leave it."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

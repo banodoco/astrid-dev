@@ -1,0 +1,32 @@
+{
+ "card": "AG-C268",
+ "mode": "diagnose",
+ "kind": "flaky",
+ "job": "ci",
+ "goal": "The cause of the darwin-native failure 'candidate reconciliation budget ran out' in the audio render test: what consumed the 1 s reconciliation budget during the renderer's process-tree observation, and the smallest fix that removes the race without changing the budget.",
+ "cause": "AG-1 run 49066581873, darwin native, attempt 1: RendererInternalError 'render service failed: candidate reconciliation budget ran out after 1.088991s (did not stabilize before its deadline)'. Chain: service.py:430 _render_in_workspace -> :1059 _invoke_renderer -> :1992 _run_command -> transport.py:285 observe_tree(process, deadline=None) -> process_group.py:660 `with guard as transaction` -> custody_broker.py:3442 transaction.check_deadline() -> :2894 CustodyError. On darwin only, an ordinary command's observation is bounded (process_group.py:648-651): it takes a fresh _candidate_reconciliation_deadline of _CANDIDATE_RECONCILIATION_SECONDS = 1.0 (custody_broker.py:2879-2889) that covers lock acquisition, the census (_process_snapshot) and the walk. The job re-run (attempt 2) passed, and the test passed on base. Linux takes the unbounded path, so a local Linux run cannot reproduce it.",
+ "ids": [
+  "tests/packs/test_audio_render.py::AudioRenderTest::test_rendered_mp4_contains_audio_stream"
+ ],
+ "scope": [
+  "tests/packs/test_audio_render.py",
+  "astrid/core/execution/custody_broker.py",
+  "astrid/core/execution/process_group.py",
+  "astrid/core/rendering/transport.py"
+ ],
+ "evidence": "Failed: /root/ember/logs/ag1-09140fb2/first-attempt/11_darwin native.txt lines 2028-2304 and summary :4396. Passed: /root/ember/logs/ag1-09140fb2/ci/11_darwin native.txt :3877 (and /root/ember/logs/ag1-09140fb2/darwin-rerun.txt). FOLLOWUPS: failed in AG-1 run 49066581873 attempt 1, passed on the job re-run; passed in the base run.",
+ "notes": [
+  "Read both darwin logs side by side: what else ran in that worker at 04:39:45-46 (other tests' teardown, the renderer's child processes), and how long the darwin census takes (_process_snapshot's darwin path).",
+  "Answer: which step inside the bounded observation took the time (lock wait behind another thread's observation, the census itself, or a retry inside the walk), and whether the deadline should start after the lock is acquired or the census be taken once per observation, citing the commit that introduced the 1 s bound and its stated intent.",
+  "custody_broker.py and process_group.py are held (check the held-files list and name the holders); the fix proposal must say so.",
+  "Diagnose mode, kind flaky: read-only. Edit nothing. Find the cause of the intermittent failure; never propose a retry, a rerun, a longer timeout or budget, a looser deadline, or a skip/deselect. A fix that only makes the race less likely is not a cause.",
+  "Report: the exact sequence (thread/process, call site file:line) that produces the failure, why it depends on runner speed, a deterministic local reproduction if one exists (e.g. an injected delay at a named point in a scratch copy, not committed), the smallest fix with its files and their hold status, and what proof would show it (the AG-1 repeat input: 20 paired hosted trials).",
+  "The comparator must not absorb this id: do not propose adding it to any ceiling, baseline or known-flaky list.",
+  "Two hours of diagnosis at most.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "92c6e53356cf40fcedcc134c5a94685307dcc634",
+ "size": 0.5,
+ "max_steps": 80
+}

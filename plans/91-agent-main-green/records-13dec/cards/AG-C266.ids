@@ -1,0 +1,2 @@
+tests/test_skills_installed_composition.py::test_installed_core_help_profile_and_selected_empty_sync
+tests/test_skills_package_data.py::test_retained_integrations_flow_through_existing_sync_selection

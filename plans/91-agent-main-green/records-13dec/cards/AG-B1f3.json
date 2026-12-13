@@ -1,0 +1,36 @@
+{
+ "card": "AG-B1f3",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The generation discovery-scope ids pass with fixture packs that declare pack_api and with expectations that select their own pack rows rather than discovery's first row (now the core hivemind pack).",
+ "cause": "tests/core/generation/test_discovery_scope.py:20-33 _pack writes v3 packs without pack_api, so external packs are quarantined (astrid/pack_validation.py:74) and the 'studio' backend never registers (ValueError unknown backend key at astrid/core/model_catalog/schema.py:351, test :222). Discovery admits the runtime hivemind pack first (astrid/core/pack/discovery.py:736-747), so tests reading row [0] or counting all manifest loads see hivemind (:72, :88, :102, :177, :189, :205).",
+ "ids": [
+  "tests/core/generation/test_discovery_scope.py::test_changes_during_admission_do_not_publish_a_snapshot",
+  "tests/core/generation/test_discovery_scope.py::test_cli_scope_is_per_dry_run_and_is_reset_on_failure",
+  "tests/core/generation/test_discovery_scope.py::test_every_layer_and_same_size_manifest_edits_are_observed",
+  "tests/core/generation/test_discovery_scope.py::test_literal_project_root_does_not_alias_expanded_home",
+  "tests/core/generation/test_discovery_scope.py::test_model_registry_rediscovers_added_changed_and_duplicate_backends",
+  "tests/core/generation/test_discovery_scope.py::test_reuse_does_not_share_mutable_definitions",
+  "tests/core/generation/test_discovery_scope.py::test_symlinked_external_root_tracks_target_contents"
+ ],
+ "scope": [
+  "tests/core/generation/test_discovery_scope.py"
+ ],
+ "source": "pack_api requirement: astrid-agent 6cb3c6504 (5 Nov 2026, 'Connect retained pack CLI validation and build consumers'); hivemind-first: edaa8e7c1 (5 Nov 2026), intent stated at astrid/core/pack/discovery.py:736-739. The file's last change b50a4e196 (1 Nov 2026) predates both.",
+ "evidence": "Local: test_cli_scope_is_per_dry_run_and_is_reset_on_failure 2 == 1 at :72; test_reuse_does_not_share_mutable_definitions KeyError 'generation' :88; test_every_layer... [('hivemind','source')] != [('bundled','source')] :102; test_symlinked_external... and test_changes_during_admission... 'Hivemind' == 'Before' :177/:205; test_literal_project_root... ['hivemind'] == ['local'] :189; test_model_registry_rediscovers... ValueError unknown backend key 'studio' :222.",
+ "notes": [
+  "Add pack_api \"2.0\" to _pack (as tests/core/model_catalog/test_registry.py:1157). Select rows by pack id instead of [0], and count only the fixture pack's manifest loads in the cli-scope test; keep every count and identity assertion otherwise.",
+  "Not in this card: the four test_changed_tree_is_readmitted_and_invalid_inputs_fail_closed[*] ids (DID NOT RAISE: product strictness, see /root/ember/issues/pack-discovery-strict-admission.md). Do not change their pytest.raises; report their first failure after your change.",
+  "Do not edit astrid/.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "ATTEMPT 2 (Opus hiding review of attempt 1, binding). Follow every 'Retry must' step exactly; keep the hunks marked Legit; undo every hunk marked Hiding. Never replace an assertion with one that is weaker, filtered or always true. If an id cannot pass without that, leave it red and record its first failure.",
+  "## AG-B1f3: PARTIAL\n\nFile: tests/core/generation/test_discovery_scope.py. Source: pack_api 6cb3c6504; hivemind-first edaa8e7c1 (discovery.py:736-747). The card says: \"select rows by pack id instead of [0] ... keep every count and identity assertion otherwise\".\n\n| Location (head) | Old -> new | Ruling |\n|---|---|---|\n| :21 | `pack_api: \"2.0\"` added | LEGIT (6cb3c6504) |\n| :40-41, :95, :97, :185, :187, :216, :217 | `rows[0]` -> `_row(rows, \"demo\")` | LEGIT. The card prescribes this. A missing row still fails (StopIteration). |\n| :62-66 cli-scope | count only loads where `result.id == \"demo\"`. The counts 1/2/4/5/6 are unchanged | LEGIT. The card prescribes it, and the hivemind load would otherwise double every count. |\n| :207-212 admission | `calls`/trigger limited to demo. `calls == [\"Before\",\"After!\"]` kept | LEGIT. Without it, the hivemind load would fire the mid-admission write. |\n| **:108-111** (flagged :100) | `[(id,kind) for row in rows] == [bundled, local, extra, external]` -> the same list with `if row.id in {\"bundled\",\"local\",\"extra\",\"external\"}` | **TRUE-HIDING**. The test now accepts any unexpected extra row and no longer checks hivemind's position. A probe of the head code gives the exact current list: `[('hivemind','source'),('bundled','source'),('local','local'),('extra','extra'),('external','env')]`. |\n| **:196-200** literal root | `[ids] == [\"local\"]` -> filtered `== [\"local\"]`; `discover_pack_metadata(project_root=Path.home()/\"project\") == ()` -> filtered `if row.id == \"local\"` `== []` | **TRUE-HIDING**. The old second assertion said nothing at all is discovered through the expanded home. The new one only says no `local` row is, so any other leaked pack would pass. Probe: literal root gives `['hivemind','local']`, expanded home gives `['hivemind']`. |\n\n**Retry must** (no other change):\n- :108-111: `assert [(row.id, row.source_kind) for row in rows] == [(\"hivemind\",\"source\"), (\"bundled\",\"source\"), (\"local\",\"local\"), (\"extra\",\"extra\"), (\"external\",\"env\")]`, with a comment citing discovery.py:736-747 / edaa8e7c1.\n- :196-200: `assert [row.id for row in discover_pack_metadata(project_root=\"~/project\")] == [\"hivemind\", \"local\"]` and `assert [row.id for row in discover_pack_metadata(project_root=Path.home() / \"project\")] == [\"hivemind\"]`.\n\n---\n"
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

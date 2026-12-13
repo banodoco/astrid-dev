@@ -1,0 +1,1 @@
+tests/packs/rendering/test_scene_source_carry.py::test_persistent_renderer_forwards_final_props_callback

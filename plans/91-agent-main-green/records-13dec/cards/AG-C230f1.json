@@ -1,0 +1,27 @@
+{
+ "card": "AG-C230f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "test_missing_target_nodes_and_models_are_all_reported expects the readiness codes and fix scope entries.py now emits (missing_node_pack, user_env align fix) and still requires every missing node to be reported.",
+ "cause": "astrid/core/generation/entries.py:1369 reports a missing workflow node as code 'missing_node_pack' (missing models as missing_model, :1389) and the first fix is the user_env align command (:1399-1402); tests/core/generation/test_readiness_inputs_f04.py:322-324 expects 'missing_dependency' and scope 'read_only'. AG-C230 a1 diagnosis, spot-checked by line blame and commit order.",
+ "source": "astrid-agent bf4cde7b4 (1 Nov 2026 17:51, '047_ENGINE_ASSET_RECONCILE-r2: align locked managed generation assets', a descendant of the test commit) introduced code 'missing_node_pack' at entries.py:1369; 81bf6c83f (24 Nov 2026, 'P56 WS-0g: block deferred placement on unresolved imported node packs') introduced the user_env align fix at :1399-1402. The test last changed 93fb00da2 (1 Nov 2026 02:40), before both. Consistent: asset_gaps.py:174,197 and tests/core/generation/test_missing_model_attached.py:71-75 (passes) pin the user_env align fix.",
+ "ids": [
+  "tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported"
+ ],
+ "scope": [
+  "tests/core/generation/test_readiness_inputs_f04.py"
+ ],
+ "evidence": "AG-C230 a1 (agent-pytest.sh -v -rA): assert False (all codes missing_dependency) at :322; target_schema probe gave codes ['missing_node_pack', 'missing_node_pack'], nodes SaveImage/Texture, bytes [None, None], fixes scope user_env argv align --entry f04.",
+ "notes": [
+  "Change only :322-324 to the emitted code and the fix's scope/argv; keep the node-set equality, status 'blocked' and bytes assertions exact.",
+  "Proof: the id and the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

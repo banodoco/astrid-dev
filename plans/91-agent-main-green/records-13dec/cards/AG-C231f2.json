@@ -1,0 +1,32 @@
+{
+ "card": "AG-C231f2",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "astrid/core no longer names the 'build' hook outside workflows.py: publishes_source asks a workflows.py predicate whether the contribution declares a build hook, so the hook-name boundary guard passes with no change to publication behaviour.",
+ "cause": "astrid/core/generation/entries.py:1568 (publishes_source) reads contribution.fields.get('build'), added by 0b6aec086 (21 Nov, 'Keep workflow controller preparation behind pack hooks') after the guard test (974a50812/547ae7ab6/fe066bdc9, 9-10 Nov) that bans naming 'build'/'after_outputs' anywhere in astrid/core except workflows.py. Diagnosis: /root/ember/runs/AG-C231/a1/final.md (ID2).",
+ "source": "The guard test itself (tests/core/generation/test_run_local.py, the hook-name boundary) and workflows.py HOOKS (astrid/core/generation/workflows.py:23).",
+ "ids": [
+  "tests/core/generation/test_run_local.py::test_core_names_neither_build_nor_after_outputs"
+ ],
+ "scope": [
+  "astrid/core/generation/entries.py",
+  "astrid/core/generation/workflows.py"
+ ],
+ "evidence": "/root/ember/runs/AG-C231/a1/final.md",
+ "notes": [
+  "Add to astrid/core/generation/workflows.py one small public predicate (for example declares_hook(fields, name) or declares_build_hook(fields)) that returns bool(fields.get('build')) using the HOOKS names there. In entries.py publishes_source, replace contribution.fields.get('build') with a call to that predicate. Change nothing else: same truth table for publishes_source.",
+  "Keep the change as small as possible: two files, a few lines. Do not edit the guard test or any other test.",
+  "This file is edited by live Release 17 branches; the change lands only after the Release 17 cut, as a merge. Keep the diff minimal to avoid conflicts.",
+  "Proof: the id; then tests/core/generation/test_workflow_controller_hooks.py whole (its publishes_source tests at about :123) and tests/core/generation/test_run_local.py whole. Run with -v -rA and a non-loopback network block (a pytest plugin under $TMPDIR loaded with -p, reporting 0 external attempts).",
+  "Product change: it needs an X (GLM) confirm after verification.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "6a78960bced744d5d3cc31446fabfd47bf4449b6",
+ "size": 0.0625,
+ "max_steps": 25
+}

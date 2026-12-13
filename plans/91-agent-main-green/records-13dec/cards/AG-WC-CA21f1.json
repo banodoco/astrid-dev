@@ -1,0 +1,30 @@
+{
+ "card": "AG-WC-CA21f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The two pack write-path lint ids scan the schema-pack and task-worker sources that exist in this repository, and the lint still fails on a planted forbidden call.",
+ "cause": "tests/v10/test_pack_write_path_lint.py:31-36 lists _SCHEMA_PACKS ('timeline', 'shots', 'references') and _TASK_WORKER_ROOTS (video_editing/actions/cut, iteration/actions/assemble, editorial/actions/refine); :61-62 raises 'write-path lint did not scan every required source root' because worker_files is empty. astrid/packs/shots and astrid/packs/references were deleted by f25b3fa3a (PK-5, 7 Nov 2026; their code moved to core domain_shots/domain_references). The video_editing, iteration and editorial packs were removed by 5d841e305 (5 Nov 2026, 'Converge pack API 2.3 and retire verified migrated copies': 'Retire 434 tracked original pack/test files only after all 19 external copies at poms ...'). The lint file last changed bb76752b5 (16 Oct 2026). AG-WC-CA21 a1 diagnosis, spot-checked.",
+ "ids": [
+  "tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_calls_event_append_entrypoints",
+  "tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_takes_the_store_module_handle"
+ ],
+ "scope": [
+  "tests/v10/test_pack_write_path_lint.py"
+ ],
+ "source": "astrid-agent f25b3fa3a (7 Nov 2026, PK-5: delete astrid/packs/shots and astrid/packs/references) and 5d841e305 (5 Nov 2026: video_editing, iteration and editorial pack sources retired from this repository after their external copies were verified). Both postdate the lint's last change, bb76752b5 (16 Oct 2026).",
+ "notes": [
+  "This is a repository guard. The forbidden easy fix is shrinking or emptying what the guard scans so it passes vacuously, or dropping the 'did not scan every required source root' assertion. Remove a root only with its deletion citation above; keep the assertion that every listed root yields files.",
+  "If any of the shots/references or worker code still exists in this repository under a new path (e.g. a pack that writes through the schema timeline), retarget the root to it instead of dropping it; say which. Core modules (astrid/core/cli/domain_shots.py etc.) are not schema packs: do not add them unless a source says the lint covers core.",
+  "Show the guard still bites: in a scratch copy only (never committed), plant a pack_write_gateway/append_event call under astrid/packs/timeline and confirm both ids fail; report the output.",
+  "Do not touch any other CA21 guard, allowlist, baseline, rationale file, VERSION snapshot or tests/lanes.py: those ids are product drift (see /root/ember/issues/repository-guards-product-drift.md).",
+  "No product code.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

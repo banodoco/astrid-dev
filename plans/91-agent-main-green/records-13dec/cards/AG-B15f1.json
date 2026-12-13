@@ -1,0 +1,40 @@
+{
+ "card": "AG-B15f1",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "lanes",
+ "goal": "Shipped generation actions declare their action-scoped secrets, so FAL_KEY supplied through credential_source reaches the worker and the 11 production-path ids pass.",
+ "cause": "For action records, _required_secret_names (astrid/core/execution/generic_host.py:1939-1944) takes only metadata.declared_secrets, projected solely from the action's top-level `secrets` (astrid/core/execution/executor/actions.py:106), and says 'Do not widen these declarations from the capability matrix or legacy metadata fields'. _required_env_names (:1970-1980) still unions metadata.env, so FAL_KEY is injected and _fixed_worker_environment rejects it: HostError 'undeclared secret environment variable FAL_KEY' (:1996). No action in astrid/packs/generation/pack.yaml declares `secrets` (only legacy env/secrets_required, e.g. :194-197); the v3 schema allows actions.*.secrets (astrid/core/pack/schemas/v3/pack.json).",
+ "ids": [
+  "tests/integrations/test_generation_runtime_composition.py::test_production_i2i_command_uses_ordered_cas_through_https_connect_and_auth[False]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_i2i_command_uses_ordered_cas_through_https_connect_and_auth[True]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_qwen_edit_command_uses_ordered_cas_through_https_connect_and_auth[False]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_qwen_edit_command_uses_ordered_cas_through_https_connect_and_auth[True]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_runs_through_host_broker_http_substitute",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[0]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[1]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_t2i_command_uses_https_connect_and_auth[None]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[klein-4b]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[klein-9b]",
+  "tests/integrations/test_generation_runtime_composition.py::test_production_unified_edit_profiles_settle_variant_and_readback[qwen-inpaint]"
+ ],
+ "scope": [
+  "astrid/packs/generation/pack.yaml"
+ ],
+ "evidence": "Local lanes run: 11 ids FAILED 'HostError: undeclared secret environment variable FAL_KEY' at astrid/core/execution/generic_host.py:1996 (the [True] oversized variants surface it as a regex mismatch vs 'bounded body limit'). Hosted lanes:C15 the same.",
+ "notes": [
+  "Product side chosen: the manifest, not the host. generic_host.py states actions are the authority for their secrets (since 2caeb813f, 5 Nov 2026, 'Reconcile selected-pack execution with generation safety'), and generic_host.py is held (Plans 38, 125, 128, 132, H3 67, R18 Plan 32): do not edit it, nor actions.py.",
+  "For each generation action whose metadata lists secrets_required, add a top-level `secrets:` list with exactly those names (FAL_KEY; add others such as WAVESPEED_API_KEY only if that action's secrets_required names them). Leave metadata.env and secrets_required as they are: the tests assert metadata['secrets_required'] == ['FAL_KEY'].",
+  "Check astrid-dev#1254 if readable and quote its decision in the report; if it chose the host side instead, stop before editing.",
+  "If pack.yaml's digest is pinned anywhere (artifacts.json, runtime.lock.json, a pack lock or golden), stop and report: those files are held by H3/Plan 38/121/63.",
+  "Proof: the 11 ids, then tests/test_generic_host.py, tests/packs/generation/ and tests/core/pack/ (read-only regression run); report any id that changes state. The 14 duplicate-core-pack ids of AG-B15d stay red (not this card).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

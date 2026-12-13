@@ -1,0 +1,3 @@
+tests/packs/h3_av/test_workflow_model_urls.py
+tests/packs/h3_av/test_character_swap_cpu_boundary.py
+tests/packs/h3_av/test_static_mask_preflight.py

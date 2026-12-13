@@ -1,0 +1,45 @@
+{
+ "card": "AG-C238f1",
+ "mode": "fix",
+ "kind": "env",
+ "job": "lanes",
+ "goal": "The four dry-run-equals-live-run cells (transcribe x2, h3 x2) get the setup their entries require (a real audio_ref file, the generated h3 source imported into the project with its real digest, the h3 custom-node sources for local-managed) and then compare dry and live runs as the test already does.",
+ "cause": "Test setup in tests/integrations/test_dry_run_equals_live_run.py only. transcribe: SLOTS includes ('audio','transcribe') -> 'transcription', whose entry requires an audio_ref file, but PROMPTS (imported from tests/integrations/test_runpod_slot_path_cpu.py:79-84) has no transcribe entry and run() creates no audio (KeyError at :266). h3-attached: the request asset id sha256:137858... is not the digest of the ffmpeg-generated source.mp4 (15d35ab2...), which is never imported into the project, so resolve_media_handle refuses (astrid/sdk/media_handles.py:106 via astrid/sdk/generation.py:470). h3-local-managed: the cell uses pinned_managed_install (tests/integrations/_pinned_source.py:265, include_custom_sources=False), so engine_facts.custom_node_sources (astrid/core/generation/engine_facts.py:269-275) has no ComfyUI-H3-Motion-Context-MultiRef pin (ValueError at astrid/packs/h3_av/shared/generation.py:343). AG-C238 a1 diagnosis.",
+ "ids": [
+  {
+   "id": "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-attached]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-local-managed]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-attached]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-local-managed]",
+   "job": "lanes"
+  }
+ ],
+ "scope": [
+  "tests/integrations/test_dry_run_equals_live_run.py"
+ ],
+ "evidence": "AG-C238 a1 (agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout', 8 ids at f7efe996): KeyError ('audio','transcribe') at :266 (both transcribe cells); MediaHandleError at media_handles.py:106 (h3-attached); ValueError 'ComfyUI-H3-Motion-Context-MultiRef does not match worker pins' at h3_av/shared/generation.py:343 (h3-local-managed). First lines match hosted.",
+ "notes": [
+  "transcribe: in run() only, generate a short real audio file (ffmpeg, as the file already does for video) and pass it as audio_ref with a transcribe prompt defined in this file; never mock the transcription entry, its admission or the engine. If the next boundary needs trusted_inventory like tts/sfx, add it the same way those cells do.",
+  "h3-attached: mirror tests/integrations/test_runpod_dry_live_seam.py (~:134): import the generated source into the _drive project and rewrite the request copy's asset id to the actual digest. Do not weaken handle admission.",
+  "h3-local-managed: request pinned_h3_managed_install (include_custom_sources=True, defined at tests/integrations/test_runpod_slot_path_cpu.py:52, used the same way by test_runpod_dry_live_seam.py:95) for that cell only.",
+  "tests/integrations/test_runpod_slot_path_cpu.py (held stale, Plans 67/38) and tests/integrations/_pinned_source.py (held live, H3 66/67) are import-only: never edit them. astrid/packs/h3_av/** is H3-held.",
+  "The research saw git clone --shared failures locally (L24); the diagnosis found the clone steps succeed. If a cell then needs hosted ComfyUI fixtures, stop and route X.",
+  "Proof: the 4 ids, then every other cell of test_dry_run_equals_live_run (unchanged results).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q) and the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

@@ -1,0 +1,36 @@
+{
+ "card": "AG-A3b",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The pack-host interpreter identity tests pass because their staged source tree carries astrid/resources/astrid-beta-capabilities.json (and runtime.lock.json) where the product now looks.",
+ "cause": "astrid/sdk/host_bootstrap.py:1152-1155 resolves product_resource('astrid-beta-capabilities.json', ..., package_root=source_path / 'astrid/resources'); astrid/core/product_resources.py:7-14 tries installed, then package_root, then source, else raises \"Astrid resource 'astrid-beta-capabilities.json' is missing\" (hosted ci:C13 at product_resources.py:14). The fixture tree in tests/stage1/test_pack_host_interpreter_identity.py does not stage astrid/resources/. Both files exist in the repo's astrid/resources/.",
+ "source": "astrid-agent commit b15d27a0 (1 Nov 2026, 'fix: bind product data to the selected installation') with 97feee11 (same day, 'resolve installed product resources and host identity'): product data is read from the selected installation's astrid/resources. The test was last changed 7c4e6e29 (26 Oct 2026).",
+ "ids": [
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-None-False-False]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-None-False-True]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-other-False-False]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-other-False-True]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-selected-False-True]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-None-False-False]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-None-False-True]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-other-False-False]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-other-False-True]",
+  "tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-selected-False-True]"
+ ],
+ "scope": [
+  "tests/stage1/test_pack_host_interpreter_identity.py"
+ ],
+ "notes": [
+  "Stage the real resource files (copied from the repo's astrid/resources/) into the fixture's source tree at astrid/resources/. Do not set ASTRID_CAPABILITY_MATRIX_PATH or any env var that bypasses the lookup under test.",
+  "The installer-test half of this cause (tests/test_installer_platforms.py, test_installer_schema.py, test_installer_bootstrap_schema.py) is held by Plan 09: do not touch them.",
+  "Do not edit astrid/sdk/host_bootstrap.py (held by Plans 38 and 32) or product_resources.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q). Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 50
+}

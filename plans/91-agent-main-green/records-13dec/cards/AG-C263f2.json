@@ -1,0 +1,30 @@
+{
+ "card": "AG-C263f2",
+ "mode": "fix",
+ "kind": "product-bug",
+ "job": "ci",
+ "goal": "A missing runtime_protocol import during doctor's data-root resolution is reported inside the diagnostic bundle (doctor-unknown-shared, runtime_unavailable), not as an unstructured traceback on stderr.",
+ "cause": "dispatch.py:313 resolve_runtime_data_root() -> storage_root.py:110 -> installer/core.py -> installer/boot_restore.py:12 imports runtime_protocol; the ModuleNotFoundError escapes `except (RuntimeCLIError, ValueError)` at dispatch.py:326 into gateway __init__.py:107-112 as 'unstructured ... No module named runtime_protocol'. tests/test_public_boundary.py:149-150 and its fixture (problemCode runtime_unavailable, boundary runtime-contact) require it to stay in the bundle. AG-C263 a1 diagnosis. Issue draft doctor-missing-runtime-escapes-bundle.md.",
+ "ids": [
+  "tests/test_public_boundary.py::test_actual_cli_diagnostics_missing_runtime_protocol_stays_in_bundle"
+ ],
+ "scope": [
+  "astrid/core/gateway/dispatch.py",
+  "astrid/__init__.py",
+  "astrid/core/execution/persistent_supervisor.py"
+ ],
+ "evidence": "AG-C263 a1: stderr 'unstructured ... original_type ModuleNotFoundError' vs assert stderr == '' at tests/test_public_boundary.py:164; probe under -S reproduces the frame chain above.",
+ "notes": [
+  "Catch the missing-Runtime import on that path and route it to the existing diagnostic branch (diagnostics.py:96 _failure_from builds the doctor-unknown-shared bundle the fixture expects). Catch ModuleNotFoundError only where runtime_protocol is the missing module (check exc.name), not every ImportError.",
+  "D6: an X check confirms the defect before landing.",
+  "Proof: the id and all of tests/test_public_boundary.py, then every test file importing astrid.core.gateway.dispatch (grep).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "ATTEMPT 2: attempt 1's dispatch.py guard is correct but not enough. The unstructured ModuleNotFoundError('runtime_protocol') now escapes earlier, from astrid/__init__.py _configure_process_control -> astrid/core/execution/persistent_supervisor.py:17, before doctor runs. Make that import path fail inside the same doctor bundle: a lazy or guarded import, so a missing runtime_protocol becomes the structured runtime_unavailable result. Never swallow the error silently, never change the test, and keep stderr empty only because the bundle reports it. Keep attempt 1's dispatch.py change. Prove: the card id passes; tests/test_public_boundary.py passes as a whole; tests/core/gateway/test_doctor_bundle.py is unchanged. Product change: an X confirmation follows (D6)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,1 @@
+tests/integrations/test_e2_publication_contract_roundtrip.py::test_publication_contract_producer_upload_fenced_settlement_roundtrip

@@ -1,0 +1,2 @@
+tests/core/generation/test_workflow_auto_placement_proof.py
+tests/core/generation/test_readiness_missing_models.py

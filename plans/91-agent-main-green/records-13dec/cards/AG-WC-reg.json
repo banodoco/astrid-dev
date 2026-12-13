@@ -1,0 +1,44 @@
+{
+ "card": "AG-WC-reg",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written diagnosis of the rendering-registry tests ('unknown renderer id local.renderer / conflictrender.renderer / rendering.remotion') that says whether the fixtures' schema_version 2 renderer packs are retired layout (port/retire) or the registry lost behaviour.",
+ "cause": "tests/core/rendering/test_registry.py:86 writes schema_version 2 fixture packs; the registry no longer finds the fixture renderers/finalizers or picks a different priority (hosted ci:C17 and Wave C clusters C123-C137). The research moved this out of AG-A2 (not a missing CI input). Product file astrid/core/rendering/registry.py is held by dependable Plans 125/128.",
+ "ids": [
+  "tests/core/rendering/test_registry.py::test_alias_cycle_is_rejected_as_structured_registry_error",
+  "tests/core/rendering/test_registry.py::test_cross_pack_alias_fallback_is_rejected_by_v2_ownership",
+  "tests/core/rendering/test_registry.py::test_cross_pack_shared_alias_is_rejected_by_v2_ownership",
+  "tests/core/rendering/test_registry.py::test_cross_pack_two_hop_alias_to_env_is_rejected_by_v2_ownership",
+  "tests/core/rendering/test_registry.py::test_cross_pack_two_hop_alias_to_missing_is_rejected_by_v2_ownership",
+  "tests/core/rendering/test_registry.py::test_default_loader_returns_all_three_registry_types",
+  "tests/core/rendering/test_registry.py::test_discovery_is_static_and_never_imports_or_executes_backend_code",
+  "tests/core/rendering/test_registry.py::test_manifest_permission_not_declared_by_pack_is_ineligible",
+  "tests/core/rendering/test_registry.py::test_priority_index_selects_the_lowest_index_and_conflicts_are_reported",
+  "tests/core/rendering/test_registry.py::test_renderer_manifest_cannot_register_the_facade_id",
+  "tests/core/rendering/test_registry.py::test_resolve_evidence_has_required_selection_and_trust_shape",
+  "tests/core/rendering/test_registry.py::test_same_pack_conflict_report_is_deterministic",
+  "tests/core/rendering/test_registry.py::test_source_and_project_local_candidates_are_executable",
+  "tests/core/rendering/test_registry_matrix.py::test_cross_layer_precedence_winner_is_recorded_in_evidence_and_conflicts",
+  "tests/core/rendering/test_registry_matrix.py::test_cross_pack_alias_to_absent_canonical_fails_v2_admission",
+  "tests/core/rendering/test_registry_matrix.py::test_cross_pack_qualified_id_squatting_is_rejected_deterministically",
+  "tests/core/rendering/test_registry_matrix.py::test_env_candidate_cannot_shadow_eligible_extra_in_natural_discovery_order",
+  "tests/core/rendering/test_registry_matrix.py::test_ineligible_duplicate_manifest_is_excluded_from_conflicts_and_execution",
+  "tests/core/rendering/test_registry_matrix.py::test_multiple_conflicts_are_reported_in_deterministic_key_order",
+  "tests/core/rendering/test_registry_matrix.py::test_permission_deficiency_reason_lists_all_missing_permissions_sorted",
+  "tests/core/rendering/test_registry_matrix.py::test_resolve_evidence_records_canonical_selection_and_eligibility",
+  "tests/core/rendering/test_registry_matrix.py::test_static_load_and_read_surface_never_imports_fixture_backend_modules"
+ ],
+ "scope": [
+  "tests/core/rendering/test_registry.py",
+  "tests/core/rendering/test_registry_matrix.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Name which ids are fixed by porting fixtures to v3 (a test-only N card, source = the v2 retirement commit 71d43e00 if it postdates the tests) and which need registry.py (held).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

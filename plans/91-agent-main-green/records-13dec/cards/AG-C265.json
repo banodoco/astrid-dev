@@ -1,0 +1,36 @@
+{
+ "card": "AG-C265",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 11 skills and agent profile id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/test_skills_selected_composition.py (3): ci:C12 CA11: argparse.ArgumentError: argument command: invalid choice: 'publish' (choose from 'import-scene', 'import', 'ex; ci:C376: StopIteration; ci:C377: TypeError: generate() got an unexpected keyword argument 'selected_pack_ids' | tests/test_omp_agent.py (3): ci:C363: assert '{\\n  \"entry\"...d\": null\\n}\\n' == ''; ci:C362: assert '<path> in \"Custom guidance\\n\\nHivemind contributor login status: not logged in. Public Hivemind search; ci:C361: AssertionError: assert (True and False) | tests/test_skills_cli.py (2): ci:C84: KeyError: \"unknown pack(s): ['foley']\" | tests/test_skills_developer.py (3): ci:C372: AssertionError: assert False; ci:C371: assert 'developer' in ('_core', 'rendering', 'setup', 'timeline', 'vibecomfy'); ci:C373: AssertionError: assert False. Ceiling cause: CA11.",
+ "ids": [
+  "tests/test_skills_selected_composition.py::test_capability_index_check_is_non_mutating",
+  "tests/test_skills_selected_composition.py::test_selected_declarations_drive_views_and_mcp",
+  "tests/test_skills_selected_composition.py::test_tool_catalog_selection_preserves_declared_bindings",
+  "tests/test_omp_agent.py::test_generate_managed_dry_run_without_comfyui_returns_target_not_ready",
+  "tests/test_omp_agent.py::test_installed_prompt_notice_preserves_overrides_and_names_packaged_skills",
+  "tests/test_omp_agent.py::test_packaged_profile_resolves_skills_inside_selected_installation",
+  "tests/test_skills_cli.py::test_external_dir_off_dry_run_is_read_only_through_cli[install]",
+  "tests/test_skills_cli.py::test_external_dir_off_dry_run_is_read_only_through_cli[sync]",
+  "tests/test_skills_developer.py::test_default_sync_installs_developing_astrid_but_not_the_developer_skills",
+  "tests/test_skills_developer.py::test_developer_pack_declares_developing_astrid_and_developer_only_extras",
+  "tests/test_skills_developer.py::test_developer_sync_installs_resolves_survives_resync_and_uninstalls"
+ ],
+ "scope": [
+  "tests/test_skills_selected_composition.py",
+  "tests/test_omp_agent.py",
+  "tests/test_skills_cli.py",
+  "tests/test_skills_developer.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "These ids sit in ci:C12, whose top message is the timelines 'publish' argparse error; they are AG-P1 false prune leads (keeps, not prunes). Find each id's own argparse failure (changed script/CLI options) and its source.",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 80
+}

@@ -1,0 +1,1 @@
+tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported

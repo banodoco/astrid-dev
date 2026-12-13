@@ -1,0 +1,2 @@
+tests/integrations/test_runpod_host_endpoint_r5.py::test_runtime_claim_binds_one_endpoint_and_delivers
+tests/journeys/test_cross_client.py::test_marker_executor_registers_runs_once_and_settles_a_png

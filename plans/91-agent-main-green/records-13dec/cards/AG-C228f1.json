@@ -1,0 +1,31 @@
+{
+ "card": "AG-C228f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The four -m private leaf command ids launch a module inside the selected pack namespace, so the host reaches network startup and each param asserts what it asserts today.",
+ "cause": "The fixture _command (tests/core/execution/test_private_network_command.py:34) passes ['-m', 'command'] for pack leaf; selected-pack commands must name astrid.packs.<pack_id>[.x] (astrid/core/pack/imports.py:278-282), and the host refuses before environment setup (astrid/core/execution/generic_host.py:10343-10347, HostError 'external command module is outside selected pack namespace'), so network startup (test :77/:81) is never reached. The -c variants pass. Passing precedent: tests/core/execution/test_generic_host_child_bridge_d18.py:1124-1125 uses -m astrid.packs.bridge.command. AG-C228 a1 diagnosis, spot-checked (imports.py and generic_host.py lines, blame).",
+ "source": "astrid-agent edaa8e7c1 (5 Nov 2026, 'Port retained pack framework and transaction baseline') and 77b55f83c (16 Nov 2026, 'Fix source selected-pack command paths') wrote the namespace rule at imports.py:260-285; 2caeb813f (5 Nov 2026, 'Reconcile selected-pack execution with generation safety') added the refusal before setup at generic_host.py:10343-10347. The fixture and test last changed 91372e984 / f3149f843 (1 Nov 2026), before them.",
+ "ids": [
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[None--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[changed_hook--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_hook--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_policy--m]"
+ ],
+ "scope": [
+  "tests/core/execution/test_private_network_command.py"
+ ],
+ "evidence": "AG-C228 a1 (agent-pytest.sh -v -rA): [None--m] HostError at generic_host.py:10347 via imports.py:282; [changed_hook/missing_hook/missing_policy--m] AssertionError at :77 (got the namespace message, expected 'astrid network startup failed'); the three -c variants pass.",
+ "notes": [
+  "Change only the -m form of _command: lay the module out so it imports as astrid.packs.leaf.command (the D18 pattern) and pass ['-m', 'astrid.packs.leaf.command']; keep root/command.py content and every assertion. The diagnosis did not execute the edited form: if the namespace cannot be satisfied from the fixture's pack root, stop and report.",
+  "Do not edit generic_host.py or imports.py (held).",
+  "Proof: the 4 ids, then the whole file (all -c params still pass).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}

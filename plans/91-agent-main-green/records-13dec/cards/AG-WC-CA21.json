@@ -1,0 +1,52 @@
+{
+ "card": "AG-WC-CA21",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A per-guard verdict for the repository guards and ratchets: the product drift each reports, the commit that introduced it, and whether the fix is in the code or a cited decision that moved the boundary.",
+ "cause": "Guard/ratchet tests report real drift in product code, e.g. 'astrid/core/cli/domain_timelines.py imports forbidden module astrid.packs...' (tests/reshape/test_compare_baselines.py:230,241), 'Unexpected top-level .py file: astrid/console.py' and giant files without rationale (tests/test_structure_contracts.py:787,1009), 'core pack-boundary ratchet grew' (test_core_pack_boundary_guard.py:16), 'API changed: bump VERSION and append a snapshot' (tests/stage1/test_pack_api_surface.py:85), bare os.environ in core (test_env_vars_conformance.py), a hand-written skip (test_skip_policy.py:82), a new side store (test_user_state_side_stores.py:64), os.geteuid outside the platform boundary (test_platform_boundary.py:70), write-path lint roots (tests/v10/test_pack_write_path_lint.py:62).",
+ "ids": [
+  "tests/core/execution/test_platform_boundary.py::test_agent_native_process_and_lock_boundary",
+  "tests/reshape/test_compare_baselines.py::test_structure_baseline_script_runs_directly_from_outside_the_checkout",
+  "tests/reshape/test_compare_baselines.py::test_tree_has_no_new_structure_violations",
+  "tests/reshape/test_repo_hygiene.py::test_live_tree_passes_repo_hygiene",
+  "tests/stage1/test_pack_api_surface.py::test_frozen_surface_and_version_history",
+  "tests/test_core_pack_boundary_guard.py::test_core_pack_boundary_ratchet_holds",
+  "tests/test_core_provider_neutrality.py::test_provider_and_engine_mentions_in_core_do_not_grow",
+  "tests/test_core_util_surface.py::test_duplicate_core_hash_and_timestamp_helpers_remain_collapsed",
+  "tests/test_env_vars_conformance.py::TestNoBareStringAccess::test_no_catalogued_bare_strings_in_core",
+  "tests/test_n1_permission_boundary_guard.py::test_production_uses_platform_boundary_for_permission_decisions",
+  "tests/test_skip_policy.py::test_no_test_file_skips_by_hand",
+  "tests/test_structure_contracts.py::test_giant_file_inventory_matches_rationale",
+  "tests/test_structure_contracts.py::test_real_repo_top_level_matches_structure_constants",
+  "tests/test_user_state_side_stores.py::test_tree_ratchet_holds",
+  "tests/v10/test_authority_lint.py::test_live_repository_tree_passes_authority_lint",
+  "tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_calls_event_append_entrypoints",
+  "tests/v10/test_pack_write_path_lint.py::test_schema_pack_code_never_takes_the_store_module_handle"
+ ],
+ "scope": [
+  "tests/test_structure_contracts.py",
+  "tests/test_core_pack_boundary_guard.py",
+  "tests/reshape/test_compare_baselines.py",
+  "tests/test_core_util_surface.py",
+  "tests/test_n1_permission_boundary_guard.py",
+  "tests/core/execution/test_platform_boundary.py",
+  "tests/test_env_vars_conformance.py",
+  "tests/test_skip_policy.py",
+  "tests/stage1/test_pack_api_surface.py",
+  "tests/v10/test_authority_lint.py",
+  "tests/v10/test_pack_write_path_lint.py",
+  "tests/reshape/test_repo_hygiene.py",
+  "tests/test_user_state_side_stores.py",
+  "tests/test_core_provider_neutrality.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "HIGHEST HIDING RISK: never propose growing an allowlist, ratchet, baseline, rationale file or VERSION snapshot unless a source (plan task, brief line, decision) states the new layout is intended; quote it.",
+  "For each guard name the offending product file, the commit that introduced the drift, and whether that file is held by Release 17 (domain_timelines.py and console.py are).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

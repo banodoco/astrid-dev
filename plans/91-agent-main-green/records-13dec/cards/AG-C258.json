@@ -1,0 +1,39 @@
+{
+ "card": "AG-C258",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 5 stage1 gates id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/stage1/test_media_handoff_render_boundary.py (1): lanes:C100 L26: AssertionError: {'executor_id': 'rendering.render', 'missing_binaries': [], 'returncode': N, 'skipped': False, | tests/stage1/test_runtime_client_cutover.py (1): lanes:C101 L28: AssertionError: assert not ({'install', 'rollback', 'uninstall', 'update'} & {'add', 'agent-index', 'check', ' | tests/stage1/test_core_import_authority.py (2): ci:C9: subprocess.CalledProcessError: Command '['tar', '-xOf', '<path> 'package/dist/chunk-ANLVBEHN.js']' returned no | tests/stage1/test_generic_host_process_bootstrap_luna.py (1): ci:C308: assert N > N. Ceiling cause: L26, L28.",
+ "ids": [
+  {
+   "id": "tests/stage1/test_media_handoff_render_boundary.py::test_host_derived_registry_reaches_canonical_remotion_executor_process",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/stage1/test_runtime_client_cutover.py::test_retired_public_commands_are_absent",
+   "job": "lanes"
+  },
+  "tests/stage1/test_core_import_authority.py::test_sdk_dry_run_is_manifest_only_and_does_not_load_runtime_authority",
+  "tests/stage1/test_core_import_authority.py::test_sdk_orchestrator_dry_run_is_manifest_only",
+  "tests/stage1/test_generic_host_process_bootstrap_luna.py::test_generic_host_process_preflights_and_reports_readiness"
+ ],
+ "scope": [
+  "tests/stage1/test_media_handoff_render_boundary.py",
+  "tests/stage1/test_runtime_client_cutover.py",
+  "tests/stage1/test_core_import_authority.py",
+  "tests/stage1/test_generic_host_process_bootstrap_luna.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "L26 renderer toolchain/package drift: name the package and version each side expects (Remotion, @banodoco packages, Node). If the cause is the worker env (Node 20.19.4, npm cache), say env and stop.",
+  "L28: a refusal test (retired public commands still exposed). Never retire a refusal test; decide product (the commands should be gone) or stale (a cited decision keeps them).",
+  "Hosted ci:C9 cluster (tar -xOf chunk) is not this file's cause: no chunk read here (AG-A3 note). Find the subprocess's real failure.",
+  "Lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

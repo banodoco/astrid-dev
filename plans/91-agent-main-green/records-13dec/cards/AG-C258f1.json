@@ -1,0 +1,34 @@
+{
+ "card": "AG-C258f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The two stage1 dry-run/bootstrap tests use a pack and executor that ship (understanding and editorial moved to poms_packs), and the dry-run test of the retired h3_av.transform orchestrator is deleted with its citation.",
+ "cause": "understanding.understand is not in the default executor registry (subprocess dies at discovery.py:584, test :352); --pack-root points at astrid/packs/editorial (test_generic_host_process_bootstrap_luna.py:33), which no longer exists, so the host registers 0 capabilities; h3_av.transform is not an orchestrator any more (discovery.py:801). astrid-beta-capabilities.json:1132 and :1026 record both packs as 'Moved to poms_packs'. AG-C258 a1 diagnosis, dated.",
+ "source": "astrid-agent 97feee116 (1 Nov 2026) and ee39c2eb5 (9 Nov 2026, 'Matrix: packs that moved to poms_packs are optional and name their pack') record understanding and editorial as external (astrid/resources/astrid-beta-capabilities.json:1020-1030, 1126-1136); the tests last changed ad9f131cf (31 Aug) and cebd5f3b8 (8 Sep). Retired: 3079370d5 (9 Nov 2026, Plan 32 T6b-3); tests/core/test_orchestrator_manifest_schema.py:94 'h3_av.transform was the last built-in local orchestrator'; that test last changed 25408e3b0 (16 Oct).",
+ "ids": [
+  "tests/stage1/test_core_import_authority.py::test_sdk_dry_run_is_manifest_only_and_does_not_load_runtime_authority",
+  "tests/stage1/test_core_import_authority.py::test_sdk_orchestrator_dry_run_is_manifest_only",
+  "tests/stage1/test_generic_host_process_bootstrap_luna.py::test_generic_host_process_preflights_and_reports_readiness"
+ ],
+ "scope": [
+  "tests/stage1/test_core_import_authority.py",
+  "tests/stage1/test_generic_host_process_bootstrap_luna.py"
+ ],
+ "evidence": "AG-C258 a1: CalledProcessError exit 1 at test_core_import_authority.py:345 and :381; 'assert 0 > 0' at test_generic_host_process_bootstrap_luna.py:54. Probes: a dry run of generation.generate_audio returns ok True, dry_run True, no output; the generic host on astrid/packs/generation reports 9 ready capabilities.",
+ "notes": [
+  "dry-run id: invoke a shipped executor (generation.generate_audio with its manifest inputs) instead of understanding.understand; keep 'manifest only, no runtime authority' assertions exact.",
+  "bootstrap id: --pack-root astrid/packs/generation; keep capability_count > 0 and the readiness assertions.",
+  "orchestrator id (retired): delete test_sdk_orchestrator_dry_run_is_manifest_only citing 3079370d5; covering refusal: tests/core/test_orchestrator_manifest_schema.py::test_no_builtin_local_orchestrator_remains_and_every_pack_manifest_validates_against_json_schema.",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "Proof: the 2 retargeted ids pass, the deletion is listed, both files whole and tests/core/test_orchestrator_manifest_schema.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

@@ -1,0 +1,30 @@
+{
+ "card": "AG-B19df1m1f1",
+ "mode": "fix",
+ "kind": "flaky",
+ "job": "lanes",
+ "goal": "The device-ambient case waits for the endpoint-ownership refusal receipt itself, not for any receipt, so a late write for the first successful attempt cannot wake it before the refusal is recorded.",
+ "cause": "The wrapper at tests/integrations/test_managed_host_preparation.py:284 sets receipt_written after any terminal write while the shared result file exists. The product records the Runtime failure first (astrid/core/execution/generic_host.py:11693) and writes the refusal receipt later (:13877); a late write for the first successful attempt (:12171 or :14000) can set the event first, so line 380 reads result.json with error=None (TypeError: 'NoneType' object is not subscriptable). Diagnosis: /root/ember/runs/AG-B19df1m1/a1/final.md (2 of 5 isolated runs failed).",
+ "source": "Current product order in generic_host.py (record failure :11693, receipt :13877); the test's own expectation at :372-380 (8cebc4e2a, 14 Nov).",
+ "ids": [
+  "tests/integrations/test_managed_host_preparation.py::test_managed_host_prepares_before_sandboxed_worker[device-ambient]"
+ ],
+ "scope": [
+  "tests/integrations/test_managed_host_preparation.py"
+ ],
+ "evidence": "/root/ember/runs/AG-B19df1m1/a1/final.md",
+ "notes": [
+  "Add a separate threading.Event that the wrapper sets only after a completed write whose result.json has error.code == 'endpoint_ownership'. In the device-ambient block, wait on that event instead of receipt_written at about line 378, with the SAME timeout value (10 seconds) the current wait uses. Do not change the timeout number or add any retry, loop or sleep.",
+  "Keep the assertion at line 380 and every other assertion exactly as they are.",
+  "Keep receipt_written for the other cases unchanged.",
+  "Proof: run the id alone 10 times and the whole file once, each with the lanes filter and a non-loopback network block (a pytest plugin under $TMPDIR loaded with -p, reporting 0 external attempts). Report pass counts before (on the base, 5 runs) and after. This card is kind flaky: it will also owe 20 paired hosted trials before it counts as fixed.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "0d48df9eb5f1ed143582320f96229824baf48e2c",
+ "size": 0.0625,
+ "max_steps": 25
+}

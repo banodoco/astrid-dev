@@ -1,0 +1,2 @@
+tests/packs/test_pack_migration_m4_shells.py	retired	D10 (plans/91-agent-main-green/inputs.md) and config/astrid-beta-capabilities.json "Moved to poms_packs" lines
+tests/packs/test_pack_run_cli_choices.py	retired	D10 (plans/91-agent-main-green/inputs.md) and config/astrid-beta-capabilities.json "Moved to poms_packs" lines

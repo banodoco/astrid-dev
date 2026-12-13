@@ -1,0 +1,4 @@
+tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-attached]
+tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[audio/transcribe-local-managed]
+tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-attached]
+tests/integrations/test_dry_run_equals_live_run.py::test_dry_run_equals_live_run[video/h3-local-managed]

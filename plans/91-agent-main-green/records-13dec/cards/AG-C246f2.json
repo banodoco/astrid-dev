@@ -1,0 +1,27 @@
+{
+ "card": "AG-C246f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The persistent-renderer test writes the timeline file the renderer now reads for its frame-session identity, and keeps its callback assertion.",
+ "cause": "composed_frame.py:756 reads self.timeline_path for renderer_environment_identity; the test never writes timeline.json (FileNotFoundError). AG-C246 a1 diagnosis, spot-checked and dated.",
+ "source": "astrid-agent d4665c5c3 (5 Nov 2026, 'Port retained core-pack consumers without moving-pack overlap') added frame_session_identity=renderer_environment_identity(json.loads(self.timeline_path.read_text())) at composed_frame.py:756. The test last changed de62afbbb (20 Oct 2026).",
+ "ids": [
+  "tests/packs/rendering/test_scene_source_carry.py::test_persistent_renderer_forwards_final_props_callback"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_scene_source_carry.py"
+ ],
+ "evidence": "AG-C246 a1: FileNotFoundError .../timeline.json at composed_frame.py:756; probe with timeline.json written gives observed [({'final': True}, (3,))].",
+ "notes": [
+  "Write a minimal valid timeline.json at the path the renderer is given (:355) before constructing it; no assertion change. Use real timeline content the identity function accepts, not a stub that bypasses it.",
+  "Proof: the id; then the whole file, reporting which other ids fail before and after (the file has unrelated local failures).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

@@ -1,0 +1,41 @@
+{
+ "card": "AG-C256f1",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The checkout-history test expects the persisted 'acknowledged' state key, and the v2 effect-binding undo/redo test selects tracks by id now that every track is labelled and the Runtime seeds V1/A1.",
+ "cause": "checkout: sync.py:1405-1412 persists an 'acknowledged' map for explicit-key and external-pending flights; :75 asserts the exact key set without it ('Extra: acknowledged'). commit_provider: capture.py:280 stamps label_track_with_id on every new track and the Runtime bootstrap seeds labelled V1/A1 tracks, so positional tracks[0]/[1] no longer mean authored one/two (:81 \"assert 'label' not in {... 'id': 'V1'}\"); the undo itself restored labels correctly. AG-C256 a1 diagnosis, dated.",
+ "source": "astrid-agent e41817f8a (31 Oct 2026, 'fix: recover interrupted cross-actor pending closure': sync.py:1405-1408 acknowledged state); the checkout test last changed f3afc274b (20 Oct 2026). 8c026af80 (18 Nov 2026, 'Label tracks with their id wherever a whole-document candidate or new track ...', capture.py:280); the commit-provider test last changed 78f4ef0d1 (23 Oct 2026).",
+ "ids": [
+  {
+   "id": "tests/sdk/test_timeline_commit_provider_runtime.py::test_public_undo_redo_persists_v2_effect_bindings[False]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/sdk/test_timeline_commit_provider_runtime.py::test_public_undo_redo_persists_v2_effect_bindings[True]",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/sdk/test_timeline_checkout_history.py::test_checkout_accepted_inverse_reload_retry_and_redo_leave_draft_untouched",
+   "job": "ci"
+  }
+ ],
+ "scope": [
+  "tests/sdk/test_timeline_checkout_history.py",
+  "tests/sdk/test_timeline_commit_provider_runtime.py"
+ ],
+ "evidence": "AG-C256 a1: checkout 'AssertionError ... Extra: acknowledged' at :75; lanes commit_provider both params at :81; probe: authored tracks restored to label 'one', remainder of the test passed.",
+ "notes": [
+  "checkout: add 'acknowledged' to the exact key set (source e41817f8a); keep the set exact.",
+  "commit_provider: select tracks by id instead of position; assert track one's label restored to 'one' and two keeps 'Two'; keep the undone == born equality and the effect-binding assertions.",
+  "Do not touch tests/sdk/test_timeline_selected_schema_runtime.py (AG-A7e scope) or test_timeline_current_union_schema.py (uncarded).",
+  "Proof: the 3 ids (ci and lanes commands), then both files.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q); lanes ids need the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

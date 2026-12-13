@@ -1,0 +1,13 @@
+Changed: tests/packs/rendering/test_scene_source_carry.py — write a minimal valid timeline.json ({"theme": "banodoco-default", "tracks": [], "clips": []}) at tmp_path/timeline.json before constructing _PersistentRemotionRenderer; no assertion change.
+Why: stale-test. Reproduced FileNotFoundError: .../timeline.json at composed_frame.py:756. Source: astrid-agent d4665c5c3 (5 Nov 2026, 'Port retained core-pack consumers without moving-pack overlap') added frame_session_identity=renderer_environment_identity(json.loads(self.timeline_path.read_text())) at composed_frame.py:756. The test last changed de62afbbb (20 Oct 2026). Verified both commits and the diff locally; probed that the real renderer_environment_identity accepts the minimal timeline.
+Ids now passing: tests/packs/rendering/test_scene_source_carry.py::test_persistent_renderer_forwards_final_props_callback (1 passed). Whole file after: 33 passed.
+Still failing: test_actual_source_join_queries_historical_scene_and_overlay[transport-image] — CapabilityValidationError: installed Remotion package is missing .../remotion/node_modules/@banodoco/timeline-composition/package.json
+Still failing: test_mixed_cached_and_fresh_batch_has_facts_only_for_observed_frames[transport] — same Remotion package missing
+Still failing: test_wrong_materialized_media_cannot_query[digest] — same Remotion package missing
+Still failing: test_wrong_materialized_media_cannot_query[locator] — same Remotion package missing
+Still failing: test_wrong_materialized_media_cannot_query[metadata] — same Remotion package missing
+Still failing: test_sdk_source_reaches_real_final_staging_callback[transport-image] — same Remotion package missing
+Still failing: 18 native-* ids ERROR at fixture (tests/packs/rendering/test_capture_scene_labels.py:50), unchanged before and after.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA 'tests/packs/rendering/test_scene_source_carry.py::test_persistent_renderer_forwards_final_props_callback' before: 1 failed (FileNotFoundError timeline.json, composed_frame.py:756); after: 1 passed.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/rendering/test_scene_source_carry.py before: 7 failed, 32 passed, 18 errors; after: 6 failed, 33 passed, 18 errors (only the card id flipped).
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA tests/packs/rendering/test_scene_cache_payload.py plus the 6 failing ids above: 7 failed, 37 passed; the importer file's 1 failure (test_default_provider_keeps_png_only_cache_reusable_across_owners[transport]) has the same Remotion-package-missing first failure, and this change touches only the one test function.

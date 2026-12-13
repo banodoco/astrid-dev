@@ -1,0 +1,44 @@
+{
+ "card": "AG-B14f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The 16 live-source-label ids get past setup: the test builds its CaptureRuntime only once the retained parent with an occurrence is the head it reads.",
+ "cause": "tests/packs/rendering/test_live_source_label_native.py:101 constructs CaptureRuntime(service, project) on a freshly created timeline (occurrences=[]) and only then restores the retained closure (:104-106). CaptureRuntime.__init__ (tests/sdk/test_capture_source_runtime.py:31-41) now reads the head parent's occurrences[0] at construction, so it raises IndexError at :41.",
+ "ids": [
+  "tests/packs/rendering/test_live_source_label_native.py::test_cas_and_unclaimed_inputs_stay_uncertified[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_cas_and_unclaimed_inputs_stay_uncertified[True]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[expansion]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[missing-media]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[metadata]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[prepared]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[ref]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[source]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_retained_source_reaches_exact_final_root_inside_normal_lifetime[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_retained_source_reaches_exact_final_root_inside_normal_lifetime[True]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_runtime_capture_ref_reaches_existing_host_source[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_runtime_capture_ref_reaches_existing_host_source[True]"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_live_source_label_native.py"
+ ],
+ "source": "astrid-agent 915bd2a59 (23 Oct 2026, 'test: migrate scene capture fixture to semantic Runtime source': 'Keep scene dispatch pins bound to the captured timeline and revision IDs'), which made CaptureRuntime bind to the head occurrence at construction (test_capture_source_runtime.py:40-48). It postdates test_live_source_label_native.py's last change (5c0a1ab5d, 21 Oct 2026).",
+ "evidence": "Hosted lanes:C7 and local: 16 ids ERROR at setup, 'IndexError: list index out of range' at tests/sdk/test_capture_source_runtime.py:41 via test_live_source_label_native.py:101.",
+ "notes": [
+  "Fix the order in test_live_source_label_native.py: restore the retained parent first (it is only a Runtime write through commits/service), then construct CaptureRuntime, or construct it with the restored head; keep the same restore path and every assertion.",
+  "Do not edit tests/sdk/test_capture_source_runtime.py: five other files import it (test_capture_closure_source.py, test_d100_item_birth_boundary.py, test_timeline_capture_projection.py, test_scene_dispatch_contract.py, test_d136_fps_upstream_compat.py).",
+  "Past setup these ids render; locally they may then stop on missing Node 20.19.4 / the Remotion package (worker env). Report that as env, not a new cause.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "Lanes ids need -m \"integration and not opt_in and not app_checkout\"."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

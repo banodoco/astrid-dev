@@ -1,0 +1,1 @@
+tests/test_external_app_contract.py::test_external_app_runs_from_outside_repo

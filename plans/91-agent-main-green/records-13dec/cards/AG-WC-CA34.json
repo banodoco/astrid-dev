@@ -1,0 +1,42 @@
+{
+ "card": "AG-WC-CA34",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict on the training_run failures: is training.checkpoint_review_sampler wrongly declared unavailable (product fix) or deliberately retired (D5, then the flow and tests change)?",
+ "cause": "training_run stops because the action training.checkpoint_review_sampler is declared unavailable: AstridError 'Training checkpoint review sample generation is not implemented' (code generation_action_unavailable, astrid/core/generation/availability.py:189, hosted ci:C159); the dry-run/live/resume tests then fail on counts (ci:C160-C172). Two ids of test_training_run_support.py are FileNotFoundError on a tmp file inside the test (ci:C6, a false prune lead).",
+ "ids": [
+  "tests/packs/builtin/test_training_run_ai_toolkit_support.py::test_review_downloads_mp4s_and_writes_local_html_with_configurable_text",
+  "tests/packs/builtin/test_training_run_seinfeld_parity.py::test_seinfeld_config_dry_run_emits_equivalent_ai_toolkit_config",
+  "tests/packs/builtin/test_training_run_seinfeld_parity.py::test_seinfeld_config_live_pause_and_resume_registration_metadata",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_dry_run_and_smoke_write_local_plan_artifacts_without_backend_calls",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_live_missing_handle_path_writes_recoverable_state_without_teardown",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_live_mocked_pauses_at_review_gate_without_teardown",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_live_training_failure_preserves_pod_for_recovery",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_main_dry_run_writes_state_and_live_preflight_fails_before_state",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_resume_registers_checkpoint_before_teardown",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_resume_requires_paused_state_and_valid_checkpoint",
+  "tests/packs/builtin/test_training_run_support.py::test_training_run_resume_skip_teardown_keeps_recovery_guard",
+  "tests/packs/builtin/training_run/test_runtime_state_resume.py::test_dry_run_writes_plan_without_network_gpu_or_runpod_calls",
+  "tests/packs/builtin/training_run/test_runtime_state_resume.py::test_live_missing_handle_path_records_recoverable_failure_without_teardown",
+  "tests/packs/builtin/training_run/test_runtime_state_resume.py::test_live_training_failure_preserves_pod_for_checkpoint_recovery",
+  "tests/packs/builtin/training_run/test_runtime_state_resume.py::test_resume_pulls_checkpoint_and_registers_before_teardown",
+  "tests/packs/builtin/training_run/test_seinfeld_parity.py::test_seinfeld_example_dry_run_uses_config_not_generic_literals"
+ ],
+ "scope": [
+  "tests/packs/builtin/test_training_run_support.py",
+  "tests/packs/builtin/test_training_run_ai_toolkit_support.py",
+  "tests/packs/builtin/test_training_run_seinfeld_parity.py",
+  "tests/packs/builtin/training_run/test_runtime_state_resume.py",
+  "tests/packs/builtin/training_run/test_seinfeld_parity.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Find the commit that declared the sampler unavailable and what it says. Never propose stubbing the availability declaration in tests.",
+  "Report whether the product files involved (astrid/core/generation/availability.py, astrid/packs/training/**) are held.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

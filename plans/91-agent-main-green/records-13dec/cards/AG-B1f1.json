@@ -1,0 +1,43 @@
+{
+ "card": "AG-B1f1",
+ "mode": "fix",
+ "kind": "retired",
+ "job": "ci",
+ "goal": "The quarantine, v3-skill and single-scan fixture ids pass with schema v3 fixture packs (with pack_api) and with the core hivemind pack expected first; the v2 skill case becomes a v2 refusal check.",
+ "cause": "Fixtures write schema_version 2 packs (test_pack_discovery_single_scan.py:22 _write_pack; test_pack_quarantine.py:42-46 GOOD/BAD), which the loader now quarantines with 'Pack manifest needs an explicit schema upgrade. Migrate to v3' (astrid/core/pack/loader.py:169-183), so expected packs vanish. The v3 writer in test_pack_discovery_v3.py:22-33 omits pack_api, so even [3] is quarantined ('Pack does not declare pack_api compatibility', astrid/pack_validation.py:74). Discovery also always admits the runtime-owned hivemind pack first (astrid/core/pack/discovery.py:736-747), so single-pack expectations (['alpha'], [('local','local')]) miss it.",
+ "ids": [
+  "tests/packs/test_pack_discovery_single_scan.py::test_discovery_observes_edits_on_every_call",
+  "tests/packs/test_pack_discovery_single_scan.py::test_injected_scanner_keeps_argument_specific_authority_even_with_equal_roots",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[absent]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[hidden]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_local_eligibility_is_observational[manifestless]",
+  "tests/packs/test_pack_discovery_single_scan.py::test_managed_identity_guard_is_unchanged",
+  "tests/packs/test_pack_discovery_v3.py::test_v2_and_v3_discover_one_declared_skill[2]",
+  "tests/packs/test_pack_discovery_v3.py::test_v2_and_v3_discover_one_declared_skill[3]",
+  "tests/packs/test_pack_quarantine.py::test_doctor_section_lists_quarantine_with_error_and_fix",
+  "tests/packs/test_pack_quarantine.py::test_invoking_a_quarantined_capability_is_typed_unavailable",
+  "tests/packs/test_pack_quarantine.py::test_quarantine_owner_matches_declared_bare_labels",
+  "tests/packs/test_pack_quarantine.py::test_unapproved_capability_is_unavailable_without_stopping_host"
+ ],
+ "scope": [
+  "tests/packs/test_pack_discovery_single_scan.py",
+  "tests/packs/test_pack_discovery_v3.py",
+  "tests/packs/test_pack_quarantine.py"
+ ],
+ "source": "v2 retirement: astrid-agent edaa8e7c1 (5 Nov 2026, 'Port retained pack framework and transaction baseline') added the v1/v2 'Migrate to v3' quarantine (loader.py:169-183) and the hivemind-first admission with its stated intent at discovery.py:736-739 ('place it first so user/managed copies cannot shadow the bundled implementation'); 6cb3c6504 (5 Nov 2026, 'Connect retained pack CLI validation and build consumers') added the pack_api requirement (pack_validation.py:74). All postdate the files' last changes (single_scan 151325ee5 24 Oct; v3 7c8aefcd0 18 Oct). test_pack_quarantine.py's last change (a412d8a91, 7 Nov) kept v2 fixtures after the port.",
+ "evidence": "Local (agent-pytest.sh -v -rA, 27 B1d1 ids): 27 failed. Quarantine ids: 'keywords.1' not in 'Pack manifest needs an explicit schema upgrade...' (test_pack_quarantine.py:154,186), set() == {goodpack...} (:219). v3[2],[3]: ValueError not enough values to unpack at test_pack_discovery_v3.py:90 ([3]: 'Pack does not declare pack_api compatibility'). single_scan: ['hivemind'] == ['alpha'] :168, ['hivemind','alpha'] == ['alpha'] :152, [('hivemind','source')] == [('local','local')] :209, 'Hivemind v2 ...' == 'before' :224.",
+ "notes": [
+  "Retire citation (rule 3 'retired', D5 support line: older formats are retired): pack schema v1/v2 manifests are refused by loader.py:169-183 since edaa8e7c1. Port the fixture packs to schema_version 3 with a valid pack_api (e.g. \"2.0\", as tests/core/model_catalog/test_registry.py:1157 and tests/test_generic_host.py:227-230 do) and v3 sections; keep each test's intent (bad keyword still bad, etc.).",
+  "test_v2_and_v3_discover_one_declared_skill[2]: a user can still drop a v2 pack in a root, so under D5 the [2] case must assert the refusal (quarantined with the 'Migrate to v3' message, nothing discovered), not be deleted silently. List the change with its citation in the report for the X reviewer.",
+  "Hivemind: expect ('hivemind', 'source') explicitly as the first row (cite discovery.py:736-747); do not filter it out of the result before asserting.",
+  "Not in this card (product, held loader.py / pack_validation.py, see /root/ember/issues/pack-discovery-strict-admission.md): test_invalid_keyword_quarantines_only_that_pack (its discover_packs must raise), test_different_roots_..., test_scan_reuse_preserves_strict_manifest_and_path_guards[*], test_same_authority_reuses_full_scan_only_with_builtin_scanner[*], test_broken_source_remains_strict..., test_external_broken_hidden_and_duplicate_roots..., test_layer_priority_and_managed_identity_are_preserved. Porting shared fixture writers will change their first failure: run all three files whole and report each id's new first failure; do not loosen any pytest.raises.",
+  "Do not edit astrid/ (loader.py and pack_validation.py are held by H3 Plans 116/67; discovery.py is in the issue).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

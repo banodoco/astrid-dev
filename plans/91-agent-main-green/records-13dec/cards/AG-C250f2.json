@@ -1,0 +1,26 @@
+{
+ "card": "AG-C250f2",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The no-engine receipt diagnostic test runs its child Python truly isolated from the checkout, so the fake tree it builds is the only astrid the child sees.",
+ "cause": "The child process at test_pod_action_source.py:363 is meant to see only the fake tree, but the venv's editable-install .pth finder resolves astrid.core.engine_cli to the checkout anyway, so the diagnostic reads a receipt and exits 0 (receipt_state not_read) instead of refusing. AG-C250 a1 diagnosis.",
+ "ids": [
+  "tests/scripts/test_pod_action_source.py::test_receipt_diagnostic_checks_source_before_reading_and_never_creates_evidence[False]"
+ ],
+ "scope": [
+  "tests/scripts/test_pod_action_source.py"
+ ],
+ "evidence": "AG-C250 a1: returncode 0 with receipt_state:not_read, expected 1 and empty stdout (:366). Probe: adding -S to the child interpreter makes [False] and [True] pass; without it [False] fails as today.",
+ "notes": [
+  "Add -S (no site, so no editable finder) to the child interpreter invocation at :363; do not change any assertion. If the child then lacks a stdlib/site need, report and stop rather than injecting paths.",
+  "Proof: both parameters pass with -S and [False] fails again without it; then the whole file.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

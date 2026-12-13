@@ -1,0 +1,5 @@
+tests/packs/test_portfolio_parity.py
+tests/test_live_capability_discovery_fix.py
+tests/test_creator_entry_declarations.py
+tests/stage1/test_zero_shim_lane_c.py
+tests/test_canonical_aliases.py

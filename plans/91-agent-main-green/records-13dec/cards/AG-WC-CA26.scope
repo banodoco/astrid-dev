@@ -1,0 +1,3 @@
+tests/test_ci_journey.py
+tests/test_journey_diagnostic_checkpoint.py
+tests/test_journey_windows_acl_capture.py

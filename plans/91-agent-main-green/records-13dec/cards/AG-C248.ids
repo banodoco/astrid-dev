@@ -1,0 +1,6 @@
+tests/packs/timeline/test_cli_parity.py::test_create_slug_names_the_new_timeline
+tests/packs/timeline/test_cli_parity.py::test_publish_requires_a_message
+tests/packs/timeline/test_parent_clips.py::test_edit_on_a_mixed_timeline_edits_whichever_matched
+tests/packs/timeline/test_show_clip_working_copy.py::test_the_flag_form_reads_the_working_copy
+tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_form_reads_the_working_copy_the_same_way
+tests/packs/timeline/test_verbs_working_copy.py::test_duplicate_is_all_or_nothing

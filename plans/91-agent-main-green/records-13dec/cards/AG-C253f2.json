@@ -1,0 +1,27 @@
+{
+ "card": "AG-C253f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "After AG-C252f1 re-syncs the canonical_clip_trim snapshot, the recorded doc-patch request vectors carry the new canonical and source digests, so the provenance test passes unchanged.",
+ "cause": "doc_patch_requests.json:25 (3 vectors) records the stale canonical digest 60fcc84d... and the old source digest; the source recipe_m2_clip_trim.json now hashes to 0d12aacf... (asset type image -> video). AG-C252f1 regenerates canonical_clip_trim.json and manifest.json; this file is the third record of the same digests. AG-C253 diagnosis (events.jsonl), spot-checked.",
+ "source": "astrid-agent c61e892b9 (27 Oct 2026, 'Fix source trimming for newly added timeline videos': recipe_m2_clip_trim.json type image -> video). doc_patch_requests.json and the test last changed before it (22 Oct snapshot set, as for AG-C252f1).",
+ "ids": [
+  "tests/sdk/test_p1_doc_patch_requests.py::test_request_set_is_provenanced_to_the_merged_corpus"
+ ],
+ "scope": [
+  "tests/sdk/fixtures/p1_feasibility/doc_patch_requests.json"
+ ],
+ "evidence": "AG-C253 a1: \"AssertionError '0d12aacf...' == '60fcc84d...'\" at test_p1_doc_patch_requests.py:189; probe: a refreshed copy passes all 12 tests of the file.",
+ "notes": [
+  "Start only after AG-C252f1 has landed on release/18/plan-91 (it owns canonical_clip_trim.json and manifest.json); then recompute and update only the digest fields in doc_patch_requests.json from the files as they are. No other field and no test file change; show the diff.",
+  "Proof: the id and the whole of tests/sdk/test_p1_doc_patch_requests.py and tests/sdk/test_p1_case_corpus.py.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

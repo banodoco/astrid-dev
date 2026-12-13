@@ -1,0 +1,32 @@
+{
+ "card": "AG-WC-CA22",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written verdict on pack-declared element kinds ('widgets', custom kinds such as 'glow'): retired on purpose (D5, with citation) or a lost product behaviour, and on the third-party integration KeyErrors in the same tests.",
+ "cause": "The element-kind set is fixed at astrid/core/timeline/onscreen.py:31 (_ELEMENT_KINDS = effects, animations, transitions) and the registry refuses others ('element kind must be one of [effects, animations, transitions]', astrid/core/pack/registry.py:147), while tests expect pack-declared kinds to load and list (tests/core/test_element_kind_registry.py, tests/core/test_elements_cli.py, tests/timeline/test_timeline_elements_catalog.py, tests/test_third_party_integration.py; ci:C147-C150, C382-C384, C395). test_third_party_integration also fails with KeyError 'synth' (astrid/core/generation/backends/registry.py:133) and 'third_party_backend' (:51).",
+ "ids": [
+  "tests/core/test_element_kind_registry.py::PackDeclaredKindLoadingTest::test_load_pack_elements_derives_pack_declared_kinds",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_invalid_kind_error_lists_dynamic_valid_kinds",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_pack_declared_kind_is_searchable_in_cli",
+  "tests/core/test_elements_cli.py::ElementsCliTest::test_pack_declared_kind_works_in_cli",
+  "tests/test_third_party_integration.py::test_env_backend_pack_registers_descriptor_and_dispatches_generate_image",
+  "tests/test_third_party_integration.py::test_env_discovery_populates_sdk_discovery_dto",
+  "tests/test_third_party_integration.py::test_env_element_pack_validates_loads_lists_and_reaches_sdk",
+  "tests/timeline/test_timeline_elements_catalog.py::TimelineElementsCatalogTest::test_catalog_exposes_pack_declared_custom_kinds"
+ ],
+ "scope": [
+  "tests/core/test_element_kind_registry.py",
+  "tests/core/test_elements_cli.py",
+  "tests/timeline/test_timeline_elements_catalog.py",
+  "tests/test_third_party_integration.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Find the commit that closed the kind set and what it states. astrid/core/element/catalog.py is held by dependable Plans 125/128: say whether the fix needs it.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

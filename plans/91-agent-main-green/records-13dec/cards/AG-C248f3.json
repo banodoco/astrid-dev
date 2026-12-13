@@ -1,0 +1,29 @@
+{
+ "card": "AG-C248f3",
+ "mode": "fix",
+ "kind": "redundant",
+ "job": "ci",
+ "goal": "The two 'Parent coverage retained during the Release-1 + Timeline merge' show tests, which assert the retired working-copy default, are deleted; the explicit-draft and published-default tests in the same file cover the behaviour.",
+ "cause": "astrid/packs/timeline/cli_show.py:56-92 reads a draft only when --draft is named, otherwise PUBLISHED (the file's own docstring states the contract). Lines 91-102 duplicate the explicit-draft tests at :54-65 without --draft and so expect WORKING COPY by default. AG-C248 a1 diagnosis, spot-checked in the worktree.",
+ "ids": [
+  "tests/packs/timeline/test_show_clip_working_copy.py::test_the_flag_form_reads_the_working_copy",
+  "tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_form_reads_the_working_copy_the_same_way"
+ ],
+ "scope": [
+  "tests/packs/timeline/test_show_clip_working_copy.py"
+ ],
+ "evidence": "AG-C248 a1: both ids \"assert out.startswith('WORKING COPY')\", got 'PUBLISHED rev-0...' (:94, :101); the covering tests pass.",
+ "notes": [
+  "Delete test_the_flag_form_reads_the_working_copy and test_the_positional_form_reads_the_working_copy_the_same_way (and the comment line above them). Covering tests (run before and after, quote as covering_passes): tests/packs/timeline/test_show_clip_working_copy.py::test_the_flag_form_reads_an_explicit_working_copy, tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_form_reads_the_explicit_working_copy_the_same_way, tests/packs/timeline/test_show_clip_working_copy.py::test_unselected_show_reads_published_current_despite_a_draft.",
+  "Prune (D5): delete only the listed test functions or parameter rows; one evidence row per deleted id in the research's prune TSV format: job_family, test_id, verdict (retire|redundant|keep), subject (quoted docstring/assert), missing_thing, citation_kind (commit|covering-test), citation, citation_date, test_last_change (git log -1 -- <file>), user_reachable (yes/no + route checked), refusal_test, covering_passes, deleted_lines. Route N; an X reviewer reads the deletion list.",
+  "Never delete a test whose name says refuse/refusal/retired/absent/rejects, and after deleting, `pytest --collect-only` on the touched file and every file that imports from it must collect cleanly; do not delete a fixture or helper another kept test uses.",
+  "Proof: the covering tests pass, the deletions are listed, the whole file collects and passes.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 30
+}

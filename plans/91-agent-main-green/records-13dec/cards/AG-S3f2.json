@@ -1,0 +1,34 @@
+{
+ "card": "AG-S3f2",
+ "mode": "fix",
+ "kind": "flaky",
+ "job": "ci",
+ "goal": "The installed-timeline and installed-qwen tests build the wheel once per session and install with a shared, hash-checked pip cache, while each test still gets its own fresh venv, so both finish inside the existing timeout with every assertion kept.",
+ "cause": "AG-S3 a3 (profiled): the timeline test times out inside the pip hashed dependency install (scripts/reshape/installed_artifact.py:763-776) after a fresh wheel build (:706) and venv (:726) per run (118.8 s Timeout local, 67 s hosted); the qwen test builds a fresh venv (test_installed_child_path.py:79) and pip-installs both source trees with PIP_NO_CACHE_DIR=1 (:97, :110-114) before two child runs (118 s Timeout alone; 98 s hosted).",
+ "ids": [
+  "tests/packs/vibecomfy/test_installed_child_path.py::test_installed_qwen_managed_child_path",
+  "tests/reshape/test_timeline_installed_skills.py::test_timeline_skill_lifecycle_on_installed_wheel"
+ ],
+ "scope": [
+  "tests/reshape/test_timeline_installed_skills.py",
+  "tests/packs/vibecomfy/test_installed_child_path.py",
+  "tests/helpers/installed_wheel_cache.py"
+ ],
+ "evidence": "AG-S3 a3 final.md; /root/ember/runs/AG-S3/machine/durations.log; hosted shard 6.",
+ "notes": [
+  "New helper tests/helpers/installed_wheel_cache.py: a session-scoped wheel build and a session pip cache directory under the pytest basetemp (not the user's cache). Both tests import it; do not edit tests/conftest.py.",
+  "Each test still creates its own venv (the timeline test mutates its installed copy at :159-162); hashed installs stay hashed; replace PIP_NO_CACHE_DIR=1 only with the session cache dir and say why in a comment.",
+  "Test-side only. If the pip cache cannot reach installed_artifact.py's subprocess through the environment, stop and report; do not edit scripts/.",
+  "Every assertion stays; never raise or remove a timeout; no skip or deselect.",
+  "Proof (flaky rule): --durations=0 before/after with identical pass/fail sets, then 20 paired hosted trials through the repeat input.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>.",
+  "ATTEMPT 2 (Opus hiding review, binding): restore the source-tree leak guard by pointing it at the real snapshot, and delete the dead _SESSION_CACHE. Change nothing else. Do not edit scripts/ or tests/conftest.py. The timeline id may stay red: it fails on base for unrelated reasons, which have their own cards.",
+  "oints at the host interpreter's site-packages, where `runtime_protocol` is installed. That failure is deterministic, and this change does not affect it. AG-S3 a3's table read the durations line as a pass.\n- **Local Python 3.11 (muse):** the test reaches `assert \"# Timeline editing\" in timeline_main` (:139) and fails. `astrid/packs/timeline/docs/SKILL.md:7` reads `# Timeline`. This is a stale-test candidate.\n- **Local Python 3.13:** the test times out in the numpy sdist build (no cp313 wheel), whatever the cache holds.\n\nSo this card can deliver the speed-up and qwen green, but not timeline green. Muse left the timeline id red and reported it, as the card required.\n\n---\n\n## Retry must\n\n1. **tests/helpers/installed_wheel_cache.py:53-61, :93-152, :176-179, :247-249: restore the build-snapshot leak guard.**\n   - Add a `source_snapshot: Path` field to `InstalledWheelSession`.\n   - Have `_build_wheel_once` return the `source_snapshot` it copied (:98), and store it at :177-179.\n   - In `build_installed_harness`, after `attach(...)`, set `harness.source_snapshot = session.source_snapshot` and call `harness.probe_identity()` once more before returning, so that the import-path and sys.path checks run against the real build tree.\n   - Do not edit `scripts/reshape/installed_artifact.py`.\n2. **tests/helpers/installed_wheel_cache.py:155-180:** delete `_SESSION_CACHE` and its comment, together with the lookup and store at :171-173 and :180. pytest's session scope is the single build-once guard, and the dict can only ever return a stale or deleted session.\n3. Optional: at :68, use `os.environ.get(\"PATH\", os.defpath)` to match base :751.\n4. Change nothing else: no assertion, marker or timeout; keep the qwen `PIP_CACHE_DIR` line and the wheel install; keep `pytest_plugins` in both modules.\n5. Proof:\n   - `bash scripts/worker-env/agent-pytest.sh -v -rA --durations=0` on both files, base vs head. The pass/fail set must be identical: qwen passes, broken-link-scope passes, and timeline is red.\n   - The card's 20 paired hosted repeat trials, which were not run. If workers cannot dispatch them, the coordinator must run them before merge. On hosted, the timeline id is expected to fail at `_add_runtime_protocol` exactly as base does. A *new* failure mode there is a regression.\n\n**Follow-ups (separate cards, not this one):**\n- (a) Hosted timeline `foreign site-packages` failure from the `runtime-protocol-source.pth` that points at the host site-packages (test :109-116). This is a test-harness defect with a product-guard interaction. Classify it as stale-test or test-bug, not flaky.\n- (b) The `\"# Timeline editing\"` heading at test :139 against `astrid/packs/timeline/docs/SKILL.md:7` `# Timeline`. This is a stale-test decision; cite the commit that renamed the heading.\n- (c) numpy 1.26.4 has no cp313 wheel in the runtime lock. This is an env/lock question for the 3.13 worker image only.\n- (d) Correct AG-S3 a3's table row for timeline: hosted is FAILED at 67.19 s, not a pass.\n"
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.5,
+ "max_steps": 80
+}

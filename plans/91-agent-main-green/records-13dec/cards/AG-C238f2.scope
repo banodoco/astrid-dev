@@ -1,0 +1,2 @@
+tests/integrations/test_pinned_source_cpu.py
+tests/integrations/test_e2_publication_contract_roundtrip.py

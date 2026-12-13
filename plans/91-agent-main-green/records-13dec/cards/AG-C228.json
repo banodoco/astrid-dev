@@ -1,0 +1,32 @@
+{
+ "card": "AG-C228",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "ci",
+ "goal": "A written per-id verdict (cause, kind, smallest fix and its holds) for the 7 execution host id(s) in 4 file(s).",
+ "cause": "Hosted first failures at f7efe996 (ceiling cluster: top message, which may belong to another id of the cluster): tests/core/execution/test_private_network_command.py (4): ci:C96 CA29: ValueError: external command module is outside selected pack namespace; ci:C37 CA29: ValueError: external command module is outside selected pack namespace | tests/core/execution/test_bug14_settlement_liveness.py (1): ci:C90: Failed: DID NOT RAISE <class 'RuntimeError'> | tests/core/execution/test_fail_closed_g28.py (1): ci:C91: AssertionError: assert 'running' == 'failed' | tests/core/execution/test_generic_host_verified_preparation_gr03.py (1): ci:C93: Failed: private producer submitted a provider request. Ceiling cause: CA29.",
+ "ids": [
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[None--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[changed_hook--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_hook--m]",
+  "tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_policy--m]",
+  "tests/core/execution/test_bug14_settlement_liveness.py::test_conflict_fails_exact_owner_without_conflicting_evidence",
+  "tests/core/execution/test_fail_closed_g28.py::test_stalled_stage_deadline_publishes_before_stage_returns[settlement]",
+  "tests/core/execution/test_generic_host_verified_preparation_gr03.py::test_private_dispatch_freezes_real_installed_producer_recipe"
+ ],
+ "scope": [
+  "tests/core/execution/test_private_network_command.py",
+  "tests/core/execution/test_bug14_settlement_liveness.py",
+  "tests/core/execution/test_fail_closed_g28.py",
+  "tests/core/execution/test_generic_host_verified_preparation_gr03.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable) or reserved by Release 18 (Plan 32, OpenShell, fixes).",
+  "CA29: the private leaf command fixture names a module outside the selected pack namespace, so the host refuses (generic_host.py:10347) before network startup that the test expects (test_private_network_command.py:77). Decide whether the ordering is intended (stale-test: cite it) or the fixture is wrong. generic_host.py is held (Plan 38/125/128/132, Plan 32 reservation).",
+  "If an id passes locally, run it three times and report it as a hosted-only failure with the hosted message; do not call it flaky without 20 hosted trials (AG-1).",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

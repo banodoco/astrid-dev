@@ -1,0 +1,4 @@
+tests/scripts/test_pod_held_budget.py::test_late_staging_failure_measures_four_record_shortfall
+tests/scripts/test_pod_held_budget.py::test_staged_candidate_plus_installer_h3_measured_budget
+tests/scripts/test_pod_held_budget.py::test_staging_failure_and_exact_reconciliation_measured_allowance[lost-stage-response]
+tests/scripts/test_pod_held_budget.py::test_staging_failure_and_exact_reconciliation_measured_allowance[terminal-stage-failure]

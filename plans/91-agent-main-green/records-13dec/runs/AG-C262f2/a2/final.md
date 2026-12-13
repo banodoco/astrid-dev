@@ -1,0 +1,11 @@
+Changed: scripts/failure_mode_executor.py: Agent block kept before Runtime block in execute(), matching _source_inputs (swap from attempt 1 HEAD, unchanged in working tree).
+Changed: tests/test_failure_mode_executor.py: added agent_ref and Agent rev-parse/cat-file arms to fake_git_output in test_mismatched_historical_object_fails_before_mutation; Runtime arms, AssertionError fallthrough, and both assertions unchanged.
+Why: product-bug. Base execute() resolved Runtime before Agent while _source_inputs resolves Agent first, so Agent-missing cases reported Runtime. Default-wrapper local runs first fail the TMPDIR confinement check; with basetemp under env tmp they reproduce the hosted Runtime/Agent attribution.
+Ids now passing: test_agent_repository_override_is_truthful_and_does_not_mutate; test_cli_records_missing_historical_object_prerequisite; test_default_discovery_reports_the_actual_git_root_and_does_not_mutate; test_mismatched_historical_object_fails_before_mutation.
+Still failing: test_executor_runs_real_boundaries_but_local_receipt_is_not_hosted — HistoricalSourcePrerequisiteError: required Runtime Git object 6d53a19070faf63fc15ae1f81417722edc2c8a5f missing locally (pre-existing on base).
+Still failing: test_receipt_cannot_admit_synthetic_identity_or_changed_data — same missing local Runtime object (pre-existing on base).
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA <3 ids> (default basetemp): 3 failed on confinement ValueError / missing receipt, as previously recorded.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA --basetemp=/home/user/wt/91-AG-C262f2.env/tmp/basetemp-prewhole tests/test_failure_mode_executor.py (before test edit): 9 passed, 3 failed including mismatched AssertionError on Agent rev-parse.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA --basetemp=/home/user/wt/91-AG-C262f2.env/tmp/basetemp-post <3 ids + mismatched>: 4 passed.
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA --basetemp=/home/user/wt/91-AG-C262f2.env/tmp/basetemp-postwhole tests/test_failure_mode_executor.py: 10 passed, 2 failed (file has 12 tests; the 2 failures are the pre-existing missing-local-Runtime-object ones, nothing new).
+Proof: bash scripts/worker-env/agent-pytest.sh -v -rA --basetemp=/home/user/wt/91-AG-C262f2.env/tmp/basetemp-m4 tests/test_shared_driver_m4.py: 14 passed.

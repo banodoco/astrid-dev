@@ -1,0 +1,3 @@
+tests/sdk/test_p1_case_corpus.py::test_manifest_is_complete_and_snapshots_are_provenanced
+tests/sdk/test_p1_case_corpus.py::test_real_canonical_documents_execute_the_recorded_edits[nested-closure-trim]
+tests/sdk/test_p1_case_corpus.py::test_same_field_edit_is_a_real_refusal_case

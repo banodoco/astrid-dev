@@ -1,0 +1,42 @@
+{
+ "card": "AG-A2d",
+ "mode": "fix",
+ "kind": "env",
+ "job": "ci",
+ "goal": "The unit job gives the engine-release whole-wheel tests the four source checkouts they build from: Agent, Runtime and RunPod Lifecycle with the base commits the test names, a RunPod git checkout from the source the Lead names, and the build backends those sources declare.",
+ "cause": "AG-A2c a1 (rename to ASTRID_TEST_LIFECYCLE_CHECKOUT, kept) left all 8 ids red at the next input: 'The derived RunPod checkout is not a Git checkout; set ASTRID_RUNPOD_CHECKOUT to a Git checkout' (runpod_checkout, tests/_checkouts.py:74). a2 found three missing inputs (RESIDUALS.md): no workflow or worker script provides a RunPod git checkout; the Runtime and lifecycle checkouts are depth 1, so the BASES commits (test_engine_release.py:26-31: astrid e9340851, runtime 470f6f4f, lifecycle 96360a27, runpod 0786b3d5) are absent for `git rev-parse`/`git diff` (:94-95); and hatchling is not installed, so `pip wheel --no-build-isolation` (:87) cannot build. The RunPod source is not pinned anywhere in the repo (astrid/packs/runpod/pins.json has no runpod entry), and c5c5942b2 (7 Nov 2026, 'RunPod: one runpod install route (lock pin, no source dir)') retired the patched runpod-python source for pods, while engine_release.PRODUCTS still lists 'runpod' (astrid/core/generation/engine_release.py:29) and the test builds it with SETUPTOOLS_SCM_PRETEND_VERSION_FOR_RUNPOD=1.12.0+astrid.2.",
+ "ids": [
+  "tests/core/generation/test_engine_release.py::test_actual_whole_wheels_build_extract_installed_canonical_dryrun",
+  "tests/core/generation/test_engine_release.py::test_archive_digest_tamper_refused_before_extraction",
+  "tests/core/generation/test_engine_release.py::test_explicit_entrypoint_verifier_refuses_fixture_and_tamper",
+  "tests/core/generation/test_engine_release.py::test_fixture_cannot_launch_install_or_startup",
+  "tests/core/generation/test_engine_release.py::test_production_build_refuses_incomplete_inputs",
+  "tests/core/generation/test_engine_release.py::test_provenance_must_bind_all_product_wheels",
+  "tests/core/generation/test_engine_release.py::test_retained_file_tamper_and_extra_file_refused",
+  "tests/core/generation/test_engine_release.py::test_retained_release_binds_plain_comfyui_and_selected_client"
+ ],
+ "scope": [
+  ".github/workflows/ci.yml"
+ ],
+ "evidence": "/root/ember/runs/AG-A2c/a1/final.md and a2/final.md; /root/ember/RESIDUALS.md; tests/scripts/test_pod_install_route.py:15 FORBIDDEN ('runpod-python', '1.12.0+astrid').",
+ "notes": [
+  "BLOCKED until the Lead records: which repository and revision ASTRID_RUNPOD_CHECKOUT must point at, or that the engine release no longer builds a runpod source wheel (c5c5942b2). Do not dispatch before that.",
+  "Start only after AG-A2 and AG-A2c have landed on release/18/plan-91: cut the worktree from that tip (this card shares their files or needs what they provide).",
+  "Workflow scope (#2686, Core agreed the ci.yml split: AG-1, AG-A1 and AG-A2 may proceed in release/18/*): edit only the environment and provisioning steps named here. Never change test selection, shard layout, markers, -k/-m filters, --deselect lists, timeouts, retries, continue-on-error or the dispatch blocks.",
+  "Every input step fails the job when its input is missing or wrong (test -x / version check / git cat-file), so a broken provision is red, never a silent skip.",
+  "release/18/main carries #787 (20b5a48e6, ci shard balance: ci.yml +64, lanes.yml +3): if release/18/plan-91 has not merged it forward when you start, hand back rather than editing an older ci.yml.",
+  "Use only the RunPod repository and revision the Lead records. If the decision says the runpod wheel input is retired from the engine release, stop and hand back: that is a D5 retire or a product change, not this card.",
+  "Fetch only the exact BASES commits into each checkout (`git fetch --no-tags --depth=1 origin <sha>`), not whole histories, and check each with `git cat-file -t` = commit. The Agent checkout is the workspace (tests/_checkouts.py agent_checkout).",
+  "Install the build backends that the four sources declare in their pyproject [build-system].requires, at exact versions, in the unit job only. If they must come from a hashed lock, that is a lock change: hand back.",
+  "Set ASTRID_RUNPOD_CHECKOUT in the unit-shard env, next to ASTRID_TEST_LIFECYCLE_CHECKOUT (ci.yml:253).",
+  "Proof: hosted workflow_dispatch with `tests` = tests/core/generation/test_engine_release.py; and test_checkout_resolvers_name_required_overrides_when_packages_are_unavailable still passes (each resolver still refuses when its variable is unset).",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Never claim a RunPod pod or GPU (owner decision): every proof here runs on local fakes or hosted CI; if a step would need a claimed pod, stop and hand back.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "73b1658c0c2cabfddc097a219a99807e16d3c157",
+ "size": 0.5,
+ "max_steps": 80
+}

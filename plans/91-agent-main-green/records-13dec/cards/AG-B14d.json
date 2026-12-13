@@ -1,0 +1,70 @@
+{
+ "card": "AG-B14d",
+ "mode": "diagnose",
+ "kind": "unknown",
+ "job": "lanes",
+ "goal": "A written diagnosis of the retained-closure / capture-source fixtures (IndexError on empty occurrences, 'created identity is occupied') naming the fix and whether it touches the D8 fixture.",
+ "cause": "tests/sdk/test_capture_source_runtime.py:40-41 takes parent['payload']['occurrences'][0] and the parent has none (IndexError, lanes:C7 16 ids; tests/sdk/test_timeline_capture_projection.py:316, lanes:C14); pristine initialize creates tracks that clash ('created identity is occupied', astrid/sdk/timeline/_recording.py:175, lanes:C17). The research links this to the native_word_anchor_fixture.py fixture family (AG-A9, D8).",
+ "ids": [
+  "tests/editing_conformance/test_next_command_cohort_runtime.py::test_pristine_init_first_birth_reload_undo_and_missing_word_source[image]",
+  "tests/editing_conformance/test_next_command_cohort_runtime.py::test_pristine_init_first_birth_reload_undo_and_missing_word_source[video]",
+  "tests/editing_conformance/test_next_ordinary_union_runtime.py::test_born_occurrence_text_order_clear_grouped_inverse_and_redo[]",
+  "tests/editing_conformance/test_next_ordinary_union_runtime.py::test_born_occurrence_text_order_clear_grouped_inverse_and_redo[new occurrence text\\r\\n]",
+  "tests/editing_conformance/test_occurrence_fork_source_baseline.py::test_current_runtime_retained_fork_then_emitter",
+  "tests/editing_conformance/test_s3_reviewed_cohort_runtime.py::test_init_occurrence_media_parent_swap_word_grouped_inverse_reload_restart",
+  "tests/packs/rendering/test_live_source_label_native.py::test_cas_and_unclaimed_inputs_stay_uncertified[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_cas_and_unclaimed_inputs_stay_uncertified[True]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[expansion]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[missing-media]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_forged_capture_refuses_before_any_writes[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[config]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[metadata]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[prepared]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[ref]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[registry]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_replacement_refuses_before_label[source]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_retained_source_reaches_exact_final_root_inside_normal_lifetime[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_retained_source_reaches_exact_final_root_inside_normal_lifetime[True]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_runtime_capture_ref_reaches_existing_host_source[False]",
+  "tests/packs/rendering/test_live_source_label_native.py::test_runtime_capture_ref_reaches_existing_host_source[True]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[child]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[duplicate]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[new_shot]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[parent]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[remove]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_candidate_matches_sdk_opener_exactly[sdk_bundle]",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_saved_entire_expansion_golden",
+  "tests/sdk/test_timeline_capture_projection.py::test_real_saved_projection_config_registry_and_full_pins_golden",
+  "tests/sdk/test_timeline_capture_projection.py::test_saved_canonical_images_preserve_authored_fields_pins_order_and_read_rows",
+  {
+   "id": "tests/sdk/test_timeline_capture_projection.py::test_capture_method_imports_and_runs_without_renderer_or_runtime",
+   "job": "ci"
+  },
+  {
+   "id": "tests/sdk/test_timeline_capture_projection.py::test_projection_is_detached_json_deterministic_without_io[False]",
+   "job": "ci"
+  },
+  {
+   "id": "tests/sdk/test_timeline_capture_projection.py::test_projection_is_detached_json_deterministic_without_io[True]",
+   "job": "ci"
+  }
+ ],
+ "scope": [
+  "tests/sdk/test_capture_source_runtime.py",
+  "tests/packs/rendering/test_live_source_label_native.py",
+  "tests/sdk/test_timeline_capture_projection.py",
+  "tests/editing_conformance/test_next_command_cohort_runtime.py",
+  "tests/editing_conformance/test_next_ordinary_union_runtime.py",
+  "tests/editing_conformance/test_occurrence_fork_source_baseline.py",
+  "tests/editing_conformance/test_s3_reviewed_cohort_runtime.py"
+ ],
+ "notes": [
+  "Diagnose mode: read-only. Edit nothing. Report per id: current first failure (local, with the command), cause with file:line, kind (rule 2) with evidence, and the smallest fix with its files, its source (for stale-test) or citation (for retired), and whether any file it needs is held by Release 17 (Plans 38, 121, 63, 09, 94, 122, H3, dependable).",
+  "Say for each fix whether it edits tests/editing_conformance/native_word_anchor_fixture.py or depends on rational fps (then it waits for D8 / AG-A9) or can go now.",
+  "Two hours of diagnosis at most (rule 3, unknown)."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 60
+}

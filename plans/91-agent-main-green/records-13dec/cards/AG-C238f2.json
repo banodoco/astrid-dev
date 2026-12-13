@@ -1,0 +1,36 @@
+{
+ "card": "AG-C238f2",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "lanes",
+ "goal": "The CPU pinned-source id expects the 38 rows of the RunPod lock the recipe pins, and the E2 publication-contract fixture writes a schema v3 pack the loader admits, with every other assertion unchanged.",
+ "cause": "test_cpu_install_keeps_product_model_lock_for_declarations asserts 36 rows (tests/integrations/test_pinned_source_cpu.py:152); astrid/packs/runpod/models.lock.json has 38. test_publication_contract_producer_upload_fenced_settlement_roundtrip writes schema_version: 1 (test_e2_publication_contract_roundtrip.py:47) and the loader quarantines v1/v2 manifests ('Migrate to v3', astrid/core/pack/loader.py:298-306), so publication_contract.render is never registered (assert in {} at :141). AG-C238 a1 diagnosis, spot-checked (lock row counts by commit, test history).",
+ "source": "Lock: astrid-agent 2c58a6b21 (16 Nov 2026, 'Select a compatible H3 speedup LoRA per request': 36 -> 37 rows, the pika LoRA wired at astrid/packs/h3_av/shared/generation.py:233,523) and 4a89391f8 (16 Nov 2026, 'Lock transcription engine requirements', merged by 9548dc7c2: 37 -> 38). The test last changed 8cebc4e2a (14 Nov 2026). E2: edaa8e7c1 (5 Nov 2026, 'Port retained pack framework and transaction baseline') made discovery quarantine v1/v2 manifests; _write_pack last changed cf7f9934d (15 Sep 2026) and the test e704b7842 (23 Oct 2026).",
+ "ids": [
+  {
+   "id": "tests/integrations/test_pinned_source_cpu.py::test_cpu_install_keeps_product_model_lock_for_declarations",
+   "job": "lanes"
+  },
+  {
+   "id": "tests/integrations/test_e2_publication_contract_roundtrip.py::test_publication_contract_producer_upload_fenced_settlement_roundtrip",
+   "job": "lanes"
+  }
+ ],
+ "scope": [
+  "tests/integrations/test_pinned_source_cpu.py",
+  "tests/integrations/test_e2_publication_contract_roundtrip.py"
+ ],
+ "evidence": "AG-C238 a1 (lanes filter): assert 38 == 36 at test_pinned_source_cpu.py:152; assert 'publication_contract.render' in {} at test_e2_publication_contract_roundtrip.py:141 with 'quarantined ... Migrate to v3' in the captured log.",
+ "notes": [
+  "Pinned: change 36 -> 38 in the docstring and the assert; keep the exact count and the manifest equality at :153-162. Do not edit the lock or _pinned_source.py (held).",
+  "E2: migrate _write_pack to a minimal schema_version 3 manifest (follow the v3 form in tests/test_sdk_public_surface.py:530 _write_demo_widget_pack; do not import it across modules). If the folder executor.yaml is not admitted under v3, declare the action the v3 way; do not relax quarantine or edit astrid/ (loader.py held).",
+  "Proof: the 2 ids, then both files whole.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q) and the lanes filter: bash scripts/worker-env/agent-pytest.sh -v -rA -m 'integration and not opt_in and not app_checkout' <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.25,
+ "max_steps": 50
+}

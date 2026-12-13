@@ -1,0 +1,28 @@
+{
+ "card": "AG-C226",
+ "mode": "fix",
+ "kind": "stale-test",
+ "job": "ci",
+ "goal": "The three storyboard tests load their timeline and registry through the functions the storyboard action imports now, and pass.",
+ "cause": "tests/packs/rendering/test_timeline_storyboard.py:197-198, :578-579, :663-664 call storyboard.timeline.load_timeline/load_registry; the action no longer imports astrid.core.timeline as `timeline` but `from astrid.pack_api import load_registry, load_timeline` (astrid/packs/rendering/actions/timeline_storyboard/run.py:20). Hosted ci:C180-C182: AttributeError: module 'astrid.packs.rendering.actions.timeline_storyboard.run' has no attribute 'timeline' (CA23, removed SDK symbols).",
+ "ids": [
+  "tests/packs/rendering/test_timeline_storyboard.py::test_discord_inputs_sort_bare_then_numeric_through_ten",
+  "tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_flag_distinguishes_media_shots_from_slots",
+  "tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_shot_carries_prompt_metadata_and_authored_bounds"
+ ],
+ "scope": [
+  "tests/packs/rendering/test_timeline_storyboard.py"
+ ],
+ "source": "astrid-agent d4665c5c3 (5 Nov 2026, 'Port retained core-pack consumers without moving-pack overlap') replaced `from astrid.core import timeline` with `from astrid.pack_api import load_registry, load_timeline` in timeline_storyboard/run.py. The test file last changed 71d43e003 (14 Oct 2026).",
+ "notes": [
+  "Re-point the three call sites at storyboard.load_timeline / storyboard.load_registry (or astrid.pack_api's), nothing else. Do not add a `timeline` attribute to the product module.",
+  "Run the whole file before and after; report any other failure without chasing it.",
+  "Do not add a skip, xfail, deselect, lane marker for a lane with no CI job, or an entry to any allowlist, ratchet, baseline or ceiling.",
+  "Do not remove or weaken an assertion to make an id pass; change an expectation only to the behaviour the card's source states.",
+  "If an id still fails after the fix, record its new first failure and leave it red; do not chase it outside scope.",
+  "Run proofs with -v -rA (not -q): bash scripts/worker-env/agent-pytest.sh -v -rA <ids>."
+ ],
+ "base": "f7efe996fec5c32a7d6be3f73211ed6a4362282d",
+ "size": 0.125,
+ "max_steps": 40
+}
