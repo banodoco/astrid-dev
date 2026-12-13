@@ -84,9 +84,12 @@ def _pages(get, endpoint, limit):
 def task_row(root, plan, card):
     from otto_dev import _dev_rows
 
-    folders = sorted({*Path(root, "plans").glob(f"{plan}-*"), *Path(root, "plans").glob(f"{plan:02d}-*")})
+    from records import PROJECTS
+
+    plans = Path(root, PROJECTS)
+    folders = sorted({*plans.glob(f"{plan}-*"), *plans.glob(f"{plan:02d}-*")})
     if len(folders) != 1:
-        raise ValueError(f"expected one plans/{plan:02d}-* folder, found {len(folders)}")
+        raise ValueError(f"expected one {PROJECTS}/{plan:02d}-* folder, found {len(folders)}")
     rows = [row for row in _dev_rows((folders[0] / "tasks.md").read_text(encoding="utf-8"))
             if row.task_id == card]
     if len(rows) != 1:
