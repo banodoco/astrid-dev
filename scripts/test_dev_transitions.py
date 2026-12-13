@@ -3710,6 +3710,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                      "--session", self.WORKER, "--holder", self.WORKER)
         self.refused_role("not recorded for role deployer", "task-claim", *card,
                      "--session", self.MANAGER, "--holder", self.WORKER)
+        # The refusal names the recorded deployer, so a spelling mismatch is visible.
+        self.refused_role(f"recorded for this plan: `{self.DEPLOYER}`; pass that exact name",
+                          "task-claim", *card, "--session", self.WORKER, "--holder", self.WORKER)
         self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         ready = self.ready_proof("D-1", self.WORKER, head)
