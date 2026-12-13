@@ -1666,6 +1666,163 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
 
+    def direct_landing(self, *, plan_branch=True):
+        """D-1 landed by its own PR straight onto release/17/main: a squash of the PR head, with
+        the PR's CI run on that head. With plan_branch=False the plan records no plan branch at
+        all (Plan 124's shape) and the closing orchestrator is the one of the lane brief whose
+        Dispatcher line lists the plan."""
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        file = self.root / "wf3-direct.py"
+        file.write_text("# landed by its own PR\n", encoding="utf-8")
+        self.git("add", "wf3-direct.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-direct.py")
+        head = self.git("commit-tree", tree, "-p", self.base, "-m", "direct PR head")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "direct PR squash landing")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # The plan branch has moved on by itself; the landing never touched it.
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", self.git(
+            "commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+            "-m", "plan branch work"))
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        state = self.state()
+        state["pulls"]["21"] = {
+            "number": 21, "merged": True, "merged_at": "2026-12-13T21:13:12Z", "state": "closed",
+            "merge_commit_sha": landed, "title": "D-1 direct landing", "body": "",
+            "head": {"ref": "release/17/d-1", "sha": head, "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "release/17/main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.actions_job(state, "90021", head)
+        self.set_state(state)
+        if not plan_branch:
+            inputs = self.inputs.read_text(encoding="utf-8")
+            recorded = f"- **Release and landing:** {self.REPOSITORY}: {self.plan_branch} into main\n"
+            self.assertIn(recorded, inputs)
+            self.inputs.write_text(inputs.replace(recorded, (
+                f"- **Release and landing:** records by {self.REPOSITORY} PR to main; product "
+                "release branches release/17/main, Lead controls landing\n")), encoding="utf-8")
+            self.invoke("plan-ready", self.plan)
+            briefs = self.releases / "16" / "briefs"
+            briefs.mkdir(parents=True, exist_ok=True)
+            (briefs / "dp.md").write_text(
+                "# Lane dp\n\n**Lane:** dp\n**Releases:** 16, continuing in 17\n"
+                "**Orchestrator:** mailbox `dp-orchestrator`\n\n"
+                "## Roles\n\n- **Orchestrator:** `dp-orchestrator`. It may cut plan branches and "
+                "merge a task into its plan branch.\n"
+                f"- **Deployer:** `dp-orchestrator` (on Cloud). Plans: 31, and {int(self.plan)} "
+                "(D-1 only). At most 6 open writers and 4 new starts per tick.\n\n"
+                "## Standing rulings\n", encoding="utf-8")
+        return head, landed, ready
+
+    def direct_args(self, landed, ready, *, pull="21", run="90021", actor=("--as", "lead")):
+        session = self.LEAD if actor[-1] == "lead" else "dp-orchestrator"
+        return (self.plan, "D-1", "--merge", landed,
+                "--pr", f"https://github.com/{self.REPOSITORY}/pull/{pull}",
+                "--run", f"https://github.com/{self.REPOSITORY}/actions/runs/{run}",
+                "--ready-proof", ready, "--claims-left", "none", *actor, "--session", session)
+
+    def test_close_accepts_a_direct_release_main_landing(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        # Without --pr the same merge is still held to the plan branch.
+        without = tuple(part for part in args[:-4] if not part.endswith("/pull/21") and part != "--pr")
+        self.refused("merge is not on the recorded plan branch", "task-close", *without)
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/90021"
+        self.assertIn(f"[x] merged {landed}; READY-PROOF {ready}; proof {proof}; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, claims left: "
+                      f"none, landed by PR https://github.com/{self.REPOSITORY}/pull/21 into "
+                      "release/17/main, branch deleted", closed)
+        self.assertIn(f"from_session: {self.LEAD}", closed)
+
+    def test_close_direct_landing_refuses_a_merge_on_another_branch(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        # The PR names the merge, but release/17/main does not hold it.
+        elsewhere = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "release main moved elsewhere")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", elsewhere)
+        self.refused(f"merge is not on {self.REPOSITORY}:release/17/main", "task-close", *args)
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # A merge the PR did not make is refused even when it is on the branch.
+        state = self.state()
+        state["pulls"]["21"]["merge_commit_sha"] = elsewhere
+        self.set_state(state)
+        self.refused("is not the merge commit of", "task-close", *args)
+
+    def test_close_direct_landing_refuses_a_pr_not_based_on_release_main(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        for base in ("main", "release/16/main", f"release/17/plan-{self.plan}"):
+            state = self.state()
+            state["pulls"]["21"]["base"]["ref"] = base
+            self.set_state(state)
+            self.refused(f"targeted {base}, not {self.REPOSITORY}:release/17/main", "task-close", *args)
+
+    def test_close_direct_landing_refuses_an_unmerged_pr(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        state = self.state()
+        state["pulls"]["21"].update(merged=False, merged_at=None, state="open")
+        self.set_state(state)
+        self.refused("pull/21 is not merged", "task-close", *args)
+        state["pulls"]["21"].update(state="closed")
+        self.set_state(state)
+        self.refused("pull/21 is not merged", "task-close", *args)
+
+    def test_close_direct_landing_keeps_the_run_actor_and_proof_checks(self):
+        head, landed, ready = self.direct_landing()
+        state = self.state()
+        self.actions_job(state, "90022", self.base)
+        self.set_state(state)
+        self.refused("neither the PR head", "task-close", *self.direct_args(landed, ready, run="90022"))
+        receipt = self.append_receipt(f"PROOF {landed}: 1 passed")
+        args = list(self.direct_args(landed, ready))
+        args[args.index("--run") + 1] = receipt
+        self.refused("--run for a direct release-main landing must be", "task-close", *args)
+        self.refused("closed only by the lane brief's orchestrator", "task-close",
+                     *self.direct_args(landed, ready, actor=("--as", "manager")))
+        args = list(self.direct_args(landed, ready))
+        args[-1] = self.MANAGER
+        self.refused(f"closed only by the recorded lead (recorded: {self.LEAD})", "task-close", *args)
+        # A plan with its own non-lane record names no orchestrator who may close.
+        self.refused("lane brief does not name the orchestrator as a task merge authority", "task-close",
+                     *self.direct_args(landed, ready, actor=("--as", "orchestrator")))
+        self.refused("--as lead closes only a direct release-main landing", "task-close",
+                     self.plan, "D-1", "--merge", landed, "--run",
+                     f"https://github.com/{self.REPOSITORY}/actions/runs/90021",
+                     "--ready-proof", ready, "--as", "lead", "--session", self.LEAD)
+        # The READY-PROOF's commit must still be what the PR merged.
+        other = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "another head")
+        state = self.state()
+        state["pulls"]["21"]["head"]["sha"] = other
+        self.actions_job(state, "90021", other)
+        self.set_state(state)
+        self.refused(f"merge {landed} contains none of", "task-close", *self.direct_args(landed, ready))
+
+    def test_close_accepts_a_direct_landing_of_a_plan_with_no_plan_branch(self):
+        head, landed, ready = self.direct_landing(plan_branch=False)
+        args = self.direct_args(landed, ready, actor=("--as", "orchestrator"))
+        self.refused("plan branch is not explicitly recorded", "task-close",
+                     *(part for part in args if not part.endswith("/pull/21") and part != "--pr"))
+        refused = list(args)
+        refused[-1] = "other-orchestrator"
+        self.refused("closed only by the recorded orchestrator (recorded: dp-orchestrator)",
+                     "task-close", *refused)
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn(f"[x] merged {landed}; READY-PROOF {ready};", self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"landed by PR https://github.com/{self.REPOSITORY}/pull/21 into release/17/main",
+                      closed)
+        self.assertIn("from: dp-orchestrator\n", closed)
+
     def carried_landing(self, *, two_tasks=False):
         """An open carried row whose claimed commit is only on release/16/main."""
         self.define(two_tasks=two_tasks)

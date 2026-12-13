@@ -943,6 +943,13 @@ def _dev_outside_dispatcher(ctx):
     names this plan's number (read as `_dev_dispatcher` reads it), or None. It grants that session the
     dispatcher role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
     listing the plan refuse as ambiguous."""
+    found = _dev_outside_brief(ctx)
+    return found[2] if found else None
+
+
+def _dev_outside_brief(ctx):
+    """A plan with no lane of its own: (path, text, Dispatcher line) of the one lane brief whose
+    Dispatcher line lists this plan, or None. Two such briefs refuse as ambiguous."""
     from records import is_lane_brief, lane_dispatcher
 
     if ctx.lane:
@@ -954,11 +961,11 @@ def _dev_outside_dispatcher(ctx):
         text = _dev_read(ctx.workspace, relative)
         dispatcher = lane_dispatcher(text) if is_lane_brief(text) else None
         if dispatcher and ctx.number in dispatcher["plans"]:
-            found.append((relative.as_posix(), dispatcher))
+            found.append((relative.as_posix(), text, dispatcher))
     if len(found) > 1:
         raise ValueError(f"ambiguous dispatcher for plan {ctx.number}: lane briefs "
-                         f"{', '.join(path for path, _ in found)} each list it on their Dispatcher line")
-    return found[0][1] if found else None
+                         f"{', '.join(path for path, _, _ in found)} each list it on their Dispatcher line")
+    return found[0] if found else None
 
 
 _dev_outside_deployer = _dev_outside_dispatcher
@@ -4332,6 +4339,87 @@ def _dev_records_landing_receipt(ctx, row, reference):
     return receipt
 
 
+def _dev_direct_main_landing(ctx, row, merge, reference):
+    """Verify a card that landed by its own PR straight onto release/<N>/main, not a plan branch.
+
+    `reference` is that PR's URL. The PR must be merged, based on release/<N>/main of its
+    repository, and have `merge` as its merge commit, and `merge` must be on that branch's tip.
+    The repository is one the card or the plan's branch record names (any of the workspace's
+    code repositories when neither names one). Returns (repository, pull, PR link).
+    """
+    found = _DEV_PR_LINK.fullmatch(reference or "")
+    if not found:
+        raise ValueError("--pr must be https://github.com/<owner>/<repository>/pull/<number>")
+    repository, number = found[1].casefold(), found[2]
+    owner, name = repository.split("/", 1)
+    if (owner != ctx.repository.split("/")[0].casefold()
+            or not re.fullmatch(_DEV_REPOSITORIES.pattern, name, re.I)):
+        raise ValueError(f"--pr names {repository}, which is not one of the workspace's code repositories")
+    try:
+        recorded = set(_dev_branch_pairs(ctx))
+    except ValueError:
+        recorded = set()
+    named = {f"{owner}/{card.casefold()}" for card in _dev_card_repositories(row)} | recorded
+    if named and repository not in named:
+        raise ValueError(f"{row.task_id}: --pr names {repository}, but the card and its plan name "
+                         f"{', '.join(sorted(named))}")
+    branch = f"release/{ctx.release}/main"
+    pull = _dev_api("GET", f"/repos/{repository}/pulls/{number}")
+    link = f"https://github.com/{repository}/pull/{number}"
+    if not isinstance(pull, dict):
+        raise ValueError(f"cannot read {link}")
+    base, head = pull.get("base") or {}, pull.get("head") or {}
+    if not (pull.get("merged") is True or pull.get("merged_at")) or pull.get("state") != "closed":
+        raise ValueError(f"{link} is not merged")
+    if (base.get("ref") != branch
+            or str((base.get("repo") or {}).get("full_name") or "").casefold() != repository):
+        raise ValueError(f"{link} targeted {base.get('ref')}, not {repository}:{branch}; only a PR "
+                         "whose base is the release's main branch lands directly")
+    if pull.get("merge_commit_sha") != merge:
+        raise ValueError(f"--merge {merge} is not the merge commit of {link} "
+                         f"({pull.get('merge_commit_sha')})")
+    if not (isinstance(head.get("sha"), str) and _DEV_SHA.fullmatch(head["sha"])):
+        raise ValueError(f"{link} has no readable head commit")
+    try:
+        commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
+    except ValueError as exc:
+        raise ValueError(f"merge {merge} is not a commit in {repository}") from exc
+    if not isinstance(commit, dict) or commit.get("sha") != merge:
+        raise ValueError(f"merge {merge} is not a commit in {repository}")
+    tip = _dev_remote_tip(repository, branch)
+    if not tip:
+        raise ValueError(f"cannot resolve {repository}:{branch}")
+    if not _dev_dependency_ancestor(repository, merge, tip):
+        raise ValueError(f"{row.task_id}: merge is not on {repository}:{branch} "
+                         f"(compare {merge[:12]}...{branch} is neither ahead nor identical)")
+    return repository, pull, link
+
+
+def _dev_direct_main_run(repository, pull, merge, reference, warnings):
+    """--run for a direct release-main landing: an Actions run of that PR's repository on the
+    PR head or on the merge. Its outcome only warns, as for a plan-branch close."""
+    actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
+    if not actions:
+        raise ValueError(f"--run for a direct release-main landing must be "
+                         f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge")
+    if actions[1].casefold() != repository:
+        raise ValueError(f"Actions run belongs to {actions[1]}, but the merge is in {repository}")
+    run_id = actions[2]
+    run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    head = run.get("head_sha") if isinstance(run, dict) else None
+    if head not in {pull["head"]["sha"], merge}:
+        raise ValueError(f"Actions run {run_id} ran on {head}, which is neither the PR head "
+                         f"{pull['head']['sha']} nor the merge {merge}")
+    if run.get("status") != "completed":
+        warnings.append(f"Actions run {run_id} has not completed (status {run.get('status')}); when it "
+                        "finishes, compare its failures with the base by test id and confirm "
+                        "`0 new failures` in --claims-left")
+    elif run.get("conclusion") != "success":
+        warnings.append(f"Actions run {run_id} concluded {run.get('conclusion')}; compare its failures "
+                        "with the base by test id and confirm `0 new failures` in --claims-left")
+    return f"https://github.com/{repository}/actions/runs/{run_id}"
+
+
 def _dev_close_run(ctx, repository, merge, reference, warnings, *, require_green=False):
     """Check --run shows tests ran on the merged tree; return its canonical link.
 
@@ -4442,27 +4530,32 @@ def _dev_close_scratch(ctx, board, row, repository, merge, args):
     return url
 
 
-def _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item):
+def _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item, landed_head=None):
     """The card's commit in the merge, as (sha, task branch or None).
 
     --task-sha, when given, is the card's commit. Otherwise any task branch
     the card has (its own, or one its row names) whose tip the merge holds;
     with no task branch left, the first full SHA in the --ready-proof post.
+    For a direct release-main landing, `landed_head` is the merged PR's head:
+    a squash merge holds that head's tree, though not the commit itself.
     """
+    def contains(sha):
+        return sha == landed_head or _dev_dependency_ancestor(repository, sha, merge)
+
     task_sha = getattr(args, "task_sha", None)
     if task_sha:
         if not _DEV_SHA.fullmatch(task_sha):
             raise ValueError("--task-sha must be a full 40-character commit SHA")
-        if not _dev_dependency_ancestor(repository, task_sha, merge):
+        if not contains(task_sha):
             raise ValueError(f"{row.task_id}: merge {merge} does not contain --task-sha {task_sha}")
         return task_sha, None
     for name, tip in tips:
-        if _dev_dependency_ancestor(repository, tip, merge):
+        if contains(tip):
             return tip, name
     tried = [f"{name} at {tip}" for name, tip in tips]
     if ready_item:
         found = re.search(r"(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])", ready_item.get("body") or "")
-        if found and _dev_dependency_ancestor(repository, found[0], merge):
+        if found and contains(found[0]):
             return found[0], None
         if found:
             tried.append(f"the --ready-proof commit {found[0]}")
@@ -4475,8 +4568,23 @@ def _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready
 
 
 def _dev_close_session(workspace, ctx, args, warnings):
-    """The session named in the MERGED post. An unrecorded one is only warned."""
+    """The session named in the MERGED post. An unrecorded one is only warned, except for a
+    direct release-main landing, which only its brief's orchestrator or the Release Lead closes."""
     role = _dev_close_role(ctx, args)
+    if getattr(args, "pr", None) is not None:
+        if role == "lead":
+            recorded = _dev_release_leads(workspace, ctx.release)
+        else:
+            header = _dev_close_brief(ctx, True).split("\n## ", 1)[0]
+            recorded = _dev_named_identities(_dev_field(header, "Orchestrator") or "", "orchestrator")
+        session = getattr(args, "session", None)
+        if session:
+            _dev_token(session, "--session")
+        if session not in recorded:
+            names = ", ".join(sorted(recorded)) or "nobody"
+            raise ValueError(f"a direct release-main landing is closed only by the recorded {role} "
+                             f"(recorded: {names}); --session {session or '(none)'} is not one")
+        return session
     recorded = sorted(_dev_role_ids(workspace, ctx, role))
     session = getattr(args, "session", None)
     if not session:
@@ -4504,8 +4612,10 @@ def _dev_close_evidence(workspace, args, warnings=None):
     plan branch, or is that branch's tip merged into release/<N>/main; the card's task commit is in the merge; and --run ran on the
     merge or a descendant (Actions head_sha) or is an astrid-dev receipt naming it. A --landed close
     instead verifies a carried-from release landing, or an astrid-dev-only card's merged main records
-    PR, green PR-head run and Lead/orchestrator RULING. Wording, reviews, cleanup flags and roles are
-    not judged; see warnings instead.
+    PR, green PR-head run and Lead/orchestrator RULING. A --pr close is a card whose own PR merged
+    straight into release/<N>/main: the merge is that PR's merge commit on that branch, --run is on
+    the PR head or the merge, and only the brief's orchestrator or the Release Lead closes it.
+    Otherwise wording, reviews, cleanup flags and roles are not judged; see warnings instead.
     """
     warnings = [] if warnings is None else warnings
     ctx = _dev_context(workspace, args)
@@ -4516,6 +4626,11 @@ def _dev_close_evidence(workspace, args, warnings=None):
         raise ValueError("review rows close through review verdict")
     merge = args.merge
     landed = getattr(args, "landed", None)
+    pull_reference = getattr(args, "pr", None)
+    if pull_reference is not None and merge is None:
+        raise ValueError("--pr needs --merge <full SHA of that PR's merge commit>")
+    if getattr(args, "as_role", None) == "lead" and pull_reference is None:
+        raise ValueError("--as lead closes only a direct release-main landing (--pr)")
     if landed is not None:
         if merge is not None:
             raise ValueError("--landed and --merge are mutually exclusive")
@@ -4542,12 +4657,17 @@ def _dev_close_evidence(workspace, args, warnings=None):
     if ready and not _DEV_COMMENT_LINK.fullmatch(ready):
         raise ValueError(f"--ready-proof must be a comment URL: "
                          f"https://github.com/{ctx.repository}/issues/<n>#issuecomment-<id>")
-    repository, branch = _dev_merge_repository(ctx, merge, args.run)
-    tip = _dev_remote_tip(repository, branch)
-    if not tip:
-        raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
-    release_merge = None
-    if not _dev_dependency_ancestor(repository, merge, tip):
+    release_merge = pull = None
+    if pull_reference is not None:
+        # A card whose PR targeted the release's main branch lands there, not on a plan branch.
+        repository, pull, landing = _dev_direct_main_landing(ctx, row, merge, pull_reference)
+        release_merge = f"landed by PR {landing} into release/{ctx.release}/main, "
+    else:
+        repository, branch = _dev_merge_repository(ctx, merge, args.run)
+        tip = _dev_remote_tip(repository, branch)
+        if not tip:
+            raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
+    if pull is None and not _dev_dependency_ancestor(repository, merge, tip):
         # The plan branch merged into its release branch is the same landing.
         if not (_dev_release_cut(workspace, ctx, repository)
                 and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
@@ -4565,8 +4685,11 @@ def _dev_close_evidence(workspace, args, warnings=None):
         proof = _dev_close_scratch(ctx, board, row, repository, merge, args)
         kept = merge
     else:
-        task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item)
-        proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
+        head = pull["head"]["sha"] if pull else None
+        task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item,
+                                                   landed_head=head)
+        proof = (_dev_direct_main_run(repository, pull, merge, args.run, warnings) if pull
+                 else _dev_close_run(ctx, repository, merge, args.run, warnings))
         # An explicit task SHA may name a commit whose task branch still exists.
         kept = task if task_branch else tips[0][1] if tips else None
     args.session = _dev_close_session(workspace, ctx, args, warnings)
@@ -4691,12 +4814,27 @@ def _dev_close_proof_only(workspace, ctx, row, args, warnings):
 
 def _dev_close_role(ctx, args):
     role = getattr(args, "as_role", None) or "manager"
+    direct = getattr(args, "pr", None) is not None
+    if role == "lead" and not direct:
+        raise ValueError("--as lead closes only a direct release-main landing (--pr)")
+    if direct and role not in {"orchestrator", "lead"}:
+        raise ValueError("a direct release-main landing (--pr) is closed only by the lane brief's "
+                         "orchestrator (--as orchestrator) or the Release Lead (--as lead)")
     if role == "orchestrator":
-        roles = _dev_section(ctx.lane_text, "Roles") if ctx.lane else ""
+        roles = _dev_section(_dev_close_brief(ctx, direct), "Roles")
         if not re.search(r"\bmerge (?:a |the )?(?:card|task)s?\b[^\n]*\bplan branch\b",
                          roles, re.I):
             raise ValueError("lane brief does not name the orchestrator as a task merge authority")
     return role
+
+
+def _dev_close_brief(ctx, direct):
+    """The lane brief whose orchestrator may close: the plan's own lane brief; for a direct
+    release-main landing of a plan with no lane, the one lane brief whose Dispatcher line lists it."""
+    if ctx.lane:
+        return ctx.lane_text
+    found = _dev_outside_brief(ctx) if direct else None
+    return found[1] if found else ""
 
 
 def _dev_close_sender(ctx, args):
@@ -5894,8 +6032,12 @@ def _dev_task_close_args(parser):
     parser.add_argument("--task-sha", help="the card's commit in the merge; overrides the task "
                                            "branch tips and the --ready-proof commit")
     parser.add_argument("--session", help="the closing session; an unrecorded one is only warned")
-    parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
-                        help="orchestrator only where lane brief grants merge authority")
+    parser.add_argument("--pr", help="for a card whose own PR merged straight into release/<N>/main "
+                                     "(no plan branch): that PR's URL; --merge is its merge commit and "
+                                     "--run an Actions run on its head or the merge")
+    parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator", "lead"),
+                        help="orchestrator only where lane brief grants merge authority; "
+                             "lead (the Release Lead) only with --pr")
     parser.add_argument("--checkout", help="accepted; not used")
     parser.add_argument("--review", help="recorded in the closed line only")
     parser.add_argument("--branch-retained", action="store_true",
