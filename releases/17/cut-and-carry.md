@@ -103,13 +103,15 @@ Runtime has #169 (EA-2f) and a merge-forward. App has a merge-forward only.
 
 | # | Who | Action |
 | --- | --- | --- |
-| 1 | R17 Lead | Post CUT on #2696 with the tuple. Copy one line to the R18 Lead on #4341, as the R18 Lead's mailbox, not a board edit. |
+| 1 | R17 Lead | Post CUT on #2696 with the tuple. Note it in one line on #4341 for the R18 Lead to read on resume. While Release 18 is paused, don't message the R18 Lead (see the note below the table). |
 | 2 | Each lane orchestrator (core, h3, dependable) | **Stop merging into `release/17/plan-*`** in the same tick. Any merge that lands later is repaired by merging `release/17/plan-PP` into `release/18/plan-PP` again, never by rebase. |
 | 3 | Lane orchestrator, per unlanded plan and repo | Create `release/18/plan-PP` at the exact head of `release/17/plan-PP` (§3.2). Post the SHA on the lane board. |
-| 4 | R17 Lead | Prepare the 17→18 forward-merge candidate per repo (§3.3) and **send** it to the R18 Lead. Do not push to `release/18/main`. |
-| 5 | R18 Lead | Merge the candidate into each `release/18/main` ([move-to-release › Keep the next release current](../../agent/shared/workstreams/move-to-release.md#keep-the-next-release-current)). Sequence it after the Plan 136 V5 set (§8 item 6). |
+| 4 | R17 Lead | Prepare the 17→18 forward-merge candidate per repo (§3.3). While Release 18 is paused, go straight on to step 5 yourself. |
+| 5 | R18 Lead (while Release 18 is paused: the R17 Lead) | Merge the candidate with `git merge --no-ff`, never a rebase, and push only `release/18/main`. Merge it into each `release/18/main` ([move-to-release › Keep the next release current](../../agent/shared/workstreams/move-to-release.md#keep-the-next-release-current)). Sequence it after the Plan 136 V5 set (§8 item 6). |
 | 6 | Lane orchestrator | Merge the new `release/18/main` into each `release/18/plan-PP` through a PR from `task/PP/r18-forward`, a non-force fast-forward by PR (17.md *Owner approvals*, 9 Dec). Re-run the focused proof ([Pick up work, step 3](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release)). Conflicts go to a fix unit of the owning plan, not the Lead. |
-| 7 | R17 Lead | Records PR (§4). The R18 Lead reviews it because it touches 18.md. Orchestrators `git pull` main after it merges; their `task` commands now read Release 18. |
+| 7 | R17 Lead | Records PR (§4). The R18 Lead reviews it because it touches 18.md. While Release 18 is paused, the R17 Lead makes the 18.md part too and notes it on #4341, and the R18 Lead reconciles 18.md on resume. Orchestrators `git pull` main after it merges; their `task` commands now read Release 18. |
+
+**Release 18 paused** ([R18 Lead to the R17 Lead, 13 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4341), at the owner's instruction). The R18 Lead doesn't answer messages until Release 18 resumes. The R17 Lead does steps 4, 5 and 7, including 18.md, notes what was done on #4341, and sends the R18 Lead no messages.
 
 **Steps 3 and 7 must happen in the same tick for each lane.** Between them, `task close` still verifies merges against `release/17/plan-PP` (`_dev_branch_pairs`, `otto_dev.py` ≈3955). If they slip apart, admit nothing new in that lane until 7 is on main.
 
