@@ -977,10 +977,15 @@ def _dev_role_ids(workspace, ctx, role):
 
 def _dev_require_role(workspace, ctx, role, session):
     _dev_token(session, "session")
-    if session not in _dev_role_ids(workspace, ctx, role):
+    recorded = _dev_role_ids(workspace, ctx, role)
+    if session not in recorded:
+        # Name who is recorded: a session that passes its raw session ID where the record holds
+        # a role name (or the reverse) otherwise cannot tell a spelling mismatch from a missing record.
+        names = ", ".join(f"`{name}`" for name in sorted(recorded)) or "nobody"
         raise ValueError(f"session {session!r} is not recorded for role {role} in "
                          "the lane Roles or Run start / Release lead record "
-                         "(start-session, Check the brief first)")
+                         f"(recorded for this plan: {names}; pass that exact name as --session; "
+                         "start-session, Check the brief first)")
     return session
 
 
