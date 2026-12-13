@@ -1,0 +1,108 @@
+# Lane brief — Release 18 fixes
+
+**Lane:** fixes
+**Releases:** 18
+**State:** prepared; written 12 Dec 2026 under the owner's lane option A, awaiting the owner's go on this brief
+**Go:** Pending — the owner's go on this brief.
+**Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, signing `fixes-orchestrator`; session `session_011EzfW16ibb8RYtBH7rbQCN` (created 12 Dec 2026, specifying the lane with the owner).
+**Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
+**Board:** `board: lane fixes`, the orchestrator's board, opened at launch. Plan boards are linked in Roles once opened.
+
+This brief is the orchestrator's master document ([orchestrator](../../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the fixes lane runs. Its plans, order, rulings and limits live here; the [release page](../../18.md) and each plan's `tasks.md` link to it and never copy it.
+
+## Outcome
+
+Creators stop hitting the friction triaged for Release 18. Each sweep row is fixed with its own red-then-green check on `release/18/main`, verified and closed, or routed to an owner with a reason. Fixes that already exist on unmerged `release/17/*` branches are brought in with their own tests rather than redone. Separately, Update now works on Ubuntu 22.04 and Debian 12 (systemd below 254). Update wording is truthful about direction: Astrid says "update" only when the installed release is behind, never offers a downgrade when ahead, offers diagnosis when unknown, and a fully local install reports "up to date" only when both halves are current.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [135 Release 18 friction sweep](../../../plans/135-release-18-friction-sweep/plan.md) | 18 | R18-0 records, then the sweep's independent rows: fresh fixes with a red check on `release/18/main`. Bring-ins of unmerged `release/17/*` fixes wait for Release 17's freeze and come through its follow-up route. The sweep stops taking rows at the Release 18 freeze | Agent, Runtime, App, VibeComfy and astrid-dev `release/18/plan-135`, not yet cut, from each repository's `release/18/main`: Agent at `fc7f5221`; the others have no `release/18/main` yet |
+| [30 Update everywhere, cut down](../../../plans/30-update-everywhere/plan.md) | 18 | R18-0 records now. The old-systemd probe (no product code) may run on a GitHub Actions `ubuntu-22.04` runner after R18-0. UR-15 code starts after Release 17's freeze, because Plan 09 holds the installer files. Card B's `copy.ts` rows start after OpenShell's `copy.ts` edits land, or rebase on them. Card C may start after R18-0. The real-update proof needs Release 17 published (2 Dec ruling: Plans 10 and 30 reuse the actual publication) | Agent, Runtime and App `release/18/plan-30`, not yet cut, from the same bases |
+
+**Independent first starts.** Plan 135's intake and fresh N-route rows (CLI and SDK message polish, hint and parser fixes) and Plan 30's R18-0 and card C need nothing from another lane. Plan 30's UR-15 probe needs only a hosted runner. Bring-ins and UR-15 code wait for Release 17's freeze. The real-update proof waits for Release 17's publication.
+
+**Critical handoffs.** For each bring-in, the artifact is the `release/17/*` branch at a recorded SHA with its red test. The first consumer is the Plan 135 row that cuts it onto `release/18/plan-135`. The focused replay is that test, red on `release/18/main` and green on the task head. A verify-and-close batch for the issues fixed on `release/17/main` runs when Release 17 lands on `main`. For Plan 30, card B's decision logic lands before Plan 31's RL-2a and RL-3 rebuild on it.
+
+**Rehearsal and early work.** No [lane rehearsal](../../../agent/shared/workstreams/sense-check.md#rehearse-a-lane) verdict yet; the Lead links one here before asking for the go. The early start is recorded under Standing rulings ([early work](../../../agent/shared/workstreams/scope-release.md#decide-what-can-start-early)).
+
+## Queue
+
+[Plan 135 tasks](../../../plans/135-release-18-friction-sweep/tasks.md) · [Plan 30 tasks](../../../plans/30-update-everywhere/tasks.md). Each plan's first line asks for the R18-0 rewrite to this brief.
+
+## How it runs
+
+**Option:** hosted, on Claude. The orchestrator manages both plans itself and runs one worker per card or sweep item on the routes below. Plan 135 follows the [sweep workstream](../../../agent/roles/manager/sweep.md) with its item board. There are no managers and no deployer.
+
+- **Routes.** Opus plans, splits, dispatches, verifies and decides; it does not write the code. Muse Ember 1.1 does the heavy lifting: work is split into `N` cards wherever possible, and a card goes to `X` or `S` only when it cannot be made `N`, with the reason on the card. `N`: Muse Ember Standard (`muse-ember-1.1`, Standard mode, Contributor mode off), run headless by the dispatcher or `scripts/ember_runner.py` ([run contract](../../../agent/shared/run-contract.md#muse-ember-route-for-n), [Ember workers](../../../agent/roles/deployer/ember.md)). Its free window ends 16 Dec 2026 07:59 UTC; no new start after 07:14 UTC, rechecked before each start. After it, no paid Ember and no other `N` route. `X`: GLM-5.4 on Modal, driven by Codex CLI 0.154.0 with a Modal model provider; its key is the environment secret `MODAL_PROXY_TOKEN`, by name only, and its endpoint is in the orchestrator's private launch message. Modal settings apply only to the GLM subprocess, never to Claude. `S`: a fresh native Claude Opus subagent from the orchestrator's Agent tool, one per card, verified as Opus from the host's tool result, continued only by SendMessage to its exact ID. Reviews: a fresh independent read-only Opus subagent or session, never an author of the work reviewed. GLM spend: at most $1,000 in total across agent-green, openshell and fixes, estimated per turn at Modal's published per-token price and reconciled against provider usage; stop GLM work and report to the Lead on an unknown charge or when the ceiling is at risk. Claude uses the owner's Claude capacity; Muse is free only inside its window.
+- **Start.** After the owner's go and launch, follow [start-session](../../../agent/shared/workstreams/start-session.md#procedure). Verify astrid-dev main carries this brief with State `running` and the go, that Plans 30 and 135 are in [Release 18's Included plans](../../18.md#included-plans), and the current heads. Check which repositories have cut `release/18/main` and whether Release 17 has frozen or published. Open the lane board and post STATUS naming the first eligible rows.
+- **Dispatch.** The orchestrator alone dispatches, on each row's [route](../../../agent/shared/run-contract.md#routing-and-bindings). Run at most 4 open writers across both plans and one writer per function. Before a row touches a file another lane reserves, post the function list on that lane's board and on the [Lead board #4341](https://github.com/banodoco/astrid-dev/issues/4341). A row whose route is unavailable, or that needs a machine, money or a credential, waits and is reported.
+- **Proof.** Workers run each row's fixed check red on the base, then green on the exact task head, on CPU. The orchestrator verifies each merged result and runs the sweep's wider comparison about every four merges and before each plan PR. Hosted proof runs on GitHub Actions hosted runners. UR-15 adds the one Ubuntu 22.04 hosted row agreed on 2 Dec and a focused Debian 12 VM check on a hosted Linux runner. Plan 30's real-update proof runs after Release 17 publishes.
+- **Reviews.** Plan 135 follows the review rows in its own `tasks.md`. Plan 30 has at most 2 rounds (UR-R), the budget agreed on 8 Nov 2026. The orchestrator requests each review on an exact range, records the rounds used and turns findings into R rows or recorded declines.
+- **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) using the table below.
+- **Merges.** The orchestrator owns [task acceptance](../../../agent/shared/pipeline.md#branches-and-pull-requests) and merges tasks into `release/18/plan-135` and `release/18/plan-30`. It opens each plan PR into `release/18/main` and handles exceptions. The Lead lands each plan with a by-id CI comparison. Plan 30 lands after OpenShell's `copy.ts` edits, or rebased on them.
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | Release 17 freeze or publication, open bring-ins, `copy.ts` writer order | lane done |
+| Zoom-out | off | none | — |
+
+Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
+
+## Roles
+
+- **Orchestrator:** accountable for Plans 135 and 30 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may verify-and-close an issue whose fixed check passes on the release branch, and split a row that spans repositories. It may route an owned or cause-class issue to its existing owner with a reason.
+- **Plan boards:** Plan 135 (its item board) and Plan 30, `board: lane fixes plan <PP>`, linked here once opened.
+- **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
+- **Reviewer:** one fresh independent read-only Opus reviewer per [review](../../../agent/roles/manager/review.md), never an author of the work reviewed.
+- **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run); the Lead for cross-lane and release decisions.
+- **Owner:** see Owner only.
+
+## Standing rulings
+
+Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/release.md#keep-the-releases-records)); write only what this lane adds or narrows.
+
+- **Lanes:** option A. The fixes lane runs the Release 18 friction sweep (Plan 135) and Plan 30 cut down, beside portable-generation, timeline-format and openshell (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Early start:** Release 18 opens while Release 17 is unpublished, as an early-start exception. The lane lands nothing in a repository until that repository's `release/18/main` is cut, and lands only into `release/18/main`. Release 17's CI and machines come first: pause this lane's hosted runs while a Release 17 landing or qualification run is queued. When Release 17 publishes, merge `release/17/main` forward and rerun the affected focused proofs (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV); Lead, 12 Dec 2026).
+- **Plan 30 cut-down:** only UR-15 (old-systemd Update now) and truthful update direction (cards B and C). This absorbs Plan 29's Settings and Fully rows. Plan 29 row A stays with Release 17's Plan 09. UR-16a, the rest of UR-16b, UR-18a and UR-18b, and LA-1 to LA-7 are out of Release 18. UR-15 starts after Release 17's freeze (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Release 17 bring-ins:** unmerged `release/17/*` fixes come in only after Release 17's freeze, through its follow-up route ([hand over at release close](../../../agent/shared/workstreams/move-to-release.md#hand-over-at-release-close)). Each keeps its own test, red on `release/18/main` first. The sweep stops at the Release 18 freeze; what is left goes to the later list (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Claude-hosted routes:** the orchestrator is a Claude Code Opus cloud session in the owner's worker cloud environment, created by the Lead; the owner specs the lane with it before the go. Opus uses Muse Ember 1.1 for the heavy lifting; workers and reviews follow Routes, replacing Codex-in-Claude-cloud hosting. The owner's words: "Yes, Opus orchestrator"; "Opus always uses Muse for the heavy lifting — Ember 1.1" (owner, 12 Dec 2026, [session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Proof venue:** GitHub Actions hosted runners only. Any other machine is the owner's call (owner, 12 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+
+## Context
+
+- **Decisions and their reasons:** the [issue triage](../evidence/scoping/2026-12-12-issue-triage.md) sets the sweep's rows and cause groups. About 30 rows start, half of them bring-ins, plus one verify-and-close batch. Agent has about 22, Runtime 5, App 2, VibeComfy 1 and Dev 2. The [infrastructure and install scoping](../evidence/scoping/2026-12-12-plans-infra-green-install.md#plan-30-update-everywhere) gives Plan 30's cut-down, about 4–5 days. The [Plan 30 scope review](../../../plans/30-update-everywhere/evidence/2026-12-02-scope-review.md) defines cards A to C. Owner decisions are in [Plan 30 inputs](../../../plans/30-update-everywhere/inputs.md#owner-decisions) and Plan 135's inputs.
+- **Skills:** [sweep workstream](../../../agent/roles/manager/sweep.md), [triage](../../../agent/shared/workstreams/triage.md), [iterate](../../../agent/shared/workstreams/iterate.md), the [run contract's routing](../../../agent/shared/run-contract.md#routing-and-bindings), [Deploy Muse Ember workers](../../../agent/roles/deployer/ember.md) and the [review workstream](../../../agent/roles/manager/review.md).
+
+## Cut line and coordination
+
+- **Never slips:** no lost work. Harm-class rows (data, install or update damage, a film that cannot render) come before polish. No assertion is weakened to turn a row green. Update never offers a downgrade, and never says "update" when the install is ahead.
+- **Slips first:** sweep polish rows, then bring-ins whose branch cannot be located, then Plan 30's card C. UR-15 and card B are Plan 30's must rows.
+- **OpenShell and `copy.ts`:** OpenShell's 15-3 and 15-5 edit App `src/shared/components/RuntimeConnection/copy.ts` and the update outcome wording. So do Plan 30's UR rows. OpenShell's `copy.ts` edits land first. Plan 30's rows that touch `copy.ts` start after that landing, or rebase on it. The two orchestrators coordinate on each other's boards.
+- **Portable generation:** Plan 32's machine-host files are portable-generation's: `astrid/core/execution/{generic_host,machine_host,machine_attempts,machine_run,target_provider}.py`, `astrid/sdk/{generation,invocation}.py` and `machine_protocol.py`. A sweep row that needs them goes to that lane through the Lead.
+- **Release 17:** Plan 09 (core) holds the installer files until Release 17's freeze. Rendering rows that touch `ffmpeg/elements.py` (#3760) reserve with the dependable lane's 128 CR-10 and 125 EA-2e. Do not land `release/17/plan-125` or `plan-128` work here. H3 rows (#3570, #3571, #3473, #4068) stay with the H3 lane.
+- **Plan 31:** card B and card C's decision logic lands before Plan 31's RL-2a and RL-3, which edit the same App update files.
+- **CI:** Release 17's runs first, then the other Release 18 lanes. The Lead staggers release-branch runs.
+
+## Owner only
+
+- Plan scope, including rows beyond the sweep's intake rule and any change to Plan 30's cut-down. Owner decisions are also needed on the #3574 recast umbrella's placement and on #3756 item 6.
+- Money, including any paid runner, generation or rental.
+- Machines beyond GitHub Actions hosted runners.
+- Credentials.
+- Publication, and the go on this brief.
+
+## Launch
+
+The owner sends this one line to a new orchestrator session ([start a session](../../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+
+```text
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/18/briefs/fixes.md on banodoco/astrid-dev main. Created by session session_011EzfVzMCDZDp8DvVAuAzaV, signing release-18-lead.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 18` and this lane's board. Do not keep a second copy here.

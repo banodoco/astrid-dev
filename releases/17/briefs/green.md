@@ -1,8 +1,7 @@
 # Lane brief — green
 
-**Lane:** green
 **Releases:** 17, continuing in 18
-**State:** prepared; deferred to the provisional Release 18 patch backlog, no new launch until the owner scopes and authorizes it (owner, 2 Dec 2026)
+**State:** retired; Plans 39 and 50 left Release 18 for a later 0.2 release, and Plan 91 runs under [Release 18's agent-green brief](../../18/briefs/agent-green.md) ([Release 18 rulings](../../18.md#rulings), owner, 12 Dec 2026)
 **Go:** Pending new Release 18 scope and owner launch; the earlier Release 17 go is superseded by the 2 December shipping cut.
 **Orchestrator:** Codex-app thread on the owner's computer, route X, signing `green-orchestrator`; session identity recorded at launch
 **Reviewer:** each manager starts an independent reviewer at the plan’s declared review rows by the [review workstream](../../../agent/roles/manager/review.md).
