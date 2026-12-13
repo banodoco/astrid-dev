@@ -799,6 +799,50 @@ class DevBoardReferenceTests(unittest.TestCase):
                 self.reference(run_start)
 
 
+class DevLabelledBoardTests(unittest.TestCase):
+    """A plan outside a lane whose inputs.md labels its board link may use another board of its
+    release (Plan 124 on #2757 `board: release 17 qualifier`, Lead, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def board(self, title, run_start=None, board=None):
+        import otto_dev
+        from unittest import mock
+
+        if run_start is None:
+            run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", release=17, number=124, lane=None,
+                              path=Path("plans/124-release-17-qualification"),
+                              inputs=inputs, run_start=run_start)
+        issue = {"number": 2757, "title": title, "state": "open"}
+        with mock.patch.object(otto_dev, "_dev_api", return_value=issue):
+            return otto_dev._dev_board(ctx)["number"]
+
+    def test_a_labelled_board_of_the_same_release_is_accepted(self):
+        self.assertEqual(self.board("board: release 17 qualifier"), 2757)
+        self.assertEqual(self.board("board: release 17 qualifier", run_start="Go: owner.",
+                                    board=f"{self.ISSUES}2757"), 2757)
+        self.assertEqual(self.board("board: release 17 plan 124"), 2757)
+
+    def test_a_labelled_board_of_another_release_is_refused(self):
+        import otto_dev
+
+        for title in ("board: release 16 qualifier", "board: release 170 qualifier", "board: lane h3 plan 124",
+                      "Release 17 qualification notes"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError,
+                                        "does not resolve to the canonical board"):
+                self.board(title)
+
+    def test_an_unlabelled_link_still_needs_the_canonical_title(self):
+        import otto_dev
+
+        run_start = f"Lead go on [#2757]({self.ISSUES}2757)."
+        self.assertEqual(self.board("board: release 17 plan 124", run_start=run_start), 2757)
+        with self.assertRaisesRegex(otto_dev._DevBoardError, "does not resolve to the canonical board"):
+            self.board("board: release 17 qualifier", run_start=run_start)
+
+
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 

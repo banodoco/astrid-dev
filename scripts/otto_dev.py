@@ -2015,6 +2015,7 @@ def _dev_board_title(ctx):
 
 
 def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=None):
+    canonical = title is None
     titles = {title} if title else {_dev_board_title(ctx)}
     if not title and ctx.lane:
         # A plan that joined a lane keeps the release board it was started on.
@@ -2028,6 +2029,14 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
         # Boards opened by hand before the tool carry no marker, so none is required.
         matches = ([issue] if isinstance(issue, dict)
                    and "pull_request" not in issue and issue.get("title") in titles else [])
+        # A plan outside a lane may name another board of its release as its own, when its
+        # inputs.md labels the link as its board (Plan 124 on #2757 `board: release 17
+        # qualifier`, Lead, 13 Dec 2026). Unlabelled links still need the canonical title.
+        if (not matches and canonical and number is None and not ctx.lane and isinstance(issue, dict)
+                and "pull_request" not in issue
+                and re.match(rf"board: release {ctx.release}(?:\s|$)", str(issue.get("title") or ""))
+                and _dev_board_labelled(ctx)):
+            matches = [issue]
         if not matches:
             raise _DevBoardError("recorded board link does not resolve to the canonical board")
     else:
@@ -2233,12 +2242,38 @@ def _dev_review_limits_at_claim(workspace, args):
 
 
 
-def _dev_board_reference(ctx):
-    """The documented board link, if the start record already has one."""
+def _dev_board_link_pattern(ctx):
     # A comment link (a ruling, a decision) points into an issue but is not a
     # board link; only bare issue links name a board.
-    pattern = (r"https://github\.com/" + re.escape(ctx.repository)
-               + r"/issues/([1-9]\d*)(?![\d#])")
+    return r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)(?![\d#])"
+
+
+def _dev_inputs_board_links(ctx):
+    """A plan outside a lane: its inputs.md board links, and whether inputs.md labels them.
+
+    The `Board:` field is the tool's own record of the board and wins. Without it, Run start may
+    name more than the board ("Board [#2757]; reports to [#2696]", Plan 124): the link it labels
+    as the board wins, else every bare link counts, unlabelled."""
+    pattern = _dev_board_link_pattern(ctx)
+    value = _dev_field(ctx.inputs, "Board") or ""
+    values = {int(n) for n in re.findall(pattern, value, re.I)}
+    if values:
+        return values, True
+    labelled = r"\bboard(?:\s+is)?:?\s+(?:\[[^\]\n]*\]\()?" + pattern
+    values = {int(n) for n in re.findall(labelled, ctx.run_start, re.I)}
+    if values:
+        return values, True
+    return {int(n) for n in re.findall(pattern, ctx.run_start, re.I)}, False
+
+
+def _dev_board_labelled(ctx):
+    """Whether a plan outside a lane labels its board link in its own inputs.md."""
+    return not ctx.lane and _dev_inputs_board_links(ctx)[1]
+
+
+def _dev_board_reference(ctx):
+    """The documented board link, if the start record already has one."""
+    pattern = _dev_board_link_pattern(ctx)
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
         dedicated = re.findall(rf"(?m)^[-*] \*\*(?:Manager|Plan) board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
@@ -2257,15 +2292,7 @@ def _dev_board_reference(ctx):
             return None
         values = {int(n) for item in candidates for n in re.findall(pattern, item, re.I)}
     else:
-        # The `Board:` field is the tool's own record of the board and wins. Without it, Run
-        # start may name more than the board ("Board [#2757]; reports to [#2696]", Plan 124):
-        # the link it labels as the board wins, else every bare link counts.
-        value = _dev_field(ctx.inputs, "Board") or ""
-        values = {int(n) for n in re.findall(pattern, value, re.I)}
-        if not values:
-            labelled = r"\bboard(?:\s+is)?:?\s+(?:\[[^\]\n]*\]\()?" + pattern
-            values = ({int(n) for n in re.findall(labelled, ctx.run_start, re.I)}
-                      or {int(n) for n in re.findall(pattern, ctx.run_start, re.I)})
+        values, _labelled = _dev_inputs_board_links(ctx)
     if len(values) > 1:
         raise _DevBoardError("ambiguous recorded manager board link")
     return next(iter(values), None)
