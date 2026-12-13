@@ -42,7 +42,7 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 **Option:** hosted with one programmatic dispatcher.
 
-One [deployer](../../../agent/roles/deployer.md) handles all seven queues under the same parent. Follow the [native workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) and [checklist](../evidence/portable-generation/process.md#activation-checklist). No managers or chat fallback.
+One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues under the same parent. Follow the [native workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) and [checklist](../evidence/portable-generation/process.md#activation-checklist). No managers or chat fallback.
 
 - **Start.** Owner launch recorded here and on the lane board. Check main, scheduler, provider terms, shared state and holders before admission. Confirm an active plan and current permit. Never launch a second controller for the same pass.
 - **Dispatch.** Use Otto eligibility, reservation, dedicated workspaces, branch push, proof and cleanup. Ordinary passes use Muse Ember Standard for N. The parent takes each X and S through the supervised native handoff, checks model and base and immediately relays the worker’s actual final message after it stops. Preserve uncertain work.
@@ -61,7 +61,7 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 
 ## Roles
 
-- **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
+- **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
 - **Deployer:** `portable-generation-deployer-manager`. Plans: 32, 12, 133, 17, 47, 25, 34. At most 4 open writers and 4 new starts per tick across both providers. First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
