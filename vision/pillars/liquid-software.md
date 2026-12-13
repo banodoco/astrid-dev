@@ -1,12 +1,12 @@
-# Pillar 2 — Agent-Powered Liquid Software
+# Pillar 2 — Molten Software
 
 ## Statement
 
-Tools should adapt to creative work as people and agents create together.
+Software should be something we shape as we work.
 
 ## Explanation
 
-“We shape our tools, and thereafter our tools shape us” is a philosophy we should leave in the twentieth century. Astrid is a shared foundation for open, composable creative tools. Their composition and functionality should be adjustable in real time, while people and agents are working. Removing the friction of reshaping software is essential to expanding what we can create, individually and together.
+For most of computing history, software has had a relatively fixed form, and people have adapted their work to it. Agents make a different relationship possible. Astrid provides a dependable, open foundation on which people and agents can reshape their tools, interfaces, workflows and capabilities as they create. These changes can become lasting parts of an artistic practice or be shared for others to build upon. Reshaping software should become as natural a part of creative work as using it.
 
 ## Aspirations
 
@@ -16,7 +16,7 @@ The shared core should stay understandable and reliable while creative tools evo
 
 Timelines, media, projects, identities, validated operations, and permissions are durable resources shared by human-facing interfaces and agents. Specialized behavior belongs in reusable components and packs; extend the core only for genuinely shared needs.
 
-The foundation should be fast, independently operable and recoverable: it can inspect, preserve and repair creative work even when an interface, agent provider or managed creative environment fails. The same authoritative operations are available to people and agents through interchangeable interfaces, whether the workspace lives on their own machine or in the cloud. New creative tools and modalities build on explicit shared contracts; they do not need to depend on or fork the core's implementation. A dependable core enables, rather than constrains, live experimentation above it.
+The foundation should be fast, independently operable and recoverable: it can inspect, preserve and repair creative work even when an interface, agent provider or managed creative environment fails. The same authoritative operations are available to people and agents through interchangeable interfaces, whether the workspace lives on their own machine or in the cloud. New creative tools and modalities build on explicit shared contracts; they do not need to depend on or fork the core's implementation. A dependable core enables, rather than constrains, live experimentation above it. Shared structures should evolve deliberately through compatible, versioned changes, not be reinvented for each tool or creative task.
 
 ### Open, composable creative documents
 
@@ -42,13 +42,13 @@ Every interface component should be dockable, floatable, nestable, or spatially 
 
 A good ready-made tool should remain useful without requiring its creator to customize it.
 
-Creators can work with a considered default composition or adapt every layer as needed. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
+Creators can work with a considered default composition or adapt the tools around the shared foundation as needed. An experimental arrangement can be saved as a dependable, reusable tool and reshaped again when the work calls for it. Existing components should be reused before inventing another framework; 2D workspaces and spatial experiences should share primitives without making either mandatory.
 
 ### Real-time functionality
 
 The capabilities of a tool should be adjustable while the creator is using it.
 
-People and agents should be able to connect components, change behavior, introduce controls, and install trusted extensions as the creative problem changes. An agent should also be able to extend its own capabilities rather than remain trapped by a fixed initial toolset. Every extension should expose useful ways for others to build on it. People and agents should be able to change existing creative interfaces, write complete new tools and substitute compatible views while retaining their work, using the same supported extension contracts as Astrid's default creative tools. Ordinary extensions should not require rebuilding the shared core; a failed extension should not strand the creator or prevent recovery.
+People and agents should be able to connect components, change behavior, introduce controls, and install trusted extensions as the creative problem changes. An agent should also be able to extend its own capabilities rather than remain trapped by a fixed initial toolset. Every extension should expose useful ways for others to build on it. People and agents should be able to change existing creative interfaces, write complete new tools and substitute compatible views while retaining their work, using the same supported extension contracts as Astrid's default creative tools. Ordinary extensions should not require rebuilding the shared core; a failed extension should not strand the creator or prevent recovery. Useful changes should persist when the creator chooses, be inspectable, versionable and reversible, and become reusable capabilities rather than disappearing with an agent session.
 
 ### Shared human–agent work
 
@@ -60,7 +60,7 @@ A pack can provide agent actions and human-facing interfaces around the same tim
 
 A pack should be something you can change while you are using it and take anywhere Astrid runs.
 
-A pack is a living part of the workspace, not a separate development project that interrupts making art. People and agents can find, adapt and combine its capabilities while they work. One extension contract connects the interface and Python backend, so a useful contribution can be shared, installed and extended without becoming tied to its author's setup. The contract is open to other implementation languages too. An independently built tool can use the same authoritative resources and be selected instead of a default interface without a core fork or project migration; permissions, versioning and recovery still apply.
+A pack is a living part of the workspace, not a separate development project that interrupts making art. A personal invention can mature into a dependable, shareable tool that others can adapt without inheriting its author's entire workspace. People and agents can find, adapt and combine its capabilities while they work. One extension contract connects the interface and Python backend, so a useful contribution can be shared, installed and extended without becoming tied to its author's setup. The contract is open to other implementation languages too. An independently built tool can use the same authoritative resources and be selected instead of a default interface without a core fork or project migration; permissions, versioning and recovery still apply.
 
 A creative contribution should be able to introduce its own durable data model and evolve it as creative needs change. Its data should remain usable, portable and recoverable across tool updates, removal, reinstall and local or hosted work, without changing the shared foundation or accessing another contribution's private data. Astrid should handle the infrastructure of data ownership, permissions, migration and recovery so a contributor can concentrate on the tool's creative meaning.
 
@@ -80,6 +80,8 @@ A creative contribution should be able to introduce its own durable data model a
 - Build a feature that only works because it bypasses the pack contract.
 
 ## References
+
+**Broader design framework:** [Molten](https://github.com/banodoco/molten-framework) is the independent agent-native software design framework distilled from this vision. [Astrid's application of Molten](../../docs/molten-integration.md) records its first reference design, version and relationship to Astrid's goals and evidence.
 
 **Gaps:** [LS-001 — Portable components](../gaps/LS-001-portable-components.md) · [LS-002 — Agent workspace control](../gaps/LS-002-agent-workspace-control.md) · [LS-003 — Full-stack contributions](../gaps/LS-003-full-stack-contributions.md) · [LS-004 — Cross-modal creative foundations](../gaps/LS-004-cross-modal-foundations.md) · [LS-005 — Agent-managed tools](../gaps/LS-005-agent-managed-tools.md) · [LS-006 — Independent creative foundation](../gaps/LS-006-independent-creative-foundation.md).
 
