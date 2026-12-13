@@ -31,18 +31,23 @@
 #
 # The unit's commit (unit mode with CODEX_SANDBOX=workspace-write, when <workdir> is the top of a git worktree).
 #   The sandbox mounts .git read-only, so the unit makes no git calls. Its prompt gets a closing section telling
-#   it to write its commit message to <workdir>/.codex-unit/COMMIT_MSG (kept out of git by .git/info/exclude).
-#   After Codex exits 0, the runner, outside the sandbox, checks the worktree is still on the branch it was on at
-#   the start (or CODEX_UNIT_BRANCH), stages the tracked changes and new files that .gitignore allows, refuses
-#   a path outside the worktree, under .git or in a nested repository, and commits with that message plus the
-#   trailer lines in CODEX_UNIT_TRAILERS (one per line, each added unless already present). Git hooks do not run.
-#   It never pushes. The SHA goes to <run-dir>/commit, the outcome to <run-dir>/commit-status and a line
-#   `RUNNER-COMMIT: <outcome>` at the end of result.md: `committed <sha> on <branch>`, `none: <why>` (no message
-#   file, or no changes) or `REFUSED: <why>`. A runner run again never commits twice.
+#   it to write its commit message to <workdir>/.codex-unit/COMMIT_MSG and any report to .codex-unit/REPORT.md
+#   (.codex-unit/ is kept out of git by .git/info/exclude). Before Codex starts, the runner lists the untracked
+#   files already there in <run-dir>/untracked-before. After Codex exits 0, the runner, outside the sandbox, checks
+#   the worktree is still on the branch it was on at the start (or CODEX_UNIT_BRANCH), stages the tracked changes
+#   and the new files that .gitignore allows, except files listed in untracked-before and unit artifacts
+#   (REPORT.md, COMMIT_MSG, COMMIT_MSG.txt and result.md at the worktree root, anything under .codex-unit/).
+#   It refuses a path outside the worktree, under .git or in a nested repository, and commits with that message
+#   plus the trailer lines in CODEX_UNIT_TRAILERS (one per line, each added unless already present). Git hooks do
+#   not run. It never pushes. The staged new files are listed in <run-dir>/commit-files, the SHA goes to
+#   <run-dir>/commit, the outcome to <run-dir>/commit-status and a line `RUNNER-COMMIT: <outcome>` at the end of
+#   result.md: `committed <sha> on <branch>; new files: <n>`, `none: <why>` (no message file, or no changes) or
+#   `REFUSED: <why>`. A runner run again never commits twice.
 # Commit an already finished tree (a unit that could not commit itself), with no Codex call:
 #   codex-runner.sh --commit-only <worktree> <run-dir> [<message-file>]
 #   The message comes from <message-file>, else <worktree>/.codex-unit/COMMIT_MSG. The expected branch comes from
-#   <run-dir>/branch, else CODEX_UNIT_BRANCH, which is then required. Same checks and records as above.
+#   <run-dir>/branch, else CODEX_UNIT_BRANCH, which is then required. Same checks and records as above; with no
+#   <run-dir>/untracked-before, every new file that is not a unit artifact is staged.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 CALLER_HOME=$HOME  # git runs as the caller, with the caller's identity, after HOME moves to the unit's
@@ -79,6 +84,27 @@ commit_setup() {  # <default branch allowed: 1|0>
   case "$RUN/" in "$WT"/*) rel=${RUN#"$WT"}; grep -qxF "$rel/" "$ex" || echo "$rel/" >> "$ex" ;; esac
   return 0
 }
+# Fails, reporting why, for a path outside the worktree, under .git or in a nested repository.
+unit_path_ok() {  # <path relative to the worktree>
+  local p=$1 d
+  case "/$p" in */) commit_report "REFUSED: $p is a nested git repository"; return 1 ;; esac
+  case "/$p/" in */../*|*/./*|*/.git/*|//*)
+    commit_report "REFUSED: $p is outside the worktree or under .git"; return 1 ;; esac
+  d=$(dirname "$p")
+  if [ -d "$WT/$d" ] && case "$(cd "$WT/$d" && pwd -P)/" in "$WT"/*) false ;; *) true ;; esac; then
+    commit_report "REFUSED: $p is outside the worktree"; return 1
+  fi
+}
+# The untracked files there before the unit started; the commit leaves them out.
+unit_record_untracked() {
+  ugit ls-files -z --others --exclude-standard > "$RUN/untracked-before.new" \
+    && mv "$RUN/untracked-before.new" "$RUN/untracked-before"
+}
+commit_done() {  # <sha>: the outcome line of a commit, with the count of new files it added
+  local n=0
+  [ -f "$RUN/commit-files" ] && n=$(wc -l < "$RUN/commit-files")
+  echo "committed $1 on $(cat "$RUN/branch" 2>/dev/null); new files: $((n))"
+}
 commit_report() {  # <outcome>
   echo "$1" > "$RUN/commit-status"
   echo "$(stamp) runner: commit: $1" >> "$RUN/hold.log"
@@ -86,9 +112,10 @@ commit_report() {  # <outcome>
 }
 # Commits the finished unit's work once. Outcome in commit-status; returns 1 only when it refused.
 unit_commit() {
-  local want br base head p d sha args=() paths=()
+  local want br base head p sha args=() paths=() new=() skipped=()
+  local -A before=()
   want=$(cat "$RUN/branch" 2>/dev/null)
-  if [ -s "$RUN/commit" ]; then commit_report "committed $(cat "$RUN/commit") on $want"; return 0; fi
+  if [ -s "$RUN/commit" ]; then commit_report "$(commit_done "$(cat "$RUN/commit")")"; return 0; fi
   [ -n "$want" ] || { commit_report "REFUSED: no expected branch recorded"; return 1; }
   br=$(ugit symbolic-ref -q --short HEAD)
   [ "$br" = "$want" ] || { commit_report "REFUSED: the worktree is on ${br:-a detached HEAD}, not $want"; return 1; }
@@ -109,30 +136,37 @@ unit_commit() {
     # A runner that died between its commit and its record: that commit is this unit's, so record it.
     if [ "$(ugit rev-parse -q --verify 'HEAD^')" = "$base" ] \
        && [ "$(ugit log -1 --format=%B HEAD | git stripspace)" = "$(git stripspace < "$RUN/commit.msg")" ]; then
-      echo "$head" > "$RUN/commit"; rm -f "$MSGF"; commit_report "committed $head on $want"; return 0
+      echo "$head" > "$RUN/commit"; rm -f "$MSGF"; commit_report "$(commit_done "$head")"; return 0
     fi
     commit_report "REFUSED: HEAD moved from $base to $head since the unit started; commit by hand"; return 1
   fi
-  # Tracked changes (deletions too) and new files .gitignore allows, as paths relative to the worktree.
+  # Tracked changes (deletions too), as paths relative to the worktree.
   while IFS= read -r -d '' p; do
     case "$p" in "${UNIT_MSG_REL%/*}"/*) continue ;; esac
-    case "/$p" in */) commit_report "REFUSED: $p is a nested git repository"; return 1 ;; esac
-    case "/$p/" in */../*|*/./*|*/.git/*|//*)
-      commit_report "REFUSED: $p is outside the worktree or under .git"; return 1 ;; esac
-    d=$(dirname "$p")
-    if [ -d "$WT/$d" ] && case "$(cd "$WT/$d" && pwd -P)/" in "$WT"/*) false ;; *) true ;; esac; then
-      commit_report "REFUSED: $p is outside the worktree"; return 1
-    fi
+    unit_path_ok "$p" || return 1
     paths+=("$p")
-  done < <(ugit ls-files -z --modified --deleted --others --exclude-standard)
+  done < <(ugit ls-files -z --modified --deleted)
+  # New files .gitignore allows, except those there before the unit started and the unit's own artifacts.
+  if [ -f "$RUN/untracked-before" ]; then
+    while IFS= read -r -d '' p; do before[$p]=1; done < "$RUN/untracked-before"
+  fi
+  while IFS= read -r -d '' p; do
+    [ -n "${before[$p]:-}" ] && continue
+    case "$p" in REPORT.md|COMMIT_MSG|COMMIT_MSG.txt|result.md|"${UNIT_MSG_REL%/*}"/*) skipped+=("$p"); continue ;; esac
+    unit_path_ok "$p" || return 1
+    paths+=("$p"); new+=("$p")
+  done < <(ugit ls-files -z --others --exclude-standard)
+  [ "${#skipped[@]}" -gt 0 ] && echo "$(stamp) runner: commit leaves out unit artifacts: ${skipped[*]}" >> "$RUN/hold.log"
   [ "${#paths[@]}" -gt 0 ] || { commit_report "none: no changes to commit"; return 0; }
   printf '%s\0' "${paths[@]}" | ugit --literal-pathspecs add -A --pathspec-from-file=- --pathspec-file-nul >> "$RUN/hold.log" 2>&1 \
     || { commit_report "REFUSED: git add failed (see hold.log)"; return 1; }
+  : > "$RUN/commit-files"
+  [ "${#new[@]}" -gt 0 ] && printf '%s\n' "${new[@]}" > "$RUN/commit-files"
   if ugit diff --cached --quiet; then commit_report "none: no changes to commit"; return 0; fi
   ugit commit -q --no-verify --cleanup=whitespace -F "$RUN/commit.msg" >> "$RUN/hold.log" 2>&1 \
     || { commit_report "REFUSED: git commit failed (see hold.log)"; return 1; }
   sha=$(ugit rev-parse HEAD); echo "$sha" > "$RUN/commit"; rm -f "$MSGF"
-  commit_report "committed $sha on $want"
+  commit_report "$(commit_done "$sha")"
 }
 if [ "${1:-}" = --commit-only ]; then
   [ $# -ge 3 ] || { echo "usage: codex-runner.sh --commit-only <worktree> <run-dir> [<message-file>]" >&2; exit 2; }
@@ -283,7 +317,7 @@ if [ -n "$UNIT" ]; then
   [ -n "$COMMIT_STEP" ] && COMMIT_NOTE="
 
 ## Finishing: the commit
-The sandbox keeps .git read-only, so make no git call that writes (no git add, commit, stash or checkout). When your work is done, write its commit message (a subject line, a blank line, the body, then any trailer lines your task asks for) to $MSGF. After you exit, the runner commits every tracked change and new file in $WT that .gitignore allows, on branch $(cat "$RUN/branch" 2>/dev/null), with that message. Delete scratch files you do not want committed, or put them outside the worktree. Write no message file if nothing should be committed."
+The sandbox keeps .git read-only, so make no git call that writes (no git add, commit, stash or checkout). When your work is done, write its commit message (a subject line, a blank line, the body, then any trailer lines your task asks for) to $MSGF. If your task asks for a report, write it to $WT/${UNIT_MSG_REL%/*}/REPORT.md, not the worktree root. After you exit, the runner commits every tracked change and every new file you made in $WT that .gitignore allows, on branch $(cat "$RUN/branch" 2>/dev/null), with that message; it leaves out REPORT.md, COMMIT_MSG, COMMIT_MSG.txt and result.md at the worktree root and anything under ${UNIT_MSG_REL%/*}/. Delete scratch files you do not want committed, or put them outside the worktree. Write no message file if nothing should be committed."
   RESTART_MSG="Your process was killed by a container restart, not by you. Check the workdir first (git status, git log, files you were writing), check any half-done work before trusting it, then continue the same task. Do not redo finished steps."
   MSG_STOPPED="You stopped before finishing. Check the workdir first (git status, git log), then continue the task from where you left off."
 else
@@ -312,6 +346,7 @@ else
   if [ -n "$COMMIT_STEP" ]; then
     # A fresh unit: no message file left from an earlier unit in this worktree.
     rm -f "$MSGF"; mkdir -p "$WT/${UNIT_MSG_REL%/*}"
+    unit_record_untracked || block "cannot list the untracked files in $WT; Codex not started"
   fi
   echo "=== start $(date -u +%FT%TZ)" >> "$RUN/codex.log"
   codex_call exec "${FLAGS[@]}" "$(cat "$PROMPT")$BOARD$COMMIT_NOTE"
