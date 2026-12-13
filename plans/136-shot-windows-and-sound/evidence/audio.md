@@ -11,6 +11,11 @@ the behaviour below requires showing the distinction and retaining the
 original, never a silent reinterpretation ([inputs](../inputs.md), Approach;
 D1 default: no implicit reinterpretation of older projects).
 
+This is a specification of vectors on the pinned bases. No installed run and
+no decoded-sample run has been executed for it; SWN-5 to SWN-7 implement the
+vectors and the installed, decoded run is TF-1 ([tasks](../tasks.md),
+Installed sequence).
+
 **Bases (confirmed 13 Dec 2026, [tasks](../tasks.md)):** Agent `f7efe996`,
 App `bf30631f`, Runtime `6887d5ff`, Dev `main` at
 `fb253c48f74f089072eb7ec29879d30fb56ff0c3` for this capture. A pin change
@@ -34,7 +39,7 @@ the whole contract; every control in the focused proof maps to one of them.
 
 Three controls decide every case in the vectors. RS1 freezes the durable
 spelling of the first and third (see Open spellings); the readback behaviour
-is already fixed here.
+is specified here, except where a vector names a rule RS1 may overturn.
 
 1. **Linked clap (and dialogue) control.** Linked sound is the child audio of
    one occurrence. Its projected start is the occurrence start plus its
@@ -57,12 +62,14 @@ is already fixed here.
    bus track: one mute, one gain, applied to every routed source, and
    trimming one occurrence never splits the bus or re-levels another
    occurrence. Without an explicit destination, each occurrence keeps its
-   own projected track instance. The instance key is the occurrence plus the
-   child track id, never the child track id alone.
+   own projected track instance. Proposed instance key: the occurrence plus
+   the child track id, never the child track id alone. Proposed bus rule:
+   the bus gain replaces the routed occurrences' own gains. Both are
+   behaviour RS1 can still overturn, not decisions (Open spellings 3 and 5).
 
 Per-instance mute and gain travel with the instance named above. A projected
 track's (mute, gain) tuple identifies its owner occurrence exactly as its
-tone does in the vectors.
+tone does in the identity variant below.
 
 ## Current behaviour on the pinned bases (the defect these vectors expose)
 
@@ -92,21 +99,33 @@ synthetic sound instead of programme audio. Half-open ranges throughout.
 
 | Object | Value |
 | --- | --- |
-| Picture rate and audio rate | 24 fps; 48 kHz, decoded PCM per channel |
-| Shot definition | Café, revision 7, source frames [0,96), source in at frame 24 for both uses |
+| Picture rate and audio rate | 24 fps; 48 kHz, decoded PCM per channel (one frame = 2,000 samples) |
+| Tones | Tone A: 440 Hz sine; Tone B: 880 Hz sine; each peak 0.50 before gain, so peak after gain = 0.50 × gain |
+| Shot definition | Café, revision 7, source frames [0,96), source in at frame 24 for both uses. Child track `audio` holds one linked clip over source [0,96): Tone A, settings (mute false, gain 0.2) |
 | Occurrence u1 (first use) | Timeline [0,72), source [24,96) |
 | Occurrence u2 (second use) | Timeline [72,144), source [24,96) |
 | Timeline length | 144 frames = 6.0 s = 288,000 samples per channel |
 | Free score | Top-level track `score`, timeline [0,144), one deterministic PCM pattern for the whole length |
-| Child audio lane (identically keyed) | Child track id `audio` in both occurrences; parent has no track with this id in the base fixture |
-| Tone A (u1 linked audio) | 440 Hz sine, peak 0.50 before gain; settings (mute false, gain 0.2) |
-| Tone B (u2 linked audio) | 880 Hz sine, peak 0.50 before gain; settings (mute false, gain 1.0) |
-| Linked clap (V5 only) | One-sample peak of full scale at the linked clip's first sample, otherwise silence on that lane |
+| Linked audio in the base | Both uses project the same child clip: Tone A at peak 0.10 on two instances, u1 on [0,72) and u2 on [72,144). Window and instance key, not tone, tell them apart. Parent has no track `audio` |
+| Identity variant (V1 to V3, V7, V8) | Same geometry, but u2 uses a second definition, Bar, revision 1, built like Café (source [0,96), in at 24) whose child track is also id `audio` and holds Tone B, settings (mute false, gain 1.0). u1 stays the Café use |
+| Clap fixture (V5 only) | Definition Clap, revision 1, at 30000/1001 fps (one frame = 1,601.6 samples; 30 frames = 1.001 s = 48,048 samples), labelled source frames [0,300). Its child track `audio` holds one linked clip over source [0,300): silence except one full-scale sample at the first sample of source frame 150 (source sample 240,240). u1 timeline [0,120), source [60,180); u2 timeline [120,240), source [60,180). Score [0,240) = 384,384 samples per channel |
 
-Tone or silence, the (mute, gain) tuple and the clip placement are read back
-from decoded output at fixed timeline times. Frequency identifies the
-occurrence even where a checker compares levels only. A checker that cannot
-distinguish Tone A from Tone B proves nothing and fails the vector.
+**Why a second definition.** One definition has one child `audio` content,
+and both Café uses read the same source window, so they cannot carry
+different tones or settings without a per-use audio override, which neither
+the plan nor the pinned bases define (Open spelling 4). The identity vectors
+therefore use two definitions with identically keyed child tracks, which is
+exactly the collision the pinned-base merge mishandles. Occurrence-scoped
+keying is still required inside one definition: V4 must clip u2's instance
+and leave u1's whole.
+
+**Where readback is taken.** Each projected instance, the bus and the score
+are decoded as separate per-track outputs (stems) at fixed timeline times;
+tone or silence, peak level and placement are read from the stem, and score
+bit-identity is on the score stem. The final mix or export is read only where
+a row says so (V4 gap, V8 output). Frequency identifies the instance in the
+identity variant; a checker that cannot tell Tone A from Tone B there proves
+nothing and fails the vector.
 
 ## Vectors (normative readback)
 
@@ -121,15 +140,15 @@ fail ([tasks](../tasks.md), R).
 
 | Vector | Delta from base | Required readback at fixed times |
 | --- | --- | --- |
-| V1 forward identity | None. u1 then u2; no explicit bus. | [0,72): Tone A at gain 0.2 on its own projected instance keyed by u1. [72,144): Tone B at gain 1.0 keyed by u2. Two instances despite one child track id. Score identical to base at every sample. |
-| V2 reversed order | Reverse the occurrence ordinals only. Clip times, tones and settings stay with their occurrence. | Identical to V1 at every fixed time: [0,72) Tone A gain 0.2, [72,144) Tone B gain 1.0. Order carries no sound meaning. The pinned-base defect reads the first-seen settings for both halves and fails here. |
-| V3 mute control | Set u2 settings to (mute true, gain 1.0); keep V2 order. | [0,72) unchanged: Tone A audible at gain 0.2. [72,144): silence on the u2 instance (muted Tone B), instance still present and keyed by u2. Unmuting restores Tone B at gain 1.0 with no other change. |
-| V4 linked trim | Shorten u2 only: [72,144) to [72,132), source [24,84). Gap [132,144), total still 144 frames. | u1 picture and Tone A unchanged. u2 Tone B present on [72,132) and absent (silence) on [132,144): the linked control clips with the occurrence. Shared source revision unchanged; first use still reads source [24,96). Free score bit-identical at all 288,000 samples per channel. Frames 71, 72, 131, 132 read 95, 24, 83, black ([tasks](../tasks.md), Installed sequence). |
-| V5 linked clap shift | Separate fixture at 30000/1001 fps. Shift one occurrence's source in-point by +1.001 s with its picture; the free score is not addressed. | 1.001 s at 30000/1001 fps is exactly 30 frames. The linked clap peak moves by exactly +30 frames (decoded peak index advances by the samples in 30 frames at the fixture rate, with no millisecond rounding). Every score sample keeps its timeline index and value. A clap that stays, or moves by 29 or 31 frames, fails. |
-| V6 free score invariant | Apply the V4 trim and, separately, a linked-picture move to the base fixture in turn. | After each step the decoded score equals the base score sample for sample over its full length. Length changes only if the timeline length itself changes, and then only by the addressed timeline edit. No occurrence edit resamples, re-gains or slips the score. |
-| V7 explicit bus | Route both occurrences' linked audio explicitly to one parent bus `mix`, settings (mute false, gain 0.8). No other change. | Exactly one projected bus track. Tone A on [0,72) and Tone B on [72,144) are heard through it at bus gain 0.8 (occurrence gains no longer apply separately). Then trim u2 as in V4: the bus track, its gain and u1's level are unchanged; only [132,144) goes silent on the bus. Muting the bus silences both tones; there is no second bus to leave audible. |
-| V8 status and collision | (a) Set u2 occurrence status `draft`. (b) Separately, set u2's child `audio` track status `guide` with occurrence status `output`. (c) Separately, give the parent a loose output track also id `audio` with a loose clip at gain 0.5. | In (a) and (b) Tone B is absent from the output projection and the output mix/export, and present in the authored (Everything) projection; Tone A and the score are unaffected ([126 RS1.3](../../126-timeline-statuses/tasks.md)). In (c) the child definition survives for projected child clips (V1 readback unchanged) while the loose parent clip keeps gain 0.5 on the parent instance: the collision merges nothing. |
-| V9 exact time | At 24000/1001 fps, move one linked clip by 100 single-frame steps, save and reopen; compare with one absolute 100-frame move. | Both readbacks place the linked boundary at the same exact frame: 100 frames = 100100/24000 s. No accumulated millisecond rounding (4171 ms) and no one-sample drift after decode. Historical playback of an earlier publication keeps its original placement. |
+| V1 forward identity | Identity variant. u1 then u2; no explicit bus. | [0,72): Tone A at peak 0.10 (gain 0.2) on the instance keyed by u1. [72,144): Tone B at peak 0.50 (gain 1.0) keyed by u2. Two instances despite one child track id. Score stem identical to base at every sample. |
+| V2 reversed order | Identity variant. Reverse the occurrence ordinals only. Clip times, tones and settings stay with their occurrence. | Identical to V1 at every fixed time: [0,72) Tone A peak 0.10, [72,144) Tone B peak 0.50. Order carries no sound meaning. The pinned-base defect reads the first-seen settings for both halves and fails here. |
+| V3 mute control | Identity variant, V2 order. Set Bar's child `audio` track (used only by u2) to (mute true, gain 1.0). | [0,72) unchanged: Tone A peak 0.10. [72,144): silence on the u2 instance, which is still present and keyed by u2. Unmuting restores Tone B at peak 0.50 with no other change. |
+| V4 linked trim | Base. Shorten u2 only: [72,144) to [72,132), source [24,84). Gap [132,144), total still 144 frames. | u1 picture and its Tone A instance unchanged. The u2 instance holds Tone A at peak 0.10 on [72,132) and silence on [132,144): the linked control clips with the occurrence. In the final mix, [132,144) holds the score alone. Shared source revision unchanged; first use still reads source [24,96). Score stem bit-identical at all 288,000 samples per channel. Frames 71, 72, 131, 132 read 95, 24, 83, black ([tasks](../tasks.md), Installed sequence). |
+| V5 linked clap shift | Clap fixture. Raise u2's source in-point by +1.001 s = 30 frames: source [60,180) to [90,210), window [120,240) unchanged. u1 and the score are not addressed. | The u2 clap peak moves from timeline sample 336,336 (frame 210, picture label 150) to 288,288 (frame 180, still label 150): 30 frames = 48,048 samples earlier, following the picture frame it was recorded with. u1's clap stays at 144,144 (frame 90). Score stem identical at all 384,384 samples per channel. Any other u2 peak index fails: unmoved, one frame off (about 1,602 samples) or millisecond-rounded. |
+| V6 free score invariant | Base. Apply the V4 trim and, separately, a linked-picture move to the base fixture in turn. | After each step the decoded score stem equals the base score sample for sample over its full length. Length changes only if the timeline length itself changes, and then only by the addressed timeline edit. No occurrence edit resamples, re-gains or slips the score. |
+| V7 explicit bus | Identity variant. Route both occurrences' linked audio explicitly to one parent bus `mix`, settings (mute false, gain 0.8). No other change. | Exactly one projected bus stem. Under the proposed rule (bus gain replaces occurrence gain), [0,72) reads Tone A at peak 0.40 and [72,144) Tone B at peak 0.40. If RS1 makes the bus gain multiply instead, the expected peaks become 0.08 and 0.40 and this row is reissued; no other level passes. Then trim u2 as in V4: bus gain and [0,72) unchanged, Tone B 0.40 on [72,132), silence on [132,144). Muting the bus silences both tones; there is no second bus to leave audible. |
+| V8 status and collision | Identity variant. (a) Set u2 occurrence status `draft`. (b) Separately, set Bar's child `audio` track status `guide` with occurrence status `output`. (c) Separately, give the parent a loose output track also id `audio` holding a loose clip on timeline [0,144): 220 Hz sine, peak 0.50, settings (mute false, gain 0.5). | In (a) and (b) Tone B is absent from the output projection and the output mix/export, and present in the authored (Everything) projection; Tone A and the score are unaffected ([126 RS1.3](../../126-timeline-statuses/tasks.md)). In (c) the child instances read exactly as V1 while the parent stem reads 220 Hz at peak 0.25 over [0,144): the collision merges nothing. |
+| V9 exact time | One-use fixture at 24000/1001 fps (one frame = 1001/24000 s = 2,002 samples), occurrence at timeline frame 0. Run A moves the occurrence by one frame 100 times, saving and reopening; run B moves it once by 100 frames. Its linked clip moves with it (control 1), never alone. | Both runs put the occurrence start and its linked clip's first sample at frame 100 = 100100/24000 s = 200,200 samples. The vector expects this exact value, not a rounding: one rounding to 4,171 ms (200,208 samples) fails, and per-step rounding to 42 ms (4,200 ms, 201,600 samples) fails. No one-sample drift after decode. Historical playback of an earlier publication keeps its original placement. |
 
 ## Reading the vectors downstream
 
@@ -165,12 +184,20 @@ fail ([tasks](../tasks.md), R).
    spelling means occurrence-local instances (V1); presence means one shared
    instance (V7). No inference from track-id equality: V1's identically
    keyed lanes stay separate precisely because no destination is named.
-3. The projected instance key on each client. This capture fixes its
-   meaning (occurrence plus child track id, or the one explicit bus id);
-   SWN-2a gives the exact paths in the Agent and App projections.
+3. The projected instance key on each client. This capture proposes its
+   meaning (occurrence plus child track id, or the one explicit bus id); RS1
+   may overturn it, and SWN-2a gives the exact paths in the Agent and App
+   projections.
+4. A per-use audio override (tone, mute or gain differing between two uses
+   of one definition). None is defined in the plan or on the pinned bases,
+   so no vector relies on one; SWN-2a and RS1 decide whether it exists.
+5. Whether a bus gain replaces or multiplies the routed occurrence gains.
+   V7 expects replacement; RS1 may overturn it, and V7 is then reissued.
 
 ## Proof
 
+- Not executed here: no installed or decoded-sample run backs these
+  vectors yet. TF-1 is that run.
 - `python3 scripts/astrid_dev.py check` — run in this workspace before and
   after this capture; see the commit `Proof:` trailer for the recorded
   selector. Hosted documentation-tests shards on the records PR for
