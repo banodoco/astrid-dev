@@ -24,11 +24,11 @@ One page per procedure, in the right folder, under a name a reader recognises wi
 
 1. **Is it a workstream?** A workstream is a procedure with a trigger and an outcome someone can check. A duty that continues belongs in a role page, a universal rule in the [run contract](../run-contract.md), and a fact, format or tool mechanic in a reference. A check or a command beats a paragraph whenever the tool can enforce it. Search `agent/` first: if a page already covers it, update that page (step 6).
 2. **Whose is it?** Put it beside the role that **performs** it, not the role that dispatches it:
-   - **only one role does it:** `agent/roles/<role>/<name>.md`. Example: only an orchestrator runs a deployer lane's tick;
+   - **only one role does it:** `agent/roles/<role>/<name>.md`. Example: only an orchestrator runs a dispatcher lane's tick;
    - **more than one role, or any contributor, does it:** `agent/shared/workstreams/<name>.md`. Examples: closing a task, contributing work to a release.
 
    When a second role starts using a role's page, move it to shared and repoint every link.
-3. **Name it for the reader.** The title is a verb phrase that says what the page does, in words a newcomer would use: "Orchestrate a deployer lane", "Create or update a workstream". Avoid shorthand that only its author understands: "bring in" could mean anything, where "miscellaneous release contribution" says what it is. The file name is the title's slug. The front-matter `description` is one sentence: what it does and when. Set `skill: true` only when an agent would start a session with this page as its purpose.
+3. **Name it for the reader.** The title is a verb phrase that says what the page does, in words a newcomer would use: "Orchestrate a dispatcher lane", "Create or update a workstream". Avoid shorthand that only its author understands: "bring in" could mean anything, where "miscellaneous release contribution" says what it is. The file name is the title's slug. The front-matter `description` is one sentence: what it does and when. Set `skill: true` only when an agent would start a session with this page as its purpose.
 4. **Write it in the fixed form.** These headings, in this order: When to use, Outcome, Inputs, Procedure, Completion. Optional extras (Limits, Steps, a reference table) go after them.
    - **Principles first, then actions.** Open with the one or two ideas that let a reader handle a case the steps don't cover. Then number the steps in the order they're done.
    - **Each step is an action:** a verb, the exact command or post, and who does it. Name the flag or the tool output that triggers it.

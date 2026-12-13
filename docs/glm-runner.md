@@ -1,6 +1,6 @@
 # Run X attempts on GLM via Modal
 
-`scripts/glm_runner.py` runs one `X` attempt on GLM through [oh-my-pi](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent) (`omp`), headless, in one isolated worktree, inside a lane's own spend ceiling. It decides nothing about the card. The orchestrator or deployer that holds the reservation checks scope, commits, proves and records the result against the original holder.
+`scripts/glm_runner.py` runs one `X` attempt on GLM through [oh-my-pi](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent) (`omp`), headless, in one isolated worktree, inside a lane's own spend ceiling. It decides nothing about the card. The orchestrator or dispatcher that holds the reservation checks scope, commits, proves and records the result against the original holder.
 
 ## Set-up per host
 

@@ -55,7 +55,7 @@ class DispatchIntegrationTests(unittest.TestCase):
             self.assertEqual(dispatch.queue(args)["candidates"], [(fixture.plan, "D-1", "EMBER")])
             spec = dispatch.runner.load_card_spec(fixture.root, fixture.plan, "D-1")
             job = dispatch.Job(spec, "dp-D-1-e1", "muse", dispatch.runner.DEFAULT_MODEL, None, ("demo.py",))
-            dispatch.claim([job], fixture.DEPLOYER, home / "state")
+            dispatch.claim([job], fixture.DISPATCHER, home / "state")
             pr, = prs
             fields = dict(a.split("=", 1) for a in pr if a.split("=", 1)[0] in {"base", "head", "title"})
             branch = fields["head"]

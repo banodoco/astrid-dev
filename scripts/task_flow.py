@@ -1,4 +1,4 @@
-"""`task flow`: one read-only throughput view per deployer lane.
+"""`task flow`: one read-only throughput view per dispatcher lane.
 
 Everything comes from the typed mailbox posts already on each plan board (GitHub's own
 `created_at`, the header and the otto markers) and from the plan rows `task ready` reads. No new
@@ -82,7 +82,7 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
         starts = _report_starts(post, tracked, orchestrators) if kind == "ACK" else set()
         for card, entry in tracked.items():
             if card in starts:
-                # The start ACK names the chat; a deployer posts it, or (in a manager lane) the chat.
+                # The start ACK names the chat; a dispatcher posts it, or (in a manager lane) the chat.
                 entry["started"] = True
                 out["last_start"] = {"at": at, "card": card, "holder": entry["holder"]}
                 out["started"] += inside(at)
@@ -125,7 +125,7 @@ def _strict_start(post, entry):
 
 def _from_lane(post, entry, orchestrators):
     """Whether the lane wrote this post: the card's holder, whoever posted its RESERVATION (the
-    lane's deployer) or a lane orchestrator. A Claude Cloud deployer or orchestrator posts under its
+    lane's dispatcher) or a lane orchestrator. A Claude Cloud dispatcher or orchestrator posts under its
     raw session ID with its name in `from` (#2696: dependable-orchestrator claimed QJ-1 by name and
     acknowledged its start from its session), so `from` counts when it names one of those."""
     from otto_dev import _dev_posted_by
@@ -145,7 +145,7 @@ def _report_starts(post, tracked, orchestrators):
     message carries a `chat: <route>:<id>` token anywhere, even with no reply_to, starts the card
     it names; with no card named, the one unstarted card of the holder it names (#2696: dependable's
     start ACKs carry `reply_to: none`; h3 writes "…start: chat: x:<id>" mid-line). Admission,
-    `task claim`, `task accept` and the deployer relay keep reading only the strict form
+    `task claim`, `task accept` and the dispatcher relay keep reading only the strict form
     (`_dev_holder_states`)."""
     waiting = {card: entry for card, entry in tracked.items() if not entry["started"]}
     strict = {card for card, entry in waiting.items() if _strict_start(post, entry)}
@@ -201,7 +201,7 @@ def _median(values):
 
 def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
     """The READY cards of plan `number` that `task ready --free` would offer: not held, not a
-    two-repository card the Deployer line leaves out, with no open RESERVATION on the board.
+    two-repository card the Dispatcher line leaves out, with no open RESERVATION on the board.
     With `hand`, a list, the cards waiting only on a prose condition the orchestrator has not
     confirmed are appended to it, so an empty queue can name them."""
     from otto_dev import (_DEV_EVERY_TWO_REPOSITORY, _dev_board, _dev_card_repositories,
@@ -330,8 +330,8 @@ def current_release(workspace):
     return min((n for n, s in state.items() if s == "draft" and n > final), default=max(state))
 
 
-def _deployer_briefs(workspace):
-    """Yield each deployer brief once, with all releases listed in its header."""
+def _dispatcher_briefs(workspace):
+    """Yield each dispatcher brief once, with all releases listed in its header."""
     from workspace import get_workspace
 
     folder = get_workspace().relative_path("releases").as_posix()
@@ -339,13 +339,16 @@ def _deployer_briefs(workspace):
         text = path.read_text(encoding="utf-8")
         header = re.search(r"(?m)^\*\*Releases:\*\*\s*(.*)$", text)
         numbers = re.findall(r"\d+", header[1]) if header else []
-        if numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
+        if numbers and re.search(r"(?m)^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*", text):
             yield path.relative_to(workspace.root), text, numbers
 
 
+_deployer_briefs = _dispatcher_briefs
+
+
 def lane_briefs(workspace, release):
-    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
-    return [(path, text) for path, text, numbers in _deployer_briefs(workspace) if str(release) in numbers]
+    """Root-relative lane briefs that list `release` in their Releases header and have a Dispatcher line."""
+    return [(path, text) for path, text, numbers in _dispatcher_briefs(workspace) if str(release) in numbers]
 
 
 def account_cap(workspace, release):
@@ -384,7 +387,7 @@ def _task_flow_lines(workspace, args):
     else:
         briefs = lane_briefs(workspace, release)
         if not briefs:
-            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+            raise ValueError(f"no lane brief with a Dispatcher line lists release {release}")
     lines, lanes = [], []
     for path, text in briefs:
         lane = lane_flow(workspace, path.stem, text, now, hours)
@@ -427,7 +430,7 @@ def lane_flags(lane, hours):
         flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
         flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h "
-                     "— deployer: start them this tick; if it repeats, orchestrator: TOOL-FAULT (step 7)")
+                     "— dispatcher: start them this tick; if it repeats, orchestrator: TOOL-FAULT (step 7)")
     held = len(lane["states"])
     if held and lane["accepted"] == 0:
         flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h — orchestrator: answer every proof "
@@ -441,7 +444,7 @@ def lane_flags(lane, hours):
         flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
     pending = [state["card"] for state in lane["states"] if state["state"] in WAITING_REPLY]
     if pending:
-        flags.append(f"RESUME WAITING: {', '.join(pending)} — deployer: check --free for ADMIT RESUME "
+        flags.append(f"RESUME WAITING: {', '.join(pending)} — dispatcher: check --free for ADMIT RESUME "
                      "before new starts; verify delivery before ACK")
     elif lane["ready"] == 0 and lane["free"] > 0:
         hand = lane.get("hand") or []
@@ -503,11 +506,11 @@ def _task_pulse_lines(workspace, args):
     release = requested if requested is not None else current_release(workspace)
     lane = getattr(args, "lane", None)
     if lane:
-        matches = [(path, text, numbers) for path, text, numbers in _deployer_briefs(workspace)
+        matches = [(path, text, numbers) for path, text, numbers in _dispatcher_briefs(workspace)
                    if lane in (path.stem, path.as_posix()) and (requested is None or str(requested) in numbers)]
         if not matches:
             scope = f" for release {requested}" if requested is not None else ""
-            raise ValueError(f"lane brief {lane!r} with a Deployer line not found{scope}")
+            raise ValueError(f"lane brief {lane!r} with a Dispatcher line not found{scope}")
         if len(matches) > 1:
             raise ValueError(f"ambiguous lane {lane!r}. Use a root-relative brief path")
         path, text, numbers = matches[0]
@@ -518,7 +521,7 @@ def _task_pulse_lines(workspace, args):
     else:
         briefs = lane_briefs(workspace, release)
         if not briefs:
-            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+            raise ValueError(f"no lane brief with a Dispatcher line lists release {release}")
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
     lead_flags = []
     if not lane:
