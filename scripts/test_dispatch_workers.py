@@ -83,6 +83,21 @@ class WorkerTests(unittest.TestCase):
                 self.assertNotIn("GH_TOKEN", env)
                 self.assertNotIn("META_API_KEY", env)
 
+    def test_worker_home_is_fresh_and_empty_unless_cli_login(self):
+        host = self.trees.parent / "host-home"
+        (host / ".claude" / "skills" / "personal").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"HOME": str(host), "XDG_CONFIG_HOME": str(host / ".config")}):
+            os.environ.pop("CODEX_HOME", None)
+            for provider in ("codex", "muse"):
+                env = runner._worker_env(provider, self.trees)
+                home = Path(env["HOME"])
+                self.assertNotEqual(home, host)
+                self.assertTrue(home.is_dir())
+                self.assertEqual(list(home.iterdir()), [])
+                self.assertTrue(env["XDG_CONFIG_HOME"].startswith(str(home)))
+            self.assertEqual(runner._worker_env("codex", self.trees)["CODEX_HOME"], str(host / ".codex"))
+            self.assertEqual(runner._worker_env("muse", self.trees, keep_host_home=True)["HOME"], str(host))
+
     def test_codex_launch_auth_failure_reports_action_without_provider_output(self):
         self.worker.return_value = subprocess.CompletedProcess(
             ["codex"], 1, stdout='{"message":"unexpected status 401 Unauthorized: private"}',
