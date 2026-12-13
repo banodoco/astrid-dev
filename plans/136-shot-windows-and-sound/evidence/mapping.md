@@ -42,7 +42,12 @@ plan is the heads of `release/18/plan-136`:
 | Agent | `e488ed20486ec9809e8c90f3730b3681dddc3da9` |
 | App | `1cb5f839b0085ba64e5e94bd4d5a24c4d0bd5bca` |
 | Runtime | `eb3da161bde950cc273906934e4eca7f77ca453f` |
-| Dev | `62aa22d352932f1f23dd22d0dcdc0af9b6e81aa0` |
+| Dev | `3ae9ba471ce87e7a7782beffb805a838a78c809e` (SWN-10a) |
+
+The Dev head is the one at the time of this refresh; it moves to this card's
+own commit when R1.3 is accepted. Review round R reviewed Agent `424ce871`
+(SWN-9); SWN-10 (`e488ed20`, the ffmpeg real route and the render-length
+rule) was accepted after it and was not reviewed in R.
 
 At those heads the pinned statements below no longer hold:
 
@@ -72,10 +77,11 @@ At those heads the pinned statements below no longer hold:
   Finding 1, card R1.1).
 - **Sound is per use, and the audio source offset applies.** Section 5's
   "merged under its raw track id, once" is false after SWN-5 (`71bfbb11d`)
-  and SWN-6 (`ea44596e2`): each occurrence gets its own child-audio instance,
-  keyed `<occurrence>~<id>` only when more than one occurrence declares the
-  same child audio id, and both readers take child `volume` and clip
-  `muted`. Section 5's "Source offset on audio: Not applied" and section 7's
+  and SWN-6 (`ea44596e2`): each occurrence gets its own child-audio
+  instance, on a lane whose lane (track) id is `<occurrence>~<id>` only when
+  more than one occurrence declares the same child audio id; the clip
+  instance key stays `<occurrence>:<clip id>` as section 7 says. Both readers
+  take child `volume` and clip `muted`. Section 5's "Source offset on audio: Not applied" and section 7's
   agreement on ignoring it are false after the V5 ruling in SWN-5a
   (`eb3da161b`): for audio only, the occurrence `source_offset` enters the
   child window on both readers, and occurrence `speed` stays metadata-only.
@@ -83,6 +89,12 @@ At those heads the pinned statements below no longer hold:
   clients in R18, so V5 is a read-side rule for stored documents until R1.2
   records otherwise. No R18 projection writes a bus field; V7 stays carried
   to R19 (section 8.5).
+- **Two more pin statements are superseded.** Section 6's Copy/Sound cell
+  "merged into one audio lane on both pinned projections" and section 7's
+  "disagree on where the window comes from" are accurate at the pins and
+  superseded at the heads: a copy now gets `<occurrence>~<id>` lanes when
+  more than one occurrence declares the id, and after SWN-6a the App reads
+  the authored row, min(authored, extent, next).
 - **Windows have registry writers.** Section 8.6's opening sentence is
   corrected there: `timeline.restructure` writes existing windows through
   the SDK film-length sync, and SWN-3a reconciles that sync with a cut.
