@@ -68,3 +68,15 @@ CI run `49103166892`, attempt 2 against attempt 1, read by id from the shard log
 | `test_installer_r0_entry.py::test_sigkill_in_manager_stop_real_cli_rerun_recovers` | failed | failed | reproducible under the #787 shards |
 
 The Lead takes the fix (card QG-4). Q1 stays red by id until a new main passes. The full baseline-diff of attempt 2 against the served run is not recorded here.
+
+## Q1 lines for the heads landed on 13 Dec (read by id)
+
+Compared by id against the served Agent run `47052288252` and R16 control Lanes `47111121695` (Lanes baseline measured against the cut, as before), and for the App against the cut E2E baseline `47132893920`.
+
+| Head | Run | Line |
+|---|---|---|
+| Agent `ab439dbd` (Plan 122, #794) | CI `49117125128`, Lanes `49117125132` | **red by id.** Unit shards: 3 failing ids not in the served run: `test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[redirect]` (same family as the intermittent `[oversize]`), `test_focused_proof.py::test_exact_node_marker_override_is_per_selector` and `::test_slash_parameter_marker_override`. Darwin: the 13 served ids only, 0 new. Lanes: 1 new id vs baseline, `test_dry_run_equals_live_run[audio/tts-attached]`, plus the known QG-2 id. The unit shards ran before the #799 fix. |
+| Agent `d096460a` (#799, the #787 shard-isolation fix) | CI `49142533147`, Lanes `49142533220` | **in progress.** Finished so far: Lanes integration 1 and 2 and opt-in: 0 new ids vs baseline; QG-1 and QG-2 ids not red in those shards. Darwin: 15 failing ids, 13 are the served ids, 2 are the Darwin render flakes `test_rendered_mp4_contains_audio_stream` and `test_text_card_render_smoke` (tracked as #4532). The 8 unit shards and Lanes integration 3 and 4 were still running when this was written. The four shard-split ids are read when the shards finish. |
+| App `703c851a` (Plan 31, #453) | E2E `49129216474` | **red by id.** `extension-*`, `playwright-timeline` and `playwright-timeline-chrome-export`: 0 new vs the cut baseline. `playwright-default`: 5 new vs the cut baseline, of which 1 is the QG-3 id and 3 are new against the `97f68364` run (card QG-5): `public-astrid-vision-mobile-feedback.spec.ts:68:1` on three projects and `public-astrid-vision-mobile-catalogs.spec.ts:173:3` on mobile. Cause not read yet. |
+
+QG-3 check by id (Lead deep-review ruling): the same App commit `bf30631f` has `[chromium-desktop] … capture real Vision roadmap: individual-release` passing in run `47846647282` (48 failures, not in the list) and failing in run `49029984063` (49 failures). The code is the same, so the cause is the live feed, as the dependable lane found. It is a known red tied to the feed, not a regression of the landing.
