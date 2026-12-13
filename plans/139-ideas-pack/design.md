@@ -153,7 +153,7 @@ A typed Runtime `origin` field is decision D4. The recommendation is not yet: no
 
 ## 3. Storage: options and recommendation
 
-The owner asked whether the pack needs its own table or database. It does not.
+The owner asked whether the pack needs its own table or database. On 13 Dec 2026 they also confirmed that packs will be allowed their own tables, with core tables and rows protected. That work is [Plan 57](../57-pack-database-extensions/plan.md) (packs extend the database; target milestone 0.3). Pack tables are therefore the end state for this pack's records. Until Plan 57 lands, the records are Runtime project documents, shaped so that each one becomes a table row with no redesign (see "Table-ready rules" below).
 
 | Concern | A. Shot or timeline metadata, namespaced per pack | B. Runtime project documents | C. Manifest-declared `documents` format | D. New table |
 | --- | --- | --- | --- | --- |
@@ -169,13 +169,40 @@ The owner asked whether the pack needs its own table or database. It does not.
 | Multiple devices | No sync exists for anything (Agent r18: no sync code found); same as timelines | Same | Same | Same |
 | Core cost | None, but every pack would reach into timeline payloads | Small SDK layer (P1) | Small validation hook | Large: Runtime schema, contract, App client, backup and archive |
 
-**Recommendation:** B, typed by C. The pack declares two formats in its manifest, `idea` and `brief`. Records are Runtime project documents of kind `ideas.idea` and `ideas.brief`, validated against the declared schema and attached to a subject through the P1 envelope. A is kept only as a **compatibility read** of old `metadata.plan` (section 7). D is not needed at expected scale (tens of ideas per shot, hundreds per project); an indexed `subject` filter on the existing documents route is the upgrade path. Decisions D1 and D2.
+**Recommendation, until Plan 57 lands:** B, typed by C. The pack declares two formats in its manifest, `idea` and `brief`. Records are Runtime project documents of kind `ideas.idea` and `ideas.brief`, validated against the declared schema and attached to a subject through the P1 envelope. A is kept only as a **compatibility read** of old `metadata.plan` (section 7). D in this table means a table owned by core, which this plan rejects. The pack's *own* tables come from Plan 57 and are the end state (decision D1). Decisions D1 and D2.
 
 **Granularity:**
 
 - **One record per idea.** Writebacks to different ideas never conflict, each idea keeps its own version, and two attempts of the same idea serialise on its CAS.
 - **One brief per shot,** with id `stable_document_id(project, "ideas.brief", shot_id)` so the subject lookup is a direct get.
 - Document content size limits: **Pending (IP-1)**. Attempts store the filled request (section 5), so the limit must be known.
+
+### Table-ready rules (so the move to Plan 57 tables is a data copy, not a redesign)
+
+Every rule below holds from the first release of the pack. Plan 57's PD-9 relies on them when it moves this pack's records into tables.
+
+1. **One record kind is one future table.** Each record kind gets its own declared schema with a `format_version`. A list inside a record becomes a child table, so its entries must be kept by stable id, not by position:
+   - attempts keep their `n`;
+   - results keep their `id` (`r1`, …);
+   - input rows gain an `id` (`i1`, …), assigned on add and never reused.
+
+   Section 4's input rows take that `id`. Positions are never used as identity.
+2. **References are typed ids in their own fields, never paths or embedded copies.** That covers `subject {kind, id, occurrence_id}`, `task_id`, `run_id`, media ids and other records' ids. These become foreign keys to protected core resources and to the pack's own tables. A reference to something deleted is kept and flagged, never silently dropped. The delete rule is Plan 57's to set; see "Asks of Plan 57" below.
+3. **Filterable fields are top-level scalars,** for example `subject.kind`, `subject.id`, `done`, `archived`, `rev` and `updated_at`. No filter reaches into nested JSON, so each one maps to an indexed column. Derived state (planned, running, failed, generated, selected, on timeline) is computed when read and never stored, so there is nothing to keep in sync when the storage changes.
+4. **One record module.** Every read and write goes through `astrid/packs/ideas/records.py` (IP-11), with a small interface: get, list(filter), put with an expected revision, archive. Nothing else in the pack, the CLI or the editor extension touches storage directly. The move to tables replaces that module only.
+5. **Per-record expected revision on every write.** This matches Plan 57's row-level expected revisions (PD-4). No write spans two records except through an explicit batch.
+6. **A populated fixture.** IP-21 keeps a document-backed project fixture: ideas with attempts, results, done marks, archived ideas and a dangling task reference. Plan 57's PD-9 migrates exactly this fixture and proves every id and every reference survives.
+
+### Asks of Plan 57 from this pack
+
+Plan 57's design (PD-1, PD-2) should answer these, because this pack needs them:
+
+- **References from pack rows to protected core resources** (shot occurrences in timeline revisions, Runtime tasks, CAS media). Which reference kinds are allowed, and what a reference does when its target is deleted: restrict, keep as a tombstone, or set to null.
+- **Indexed queries with counts** by subject and by state across a project, for the editor's filter and counts.
+- **Row change events** an App extension can subscribe to, so that an idea card updates when its run finishes (PD-5).
+- **Archive carriage** of rows whose subject is in an exported timeline, with ids rewritten on import (PD-6, with [Plan 137](../137-predictable-timeline-archives/plan.md)).
+- **A documents-to-tables migration step** that a pack can ship: read its own documents, write rows in one transaction, keep a read fallback until the migration is recorded, and support rollback.
+- **Writes from an App extension** to its own pack's rows through the mediated API. This ties in with this plan's D3.
 
 ## 4. Records
 
