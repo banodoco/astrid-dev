@@ -4,9 +4,9 @@
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW3SABzR8hdbAU5mw5P
 
 **Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 

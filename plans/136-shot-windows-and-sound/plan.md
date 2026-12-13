@@ -4,9 +4,9 @@
 
 **Goal:** A creator can shorten one use of a shot without changing another use, spilling audio settings or shifting the score.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** session_011EzfW3SABzR8hdbAU5mw5P
 
 **Estimate:** 8–13 engineering days provisionally, including 2 days for the reference cases. Re-estimate if the stored representation must change.
 

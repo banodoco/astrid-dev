@@ -67,6 +67,12 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
 
+- **Manager board, Plan 136:** https://github.com/banodoco/astrid-dev/issues/4450
+
+- **Manager board, Plan 137:** https://github.com/banodoco/astrid-dev/issues/4451
+
+- **Manager board, Plan 138:** https://github.com/banodoco/astrid-dev/issues/4452
+
 ## Standing rulings
 
 - **Early start and routes (owner, 13 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** the lane runs now under the Entry gate's early-start terms, on the Routes above.
