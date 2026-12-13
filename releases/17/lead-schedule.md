@@ -20,7 +20,7 @@ All roles run as Claude Code cloud sessions. Every orchestrator has its own hour
 - X is GLM on Modal through the resumable Codex runner in [codex-in-claude-cloud](../../agent/shared/workstreams/codex-in-claude-cloud.md).
 - S is fresh Claude Opus subagents.
 
-GLM spend is not tracked ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7673535162)). No RunPod, by any lane or route ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7667558367)).
+GLM spend is not tracked ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7673535162)). No RunPod, by any lane or route ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7667558367)). Standing approval for routine delivery: the Lead merges and acts without asking again; the explicit no's and every gate still apply ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7676693567)).
 
 **Keep-alive:** the Default cloud environment's setup script installs the codex-in-claude-cloud scripts and a SessionStart hook that starts `codex-hold-daemon.sh`. Lanes re-arm `codex-hold.sh` every wake.
 
