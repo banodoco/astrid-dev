@@ -177,8 +177,8 @@ class TaskDispatchTests(unittest.TestCase):
 
     def prepared(self, route):
         self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
-        self.stub(d.dev, "_dev_deployer_plan", True)
-        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a"*40)
@@ -256,7 +256,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_parent_acknowledgement_names_its_route_model_and_effort(self):
         posts = []
         self.stub(d, "reservation", (SimpleNamespace(workspace=None), None))
-        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_reservation_message_id", "7")
         self.stub(d.dev, "_dev_post", side_effect=lambda *a, **kw: posts.append(a[5]) or
                   SimpleNamespace(needed=lambda: False))
