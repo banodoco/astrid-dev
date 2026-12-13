@@ -46,8 +46,8 @@ where SWN-4 must bind.
 | --- | --- | --- |
 | Handles | `src/tools/video-editor/components/TimelineEditor/ClipAction.tsx:43`, `ShotGroupOverlay.tsx:358-365` | Group members hide their clip-level handles; the overlay comment says edge handles were removed and clip handles route through `handleResizePointerDown`. |
 | Resize end | `components/TimelineEditor/TimelineEditorCore.tsx:374,431,975` → `hooks/useClipResize.ts:233-398` | `onClipEdgeResizeEnd` calls `applyEdit` with a `gestureBasis` of `kind: 'trim'` (`hooks/timelineLocalSaveHandoff.ts:28-34`). |
-| Ownership check | `hooks/timelineLocalSaveHandoff.ts:153-254`, `559-640` | A shot's own clip is refused before any patch: "Can't change a shot's own clips from here yet" (`:211-214`), pinned group "…belongs to a pinned shot group yet" (`:208-209`), recorded as `child-ownership-unavailable` (`:578-580`, `:710`). |
-| Command route | `hooks/useTimelineCommandsService.ts:697,759` | Move, trim and split of a pinned group clip return `pinned_group_edit_blocked`. |
+| Ownership check | `hooks/timelineLocalSaveHandoff.ts:153-254`, `559-640`, `698-711` | Two paths. An edit that names no gesture (`gestureBasis === undefined`, `:578`) goes through `unnamedEditRefusal`: a pinned group clip is refused "…belongs to a pinned shot group yet" (`:208-209`) and a shot's own clip "Can't change a shot's own clips from here yet" (`:211-214`), recorded as `child-ownership-unavailable` (`:578-580`). The mounted trim names a gesture (`kind: 'trim'`, `:573`), so it skips that check and takes the clip-gesture branch (`:698`): a clip with no unique row in the authored source is refused `gesture-clip-ambiguous` (`:702-706`), and a clip of a pinned group "Can't trim or split a clip that belongs to a pinned shot group yet", `child-ownership-unavailable` (`:709-710`). |
+| Command route | `hooks/useTimelineCommandsService.ts:697,759,833` | Move (`:697`), trim (`:759`) and split (`:833`) of a pinned group clip return `pinned_group_edit_blocked`. |
 | Session port | `commands/commitSession.ts:1032-1087` | `clipTrimPort.capture` refuses any clip whose `app.canonical.occurrenceId` is set: "Trim requires one literal parent clip identity" (`:1041-1043`). This is the ordinary parent clip port; it refuses occurrences explicitly. |
 | Occurrence ports that are mounted | `commands/commitSession.ts:646-679`, `1148-1184`, exported `:1335-1349` | `occurrenceDuplicatePort` (copy, `select: occurrence:<id>`) and `shotSetPort` (`select: occurrence:<id>/shot`, name and settings). Each `capture` checks the displayed head against the raw basis, `finish` re-executes on the live bundle, `submit` requires the same generation and bundle. |
 | Gesture wrappers | `commands/occurrenceDuplicateGesture.ts:21-43`, `shotSetGesture.ts:21-68`, `clipTrimGesture.ts:22-40` | At `ddea1744` these wrappers have callers only in test files; `captureClipTrimEdit` requires `select === parent/clip:<id>`. |
@@ -127,15 +127,18 @@ the numbers of [vector V4](audio.md): u2 runs [72,144) frames, which is
 | --- | --- | --- |
 | Resolve | `astrid/sdk/timeline/_doc_patch.py:155-164,174-183,194-233` | `parent` payload rows are built from `bundle['placements']`; `['occurrences','occurrence_id:u2','duration_ms']` maps to the native site `('occurrence:u2', ['duration_ms'])`. |
 | Apply | `_doc_patch.py:390-468` | The row value is replaced; item identity cannot change. |
-| Install | `_doc_patch.py:235-278` | The occurrence row is rewritten; only `shot_id` is re-derived (`:260-264`). |
+| Install | `_doc_patch.py:235-278` | The occurrence row is rewritten through its native site. Only a whole-row replacement is adjusted (`:260-264`): it drops `shot_revision_id` and `revision_id` and takes `shot_id` from the native row. This request writes the leaf `duration_ms`, so its value is assigned as sent (`:266`). |
 | Final validation | `astrid/sdk/timeline/validation.py:1005-1051` | Refused: `invalid_document`, "timeline interval must fit the occurrence's half-open bounds" (`:519-525`). |
 | Reader check | `astrid/sdk/timeline/commit.py:1546-1556` | "What a commit accepts, every reader must be able to open": the candidate is compared with the baseline document. Not reached on refusal. |
-| Document links | `commit.py:77-151`, `:330-343` | A parent-only edit reuses the original immutable shot images; the shot and internal revisions are not rewritten. |
+| Document links | `commit.py:330-343` | A parent-only edit reuses the original immutable shot images; the shot and internal revisions are not rewritten. |
 
 The refusal is the SWN-1 defect, not a guard to keep. The placement loop sets
 `bound = duration_ms / 1000` for the addressed occurrence (`validation.py:1017`)
-and validates the shared child clip list against it with the baseline being the
-same internal timeline (`:1034-1051`). The child did not change
+and validates u2's own authoring copy of the child clip list against it
+(`:1018-1023`, `:1047-1051`). The baseline is the matching internal timeline
+of the baseline document, kept only when `source_mapping` shows the same shot
+and internal timeline (`:1024-1037`), with u2's old bound read from the
+baseline row (`:1038-1046`). The child did not change
 (`timing_changed` is false, `:514-515`) but the bound did (`:518`), so the
 check runs (`:519`) and the retained child clip, which ends after the new bound,
 fails (`:525`) unless `_retained_overrun_does_not_worsen` (`:442-484`)
@@ -242,17 +245,20 @@ spelling for it, so it stays held (open question 5).
 
 | | Placement window (V4) | Child edit | Copy |
 | --- | --- | --- | --- |
-| What changes | The occurrence row: `duration_ms` of one use | A clip inside the shared internal timeline, or a child clip moved with `placement.move` (`astrid/sdk/timeline/native_placement_commands.py:27-50`) | A new shot, revision, internal timeline and occurrence (`occurrenceDuplicateCapture.ts:128-246`; `AstridTimelineEditor.tsx:346-361`) |
-| Shared source | Unchanged; every other row equal | Changed for every use of that revision image | Original unchanged; a second definition exists |
+| What changes | The occurrence row: `duration_ms` of one use | A clip of the shot's internal timeline. Opening the document gives each use of a shared shot its own authoring `shot_id` and its own in-memory copy of the child (`astrid/core/timeline/authoring_bundle.py:8-12,264-274,473-516`). A `doc.patch` on `internal-revision:<id>` writes the copy of every occurrence that references that revision (`astrid/sdk/timeline/_doc_patch.py:133-140,224-233`). A registry verb addressed to one occurrence, such as `placement.move` (`astrid/sdk/timeline/native_placement_commands.py:27-50`), edits only that occurrence's copy (`_command_state.py:177-191`) | A new shot, revision, internal timeline and occurrence (`occurrenceDuplicateCapture.ts:128-246`; `AstridTimelineEditor.tsx:346-361`) |
+| Shared source | Unchanged; every other row equal | Through `doc.patch` on the revision: every use's copy changes. Through `placement.move` on u2's clip: only u2's copy changes, and u1 keeps the original image | Original unchanged; a second definition exists |
 | Request | `doc.patch` on `parent`, section 2 | `doc.patch` on `internal-revision:<id>`, or a registry verb | `occurrence.duplicate` |
-| Agent at the pin | Refused `invalid_document` when a child outlasts the window | An overlong child is refused (`validation.py:519-525`; `tests/editing_conformance/test_commit_v2_validation.py`, `test_newly_overlong_child_is_refused_even_at_the_exact_boundary`). `placement.move` on a child clip of a shared shot (another occurrence places the same shot, `placement.owners` in `_recording.py:35-39`) is refused `unsupported_ownership` before any move (`native_placement_commands.py:27-33`) | The handler builds the copy and refuses a non-occurrence select (`unsupported_ownership`), legacy groups (`migration_needed`), a vanished source or reused identities (`astrid/sdk/timeline/native_occurrence_duplicate.py:60-95`). Acceptance through a commit is read from one Agent test, not run here: it commits an `occurrence.duplicate` together with a `doc.patch` on the copy to a scratch Runtime and reads the copy back (`tests/sdk/test_timeline_shots_sdk_runtime.py:8-31`). The reader check is not special-cased for it: the copy branch at `commit.py:1549-1555` applies only to a commit whose single record is `timeline.duplicate`, so an `occurrence.duplicate` is checked against the ordinary baseline (`:1546-1548,1556`). Whether a copy of this request's shared shot is accepted was not traced further |
+| Agent at the pin | Refused `invalid_document` when a child outlasts the window | An overlong child is refused (`validation.py:519-525`; `tests/editing_conformance/test_commit_v2_validation.py`, `test_newly_overlong_child_is_refused_even_at_the_exact_boundary`). `placement.move` on u2's clip of a shared shot is not refused for sharing: its `unsupported_ownership` check (`native_placement_commands.py:30-33`) compares `placement.owners`, the occurrences whose bundle row has the same `shot_id` (`_recording.py:35-39`), with `[owner]`; the occurrence entity is the bundle row (`_command_state.py:239-240`) and each use has its own authoring `shot_id`, so the list is `[owner]`. The move is refused only past u2's own duration (`native_placement_commands.py:45-50`). On compile, the changed copy is materialized as a new shot and internal revision under u2's authoring `shot_id` (`authoring_bundle.py:1198-1247`), and only unchanged copies are pointed back at the original images (`commit.py:330-343`), so u2 would publish as a fork of the shot. Final validation and acceptance of that commit were not traced | The handler builds the copy and refuses a non-occurrence select (`unsupported_ownership`), legacy groups (`migration_needed`), a vanished source or reused identities (`astrid/sdk/timeline/native_occurrence_duplicate.py:60-95`). Acceptance through a commit is read from one Agent test, not run here: it commits an `occurrence.duplicate` together with a `doc.patch` on the copy to a scratch Runtime and reads the copy back (`tests/sdk/test_timeline_shots_sdk_runtime.py:8-31`). The reader check is not special-cased for it: the copy branch at `commit.py:1549-1555` applies only to a commit whose single record is `timeline.duplicate`, so an `occurrence.duplicate` is checked against the ordinary baseline (`:1546-1548,1556`). Whether a copy of this request's shared shot is accepted was not traced further |
 | Inverse | Same field set back | Provider-derived from the child change | Provider-derived; removes the bound created roots (`contract/commit-v2.md:1624-1626`) |
-| Sound | u2's instance is clipped; u1 unchanged | Every use's audio changes | A new instance on the new occurrence; identically keyed child tracks collide on both pinned merges |
+| Sound | u2's instance is clipped; u1 unchanged | Through `doc.patch` on the revision: every use's audio changes. Through `placement.move` on u2: only u2's | A new instance on the new occurrence. A child audio track with the same id and kind is merged into one audio lane on both pinned projections (App `shotCompositionProjection.ts:329-332`, Agent `shot_composition_projection.py:371-384`); the instances stay separate, keyed by occurrence |
 
 The child-edit refusal is correct and stays. The copy does not shorten anything
 and breaks "the first use still reads source [24,96)" only by adding a second
-definition, which the plan forbids as a way to simulate success. The window cut
-is the only one of the three that changes one use and nothing else.
+definition, which the plan forbids as a way to simulate success. A child move
+on u2 alone reaches the same end by another road: read from the sources above,
+u2 would stop placing the shared shot and place a fork of it. The window cut
+is the only one of the three that changes one use while both uses keep placing
+the same shot.
 
 ## 7. Comparison with captured serializer output
 
@@ -308,15 +314,27 @@ would own a change; none is proposed as decided.
    as SWN-2 left them. The instance key is located (section 7); the others have
    no spelling on either client. A durable bus field would be written first in
    Runtime (below).
-6. **Moving a use (V6, step 2).** No registry verb moves an occurrence:
+6. **Prior art that writes a window (Agent SDK, not a registry verb).** No
+   registry verb writes an existing occurrence's `duration_ms` (the registry
+   is `commands.py:75-115`), but the SDK checkout code does, on the bundle row:
+   `_sync_film_length` sets the last shot's `duration_ms` to the end of its
+   last picture (`reflow.py:526-547`, write at `:545`), and the ripple in
+   `_shift_now` (reached from `insert_time` and `ripple_delete`,
+   `edits.py:519-531,473-490`) lengthens an occurrence that inserted time
+   opens (`:1079`) and shortens one that a ripple delete cuts into (`:1096`).
+   Before changing any row, that ripple refuses to trim an occurrence whose
+   source shot another occurrence also places, counted through
+   `source_mapping` (`:1050-1068`). SWN-3 should reconcile with this rule
+   rather than add a second one.
+7. **Moving a use (V6, step 2).** No registry verb moves an occurrence:
    `placement.move` moves a child clip and refuses a move past the occurrence
    duration (`native_placement_commands.py:46-50`). An occurrence `start_ms`
    is writable only by `doc.patch` and must be non-negative
    (`validation.py:1014-1016`). Not requested by this card; named for RS1.
-7. **Occurrence gain and mute.** Both projections read `gain` and `muted`
+8. **Occurrence gain and mute.** Both projections read `gain` and `muted`
    from the occurrence row (section 5), and no validation rule at the pin names
    them. Whether they are authorable on a row is unstated; no vector needs it.
-8. **The mounted gesture (App, RS1 and SWN-4).** No production gesture reaches
+9. **The mounted gesture (App, RS1 and SWN-4).** No production gesture reaches
    an occurrence window at `ddea1744` (section 1).
 
 **Shared schema writers.** The request in section 2 needs none of them: it uses
