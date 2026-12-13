@@ -1,9 +1,8 @@
 # Lane brief — OpenShell sealed box
 
-**Lane:** openshell
 **Releases:** 18
-**State:** prepared; written 12 Dec 2026 under the owner's lane option A, awaiting the owner's go on this brief
-**Go:** Pending — the owner's go on this brief.
+**State:** retired; the owner cancelled OpenShell for Release 18 before its go, and Plans 15 and 123 left the release unallocated ([Release 18 rulings](../../18.md#rulings), owner, 12 Dec 2026). Nothing was dispatched or spent. The [speccing findings](../../../plans/15-openshell-safe-execution/evidence/2026-12-12-speccing-findings.md) keep the session's review and the open question for a later release.
+**Go:** none; the lane was cancelled before a go.
 **Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, signing `openshell-orchestrator`; session `session_011EzfW3vsqmxfG1XJwZnRcY` (created 12 Dec 2026, specifying the lane with the owner).
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** `board: lane openshell`, the orchestrator's board, opened at launch. Plan boards are linked in Roles once opened.

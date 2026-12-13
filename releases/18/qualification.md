@@ -8,12 +8,11 @@ The Lead's draft bar for the owner's accepted scope (12 Dec 2026), followed by t
 The baseline is Release 17 as served. Every row runs on the frozen, installed candidate; an unrun row is reported as unrun, never as passed.
 
 1. **No harm against Release 17:** install, update and rollback; open, edit, save and render existing projects; Pinokio and fully local use unchanged. New failures by test id against Release 17's own runs.
-2. **Sealed box (Plan 15):** on a GitHub Actions Linux KVM runner, Astrid in the OpenShell box cannot read a planted file, key or network endpoint outside the box, while editing, import, opt-in generation, render and update still work. Each Plan 123 item ships only with its own proof; a cut item is listed as not shipped.
-3. **Update on older Linux (Plan 30):** Update and rollback on Ubuntu 22.04 and Debian 12 systemd, after Release 17 is published, with truthful update direction.
-4. **Portable generation:** rows 1–4 below. Paid trials and the GPU gate need the owner's separate spend and machine authority; paid rented execution stays disabled and must refuse before any transfer or spend.
-5. **H3:** if Plan 107 lands, the H3 journeys of Release 17's bar still pass with it.
-6. **Measurement:** re-measure the installed Release 17 product with Plan 85's method as a non-gating baseline (owner, 25 Nov 2026).
-7. **Sweep:** Plan 135's fixed-checks join the regression run; the sweep itself gates nothing. The timeline format qualifies separately in its own repository.
+2. **Update on older Linux (Plan 30):** Update and rollback on Ubuntu 22.04 and Debian 12 systemd, after Release 17 is published, with truthful update direction.
+3. **Portable generation:** rows 1–4 below. Paid trials and the GPU gate need the owner's separate spend and machine authority; paid rented execution stays disabled and must refuse before any transfer or spend.
+4. **H3:** if Plan 107 lands, the H3 journeys of Release 17's bar still pass with it.
+5. **Measurement:** re-measure the installed Release 17 product with Plan 85's method as a non-gating baseline (owner, 25 Nov 2026).
+6. **Sweep:** Plan 135's fixed-checks join the regression run; the sweep itself gates nothing. The timeline format qualifies separately in its own repository.
 
 ## Portable generation (lane draft)
 

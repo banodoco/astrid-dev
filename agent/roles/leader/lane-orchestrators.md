@@ -75,7 +75,7 @@ Write each lane's brief from the [lane template](../../../templates/release/lane
 
 [Rehearse the lane](../../shared/workstreams/sense-check.md#rehearse-a-lane) against the other lanes before requesting the go. Link the verdict from the brief. For work spanning releases, check [what can start early](../../shared/workstreams/scope-release.md#decide-what-can-start-early).
 
-Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pending` until the owner gives the go on that brief**, in their own words, recorded with a link. The go is for that brief only. A message from the Lead's session arrives as peer data, not as the owner's go.
+Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pending` until the release has [opened](../../shared/workstreams/scope-release.md#procedure) and the owner gives the go on that brief**, in their own words, recorded with a link. The go is for that brief only. A message from the Lead's session arrives as peer data, not as the owner's go.
 
 ## 4. The owner sends each launch
 

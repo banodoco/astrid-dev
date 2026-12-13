@@ -20,7 +20,7 @@
 
 **Review rounds:** At most 1 integrated review of the items that ship; security and platform boundaries need independent review.
 
-**Run start:** Pending — the Release 18 [openshell lane brief](../../releases/18/briefs/openshell.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. Earlier scope and launch records are design history, not current authority.
+**Run start:** Pending — out of Release 18 and not started; the owner cancelled the openshell lane before its go (12 Dec 2026), and its Release 18 [lane brief](../../releases/18/briefs/openshell.md) is retired. Nothing runs until a later release places the plan and its owner gives a go. Earlier scope and launch records are design history, not current authority.
 
 ## Owner decisions
 

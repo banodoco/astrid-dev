@@ -12,10 +12,15 @@
 
 **Challenge:** Reviewed — [scope review](evidence/2026-12-02-scope-review.md). See also the [saving and OpenShell sense check and Lead disposition](../../releases/17/evidence/scoping/2026-12-02-sense-check-saving-openshell-astra.md).
 
-**Run start:** Pending — the Release 18 [openshell lane brief](../../releases/18/briefs/openshell.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. Earlier scope and launch records are design history, not current authority.
+**Run start:** Pending — out of Release 18 and not started; the owner cancelled the openshell lane before its go (12 Dec 2026), and its Release 18 [lane brief](../../releases/18/briefs/openshell.md) is retired. Nothing runs until a later release places the plan and its owner gives a go. Earlier scope and launch records are design history, not current authority.
 
 ## Owner decisions
 
+- **Release 18 speccing, then cancelled (owner, 12 Dec 2026):** the owner put the openshell lane on hold before its go. Later, in the orchestrator's session, the owner cancelled it for Release 18. The [speccing findings](evidence/2026-12-12-speccing-findings.md) record:
+  - the review findings;
+  - the points the owner agreed in the session;
+  - the open question of a Linux-only box versus containment that works on every platform;
+  - the orchestrator's recommendation.
 - **Release 18 lane:** lane option A, four lanes. Plan 15 runs in a new `openshell` lane with Plan 123 cut down, beside portable-generation, timeline-format and a new `fixes` lane. The lane orchestrator first rewrites the cards to this scope as R18-0 (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
 - **Early start:** Release 18 opens now while Release 17 is unpublished. Land only into `release/18/main`, with Release 17's CI and machines first. Merge `release/17/main` forward at Release 17's publication and rerun the affected proofs (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
 - **Proof venue:** in the owner's words, "github actions". GitHub Actions hosted runners serve as the venue: Linux runners with KVM for 15-1, and macOS and Windows hosted runners as witnesses where they suffice. The owner's NVIDIA box, an attended run and a spend-capped cloud key are later owner decisions, not granted (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
