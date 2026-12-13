@@ -15,6 +15,9 @@ IDLE_HELD = ("blocked", "stale", "nudged", "blocked, reply waiting")
 WAITING_REPLY = ("blocked, reply waiting", "resume waiting")
 PROOF = ("proof", "resume waiting")
 _MERGED = re.compile(r"(?m)^MERGED (\S+)")
+# A `chat: <route>:<id>` token anywhere in a post body ("…start: chat: x:<id>", "chat: https://…").
+_CHAT_LINK = re.compile(r"https://chatgpt\.com/c/[A-Za-z0-9-]+")
+_CHAT_TOKEN = re.compile(r"\bchat:[ \t]*[A-Za-z][A-Za-z0-9+.-]*:\S+")
 _ACCOUNT_CAP = re.compile(r"\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers", re.I)
 
 
@@ -37,7 +40,7 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
     tracked, proofs = {}, []
     out = {"started": 0, "proofs": 0, "accepted": 0, "released": 0, "blocked": 0, "answered": 0,
            "last_start": None, "last_accept": None, "claim_to_proof": [], "proof_to_merge": [],
-           "proof_waits": [], "events": []}
+           "proof_waits": [], "events": [], "start_at": {}}
 
     def event(at, card, what):
         if inside(at):
@@ -53,7 +56,8 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
         found = marker.search(body)
         if found and kind == "STATUS":
             tracked[found[1]] = {"holder": found[2], "claim": at, "ids": _dev_post_ids(post),
-                                 "started": False, "proofs": [], "stops": set()}
+                                 "claimant": post["sender"], "started": False, "proofs": [], "stops": set()}
+            out["start_at"].pop(found[1], None)  # A fresh claim starts unstarted.
             event(at, found[1], f"claimed by {found[2]}")
             continue
         if kind in ("RELEASE", "MERGED"):
@@ -75,13 +79,14 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
                         if last:
                             out["proof_to_merge"].append((at - last).total_seconds() / 60)
             continue
+        starts = _report_starts(post, tracked, orchestrators) if kind == "ACK" else set()
         for card, entry in tracked.items():
-            if (kind == "ACK" and not entry["started"] and post["reply_to"] in entry["ids"]
-                    and (re.search(r"(?m)^chat:", body) or re.search(r"https://chatgpt\.com/c/[A-Za-z0-9-]+", body))):
+            if card in starts:
                 # The start ACK names the chat; a deployer posts it, or (in a manager lane) the chat.
                 entry["started"] = True
                 out["last_start"] = {"at": at, "card": card, "holder": entry["holder"]}
                 out["started"] += inside(at)
+                out["start_at"][card] = at
                 event(at, card, "started")
             elif post["sender"] == entry["holder"]:
                 if kind == "READY-PROOF":
@@ -105,9 +110,74 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
     out["proof_waits"] = [((proof["answered"] or now) - proof["at"]).total_seconds() / 60
                           for proof in proofs if proof["at"] and inside(proof["at"])]
     # A card whose row on main is closed holds no writer, whatever the board says.
-    out["states"] = (states if states is not None else
-                     _dev_holder_states(posts, plan, orchestrators, now, pushes, done))
+    out["states"] = _report_states(
+        states if states is not None else _dev_holder_states(posts, plan, orchestrators, now, pushes, done),
+        out["start_at"], now, pushes)
     return out
+
+
+def _strict_start(post, entry):
+    """The start ACK admission reads: a reply to the card's RESERVATION naming its chat on a
+    `chat:` line or as a ChatGPT link."""
+    return (post["reply_to"] in entry["ids"]
+            and bool(re.search(r"(?m)^chat:", post["body"]) or _CHAT_LINK.search(post["body"])))
+
+
+def _from_lane(post, entry, orchestrators):
+    """Whether the lane wrote this post: the card's holder, whoever posted its RESERVATION (the
+    lane's deployer) or a lane orchestrator. A Claude Cloud deployer or orchestrator posts under its
+    raw session ID with its name in `from` (#2696: dependable-orchestrator claimed QJ-1 by name and
+    acknowledged its start from its session), so `from` counts when it names one of those."""
+    from otto_dev import _dev_posted_by
+
+    lane = set(orchestrators) | {entry["claimant"]}
+    return _dev_posted_by(post, entry["holder"], orchestrators) or post["sender"] in lane or post.get("from") in lane
+
+
+def _names(text, word):
+    return re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", text) is not None
+
+
+def _report_starts(post, tracked, orchestrators):
+    """The unstarted cards an ACK starts, for this read-only report only.
+
+    The strict start (`_strict_start`) is tried first. Failing that, an ACK from the lane whose
+    message carries a `chat: <route>:<id>` token anywhere, even with no reply_to, starts the card
+    it names; with no card named, the one unstarted card of the holder it names (#2696: dependable's
+    start ACKs carry `reply_to: none`; h3 writes "…start: chat: x:<id>" mid-line). Admission,
+    `task claim`, `task accept` and the deployer relay keep reading only the strict form
+    (`_dev_holder_states`)."""
+    waiting = {card: entry for card, entry in tracked.items() if not entry["started"]}
+    strict = {card for card, entry in waiting.items() if _strict_start(post, entry)}
+    if strict:
+        return strict
+    text = post["body"].partition("\n\n")[2]
+    if not _CHAT_TOKEN.search(text):
+        return set()
+    lane = {card: entry for card, entry in waiting.items() if _from_lane(post, entry, orchestrators)}
+    named = {card for card in lane if _names(text, card)}
+    if named:
+        return named
+    by_holder = {card for card, entry in lane.items() if _names(text, entry["holder"])}
+    return by_holder if len(by_holder) == 1 else set()
+
+
+def _report_states(states, start_at, now, pushes=None):
+    """Holder states as this report shows them: a card the shared reader calls unstarted, but
+    whose start `_report_starts` found, shows active (stale after an hour with no start, board
+    activity or push to its task branch). Both are open states, so the lane's open count and free
+    slots do not change."""
+    from otto_dev import _DEV_STALE_MINUTES
+
+    shown = []
+    for state in states:
+        at = start_at.get(state["card"])
+        if state["state"] == "unstarted" and at is not None:
+            last = max(filter(None, [at, state.get("at"), (pushes or {}).get(state["card"])]))
+            stale = now and (now - last).total_seconds() > _DEV_STALE_MINUTES * 60
+            state = dict(state, state="stale" if stale else "active")
+        shown.append(state)
+    return shown
 
 
 def _group(states, names):
@@ -182,7 +252,8 @@ def lane_flow(workspace, name, text, now, hours):
         orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
         if not ctx.lane:
             orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
-        stats = flow_stats(ctx.posts, ctx.number, orchestrators, now, hours, states=states)
+        stats = flow_stats(ctx.posts, ctx.number, orchestrators, now, hours, getattr(ctx, "pushes", None),
+                           states=states)
         held = {(number, state["card"]) for state in stats["states"]}
         hand = []
         stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line, hand))
