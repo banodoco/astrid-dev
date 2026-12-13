@@ -20,7 +20,7 @@ All roles run as Claude Code cloud sessions. Every orchestrator has its own hour
 - X is GLM on Modal through the resumable Codex runner in [codex-in-claude-cloud](../../agent/shared/workstreams/codex-in-claude-cloud.md).
 - S is fresh Claude Opus subagents.
 
-GLM spend is not tracked ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7673535162)). No RunPod, by any lane or route ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7667558367)). Standing approval for routine delivery: the Lead merges and acts without asking again; the explicit no's and every gate still apply ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7676693567)).
+GLM spend is not tracked ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7673535162)). No RunPod, by any lane or route ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7667558367)). Standing approval (owner, 13 Dec 2026): the Lead's own merges after the by-ID proof, ruled records, and ruled lane merges and tags go ahead without asking again. The explicit no's and every gate still apply ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7676693567)). Standing delegation (owner, 13 Dec 2026): the Lead decides owner-level calls of the same kind, records each on the board and tells the owner afterwards. The Lead may carry out a lane action that the lane's session refused, after a substance check against the rules; anything that weakens tests or coverage, or breaks a gate, is still not done. Lanes decide within the rules and proceed with a DECISION, but ask the Lead first before retiring an assertion, changing a row's criteria or loosening a gate ([owner](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7678568375)).
 
 **Keep-alive:** the Default cloud environment's setup script installs the codex-in-claude-cloud scripts and a SessionStart hook that starts `codex-hold-daemon.sh`. Lanes re-arm `codex-hold.sh` every wake.
 
@@ -61,5 +61,5 @@ The prompt as it ran on 13 Dec 2026:
 
 ## What is not in the records
 
-- Merges into `release/<NN>/main` in the product repositories need the owner's approval per merge, because auto-merge is off there. Each pending merge is listed in the latest Lead STATUS.
+- Auto-merge is on in astrid-agent, astrid-app and astrid-runtime (owner, 13 Dec 2026). The Lead queues each landing PR into `release/<NN>/main` after its by-ID proof and the shared-file check. Each pending landing is listed in the latest Lead STATUS.
 - Subagent work in progress exists only as its pushed branch or open PR. The Lead pushes every branch and opens a PR before relying on it.
