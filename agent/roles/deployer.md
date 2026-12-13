@@ -20,7 +20,7 @@ Keep the lane's worker chats busy, up to the cap, with no judgement.
 - post the start, nudge and delivery records;
 - paste the orchestrator's RESUME into the chat it names;
 - release a card whose chat never started, or whose chat died once, with `task release` and the reason;
-- accept a READY-PROOF with `task accept` when it passes every mechanical check;
+- accept a READY-PROOF with `task accept` when it passes every mechanical check, adding `--known-red <ruling>` when the Release Lead's RULING accepts the proof run's red test ids as known red ([orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md));
 - publish the lane's progress PR, one per tick.
 
 **Never:**
