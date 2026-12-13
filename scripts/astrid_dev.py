@@ -116,7 +116,7 @@ def _run_task_ready(root, arguments):
 
 
 def _run_task_flow(root, arguments, pulse=False):
-    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    """Read-only: throughput per dispatcher lane (writers working, queue depth, starts, accepts), or
     with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
     from types import SimpleNamespace
     from otto.config import load_workspace

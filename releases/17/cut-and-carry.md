@@ -82,6 +82,7 @@ Runtime has #169 (EA-2f) and a merge-forward. App has a merge-forward only.
    - So the release rows keep their Cut at and stay `open` until publication. A second table under `## Branches` fails the check ("Branches must contain exactly one table", `records.py:217`).
    - Release 16 records its frozen SHAs only in the Publication JSON (`releases/16.md` Publication). The `**Cut:**` line is the earlier, pre-publication record.
 4. **The `**Freeze:**` line becomes "= Cut".** The six-core-landings freeze rule (17.md Rulings, 5 Dec and 9 Dec) is superseded by the owner's dated cut. Say so in the ruling.
+5. **App release number.** The App's `public/install-manifest.json` says release 16. Once the App pins move (QJ-1, App #455), release-guard's tuple check needs it to say 17. That check skips PRs into `release/17/main` and runs when App `main` is fast-forwarded. So bump it to 17 in its own App PR into `release/17/main`, landed with the App's one re-pin in item 1, so the frozen App head already says 17. Don't do it inside #455 (Lead [RULING](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7680905303), 13 Dec).
 
 ## 2. Before the cut: the 1–2 day landing push
 

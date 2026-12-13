@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-The deployer model already runs on the H3 lane, using documents only: [the deployer role](../../agent/roles/deployer.md), [its tick](../../agent/roles/deployer/chatgpt.md) and [switching a lane](../../agent/shared/workstreams/switch-to-deployer.md). It works, but it rests on three hand-made props:
+The deployer model already runs on the H3 lane, using documents only: [the deployer role](../../agent/roles/dispatcher.md), [its tick](../../agent/roles/dispatcher/chatgpt.md) and [switching a lane](../../agent/shared/workstreams/switch-to-dispatcher.md). It works, but it rests on three hand-made props:
 
 - **The deployer is recorded as each plan's "manager"** in the H3 brief, and passes manager checks only because its session name ends in `manager`.
 - **Its checks are done by eye.** Which cards are free, who holds what, whether a READY-PROOF passes the mechanical check: all of it is read off boards by hand.

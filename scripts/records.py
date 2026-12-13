@@ -510,23 +510,30 @@ def lane_brief(text: str, path: str) -> dict:
             "go": fields["Go"], "plans": plans, "errors": errors}
 
 
-LANE_DEPLOYER_LINE = re.compile(r"^[-*]\s+\*\*Deployer:\*\*\s*(.*)$", re.M)
-LANE_DEPLOYER_PLANS = re.compile(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)")
+LANE_DISPATCHER_LINE = re.compile(r"^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", re.M)
+LANE_DISPATCHER_PLANS = re.compile(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)")
+# Pre-rename spellings, kept so briefs written before the rename still read.
+LANE_DEPLOYER_LINE = LANE_DISPATCHER_LINE
+LANE_DEPLOYER_PLANS = LANE_DISPATCHER_PLANS
 
 
-def lane_deployer(text: str) -> dict | None:
-    """A lane brief's one `**Deployer:**` line in Roles: the first backticked name is the deployer
-    session and `Plans: 66, 67 and 70` lists the plans it deploys. None when the lane has no such
-    line, or the line names no session or no plans (such a line authorizes nobody)."""
+def lane_dispatcher(text: str) -> dict | None:
+    """A lane brief's one `**Dispatcher:**` line in Roles (older briefs say `**Deployer:**`, still
+    read): the first backticked name is the dispatcher session and `Plans: 66, 67 and 70` lists the
+    plans it deploys. None when the lane has no such line, or the line names no session or no plans
+    (such a line authorizes nobody)."""
     roles = section(text, "Roles", missing="none") or ""
-    lines = LANE_DEPLOYER_LINE.findall(roles)
+    lines = LANE_DISPATCHER_LINE.findall(roles)
     if len(lines) != 1:
         return None
     session = re.search(r"`([A-Za-z0-9][A-Za-z0-9_.:/-]*)`", lines[0])
-    plans = LANE_DEPLOYER_PLANS.search(lines[0])
+    plans = LANE_DISPATCHER_PLANS.search(lines[0])
     if not session or not plans:
         return None
     return {"session": session[1], "plans": {int(number) for number in re.findall(r"\d+", plans[1])}}
+
+
+lane_deployer = lane_dispatcher
 
 
 def run_start_briefs(text: str, path: str) -> list[str]:

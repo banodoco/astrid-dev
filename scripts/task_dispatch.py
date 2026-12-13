@@ -1,4 +1,4 @@
-"""One Astrid deployer pass. Preview by default. See docs/task-dispatch.md."""
+"""One Astrid programmatic dispatcher pass. Preview by default. See docs/task-dispatch.md."""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +25,9 @@ from otto.transitions import invoke
 
 import ember_runner as runner
 import otto_dev as dev
-from records import lane_brief, lane_deployer, section
+from records import lane_brief, lane_dispatcher, section
+
+lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
 
 
@@ -115,10 +117,10 @@ def check_holder(job, *, proof=None):
     named = dev._DEV_HOLDER.search(task.progress)
     if dev._DEV_RECORDED_HOLD.match(task.progress):
         raise ValueError("recorded task hold, verify before proof")
-    if (not dev._dev_deployer_plan(ctx) or (named and named[1] != job.holder)
+    if (not dev._dev_dispatcher_plan(ctx) or (named and named[1] != job.holder)
             or dev._dev_board_run(ctx.workspace, board) != spec.run_id
             or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
-        raise ValueError("deployer, board or original reservation changed")
+        raise ValueError("dispatcher, board or original reservation changed")
     posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
     states = dev._dev_holder_states(posts, ctx.number, dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"),
                                     None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
@@ -138,7 +140,7 @@ def check_holder(job, *, proof=None):
 
 def acknowledge(job, base_sha):
     ctx, board = reservation(job)
-    actor = dev._dev_deployer(ctx)["session"]
+    actor = dev._dev_dispatcher(ctx)["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
     label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
@@ -147,7 +149,7 @@ def acknowledge(job, base_sha):
     if job.provider == PARENT:
         body += f"\neffort: {job.effort}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
-                           "ACK", body, tag, role="deployer", reply_to=reply)
+                           "ACK", body, tag, role="dispatcher", reply_to=reply)
     if effect.needed():
         effect.apply()
 
@@ -528,7 +530,7 @@ def scope(args):
     if args.plan is not None:
         ctx = context(args.plan)
         if not ctx.lane:
-            raise ValueError("this plan has no lane deployer")
+            raise ValueError("this plan has no lane dispatcher")
         path = ctx.lane_path
     else:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
@@ -545,22 +547,22 @@ def scope(args):
     return path, text, brief
 
 
-def dispatch_mode(text, deployer):
+def dispatch_mode(text, dispatcher):
     roles = section(text, "Roles", missing="none") or ""
     settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
-    if settings and (settings not in (["on"], ["off"]) or not deployer):
-        raise ValueError("ambiguous programmatic dispatch setting or missing named deployer")
-    if not deployer:
+    if settings and (settings not in (["on"], ["off"]) or not dispatcher):
+        raise ValueError("ambiguous programmatic dispatch setting or missing named dispatcher")
+    if not dispatcher:
         return "plan managers"
-    return "programmatic" if settings == ["on"] else "chat deployer"
+    return "programmatic" if settings == ["on"] else "chat dispatcher"
 
 
 def inspect_scope(args):
     """Local orientation only. A brief describes configuration, never a live process."""
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    mode = dispatch_mode(text, deployer)
-    plans = sorted(deployer["plans"]) if deployer else []
+    dispatcher = lane_dispatcher(text)
+    mode = dispatch_mode(text, dispatcher)
+    plans = sorted(dispatcher["plans"]) if dispatcher else []
     lane = brief["lane"]
     keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
     passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
@@ -568,17 +570,20 @@ def inspect_scope(args):
     held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         action = "Standby. Do not start workers or timers."
-    elif args.plan and deployer and args.plan not in plans:
-        action = "Outside the deployer's plans. Check the plan assignment."
+    elif args.plan and dispatcher and args.plan not in plans:
+        action = "Outside the dispatcher's plans. Check the plan assignment."
     elif mode == "programmatic":
         action = "Verify activation and scheduler on the worker host. Reconcile receipts and boards before admission."
-    elif mode == "chat deployer":
+    elif mode == "chat dispatcher":
         action = "Use the chat check-in. Keep programmatic dispatch off."
     else:
         action = "Follow the manager assignments in the brief."
+    session = dispatcher["session"] if dispatcher else None
     return dict(lane=lane, mode=mode, state=brief["state"], go=brief["go"], next_action=action,
-                brief=path.as_posix(), deployer=deployer["session"] if deployer else None,
-                deployer_plans=plans, selected_plan=args.plan, state_dir=str(args.state_dir),
+                brief=path.as_posix(), dispatcher=session, dispatcher_plans=plans,
+                # Legacy keys with the same values, kept until external readers move.
+                deployer=session, deployer_plans=plans,
+                selected_plan=args.plan, state_dir=str(args.state_dir),
                 last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
                 unresolved_local_holders=held, scheduler="not verified by local inspection",
                 waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
@@ -592,33 +597,33 @@ def preview_handoffs(candidates, routes, local):
         if (plan, card) in prior:
             action = "Reconcile the existing attempt with the parent using --status and the board before any retry."
         elif route == "N" and admission == "EMBER":
-            action = "Ordinary Ember dispatcher verifies authority before --preflight PERMIT."
+            action = "Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT."
         elif route in ("X", "S") and admission == "START":
-            action = ("Astra deployer verifies authority before --preflight PERMIT. "
+            action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
                       "Native Astra requires the supervising parent to include --native-astra MODEL. "
                       "A native routes binding becomes a waiting handoff in the parent's --native-parent pass.")
         else:
-            action = "Deployer must reconcile the route and provider before dispatch."
+            action = "Dispatcher must reconcile the route and provider before dispatch."
         yield dict(task=f"{plan}/{card}", route=route, next_action=action)
 
 
 def queue(args, permit=None, *, snapshot=None):
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    result = dict(lane=brief["lane"], mode=dispatch_mode(text, deployer), state=brief["state"], lines=[], candidates=[], holds=[],
+    dispatcher = lane_dispatcher(text)
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[], holds=[],
                   attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if permit is None:
         result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
         return result
-    if not deployer or (args.plan and args.plan not in deployer["plans"]):
-        raise ValueError("scope is outside the named deployer's plans")
+    if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
+        raise ValueError("scope is outside the named dispatcher's plans")
     if permit is not None:
         check_routes(permit)
     first = permit.get("first") if permit else None
     if first is not None and (not isinstance(first, str) or first not in permit["cards"]
-            or first.partition("/")[0] not in {str(n) for n in deployer["plans"]}):
+            or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
         raise ValueError("first must name a permitted card in this lane")
     plans, cap, per_tick, _ = dev._dev_lane_limits(text)
     ws = load_workspace(ROOT, validate_registrations=False)
@@ -652,9 +657,9 @@ def queue(args, permit=None, *, snapshot=None):
         proof_holders={(int(r["plan"]), r["holder"]) for r in active
                        if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
         dispatch_snapshot=snapshot))
-    result.update(lines=lines, session=deployer["session"])
+    result.update(lines=lines, session=dispatcher["session"])
     if result["mode"] != "programmatic":
-        result["holds"].append("existing deployer only, no programmatic dispatch authorized")
+        result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
         return result
     limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
     if snapshot is not None:
@@ -773,8 +778,8 @@ def check_upstream(ctx, spec, base):
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     ctx = context(plan)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("different plan deployer")
+    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+        raise ValueError("different plan dispatcher")
     grant = permit["cards"][key]
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
@@ -915,8 +920,8 @@ def accept_product(args, permit, row, grant, persist):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
     ctx, board = reservation(job)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("wrong deployer for task acceptance")
+    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+        raise ValueError("wrong dispatcher for task acceptance")
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
                                     dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"), None)
     if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
@@ -1104,7 +1109,7 @@ def tick(args):
             return report
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
-            raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+            raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"

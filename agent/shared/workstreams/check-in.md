@@ -72,16 +72,16 @@ In a Claude Code **cloud** session, `/loop` and `CronCreate` die with the contai
 
 ### Lane cadence
 
-When Roles says `- **Programmatic dispatch:** on`, schedule the [orchestrator check-in](../../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) at the brief’s cadence (default 30 minutes, 15 minutes when explicitly authorized). A shared orchestrator uses one pointer to the briefs and keeps separate board cursors and STATUS posts per lane. The [dispatcher](../../../docs/task-dispatch.md) runs as a command on the brief’s own schedule. Leave chat deployment off.
+When Roles says `- **Programmatic dispatch:** on`, schedule the [orchestrator check-in](../../roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) at the brief’s cadence (default 30 minutes, 15 minutes when explicitly authorized). A shared orchestrator uses one pointer to the briefs and keeps separate board cursors and STATUS posts per lane. The [programmatic dispatcher](../../../docs/task-dispatch.md) runs as a command on the brief’s own schedule. Leave chat deployment off.
 
-In a lane run by a chat deployer, its orchestrator and deployer each check in **every 30 minutes at their own two minutes**, set in the release's lane slots, busy or not (owner, 7 Dec 2026).
-- **Order:** the orchestrator's slot is 5 minutes before its deployer's, so its answers are on the board when the deployer acts.
+In a lane run by a chat dispatcher, its orchestrator and dispatcher each check in **every 30 minutes at their own two minutes**, set in the release's lane slots, busy or not (owner, 7 Dec 2026).
+- **Order:** the orchestrator's slot is 5 minutes before its dispatcher's, so its answers are on the board when the dispatcher acts.
 - **No collisions:** no two roles share a minute, so their Chrome and GitHub use never coincide.
 - **Scheduling:**
   - A Claude Code session can use `/loop` or `CronCreate` for sub-hour schedules; request `<a>,<b> * * * *` for its two minutes. Recurring tasks can be jittered, so verify actual fires before claiming collision-free slots; if the host cannot preserve them, use a verified alternative or name the manual receiver.
-  - A Codex-app deployer sets its automation to its two minutes (`BYMINUTE=<a>,<b>`).
-  - An Antigravity deployer sets one scheduled task with cron `<a>,<b> * * * *`.
-  - Nothing checks in between its two minutes: a heartbeat every 10 minutes lands on other roles' minutes and shares their Chrome. A deployer uses the browser only within its own tick, in its own tabs (owner, 8 Dec 2026). The tick is the one the host fired for its slot, even when it starts late: Antigravity starts ticks up to about 10 minutes after their minute. A late tick still delivers and starts everything due, and then stops. It never waits for a later window.
+  - A Codex-app dispatcher sets its automation to its two minutes (`BYMINUTE=<a>,<b>`).
+  - An Antigravity dispatcher sets one scheduled task with cron `<a>,<b> * * * *`.
+  - Nothing checks in between its two minutes: a heartbeat every 10 minutes lands on other roles' minutes and shares their Chrome. A dispatcher uses the browser only within its own tick, in its own tabs (owner, 8 Dec 2026). The tick is the one the host fired for its slot, even when it starts late: Antigravity starts ticks up to about 10 minutes after their minute. A late tick still delivers and starts everything due, and then stops. It never waits for a later window.
 - **Each STATUS** names its `slot: :MM/:MM`.
 - **Wake:** a message sent to the session (`send_message`, the Lead or owner in chat) still wakes it at once.
 

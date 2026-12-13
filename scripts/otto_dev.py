@@ -893,13 +893,15 @@ def _dev_accountable_record(ctx):
 
 
 def _dev_name_has_role(token, role):
-    """A session name carries its role (`h3-p70-manager`). A deployer is not a plan manager even
-    when its name ends in `manager`: `deployer` in the name decides."""
+    """A session name carries its role (`h3-p70-manager`). A dispatcher is not a plan manager even
+    when its name ends in `manager`: `dispatcher` (before the rename, `deployer`) in the name decides."""
     name = token.casefold()
     if role is None:
         return True
     if role == "manager":
-        return "manager" in name and "deployer" not in name
+        return "manager" in name and "dispatcher" not in name and "deployer" not in name
+    if role in {"dispatcher", "deployer"}:
+        return "dispatcher" in name or "deployer" in name
     return role in name
 
 
@@ -926,26 +928,29 @@ def _dev_release_leads(workspace, release):
     return _dev_named_identities(record, "lead")
 
 
-def _dev_deployer(ctx):
-    """The lane brief's Deployer line (session and plans), or None for a lane without one."""
-    from records import lane_deployer
+def _dev_dispatcher(ctx):
+    """The lane brief's Dispatcher line (session and plans), or None for a lane without one."""
+    from records import lane_dispatcher
 
-    return lane_deployer(ctx.lane_text) if ctx.lane else None
+    return lane_dispatcher(ctx.lane_text) if ctx.lane else None
 
 
-def _dev_outside_deployer(ctx):
-    """A plan with no lane of its own: the Deployer line of the one lane brief whose `Plans:` list
-    names this plan's number (read as `_dev_deployer` reads it), or None. It grants that session the
-    deployer role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
+_dev_deployer = _dev_dispatcher
+
+
+def _dev_outside_dispatcher(ctx):
+    """A plan with no lane of its own: the Dispatcher line of the one lane brief whose `Plans:` list
+    names this plan's number (read as `_dev_dispatcher` reads it), or None. It grants that session the
+    dispatcher role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
     listing the plan refuse as ambiguous."""
     found = _dev_outside_brief(ctx)
     return found[2] if found else None
 
 
 def _dev_outside_brief(ctx):
-    """A plan with no lane of its own: (path, text, Deployer line) of the one lane brief whose
-    Deployer line lists this plan, or None. Two such briefs refuse as ambiguous."""
-    from records import is_lane_brief, lane_deployer
+    """A plan with no lane of its own: (path, text, Dispatcher line) of the one lane brief whose
+    Dispatcher line lists this plan, or None. Two such briefs refuse as ambiguous."""
+    from records import is_lane_brief, lane_dispatcher
 
     if ctx.lane:
         return None
@@ -954,35 +959,43 @@ def _dev_outside_brief(ctx):
     for path in sorted(ctx.workspace.root.glob(f"{base}/*/briefs/*.md")):
         relative = path.relative_to(ctx.workspace.root)
         text = _dev_read(ctx.workspace, relative)
-        deployer = lane_deployer(text) if is_lane_brief(text) else None
-        if deployer and ctx.number in deployer["plans"]:
-            found.append((relative.as_posix(), text, deployer))
+        dispatcher = lane_dispatcher(text) if is_lane_brief(text) else None
+        if dispatcher and ctx.number in dispatcher["plans"]:
+            found.append((relative.as_posix(), text, dispatcher))
     if len(found) > 1:
-        raise ValueError(f"ambiguous deployer for plan {ctx.number}: lane briefs "
-                         f"{', '.join(path for path, _, _ in found)} each list it on their Deployer line")
+        raise ValueError(f"ambiguous dispatcher for plan {ctx.number}: lane briefs "
+                         f"{', '.join(path for path, _, _ in found)} each list it on their Dispatcher line")
     return found[0] if found else None
 
 
-def _dev_deployer_plan(ctx):
-    """Whether this plan's cards are deployed by the lane's named deployer."""
-    deployer = _dev_deployer(ctx)
-    return deployer is not None and ctx.number in deployer["plans"]
+_dev_outside_deployer = _dev_outside_dispatcher
+
+
+def _dev_dispatcher_plan(ctx):
+    """Whether this plan's cards are deployed by the lane's named dispatcher."""
+    dispatcher = _dev_dispatcher(ctx)
+    return dispatcher is not None and ctx.number in dispatcher["plans"]
+
+
+_dev_deployer_plan = _dev_dispatcher_plan
 
 
 def _dev_role_ids(workspace, ctx, role):
+    if role == "deployer":  # Pre-rename spelling still resolves.
+        role = "dispatcher"
     if role == "lead":
         return _dev_release_leads(workspace, ctx.release)
     if ctx.lane is None:
-        if role == "deployer":
-            deployer = _dev_outside_deployer(ctx)
-            return {deployer["session"]} if deployer else set()
+        if role == "dispatcher":
+            dispatcher = _dev_outside_dispatcher(ctx)
+            return {dispatcher["session"]} if dispatcher else set()
         return _dev_named_identities(_dev_accountable_record(ctx)) if role == "manager" else set()
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
         return _dev_named_identities(_dev_field(ctx.lane_text.split("\n## ", 1)[0], "Orchestrator") or "", role)
-    if role == "deployer":
-        deployer = _dev_deployer(ctx)
-        return {deployer["session"]} if deployer and ctx.number in deployer["plans"] else set()
+    if role == "dispatcher":
+        dispatcher = _dev_dispatcher(ctx)
+        return {dispatcher["session"]} if dispatcher and ctx.number in dispatcher["plans"] else set()
     if role != "manager":
         return set()
     # Many lane Roles sections contain all managers on one line. Never
@@ -1002,13 +1015,15 @@ def _dev_role_ids(workspace, ctx, role):
             others = {int(n) for n in re.findall(r"\bPlan (\d+)\b", line, re.I)}
             if others == {ctx.number}:
                 names.update(candidates)
-    if _dev_deployer(ctx):
-        # In a lane with a deployer the orchestrator does the plan managers' judgement.
+    if _dev_dispatcher(ctx):
+        # In a lane with a dispatcher the orchestrator does the plan managers' judgement.
         names.update(_dev_role_ids(workspace, ctx, "orchestrator"))
     return names
 
 
 def _dev_require_role(workspace, ctx, role, session):
+    if role == "deployer":  # Pre-rename spelling still resolves.
+        role = "dispatcher"
     _dev_token(session, "session")
     recorded = _dev_role_ids(workspace, ctx, role)
     if session not in recorded:
@@ -1026,7 +1041,12 @@ def _dev_role_guard(role):
     def predicate(workspace, args):
         ctx = _dev_context(workspace, args)
         selected = role if isinstance(role, str) else role(ctx, args)
-        if getattr(args, "as_role", None) not in (None, selected):
+        if selected == "deployer":  # Pre-rename spelling still resolves.
+            selected = "dispatcher"
+        actual = getattr(args, "as_role", None)
+        if actual == "deployer":
+            actual = "dispatcher"
+        if actual not in (None, selected):
             raise ValueError(f"--as must be {selected} for this recorded run")
         _dev_require_role(workspace, ctx, selected, args.session)
         return []
@@ -1038,18 +1058,18 @@ def _dev_accountable_role(ctx, args):
 
 
 def _dev_task_claim_role(ctx, args):
-    """A deployer's plans take cards from the named deployer, or from the lane orchestrator
-    holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
+    """A dispatcher's plans take cards from the named dispatcher, or from the lane orchestrator
+    holding the card itself (a card with no code to write: orchestrate-dispatcher-lane.md);
     any other plan keeps the manager guard. A plan with no lane keeps its manager and also takes
-    cards from a lane deployer whose Deployer line lists it."""
+    cards from a lane dispatcher whose Dispatcher line lists it."""
     if not ctx.lane:
-        return "deployer" if args.session in _dev_role_ids(ctx.workspace, ctx, "deployer") else "manager"
-    if not _dev_deployer_plan(ctx):
+        return "dispatcher" if args.session in _dev_role_ids(ctx.workspace, ctx, "dispatcher") else "manager"
+    if not _dev_dispatcher_plan(ctx):
         return "manager"
     orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")
     if args.session in orchestrator and getattr(args, "holder", None) in orchestrator:
         return "orchestrator"
-    return "deployer"
+    return "dispatcher"
 
 
 def _dev_claim_role(ctx, args):
@@ -1179,7 +1199,7 @@ def _dev_38_main_holder(ctx, row):
 
 # A card whose own row says it pushes nothing (a rehearsal) has no merge to name: it closes on its
 # accepted receipt instead. The words are the row's own; there is no separate flag.
-# A row that runs on the owner's computer is the owner's, not a deployer card (#3149 7515706965:
+# A row that runs on the owner's computer is the owner's, not a dispatcher card (#3149 7515706965:
 # Plan 126 TS-25 was admitted though its scope says a ChatGPT task chat does not run it).
 _DEV_OWNER_COMPUTER = re.compile(r"\bruns on the owner's computer\b", re.I)
 # Tester-run and real-Windows rows also have no worker in this lane (#2795 7576918217:
@@ -2204,21 +2224,21 @@ def _dev_linked_comment(ctx, board, link):
     hit = _DEV_COMMENT_LINK.fullmatch(link)
     if not hit or hit[1].casefold() != ctx.repository.casefold() or int(hit[2]) != board["number"]:
         raise _DevProblem("evidence must link a comment on the recorded plan board",
-                          "deployer: pass the link to the comment on this plan's board, then rerun")
+                          "dispatcher: pass the link to the comment on this plan's board, then rerun")
     matches = [item for item in _dev_comments(ctx, board) if item.get("id") == int(hit[3])]
     if len(matches) != 1:
         raise _DevProblem("linked board comment is missing or ambiguous",
-                          "deployer: pass the link to the comment on this plan's board, then rerun")
+                          "dispatcher: pass the link to the comment on this plan's board, then rerun")
     return matches[0]
 
 
 def _dev_claim_manager(ctx, args):
-    """The plan's recorded manager. A lane with a deployer lets its orchestrator activate a plan
+    """The plan's recorded manager. A lane with a dispatcher lets its orchestrator activate a plan
     with no manager; every other plan names one."""
     if args.manager is None:
-        if not _dev_deployer(ctx):
+        if not _dev_dispatcher(ctx):
             raise ValueError("plan claim needs --manager, the plan's recorded manager session "
-                             "(only a lane with a Deployer line activates a plan without one)")
+                             "(only a lane with a Dispatcher line activates a plan without one)")
         return None
     manager = _dev_token(args.manager, "manager")
     _dev_require_role(ctx.workspace, ctx, "manager", manager)
@@ -2460,7 +2480,7 @@ def _dev_claim_effects(workspace, args):
     if args.manager is None:
         launch = (f"Plan {ctx.number} is activated by {args.session} with no plan manager: "
                   f"{ctx.path.as_posix()}/inputs.md and tasks.md; Review rounds: {budget}. "
-                  "Its lane's deployer takes its cards.")
+                  "Its lane's dispatcher takes its cards.")
         to_role, to_session = "orchestrator", args.session
     else:
         launch = (f"Manager {args.manager}: follow the astrid-dev-manager skill, "
@@ -2784,7 +2804,7 @@ def _dev_task_ready_run(workspace, args):
             if _dev_later_release(row, ctx):
                 return "WAITING", f"{row.task_id} on Release {_dev_carried_release(row.progress)}"
             # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
-            # dispatch yet (dependable deployer, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
+            # dispatch yet (dependable dispatcher, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
             hold = _DEV_RECORDED_HOLD.match(row.progress)
             if hold:
                 return "WAITING", (f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
@@ -2890,7 +2910,7 @@ _DEV_NO_PLAN_BRANCH = "the plan records no plan branch"
 def _dev_unbranched_repositories(ctx, row):
     """The repositories the card names (`_dev_card_repositories`) for which the plan's branch
     declaration (the lane brief's Plans and order Branches cell, or inputs' Release and landing)
-    records no plan branch. A deployer cannot start a card in a repository with no plan branch to
+    records no plan branch. A dispatcher cannot start a card in a repository with no plan branch to
     cut its task branch from. A plan with no readable declaration is left to the claim checks."""
     try:
         recorded = {repository.rsplit("/", 1)[-1].casefold() for repository in _dev_branch_pairs(ctx)}
@@ -3062,7 +3082,7 @@ def _dev_admission_row(ctx, row, posts):
 
 
 def _dev_corrects_start(post, original):
-    """A deployer may correct its own receipt across sessions, without restarting the writer."""
+    """A dispatcher may correct its own receipt across sessions, without restarting the writer."""
     header, _, text = post["body"].partition("\n\n")
     cited = re.match(r"CORRECTION to #(\d+)/(\d+)\b", text)
     if not cited or cited[2] != original["id"]:
@@ -3304,7 +3324,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                   and re.search(r"(?m)^delivered:", body)
                   and entry["stop"] and entry["stop"][0] == "blocked"):
                 # The orchestrator's answer to the BLOCKED reached the chat: the card is the
-                # holder's again, so nothing waits on the deployer (Plan 67 CS-3, #3149).
+                # holder's again, so nothing waits on the dispatcher (Plan 67 CS-3, #3149).
                 entry["stop"], entry["answers"], entry["answer"], entry["ref"] = None, set(), None, post["id"]
                 entry["last"], entry["nudged"] = post["at"] or entry["last"], False
             elif kind == "MESSAGE" and holder in post["to"]:
@@ -3342,19 +3362,19 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
 
 
 def _dev_lane_limits(text):
-    """(plans in order, max open writers, new starts per tick) from a lane brief's Deployer line."""
-    from records import lane_deployer
+    """(plans in order, max open writers, new starts per tick) from a lane brief's Dispatcher line."""
+    from records import lane_dispatcher
 
-    deployer = lane_deployer(text)
-    if deployer is None:
-        raise ValueError("lane brief has no Deployer line that names a session and its plans")
-    line = next(found for found in re.findall(r"(?m)^[-*]\s+\*\*Deployer:\*\*\s*(.*)$", text))
+    dispatcher = lane_dispatcher(text)
+    if dispatcher is None:
+        raise ValueError("lane brief has no Dispatcher line that names a session and its plans")
+    line = next(found for found in re.findall(r"(?m)^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", text))
     plans = re.search(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)", line)
     order = [int(number) for number in re.findall(r"\d+", plans[1])]
     cap = re.search(r"\bat most (\d+) open writers\b", line, re.I)
     per_tick = re.search(r"\b(\d+) new starts\b", line, re.I)
     if not cap or not per_tick:
-        raise ValueError("the lane brief's Deployer line must state 'At most N open writers and M new starts'")
+        raise ValueError("the lane brief's Dispatcher line must state 'At most N open writers and M new starts'")
     return order, int(cap[1]), int(per_tick[1]), line
 
 
@@ -3377,22 +3397,22 @@ def _dev_lane_ember(text):
 
 def _dev_account_cap(release_text):
     """The release page's one `**ChatGPT account:**` line: at most K open writers across every
-    lane with a Deployer line. None when the page has no such line."""
+    lane with a Dispatcher line. None when the page has no such line."""
     found = _DEV_ACCOUNT_LINE.search(_dev_section(release_text, "Lanes"))
     return int(found[1]) if found else None
 
 
 def _dev_account_open(workspace, release, now, counted, local=(), visible=None):
-    """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
+    """Open writers across every lane brief of `release` with a Dispatcher line. `counted` maps
     plan number to open writers already read; plans are read once each."""
-    from records import is_lane_brief, lane_brief, lane_deployer
+    from records import is_lane_brief, lane_brief, lane_dispatcher
 
     base = get_workspace().relative_path("releases").as_posix()
     numbers, failure = [], None
     try:
         for path in sorted(workspace.root.glob(f"{base}/*/briefs/*.md")):
             text = _dev_read(workspace, path.relative_to(workspace.root))
-            if not (is_lane_brief(text) and lane_deployer(text)
+            if not (is_lane_brief(text) and lane_dispatcher(text)
                     and int(release) in lane_brief(text, path.relative_to(workspace.root).as_posix())["releases"]):
                 continue
             numbers += [number for number in _dev_split_active_plans(workspace, _dev_lane_limits(text)[0])[0]
@@ -3537,7 +3557,7 @@ def _dev_task_holder_lines(workspace, args):
         plans, prefixed, ember, ember_cap = [ctx.number], False, False, None
         if free is not None:
             if not ctx.lane:
-                raise ValueError("--free needs a lane with a Deployer line; this plan is not in a lane")
+                raise ValueError("--free needs a lane with a Dispatcher line; this plan is not in a lane")
             lane_plans, cap, per_tick, line = _dev_lane_limits(ctx.lane_text)
             ember, ember_cap = _dev_lane_ember(ctx.lane_text)
             plans, prefixed, lane_name = lane_plans, True, ctx.lane["lane"]
@@ -3655,20 +3675,20 @@ def _dev_task_holder_lines(workspace, args):
     return select(set())
 
 
-# A Deployer line that says `every two-repository card` lets the deployer start any card naming two
+# A Dispatcher line that says `every two-repository card` lets the dispatcher start any card naming two
 # repositories, as one chat whose start message names both (Lead, 8 Dec 2026); otherwise each such
 # card must be named on the line.
 _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
 def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
-    """What `--free` lets the deployer do: replies to stopped holders (proof or blocked), oldest first, then
+    """What `--free` lets the dispatcher do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
     writers, when the release page has one. Holders named `-e<n>` count only against
     `ember_cap`, never against ChatGPT caps. With the brief's `Ember: on` line (`ember`), N-route
     cards are admitted to Ember (`ADMIT EMBER`), uncapped unless the line sets `ember_cap`; without
-    it they start in ChatGPT like any card. Reads only; the deployer records an admitted resume
+    it they start in ChatGPT like any card. Reads only; the dispatcher records an admitted resume
     with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
     openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
@@ -3769,9 +3789,9 @@ def _dev_task_claim_effects(workspace, args):
 
 
 def _dev_release_role(workspace, ctx, session):
-    """The first of the deployer, orchestrator and manager roles the session holds on this plan,
+    """The first of the dispatcher, orchestrator and manager roles the session holds on this plan,
     or None. That role names the RELEASE post's sender."""
-    for role in ("deployer", "orchestrator", "manager"):
+    for role in ("dispatcher", "orchestrator", "manager"):
         if session in _dev_role_ids(workspace, ctx, role):
             return role
     return None
@@ -3803,7 +3823,7 @@ def _dev_task_release_role_guard(workspace, args):
     _dev_token(args.session, "session")
     ctx = _dev_context(workspace, args)
     if _dev_release_role(workspace, ctx, args.session) is None:
-        raise ValueError(f"session {args.session!r} is not recorded for role deployer, orchestrator or "
+        raise ValueError(f"session {args.session!r} is not recorded for role dispatcher, orchestrator or "
                          "manager in the lane Roles or Run start / Release lead record "
                          "(start-session, Check the brief first)")
     return []
@@ -4099,7 +4119,7 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
     card = _DEV_READY_PROOF_CARD.match(ready[0])
     if card and card[1].casefold() != row.task_id.casefold():
         raise _DevProblem(f"{row.task_id}: READY-PROOF names card {card[1]}, not {row.task_id}",
-                          f"deployer: pass the READY-PROOF posted for {row.task_id}, then rerun")
+                          f"dispatcher: pass the READY-PROOF posted for {row.task_id}, then rerun")
     holder = _DEV_HOLDER.search(row.progress)
     if _dev_is_38_continuation(ctx, row):
         _dev_38_main_holder(ctx, row)
@@ -4113,7 +4133,7 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
     orchestrators = _dev_role_ids(workspace, ctx, "orchestrator") if ctx.lane else set()
     if holder and holder[1] != author and author not in orchestrators and not {holder[1], author} <= chain:
         raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
-                          f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
+                          f"dispatcher: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
 
 
@@ -4810,7 +4830,7 @@ def _dev_close_role(ctx, args):
 
 def _dev_close_brief(ctx, direct):
     """The lane brief whose orchestrator may close: the plan's own lane brief; for a direct
-    release-main landing of a plan with no lane, the one lane brief whose Deployer line lists it."""
+    release-main landing of a plan with no lane, the one lane brief whose Dispatcher line lists it."""
     if ctx.lane:
         return ctx.lane_text
     found = _dev_outside_brief(ctx) if direct else None
@@ -4826,7 +4846,12 @@ def _dev_close_sender(ctx, args):
 
 
 def _dev_closer_mailbox(sender, role=None):
-    roles = (role,) if role else ("manager", "orchestrator", "deployer")
+    if role in {"dispatcher", "deployer"}:  # Both spellings name the same duty.
+        roles = ("dispatcher", "deployer")
+    elif role:
+        roles = (role,)
+    else:
+        roles = ("manager", "orchestrator", "dispatcher", "deployer")
     return any(re.fullmatch(rf"[a-z0-9][a-z0-9-]*-{r}", sender or "") for r in roles)
 
 
@@ -4896,15 +4921,15 @@ def _dev_merged_post(workspace, ctx, board, args, body, marker, sender, replace)
 
 
 def _dev_accept_roles(ctx):
-    """The sessions that may accept a card: the lane's deployer, its orchestrator, the plan's manager."""
-    return {role: _dev_role_ids(ctx.workspace, ctx, role) for role in ("deployer", "orchestrator", "manager")}
+    """The sessions that may accept a card: the lane's dispatcher, its orchestrator, the plan's manager."""
+    return {role: _dev_role_ids(ctx.workspace, ctx, role) for role in ("dispatcher", "orchestrator", "manager")}
 
 
 def _dev_accept_role(ctx, args):
     for role, names in _dev_accept_roles(ctx).items():
         if args.session in names:
             return role
-    return "deployer" if _dev_deployer_plan(ctx) else "manager"
+    return "dispatcher" if _dev_dispatcher_plan(ctx) else "manager"
 
 
 def _dev_accepted_claims(ctx):
@@ -4959,7 +4984,7 @@ def _dev_accept_state(workspace, args):
         progress, _claims, _also = _dev_accept_progress(state)
         if len(progress) > 600:
             problems.append(_dev_problem("Progress would exceed its 600-character cell limit",
-                                         "deployer: shorten --claims-left, then rerun"))
+                                         "dispatcher: shorten --claims-left, then rerun"))
     # The red-run and claims-left checks both read --approved; a bad ruling is listed once.
     return state, list(dict.fromkeys(problems))
 
@@ -4968,7 +4993,7 @@ def _dev_accept_checks(workspace, args, problems):
     try:
         ctx = _dev_context(workspace, args)
     except ValueError as error:
-        raise _DevProblem(str(error), "deployer: pass the --plan of an active plan, then rerun") from error
+        raise _DevProblem(str(error), "dispatcher: pass the --plan of an active plan, then rerun") from error
     if ctx.fields["Status"] != "active":
         problems.append(_dev_problem(f"task accept requires an active plan; Plan {ctx.number} is "
                                      f"{ctx.fields['Status']}",
@@ -4976,11 +5001,11 @@ def _dev_accept_checks(workspace, args, problems):
     try:
         row = _dev_task_row(ctx, args.card)
     except ValueError as error:
-        raise _DevProblem(str(error), "deployer: pass the --card of an open task on this plan, then rerun") from error
+        raise _DevProblem(str(error), "dispatcher: pass the --card of an open task on this plan, then rerun") from error
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_is_38_continuation(ctx, row):
         problems.append(_dev_problem(f"{row.task_id}: accept an open non-review task card (continuations "
                                      "close with task close)",
-                                     "deployer: pass an open non-review card, or close a continuation with "
+                                     "dispatcher: pass an open non-review card, or close a continuation with "
                                      "task close, then rerun"))
     board = _dev_board(ctx)
     parsed = _dev_accept_check(problems, _dev_worker_ready, workspace, ctx, board, row, args.ready_proof)
@@ -5007,7 +5032,7 @@ def _dev_accept_checks(workspace, args, problems):
             return dict(ctx=ctx, row=row, board=board, done=True, sha=landing, proof=proof_link,
                         proved=sha if forward else None)
         problems.append(_dev_problem(f"{row.task_id}: already closed ({row.progress[:120]})",
-                                     "deployer: pass the --card of an open task on this plan, then rerun"))
+                                     "dispatcher: pass the --card of an open task on this plan, then rerun"))
         return None
     # Holder: the board's open RESERVATION, else the Progress cell (a claim whose progress PR has
     # not merged is on the board alone); a close that posted its MERGED but not its record keeps
@@ -5058,7 +5083,7 @@ def _dev_accept_checks(workspace, args, problems):
             else:
                 problems.append(_dev_problem(f"{row.task_id}: no holder holds the card (no open RESERVATION "
                                              "and no holder in Progress)",
-                                             f"deployer: have {author} claim the card (task claim), then rerun"))
+                                             f"dispatcher: have {author} claim the card (task claim), then rerun"))
         elif author != next(iter(holders)):
             holder = next(iter(holders))
             if author in _dev_role_ids(workspace, ctx, "orchestrator") and accepted_by(holder):
@@ -5071,18 +5096,18 @@ def _dev_accept_checks(workspace, args, problems):
                     f"{row.task_id}: READY-PROOF is from {author}, an earlier holder, but {holder} holds the "
                     "card; it counts once the current holder or the orchestrator accepts it",
                     f"orchestrator: run task accept yourself, or post a RULING replying to the READY-PROOF and "
-                    f"the deployer reruns with it as --approved; or {holder} posts an ACK replying to it"))
+                    f"the dispatcher reruns with it as --approved; or {holder} posts an ACK replying to it"))
             else:
                 problems.append(_dev_problem(f"{row.task_id}: READY-PROOF is from {author}, but {holder} holds "
                                              "the card",
-                                             f"deployer: pass the READY-PROOF that {holder} posted for this card, "
+                                             f"dispatcher: pass the READY-PROOF that {holder} posted for this card, "
                                              "then rerun"))
     for other in ctx.rows:
         if (_DEV_REVIEW.fullmatch(other.task_id) and _DEV_REVIEW_STARTED.search(other.progress)
                 and "verdict:" not in other.progress and not _dev_closed(other, ctx)):
             problems.append(_dev_problem(f"{row.task_id}: review stop {other.task_id} is open on Plan "
                                          f"{ctx.number}; wait for its verdict",
-                                         f"deployer: wait for the verdict on {other.task_id}, then rerun"))
+                                         f"dispatcher: wait for the verdict on {other.task_id}, then rerun"))
     run_id = None
     primary = dict(repository=repository, sha=sha, message=message, comment=comment, run=None)
     known = {}
@@ -5122,7 +5147,7 @@ def _dev_accept_checks(workspace, args, problems):
                                              "brief lists under Accepted claims left; the orchestrator rules, "
                                              "then --approved <ruling post>",
                                              "orchestrator: post the RULING on these claims left, then the "
-                                             "deployer reruns with its URL as --approved")
+                                             "dispatcher reruns with its URL as --approved")
                                 for left in pending)
         if any(item["claims"] != claims for item in also):
             claims = " / ".join(f"{name}: {left}" for name, left in
@@ -5140,7 +5165,7 @@ def _dev_accept_checks(workspace, args, problems):
                 contained = _dev_accept_contained(row, repository, branch, forward, problems)
         elif getattr(args, "forward_run", None):
             problems.append(_dev_problem("--forward-run needs --forward-merge <the merge SHA>",
-                                         "deployer: pass both --forward-merge and --forward-run, then rerun"))
+                                         "dispatcher: pass both --forward-merge and --forward-run, then rerun"))
         elif branch is not None:
             contained = _dev_accept_contained(row, repository, branch, sha, problems)
     for item in also:
@@ -5442,7 +5467,7 @@ def _dev_accept_contained(row, repository, branch, sha, problems):
                                      f"worker: merge origin/{branch} into the task branch, push, run the proof, "
                                      "then post a new READY-PROOF; or the orchestrator forward-merges the proven "
                                      f"tip onto {plan_tip[:12]} (first parent the plan head), its hosted run goes "
-                                     "green, and the deployer reruns with --forward-merge <merge> --forward-run "
+                                     "green, and the dispatcher reruns with --forward-merge <merge> --forward-run "
                                      "<run>"))
         return None
     return contained
@@ -5459,19 +5484,19 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     found = len(problems)
     if not isinstance(merge, str) or not _DEV_SHA.fullmatch(merge):
         problems.append(_dev_problem("--forward-merge must name the forward-merge's full 40-character SHA",
-                                     "deployer: pass --forward-merge <merge SHA>, then rerun"))
+                                     "dispatcher: pass --forward-merge <merge SHA>, then rerun"))
         return None
     actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
     run_id = actions[2] if actions else reference if re.fullmatch(r"[1-9]\d*", reference or "") else None
     if not run_id:
         problems.append(_dev_problem(f"{row.task_id}: --forward-merge needs --forward-run, the Actions run "
                                      f"URL on {merge[:12]}",
-                                     "deployer: pass --forward-run <the hosted run on the merge>, then rerun"))
+                                     "dispatcher: pass --forward-run <the hosted run on the merge>, then rerun"))
         return None
     if actions and actions[1].casefold() != repository:
         problems.append(_dev_problem(f"{row.task_id}: the forward-merge run belongs to {actions[1]}, not "
                                      f"{repository}",
-                                     f"deployer: pass the forward-merge's run in {repository}, then rerun"))
+                                     f"dispatcher: pass the forward-merge's run in {repository}, then rerun"))
     plan_tip = _dev_remote_tip(repository, branch)
     try:
         commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
@@ -5481,25 +5506,25 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     shas = [parent.get("sha") if isinstance(parent, dict) else None for parent in parents or ()]
     if not isinstance(commit, dict) or commit.get("sha") != merge:
         problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]} is not a commit in {repository}",
-                                     "orchestrator: push the forward-merge, then the deployer reruns"))
+                                     "orchestrator: push the forward-merge, then the dispatcher reruns"))
     elif len(shas) != 2:
         problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]} has {len(shas)} parents, "
                                      "not two (the plan head, then the proven tip)",
                                      f"orchestrator: merge {sha[:12]} onto origin/{branch} with the plan head "
-                                     "as first parent, push it, run the proof on it, then the deployer reruns"))
+                                     "as first parent, push it, run the proof on it, then the dispatcher reruns"))
     else:
         if shas[1] != sha:
             problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]}'s second parent is "
                                          f"{(shas[1] or 'unreadable')[:12]}, not the proven tip {sha[:12]}",
                                          f"orchestrator: merge the READY-PROOF's tip {sha[:12]} onto "
-                                         f"origin/{branch}, push it, run the proof on it, then the deployer "
+                                         f"origin/{branch}, push it, run the proof on it, then the dispatcher "
                                          "reruns"))
         if shas[0] != plan_tip:
             problems.append(_dev_problem(f"{row.task_id}: forward-merge {merge[:12]}'s first parent is "
                                          f"{(shas[0] or 'unreadable')[:12]}, not the plan head "
                                          f"{(plan_tip or 'unreadable')[:12]} of {repository}:{branch}",
                                          f"orchestrator: forward-merge {sha[:12]} onto the current "
-                                         f"origin/{branch}, push it, run the proof on it, then the deployer "
+                                         f"origin/{branch}, push it, run the proof on it, then the dispatcher "
                                          "reruns"))
     try:
         run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
@@ -5507,12 +5532,12 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
         run = None
     if not isinstance(run, dict):
         problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is missing in {repository}",
-                                     "orchestrator: run the proof on the forward-merge, then the deployer reruns"))
+                                     "orchestrator: run the proof on the forward-merge, then the dispatcher reruns"))
     else:
         if run.get("head_sha") != merge:
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} ran on "
                                          f"{run.get('head_sha')}, not the merge {merge}",
-                                         f"orchestrator: run the proof on {merge[:12]}, then the deployer "
+                                         f"orchestrator: run the proof on {merge[:12]}, then the dispatcher "
                                          "reruns with that run"))
         # The same proof, re-run: the forward run comes from the READY-PROOF run's own workflow, unless
         # the orchestrator's RULING names this run (Plan 38 38-10W, #2696 7527103322: a fourth hosted
@@ -5526,7 +5551,7 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is workflow "
                                          f"{run.get('name')!r}, not the READY-PROOF run's {proved.get('name')!r}",
                                          f"orchestrator: run {proved.get('name')!r} on {merge[:12]}, or name "
-                                         f"run {run_id} in a RULING on the READY-PROOF, then the deployer reruns "
+                                         f"run {run_id} in a RULING on the READY-PROOF, then the dispatcher reruns "
                                          "with --approved"))
         inherited_red = (run.get("status") == "completed" and run.get("conclusion") == "failure"
                          and inherited(run_id))
@@ -5534,7 +5559,7 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
             problems.append(_dev_problem(f"{row.task_id}: forward-merge run {run_id} is {run.get('status')}/"
                                          f"{run.get('conclusion')}, not a green completed run",
                                          "orchestrator: fix the forward-merge, push, run the proof on it, then "
-                                         "the deployer reruns with the green run"))
+                                         "the dispatcher reruns with the green run"))
     return run_id if len(problems) == found else None
 
 
@@ -5638,7 +5663,7 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
         if not given:
             problems.append(_dev_problem(f"--also-forward {value!r} is not `<owner/repo>=<40-character merge SHA>@"
                                          "<run URL or id>`",
-                                         "deployer: pass --also-forward in that form, then rerun"))
+                                         "dispatcher: pass --also-forward in that form, then rerun"))
             continue
         forwards[given[1].casefold()] = (given[2], given[3])
     for link in getattr(args, "also_ready_proof", None) or ():
@@ -5654,13 +5679,13 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
             continue
         if other in seen:
             problems.append(_dev_problem(f"{row.task_id}: name one READY-PROOF per repository ({other} twice)",
-                                         "deployer: pass one --also-ready-proof per repository, then rerun"))
+                                         "dispatcher: pass one --also-ready-proof per repository, then rerun"))
             continue
         seen.add(other)
         if author is not None and _dev_author(message) != author:
             problems.append(_dev_problem(f"{row.task_id}: READY-PROOF {link} is from {_dev_author(message)}, "
                                          f"not {author}",
-                                         f"deployer: pass the READY-PROOF that {author} posted for {other}, then rerun"))
+                                         f"dispatcher: pass the READY-PROOF that {author} posted for {other}, then rerun"))
             continue
         merge, reference = forwards.pop(other, (None, None))
         landing = sha
@@ -5689,7 +5714,7 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
     for other in forwards:
         problems.append(_dev_problem(f"{row.task_id}: --also-forward names {other}, which has no "
                                      "--also-ready-proof",
-                                     f"deployer: pass the READY-PROOF for {other} with --also-ready-proof, or drop "
+                                     f"dispatcher: pass the READY-PROOF for {other} with --also-ready-proof, or drop "
                                      "its --also-forward, then rerun"))
     return found
 
@@ -5796,12 +5821,12 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
         comment = _dev_linked_comment(ctx, board, link)
         ruling = _dev_parse_message(workspace, comment.get("body") or "")
     except ValueError as error:
-        raise _DevProblem(str(error), "deployer: pass --approved as the orchestrator's RULING reply to this "
+        raise _DevProblem(str(error), "dispatcher: pass --approved as the orchestrator's RULING reply to this "
                                       "READY-PROOF, then rerun") from error
     keys = {proof_message.message_id} | ({str(proof_comment.get("id"))} if proof_comment else set())
     if ruling.message_type != "RULING" or ruling.reply_to not in keys:
         raise _DevProblem("--approved must be a RULING post that replies to the READY-PROOF",
-                          "deployer: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
+                          "dispatcher: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
                           "then rerun")
     if as_posted:
         try:
@@ -5819,7 +5844,7 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
                           f"({', '.join(sorted(orchestrators)) or 'none'}) or the Release Lead for a proof "
                           "routed to that Lead; the lane brief's Orchestrator line records the orchestrator's session",
                           "orchestrator: post the RULING from a recorded orchestrator session; for a Lead fallback, "
-                          "route the READY-PROOF to the recorded Lead and use that Lead's RULING; then the deployer "
+                          "route the READY-PROOF to the recorded Lead and use that Lead's RULING; then the dispatcher "
                           "reruns with its URL as --approved")
     return True
 
@@ -5837,12 +5862,12 @@ def _dev_push_hint(repository, branch):
         permissions = {}
     if permissions.get("push") is False:
         return (f"this session's GitHub credentials cannot push to {repository}: "
-                "run task accept from a session that can, such as the lane's deployer")
+                "run task accept from a session that can, such as the lane's dispatcher")
     if permissions.get("push") is True:
         return (f"this session can push to {repository}, so {branch} may be protected or have moved: "
                 "check its tip and protection, then rerun")
     return (f"GitHub did not say whether this session can push to {repository}: "
-            "run task accept from a session that can, such as the lane's deployer")
+            "run task accept from a session that can, such as the lane's dispatcher")
 
 
 def _dev_git_push_ref(repository, branch, sha):
@@ -5978,7 +6003,7 @@ def _dev_actor_args(parser):
 
 def _dev_claim_args(parser):
     _dev_actor_args(parser)
-    parser.add_argument("--manager", help="recorded manager session; a lane with a Deployer line "
+    parser.add_argument("--manager", help="recorded manager session; a lane with a Dispatcher line "
                                           "may omit it and the orchestrator activates the plan")
     parser.add_argument("--as", dest="as_role", choices=("orchestrator", "lead"),
                         help="must agree with the recorded lane or standalone role")
@@ -6456,20 +6481,20 @@ def _dev_review_by_hand_state(workspace, args):
     return ctx, row, progress
 
 
-def _dev_deployer_relay(workspace, ctx, board, message, reviewer):
-    """Whether a verdict post is the lane deployer's relay of the recorded reviewer's verdict.
-    A ChatGPT reviewer chat cannot post: on the orchestrator's REQUEST the deployer opens it and
-    relays its verdict, which the orchestrator records (deployer.md; Plan 121 R, #2691 7510052992).
+def _dev_dispatcher_relay(workspace, ctx, board, message, reviewer):
+    """Whether a verdict post is the lane dispatcher's relay of the recorded reviewer's verdict.
+    A ChatGPT reviewer chat cannot post: on the orchestrator's REQUEST the dispatcher opens it and
+    relays its verdict, which the orchestrator records (dispatcher.md; Plan 121 R, #2691 7510052992).
     The relay must name the recorded reviewer, and this plan's board must hold the orchestrator's
-    REQUEST to the deployer naming that reviewer. The deployer posts under its own run, so the
+    REQUEST to the dispatcher naming that reviewer. The dispatcher posts under its own run, so the
     REQUEST, not the run line, ties the relay to this round. False for any other sender."""
-    deployer = _dev_role_ids(workspace, ctx, "deployer")
-    if (message.from_session not in deployer
-            or message.from_role not in {"deployer", message.from_session}):
+    dispatcher = _dev_role_ids(workspace, ctx, "dispatcher")
+    if (message.from_session not in dispatcher
+            or message.from_role not in {"dispatcher", "deployer", message.from_session}):
         return False
     named = re.compile(rf"(?<![\w-]){re.escape(reviewer)}(?![\w-])")
     if not named.search(message.body):
-        raise ValueError(f"a deployer's relayed verdict must name the recorded reviewer {reviewer}")
+        raise ValueError(f"a dispatcher's relayed verdict must name the recorded reviewer {reviewer}")
     orchestrator = _dev_role_ids(workspace, ctx, "orchestrator")
     for item in _dev_comments(ctx, board):
         try:
@@ -6480,8 +6505,11 @@ def _dev_deployer_relay(workspace, ctx, board, message, reviewer):
                 and message.from_session in {request.to_role, request.to_session}
                 and named.search(request.body)):
             return True
-    raise ValueError(f"a deployer's relayed verdict needs the orchestrator's REQUEST to "
+    raise ValueError(f"a dispatcher's relayed verdict needs the orchestrator's REQUEST to "
                      f"{message.from_session} naming reviewer {reviewer} on this plan's board")
+
+
+_dev_deployer_relay = _dev_dispatcher_relay
 
 
 def _dev_recorded_finding_disposition(row, number, link):
@@ -6507,13 +6535,13 @@ def _dev_review_verdict_state(workspace, args):
     document = _dev_document_file(args.file)
     message, verdict, findings = _dev_verdict_document(workspace, document)
     board = _dev_board(ctx)
-    relayed = _dev_deployer_relay(workspace, ctx, board, message, reviewer)
+    relayed = _dev_dispatcher_relay(workspace, ctx, board, message, reviewer)
     if not relayed and message.run != _dev_board_run(workspace, board):
         raise ValueError("verdict is for a different run")
     if not relayed and (message.from_session != reviewer
                         or message.from_role not in {"reviewer", reviewer}):
         raise ValueError("verdict must name the recorded reviewer; manager may relay verbatim "
-                         "the reviewer's own post or the lane deployer's relay of it")
+                         "the reviewer's own post or the lane dispatcher's relay of it")
     reviewed = re.findall(r"\breviewed: [0-9a-f]{40}\.\.\.([0-9a-f]{40})", row.progress)
     if any(not re.search(rf"(?<![0-9a-f]){head}(?![0-9a-f])", message.body) for head in reviewed):
         raise ValueError("verdict must identify every exact reviewed head")
@@ -7491,9 +7519,9 @@ def _dev_transitions(settings):
          _dev_agent_rule(settings, "shared/workstreams/close-task.md#limits"))),), _dev_task_close_effects),
     ("task-release", "Hand a held task card back to READY with a reason; its branch is kept",
      _dev_task_release_args, (("recorded-role", _dev_link_guard(
-         _dev_task_release_role_guard, _dev_agent_rule(settings, "roles/deployer.md#authority"))),
+         _dev_task_release_role_guard, _dev_agent_rule(settings, "roles/dispatcher.md#authority"))),
                               ("holder-and-reservation", _dev_link_guard(
-         _dev_task_release_guard, _dev_agent_rule(settings, "roles/deployer.md#responsibilities"))),),
+         _dev_task_release_guard, _dev_agent_rule(settings, "roles/dispatcher.md#responsibilities"))),),
      _dev_task_release_effects),
     ("task-accept", "Fast-forward the plan branch to a card's READY-PROOF SHA and close the card",
      _dev_task_accept_args, (("recorded-role", _dev_link_guard(

@@ -1128,7 +1128,7 @@ class StrategyViewTests(unittest.TestCase):
 class AgentIndexTests(unittest.TestCase):
     TABLE = ("| Route | Work | Claude | Codex |\n| --- | --- | --- | --- |\n"
              "| N | Bounded work | First family | Second family |\n")
-    ROLES = ("deployer", "leader", "manager", "orchestrator", "worker")
+    ROLES = ("dispatcher", "leader", "manager", "orchestrator", "worker")
     NAMES = ({f"workstream-index-{role}" for role in ROLES}
              | {f"shared-workstream-index-{role}" for role in ROLES}
              | {"shared-workstream-index"})

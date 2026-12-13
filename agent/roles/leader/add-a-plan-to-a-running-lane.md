@@ -1,18 +1,18 @@
 ---
-description: Add a plan to a lane that is already running, in the order the lane tools need, so the plan's first cards start at the next deployer tick and no other lane stops.
+description: Add a plan to a lane that is already running, in the order the lane tools need, so the plan's first cards start at the next dispatcher tick and no other lane stops.
 ---
 
 # Add a plan to a running lane
 
 ## When to use
 
-The owner has chosen this running deployer lane and authorised the plan to start. For a proposal, a different release or an unresolved hold, first [check placement and authority](place-a-project-in-a-release.md).
+The owner has chosen this running dispatcher lane and authorised the plan to start. For a proposal, a different release or an unresolved hold, first [check placement and authority](place-a-project-in-a-release.md).
 
 ## Outcome
 
 The plan is active in one lane with its own board, its cards read READY or name what they wait on, and `task ready --lane` and `task pulse --lane` run clean for every lane.
 
-The orchestrator's claim records the plan board on main before the Deployer line lists it. Reversing that order blocked every lane for an hour on 8 Dec 2026.
+The orchestrator's claim records the plan board on main before the Dispatcher line lists it. Reversing that order blocked every lane for an hour on 8 Dec 2026.
 
 ## Inputs
 
@@ -30,11 +30,11 @@ The orchestrator's claim records the plan board on main before the Deployer line
    - the release page's Included plans line, the lane row, and one branch row per repository;
    - the lane brief's plan list and order.
 
-   Leave the Deployer line's Plans list alone. Merge the PR once its checks pass.
+   Leave the Dispatcher line's Plans list alone. Merge the PR once its checks pass.
 6. **Hand the claim to the orchestrator.** Post a DECISION on the lane board asking it to run `python3 scripts/astrid_dev.py plan claim <N> --session <its session> --as orchestrator`. Its dry run should be clean before you post.
-7. **After the claim is on main,** the orchestrator adds `<N>` to the Deployer line's Plans list.
-8. **Verify, then tell the deployer.** On pulled main, run `task ready --lane <brief> --free <n>` and `task pulse --lane <brief> --hours 1` for every lane, not only this one: the account count reads them all. Then post the plan's first `ADMIT` lines on the deployer board.
+7. **After the claim is on main,** the orchestrator adds `<N>` to the Dispatcher line's Plans list.
+8. **Verify, then tell the dispatcher.** On pulled main, run `task ready --lane <brief> --free <n>` and `task pulse --lane <brief> --hours 1` for every lane, not only this one: the account count reads them all. Then post the plan's first `ADMIT` lines on the dispatcher board.
 
 ## Completion
 
-The plan's board exists and is recorded in the brief. The plan is listed on the Deployer line. Every lane's `task ready` and `task pulse` run clean, and the deployer board has the post naming the first cards.
+The plan's board exists and is recorded in the brief. The plan is listed on the Dispatcher line. Every lane's `task ready` and `task pulse` run clean, and the dispatcher board has the post naming the first cards.
