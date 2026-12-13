@@ -16,6 +16,14 @@
 
 **Vision gaps:** [AA-001 — sustained creative work](../../vision/gaps/AA-001-sustained-creative-work.md) (primary), [F-003 — creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
+## How it works
+
+1. **Create.** On a shot, the creator or the agent adds an idea (`astrid ideas add`, or **Add idea** in the shot inspector): a name, instructions and inputs, stored as one `ideas.idea` Runtime project document attached to that shot.
+2. **Find it from the timeline.** Clicking the shot's footage selects the shot, and the inspector shows its brief card and ideas. The shot band chip and the shot's row in the Shots panel show "3 ideas · 1 running · 1 in use", and the Shots panel filters by the same states.
+3. **Bind and run.** The idea is bound to a recipe, a stored request or "manual", which makes it `pending`. **Run** reserves an attempt on the idea, admits one Runtime task with a permanent idempotency key and an origin link, and records the task id; a crash or double click never makes a second task.
+4. **Result.** When the task finishes, reconcile writes its outputs as results on that idea, never on the timeline. The card shows `generated`; **Use this one** or **Add to timeline** then makes one guarded timeline commit, and **Done** marks the idea finished.
+5. **Move to tables.** When Plan 57 ships, a new pack version declares its own tables. The Runtime fences the pack's document kinds, copies every idea, attempt and result into rows in one transaction, keeping ids and versions, and the pack's record module switches to the tables. Nothing else in the pack changes.
+
 ## Outcome and scope
 
 Ideas become a **pack**, `ideas`. The pack owns the data, the commands and the editor UI. Core gains only small general primitives that any pack can use, and a second small pack proves they are general. The full spec is [design.md](design.md).
@@ -49,13 +57,13 @@ When this is done:
 
 - **P1, pack records attached to a subject.** These are Runtime project documents typed by the pack manifest's existing `documents` section, queryable by subject and carried in `.astrid` archives.
 - **P2, an origin link on tasks.** A defined `generation_intent.metadata.origin` plus `--origin` and `--idempotency-key` on `astrid generate`. There is no Runtime schema change.
-- **P4, App access for pack UI.** Extensions learn the inspected subject and can read task state. A bridge lets an extension run its own pack's commands.
+- **P4, App access for pack UI.** Extensions learn the inspected subject and can read task state. A shot badge lets a pack show its summary on the shot band and in the Shots panel. A bridge lets an extension run its own pack's commands.
 - **P5, pack-declared CLI commands** for `astrid <pack> …`.
 - **P6, a fill-context seam,** so recipe filling no longer imports shot-plan code into core.
 
 A core completion hook (P3) is **rejected**: the pack reconciles from durable task state whenever ideas are read.
 
-**Storage:** no new table or database for now. Records are Runtime project documents, typed by the manifest. When [Plan 57](../57-pack-database-extensions/plan.md) gives packs their own tables, the pack moves its records there (decision D1). Shot metadata stays only as a compatibility read. The comparison is in [design.md § 3](design.md#3-storage-options-and-recommendation).
+**Storage:** no new table or database for now. Records are Runtime project documents, typed by the manifest. When [Plan 57](../57-pack-database-extensions/plan.md) gives packs their own tables, the pack moves its records there through Plan 57's documents-to-tables import, keeping ids, versions and references (decision D1; [design.md § 3](design.md#how-the-move-to-tables-works)). Shot metadata stays only as a compatibility read. The comparison is in [design.md § 3](design.md#3-storage-options-and-recommendation).
 
 **Deferred:**
 
@@ -111,7 +119,7 @@ Later plans can build on idea ids and result links, for example post-generation 
 
 **Limits:**
 
-- Records have no history beyond their version counter, unless IP-1 finds otherwise.
+- Records have no history beyond their version counter: the Runtime overwrites documents in place. Each attempt keeps the request it ran, and tables add a revision history.
 - Records travel in `.astrid` only after IP-3.
 - Nothing is synced between devices.
 

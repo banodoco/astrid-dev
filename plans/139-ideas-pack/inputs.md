@@ -65,8 +65,8 @@ The alternatives were:
 
 - local proof plus one hosted generation per route used;
 - no multi-device claims;
-- records carry no history beyond their version counter unless IP-1 finds otherwise;
-- three Runtime behaviours stay unverified until IP-1 and IP-12: document size limits, idempotent replay after 24 hours, and whether old document versions are kept.
+- records carry no history beyond their version counter: the Runtime overwrites a document in place (design.md § 3);
+- three Runtime behaviours were settled by reading the source on 13 Dec 2026 and are tested in IP-1 and IP-12: there is no content limit for ordinary document kinds below the 64 MiB request body, so the pack sets its own; old document versions are not kept; and a replay after 24 hours never admits a second task, and the pack recovers the task id from the task list (design.md § 3 and § 5).
 
 **Review rounds:** Pending — The recommendation is three review stops. RS1 after the core primitives (IP-2 to IP-8), at most 1 round, because every pack builds on them and the command bridge is a security boundary. RS2 after submission and writeback (IP-12 and IP-13), at most 1 round, because that is the Plan 66 risk and the UI and timeline actions build on it. And 2 final rounds, because the migration rewrites creators' timelines and the pack writes creators' data. Next: the owner confirms.
 
@@ -91,9 +91,11 @@ Each decision applies its default if it is not decided by its date.
 
   So that the change from (a) to (d) is contained, all reads and writes go through one record module in the pack (IP-11), and nothing else touches storage. If Plan 57's storage contract is accepted before IP-2 starts, build on (d) directly: IP-2 becomes a thin adapter to Plan 57, and IP-3 follows Plan 57's archive rules.
 
+  Plan 57's recommended design ([its design.md](../57-pack-database-extensions/design.md)) fixes how (a) becomes (d). Each pack gets its own Runtime-managed SQLite file per project, outside the protected core database. A later version of this pack declares its tables and an import migration, and the Runtime moves the `ideas.idea` and `ideas.brief` documents into rows in one transaction, keeping ids, versions and references, with a fallback read and a rollback until the first table write. The table-ready rules in design.md § 3 are what keep that move a data copy. This is Plan 57's PD-9.
+
   (b) commits into the timeline being edited and cannot hold task or media subjects. (c) puts a pack's data model into core, which is what this plan avoids.
 
-  Default by 20 Dec 2026: (a) now, (d) when Plan 57 is accepted.
+  Default by 20 Dec 2026: (a) now, (d) when Plan 57's PD-9 lands.
 - **D2: Where the shot brief lives.** Options:
   - (a) move it into an `ideas.brief` record and derive `take_ready` and `approved` from results and the timeline;
   - (b) keep it in `metadata.plan`, owned by the pack.
