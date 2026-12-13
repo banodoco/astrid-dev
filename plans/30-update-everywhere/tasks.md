@@ -24,6 +24,8 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 | LA-7 App-half update log | N | UR-15l-2 | app `local-update-checkout.mjs`, `local-update-runner.mjs`, runtime `diagnostics.py` | A failed `npm ci` in prepare appears in Download diagnostics under its own label | [ ] not started (Plan 30) |
 | UR-R Independent reviews (at most 2 rounds) before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] rounds used: 0 of 2 |
 
+**Release 18 progress (13 Dec 2026):** truthful update direction is landed on App `release/18/plan-30`: C2, C1 (no-op update no longer rebuilds the App), B1 and B2 (`de9c3b7`), each with an independent review. UR-15 waits for Release 17's freeze (Plan 09 files).
+
 ## Task details
 
 ### UR-15 systemd floor
