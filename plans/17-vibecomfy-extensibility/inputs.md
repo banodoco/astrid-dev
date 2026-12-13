@@ -16,7 +16,7 @@
 
 **Review rounds:** The owner accepted the proposed R (at most 1 round) on 12 Dec 2026. A fresh independent Astra Extra High reviewer checks the integrated slice. Planning critiques consume none. Check the independent-author evidence, exact routing and refusal boundaries before the fixture goes to downstream plans. The earlier three-round proposal belongs to the held multi-repository design.
 
-**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [timeline-format](../../releases/18/briefs/timeline-format.md): the brief records the owner's go, authority and limits.
 
 **Check-ins:** Hourly, 60 min; additions: none; until the lane releases this plan after its slice is accepted or stopped. No check-ins before launch.
 
@@ -32,6 +32,6 @@
 
 ## References
 
-[Release 18](../../releases/18.md) · [Lane brief](../../releases/18/briefs/portable-generation.md) · [Prior plan, source analysis, task details and owner questions](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/17-vibecomfy-extensibility)
+[Release 18](../../releases/18.md) · [Lane brief](../../releases/18/briefs/timeline-format.md) · [Prior plan, source analysis, task details and owner questions](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/17-vibecomfy-extensibility)
 
 [Independent planning review](evidence/sense-check.md)
