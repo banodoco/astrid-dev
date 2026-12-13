@@ -81,6 +81,8 @@ A creative contribution should be able to introduce its own durable data model a
 
 ## References
 
+**Broader design framework:** [Molten v0.1](../../docs/molten/README.md) is the initial agent-native software design framework distilled from this vision, with Astrid as its first reference design.
+
 **Gaps:** [LS-001 — Portable components](../gaps/LS-001-portable-components.md) · [LS-002 — Agent workspace control](../gaps/LS-002-agent-workspace-control.md) · [LS-003 — Full-stack contributions](../gaps/LS-003-full-stack-contributions.md) · [LS-004 — Cross-modal creative foundations](../gaps/LS-004-cross-modal-foundations.md) · [LS-005 — Agent-managed tools](../gaps/LS-005-agent-managed-tools.md) · [LS-006 — Independent creative foundation](../gaps/LS-006-independent-creative-foundation.md).
 
 **Open document gap:** [LS-007 — Open creative documents](../gaps/LS-007-open-creative-documents.md).
