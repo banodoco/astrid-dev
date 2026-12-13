@@ -4947,12 +4947,18 @@ def _dev_accept_checks(workspace, args, problems):
                                          f"deployer: wait for the verdict on {other.task_id}, then rerun"))
     run_id = None
     primary = dict(repository=repository, sha=sha, message=message, comment=comment, run=None)
+    known = {}
     if proof is not None:
         def inherited(red):
             if forward is not None and _dev_accept_check(problems, _dev_accept_repaired, workspace, ctx, board,
                                                          args, message, comment, forward):
                 # The forward-merge's own run, checked green by `_dev_accept_forward`, is the proof.
                 return True
+            if getattr(args, "known_red", None):
+                # Only the failures the Lead's RULING names by id; the record lists them (Lead, 13 Dec 2026).
+                known.update(_dev_accept_check(problems, _dev_accept_known_red, workspace, ctx, board, args, row,
+                                               repository, sha, message, comment, red) or {})
+                return bool(known)
             return bool(_dev_accept_check(problems, _dev_accept_inherited, workspace, ctx, board, args,
                                           message, comment, red))
         def repaired():
@@ -5004,7 +5010,8 @@ def _dev_accept_checks(workspace, args, problems):
     return dict(ctx=ctx, row=row, board=board, done=False, repository=repository, branch=branch, sha=landing,
                 proved=sha if forward else None,
                 proof=proof_link, run=f"https://github.com/{repository}/actions/runs/{run_id}",
-                claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also)
+                claims=claims, contained=contained, approved=getattr(args, "approved", None), also=also,
+                known=known or None)
 
 
 def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False,
@@ -5125,6 +5132,142 @@ def _dev_accept_repaired(workspace, ctx, board, args, proof_message, proof_comme
         return False
     body = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
     return any(merge.startswith(found) for found in _DEV_REPAIRED_BY.findall(body))
+
+
+# A Lead RULING (--known-red) that accepts known intermittent failures of a proof run by full pytest id.
+_DEV_KNOWN_RED = re.compile(r"(?i)\bknown[- ]red\b")
+_DEV_PYTEST_ID = re.compile(r"`([^`\s]+\.py::[^`]+)`|(?<![\w./-])([\w./-]+\.py::[^\s`]+)")
+# A job that only checks its dependencies' results (astrid-agent's `unit` over its shards) runs no tests.
+_DEV_GATE_ERROR = re.compile(r"##\[error\](?!Process completed with exit code)(.*)$")
+
+
+def _dev_known_red_ids(body):
+    """The full pytest ids a RULING names: backticked, or bare `path.py::name` tokens."""
+    ids = set()
+    for quoted, bare in _DEV_PYTEST_ID.findall(body):
+        node = quoted.strip() or bare.rstrip(".,;")
+        while node.endswith(")") and node.count(")") > node.count("("):
+            node = node[:-1]
+        ids.add(node)
+    return ids
+
+
+def _dev_job_log(repository, job_id):
+    """One Actions job's plain-text log (REST through gh, like `_dev_api`, but not JSON)."""
+    import subprocess
+
+    endpoint = f"/repos/{repository}/actions/jobs/{job_id}/logs"
+    try:
+        done = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", endpoint],
+                              capture_output=True, text=True, errors="replace", timeout=300, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"gh api GET {endpoint} could not complete") from exc
+    if done.returncode:
+        raise ValueError(f"gh api GET {endpoint} failed (exit {done.returncode})")
+    return done.stdout
+
+
+def _dev_run_failures(repository, run_id):
+    """The failing test ids of Actions run `run_id`, read from its failing jobs' logs with
+    ci_compare's pytest reader, as `(failed, unexplained)`: `failed` maps each id to the jobs it
+    failed on; `unexplained` names each failing job whose log shows no failing test id or is cut
+    off. A job that ran no tests and only reports that its dependencies failed is a gate, not a
+    failure of its own."""
+    import tempfile
+
+    import ci_compare
+
+    jobs, page = [], 1
+    while True:
+        listed = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100&page={page}")
+        found = listed.get("jobs") if isinstance(listed, dict) else None
+        if not isinstance(found, list):
+            raise ValueError(f"cannot read the jobs of Actions run {run_id}")
+        jobs += found
+        if len(found) < 100:
+            break
+        page += 1
+    failed, unexplained = {}, []
+    with tempfile.TemporaryDirectory() as folder:
+        for job in jobs:
+            if job.get("conclusion") in ("success", "skipped", "neutral"):
+                continue
+            name = str(job.get("name"))
+            path = Path(folder, f"{job.get('id')}.log")
+            path.write_text(_dev_job_log(repository, job.get("id")), encoding="utf-8")
+            if not ci_compare._has_pytest(path):
+                errors = [hit[1] for line in path.read_text(encoding="utf-8").splitlines()
+                          if (hit := _DEV_GATE_ERROR.search(line))]
+                if not errors or not all("requires successful dependencies" in error for error in errors):
+                    unexplained.append(f"{name}: no test ids ({job.get('conclusion')})")
+                continue
+            try:
+                ids = (sorted(node for node, status in ci_compare.bd.parse([str(path)]).items()
+                              if status == ci_compare.bd.FAIL) if ci_compare._has_final(path) else None)
+            except ci_compare.bd.TruncatedLog:
+                ids = None
+            if not ids:
+                unexplained.append(f"{name}: {'no failing test id' if ids == [] else 'log cut off'} "
+                                   f"({job.get('conclusion')})")
+                continue
+            for node in ids:
+                failed.setdefault(node, []).append(name)
+    return failed, unexplained
+
+
+def _dev_accept_known_red(workspace, ctx, board, args, row, repository, sha, proof_message, proof_comment, red):
+    """The known-red record when --known-red is the Release Lead's RULING that accepts red run `red`'s
+    failures by full pytest id: a RULING from a recorded Lead on the plan board that says `known
+    red`, names the exact head SHA, replies to the READY-PROOF or names the card, and names each
+    test id the run fails. Any other failure, a failing job without test ids, or a run not on the
+    exact head refuses (Lead, 13 Dec 2026)."""
+    link = getattr(args, "known_red", None)
+    fix = "Lead: post a RULING that says `known red`, names the head SHA and each failing test id, then rerun"
+    if not link or not proof_message:
+        return None
+    comment = _dev_linked_comment(ctx, board, link)
+    try:
+        ruling = _dev_parse_message(workspace, comment.get("body") or "")
+    except ValueError as error:
+        raise _DevProblem(f"--known-red: {error}", fix) from error
+    leads = _dev_role_ids(workspace, ctx, "lead")
+    if ruling.message_type != "RULING" or not {ruling.from_session, ruling.from_role} & leads:
+        raise _DevProblem(f"--known-red must be a RULING from the recorded Release Lead "
+                          f"({', '.join(sorted(leads)) or 'none'}), not a {ruling.message_type} "
+                          f"from {ruling.from_session}", fix)
+    keys = {proof_message.message_id} | ({str(proof_comment.get("id"))} if proof_comment else set())
+    body = ruling.body
+    if (not _DEV_KNOWN_RED.search(body) or not re.search(rf"(?<![0-9a-fA-F]){sha}(?![0-9a-fA-F])", body)
+            or not (ruling.reply_to in keys
+                    or re.search(rf"(?<![\w-]){re.escape(row.task_id)}(?![\w-])", body))):
+        raise _DevProblem(f"{row.task_id}: --known-red RULING must say `known red`, name the head {sha}, and "
+                          "reply to the READY-PROOF or name the card", fix)
+    named = _dev_known_red_ids(body)
+    run = _dev_api("GET", f"/repos/{repository}/actions/runs/{red}")
+    if not isinstance(run, dict) or run.get("head_sha") != sha:
+        raise _DevProblem(f"{row.task_id}: a known-red run must be on the exact head {sha}; Actions run {red} ran "
+                          f"on {(run or {}).get('head_sha')}",
+                          f"worker: run the proof on {sha[:12]}, then post a READY-PROOF naming that run")
+    failed, unexplained = _dev_run_failures(repository, red)
+    if unexplained or not failed:
+        raise _DevProblem(f"{row.task_id}: Actions run {red} has failing jobs a known-red RULING cannot cover: "
+                          f"{'; '.join(unexplained) or 'no failing test id'}",
+                          "worker: fix or rerun the failing jobs, then post a READY-PROOF naming the run")
+    import ci_compare
+
+    extra = sorted(node for node in failed if not ci_compare._in(node, named))
+    if extra:
+        raise _DevProblem(f"{row.task_id}: Actions run {red} fails {len(extra)} test id(s) the known-red RULING "
+                          f"does not name: {', '.join(extra[:5])}{' …' if len(extra) > 5 else ''}",
+                          "worker: fix them and post a new READY-PROOF; or the Lead rules them known red by "
+                          "full id in a new RULING")
+    return dict(ruling=link, ids=sorted(failed))
+
+
+def _dev_known_red_line(run, known):
+    """The MERGED post's line that names the known-red ids a Lead RULING let through."""
+    return (f"known red: proof {run} failed only {len(known['ids'])} test id(s) the Lead's RULING "
+            f"{known['ruling']} accepts: {', '.join(known['ids'])}\n")
 
 
 def _dev_proof_child(repository, sha, head, text):
@@ -5425,7 +5568,9 @@ def _dev_accept_progress(state):
     """Build the compact Progress cell once for both validation and effects."""
     row, sha = state["row"], state["sha"]
     also = _dev_accept_also_text(state["also"])
-    approval = f" (approved by {state['approved']})" if state["approved"] else ""
+    # A known-red accept names its Lead RULING ahead of any approval, which dependency reads end the claims at.
+    approval = (f" (known red per {state['known']['ruling']})" if state.get("known") else "") + (
+        f" (approved by {state['approved']})" if state["approved"] else "")
 
     def cell(claims_left):
         text = (f"[x] merged {sha}; READY-PROOF {state['proof']}; proof {state['run']}; {also}"
@@ -5639,11 +5784,22 @@ def _dev_accept_merged_post(workspace, args, state):
         if not found:
             raise ValueError(f"{row.task_id}: closed Progress names no proof run and claims left")
         run, also, claims = found[1], found[2], found[3]
+        ruled = re.search(r"\(known red per (\S+)\)", claims)
+        if ruled:
+            # A rerun names the same ids: the run's failures, which the accept checked against the RULING.
+            actions = _DEV_ACTIONS_RUN.fullmatch(run)
+            if not actions:
+                raise ValueError(f"{row.task_id}: closed Progress names known red but no Actions proof run")
+            failed, _unexplained = _dev_run_failures(actions[1], actions[2])
+            state = dict(state, known=dict(ruling=ruled[1], ids=sorted(failed)))
     closed = (f"closed: accepted by fast-forward, proof {run} (READY-PROOF {state['proof']}), {also}"
               f"claims left: {claims}, branch retained at {sha}")
-    # The closed line keeps the shape dependencies read; a forward-merge is named on its own line.
+    # The closed line keeps the shape dependencies read; a forward-merge and known-red ids are named on
+    # their own lines.
     forward = (f"forward-merge {sha}: proof tip {state['proved']} onto the plan head\n"
                if state.get("proved") else "")
+    if state.get("known"):
+        forward += _dev_known_red_line(run, state["known"])
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{sha} -->"
     head = f"MERGED {row.task_id} {sha}"
     session = args.session
@@ -5662,6 +5818,10 @@ def _dev_task_accept_args(parser):
     parser.add_argument("--approved", help="the orchestrator's RULING post replying to the READY-PROOF; "
                                            "replaces the claims-left check, and passes a red run when it "
                                            "says `0 new failures by id` and names the base run")
+    parser.add_argument("--known-red", help="the Release Lead's RULING that accepts the proof run's known "
+                                            "intermittent failures: it says `known red`, names the head SHA and "
+                                            "each failing test id in full; a red run on that head passes only if "
+                                            "every failing job's test ids are among them")
     parser.add_argument("--forward-merge", help="when the plan branch moved after the proof: the full SHA of the "
                                                 "orchestrator's forward-merge, first parent the plan head and "
                                                 "second parent the READY-PROOF's tip; the plan branch "

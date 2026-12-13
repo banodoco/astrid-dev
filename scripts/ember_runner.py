@@ -26,6 +26,46 @@ from workspace import ROOT, get_workspace  # noqa: E402
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
 DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
+# A supervising parent on this host (for example a cloud orchestrator) runs the author itself
+# and relays its final message through the native handoff. Its exact binding comes from the permit.
+PARENT_PROVIDER = "parent"
+_PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
+_PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
+
+
+def parent_binding_ok(model, effort) -> bool:
+    return (isinstance(model, str) and _PARENT_MODEL.fullmatch(model) is not None
+            and isinstance(effort, str) and _PARENT_EFFORT.fullmatch(effort) is not None)
+
+
+_KEY_ENV = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+# Names a bound Codex worker may see, beside its provider key. Its shell commands see only these.
+CODEX_COMMAND_ENV = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+                     "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
+                     "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                     "XDG_CACHE_HOME", "UV_CACHE_DIR", "pnpm_config_store_dir", "npm_config_store_dir")
+
+
+def check_codex_config(config: str, key_env: str = "") -> None:
+    """A bound Codex route's config.toml: private, outside any checkout, with its key named and never held."""
+    import tomllib
+    path = Path(config)
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError("codex_config must be an absolute path to an existing config.toml")
+    if path.stat().st_mode & 0o077:
+        raise ValueError("codex_config must be private (chmod 600)")
+    if key_env and (not _KEY_ENV.fullmatch(key_env) or key_env in {"GH_TOKEN", "GITHUB_TOKEN", "META_API_KEY"}):
+        raise ValueError("key_env must name the provider key variable")
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    provider = data.get("model_provider")
+    table = (data.get("model_providers") or {}).get(provider) if isinstance(provider, str) else None
+    if not isinstance(table, dict) or not table.get("base_url"):
+        raise ValueError("codex_config must select a model_provider with a base_url")
+    held = [k for k in table if re.search(r"token|bearer|secret|api_?key|password", k, re.I) and k != "env_key"]
+    if held or "http_headers" in table or table.get("env_key", "") != key_env:
+        raise ValueError("codex_config must read its key from key_env only and hold no credential")
+    if key_env and not os.environ.get(key_env):
+        raise ValueError(f"{key_env} is not set for the Codex worker")
 DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
@@ -465,7 +505,7 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
-    author = "Muse Ember" if provider == "muse" else "Codex Astra"
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
     trailer = "Return" if native else "Put them on your last commit as"
@@ -806,6 +846,7 @@ def run_card(
     effort: str | None = None,
     muse_cli_login: bool = False,
     native_handoff: Callable[[Path, Path, float], str] | None = None,
+    codex_binding: dict | None = None,
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -833,14 +874,22 @@ def run_card(
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "codex" and codex_binding:
+        # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
+        if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a bound Codex route requires an X or S card and an exact model and effort")
+        check_codex_config(codex_binding["config"], codex_binding.get("key_env", ""))
     elif provider == "codex":
         if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
                 or effort not in {"high", "xhigh"}):
             raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+    elif provider == PARENT_PROVIDER:
+        if spec.route not in {"X", "S"} or not native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a parent route requires an X or S card, an exact binding and a native handoff")
     else:
         raise ValueError("unknown worker provider")
     allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
-    if native_handoff and (provider != "codex" or not allowed_paths):
+    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or not allowed_paths):
         raise ValueError("native handoff requires a scoped Codex author")
     if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
            for p in allowed_paths):
@@ -883,10 +932,11 @@ def run_card(
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
-                                          provider=provider, start_ref=start_ref, native=bool(native_handoff))
+                                          provider="codex-bound" if codex_binding else provider,
+                                          start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
-        if provider == "codex" and allowed_paths:
+        if provider in {"codex", PARENT_PROVIDER} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
@@ -907,6 +957,10 @@ def run_card(
         elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+            if codex_binding:
+                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
             stdin = prompt_file.read_text(encoding="utf-8")
         if on_start:
             stage = "start acknowledgement"
@@ -927,6 +981,19 @@ def run_card(
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
             try:
+                if codex_binding:
+                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
+                    # environment only, by name from the permit, never in argv, files or logs.
+                    home = Path(worker_env["HOME"]) / ".codex"
+                    home.mkdir(mode=0o700)
+                    shutil.copyfile(codex_binding["config"], home / "config.toml")
+                    (home / "config.toml").chmod(0o600)
+                    worker_env["CODEX_HOME"] = str(home)
+                    key_env = codex_binding.get("key_env")
+                    if key_env:
+                        if not os.environ.get(key_env):
+                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                        worker_env[key_env] = os.environ[key_env]
                 proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                       input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
             finally:
@@ -947,7 +1014,7 @@ def run_card(
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
-        if provider == "codex" and head_sha == base_sha:
+        if provider in {"codex", PARENT_PROVIDER} and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False

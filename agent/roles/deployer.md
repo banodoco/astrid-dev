@@ -20,7 +20,7 @@ Keep the lane's worker chats busy, up to the cap, with no judgement.
 - post the start, nudge and delivery records;
 - paste the orchestrator's RESUME into the chat it names;
 - release a card whose chat never started, or whose chat died once, with `task release` and the reason;
-- accept a READY-PROOF with `task accept` when it passes every mechanical check;
+- accept a READY-PROOF with `task accept` when it passes every mechanical check, adding `--known-red <ruling>` when the Release Lead's RULING accepts the proof run's red test ids as known red ([orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md));
 - publish the lane's progress PR, one per tick.
 
 **Never:**
@@ -88,10 +88,12 @@ Use these within the deployer's authority; selecting one does not grant new perm
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Pause a release](../shared/workstreams/pause-a-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
+- [Resume a release](../shared/workstreams/resume-a-release.md)
 - [Run a role and its workers in a Claude Code cloud session](../shared/workstreams/run-in-claude-code-cloud.md)
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)

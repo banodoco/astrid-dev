@@ -480,6 +480,12 @@ elif (match := re.fullmatch(r"/git/refs/heads/(.+)", path)) and method == "PATCH
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": payload["sha"]}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
+elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
+    result = {"jobs": state.get("jobs", {}).get(match[1], [])[(page-1)*size:page*size]}
+elif (match := re.fullmatch(r"/actions/jobs/(\d+)/logs", path)) and method == "GET":
+    # A job log is plain text, not JSON.
+    sys.stdout.write(state["logs"][match[1]])
+    raise SystemExit(0)
 elif (match := re.fullmatch(r"/pulls/(\d+)/files", path)) and method == "GET":
     result = state.get("pull_files", {}).get(match[1], [])
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
@@ -4578,6 +4584,102 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         state["runs"]["9"]["status"] = status
         self.set_state(state)
+
+    FLAKY = "tests/core/test_timing.py::test_settles_within_deadline[slow]"
+    FLAKY_TOO = "tests/core/test_timing.py::TestWatch::test_watch_wakes"
+    REGRESSION = "tests/core/test_demo.py::test_renders"
+
+    def red_jobs(self, *jobs):
+        """Make run 9 red with these (name, log) jobs, beside a green one."""
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        listed = [{"id": 500, "name": "fast checks", "conclusion": "success"}]
+        state["logs"] = {}
+        for number, (name, log) in enumerate(jobs, start=501):
+            listed.append({"id": number, "name": name, "conclusion": "failure"})
+            state["logs"][str(number)] = log
+        state["jobs"] = {"9": listed}
+        self.set_state(state)
+
+    def pytest_log(self, *failed):
+        stamp = "2026-12-13T17:45:33.6682230Z "
+        lines = [f"{node} PASSED [ 50%]" for node in ("tests/core/test_demo.py::test_other",)]
+        lines += [f"{node} FAILED [100%]" for node in failed]
+        lines += ["=========================== short test summary info ============================"]
+        lines += [f"FAILED {node} - AssertionError: late" for node in failed]
+        lines += [f"=================== {len(failed)} failed, 1 passed in 3.21s ==================="]
+        return "".join(stamp + line + "\n" for line in lines)
+
+    GATE_LOG = ("2026-12-13T17:27:35.1451930Z ##[error]unit requires successful dependencies: fast checks=success, "
+                "unit shards=failure\n2026-12-13T17:27:35.1467436Z ##[error]Process completed with exit code 1.\n")
+
+    def known_red_ruling(self, ids, *, sender=None, role=None, head=None, says="known red"):
+        listed = "\n".join(f"- `{node}`" for node in ids)
+        return self.ruling(sender=sender or self.LEAD, role=role or self.LEAD,
+                           body=f"RULING D-1 {says} at {head or self.head}; accepted by id:\n{listed}")
+
+    def test_accept_takes_a_red_run_whose_every_failure_the_leads_known_red_ruling_names(self):
+        # R17 (Lead, 13 Dec 2026): a lane had to rerun its proof with a flaky id deselected and
+        # withhold the original run because task accept had no way to cite the Lead's ruling.
+        self.accept_setup()
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)),
+                      ("unit shard 2 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY_TOO)),
+                      ("unit", self.GATE_LOG))
+        # Without a ruling nothing changes: a red run refuses.
+        self.refused_accept("not a green completed run")
+        ruling = self.known_red_ruling([self.FLAKY, self.FLAKY_TOO])
+        self.accepted("task-accept", *self.accept_args("--known-red", ruling))
+        self.assertEqual(self.plan_ref(), self.head)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        self.assertIn(f"proof {run}; claims left: none (known red per {ruling})",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"known red: proof {run} failed only 2 test id(s) the Lead's RULING {ruling} accepts: "
+                      f"{self.FLAKY_TOO}, {self.FLAKY}\n", merged)
+        self.assertIn(f"claims left: none (known red per {ruling}), branch retained at {self.head}", merged)
+
+    def test_accept_refuses_a_known_red_run_with_any_failure_the_ruling_does_not_name(self):
+        self.accept_setup()
+        ruling = self.known_red_ruling([self.FLAKY])
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY, self.REGRESSION)))
+        self.refused_accept(f"fails 1 test id(s) the known-red RULING does not name: {self.REGRESSION}",
+                            "--known-red", ruling)
+        # A failing job whose log shows no test id (infra) is never covered, even beside named ids.
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)),
+                      ("darwin native", "2026-12-13T17:27:35Z ##[error]The runner has received a shutdown signal.\n"))
+        self.refused_accept("darwin native: no test ids (failure)", "--known-red", ruling)
+        # A log cut off before pytest's final line may hide failures.
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY).rsplit("\n", 2)[0] + "\n"))
+        self.refused_accept("log cut off", "--known-red", ruling)
+
+    def test_accept_refuses_a_known_red_ruling_off_the_exact_head_or_not_from_the_lead(self):
+        self.accept_setup()
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)))
+        # The ruling names another head, or does not say known red.
+        self.refused_accept("must say `known red`, name the head", "--known-red",
+                            self.known_red_ruling([self.FLAKY], head=self.base))
+        self.refused_accept("must say `known red`, name the head", "--known-red",
+                            self.known_red_ruling([self.FLAKY], says="accepted"))
+        # The orchestrator's or a manager's ruling is not the Lead's: the red run still refuses.
+        for sender, role in ((self.ORCHESTRATOR, "orchestrator"), (self.MANAGER, "manager")):
+            self.refused_accept("not a green completed run", "--known-red",
+                                self.known_red_ruling([self.FLAKY], sender=sender, role=role))
+            self.refused_accept("must be a RULING from the recorded Release Lead", "--known-red",
+                                self.known_red_ruling([self.FLAKY], sender=sender, role=role))
+        # A run on another commit than the head refuses, ruling or not.
+        ruling = self.known_red_ruling([self.FLAKY])
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = self.base
+        self.set_state(state)
+        self.refused_accept(f"ran on {self.base}", "--known-red", ruling)
+        self.refused_accept("a known-red run must be on the exact head", "--known-red", ruling)
+
+    def test_known_red_ids_are_read_backticked_or_bare(self):
+        import otto_dev
+
+        self.assertEqual(otto_dev._dev_known_red_ids(
+            f"known red: `{self.FLAKY}` and {self.FLAKY_TOO}, plus (tests/x.py::test_y). Not `scripts/x.py`."),
+            {self.FLAKY, self.FLAKY_TOO, "tests/x.py::test_y"})
 
     def test_accept_reads_a_ready_proof_whose_tests_and_claims_left_follow_on_later_lines(self):
         # The close-task page asks for the fields, not one line: a worker that writes the run and
