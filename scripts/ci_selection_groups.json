@@ -64,6 +64,7 @@
         "scripts/test_legacy_38_dependency.py",
         "scripts/test_lifecycle.py",
         "scripts/test_otto_delivery_pipelines.py",
+        "scripts/test_otto_pin.py",
         "scripts/test_otto_workspace.py",
         "scripts/test_pack_shape.py",
         "scripts/test_project_delivery.py",
