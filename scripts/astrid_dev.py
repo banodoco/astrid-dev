@@ -185,6 +185,9 @@ def main(argv=None, *, root=ROOT, registry=None):
         return _run_task_flow(root, argv[2:])
     if argv[:2] == ["task", "pulse"]:
         return _run_task_flow(root, argv[2:], pulse=True)
+    if argv[:2] == ["task", "landing-scope"]:
+        from landing_scope import main as landing_scope
+        return landing_scope(root, argv[2:])
     if argv[:2] == ["release", "contributions"]:
         from release_contributions import main_list
         return main_list(root, argv[2:])
