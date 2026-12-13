@@ -1,5 +1,8 @@
 """A regression is a test that ran and passed on a baseline and fails on the candidate."""
+import contextlib
 import importlib.util
+import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -283,6 +286,140 @@ class VerboseProgressTests(unittest.TestCase):
         log = (self.HEAD + "tests/a.py::test_ok PASSED [ 50%]\ntests/a.py::test_bad FAILED [100%]\n" + self.SUM
                + "PASSED tests/a.py::test_ok\nFAILED tests/a.py::test_bad - x\n= 1 failed, 1 passed in 0.1s =\n")
         self.assertEqual(self._parse(log), {"tests/a.py::test_ok": "passed", "tests/a.py::test_bad": "failed"})
+
+
+OLD, NEW, HEAD_SHA, MERGE = "6887d5ffa3791ea2751a3b3cac453f561c82bd47", "2bd818db75f9a580d73e9eb28106c2aee914c0c5", \
+    "d8d3ea1c89bfba55fb640cb7a4843b43aa61fb77", "6e51a192bba8fff4c4fd24898d9cfe213c6b8772"
+# Optional: a directory holding astrid-runtime PR #164 job logs (b-unit-ubuntu.log on 2bd818db, c-unit-ubuntu.log
+# merged into 6887d5ff, n-unit--ubuntu-latest--.log merged into 2bd818db); the test that reads them skips otherwise.
+_SAMPLES = Path(os.environ.get("BASELINE_DIFF_PR164_LOGS", "/nonexistent"))
+
+
+def _job(checkout, results, repo="org/repo"):
+    """A GitHub job log: an actions/checkout of `repo`, then a pytest step."""
+    stamp = "2026-12-12T23:16:28.8097677Z "
+    lines = [f"Syncing repository: {repo}", "##[group]Fetching the repository", "##[endgroup]",
+             "##[group]Checking out the ref", *checkout, "##[endgroup]", "##[group]Run python -m pytest -rA",
+             "============================= test session starts ==============================",
+             "tests/a.py::test_ok PASSED [100%]",
+             "=========================== short test summary info ============================",
+             *results, "= 1 passed in 0.1s ="]
+    return "".join(stamp + line + "\n" for line in lines)
+
+
+def _pr(base):
+    merge = f"HEAD is now at {MERGE[:8]} Merge {HEAD_SHA} into {base}"
+    return ["[command]/usr/bin/git checkout --progress --force refs/remotes/pull/164/merge", merge, "##[endgroup]",
+            "[command]/usr/bin/git log -1 --format=%H", MERGE]
+
+
+def _push(sha):
+    return ["[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main",
+            "Switched to a new branch 'main'", "##[endgroup]", "[command]/usr/bin/git log -1 --format=%H", sha]
+
+
+class StaleBaseTests(unittest.TestCase):
+    """A PR job merged into an older base than the baseline ran on is not comparable (astrid-runtime PR #164)."""
+
+    RESULTS = ["PASSED tests/a.py::test_ok"]
+
+    def _main(self, base, cand, *extra):
+        with tempfile.TemporaryDirectory() as t:
+            b, c, out = Path(t, "b.log"), Path(t, "c.log"), Path(t, "out")
+            b.write_text(base)
+            c.write_text(cand)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = bd.main(["--baseline", f"main={b}", "--candidate", str(c), "--out", str(out), *extra])
+            return code, buf.getvalue(), (out / "summary.md").read_text()
+
+    def _tested(self, text):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t, "x.log")
+            p.write_text(text)
+            return bd.tested_commit(str(p))
+
+    def test_tested_commit_is_the_merge_base_or_the_checked_out_sha(self):
+        self.assertEqual(self._tested(_job(_pr(OLD), self.RESULTS)), ("org/repo", OLD, True))
+        self.assertEqual(self._tested(_job(_push(NEW), self.RESULTS)), ("org/repo", NEW, False))
+        short = ["[command]/usr/bin/git checkout --progress --force abc", "HEAD is now at 2bd818db Fix things"]
+        self.assertEqual(self._tested(_job(short, self.RESULTS)), ("org/repo", "2bd818db", False))
+        self.assertIsNone(self._tested("PASSED tests/a.py::test_ok\n"))
+
+    def test_the_pr_merge_checkout_wins_over_a_dependency_checkout(self):
+        dep = _job(_push("f9e0e964ce1fa75f409dee79749586076f0c64cc"), [], repo="org/dep")
+        dep = dep[:dep.index("##[group]Run")].rsplit("\n", 1)[0] + "\n"  # the checkout step only
+        self.assertEqual(self._tested(dep + _job(_pr(OLD), self.RESULTS)), ("org/repo", OLD, True))
+        self.assertEqual(self._tested(_job(_pr(OLD), self.RESULTS) + dep), ("org/repo", OLD, True))
+        # A baseline that checked out the dependency first is read at its checkout of the PR's repository.
+        code, out, _ = self._main(dep + _job(_push(NEW), self.RESULTS), _job(_pr(NEW), self.RESULTS), "--strict")
+        self.assertNotIn("STALE", out)
+        self.assertEqual(code, 0)
+
+    def test_a_pr_merged_into_an_older_base_is_stale_and_exits_3_under_strict(self):
+        code, out, summary = self._main(_job(_push(NEW), self.RESULTS), _job(_pr(OLD), self.RESULTS), "--strict")
+        line = (f"STALE BASE: candidate merged into {OLD[:12]}, baseline ran on {NEW[:12]}; results are not comparable"
+                f" — update the PR branch or compare against a baseline run on {OLD[:12]}")
+        self.assertEqual(out.splitlines()[0], line)
+        self.assertEqual(summary.splitlines()[0], line)
+        self.assertEqual(code, 3)
+
+    def test_stale_base_does_not_list_regressions_under_strict(self):
+        bad = ["FAILED tests/a.py::test_ok - expired xfail"]
+        code, out, _ = self._main(_job(_push(NEW), self.RESULTS), _job(_pr(OLD), bad), "--strict")
+        self.assertEqual(code, 3)
+        self.assertNotIn("REGRESSION", out)
+
+    def test_without_strict_it_warns_and_compares_as_before(self):
+        bad = ["FAILED tests/a.py::test_ok - expired xfail"]
+        code, out, _ = self._main(_job(_push(NEW), self.RESULTS), _job(_pr(OLD), bad))
+        self.assertTrue(out.startswith("STALE BASE:"))
+        self.assertIn("REGRESSION tests/a.py::test_ok", out)
+        self.assertEqual(code, 1)
+
+    def test_allow_base_mismatch_compares_anyway(self):
+        code, out, _ = self._main(_job(_push(NEW), self.RESULTS), _job(_pr(OLD), self.RESULTS),
+                                  "--strict", "--allow-base-mismatch")
+        self.assertTrue(out.startswith("STALE BASE:"))
+        self.assertIn("--allow-base-mismatch", out.splitlines()[0])
+        self.assertEqual(code, 0)
+
+    def test_a_pr_merged_into_the_baselines_commit_is_not_stale(self):
+        code, out, _ = self._main(_job(_push(NEW), self.RESULTS), _job(_pr(NEW), self.RESULTS), "--strict")
+        self.assertNotIn("STALE", out)
+        self.assertEqual(code, 0)
+        short = ["[command]/usr/bin/git checkout --progress --force x", "HEAD is now at 2bd818db Fix things"]
+        code, out, _ = self._main(_job(short, self.RESULTS), _job(_pr(NEW), self.RESULTS), "--strict")
+        self.assertNotIn("STALE", out)
+        self.assertEqual(code, 0)
+
+    def test_an_unknown_base_is_said_and_compared_as_before(self):
+        no_checkout = "".join(line + "\n" for line in _job([], self.RESULTS).splitlines()
+                              if "Checking out the ref" not in line)
+        code, out, _ = self._main(_job(_push(NEW), self.RESULTS), no_checkout, "--strict")
+        self.assertIn("base unknown: candidate", out)
+        self.assertNotIn("STALE", out)
+        self.assertEqual(code, 0)
+
+    def test_plain_pytest_logs_print_no_base_lines(self):
+        code, out, _ = self._main("PASSED tests/a.py::test_ok\n", "PASSED tests/a.py::test_ok\n", "--strict")
+        self.assertTrue(out.startswith("| Side |"))
+        self.assertEqual(code, 0)
+
+    @unittest.skipUnless((_SAMPLES / "c-unit-ubuntu.log").exists(), "PR #164 sample logs not present")
+    def test_pr_164_job_logs(self):
+        def run(cand):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = bd.main(["--baseline", f"main={_SAMPLES / 'b-unit-ubuntu.log'}",
+                                "--candidate", str(_SAMPLES / cand), "--strict"])
+            return code, buf.getvalue()
+        code, out = run("c-unit-ubuntu.log")
+        self.assertTrue(out.startswith(f"STALE BASE: candidate merged into {OLD[:12]}, baseline ran on {NEW[:12]};"))
+        self.assertEqual(code, 3)
+        code, out = run("n-unit--ubuntu-latest--.log")
+        self.assertNotIn("STALE", out)
+        self.assertNotEqual(code, 3)
 
 
 if __name__ == "__main__":
