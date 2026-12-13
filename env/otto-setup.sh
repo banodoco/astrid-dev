@@ -49,4 +49,27 @@ if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
 print(commit)
 PY
 )"
+installed_commit() {
+    python3 - <<'PY'
+import json
+from importlib.metadata import PackageNotFoundError, distribution
+
+try:
+    direct = json.loads(distribution("banodoco-otto").read_text("direct_url.json") or "{}")
+except PackageNotFoundError:
+    direct = {}
+print((direct.get("vcs_info") or {}).get("commit_id", ""))
+PY
+}
 python3 -m pip install "banodoco-otto @ git+https://github.com/banodoco/otto@${commit}"
+# pip can keep an installed or cached build of the same version from another commit; verify the pin and,
+# if it did, reinstall from source (seen on cloud containers, 13 Dec 2026).
+if [[ "$(installed_commit)" != "$commit" ]]; then
+    python3 -m pip install --force-reinstall --no-cache-dir --no-deps \
+        "banodoco-otto @ git+https://github.com/banodoco/otto@${commit}"
+fi
+if [[ "$(installed_commit)" != "$commit" ]]; then
+    echo "Otto is still not at the pinned commit ${commit}" >&2
+    exit 1
+fi
+echo "Otto installed at the pinned commit ${commit}"
