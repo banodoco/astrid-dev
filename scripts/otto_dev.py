@@ -2833,6 +2833,7 @@ def _dev_board_posts(comments):
         created = item.get("created_at")
         posts.append({"id": str(item.get("id") or 0), "at": datetime.fromisoformat(created.replace("Z", "+00:00"))
                       if created else None, "kind": fields["type"], "sender": fields.get("from_session", ""),
+                      "from": fields.get("from", ""),
                       "to": {fields.get("to_session", ""), fields.get("to", "")} - {""},
                       "reply_to": fields.get("reply_to", ""), "message_id": fields.get("message_id", ""),
                       "body": body, "url": item.get("html_url")})
@@ -3079,6 +3080,15 @@ def _dev_done_cards(ctx):
     return {row.task_id for row in ctx.rows if _dev_closed(row, ctx) or _dev_later_release(row, ctx)}
 
 
+def _dev_posted_by(post, holder, orchestrators=()):
+    """Whether `holder` wrote this post. Claims record the holder by the --session name, and an
+    orchestrator holding its own card is recorded by its role name (h3-orchestrator), while a Claude
+    Cloud orchestrator's board identity carries its raw session ID in from_session and the role in
+    from (#2696, 13 Dec 2026). `from` counts only for a recorded orchestrator name: elsewhere it is a
+    generic label such as worker or manager."""
+    return post["sender"] == holder or (holder in orchestrators and post.get("from") == holder)
+
+
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), leads=()):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
@@ -3138,17 +3148,21 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if entry["chat"] is not None:
                     if _dev_corrects_start(post, entry["start_ack"]):
                         entry["chat"], entry["base"] = start
+                    elif _dev_posted_by(post, holder, orchestrators) and start[0] != entry["chat"]:
+                        # The holder recording a fresh unit for a later review round is holder
+                        # activity (h3 TS-19a round 2, #3162 7664395762); a replayed receipt is not.
+                        entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                     continue
                 if not post["body"].partition("\n\n")[2].startswith("CORRECTION to "):
                     entry["start_ack"] = post
                     entry["chat"], entry["base"] = start
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
-                    if post["sender"] == holder:
+                    if _dev_posted_by(post, holder, orchestrators):
                         entry["ref"] = post["id"]
                 continue
             on_block = (entry["stop"] and entry["stop"][0] == "blocked"
                         and post["reply_to"] in entry["blocked_ids"])
-            if post["sender"] == holder:
+            if _dev_posted_by(post, holder, orchestrators):
                 answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
                 if entry["retained"] and not answers_resume and kind != "BLOCKED":
                     continue  # Activity alone cannot lift a retained stop.
@@ -3159,6 +3173,12 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
                     entry["resume"], entry["stop"], entry["retained"] = None, None, False
+                if (kind in ("READY-PROOF", "BLOCKED")
+                        and sum(other["holder"] == holder for other in held.values()) > 1
+                        and not _dev_card_answer(kind, entry["card"]).search(body)):
+                    # One holder (an orchestrator) holding several cards stops only the card its
+                    # READY-PROOF or BLOCKED names (h3-orchestrator on TS-19, 19a, 19b; #3162).
+                    continue
                 if kind == "READY-PROOF":
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
@@ -3372,14 +3392,31 @@ def _dev_branch_push(ctx, card, repositories=None):
     """When the card's task branch last took a commit in any of `repositories` (default: the
     plan's recorded code repositories and its own), or None when no readable one has the branch."""
     latest = None
+    prefix = f"task/{ctx.number}/{card}"
+    # A later attempt pushes to `task/<plan>/<card>-<n>` (holder core-38-L9-2 works on
+    # task/38/38-L9-2). Reading only the bare branch showed that live writer as stale (#2696, 13 Dec 2026).
+    attempt = re.compile(rf"refs/heads/{re.escape(prefix)}-\d+")
     for repository in repositories or _dev_push_repositories(ctx):
+        dates = []
         try:
-            branch = _dev_api("GET", f"/repos/{repository}/branches/task/{ctx.number}/{card}")
-            date = branch["commit"]["commit"]["committer"]["date"]
-            found = datetime.fromisoformat(date.replace("Z", "+00:00"))
+            branch = _dev_api("GET", f"/repos/{repository}/branches/{prefix}")
+            dates.append(branch["commit"]["commit"]["committer"]["date"])
         except (ValueError, OSError, RuntimeError, KeyError, TypeError):
-            continue
-        latest = max(latest, found) if latest else found
+            pass
+        try:
+            refs = _dev_api("GET", f"/repos/{repository}/git/matching-refs/heads/{prefix}-")
+            for ref in refs if isinstance(refs, list) else []:
+                if attempt.fullmatch(ref.get("ref", "")):
+                    commit = _dev_api("GET", f"/repos/{repository}/commits/{ref['object']['sha']}")
+                    dates.append(commit["commit"]["committer"]["date"])
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+            pass
+        for date in dates:
+            try:
+                found = datetime.fromisoformat(date.replace("Z", "+00:00"))
+            except (ValueError, AttributeError):
+                continue
+            latest = max(latest, found) if latest else found
     return latest
 
 
