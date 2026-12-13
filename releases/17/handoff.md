@@ -1,5 +1,7 @@
 # Release 17 handoff
 
+> **Lead in Claude cloud · 13 Dec 2026.** The current Lead, lanes, schedule and recovery steps are in [lead-schedule.md](lead-schedule.md). The landing push and cut are in the [release page Rulings](../17.md#rulings) and the [cut-and-carry runbook](cut-and-carry.md). The table below is the 11–12 Dec restart record.
+
 > **Restart · 11 Dec 2026.** The [owner restart recorded by the Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7633519878) applies to the new Codex team only. Retired sessions, stale wakes and old waiters remain stopped. Each deployer waits for ACTIVATE addressed to its new session. Existing holds, proof gates and owner decisions stand.
 
 ## Find your first action
