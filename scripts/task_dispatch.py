@@ -805,11 +805,12 @@ def progress_pr(jobs, change, transition):
         command("git", "add", "--", *sorted(files), cwd=path)
         command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task {change}", cwd=path)
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
-        return command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
-                       "--title", f"Record {jobs[0].spec.lane} {change}", "--body",
-                       "- [x] **Fix, docs or other** — task progress only.\n\n"
+        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
+        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                       "-f", f"head={branch}", "-f", f"title=Record {jobs[0].spec.lane} {change}", "-f",
+                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
                        "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
-                       cwd=path)
+                       "--jq", ".html_url", cwd=path)
 
 
 def accept_product(args, permit, row, grant, persist):
