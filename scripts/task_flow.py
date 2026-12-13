@@ -157,7 +157,7 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
 
 def lane_flow(workspace, name, text, now, hours):
     """Numbers for one lane brief: per plan from `flow_stats`, plus ready cards and cap."""
-    from otto_dev import (_DEV_OPEN_STATES, _dev_is_ember_holder, _dev_lane_limits,
+    from otto_dev import (_DEV_OPEN_STATES, _DevBoardError, _dev_is_ember_holder, _dev_lane_limits,
                           _dev_plan_holders, _dev_role_ids)
 
     plans, cap, _per_tick, line = _dev_lane_limits(text)
@@ -171,7 +171,14 @@ def lane_flow(workspace, name, text, now, hours):
     for number in plans:
         # Share admission's holder reader. It checks pushes only for outstanding
         # reservations, recognizes Lead replies and supplies the same board snapshot.
-        ctx, states = _dev_plan_holders(workspace, number, now)
+        try:
+            ctx, states = _dev_plan_holders(workspace, number, now)
+        except _DevBoardError as error:
+            # One plan's unresolved board must not blank the report: that plan is shown
+            # uncounted, with the reason, and the lane's other plans still count.
+            stats = flow_stats([], number, set(), now, hours, states=[])
+            per_plan[number] = dict(stats, ready=0, board_error=str(error))
+            continue
         orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
         if not ctx.lane:
             orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
@@ -207,7 +214,8 @@ def _counts(states):
 
 def render_lane(lane, now, hours):
     flag = "  IDLE SLOTS" if lane["free"] > 0 and lane["ready"] > 0 else ""
-    per_plan = ", ".join(f"{plan}: {stats['ready']}" for plan, stats in lane["plans"].items())
+    per_plan = ", ".join(f"{plan}: {'?' if stats.get('board_error') else stats['ready']}"
+                         for plan, stats in lane["plans"].items())
     lines = [f"lane {lane['name']}",
              f"  working {_group(lane['states'], WORKING)} (unstarted {_group(lane['states'], ('unstarted',))}, "
              f"active {_group(lane['states'], ('active',))}, "
@@ -225,6 +233,9 @@ def render_lane(lane, now, hours):
              f"READY-PROOF to MERGED {_median(lane['proof_to_merge'])}, "
              f"READY-PROOF unanswered {_median(lane['proof_waits'])}"]
     for plan, stats in lane["plans"].items():
+        if stats.get("board_error"):
+            lines.append(f"  plan {plan}: board unresolved, not counted ({stats['board_error']})")
+            continue
         lines.append(f"  plan {plan}: {_counts(stats['states'])}, ready {stats['ready']}, started {stats['started']}, "
                      f"proofs {stats['proofs']}, accepted {stats['accepted']}, released {stats['released']}")
     if lane.get("ember"):
@@ -335,6 +346,10 @@ def lane_flags(lane, hours):
         names = ", ".join(str(number) for number in lane["inactive"])
         fix = (f"plan claim {names}" if len(lane["inactive"]) == 1 else f"plan claim each of {names}")
         flags.append(f"PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)")
+    for plan, stats in lane.get("plans", {}).items():
+        if stats.get("board_error"):
+            flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
+                         "exactly one board link for it, or remove it from the lane")
     if lane["open"] > lane["cap"]:
         flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
@@ -387,6 +402,9 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
         if lane.get("ember"):
             lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():
+            if stats.get("board_error"):
+                lines.append(f"  plan {plan}: board unresolved, not counted ({stats['board_error']})")
+                continue
             held = ", ".join(f"{state['card']} {state['state']}" for state in stats["states"]) or "none"
             lines.append(f"  plan {plan}: {_pulse_counts(stats)}; ready {stats['ready']}; held: {held}")
             happened = sorted(stats["events"], key=lambda item: item["at"])

@@ -1185,6 +1185,12 @@ class _DevWaiting(ValueError):
         self.waiting = waiting
 
 
+class _DevBoardError(ValueError):
+    """A plan's board cannot be resolved from its records: an ambiguous, missing or mismatched
+    board link. A write command refuses on it like any ValueError; a read-only report (`task flow`,
+    `task pulse`) marks that one plan and goes on with the rest."""
+
+
 class _DevProblem(ValueError):
     """A refusal that names who acts: `str()` is what is wrong, `action` is `<role>: <step>`."""
 
@@ -2023,18 +2029,18 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
         matches = ([issue] if isinstance(issue, dict)
                    and "pull_request" not in issue and issue.get("title") in titles else [])
         if not matches:
-            raise ValueError("recorded board link does not resolve to the canonical board")
+            raise _DevBoardError("recorded board link does not resolve to the canonical board")
     else:
         matches = [issue for issue in _dev_pages(endpoint, issues=True)
                    if "pull_request" not in issue and issue.get("title") == title]
     if not matches and missing:
         return None
     if len(matches) != 1:
-        raise ValueError(f"expected exactly one recorded board {title!r}; "
+        raise _DevBoardError(f"expected exactly one recorded board {title!r}; "
                          "resolve missing or duplicate board (start-session step 4)")
     board = matches[0]
     if reference is not None and reference != board.get("number"):
-        raise ValueError("canonical board differs from recorded board link")
+        raise _DevBoardError("canonical board differs from recorded board link")
     if type(board.get("number")) is not int or board["number"] < 1:
         raise ValueError("board has no positive issue number")
     if board.get("state") != "open" and not allow_closed:
@@ -2251,10 +2257,17 @@ def _dev_board_reference(ctx):
             return None
         values = {int(n) for item in candidates for n in re.findall(pattern, item, re.I)}
     else:
+        # The `Board:` field is the tool's own record of the board and wins. Without it, Run
+        # start may name more than the board ("Board [#2757]; reports to [#2696]", Plan 124):
+        # the link it labels as the board wins, else every bare link counts.
         value = _dev_field(ctx.inputs, "Board") or ""
-        values = {int(n) for n in re.findall(pattern, value + " " + ctx.run_start, re.I)}
+        values = {int(n) for n in re.findall(pattern, value, re.I)}
+        if not values:
+            labelled = r"\bboard(?:\s+is)?:?\s+(?:\[[^\]\n]*\]\()?" + pattern
+            values = ({int(n) for n in re.findall(labelled, ctx.run_start, re.I)}
+                      or {int(n) for n in re.findall(pattern, ctx.run_start, re.I)})
     if len(values) > 1:
-        raise ValueError("ambiguous recorded manager board link")
+        raise _DevBoardError("ambiguous recorded manager board link")
     return next(iter(values), None)
 
 

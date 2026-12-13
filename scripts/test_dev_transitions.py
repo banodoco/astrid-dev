@@ -759,6 +759,46 @@ class DevLaneBoardTitleTests(unittest.TestCase):
             self.board("board: lane h3 plan 126", lane=False)
 
 
+class DevBoardReferenceTests(unittest.TestCase):
+    """Outside a lane, a plan's board link comes from inputs.md: the `Board:` field, else the
+    link Run start labels as the board, else Run start's bare links (Plan 124, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def reference(self, run_start, board=None):
+        import otto_dev
+
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=124, lane=None,
+                              inputs=inputs, run_start=run_start)
+        return otto_dev._dev_board_reference(ctx)
+
+    def test_run_start_link_labelled_as_the_board_wins_over_where_the_plan_reports(self):
+        run_start = (f"**Go:** Owner. [Lead GO]({self.ISSUES}2686#issuecomment-7383909372). "
+                     f"The replacement uses #2757's HANDOVER. Board [#2757]({self.ISSUES}2757); "
+                     f"reports to [#2696]({self.ISSUES}2696). **Workers:** none.")
+        self.assertEqual(self.reference(run_start), 2757)
+        self.assertEqual(self.reference(f"Plan 79's board is [#3240]({self.ISSUES}3240); "
+                                        f"lane STATUS stays on [#2795]({self.ISSUES}2795)."), 3240)
+
+    def test_the_board_field_wins_over_run_start_links(self):
+        run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        self.assertEqual(self.reference(run_start, board=f"{self.ISSUES}3300"), 3300)
+
+    def test_one_bare_link_still_names_the_board_and_two_unlabelled_links_stay_ambiguous(self):
+        import otto_dev
+
+        self.assertEqual(self.reference(f"Lead go on [#2696]({self.ISSUES}2696)."), 2696)
+        self.assertIsNone(self.reference(f"Ruling [here]({self.ISSUES}2696#issuecomment-1)."))
+        for run_start in (f"[#2757]({self.ISSUES}2757) and [#2696]({self.ISSUES}2696)",
+                          f"Board [#2757]({self.ISSUES}2757); board [#2696]({self.ISSUES}2696)"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError, "ambiguous recorded manager board link"):
+                self.reference(run_start)
+            # Still a ValueError, so every write command refuses it as before.
+            with self.assertRaises(ValueError):
+                self.reference(run_start)
+
+
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 
@@ -3122,6 +3162,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertEqual(_run_task_flow(self.root, ["--lane", "dp"]), 0)
         self.assertIn("free now 0", printed.getvalue())
         self.assertIn("account cap 6, account open 1", printed.getvalue())
+
+    def test_task_flow_and_pulse_mark_one_plan_whose_board_is_unresolved_and_claim_still_refuses(self):
+        """One plan's board ambiguity must not blank the report (Plan 124 on the dependable lane,
+        13 Dec 2026): flow and pulse mark that plan and count the rest; a claim still refuses."""
+        from datetime import datetime, timezone
+        from task_flow import task_flow_lines, task_pulse_lines
+
+        self.two_plan_lane()
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        line = next(line for line in text.splitlines()
+                    if line.startswith(f"- **Manager board, Plan {self.other}:** "))
+        # A second board link for the copy: its recorded board is now ambiguous.
+        brief.write_text(text.replace(line, f"{line} and https://github.com/{self.REPOSITORY}/issues/999"),
+                         encoding="utf-8")
+        now = datetime.now(timezone.utc)
+        text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
+        self.assertIn(f"plan {self.other}: board unresolved, not counted "
+                      "(ambiguous recorded manager board link)", text)
+        self.assertRegex(text, rf"plan {self.plan}: working 0, idle-held 0, proof 0, ready [1-9]")
+        self.assertRegex(text, rf"ready [1-9] \({self.other}: \?, {self.plan}: [1-9]\)")
+        self.assertIn("total: 1 lane(s), open 0,", text)
+        pulse = "\n".join(task_pulse_lines(self.workspace, SimpleNamespace(
+            lane="dp", hours=1, release="17", now=now)))
+        self.assertIn(f"FLAG dp: BOARD UNRESOLVED: plan {self.other} (ambiguous recorded manager board "
+                      "link) — orchestrator: record exactly one board link for it", pulse)
+        self.assertIn(f"plan {self.other}: board unresolved, not counted", pulse)
+        # Writes keep refusing an ambiguous board; the other plan still claims.
+        self.refused("ambiguous recorded manager board link", "task-claim", self.other, "D-1",
+                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
 
     def account_lanes(self, account_cap, opens, resume=False):
         """Two deployer lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
