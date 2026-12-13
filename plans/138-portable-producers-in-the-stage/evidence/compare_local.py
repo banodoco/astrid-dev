@@ -8,8 +8,12 @@ rules in local.md, which follow the local checks in journey.md:
 - pixels: exact lossless RGBA unless a tolerance is declared in the
   sample profile before comparison; alpha and edge pixels are checked
   at the first, interior and last active frames; a shifted alpha
-  plane, a changed tint, a flat actual frame and an extra or missing
-  frame are each reported under their own problem code;
+  plane, an alpha plane offset by whole frames (temporal shift), a
+  changed tint, a flat actual frame and an extra or missing frame are
+  each reported under their own problem code;
+- frame rate: the profile declares fps, and the expected and actual
+  sequences must each record the same fps (fps_mismatch otherwise), so
+  a wrong frame rate with the right frame count does not pass;
 - status: a copy is current only when its identity equals the saved
   revision identity (contract astrid.clip-copy.v1 fields, as pinned
   for PG-3 in capabilities.md); a mismatched copy presented as
@@ -26,6 +30,12 @@ Usage (from the Dev root):
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
 
 Exit status is 0 only when every compared sample passes.
+
+The Python RGBA variant (case ids py-fixture-rgba, py-fixture-rgba-B) is
+the py_fixture adapter test fixture (Agent
+tests/packs/rendering/test_python_element_adapter.py): no installed Python
+producer exists at the pinned shas (capabilities.md, Missing paths; Lead
+RULING on astrid-dev#4341).
 """
 
 import hashlib
@@ -184,6 +194,17 @@ def _is_shifted_alpha(expected: bytes, actual: bytes, width: int, height: int, t
     return False
 
 
+def _is_temporal_shift(expected_frames, index: int, actual: bytes, width: int, height: int, tolerance: int) -> bool:
+    """True when the actual alpha plane equals the expected alpha of an adjacent frame."""
+    actual_alpha = _alpha_plane(actual, width, height)
+    for neighbour in (index - 1, index + 1):
+        if 0 <= neighbour < len(expected_frames):
+            other = _alpha_plane(expected_frames[neighbour], width, height)
+            if all(abs(a - b) <= tolerance for a, b in zip(other, actual_alpha)):
+                return True
+    return False
+
+
 def _is_flat(data: bytes, width: int, height: int) -> bool:
     first = data[:4]
     return all(data[i : i + 4] == first for i in range(0, width * height * 4, 4))
@@ -221,6 +242,10 @@ def compare_frames(expected_frames, actual_frames, width, height, tolerance, act
             codes.append("pixel_mismatch")
             if alpha_mismatch and _is_shifted_alpha(expected, actual, width, height, tolerance):
                 codes.append("shifted_alpha")
+            elif alpha_mismatch and _is_temporal_shift(
+                expected_frames, index, actual, width, height, tolerance
+            ):
+                codes.append("temporal_shift")
             elif not alpha_mismatch and rgb_mismatch:
                 codes.append("tint_change")
             if _is_flat(actual, width, height) and not _is_flat(expected, width, height):
@@ -256,7 +281,27 @@ def check_profile(profile):
     if not (isinstance(height, int) and not isinstance(height, bool) and height > 0):
         problems.append("invalid_profile:height")
         height = 0
+    fps = profile.get("fps")
+    if isinstance(fps, bool) or not isinstance(fps, (int, float)) or fps <= 0:
+        problems.append("invalid_profile:fps")
     return problems, tolerance, (width, height)
+
+
+def check_fps(profile, sample: dict) -> list[str]:
+    """Each sequence must record the frame rate the profile declares."""
+    declared = profile.get("fps") if isinstance(profile, dict) else None
+    problems: list[str] = []
+    mismatch = False
+    for side in ("expected", "actual"):
+        section = sample.get(side)
+        fps = section.get("fps") if isinstance(section, dict) else None
+        if fps is None:
+            problems.append(f"missing_fps:{side}")
+        elif fps != declared:
+            mismatch = True
+    if mismatch:
+        problems.append("fps_mismatch")
+    return problems
 
 
 def check_status(saved_identity, copy_record):
@@ -344,7 +389,9 @@ def compare_sample(sample: dict) -> dict:
         problems.append("unknown_sample_schema")
     profile_problems, tolerance, (width, height) = check_profile(sample.get("profile"))
     problems.extend(profile_problems)
-    report["profile"] = profile_problems
+    fps_problems = check_fps(sample.get("profile"), sample)
+    problems.extend(fps_problems)
+    report["profile"] = profile_problems + fps_problems
     expected_frames: list[bytes] = []
     actual_frames: list[bytes] = []
     if width and height:
@@ -450,8 +497,8 @@ def _good_case(case_id, renderer, clip, revision, params, inputs, tint, command,
             "name": PROFILE_NAME,
         },
         "active_frames": list(RECIPE["active_frames"]),
-        "expected": {"frames": records},
-        "actual": {"frames": [dict(record) for record in records]},
+        "expected": {"fps": RECIPE["fps"], "frames": records},
+        "actual": {"fps": RECIPE["fps"], "frames": [dict(record) for record in records]},
         "saved_identity": identity,
         "copy": {"status": "current", "identity": dict(identity)},
         "timing": _timing(command, cache_state, cache_hits),
@@ -467,9 +514,9 @@ def build_fixture() -> dict:
             "synthetic managed playback (no producer)", "cold", 0,
         ),
         _good_case(
-            "python-rgba", "python-rgba", "pg4-python-clip", "rev-A",
+            "py-fixture-rgba", "py-fixture-rgba", "pg4-py-fixture-clip", "rev-A",
             {"size": 20, "color": TINT_A}, {"plate": "pg4-plate"}, TINT_A,
-            "synthetic python RGBA render (no producer ran)", "cold", 0,
+            "synthetic py_fixture test-fixture RGBA render (no producer ran)", "cold", 0,
         ),
         _good_case(
             "remotion-js", "remotion-js", "pg4-remotion-clip", "rev-A",
@@ -479,9 +526,9 @@ def build_fixture() -> dict:
             "synthetic Remotion render (no producer ran)", "warm", 3,
         ),
         _good_case(
-            "python-rgba-B", "python-rgba", "pg4-python-clip", "rev-B",
+            "py-fixture-rgba-B", "py-fixture-rgba", "pg4-py-fixture-clip", "rev-B",
             {"size": 20, "color": TINT_B}, {"plate": "pg4-plate"}, TINT_B,
-            "synthetic python RGBA render B (no producer ran)", "warm", 1,
+            "synthetic py_fixture test-fixture RGBA render B (no producer ran)", "warm", 1,
         ),
     ]
     return {

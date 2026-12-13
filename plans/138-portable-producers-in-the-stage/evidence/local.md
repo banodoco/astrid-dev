@@ -17,8 +17,24 @@ here is an installed claim. Task base on Dev main:
 
 The rules follow the [local checks](../journey.md#local-checks): the PG-4
 source matrix from check 2, the stale-copy and final-output gate from
-check 3, and the cost accounting from check 4. Installed playback and
-measurements on the frozen build belong to TF-3 and stay claims left below.
+check 3 (only those two parts of it; see "What the script does not model"),
+and the cost accounting from check 4. Check 1, the PG-1 inventory, is not
+re-run here: this file consumes the accepted PG-1 pins in
+[capabilities.md](capabilities.md) (the `astrid.clip-copy.v1` identity
+fields, the baseline square shape and the missing paths) and adds no
+inventory of its own. Installed playback and measurements on the frozen
+build belong to TF-3 and stay claims left below.
+
+**No installed Python producer exists at the pinned shas.** PG-1 found
+zero `adapter: python` elements registered in a shipped pack at the tuple
+and provider pins ([capabilities.md](capabilities.md), Example 2, Missing
+paths and its Decision-needed paragraph). Under the Lead's
+[RULING](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7673092869)
+the Python RGBA variant here is the `py_fixture` adapter test fixture
+(`packId: py_fixture`, element `py-square`, in Agent
+`tests/packs/rendering/test_python_element_adapter.py`), never an installed
+example. The case ids `py-fixture-rgba` and `py-fixture-rgba-B` name that
+fixture.
 
 ## Source matrix and recipe
 
@@ -28,16 +44,17 @@ and an instance revision. The synthetic fixture holds four good cases:
 | Case id | Variant | Instance | Tint (RGBA) |
 | --- | --- | --- | --- |
 | `managed-file` | managed file, no producer | rev-A | `[0, 0, 255, 128]` |
-| `python-rgba` | installed Python RGBA producer shape | rev-A | `[0, 0, 255, 128]` |
+| `py-fixture-rgba` | `py_fixture` adapter test fixture (Python RGBA; not an installed example) | rev-A | `[0, 0, 255, 128]` |
 | `remotion-js` | registered JavaScript composition via Remotion shape | rev-A | `[58, 123, 213, 128]` |
-| `python-rgba-B` | installed Python RGBA producer shape | rev-B (tint changed) | `[255, 64, 0, 128]` |
+| `py-fixture-rgba-B` | `py_fixture` adapter test fixture (Python RGBA; not an installed example) | rev-B (tint changed) | `[255, 64, 0, 128]` |
 
 All variants use the same timed half-transparent square over the same
 moving, numbered plate, so one expected-sequence recipe serves the matrix.
 The recipe in [samples.json](samples.json) is a scaled-down synthetic
 analogue of the PG-1 baseline receipts (not the 160x90 PG-1 canvas):
 
-- canvas 16x12 at 10 fps, 6 frames (768 RGBA bytes per frame, 4608 retained
+- canvas 16x12 at 10 fps (declared in the profile and recorded on both
+  the expected and actual sequences), 6 frames (768 RGBA bytes per frame, 4608 retained
   bytes for the sequence);
 - plate pixel at `(x, y)` on frame `f` is
   `[(x + 8f) mod 256, (y + 8f) mod 256, (x + y + 8f) mod 256, 0]`, so the
@@ -52,7 +69,7 @@ Hand probes pinned by the tests, independent of the generator: frame 1
 pixel `(4, 3)` is `[0, 0, 255, 128]`, edge pixel `(3, 3)` is `[11, 11, 14, 0]`;
 frame 2 pixel `(0, 0)` is `[16, 16, 16, 0]`; frame 4 pixel `(15, 11)` is
 `[47, 43, 58, 0]`; frame 5 pixel `(0, 0)` is `[40, 40, 40, 0]`. The
-`python-rgba` expected frame 1 digest is
+`py-fixture-rgba` expected frame 1 digest is
 `727b93d228d51e1fbeda948c4ec0b36a75e757a3a77397c4391036ecd26bfb4f`.
 
 ## Declared profile (declared before comparison)
@@ -67,6 +84,15 @@ TF-3 outputs that arrive composited (for example a Remotion frame with no
 alpha plane) must declare their conversion to `rgba8` here before the
 same rules apply; that declaration is TF-3 work, not assumed by PG-4.
 
+The profile also declares `fps` (a positive number, else
+`invalid_profile:fps`), and the expected and actual sequences each record
+their own `fps`. An absent sequence rate reports `missing_fps:<side>`; any
+sequence rate that differs from the declared one reports `fps_mismatch`,
+so a wrong frame rate with the right frame count fails even though
+`frame_count_mismatch` does not fire. The tests pin the good cases
+(no fps problem) against an actual 25 fps sequence, an expected 12 fps
+sequence and a 25 fps profile, each reporting exactly `fps_mismatch`.
+
 ## Pixel rules
 
 Frames are stored as hex RGBA bytes with a SHA-256 digest per frame; a
@@ -78,18 +104,27 @@ Content rules, each with its own problem code so a failure names its cause:
 | --- | --- |
 | `frame_count_mismatch` | Actual frame count differs from expected (extra or missing frame). |
 | `pixel_mismatch@<index>` | Any channel beyond tolerance on that frame. |
-| `shifted_alpha@<index>` | Alpha plane differs and equals the expected alpha plane translated by a non-zero shift (searched over dx, dy in -3..3); the RGB tint moved with it. |
+| `shifted_alpha@<index>` | Alpha plane differs and equals the expected alpha plane translated by a non-zero spatial shift (searched over dx, dy in -3..3); the RGB tint moved with it. |
+| `temporal_shift@<index>` | Alpha plane differs, is not a spatial shift, and equals the expected alpha plane of the previous or next frame: the graphic is offset in time. |
 | `tint_change@<index>` | Alpha planes match and RGB differs: the graphic geometry is right and the colour is wrong. |
 | `flat_actual@<index>` | Actual frame is a single repeated pixel while expected is not flat. |
 | `active_frame_mismatch@<index>` | Added when a first, interior or last active frame carries any pixel problem. |
 
-The tests build each negative control from the good `python-rgba` case:
+The tests build each negative control from the good `py-fixture-rgba` case:
 square shifted one pixel right on every active frame reports
 `shifted_alpha@1` through `shifted_alpha@4` and no problem on inactive
 frames; the same shift on interior frame 2 only still reports
 `shifted_alpha@2`; recolouring the square reports `tint_change@<index>`
 with no `shifted_alpha@` code; a flat frame 2 reports `flat_actual@2`;
-an appended or dropped frame reports `frame_count_mismatch`.
+an appended or dropped frame reports `frame_count_mismatch`. Offsetting
+the square one frame late (absent on frame 1, present on frame 5, plate
+unchanged) reports `pixel_mismatch@1` with `temporal_shift@1` and
+`active_frame_mismatch@1`, and `pixel_mismatch@5` with `temporal_shift@5`
+(frame 5 is inactive, so no active-frame code), with no `shifted_alpha@`
+code and no `frame_count_mismatch`; a spatial shift is never reported as
+`temporal_shift@`. The temporal check looks one frame each way only; an
+offset of two or more frames is still caught, but only as
+`pixel_mismatch@<index>`.
 
 ## Status rules (current, stale, unavailable)
 
@@ -113,7 +148,7 @@ field equals the saved revision identity. Otherwise:
 | `copy_unavailable` | No usable copy: inspection may continue, final output is denied. |
 | `unknown_status` | Status outside `current`, `stale`, `unavailable`. |
 
-Pinned scenario: saved revision B (`python-rgba-B`) with the revision A
+Pinned scenario: saved revision B (`py-fixture-rgba-B`) with the revision A
 copy finishing late and labelled `current` reports
 `identity_mismatch:revision`, `identity_mismatch:snapshot` and
 `stale_presented_as_current`. Relabelling the same copy `stale` reports
@@ -152,9 +187,9 @@ cold and warm distinction and the retained-bytes arithmetic only.
 | Case | Cache | elapsed_s | cpu_s | setup_s | machine_wait_s | peak_rss_bytes | scratch_high_water_bytes | retained_bytes | cache_hits | retries |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `managed-file` | cold | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 0 | 0 |
-| `python-rgba` | cold | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 0 | 0 |
+| `py-fixture-rgba` | cold | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 0 | 0 |
 | `remotion-js` | warm | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 3 | 0 |
-| `python-rgba-B` | warm | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 1 | 0 |
+| `py-fixture-rgba-B` | warm | 1.25 | 1.0 | 0.4 | 0.0 | 16777216 | 8192 | 4608 | 1 | 0 |
 
 TF-3 replaces every number in this table with a measured cold run and a
 measured warm run on the frozen installation, one input changed for the
@@ -187,10 +222,36 @@ any profile conversion.
 | TF-3 | Source matrix, recipe, declared-profile rule and first/interior/last active-frame inspection; installed extraction, conversion and host measurements are supplied there. |
 | R19 (via the lane brief) | Exact comparison commands, small synthetic fixtures and the missing-versus-zero timing rule. |
 
-Claims left: TF-3 installed playback and measurements — extracting real
-producer frames (managed, Python RGBA and Remotion) on the frozen build,
-declaring each profile conversion before comparison, replaying this
-matrix against the installed examples, and measuring cold and warm cost
-(elapsed, CPU, peak RSS, scratch, retained bytes, cache hits, retries,
-setup and machine wait) on that host. No installed claim is made by this
-file.
+## What the script does not model
+
+The oracle judges one presented record at a time. From journey check 3 it
+covers only the stale label (`stale_presented_as_current`, `copy_stale`)
+and the final-output gate. It does not model, and makes no claim about:
+
+- opening, inspecting, cancelling and reloading a disposable project
+  without invoking a producer;
+- cancelling a render (cancellation semantics stay with PG-3's provider);
+- undo in the source project;
+- playing the approved copy with the pinned descriptor retained and only
+  the execution runtime unavailable, then restoring the adapter and
+  re-rendering.
+
+Those steps need the installed product and stay with TF-3 (and PG-3 for
+cancellation). From journey check 1 it re-runs nothing: the PG-1 inventory
+is consumed as the accepted pins in [capabilities.md](capabilities.md).
+
+Claims left:
+
+- No installed Python producer exists at the pinned shas; the adapter is
+  proven on a test fixture only (Lead RULING). TF-3 replays the file and
+  Remotion examples and the fixture.
+- TF-3 installed playback and measurements: extracting real frames for
+  the managed file and the Remotion composition on the frozen build, and
+  for the `py_fixture` adapter test fixture, declaring each profile
+  conversion before comparison, replaying this matrix, and measuring cold
+  and warm cost (elapsed, CPU, peak RSS, scratch, retained bytes, cache
+  hits, retries, setup and machine wait) on that host.
+- TF-3 (with PG-3) owns the journey check 3 steps listed under "What the
+  script does not model".
+
+No installed claim is made by this file.

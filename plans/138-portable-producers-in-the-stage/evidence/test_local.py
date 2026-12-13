@@ -43,6 +43,13 @@ REQUIRED_TOKENS = [
     "invalid_timing:",
     "missing_measurement:",
     "undeclared_tolerance",
+    "temporal_shift@",
+    "fps_mismatch",
+    "missing_fps:",
+    "invalid_profile:fps",
+    "py_fixture",
+    "tests/packs/rendering/test_python_element_adapter.py",
+    "No installed Python producer exists at the pinned shas",
     "astrid.clip-copy.v1",
     "lossless-rgba-v1",
     "elapsed_s",
@@ -55,10 +62,10 @@ REQUIRED_TOKENS = [
     "cache_hits",
     "retries",
     "managed-file",
-    "python-rgba",
+    "py-fixture-rgba",
     "remotion-js",
-    "python-rgba-B",
-    CASES["python-rgba"]["expected"]["frames"][1]["sha256"],
+    "py-fixture-rgba-B",
+    CASES["py-fixture-rgba"]["expected"]["frames"][1]["sha256"],
 ]
 
 
@@ -131,6 +138,30 @@ class FixturePinTest(unittest.TestCase):
         for token in REQUIRED_TOKENS:
             self.assertIn(token, RECORD, token)
 
+    def test_python_variant_is_the_py_fixture_test_fixture(self) -> None:
+        # Lead RULING (astrid-dev#4341): the Python variant is the py_fixture
+        # adapter test fixture, never an installed example.
+        flat = " ".join(RECORD.split())
+        self.assertIn(
+            "No installed Python producer exists at the pinned shas; the adapter is "
+            "proven on a test fixture only (Lead RULING). TF-3 replays the file and "
+            "Remotion examples and the fixture.",
+            flat,
+        )
+        sources = {
+            name: " ".join((HERE / name).read_text(encoding="utf-8").split()).lower()
+            for name in ("local.md", "compare_local.py", "samples.json")
+        }
+        for name, text in sources.items():
+            start = 0
+            while (at := text.find("installed python", start)) != -1:
+                self.assertTrue(text[:at].endswith("no "), (name, text[at - 40 : at + 40]))
+                start = at + 1
+            self.assertNotIn("installed examples", text, name)
+        for case in FIXTURE["cases"]:
+            if "py-fixture" in case["id"]:
+                self.assertIn("py_fixture", case["timing"]["command"])
+
     def test_good_cases_pass(self) -> None:
         for case_id, case in CASES.items():
             with self.subTest(case=case_id):
@@ -139,7 +170,7 @@ class FixturePinTest(unittest.TestCase):
                 self.assertTrue(result["ok"])
 
     def test_hand_probes_first_interior_last(self) -> None:
-        frames = CASES["python-rgba"]["expected"]["frames"]
+        frames = CASES["py-fixture-rgba"]["expected"]["frames"]
         decoded = [_pixels(record) for record in frames]
         # Inactive frame 0 and 5: plate only, alpha 0 everywhere.
         for index in (0, 5):
@@ -174,7 +205,7 @@ class FixturePinTest(unittest.TestCase):
 
 class PixelTamperTest(unittest.TestCase):
     def test_shifted_alpha_is_detected(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         for index in RECIPE["active_frames"]:
             sample["actual"]["frames"][index] = _shifted_frame(
                 sample["actual"]["frames"][index], index
@@ -186,15 +217,42 @@ class PixelTamperTest(unittest.TestCase):
         self.assertFalse(any(p.endswith("@0") or p.endswith("@5") for p in problems))
 
     def test_shifted_alpha_on_interior_frame_is_detected(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["actual"]["frames"][2] = _shifted_frame(sample["actual"]["frames"][2], 2)
         problems = _problems(sample)
         self.assertIn("shifted_alpha@2", problems)
         self.assertIn("active_frame_mismatch@2", problems)
         self.assertNotIn("shifted_alpha@1", problems)
 
+    def test_alpha_offset_by_one_frame_is_detected(self) -> None:
+        # The square starts and ends one frame late; the plate stays correct.
+        sample = _case("py-fixture-rgba")
+        late = [dict(record) for record in sample["actual"]["frames"]]
+        for index in range(len(late)):
+            rows = _pixels(late[index])
+            active_late = (index - 1) in RECIPE["active_frames"]
+            for y in range(HEIGHT):
+                for x in range(WIDTH):
+                    if _in_square(x, y):
+                        rows[y][x] = list(cl.TINT_A) if active_late else _plate_pixel(x, y, index)
+            late[index] = _record(rows)
+        sample["actual"]["frames"] = late
+        problems = _problems(sample)
+        for index in (1, 5):
+            self.assertIn(f"temporal_shift@{index}", problems)
+            self.assertIn(f"pixel_mismatch@{index}", problems)
+        self.assertIn("active_frame_mismatch@1", problems)
+        self.assertNotIn("frame_count_mismatch", problems)
+        self.assertFalse(any(p.startswith("shifted_alpha") for p in problems), problems)
+        for index in (0, 2, 3, 4):
+            self.assertFalse(any(p.endswith(f"@{index}") for p in problems), problems)
+        # Negative control: a spatial shift is not reported as temporal.
+        sample = _case("py-fixture-rgba")
+        sample["actual"]["frames"][2] = _shifted_frame(sample["actual"]["frames"][2], 2)
+        self.assertFalse(any(p.startswith("temporal_shift") for p in _problems(sample)))
+
     def test_changed_tint_is_detected(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         for index in RECIPE["active_frames"]:
             sample["actual"]["frames"][index] = _tinted_frame(sample["actual"]["frames"][index])
         problems = _problems(sample)
@@ -203,55 +261,85 @@ class PixelTamperTest(unittest.TestCase):
         self.assertFalse(any(p.startswith("shifted_alpha") for p in problems))
 
     def test_flat_and_extra_frames_are_detected(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["actual"]["frames"][2] = cl.frame_record(bytes([9, 9, 9, 255]) * (WIDTH * HEIGHT))
         self.assertIn("flat_actual@2", _problems(sample))
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["actual"]["frames"].append(dict(sample["actual"]["frames"][-1]))
         self.assertIn("frame_count_mismatch", _problems(sample))
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["actual"]["frames"].pop()
         self.assertIn("frame_count_mismatch", _problems(sample))
 
     def test_tolerance_must_be_declared(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         rows = _pixels(sample["actual"]["frames"][2])
         rows[0][0][0] += 1
         sample["actual"]["frames"][2] = _record(rows)
         self.assertTrue(_problems(sample))
         sample["profile"]["tolerance"] = 1
         self.assertEqual(_problems(sample), [])
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         del sample["profile"]["tolerance"]
         self.assertIn("undeclared_tolerance", _problems(sample))
+
+
+class FpsTest(unittest.TestCase):
+    def test_good_cases_record_the_declared_fps(self) -> None:
+        for case in FIXTURE["cases"]:
+            fps_problems = [p for p in _problems(case) if "fps" in p]
+            self.assertEqual(fps_problems, [], case["id"])
+            self.assertEqual(case["actual"]["fps"], RECIPE["fps"])
+
+    def test_wrong_fps_with_same_frame_count_is_detected(self) -> None:
+        sample = _case("py-fixture-rgba")
+        sample["actual"]["fps"] = 25
+        problems = _problems(sample)
+        self.assertEqual(problems, ["fps_mismatch"])
+        sample = _case("py-fixture-rgba")
+        sample["expected"]["fps"] = 12
+        self.assertEqual(_problems(sample), ["fps_mismatch"])
+        sample = _case("py-fixture-rgba")
+        sample["profile"]["fps"] = 25
+        self.assertEqual(_problems(sample), ["fps_mismatch"])
+
+    def test_missing_or_invalid_fps_is_detected(self) -> None:
+        for side in ("expected", "actual"):
+            sample = _case("py-fixture-rgba")
+            del sample[side]["fps"]
+            self.assertIn(f"missing_fps:{side}", _problems(sample))
+        for bad in (None, 0, -10, True, "10"):
+            sample = _case("py-fixture-rgba")
+            sample["profile"]["fps"] = bad
+            self.assertIn("invalid_profile:fps", _problems(sample), bad)
 
 
 class StatusTest(unittest.TestCase):
     def test_late_copy_presented_as_current_is_stale(self) -> None:
         # Saved revision B; the revision A copy finishes late.
-        sample = _case("python-rgba-B")
-        sample["copy"] = copy.deepcopy(CASES["python-rgba"]["copy"])
+        sample = _case("py-fixture-rgba-B")
+        sample["copy"] = copy.deepcopy(CASES["py-fixture-rgba"]["copy"])
         problems = _problems(sample)
         self.assertIn("stale_presented_as_current", problems)
         self.assertIn("identity_mismatch:revision", problems)
         self.assertIn("identity_mismatch:snapshot", problems)
 
     def test_labelled_stale_and_unavailable_deny_final(self) -> None:
-        sample = _case("python-rgba-B")
-        sample["copy"] = copy.deepcopy(CASES["python-rgba"]["copy"])
+        sample = _case("py-fixture-rgba-B")
+        sample["copy"] = copy.deepcopy(CASES["py-fixture-rgba"]["copy"])
         sample["copy"]["status"] = "stale"
         problems = _problems(sample)
         self.assertIn("copy_stale", problems)
         self.assertNotIn("stale_presented_as_current", problems)
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["copy"]["status"] = "unavailable"
         self.assertEqual(_problems(sample), ["copy_unavailable"])
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["copy"]["status"] = "rendering"
         self.assertIn("unknown_status", _problems(sample))
 
     def test_snapshot_catches_parameter_change_at_same_revision(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         changed = dict(sample["copy"]["identity"])
         changed["snapshot"] = cl.snapshot_digest(
             {"size": 20, "color": cl.TINT_B}, {"plate": "pg4-plate"}, cl.PROFILE_NAME
@@ -267,16 +355,16 @@ class TimingTest(unittest.TestCase):
     def test_every_missing_timing_field_is_detected(self) -> None:
         for field in cl.TIMING_FIELDS:
             with self.subTest(field=field, mode="absent"):
-                sample = _case("python-rgba")
+                sample = _case("py-fixture-rgba")
                 del sample["timing"][field]
                 self.assertIn(f"missing_timing:{field}", _problems(sample))
             with self.subTest(field=field, mode="null"):
-                sample = _case("python-rgba")
+                sample = _case("py-fixture-rgba")
                 sample["timing"][field] = None
                 self.assertIn(f"missing_timing:{field}", _problems(sample))
 
     def test_measured_zero_is_not_missing(self) -> None:
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["timing"].update(
             {"elapsed_s": 0.0, "machine_wait_s": 0.0, "cache_hits": 0, "retries": 0}
         )
@@ -291,13 +379,13 @@ class TimingTest(unittest.TestCase):
         ]
         for field, value in mutations:
             with self.subTest(field=field):
-                sample = _case("python-rgba")
+                sample = _case("py-fixture-rgba")
                 sample["timing"][field] = value
                 self.assertIn(f"invalid_timing:{field}", _problems(sample))
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         del sample["timing"]["command"]
         self.assertIn("missing_measurement:command", _problems(sample))
-        sample = _case("python-rgba")
+        sample = _case("py-fixture-rgba")
         sample["timing"]["cache_state"] = "lukewarm"
         self.assertIn("invalid_timing:cache_state", _problems(sample))
 
@@ -314,11 +402,11 @@ class CliTest(unittest.TestCase):
     def test_cli_good_and_bad_sample(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             good = Path(tmp) / "good.json"
-            good.write_text(json.dumps(_case("python-rgba")), encoding="utf-8")
+            good.write_text(json.dumps(_case("py-fixture-rgba")), encoding="utf-8")
             result = self._run(str(good))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("OK python-rgba", result.stdout)
-            bad_sample = _case("python-rgba")
+            self.assertIn("OK py-fixture-rgba", result.stdout)
+            bad_sample = _case("py-fixture-rgba")
             bad_sample["actual"]["frames"][2] = _shifted_frame(
                 bad_sample["actual"]["frames"][2], 2
             )
