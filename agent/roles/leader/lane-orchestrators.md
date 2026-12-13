@@ -24,14 +24,14 @@ Propose groupings and record the owner’s choice. Write and rehearse each brief
 
 Each lane's plans merged by the Lead into `release/<N>/main` in landing order, their completion PRs opened, the lane's State `done`, and its session retired or given its next plan.
 
-The [Lead responsibilities](../leader.md) continue to apply. The orchestrator answers for every plan and its full proof. The plan manager or, in a deployer lane, the orchestrator owns [reviews](../manager/review.md) and task integration. The brief records delegations. The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
+The [Lead responsibilities](../leader.md) continue to apply. The orchestrator answers for every plan and its full proof. The plan manager or, in a dispatcher lane, the orchestrator owns [reviews](../manager/review.md) and task integration. The brief records delegations. The release level (the lane split with the owner, landing order, qualification, publication, cross-lane pins, and merging each lane's ready plan PR into `release/<N>/main`) is always the Lead's.
 
 ## Grouping and route criteria
 
 **Same lane** when plans:
 - edit the same files, or one builds on another: the lane runs them in order and owns the merges between them;
 - need the same fixture, machine or live setup;
-- are small and independent, so a session each would cost more in setup and in the owner's attention than it saves. They can run side by side through one deployer or separate managers.
+- are small and independent, so a session each would cost more in setup and in the owner's attention than it saves. They can run side by side through one dispatcher or separate managers.
 
 **Its own lane** when a plan:
 - is a loop or taste plan, worked in rounds until it is right: it absorbs its orchestrator, and a plan sharing the lane starves;
@@ -87,9 +87,9 @@ Each brief names one option under its "How it runs". Judge by the work, not the 
 
 | Option | What it is | Choose it when |
 |---|---|---|
-| **hosted** with programmatic dispatch | One deployer uses [explicit worker bindings](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) across all plans. The [orchestrator](../orchestrator/orchestrate-deployer-lane.md) owns judgment, exceptions and reviews. Leave the deployer unassigned during preparation. | The owner selects Muse Ember for N and Astra for X and S without per-plan managers |
+| **hosted** with programmatic dispatch | One dispatcher uses [explicit worker bindings](../dispatcher/native-astra.md) across all plans. The [orchestrator](../orchestrator/orchestrate-dispatcher-lane.md) owns judgment, exceptions and reviews. Leave the dispatcher unassigned during preparation. | The owner selects Muse Ember for N and Astra for X and S without per-plan managers |
 | **hosted** | One Claude orchestrator in a cloud session manages each plan itself and runs a Codex worker per card by `codex exec` on the card's route (Luna, Terra, Sol or Astra), each wrapped in a subagent; Claude workers are the fallback. A Codex manager (a Codex process this session hosts in its container) only when the brief says so, with its reason. See the [lane procedure](../orchestrator/lane-orchestrator.md) and [Codex in Claude cloud](../../shared/workstreams/codex-in-claude-cloud.md) | The plan is carded and its cards are mostly Codex-sized, or the lane has no ChatGPT route |
-| **chatgpt** with one deployer | The [deployer](../deployer.md) dispatches across the lane and handles mechanical acceptance. The [orchestrator](../orchestrator/orchestrate-deployer-lane.md) owns judgment, exceptions and reviews. No per-plan managers. | Ready cards across plans share a dispatch procedure |
+| **chatgpt** with one dispatcher | The [dispatcher](../dispatcher.md) dispatches across the lane and handles mechanical acceptance. The [orchestrator](../orchestrator/orchestrate-dispatcher-lane.md) owns judgment, exceptions and reviews. No per-plan managers. | Ready cards across plans share a dispatch procedure |
 | **chatgpt** with managers | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |
 
 A hosted orchestrator that also holds the manager role takes the **higher** of the orchestrator route ([leader.md](#grouping-and-route-criteria)) and the [manager route](../orchestrator.md#choose-the-managers-route). A Codex manager hosted in the container is the brief's stated choice, not a default; a Codex desktop manager runs only in a `chatgpt` lane, from the owner's paste; [codex-in-claude-cloud.md](../../shared/workstreams/codex-in-claude-cloud.md) holds that statement.
@@ -123,7 +123,7 @@ Record rulings on the [brief ladder](../../shared/workstreams/release.md#keep-th
 
 **Inputs:** the release page `releases/<N>.md` (your master document, [Lead](../leader.md)), your board and every lane board since your cursor (lanes write to you on your board; you write to a lane on its lane board, never only on yours), open PRs, `python3 scripts/boards.py health <N> --flags-since <when the flags line began>` (quiet sessions, unanswered asks, question load, missing `flags:` lines, merges of a review-stop card without an ACCEPT post, and rows depending on moved rows; its counts go into your STATUS, and every liveness or "none open" claim there comes from it, never from memory), `python3 scripts/release_branches.py check <N>`, and [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status).
 
-**Verify before dispatch.** A reader's `READY`, `ADMIT`, quiet or idle finding is a lead, not dispatch authority. Before posting a start, resume or nudge, read the lane brief's active `**Board:**` mapping and the latest orchestrator and deployer STATUS on those boards. Name the current holder, dependency or standing decision that confirms the card is actionable; if current role evidence contradicts the reader, correct the reader or your own flag and dispatch nothing. Post only on the active board named by the brief.
+**Verify before dispatch.** A reader's `READY`, `ADMIT`, quiet or idle finding is a lead, not dispatch authority. Before posting a start, resume or nudge, read the lane brief's active `**Board:**` mapping and the latest orchestrator and dispatcher STATUS on those boards. Name the current holder, dependency or standing decision that confirms the card is actionable; if current role evidence contradicts the reader, correct the reader or your own flag and dispatch nothing. Post only on the active board named by the brief.
 
 **Each plan PR into `release/<N>/main`:** compare its full CI by test id with the newest complete run on `release/<N>/main` and with the served release, using [`env/baseline-diff.py`](../../../env/README.md) on the jobs' `-rA` logs, never an ad hoc script. New red on a job the release supports blocks; inherited red never does. Merge on a clean delta and post MERGED with the counts and the `closed:` line.
 

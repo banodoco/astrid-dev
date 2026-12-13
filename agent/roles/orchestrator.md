@@ -13,11 +13,11 @@ When moving your lane to another machine, [hand over the lane](../shared/workstr
 
 | Mode in the brief | Who starts work | Your next step |
 | --- | --- | --- |
-| Plan managers, no named deployer | The assigned managers | Follow the manager procedure below. |
-| Chat deployer, named Deployer alone | The named deployer | Use the [chat check-in](orchestrator/orchestrate-deployer-lane.md#chat-check-in). |
-| Programmatic, named Deployer and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | Use the [programmatic check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). Verify the timer and receipts on the worker host. |
+| Plan managers, no named dispatcher | The assigned managers | Follow the manager procedure below. |
+| Chat dispatcher, named Dispatcher alone | The named dispatcher | Use the [chat check-in](orchestrator/orchestrate-dispatcher-lane.md#chat-check-in). |
+| Programmatic, named Dispatcher and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). Verify the timer and receipts on the worker host. |
 
-`Ember: on` selects a worker for normal cards. It does not select the dispatcher. Local inspection reads configuration and receipts only. A missing receipt on your machine says nothing about another host. Resolve contradictory assignments before starting anyone.
+`Ember: on` selects a worker for normal cards. It does not select the programmatic dispatcher. Local inspection reads configuration and receipts only. A missing receipt on your machine says nothing about another host. Resolve contradictory assignments before starting anyone.
 
 ## Authority
 
@@ -50,9 +50,9 @@ Dispatch, advise and unblock according to the run.
   - REQUEST to Lead — trace, affected work, recommended resolution preserving the contract, work continuing, decision due by ___.
   - Lane STATUS — change or no progress, verified start receipt or still waiting, next actor and trigger. At the next check verify starts and follow up on the same request for new evidence or a missed decision time.
 
-## Lanes with a deployer
+## Lanes with a dispatcher
 
-When a lane names a [deployer](deployer.md), you take the plan managers’ decisions. Follow [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md) every 30 minutes. Use the [programmatic check-in](orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
+When a lane names a [dispatcher](dispatcher.md), you take the plan managers’ decisions. Follow [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) every 30 minutes. Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
 
 ## Handoff
 
@@ -135,7 +135,7 @@ Choose the workstream that fits the environment and assignment; these are **path
 - [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
-- [Orchestrate a deployer lane](orchestrator/orchestrate-deployer-lane.md) — Run a lane's judgement when a deployer runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the deployer's next tick can fill every slot.
+- [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) — Run a lane's judgement when a dispatcher runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the dispatcher's next tick can fill every slot.
 - [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
 - [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
 <!-- workstreams:end -->
@@ -184,7 +184,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Prepare a release](../shared/workstreams/scope-release.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
 - [Start a session](../shared/workstreams/start-session.md)
-- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Switch a lane to a dispatcher](../shared/workstreams/switch-to-dispatcher.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
 - [Coordinate a run](otto:workstreams/coordination)
   - [Coordinate through boards](otto:workstreams/boards)
