@@ -759,6 +759,171 @@ class DevLaneBoardTitleTests(unittest.TestCase):
             self.board("board: lane h3 plan 126", lane=False)
 
 
+class DevBoardReferenceTests(unittest.TestCase):
+    """Outside a lane, a plan's board link comes from inputs.md: the `Board:` field, else the
+    link Run start labels as the board, else Run start's bare links (Plan 124, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def reference(self, run_start, board=None):
+        import otto_dev
+
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=124, lane=None,
+                              inputs=inputs, run_start=run_start)
+        return otto_dev._dev_board_reference(ctx)
+
+    def test_run_start_link_labelled_as_the_board_wins_over_where_the_plan_reports(self):
+        run_start = (f"**Go:** Owner. [Lead GO]({self.ISSUES}2686#issuecomment-7383909372). "
+                     f"The replacement uses #2757's HANDOVER. Board [#2757]({self.ISSUES}2757); "
+                     f"reports to [#2696]({self.ISSUES}2696). **Workers:** none.")
+        self.assertEqual(self.reference(run_start), 2757)
+        self.assertEqual(self.reference(f"Plan 79's board is [#3240]({self.ISSUES}3240); "
+                                        f"lane STATUS stays on [#2795]({self.ISSUES}2795)."), 3240)
+
+    def test_the_board_field_wins_over_run_start_links(self):
+        run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        self.assertEqual(self.reference(run_start, board=f"{self.ISSUES}3300"), 3300)
+
+    def test_one_bare_link_still_names_the_board_and_two_unlabelled_links_stay_ambiguous(self):
+        import otto_dev
+
+        self.assertEqual(self.reference(f"Lead go on [#2696]({self.ISSUES}2696)."), 2696)
+        self.assertIsNone(self.reference(f"Ruling [here]({self.ISSUES}2696#issuecomment-1)."))
+        for run_start in (f"[#2757]({self.ISSUES}2757) and [#2696]({self.ISSUES}2696)",
+                          f"Board [#2757]({self.ISSUES}2757); board [#2696]({self.ISSUES}2696)"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError, "ambiguous recorded manager board link"):
+                self.reference(run_start)
+            # Still a ValueError, so every write command refuses it as before.
+            with self.assertRaises(ValueError):
+                self.reference(run_start)
+
+
+class DevLabelledBoardTests(unittest.TestCase):
+    """A plan outside a lane whose inputs.md labels its board link may use another board of its
+    release (Plan 124 on #2757 `board: release 17 qualifier`, Lead, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def board(self, title, run_start=None, board=None):
+        import otto_dev
+        from unittest import mock
+
+        if run_start is None:
+            run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", release=17, number=124, lane=None,
+                              path=Path("plans/124-release-17-qualification"),
+                              inputs=inputs, run_start=run_start)
+        issue = {"number": 2757, "title": title, "state": "open"}
+        with mock.patch.object(otto_dev, "_dev_api", return_value=issue):
+            return otto_dev._dev_board(ctx)["number"]
+
+    def test_a_labelled_board_of_the_same_release_is_accepted(self):
+        self.assertEqual(self.board("board: release 17 qualifier"), 2757)
+        self.assertEqual(self.board("board: release 17 qualifier", run_start="Go: owner.",
+                                    board=f"{self.ISSUES}2757"), 2757)
+        self.assertEqual(self.board("board: release 17 plan 124"), 2757)
+
+    def test_a_labelled_board_of_another_release_is_refused(self):
+        import otto_dev
+
+        for title in ("board: release 16 qualifier", "board: release 170 qualifier", "board: lane h3 plan 124",
+                      "Release 17 qualification notes"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError,
+                                        "does not resolve to the canonical board"):
+                self.board(title)
+
+    def test_an_unlabelled_link_still_needs_the_canonical_title(self):
+        import otto_dev
+
+        run_start = f"Lead go on [#2757]({self.ISSUES}2757)."
+        self.assertEqual(self.board("board: release 17 plan 124", run_start=run_start), 2757)
+        with self.assertRaisesRegex(otto_dev._DevBoardError, "does not resolve to the canonical board"):
+            self.board("board: release 17 qualifier", run_start=run_start)
+
+
+class DevOutsideLaneDeployerTests(unittest.TestCase):
+    """A plan with no lane of its own also takes the deployer named on a lane brief's Deployer
+    line that lists its number (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Only the
+    deployer role: the plan's manager keeps its rights and manager-only actions stay refused."""
+
+    def setUp(self):
+        from tempfile import TemporaryDirectory
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "releases").mkdir()
+        (self.root / "releases" / "17.md").write_text("# Release 17\n\n**Release lead:** `release-17-lead`\n",
+                                                     encoding="utf-8")
+        run_start = "**Go:** owner. **Accountable:** `r17-qualifier`. **Workers:** none."
+        self.ctx = SimpleNamespace(workspace=SimpleNamespace(root=self.root), lane=None, number=124,
+                                   release=17, inputs=f"**Run start:** {run_start}\n", plan="",
+                                   run_start=run_start)
+
+    def brief(self, lane, session, plans, release=16):
+        path = self.root / "releases" / str(release) / "briefs" / f"{lane}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# Lane {lane}\n\n**Lane:** {lane}\n**Releases:** {release}, continuing in 17\n\n"
+                        f"## Roles\n\n- **Orchestrator:** `{lane}-orchestrator`.\n"
+                        f"- **Deployer:** `{session}` (on Cloud). Plans: {plans} (QJ-1 only). "
+                        "At most 6 open writers and 4 new starts per tick.\n\n## Standing rulings\n",
+                        encoding="utf-8")
+
+    def role(self, session):
+        import otto_dev
+
+        return otto_dev._dev_task_claim_role(self.ctx, SimpleNamespace(session=session, holder="w-1"))
+
+    def require(self, role, session):
+        import otto_dev
+
+        return otto_dev._dev_require_role(self.ctx.workspace, self.ctx, role, session)
+
+    def test_a_listed_lane_deployer_claims_and_the_manager_still_does(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 35, and 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("dependable-orchestrator"), "deployer")
+        self.assertEqual(self.require("deployer", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.role("r17-qualifier"), "manager")
+        self.assertEqual(self.require("manager", "r17-qualifier"), "r17-qualifier")
+        # Only the deployer role: no manager, orchestrator or lead right comes with it.
+        for role in ("manager", "orchestrator", "lead"):
+            with self.assertRaisesRegex(ValueError, f"is not recorded for role {role}"):
+                self.require(role, "dependable-orchestrator")
+
+    def test_an_unlisted_session_is_refused(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("h3-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "'h3-orchestrator' is not recorded for role manager"):
+            self.require(self.role("h3-orchestrator"), "h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role deployer"):
+            self.require("deployer", "h3-orchestrator")
+
+    def test_a_near_number_does_not_list_the_plan(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 1240")
+        self.brief("h3", "h3-orchestrator", "12, 24 and 1124")
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"), set())
+        self.assertEqual(self.role("dependable-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role manager"):
+            self.require("manager", "dependable-orchestrator")
+
+    def test_two_lanes_listing_the_plan_refuse_as_ambiguous(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("core", "core-orchestrator", "9, 124", release=17)
+        for call in (lambda: otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"),
+                     lambda: self.role("dependable-orchestrator"),
+                     lambda: self.role("r17-qualifier")):
+            with self.assertRaisesRegex(ValueError, "ambiguous deployer for plan 124"):
+                call()
+
+
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 
@@ -3122,6 +3287,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertEqual(_run_task_flow(self.root, ["--lane", "dp"]), 0)
         self.assertIn("free now 0", printed.getvalue())
         self.assertIn("account cap 6, account open 1", printed.getvalue())
+
+    def test_task_flow_and_pulse_mark_one_plan_whose_board_is_unresolved_and_claim_still_refuses(self):
+        """One plan's board ambiguity must not blank the report (Plan 124 on the dependable lane,
+        13 Dec 2026): flow and pulse mark that plan and count the rest; a claim still refuses."""
+        from datetime import datetime, timezone
+        from task_flow import task_flow_lines, task_pulse_lines
+
+        self.two_plan_lane()
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        line = next(line for line in text.splitlines()
+                    if line.startswith(f"- **Manager board, Plan {self.other}:** "))
+        # A second board link for the copy: its recorded board is now ambiguous.
+        brief.write_text(text.replace(line, f"{line} and https://github.com/{self.REPOSITORY}/issues/999"),
+                         encoding="utf-8")
+        now = datetime.now(timezone.utc)
+        text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
+        self.assertIn(f"plan {self.other}: board unresolved, not counted "
+                      "(ambiguous recorded manager board link)", text)
+        self.assertRegex(text, rf"plan {self.plan}: working 0, idle-held 0, proof 0, ready [1-9]")
+        self.assertRegex(text, rf"ready [1-9] \({self.other}: \?, {self.plan}: [1-9]\)")
+        self.assertIn("total: 1 lane(s), open 0,", text)
+        pulse = "\n".join(task_pulse_lines(self.workspace, SimpleNamespace(
+            lane="dp", hours=1, release="17", now=now)))
+        self.assertIn(f"FLAG dp: BOARD UNRESOLVED: plan {self.other} (ambiguous recorded manager board "
+                      "link) — orchestrator: record exactly one board link for it", pulse)
+        self.assertIn(f"plan {self.other}: board unresolved, not counted", pulse)
+        # Writes keep refusing an ambiguous board; the other plan still claims.
+        self.refused("ambiguous recorded manager board link", "task-claim", self.other, "D-1",
+                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
 
     def account_lanes(self, account_cap, opens, resume=False):
         """Two deployer lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
