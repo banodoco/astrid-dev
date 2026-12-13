@@ -25,6 +25,7 @@ When this is done:
 - **Ideas on a shot.** A shot plan holds any number of named ideas. Each idea has a stable id (`i1`, `i2`, …), a short name, general instructions, its own inputs (Plan 126's input list, so assets can be shared or overridden), and optionally a recipe and fills ([Plan 66 templates](../66-h3-composable-core/plan.md)). Each idea keeps a revision number so that every attempt records the version it ran.
 - **Pending task per idea.** `astrid timelines shots idea submit <shot> <idea>` creates a pending task from the idea without spending compute. `--run` (or a later `idea run`) submits it. Running a generation by hand links back with `--for-shot <shot> --idea <idea>`, and `idea link <shot> <idea> <run>` attaches a run made earlier. The parameters can still be typed by hand: the link is what makes it programmatic.
 - **Generation lands on the idea.** When a linked run finishes, its output is added to that idea as a `draft` take with the run id, the idea id and the idea revision. A failed run is recorded as a failed attempt. A retry adds an attempt. Submitting the same idea and revision twice is refused unless `--again` is given.
+- **Done, said by the creator.** The creator can mark an idea `done` (and undo it), with an optional note. This is the one stored state: "it has a generation" is not the same as "this idea is finished". The list and the editor can show done ideas only, or hide them.
 - **States, derived, not stored.** Each idea shows one state: `planned`, `pending`, `queued`, `running`, `failed`, `generated`, `selected` (its take is the shot's `output`) or `on timeline`. `astrid timelines shots idea list` filters by state, shot and timeline.
 - **In the editor.** The shot's plan card lists its ideas, each with its attempts and takes as thumbnails, and has a state filter across the timeline. From a take, the creator can **use this one** (Plan 126's approval, TS-17) or **add to timeline** (Plan 126's placement, TS-18). How the App performs these two actions is decision D1.
 
@@ -60,7 +61,7 @@ On the Minkhole cut, one shot has three ideas: an image-only generation, a maske
 - All three show as `pending` before any compute.
 - Two are submitted and one is linked by hand. Each finished run appears as a `draft` take on its own idea, with its run id.
 - One run is made to fail. It shows `failed`, and a retry adds a second attempt to the same idea.
-- Filtering the timeline by `generated` lists exactly those takes.
+- Filtering the timeline by `generated` lists exactly those takes. Marking one idea `done` and filtering by `done` lists only that idea.
 - Choosing one makes it `output`, and its idea shows `selected`. Adding another to the timeline shows `on timeline`.
 
 **Negative cases:**
