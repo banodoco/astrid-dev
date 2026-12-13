@@ -142,6 +142,18 @@ reversed order and the V4 and V5 shifts read the same source samples at the
 expected timeline times. Silence means every sample within ±0.001 of zero.
 "Bit-identical" (score) and peak indices (clap) are exact, with no tolerance.
 
+**One rule for the render length.** The render length is the end of the last
+clip on any track, audio included; a score that runs past the picture renders
+over black, as Remotion does (the Lead's
+[ruling of 13 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4341),
+after the SWN-8 and SWN-9 reports). In V4 the picture content ends at frame
+131 and the score runs to frame 144 at 24 fps, so the render is 144 frames,
+black from frame 132, and [132,144) holds the score alone. SWN-8 confirms
+this on the real Remotion render: the mix is 144 frames
+([Remotion mix](remotion-mix.md)). The ffmpeg renderer is made to match by
+card SWN-10 ([tasks](../tasks.md)); until then its file has 132 video frames
+and 144 frames of audio (SWN-9 note).
+
 ## Vectors (normative readback)
 
 Each row is one delta from the base fixture plus its required readback.
@@ -158,7 +170,7 @@ fail ([tasks](../tasks.md), R).
 | V1 forward identity | Identity variant. u1 then u2; no explicit bus. | [0,72): Tone A at peak 0.10 (gain 0.2) on the instance keyed by u1. [72,144): Tone B at peak 0.50 (gain 1.0) keyed by u2. Two instances despite one child track id. Score stem identical to base at every sample. |
 | V2 reversed order | Identity variant. Reverse the occurrence ordinals only. Clip times, tones and settings stay with their occurrence. | Identical to V1 at every fixed time: [0,72) Tone A peak 0.10, [72,144) Tone B peak 0.50. Order carries no sound meaning. The pinned-base defect reads the first-seen settings for both halves and fails here. |
 | V3 mute control | Identity variant, V2 order. Set Bar's child `audio` track (used only by u2) to (mute true, gain 1.0). | [0,72) unchanged: Tone A peak 0.10. [72,144): silence on the u2 instance, which is still present and keyed by u2. Unmuting restores Tone B at peak 0.50 with no other change. |
-| V4 linked trim | Base. Shorten u2 only: [72,144) to [72,132), source [24,84). Gap [132,144), total still 144 frames. | u1 picture and its Tone A instance unchanged. The u2 instance holds Tone A at peak 0.10 on [72,132) and silence on [132,144): the linked control clips with the occurrence. In the final mix, [132,144) holds the score alone: each sample within ±0.001 of the score stem (the level rule, not bit-exact, since mixing may requantise). Shared source revision unchanged; first use still reads source [24,96). Score stem bit-identical at all 288,000 samples per channel. Frames 71, 72, 131, 132 read 95, 24, 83, black ([tasks](../tasks.md), Installed sequence). |
+| V4 linked trim | Base. Shorten u2 only: [72,144) to [72,132), source [24,84). Gap [132,144), total still 144 frames. | u1 picture and its Tone A instance unchanged. The u2 instance holds Tone A at peak 0.10 on [72,132) and silence on [132,144): the linked control clips with the occurrence. In the final mix, [132,144) holds the score alone: each sample within ±0.001 of the score stem (the level rule, not bit-exact, since mixing may requantise). Shared source revision unchanged; first use still reads source [24,96). Score stem bit-identical at all 288,000 samples per channel. Frames 71, 72, 131, 132 read 95, 24, 83, black ([tasks](../tasks.md), Installed sequence). The expected render length is 144 frames (the render-length rule above). |
 | V5 linked clap shift | Clap fixture. Raise u2's source in-point by +1.001 s = 30 frames: source [60,180) to [90,210), window [120,240) unchanged. u1 and the score are not addressed. | The u2 clap peak moves from timeline sample 336,336 (frame 210, picture label 150) to 288,288 (frame 180, still label 150): 30 frames = 48,048 samples earlier, following the picture frame it was recorded with. u1's clap stays at 144,144 (frame 90). Score stem identical at all 384,384 samples per channel. Any other u2 peak index fails: unmoved, one frame off (about 1,602 samples) or millisecond-rounded. |
 | V6 free score invariant | Base. Step 1: the V4 trim. Step 2, from that state: move u2 12 frames later, timeline [72,132) to [84,144), source [24,84) unchanged; its Tone A instance moves with it and [72,84) is a gap. | After each step the decoded score stem equals the base score sample for sample over its full length. Length changes only if the timeline length itself changes, and then only by the addressed timeline edit. No occurrence edit resamples, re-gains or slips the score. |
 | V7 explicit bus | Identity variant. Route both occurrences' linked audio explicitly to one parent bus `mix`, settings (mute false, gain 0.8). No other change. | Exactly one projected bus stem. Routed audio renders no per-occurrence stem; a client that still exposes one reads silence there (proposed with the bus rule, Open spelling 5). Under the proposed rule (bus gain replaces occurrence gain), [0,72) reads Tone A at peak 0.40 and [72,144) Tone B at peak 0.40. If RS1 makes the bus gain multiply instead, the expected peaks become 0.08 and 0.40 and this row is reissued; no other level passes. Then trim u2 as in V4: bus gain and [0,72) unchanged, Tone B 0.40 on [72,132), silence on [132,144). Muting the bus silences both tones; there is no second bus to leave audible. |
