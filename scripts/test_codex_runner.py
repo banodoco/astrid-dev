@@ -269,8 +269,9 @@ class UnitCommitTests(RunnerCase):
         self.assertIn("/.codex-unit/", (self.work / ".git" / "info" / "exclude").read_text())
         self.assertFalse((self.work / ".codex-unit" / "COMMIT_MSG").exists())
         self.assertFalse((self.tmp / "hook-ran").exists())
-        self.assertEqual(self.read("result.md"), f"all done\n\nRUNNER-COMMIT: committed {sha} on {self.BRANCH}")
-        self.assertEqual(self.read("commit-status"), f"committed {sha} on {self.BRANCH}")
+        self.assertEqual(self.read("result.md"), f"all done\n\nRUNNER-COMMIT: committed {sha} on {self.BRANCH}; new files: 1")
+        self.assertEqual(self.read("commit-status"), f"committed {sha} on {self.BRANCH}; new files: 1")
+        self.assertEqual(self.read("commit-files"), "b.txt")
         prompt = (self.fake / "calls").read_text()
         self.assertIn(f"{self.work.resolve()}/.codex-unit/COMMIT_MSG", prompt)
         self.assertIn("make no git call that writes", prompt)
@@ -278,9 +279,27 @@ class UnitCommitTests(RunnerCase):
         self.runner()
         self.assertIn("never started again", self.read("hold.log"))
         again = self.commit_only()
-        self.assertEqual((again.returncode, again.stdout.strip()), (0, f"committed {sha} on {self.BRANCH}"))
+        self.assertEqual((again.returncode, again.stdout.strip()), (0, f"committed {sha} on {self.BRANCH}; new files: 1"))
         self.assertEqual((self.commits(), len(self.calls())), (2, 1))
         self.assertEqual(self.read("result.md").count("RUNNER-COMMIT"), 1)
+
+    def test_unit_reports_and_files_already_there_are_not_committed(self):
+        (self.work / "notes.txt").write_text("the orchestrator's, untracked before the unit\n")
+        self.unit_does(self.MESSAGE + "printf 'report\\n' > REPORT.md; printf 'X-1: msg\\n' > COMMIT_MSG.txt\n"
+                       "mkdir -p src; echo 'print(1)' > src/new.py; echo more >> notes.txt\n")
+        self.runner()
+        sha = git(self.work, "rev-parse", "HEAD")
+        self.assertNotEqual(sha, self.base)
+        self.assertEqual(git(self.work, "show", "--name-status", "--format=", "HEAD"), "A\tsrc/new.py")
+        self.assertEqual(self.read("commit-files"), "src/new.py")
+        self.assertEqual(self.read("commit-status"), f"committed {sha} on {self.BRANCH}; new files: 1")
+        self.assertIn(f"RUNNER-COMMIT: committed {sha} on {self.BRANCH}; new files: 1", self.read("result.md"))
+        self.assertEqual(self.read("untracked-before").split("\0"), ["notes.txt", ""])
+        self.assertEqual(sorted(git(self.work, "status", "--porcelain").splitlines()),
+                         ["?? COMMIT_MSG.txt", "?? REPORT.md", "?? notes.txt"])  # left in place, uncommitted
+        self.assertIn("leaves out unit artifacts", self.read("hold.log"))
+        self.assertIn(f"{self.work.resolve()}/.codex-unit/REPORT.md, not the worktree root",
+                      (self.fake / "calls").read_text())
 
     def test_no_message_file_commits_nothing(self):
         self.unit_does(self.EDITS)
@@ -336,12 +355,13 @@ class UnitCommitTests(RunnerCase):
         env = dict(self.env, CODEX_UNIT_BRANCH=self.BRANCH)
         done = self.commit_only(str(message), env=env)
         sha = git(self.work, "rev-parse", "HEAD")
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"committed {sha} on {self.BRANCH}"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"committed {sha} on {self.BRANCH}; new files: 1"))
         self.assertEqual(git(self.work, "log", "-1", "--format=%s"), "X-2: finished tree")
         # A runner that died after its commit but before recording it: the commit is found, not repeated.
         (self.run_dir / "commit").unlink()
         again = self.commit_only(str(message), env=env)
-        self.assertEqual((again.returncode, again.stdout.strip(), self.commits()), (0, f"committed {sha} on {self.BRANCH}", 2))
+        self.assertEqual((again.returncode, again.stdout.strip(), self.commits()),
+                         (0, f"committed {sha} on {self.BRANCH}; new files: 1", 2))
         self.assertEqual(self.read("commit"), sha)
         self.assertFalse((self.tmp / "hook-ran").exists())
 
