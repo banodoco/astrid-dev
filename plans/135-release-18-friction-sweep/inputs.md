@@ -14,7 +14,7 @@
 
 **Proof and limits:** GitHub Actions is the proof venue (owner, 12 Dec 2026). Each row's fixed-check and Kept value are fixed at SW-0c before dispatch, run red on the current plan base, then green on the exact candidate with `python3 scripts/astrid_dev.py sweep-check`; wider comparison against `release/18/main` after about four merges and before the plan PR. The runner covers Agent, App and Dev, not Runtime standalone or VibeComfy: SW-0c records those rows' native red/green route or holds them. No owner projects, real GPU or paid services; such a row is marked `needs-gpu` or `needs-paid` and waits. Unreproduced reports are neither fixed nor closed without proof.
 
-**Review rounds:** Pending — recommend at most 1 round on the integrated result, as Plan 122, because the items are independent and a contract change reclassifies as a cause, so no intermediate review stop protects later work. Next: the owner confirms.
+**Review rounds:** At most 1 round on the integrated result, as Plan 122, because the items are independent and a contract change reclassifies as a cause, so no intermediate review stop protects later work. Agreed by the Release 18 Lead under delegation, 13 Dec 2026 ([#4423 comment](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-7674028095)).
 
 **Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
 
