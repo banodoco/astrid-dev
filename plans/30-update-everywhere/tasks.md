@@ -8,7 +8,7 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
-| R18-0 Rewrite cards to the locked Release 18 scope | X | lane launch | plan records | Read back cards against the lane brief and the scope review; fold in Plan 29's Settings and Fully rows; mark out-of-scope rows; record exact commands and source identities | [ ] |
+| R18-0 Rewrite cards to the locked Release 18 scope | X | lane launch | plan records | Read back cards against the lane brief and the scope review; fold in Plan 29's Settings and Fully rows; mark out-of-scope rows; record exact commands and source identities | [x] done 13 Dec 2026 (cards B and C landed; UR-15 prepared, not landed) |
 | UR-15 Remove the systemd 254 floor | S | Plan 29 | agent `update_job*.py`, journey matrix; contract update helper | On systemd 249, the Linux worker runs from an owner-only file with no `$` or `%` expansion. An update started before the change still reconciles. An Ubuntu 22.04 row passes | [ ] |
 | UR-16a Helper-protocol schema owned by the Runtime | X | Plan 29 UR-10 | runtime helper-protocol schema; agent helper tests | A JSON Schema (Python on both sides) under `astrid_runtime/`, outside `contract/`; both repos test against it | [ ] |
 | UR-16b Update-status schema, kept outside the versioned contract | N | Plan 29 UR-11 | app `client.ts`; update-status schema | The App validates against it, and `schema_digest` is unchanged | [ ] |
