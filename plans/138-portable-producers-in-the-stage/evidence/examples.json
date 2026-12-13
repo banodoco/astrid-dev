@@ -1,0 +1,170 @@
+{
+  "schema": "pg1.examples/v1",
+  "purpose": "Synthetic recipe pinned by capabilities.md for PG-1. No product code runs from this file; test_capabilities.py re-derives every digest and checks the record against it.",
+  "bases": {
+    "dev": "f7fa8ca2f5d4aeeac5b74867722af00d954f590d",
+    "agent_release_18_main": "c4253d8ddcb0540b5d30ab96c6654aa0edece5d4",
+    "agent_release_18_plan_137": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
+    "agent_release_18_plan_138": "0ad9e805e5e85b0a5341516dca82b86dbe88c9c7",
+    "agent_provider_pin_release_17_plan_128": "d7fce4e35ece5bbc618c51fbf279a8f984b1157a",
+    "app_release_18_main_and_plan_138": "ddea17442796d0f377be159846bd006687107d31",
+    "app_release_18_plan_137": "7dc99e49521fc40e4d2535af20ef51b2b239ac40",
+    "runtime_release_18_main": "889a4159bb84699a6be51a7e886291446d3bb938"
+  },
+  "versions": {
+    "rendering_pack": "1.0.0",
+    "rendering_pack_schema_version": 3,
+    "element_pass_version": "1",
+    "python_contract_version": "1",
+    "remotion_backend_id": "rendering.remotion",
+    "remotion_backend_version": "1.0.0",
+    "timeline_composition_tgz": "0.0.19",
+    "remotion_npm": "4.0.509",
+    "node_engines": "=20.19.4",
+    "npm_engines": "=10.8.2",
+    "python_requires": ">=3.11",
+    "archive_format": "astrid.timeline/1"
+  },
+  "examples": [
+    {
+      "id": "managed-file",
+      "source": "managed asset with no producer",
+      "element_ref": null,
+      "clip": {
+        "id": "pg1-managed-clip",
+        "track": "video",
+        "clipType": "media",
+        "asset": "pg1-plate",
+        "at": 0,
+        "from": 0,
+        "to": 6,
+        "params": {}
+      },
+      "asset_registry_entry": {
+        "key": "pg1-plate",
+        "file": "pg1-plate.bin",
+        "type": "video/mp4",
+        "object_id": "sha256:da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba",
+        "digest": "sha256:da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba",
+        "duration": 6,
+        "fps": 10,
+        "resolution": "160x90"
+      },
+      "media": {
+        "bytes": "PG1 managed plate\n",
+        "sha256": "da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba",
+        "archive_entry": "media/da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba"
+      },
+      "registration_pinned": true,
+      "renderability": null,
+      "approved_invocation": "none: playback reads the managed object itself",
+      "portable_approved_copy": "bound"
+    },
+    {
+      "id": "python-rgba",
+      "source": "NOT an installed example: no installed Python RGBA producer exists at the pinned Agent shas; this mirrors the Agent test fixture (py_fixture) to record the adapter contract an installed example must meet",
+      "installed": false,
+      "registration_pinned": false,
+      "held_reasons": ["no installed Python RGBA producer at these shas (owner decision: Plan 125 supplies one, or the demonstration uses the fixture)", "no legal managed-copy binding"],
+      "element": {
+        "id": "py-square",
+        "kind": "effect",
+        "pack_id": "py_fixture",
+        "runtime": {
+          "adapter": "python",
+          "entry": "rendering/python/square.py",
+          "function": "render",
+          "mode": "sequence"
+        },
+        "outputs": [{"name": "clip", "type": "clip", "artifact_type": "clip/visual"}],
+        "dependencies": {"js_packages": [], "python_requirements": ["Pillow", "numpy"]}
+      },
+      "clip": {
+        "id": "pg1-python-clip",
+        "track": "titles",
+        "clipType": "py-square",
+        "at": 1,
+        "hold": 1,
+        "elementRef": {
+          "id": "py-square",
+          "kind": "effect",
+          "packId": "py_fixture",
+          "revision": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "params": {"size": 20, "color": [0, 0, 255, 128]}
+      },
+      "entry_signature": "render(params, *, width, height, fps, frames, assets, media) yielding raw RGBA bytes per frame",
+      "renderability": {"preview": "blocked", "browserExport": "blocked", "workerExport": "supported"},
+      "approved_invocation": "explicit film render only: elements.resolve_element_clips -> python_adapter.render_window (python -I child, raw RGBA stdout, ffmpeg prores_ks profile 4444 yuva444p10le)",
+      "portable_approved_copy": "held"
+    },
+    {
+      "id": "remotion-js",
+      "source": "registered JavaScript composition via Remotion",
+      "element": {
+        "id": "audio-reactive-colour",
+        "kind": "effect",
+        "pack_id": "rendering",
+        "runtime": {"adapter": "remotion"},
+        "component": "astrid/packs/rendering/rendering/elements/effects/audio-reactive-colour/component.tsx",
+        "schema_required": ["initialColor", "events"],
+        "defaults": {"schemaVersion": 1, "initialColor": "#000000", "events": []}
+      },
+      "clip": {
+        "id": "pg1-remotion-clip",
+        "track": "titles",
+        "clipType": "audio-reactive-colour",
+        "at": 1,
+        "hold": 1,
+        "elementRef": {
+          "id": "audio-reactive-colour",
+          "kind": "effect",
+          "packId": "rendering",
+          "revision": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "params": {
+          "schemaVersion": 1,
+          "initialColor": "#3A7BD5",
+          "events": [{"frame": 1, "color": "#3A7BD5"}, {"frame": 6, "color": "#D53A7B"}]
+        }
+      },
+      "registration_pinned": true,
+      "timeline": {
+        "renderer": null,
+        "tracks": [{"id": "video", "kind": "visual"}, {"id": "titles", "kind": "visual"}],
+        "clip_ids": ["pg1-managed-clip", "pg1-remotion-clip"],
+        "why": "no audio clip and no Python element: default choose_renderer refuses audio-reactive-colour on FFmpeg (allow_audio_reactive=False) and renders the whole timeline with rendering.remotion; the FFmpeg sendcmd specialization (ffmpegAdapter audio-reactive-colour/v1) takes only exactly this effect at 0 plus one audio clip under a selected rendering.ffmpeg"
+      },
+      "renderability": {"preview": "supported", "browserExport": "supported", "workerExport": "supported"},
+      "approved_invocation": "explicit film render only, renderer not named: routing.choose_renderer -> rendering.remotion whole-timeline _protocol_render",
+      "portable_approved_copy": "held"
+    }
+  ],
+  "approved_copy": {
+    "contract": "astrid.clip-copy.v1",
+    "identity_fields": ["contract", "snapshot", "timeline", "revision", "clip", "renderer", "checked_sources"],
+    "outputs": {"clip_copy": "clip.webm", "contact_sheet": "contact-sheet.png"},
+    "runtime_route": "present on Runtime release/18/main (POST /v1/clip-renders)",
+    "agent_provider_on_tuple": "absent",
+    "pack_actions_on_tuple": "absent",
+    "binding": "held: no declared managed-copy binding exists in the saved bundle, publication manifest, ZIP writer, or import remap on the tuple or at the provider pin"
+  },
+  "arc2_p4": {
+    "declared_bytes": "ARC2 declared managed copy\n",
+    "declared_sha256_base16": "516d04048af9b86d7cffcfc63e3004e68c8502b14efa24be37ba109afd5f6f7b",
+    "undeclared_extra_bytes": "ARC2 undeclared extra\n",
+    "undeclared_extra_sha256_base16": "609b6349eddb982b179d1ee5f9bb27616aea7ce68005a88e21043dcc17b833b1"
+  },
+  "baseline_receipts": {
+    "canvas": {"width": 160, "height": 90, "fps": 10},
+    "window_seconds": 1.5,
+    "window_frames": 15,
+    "window_raw_rgba_bytes": 864000,
+    "element_only_seconds": 3,
+    "element_only_frames": 30,
+    "timeout_default_seconds": 600,
+    "timeout_env": "ASTRID_PYTHON_ADAPTER_TIMEOUT",
+    "mixed_timeline_remotion_calls": 1,
+    "cache_hit_sequence": [false, true]
+  }
+}
