@@ -14,7 +14,7 @@
 
 **Review rounds:** Proposed maximum one RS1 on placement, inverse and audio ownership before four consumers and one final R after SWN-7. An error in the mapping would invalidate all four paths. Confirm before work.
 
-**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly after activation until pause or closure.
+**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
 ## Owner decisions
 

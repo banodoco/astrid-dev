@@ -14,7 +14,7 @@
 
 **Review rounds:** Proposed maximum one final R covering PG-4 and PG-5 together. If PG-1 exposes a new permission, cost or execution boundary, stop that path and propose a scoped review with its own limit before implementing it. Confirm before work.
 
-**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly after activation until pause or closure.
+**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
 ## Owner decisions
 

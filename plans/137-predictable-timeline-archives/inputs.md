@@ -14,7 +14,7 @@
 
 **Review rounds:** Proposed maximum one final R after ARC-6. ARC-1 and ARC-2 pin the existing interfaces and D1 examples. A new storage or consent contract requires a separate decision before dependent work. Confirm before work.
 
-**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. Pending. **Check-ins:** hourly after activation until pause or closure.
+**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
 ## Owner decisions
 
