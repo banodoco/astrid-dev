@@ -47,3 +47,13 @@ Audited on Dev `25def457a5f5dbd701e3ad0c89436764342f8de9` against a fresh astrid
 [Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)
 
 **Provisional F3 base (13 Dec 2026).** M3 branches from and proves on release/18/plan-32 `ff216594b61ea4aac8f5e8a62e242e19ce00f5a6`, per the [Lead DECISION](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7671712401). Plan 32 F3 landing in `release/18/main` and pinned ancestry are landing conditions, not start conditions. After each of Plan 32 R1.6, R1.2, R1.4 and R1.10 lands, merge the new plan-32 head and rerun the focused proof. If an R1 fix changes the public facade, `machine_protocol.py` or the documented v3 contribution, stop and report to the Lead.
+
+**Smoke-test design notes (13 Dec 2026).** An out-of-order standalone Modal smoke test (Plan 34 row MS1; astrid-agent branch `modal-smoke/r18`, `scripts/modal_smoke/h3_av_smoke.py`) ran one real 3 s text-to-audio-video generation on an L40S: playable 608x352 clip with audio, generation 64 s, total billed USD 0.14 ([Lead report](https://github.com/banodoco/astrid-dev/issues/4089#issuecomment-7672577627)). It is not the provider path and accepts no M row. M3, M4 and M5 carry these seven conditions, per the [Lead's instruction](https://github.com/banodoco/astrid-dev/issues/4080):
+1. **SDK extra behind a proxy.** The client needs `modal[api-proxy-support]` where an HTTPS proxy sits in front of Modal. M3's dependency pin names that extra (`modal[api-proxy-support]==1.7.0`).
+2. **Typed ComfyUI refusals.** Map ComfyUI validation refusals to typed errors, with a pre-GPU `/object_info` check so a bad graph is refused before any GPU time is billed.
+3. **Weight cache by CPU download.** Fill the Volume weight cache with a CPU-only download function, never on a GPU. The smoke test's Volume `astrid-r18-h3av-weights` stays in place and costs nothing at today's rates.
+4. **Batching.** Batch calls to absorb the roughly 20 second cold start.
+5. **Transfer bounds apply to inputs only.** Bound what is sent, not the fetched result.
+6. **Per-attempt timeout.** A hard 10 minute timeout on every attempt.
+7. **Cost from the billing report.** Read the settled cost from `modal billing report`, not from client wall clock.
+

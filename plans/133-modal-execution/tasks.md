@@ -27,3 +27,6 @@ Before M1 or M2 verify `git rev-parse origin/release/18/main origin/release/18/p
 Before M3 pin the Lead’s F3 landing on Agent `release/18/main` and replay its passing and refusing cases on the joined branch. Run `git merge-base --is-ancestor "$F3_SHA" HEAD` on the plan branch. If absent, insert a forward-merge card, rerun M1 and M2 and verify ancestry and F3 replay again. Match the actual durable intent, fence and approval API. Return omissions to Plan 32 before continuing.
 
 The release Qualifier owns paid trials. No task here uses live credentials, provisions infrastructure, deploys or uploads a project. A provider-side failure returns through the existing task API. If F3 cannot represent an ambiguous submission, stop at the boundary and return a minimal reproducer to Plan 32.
+
+**Smoke-test conditions (13 Dec 2026).** M3, M4 and M5 satisfy the seven conditions recorded in [inputs](inputs.md#smoke-test-design-notes-13-dec-2026). Condition 1 changes M3's SDK pin to `modal[api-proxy-support]==1.7.0`.
+

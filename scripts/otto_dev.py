@@ -933,6 +933,29 @@ def _dev_deployer(ctx):
     return lane_deployer(ctx.lane_text) if ctx.lane else None
 
 
+def _dev_outside_deployer(ctx):
+    """A plan with no lane of its own: the Deployer line of the one lane brief whose `Plans:` list
+    names this plan's number (read as `_dev_deployer` reads it), or None. It grants that session the
+    deployer role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
+    listing the plan refuse as ambiguous."""
+    from records import is_lane_brief, lane_deployer
+
+    if ctx.lane:
+        return None
+    base = get_workspace().relative_path("releases").as_posix()
+    found = []
+    for path in sorted(ctx.workspace.root.glob(f"{base}/*/briefs/*.md")):
+        relative = path.relative_to(ctx.workspace.root)
+        text = _dev_read(ctx.workspace, relative)
+        deployer = lane_deployer(text) if is_lane_brief(text) else None
+        if deployer and ctx.number in deployer["plans"]:
+            found.append((relative.as_posix(), deployer))
+    if len(found) > 1:
+        raise ValueError(f"ambiguous deployer for plan {ctx.number}: lane briefs "
+                         f"{', '.join(path for path, _ in found)} each list it on their Deployer line")
+    return found[0][1] if found else None
+
+
 def _dev_deployer_plan(ctx):
     """Whether this plan's cards are deployed by the lane's named deployer."""
     deployer = _dev_deployer(ctx)
@@ -943,6 +966,9 @@ def _dev_role_ids(workspace, ctx, role):
     if role == "lead":
         return _dev_release_leads(workspace, ctx.release)
     if ctx.lane is None:
+        if role == "deployer":
+            deployer = _dev_outside_deployer(ctx)
+            return {deployer["session"]} if deployer else set()
         return _dev_named_identities(_dev_accountable_record(ctx)) if role == "manager" else set()
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
@@ -1007,7 +1033,10 @@ def _dev_accountable_role(ctx, args):
 def _dev_task_claim_role(ctx, args):
     """A deployer's plans take cards from the named deployer, or from the lane orchestrator
     holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
-    any other plan keeps the manager guard."""
+    any other plan keeps the manager guard. A plan with no lane keeps its manager and also takes
+    cards from a lane deployer whose Deployer line lists it."""
+    if not ctx.lane:
+        return "deployer" if args.session in _dev_role_ids(ctx.workspace, ctx, "deployer") else "manager"
     if not _dev_deployer_plan(ctx):
         return "manager"
     orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")
@@ -1183,6 +1212,12 @@ class _DevWaiting(ValueError):
     def __init__(self, message, waiting):
         super().__init__(message)
         self.waiting = waiting
+
+
+class _DevBoardError(ValueError):
+    """A plan's board cannot be resolved from its records: an ambiguous, missing or mismatched
+    board link. A write command refuses on it like any ValueError; a read-only report (`task flow`,
+    `task pulse`) marks that one plan and goes on with the rest."""
 
 
 class _DevProblem(ValueError):
@@ -2009,6 +2044,7 @@ def _dev_board_title(ctx):
 
 
 def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=None):
+    canonical = title is None
     titles = {title} if title else {_dev_board_title(ctx)}
     if not title and ctx.lane:
         # A plan that joined a lane keeps the release board it was started on.
@@ -2022,19 +2058,27 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
         # Boards opened by hand before the tool carry no marker, so none is required.
         matches = ([issue] if isinstance(issue, dict)
                    and "pull_request" not in issue and issue.get("title") in titles else [])
+        # A plan outside a lane may name another board of its release as its own, when its
+        # inputs.md labels the link as its board (Plan 124 on #2757 `board: release 17
+        # qualifier`, Lead, 13 Dec 2026). Unlabelled links still need the canonical title.
+        if (not matches and canonical and number is None and not ctx.lane and isinstance(issue, dict)
+                and "pull_request" not in issue
+                and re.match(rf"board: release {ctx.release}(?:\s|$)", str(issue.get("title") or ""))
+                and _dev_board_labelled(ctx)):
+            matches = [issue]
         if not matches:
-            raise ValueError("recorded board link does not resolve to the canonical board")
+            raise _DevBoardError("recorded board link does not resolve to the canonical board")
     else:
         matches = [issue for issue in _dev_pages(endpoint, issues=True)
                    if "pull_request" not in issue and issue.get("title") == title]
     if not matches and missing:
         return None
     if len(matches) != 1:
-        raise ValueError(f"expected exactly one recorded board {title!r}; "
+        raise _DevBoardError(f"expected exactly one recorded board {title!r}; "
                          "resolve missing or duplicate board (start-session step 4)")
     board = matches[0]
     if reference is not None and reference != board.get("number"):
-        raise ValueError("canonical board differs from recorded board link")
+        raise _DevBoardError("canonical board differs from recorded board link")
     if type(board.get("number")) is not int or board["number"] < 1:
         raise ValueError("board has no positive issue number")
     if board.get("state") != "open" and not allow_closed:
@@ -2227,12 +2271,38 @@ def _dev_review_limits_at_claim(workspace, args):
 
 
 
-def _dev_board_reference(ctx):
-    """The documented board link, if the start record already has one."""
+def _dev_board_link_pattern(ctx):
     # A comment link (a ruling, a decision) points into an issue but is not a
     # board link; only bare issue links name a board.
-    pattern = (r"https://github\.com/" + re.escape(ctx.repository)
-               + r"/issues/([1-9]\d*)(?![\d#])")
+    return r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)(?![\d#])"
+
+
+def _dev_inputs_board_links(ctx):
+    """A plan outside a lane: its inputs.md board links, and whether inputs.md labels them.
+
+    The `Board:` field is the tool's own record of the board and wins. Without it, Run start may
+    name more than the board ("Board [#2757]; reports to [#2696]", Plan 124): the link it labels
+    as the board wins, else every bare link counts, unlabelled."""
+    pattern = _dev_board_link_pattern(ctx)
+    value = _dev_field(ctx.inputs, "Board") or ""
+    values = {int(n) for n in re.findall(pattern, value, re.I)}
+    if values:
+        return values, True
+    labelled = r"\bboard(?:\s+is)?:?\s+(?:\[[^\]\n]*\]\()?" + pattern
+    values = {int(n) for n in re.findall(labelled, ctx.run_start, re.I)}
+    if values:
+        return values, True
+    return {int(n) for n in re.findall(pattern, ctx.run_start, re.I)}, False
+
+
+def _dev_board_labelled(ctx):
+    """Whether a plan outside a lane labels its board link in its own inputs.md."""
+    return not ctx.lane and _dev_inputs_board_links(ctx)[1]
+
+
+def _dev_board_reference(ctx):
+    """The documented board link, if the start record already has one."""
+    pattern = _dev_board_link_pattern(ctx)
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
         dedicated = re.findall(rf"(?m)^[-*] \*\*(?:Manager|Plan) board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
@@ -2251,10 +2321,9 @@ def _dev_board_reference(ctx):
             return None
         values = {int(n) for item in candidates for n in re.findall(pattern, item, re.I)}
     else:
-        value = _dev_field(ctx.inputs, "Board") or ""
-        values = {int(n) for n in re.findall(pattern, value + " " + ctx.run_start, re.I)}
+        values, _labelled = _dev_inputs_board_links(ctx)
     if len(values) > 1:
-        raise ValueError("ambiguous recorded manager board link")
+        raise _DevBoardError("ambiguous recorded manager board link")
     return next(iter(values), None)
 
 
