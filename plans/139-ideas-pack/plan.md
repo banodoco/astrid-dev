@@ -55,7 +55,7 @@ When this is done:
 
 A core completion hook (P3) is **rejected**: the pack reconciles from durable task state whenever ideas are read.
 
-**Storage:** no new table or database. Records are Runtime project documents, typed by the manifest. Shot metadata stays only as a compatibility read. The comparison is in [design.md § 3](design.md#3-storage-options-and-recommendation).
+**Storage:** no new table or database for now. Records are Runtime project documents, typed by the manifest. When [Plan 57](../57-pack-database-extensions/plan.md) gives packs their own tables, the pack moves its records there (decision D1). Shot metadata stays only as a compatibility read. The comparison is in [design.md § 3](design.md#3-storage-options-and-recommendation).
 
 **Deferred:**
 

@@ -79,9 +79,21 @@ Each decision applies its default if it is not decided by its date.
 - **D1: Storage.** Options:
   - (a) Runtime project documents typed by the manifest `documents` section, with one record per idea and one brief per shot;
   - (b) namespaced shot metadata, as `metadata.plan` is today;
-  - (c) a new Runtime table.
+  - (c) a new Runtime table owned by core;
+  - (d) the pack's own tables, through [Plan 57](../57-pack-database-extensions/plan.md) (packs extend the database; queued, target milestone 0.3). The owner confirmed on 13 Dec 2026 that packs will be allowed their own tables, with protected core tables and rows.
 
-  Recommendation: (a). It exists in Runtime, the Agent and the App today; each idea gets its own compare-and-swap; it attaches to any subject; and async writeback stays out of the timeline. Its cost is carrying records in archives (IP-3). (b) commits into the timeline being edited and cannot hold task or media subjects. (c) is the largest change, and packs are barred from bringing databases. Default by 20 Dec 2026: (a).
+  Recommendation: (d) as the end state, with (a) until Plan 57 lands. Once pack tables exist, they suit ideas better than documents:
+  - ideas, attempts, results and done marks are rows;
+  - links to shots, tasks and media are checked foreign keys;
+  - "every failed idea in this project" or "counts by state" is one indexed query rather than a scan of documents;
+  - each row is written on its own;
+  - the pack ships its own migrations instead of the one-time `ideas migrate`.
+
+  So that the change from (a) to (d) is contained, all reads and writes go through one record module in the pack (IP-11), and nothing else touches storage. If Plan 57's storage contract is accepted before IP-2 starts, build on (d) directly: IP-2 becomes a thin adapter to Plan 57, and IP-3 follows Plan 57's archive rules.
+
+  (b) commits into the timeline being edited and cannot hold task or media subjects. (c) puts a pack's data model into core, which is what this plan avoids.
+
+  Default by 20 Dec 2026: (a) now, (d) when Plan 57 is accepted.
 - **D2: Where the shot brief lives.** Options:
   - (a) move it into an `ideas.brief` record and derive `take_ready` and `approved` from results and the timeline;
   - (b) keep it in `metadata.plan`, owned by the pack.
