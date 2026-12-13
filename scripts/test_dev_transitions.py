@@ -7315,10 +7315,10 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.next_id = 1000
         self.comments = []
 
-    def post(self, kind, sender, to="h3-orchestrator", reply_to="none", body="", minutes_ago=10):
+    def post(self, kind, sender, to="h3-orchestrator", reply_to="none", body="", minutes_ago=10, from_="worker"):
         from datetime import timedelta
         self.next_id += 1
-        text = (f"run: r\nmessage_id: m{self.next_id}\nfrom: worker\nfrom_session: {sender}\nto: manager\n"
+        text = (f"run: r\nmessage_id: m{self.next_id}\nfrom: {from_}\nfrom_session: {sender}\nto: manager\n"
                 f"to_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
         self.comments.append({"id": self.next_id, "body": text,
                               "created_at": (self.now - timedelta(minutes=minutes_ago)).isoformat()})
@@ -7559,6 +7559,52 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("RESUME", self.ORCH, to="h-a5", body="go", minutes_ago=4)
         again = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now)
         self.assertEqual(sorted(again["proof_waits"]), [20, 26])
+
+    def test_task_flow_counts_a_start_ack_with_no_reply_to_from_the_lane(self):
+        # #2696: dependable's start ACKs carry `reply_to: none`; HF-4445 and QJ-1 showed unstarted
+        # with "started 0". The report counts them; the shared holder reader (admission) does not.
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats
+
+        self.reserve("HF-4445", "dep-hf4445", chat=False, minutes_ago=40)
+        self.reserve("QJ-1", "dep-qj1", chat=False, minutes_ago=35)
+        self.post("ACK", self.DEPLOYER, minutes_ago=30,
+                  body="Started HF-4445 as dep-hf4445\nchat: x:6b15ded1-c414\nbase: " + "a" * 40)
+        # QJ-1's deployer claimed by name and acknowledges from its Claude Cloud session id.
+        self.post("ACK", "session_01abc", from_=self.DEPLOYER, minutes_ago=20,
+                  body="ACK start record, holder dep-qj1, route X. chat: n:qj1-unit\nbase: " + "b" * 40)
+        # Not starts: no chat token, a stranger's ACK, and a lane ACK naming no held card or holder.
+        self.reserve("A-9", "h-a9", chat=False, minutes_ago=25)
+        self.post("ACK", self.DEPLOYER, minutes_ago=15, body="ACK A-9 queued, chat: none yet")
+        self.post("ACK", "someone-else", minutes_ago=14, body="A-9 chat: x:not-ours")
+        self.post("ACK", self.DEPLOYER, minutes_ago=13, body="ACK B-2 chat: x:other-card")
+        posts = _dev_board_posts(self.comments)
+        out = flow_stats(posts, self.PLAN, {self.ORCH}, self.now, hours=24)
+        self.assertEqual(out["started"], 2)
+        self.assertEqual((out["last_start"]["card"], (self.now - out["last_start"]["at"]).total_seconds() / 60),
+                         ("QJ-1", 20))
+        self.assertEqual({s["card"]: s["state"] for s in out["states"]},
+                         {"HF-4445": "active", "QJ-1": "active", "A-9": "unstarted"})
+        self.assertEqual({card: item["state"] for card, item in self.states().items()},
+                         {"HF-4445": "unstarted", "QJ-1": "unstarted", "A-9": "unstarted"})
+
+    def test_task_flow_counts_a_mid_line_chat_token_and_keeps_the_strict_start_first(self):
+        # #2696: h3 writes "…start: chat: x:<id>" mid-line; its last start (CS-T1) read 12 h old.
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats
+
+        self.reserve("CS-T0", "h3-cst0", minutes_ago=800)
+        cs_t1 = self.reserve("CS-T1", "h3-cst1", chat=False, minutes_ago=50)
+        self.post("ACK", self.ORCH, reply_to=cs_t1, minutes_ago=45,
+                  body="CS-T1 h3-cst1 start: chat: x:0d4c2f7e-cs-t1 base " + "b" * 40)
+        # A later lenient ACK for a card the strict path already started counts nothing more.
+        self.post("ACK", self.ORCH, minutes_ago=40, body="CS-T1 restart: chat: x:again")
+        out = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=3)
+        self.assertEqual(out["started"], 1)
+        self.assertEqual((out["last_start"]["card"], (self.now - out["last_start"]["at"]).total_seconds() / 60),
+                         ("CS-T1", 45))
+        self.assertEqual([(e["card"], e["what"]) for e in out["events"] if e["what"] == "started"],
+                         [("CS-T1", "started")])
 
     def test_task_ready_held_reads_a_start_ack_that_names_its_chat_as_a_link(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
