@@ -184,7 +184,7 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         raise RuntimeError(f"{KEY_ENV} must be set")
     home = Path(tempfile.mkdtemp(prefix="glm-home-"))
     try:
-        agent_dir = home / "agent"
+        agent_dir = home / "omp-config"
         agent_dir.mkdir()
         (agent_dir / "models.yml").write_text(models_yaml(base_url, model))
         env = {k: os.environ[k] for k in PASSTHROUGH_ENV if k in os.environ}
