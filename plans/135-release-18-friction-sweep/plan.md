@@ -4,7 +4,7 @@
 
 **Goal:** Creators stop hitting the small, independent failures found in the Release 18 triage, because each one is fixed and proved by a check that fails today.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** the Release 18 fixes lane orchestrator (session `session_011EzfW16ibb8RYtBH7rbQCN`, board [#4423](https://github.com/banodoco/astrid-dev/issues/4423))
 
