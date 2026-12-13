@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — recommend at most 1 round on the integrated result, as Plan 122, because the items are independent and a contract change reclassifies as a cause, so no intermediate review stop protects later work. Next: the owner confirms.
 
-**Run start:** Pending — no run is authorized; the [fixes lane brief](../../releases/18/briefs/fixes.md) is drafted and waits for the owner's go. Next: on the go, replace this with the pointer form `Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.`, followed by its **Check-ins:** field.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
 
 ## Owner decisions
 

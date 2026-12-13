@@ -2,8 +2,8 @@
 
 **Lane:** fixes
 **Releases:** 18
-**State:** prepared; written 12 Dec 2026 under the owner's lane option A, awaiting the owner's go on this brief
-**Go:** Pending — the owner's go on this brief.
+**State:** running; the go was recorded 13 Dec 2026 and the run starts at the owner's launch message
+**Go:** owner, 13 Dec 2026: standing permission to the Release 18 Lead to do whatever the release needs ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), recorded by `release-18-lead`. The go covers this brief as written: its routes, limits, Muse window, GLM ceiling and the Early start and Harm fixes rulings. Bring-ins of Release 17 fixes follow the Harm fixes ruling; anything beyond it comes to the Lead. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
 **Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, signing `fixes-orchestrator`; session `session_011EzfW16ibb8RYtBH7rbQCN` (created 12 Dec 2026, specifying the lane with the owner).
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** `board: lane fixes`, the orchestrator's board, opened at launch. Plan boards are linked in Roles once opened.

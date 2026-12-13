@@ -68,7 +68,7 @@ Rejected:
 
 **Review rounds:** RS1, at most 1 round, on the gate (AG-1), the clip-data decision (AG-A8) and the frame-rate contract (AG-A9). Every later card relies on these: a late finding in the gate would mean re-proving every landed card, and one in either contract would mean redoing the fixtures. Final R, at most 2 rounds. Both are done by the high-judgment review role. The owner confirms.
 
-**Run start:** Pending — the Release 18 [agent-green lane brief](../../releases/18/briefs/agent-green.md) is prepared (12 Dec 2026) and awaits the owner's go on that brief; no dispatch until then. On the go, replace this with the pointer form `Lane [agent-green](../../releases/18/briefs/agent-green.md): the brief records the owner's go, authority and limits.` The retired [Release 17 green brief](../../releases/17/briefs/green.md) and the run records below are history, not current authority.
+**Run start:** Lane [agent-green](../../releases/18/briefs/agent-green.md): the brief records the owner's go, authority and limits.
 
 **Historical Release 16 run authorization (inactive):** Authorized by Hannah on 24 November 2026 in session https://claude.ai/code/session_011EzfW1yUojAfWkGcaZNRph, confirming D1 and D3–D15 as recommended (D12 was already decided). It covered every task in [tasks.md](tasks.md): AG-0 to AG-2, AG-P1, AG-P2, Wave A, RS1, Wave B, Wave C, AG-10 and R. This session is no longer accountable for the plan.
 Historical/inactive Release 16 run details below; they do not authorize Release 17 work.
