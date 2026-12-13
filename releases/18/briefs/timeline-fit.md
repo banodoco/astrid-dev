@@ -16,7 +16,7 @@ Trim the second use of a shot, edit its graphic, hear the right mix and open the
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [136 Shot timing and sound](../../../plans/136-shot-windows-and-sound/plan.md) | 18 | SWN-1 and SWN-2 can start independently after activation | `banodoco/astrid-agent: release/18/plan-136`; `banodoco/astrid-app: release/18/plan-136`; `banodoco/astrid-dev: release/18/plan-136`; each cut 13 Dec 2026 from its `release/18/main` |
+| [136 Shot timing and sound](../../../plans/136-shot-windows-and-sound/plan.md) | 18 | SWN-1 and SWN-2 can start independently after activation | `banodoco/astrid-agent: release/18/plan-136`; `banodoco/astrid-app: release/18/plan-136`; `banodoco/astrid-dev: release/18/plan-136`; `banodoco/astrid-runtime: release/18/plan-136`; each cut 13 Dec 2026 from its `release/18/main` (the Runtime branch on the Lead's V5 ruling, [#4341](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7672212378)) |
 | [137 Predictable timeline transfers](../../../plans/137-predictable-timeline-archives/plan.md) | 18 | ARC-1 and ARC-2 can start independently after activation | `banodoco/astrid-agent: release/18/plan-137`; `banodoco/astrid-app: release/18/plan-137`; `banodoco/astrid-dev: release/18/plan-137`; each cut 13 Dec 2026 from its `release/18/main` |
 | [138 Local graphics in the Stage](../../../plans/138-portable-producers-in-the-stage/plan.md) | 18 | PG-1 needs the pinned local installation. Only PG-5 requires both earlier landings | `banodoco/astrid-agent: release/18/plan-138`; `banodoco/astrid-app: release/18/plan-138`; `banodoco/astrid-dev: release/18/plan-138`; each cut 13 Dec 2026 from its `release/18/main` |
 
