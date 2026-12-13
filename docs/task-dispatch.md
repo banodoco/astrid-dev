@@ -15,13 +15,13 @@ On current main, `--inspect` shows local configuration, plans, go and next actio
 
 **Preview starts zero workers and checks no permit.** Running lanes read live boards. `ADMIT` shows possibilities. Read `preview.handoffs` for the shortlist. N needs Ember. Native X/S requires the [supervising parent](#use-native-codex-subagents). Compare `--status` and boards before retrying. Reconcile existing holders. For unclaimed work, name who will preflight or report the blocker and next check.
 
-Only running lanes with a named deployer and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing deployer. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
+Only running lanes with a named dispatcher and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing dispatcher. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
 
 ## Prepare a supervised first pass
 
-1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named deployer, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
+1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named dispatcher, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
 2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
-3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The dispatcher stops admitting work 45 minutes before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. X and S require the approved Astra model at high and xhigh respectively. Confirm both in `codex debug models` for CLI workers or use the [native parent handoff](#use-native-codex-subagents). There is no automatic substitution. A model listing cannot establish quota or sign-in. Keep credentials out of permits and logs.
+3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The programmatic dispatcher stops admitting work 45 minutes before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. X and S require the approved Astra model at high and xhigh respectively. Confirm both in `codex debug models` for CLI workers or use the [native parent handoff](#use-native-codex-subagents). There is no automatic substitution. A model listing cannot establish quota or sign-in. Keep credentials out of permits and logs.
 4. Save an expiring local permit outside the checkout. Copy the brief hash from preview. The following example is deliberately inactive. Specify literal repository-relative files or directories for each approved card. Declare any proof still owed after hosted tests in `claims_left`. Use `none` only if that test covers the entire claim.
 
 ```json
@@ -79,11 +79,11 @@ For **reviews**, follow [the review workstream](../agent/roles/manager/review.md
 
 ## Parent check every 30 minutes
 
-Use the brief’s approved cadence when it overrides this default. For a 15-minute parent see [Deploy native Astra subagents](../agent/roles/deployer/native-astra.md).
+Use the brief’s approved cadence when it overrides this default. For a 15-minute parent see [Deploy native Astra subagents](../agent/roles/dispatcher/native-astra.md).
 
 Once activated, a scheduler can repeat the command per lane at staggered intervals within the brief. Start with one card. Raise `--limit` only for disjoint work, up to four per invocation and the lower lane limits. Stop the timer to stop new admissions. No timer is installed by the script. Exit 0 means the pass completed or there was no work, 1 indicates a hold or failed result, and 2 an error. Monitor the scheduler too. A dead host cannot report its own outage.
 
-Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
+Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
 
 ## Follow hosted product proof
 
@@ -101,9 +101,9 @@ Pause old timers first. Use the same `--state-dir` as the scheduler for every st
 
 Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. A stale or dirty controller is refused. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
 
-Records use the current astrid-dev main. Product work uses the recorded plan branch. The dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. Without a clean integration grant, a moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
+Records use the current astrid-dev main. Product work uses the recorded plan branch. The programmatic dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. Without a clean integration grant, a moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
 
-For dependencies across projects, verify the upstream landing is present on the consuming branch. The dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
+For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
 
 ## Integrate clean changes
 
@@ -129,7 +129,7 @@ Records refresh only on task branches. Keep their PRs in draft for inspection an
 
 ## Give one repair the next slot
 
-Add `"first": "129/OCD-1"` at the permit’s top level to promote an already listed card. The normal order stays intact for other cards. Waiting replies keep precedence. Inspect `attention` if the repair cannot be admitted. To create a new repair use the [orchestrator procedure](../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). The permit never creates scope or closes a dependency.
+Add `"first": "129/OCD-1"` at the permit’s top level to promote an already listed card. The normal order stays intact for other cards. Waiting replies keep precedence. Inspect `attention` if the repair cannot be admitted. To create a new repair use the [orchestrator procedure](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The permit never creates scope or closes a dependency.
 
 The runner removes clean worktrees and local task refs after pushing. Recover dirty or unpushed work before removing its worktree. Keep shared clones and caches. Archive reconciled receipts outside the state directory when the board and task record agree. When a failure repeats across projects, link both examples in a single workflow issue and add a regression test.
 

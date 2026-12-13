@@ -6,7 +6,7 @@ description: Move one lane's orchestrator to another machine while the Lead, oth
 
 ## When to use
 
-Use when one lane changes host within a running release. For a single author use [Hand over work](hand-over.md). For a new Lead or a shared dispatch host move, coordinate a [release handover](https://github.com/banodoco/astrid-dev/pull/4321) first. A [change of dispatch mode](switch-to-deployer.md) is a separate decision.
+Use when one lane changes host within a running release. For a single author use [Hand over work](hand-over.md). For a new Lead or a shared dispatch host move, coordinate a [release handover](https://github.com/banodoco/astrid-dev/pull/4321) first. A [change of dispatch mode](switch-to-dispatcher.md) is a separate decision.
 
 ## Outcome
 
@@ -23,7 +23,7 @@ Use the [transfer records](../../../docs/handoffs/lane-transfer-records.md) for 
 Move decision authority at a breakpoint. Leave execution where its state lives until it can move safely.
 
 1. **Name what moves.** The Lead records the two hosts and sessions, exact plans, board, approver, dispatch mode and parent, check-in depths and rollback owner. Mark each duty moving, staying or held. If one session serves multiple lanes, remove only this lane from its remit and verify the others still have coverage. Keep the existing authority until cutover. If the destination already owns the lane, verify its receipts and fill gaps without launching another successor.
-2. **Reconcile the source.** The outgoing orchestrator posts one HANDOVER on the lane board with its last STATUS, cursors, unanswered requests, decisions and next UTC deadlines. Match the [held rows](../../roles/orchestrator/orchestrate-deployer-lane.md#inputs) to each holder, checkout, base, pushed head, dirty work, proof location and hash, claims left, review, charge and spent approval. Record in-flight work in place. If already stopped, the Lead signs their own observations, including missing evidence. Never wake or sign for a stopped actor.
+2. **Reconcile the source.** The outgoing orchestrator posts one HANDOVER on the lane board with its last STATUS, cursors, unanswered requests, decisions and next UTC deadlines. Match the [held rows](../../roles/orchestrator/orchestrate-dispatcher-lane.md#inputs) to each holder, checkout, base, pushed head, dirty work, proof location and hash, claims left, review, charge and spent approval. Record in-flight work in place. If already stopped, the Lead signs their own observations, including missing evidence. Never wake or sign for a stopped actor.
 3. **Prove standby.** The successor checks the current brief, board access, tool versions, exact [run bindings](../run-contract.md#routing-and-bindings), quota, storage and recovery. Compare the incumbent’s next decision with the [read-only checks](#read-only-checks). Verify how each allowed route launches and returns proof. Hold unavailable routes and name who can clear them. Standby starts no worker, claim, timer or board action.
 4. **Fence the old duty.** At the agreed boundary, stop new takes for any moving execution scope. Re-read replies and receipts through the cutoff. The incumbent or owner pauses the affected schedules and verifies the old writer stopped, including queued jobs and manual loops. Record ID, rule, zone, last result, pending work and observed UTC stop. Follow [schedule ownership](../run-contract.md#coordination-boards-and-check-ins). Missing access or a missing timer leaves the duty unresolved.
 5. **Accept the lane.** The Lead records the authorized successor, host, retained parent, bindings and check-ins in the brief on main. Verify running State, Go and latest rulings. The owner sends the [launch line](start-session.md#procedure). The successor sets [check-ins](check-in.md#schedule-and-resume), then addresses the first STATUS to the Lead on the lane board, linking the HANDOVER and stop evidence. Include cursors, retained holders, holds, next decision and wake. Resume judgment only within the recorded scope.
@@ -35,7 +35,7 @@ The Lead links the source record, stop, registration, first STATUS, wake and nex
 
 ## Read-only checks
 
-Use a clean current checkout with pinned Otto. Resolve the active brief from the release. On the serving dispatcher host, use its existing shared state directory. If inaccessible, get the incumbent's dated output and hold any unresolved transfer.
+Use a clean current checkout with pinned Otto. Resolve the active brief from the release. On the serving programmatic dispatcher host, use its existing shared state directory. If inaccessible, get the incumbent's dated output and hold any unresolved transfer.
 
 ```sh
 python3 scripts/astrid_dev.py task ready --lane "${BRIEF:?}" --held
@@ -48,7 +48,7 @@ Compare holders, replies, capacity, attention and preview handoffs. An empty pre
 
 ## If the Cloud orchestrator will also dispatch
 
-The Lead records both responsibilities separately in Roles. Name the same authorized session as orchestrator and deployer, with its plan list, exclusions, capacity, board and schedule. Preserve any separate approval or review duty. Verify the outgoing deployer stopped and require the specific dispatch go before the first take. Use the [deployer lane procedure](../../roles/orchestrator/orchestrate-deployer-lane.md) for the recorded mode. Combining roles never enables a new worker route or a second queue.
+The Lead records both responsibilities separately in Roles. Name the same authorized session as orchestrator and dispatcher, with its plan list, exclusions, capacity, board and schedule. Preserve any separate approval or review duty. Verify the outgoing dispatcher stopped and require the specific dispatch go before the first take. Use the [dispatcher lane procedure](../../roles/orchestrator/orchestrate-dispatcher-lane.md) for the recorded mode. Combining roles never enables a new worker route or a second queue.
 
 ## If a dedicated dispatcher also moves
 

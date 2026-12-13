@@ -35,11 +35,11 @@ A chat takes the mode of its task's hardest card (a legacy packet file names it 
 
 ### Muse Ember route for N
 
-In a deployer lane with Ember enabled, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code).
+In a dispatcher lane with Ember enabled, `N` cards run as Muse Ember 1.1 workers (`muse-ember-1.1` on the Meta Model API, Standard mode, driven headless by Muse Code).
 - **Free window:** free until 11:59pm PT on 15 Dec 2026, then billed automatically. Paid use needs the owner's go.
 - **Rate limits:** 150 requests and 3M tokens a minute, shared by every lane.
-- **Programmatic dispatch.** When Roles says `- **Programmatic dispatch:** on`, the [dispatcher](../../docs/task-dispatch.md) counts Ember and Astra together against lane limits. The [orchestrator](../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) handles retries and route changes within the brief.
-- **Chat deployment.** Otherwise follow [Deploy Muse Ember workers](../roles/deployer/ember.md). Ember workers stay outside ChatGPT caps. Every other route stays on ChatGPT, and a card that dies twice in Ember moves one band up to `X` on ChatGPT (owner, 8 Dec 2026).
+- **Programmatic dispatch.** When Roles says `- **Programmatic dispatch:** on`, the [programmatic dispatcher](../../docs/task-dispatch.md) counts Ember and Astra together against lane limits. The [orchestrator](../roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) handles retries and route changes within the brief.
+- **Chat deployment.** Otherwise follow [Deploy Muse Ember workers](../roles/dispatcher/ember.md). Ember workers stay outside ChatGPT caps. Every other route stays on ChatGPT, and a card that dies twice in Ember moves one band up to `X` on ChatGPT (owner, 8 Dec 2026).
 
 ### Cheapest model first
 
@@ -124,7 +124,7 @@ When work proceeds without the owner (for example, a contributor or agent helpin
 
 ## Coordination: boards and check-ins
 
-For lanes with programmatic dispatch, the [programmatic check-in](../roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in) sets the orchestrator’s STATUS cadence and one-shot worker recovery. The dispatcher records claims, starts and worker results on each plan board.
+For lanes with programmatic dispatch, the [programmatic check-in](../roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) sets the orchestrator’s STATUS cadence and one-shot worker recovery. The programmatic dispatcher records claims, starts and worker results on each plan board.
 
 1. **Boards.** Every Lead, orchestrator and manager has its own board, one astrid-dev issue: a release Lead `board: release <N> lead`; a [lane](glossary.md)'s orchestrator `board: lane <lane>`, named in its brief's `**Board:**` line; each plan's manager `board: lane <lane> plan <P>` in a lane, or `board: release <N> plan <P>` (or `<name>`) outside one; the Qualifier `board: release <N> qualification`. Workers, chats and reviewers have none (item 2). The creator opens a session's board before its launch names it ([start a session](workstreams/start-session.md#procedure)). Find one with `gh api "search/issues?q=repo:banodoco/astrid-dev+is:issue+is:open+in:title+%22board:+release+<N>%22"` (REST; `gh issue list` fails in Claude sessions, and a Claude session posts and reads comments through its GitHub connector tools, not `gh issue comment`; without them, through `gh api` REST calls), or `board: lane <lane>` for a lane and its plans (`python3 scripts/boards.py roster <N>` lists them all), or create it with the header block ([format](../roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)).
    GitHub stops an issue at 2,500 comments. Before a board reaches 2,400, its owner opens a continuation board with the same title and a header linking the old one, retitles the old one `(archived, see #<new>)`, and in one PR repoints every document that names it.
