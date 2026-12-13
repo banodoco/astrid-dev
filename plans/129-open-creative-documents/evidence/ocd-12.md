@@ -1,5 +1,7 @@
 # OCD-12 handoff record — accepted independent package (Ember e1)
 
+> **Reissued.** The candidate identity, hashes and terms in this record were superseded on 13 Dec 2026 by [ocd-12-reissue-1.md](ocd-12-reissue-1.md) (candidate `771cdf80`, merged to Teimlein `main` as `69596fb7`). The rest of this record still holds.
+
 **Handoff:** isolated handoff of the exact accepted candidate to Plans 130 and 102, under the Lead DECISION on #4084 (comment 7667039722). Both consumers may build on the package but must not redistribute it. Nothing is published, tagged, released or merged to main; Teimlein stays on `release/18/plan-129`. When the owner decides, option 1 runs later as a separate step with its own record.
 
 This record contains only facts verified by running or reading for this handoff, plus facts explicitly marked as recorded in the candidate docs. No rebuild or change was made between acceptance and handoff: the candidate was rebuilt from a clean clone and the hashes below match exactly.
