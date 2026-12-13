@@ -99,7 +99,9 @@ No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; n
 | Windows | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | Linux | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
-### Draft support matrix, QP-2 (12 Dec 2026): draft for owner signature, not a verdict
+### Draft support matrix, QP-2 (12 Dec 2026): SIGNED AS WRITTEN by the owner on 13 Dec 2026, not a verdict
+
+**Signature:** `DECISION (owner, QP-2): sign as written`, recorded by the Lead in #2757 comment 7678099339 (reply to the decision request, #2696 comment 7672500309). Answers 1, 2, 3, 5 and 6 stand as recommended. Answer 4: the owner names the Mac and Windows machines separately for about 15 to 16 Dec; if none is named by the freeze, the native-only legs stay *unqualified, pending native* in the matrix and the release notes, and do not block the cut.
 
 Status words, kept apart on purpose:
 
