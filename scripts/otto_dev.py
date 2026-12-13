@@ -933,6 +933,29 @@ def _dev_deployer(ctx):
     return lane_deployer(ctx.lane_text) if ctx.lane else None
 
 
+def _dev_outside_deployer(ctx):
+    """A plan with no lane of its own: the Deployer line of the one lane brief whose `Plans:` list
+    names this plan's number (read as `_dev_deployer` reads it), or None. It grants that session the
+    deployer role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
+    listing the plan refuse as ambiguous."""
+    from records import is_lane_brief, lane_deployer
+
+    if ctx.lane:
+        return None
+    base = get_workspace().relative_path("releases").as_posix()
+    found = []
+    for path in sorted(ctx.workspace.root.glob(f"{base}/*/briefs/*.md")):
+        relative = path.relative_to(ctx.workspace.root)
+        text = _dev_read(ctx.workspace, relative)
+        deployer = lane_deployer(text) if is_lane_brief(text) else None
+        if deployer and ctx.number in deployer["plans"]:
+            found.append((relative.as_posix(), deployer))
+    if len(found) > 1:
+        raise ValueError(f"ambiguous deployer for plan {ctx.number}: lane briefs "
+                         f"{', '.join(path for path, _ in found)} each list it on their Deployer line")
+    return found[0][1] if found else None
+
+
 def _dev_deployer_plan(ctx):
     """Whether this plan's cards are deployed by the lane's named deployer."""
     deployer = _dev_deployer(ctx)
@@ -943,6 +966,9 @@ def _dev_role_ids(workspace, ctx, role):
     if role == "lead":
         return _dev_release_leads(workspace, ctx.release)
     if ctx.lane is None:
+        if role == "deployer":
+            deployer = _dev_outside_deployer(ctx)
+            return {deployer["session"]} if deployer else set()
         return _dev_named_identities(_dev_accountable_record(ctx)) if role == "manager" else set()
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
@@ -1007,7 +1033,10 @@ def _dev_accountable_role(ctx, args):
 def _dev_task_claim_role(ctx, args):
     """A deployer's plans take cards from the named deployer, or from the lane orchestrator
     holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
-    any other plan keeps the manager guard."""
+    any other plan keeps the manager guard. A plan with no lane keeps its manager and also takes
+    cards from a lane deployer whose Deployer line lists it."""
+    if not ctx.lane:
+        return "deployer" if args.session in _dev_role_ids(ctx.workspace, ctx, "deployer") else "manager"
     if not _dev_deployer_plan(ctx):
         return "manager"
     orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")

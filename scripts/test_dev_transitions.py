@@ -843,6 +843,87 @@ class DevLabelledBoardTests(unittest.TestCase):
             self.board("board: release 17 qualifier", run_start=run_start)
 
 
+class DevOutsideLaneDeployerTests(unittest.TestCase):
+    """A plan with no lane of its own also takes the deployer named on a lane brief's Deployer
+    line that lists its number (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Only the
+    deployer role: the plan's manager keeps its rights and manager-only actions stay refused."""
+
+    def setUp(self):
+        from tempfile import TemporaryDirectory
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "releases").mkdir()
+        (self.root / "releases" / "17.md").write_text("# Release 17\n\n**Release lead:** `release-17-lead`\n",
+                                                     encoding="utf-8")
+        run_start = "**Go:** owner. **Accountable:** `r17-qualifier`. **Workers:** none."
+        self.ctx = SimpleNamespace(workspace=SimpleNamespace(root=self.root), lane=None, number=124,
+                                   release=17, inputs=f"**Run start:** {run_start}\n", plan="",
+                                   run_start=run_start)
+
+    def brief(self, lane, session, plans, release=16):
+        path = self.root / "releases" / str(release) / "briefs" / f"{lane}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# Lane {lane}\n\n**Lane:** {lane}\n**Releases:** {release}, continuing in 17\n\n"
+                        f"## Roles\n\n- **Orchestrator:** `{lane}-orchestrator`.\n"
+                        f"- **Deployer:** `{session}` (on Cloud). Plans: {plans} (QJ-1 only). "
+                        "At most 6 open writers and 4 new starts per tick.\n\n## Standing rulings\n",
+                        encoding="utf-8")
+
+    def role(self, session):
+        import otto_dev
+
+        return otto_dev._dev_task_claim_role(self.ctx, SimpleNamespace(session=session, holder="w-1"))
+
+    def require(self, role, session):
+        import otto_dev
+
+        return otto_dev._dev_require_role(self.ctx.workspace, self.ctx, role, session)
+
+    def test_a_listed_lane_deployer_claims_and_the_manager_still_does(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 35, and 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("dependable-orchestrator"), "deployer")
+        self.assertEqual(self.require("deployer", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.role("r17-qualifier"), "manager")
+        self.assertEqual(self.require("manager", "r17-qualifier"), "r17-qualifier")
+        # Only the deployer role: no manager, orchestrator or lead right comes with it.
+        for role in ("manager", "orchestrator", "lead"):
+            with self.assertRaisesRegex(ValueError, f"is not recorded for role {role}"):
+                self.require(role, "dependable-orchestrator")
+
+    def test_an_unlisted_session_is_refused(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("h3-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "'h3-orchestrator' is not recorded for role manager"):
+            self.require(self.role("h3-orchestrator"), "h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role deployer"):
+            self.require("deployer", "h3-orchestrator")
+
+    def test_a_near_number_does_not_list_the_plan(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 1240")
+        self.brief("h3", "h3-orchestrator", "12, 24 and 1124")
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"), set())
+        self.assertEqual(self.role("dependable-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role manager"):
+            self.require("manager", "dependable-orchestrator")
+
+    def test_two_lanes_listing_the_plan_refuse_as_ambiguous(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("core", "core-orchestrator", "9, 124", release=17)
+        for call in (lambda: otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"),
+                     lambda: self.role("dependable-orchestrator"),
+                     lambda: self.role("r17-qualifier")):
+            with self.assertRaisesRegex(ValueError, "ambiguous deployer for plan 124"):
+                call()
+
+
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 
