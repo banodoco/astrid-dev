@@ -1,6 +1,6 @@
 # SWN-2a — Specify the reversible edit
 
-[Plan](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · [Sound vectors](audio.md) · [Lane brief](../../../releases/18/briefs/timeline-fit.md)
+[Plan](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · Sound vectors (`audio.md`) · [Lane brief](../../../releases/18/briefs/timeline-fit.md)
 
 This is a read-only trace of one edit: shortening the second use of a shared
 shot without touching the shot. It names the mounted App save path, the request
@@ -14,7 +14,7 @@ the point is listed as open and held for the owner in [section 8](#8-open-questi
 **Bases.** Agent `a70022ae4737bf099621141bc8e63423ddb9b47b` (the SWN-1 merge),
 App `ddea17442796d0f377be159846bd006687107d31`, Runtime
 `385d4b514cead624b710057d6acd88c32e97513c`. These are newer than the bases
-[SWN-2](audio.md) read (Agent `f7efe996`, App `bf30631f`, Runtime `6887d5ff`):
+SWN-2 read (Agent `f7efe996`, App `bf30631f`, Runtime `6887d5ff`):
 the projection and validation lines it cites were re-read here at the newer
 pins and the line numbers below are those of the newer pins. The sound vectors
 and every SWN-1 assertion are kept as written.
@@ -116,7 +116,7 @@ This is the SWN-1 `_cut` shape
 ([Agent](https://github.com/banodoco/astrid-agent/blob/a70022ae4737bf099621141bc8e63423ddb9b47b/tests/editing_conformance/test_doc_patch_occurrence_history.py#L106-L108)
 `tests/editing_conformance/test_doc_patch_occurrence_history.py:106-108`;
 command envelope `tests/editing_conformance/test_doc_patch_v2.py:30-42`) with
-the numbers of [vector V4](audio.md): u2 runs [72,144) frames, which is
+the numbers of vector V4: u2 runs [72,144) frames, which is
 3000 ms at 24 fps; twelve frames off the end leaves [72,132), 2500 ms. The
 `before` value is read from the current document, never typed in.
 
@@ -165,7 +165,7 @@ and validates u2's own authoring copy of the child clip list against it
 of the baseline document, kept only when `source_mapping` shows the same shot
 and internal timeline (`:1024-1037`); it is also dropped unless the placement
 `shot_id` and the candidate `project_id` and `timeline_id` still match the
-baseline (`validation.py:1034-1036` sets `baseline_internal = {}`), with u2's
+baseline (`validation.py:1034-1037` sets `baseline_internal = {}`), with u2's
 old bound read from the baseline row (`:1038-1046`). The child did not change
 (`timing_changed` is false, `:514-515`) but the bound did (`:518`), so the
 check runs (`:519`) and the retained child clip, which ends after the new bound,
@@ -277,7 +277,7 @@ locates it. The shared child gain spelling is `volume` on both readers
 read 0.2 on the App and 1.0 on the Agent.
 
 V7 (explicit bus) is the only vector that may name a shared destination
-([audio](audio.md), Reading the vectors downstream). No pinned source has a
+(audio.md, Reading the vectors downstream). No pinned source has a
 spelling for it, so it is carried to R19 under Lead decision (c) with open
 spellings 2 and 5; no R18 projection writes a bus field (open question 5).
 
@@ -300,7 +300,7 @@ u2 would stop placing the shared shot and place a fork of it. A `doc.patch` on
 `internal-revision:<id>` goes further: both uses have authoring ids distinct
 from the source (`authoring_bundle.py:264-274`), so both changed copies are
 materialized separately (`:1198-1203`) and neither is relinked to the original
-images (`commit.py:338-339`); after it, each use places its own fork. The window cut
+images (`commit.py:338-343`); after it, each use places its own fork. The window cut
 is the only one of the three that changes one use while both uses keep placing
 the same shot.
 
@@ -341,7 +341,8 @@ would own a change; none is proposed as decided.
    and the bound did. Whether those two together are enough to admit the cut,
    and whether a cut that begins after a child clip starts (the clip is then
    dropped entirely, Agent `shot_composition_projection.py:452-453`, App
-   `shotCompositionProjection.ts:581`) is legal, is for RS1 and SWN-3.
+   `shotCompositionProjection.ts:581`) is legal, is for SWN-3, which
+   implements RS1 Finding 5.
 2. **Reader disagreement (App; Runtime if a durable marker is chosen).** The
    App reader ignores the authored window (section 4). Once SWN-3 admits the
    cut, an App client at or before `ddea1744` shows a different picture from the
@@ -356,7 +357,7 @@ would own a change; none is proposed as decided.
    (`shotCompositionAdapter.ts:232-233`); the Agent's SWN-1 fixture carries it
    as a `{start, end}` object. V5 depends on this and the pinned sources do
    not say which is canonical.
-5. **Open spellings 1 to 5 of [audio](audio.md).** Linked marker, bus
+5. **Open spellings 1 to 5 of audio.md.** Linked marker, bus
    destination, instance key, per-use audio override and bus gain rule remain
    as SWN-2 left them. The instance key is located (section 7) and the child
    gain spelling is settled in section 5 (`volume` on both readers; RS1.6,
@@ -390,15 +391,16 @@ would own a change; none is proposed as decided.
    `placement.move` moves a child clip and refuses a move past the occurrence
    duration (`native_placement_commands.py:46-50`). An occurrence `start_ms`
    is writable only by `doc.patch` and must be non-negative
-   (`validation.py:1014-1016`). Not requested by this card; named for RS1.
+   (`validation.py:1014-1016`). Not requested by this plan; named for
+   completeness.
 8. **Occurrence gain and mute.** Both projections read `gain` and `muted`
    from the occurrence row (section 5), and no validation rule at the pin names
    them. Whether they are authorable on a row is unstated; no vector needs it.
 9. **The mounted gesture (App, SWN-4 and SWN-4a).** No production gesture reaches
    an occurrence window at `ddea1744` (section 1). The mounted undo is the
-   handoff's (section 3); `DataProvider.undoTimeline` is the only other App
-   inverse builder, and the `commitSession.ts` undo is likewise unmounted at
-   the pin.
+   handoff's (section 3); `DataProvider.undoTimeline` is the unmounted
+   second inverse builder, and the `commitSession.ts` undo is likewise
+   unmounted at the pin.
 
 **Shared schema writers.** The request in section 2 needs none of them: it uses
 `doc.patch` version 1 as it stands.
