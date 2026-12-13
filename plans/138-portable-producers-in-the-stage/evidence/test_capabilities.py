@@ -37,7 +37,15 @@ REQUIRED_TOKENS = [
     '"preview": "blocked", "browserExport": "blocked", "workerExport": "supported"',
     "864000",
     "600 s",
+    "no installed Python RGBA producer exists at these shas",
+    "**Decision needed (route to the Lead).**",
+    "custom effects can't travel yet",
+    "_text_binding_media",
+    "ffmpegAdapter: audio-reactive-colour/v1",
+    "**That install was not built in this card.**",
 ]
+
+AUDIO_REACTIVE = "audio-reactive-colour"
 
 
 def problems(recipe: dict) -> list[str]:
@@ -93,6 +101,14 @@ def problems(recipe: dict) -> list[str]:
         out.append("python renderability pin mismatch")
     if python["portable_approved_copy"] != "held":
         out.append("python portable claim must stay held")
+    # No installed Python producer exists at the pinned shas: the recipe must
+    # not claim one, and the record's verdict row must say registration is not pinned.
+    if python.get("installed") is not False or python.get("registration_pinned") is not False:
+        out.append("python example must be recorded as not installed and not registration-pinned")
+    if "| Python RGBA | **No.**" not in RECORD:
+        out.append("capabilities.md verdict row must mark Python registration as not pinned")
+    if managed.get("registration_pinned") is not True:
+        out.append("managed-file registration must be pinned")
 
     remotion = examples["remotion-js"]
     if remotion["element"]["runtime"] != {"adapter": "remotion"}:
@@ -105,6 +121,28 @@ def problems(recipe: dict) -> list[str]:
         out.append("remotion renderability pin mismatch")
     if remotion["portable_approved_copy"] != "held":
         out.append("remotion portable claim must stay held")
+    if remotion.get("registration_pinned") is not True:
+        out.append("remotion registration must be pinned")
+    # The Remotion example must use a timeline shape that routes to Remotion,
+    # never the FFmpeg audio-reactive specialization (exactly the effect at 0
+    # plus one audio clip on one visual and one audio track).
+    shape = remotion["timeline"]
+    track_kinds = {track["id"]: track["kind"] for track in shape["tracks"]}
+    clips_by_id = {item["clip"]["id"]: item["clip"] for item in recipe["examples"]}
+    shape_clips = [clips_by_id.get(clip_id) for clip_id in shape["clip_ids"]]
+    if None in shape_clips or remotion["clip"]["id"] not in shape["clip_ids"]:
+        out.append("remotion timeline must reference recipe clips including the remotion clip")
+    else:
+        if any(track_kinds.get(clip["track"]) is None for clip in shape_clips):
+            out.append("remotion timeline clip on an undeclared track")
+        if "audio" in track_kinds.values():
+            out.append("remotion timeline must have no audio track (FFmpeg specialization shape)")
+        if any(clip.get("clipType") == "py-square" for clip in shape_clips):
+            out.append("remotion timeline must have no Python element")
+        if [clip.get("clipType") for clip in shape_clips].count(AUDIO_REACTIVE) != 1:
+            out.append("remotion timeline must hold exactly one audio-reactive-colour clip")
+    if shape.get("renderer") is not None:
+        out.append("remotion timeline must leave the renderer unnamed (default routing)")
     params = remotion["clip"]["params"]
     if not _COLOR.match(params["initialColor"]):
         out.append("remotion initialColor must be a hex colour")
@@ -145,6 +183,21 @@ class CapabilitiesPinTest(unittest.TestCase):
     def test_bad_python_mode_is_detected(self) -> None:
         recipe = json.loads(json.dumps(RECIPE))
         recipe["examples"][1]["element"]["runtime"]["mode"] = "stream"
+        self.assertTrue(problems(recipe))
+
+    def test_python_claimed_installed_is_detected(self) -> None:
+        recipe = json.loads(json.dumps(RECIPE))
+        recipe["examples"][1]["installed"] = True
+        self.assertTrue(problems(recipe))
+
+    def test_remotion_specialization_shape_is_detected(self) -> None:
+        recipe = json.loads(json.dumps(RECIPE))
+        recipe["examples"][2]["timeline"]["tracks"].append({"id": "audio", "kind": "audio"})
+        self.assertTrue(problems(recipe))
+
+    def test_unpinned_app_plan_137_is_detected(self) -> None:
+        recipe = json.loads(json.dumps(RECIPE))
+        recipe["bases"]["app_release_18_plan_137"] = "f" * 40
         self.assertTrue(problems(recipe))
 
     def test_unheld_binding_is_detected(self) -> None:

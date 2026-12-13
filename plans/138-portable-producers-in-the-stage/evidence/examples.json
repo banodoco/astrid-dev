@@ -8,6 +8,7 @@
     "agent_release_18_plan_138": "0ad9e805e5e85b0a5341516dca82b86dbe88c9c7",
     "agent_provider_pin_release_17_plan_128": "d7fce4e35ece5bbc618c51fbf279a8f984b1157a",
     "app_release_18_main_and_plan_138": "ddea17442796d0f377be159846bd006687107d31",
+    "app_release_18_plan_137": "7dc99e49521fc40e4d2535af20ef51b2b239ac40",
     "runtime_release_18_main": "889a4159bb84699a6be51a7e886291446d3bb938"
   },
   "versions": {
@@ -54,13 +55,17 @@
         "sha256": "da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba",
         "archive_entry": "media/da94d4ef3c40cd117fc0cf55af00cf59322bfbdea4c43ccc97890df128e2ccba"
       },
+      "registration_pinned": true,
       "renderability": null,
       "approved_invocation": "none: playback reads the managed object itself",
       "portable_approved_copy": "bound"
     },
     {
       "id": "python-rgba",
-      "source": "installed Python RGBA producer (synthetic pack mirroring the Agent test fixture)",
+      "source": "NOT an installed example: no installed Python RGBA producer exists at the pinned Agent shas; this mirrors the Agent test fixture (py_fixture) to record the adapter contract an installed example must meet",
+      "installed": false,
+      "registration_pinned": false,
+      "held_reasons": ["no installed Python RGBA producer at these shas (owner decision: Plan 125 supplies one, or the demonstration uses the fixture)", "no legal managed-copy binding"],
       "element": {
         "id": "py-square",
         "kind": "effect",
@@ -123,8 +128,15 @@
           "events": [{"frame": 1, "color": "#3A7BD5"}, {"frame": 6, "color": "#D53A7B"}]
         }
       },
+      "registration_pinned": true,
+      "timeline": {
+        "renderer": null,
+        "tracks": [{"id": "video", "kind": "visual"}, {"id": "titles", "kind": "visual"}],
+        "clip_ids": ["pg1-managed-clip", "pg1-remotion-clip"],
+        "why": "no audio clip and no Python element: default choose_renderer refuses audio-reactive-colour on FFmpeg (allow_audio_reactive=False) and renders the whole timeline with rendering.remotion; the FFmpeg sendcmd specialization (ffmpegAdapter audio-reactive-colour/v1) takes only exactly this effect at 0 plus one audio clip under a selected rendering.ffmpeg"
+      },
       "renderability": {"preview": "supported", "browserExport": "supported", "workerExport": "supported"},
-      "approved_invocation": "explicit film render only: elements._render_with_remotion -> remotion backend _protocol_render (rendering.remotion)",
+      "approved_invocation": "explicit film render only, renderer not named: routing.choose_renderer -> rendering.remotion whole-timeline _protocol_render",
       "portable_approved_copy": "held"
     }
   ],

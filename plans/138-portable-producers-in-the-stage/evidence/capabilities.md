@@ -5,28 +5,35 @@ Plan 138 · [Tasks](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md)
 
 13 December 2026. This file pins the three examples PG-2, PG-3 and PG-4 consume:
 a managed file with no producer, an installed Python RGBA producer, and a
-registered JavaScript composition via Remotion. Every fact below was read at
+registered JavaScript composition via Remotion. Two are pinned. The Python one
+is not: **no installed Python RGBA producer exists at these shas** — only the
+Agent test fixture (`packId: py_fixture`), which exercises the adapter but is
+not an installed example (see Example 2 and Missing paths, which routes the
+decision to the Lead). Every fact below was read at
 the exact commits in the bases table. No product command ran from Dev for this
 record, and nothing here changes shipping code or installed behaviour. The
 machine-readable recipe is [examples.json](examples.json);
 [test_capabilities.py](test_capabilities.py) re-derives its digests and checks
 this record against it.
 
-**Install reading.** Per the Lead DECISION recorded in [inputs](../inputs.md),
-PG-1 reads a source-built install — Agent, App and Runtime from
+**Install reading.** The Lead DECISION recorded in [inputs](../inputs.md)
+asked for a sandbox source-built install — Agent, App and Runtime from
 `release/18/main` plus the current `release/18/plan-137` and
 `release/18/plan-138` heads — not the Release 18 candidate, which does not
-exist until the freeze. Every installed path, version and resource baseline
-below is therefore recorded as a claim left: source-built install, re-read on
-the Release 18 candidate in TF-3. The installed replay in qualification
-remains the proof of record.
+exist until the freeze. **That install was not built in this card.** No
+product command ran from Dev; every fact below was read from source and tests
+at the pinned shas (`git show` / `git grep`), not from an installed tree.
+Building that install and replaying these readings on it is a claim left, as
+is re-reading every installed path, version and resource baseline on the
+Release 18 candidate in TF-3. The installed replay in qualification remains
+the proof of record.
 
 ## Verdicts
 
 | Example | Registration pinned | Portable approved copy |
 | --- | --- | --- |
 | Managed file | Yes: managed asset identity below | **Bound.** The asset digest is publication media by construction. |
-| Python RGBA | Yes: descriptor, entry contract, renderability below | **Held.** No legal binding from saved bundle to approved copy exists on the tuple. |
+| Python RGBA | **No.** No installed Python RGBA producer at these shas; the adapter contract below is read from the test fixture (`py_fixture`), which is not an installed example | **Held.** No installed example to carry (owner decision in Missing paths), and no legal binding from saved bundle to approved copy exists on the tuple. |
 | Remotion JavaScript | Yes: descriptor, registry generation, renderability below | **Held.** Same missing binding. |
 
 The held verdict is a finding, not a gap in this record. The Runtime clip
@@ -35,8 +42,9 @@ do not (see Missing paths). Even at the Plan 128 provider pin, no declared
 managed-copy binding exists in the publication manifest, ZIP writer or import
 remap, so an approved copy cannot yet travel as a declared dependency. The
 portable claim for the two editable examples stays held until its owner joins
-the provider and the binding is decided. Section "Approved-copy trace" gives
-the step-by-step evidence.
+the provider and the binding is decided; the Python example is held in addition because no
+installed Python producer exists to carry. Section "Approved-copy trace"
+gives the step-by-step evidence.
 
 ## Bases
 
@@ -48,7 +56,20 @@ the step-by-step evidence.
 | Agent | `release/18/plan-138` | `0ad9e805e5e85b0a5341516dca82b86dbe88c9c7` |
 | Agent provider pin (not in tuple) | `release/17/plan-128` | `d7fce4e35ece5bbc618c51fbf279a8f984b1157a` |
 | App | `release/18/main` = `release/18/plan-138` | `ddea17442796d0f377be159846bd006687107d31` |
-| Runtime | `release/18/main` | `889a4159bb84699a6be51a7e886291446d3bb938` |
+| App | `release/18/plan-137` | `7dc99e49521fc40e4d2535af20ef51b2b239ac40` |
+| Runtime | `release/18/main` (no Runtime `plan-137` or `plan-138` branch exists) | `889a4159bb84699a6be51a7e886291446d3bb938` |
+
+App `release/18/plan-137` is not `ddea1744`: it is `ddea1744` plus four
+ARC-5 commits (`fcf63299`, `0e1e2156`, `f35f8eb1`, `7dc99e49`) that change
+`src/tools/video-editor/lib/timeline-transfer.ts` (and its test) and
+`pages/VideoEditorPage.tsx`. App export and import writer facts below are
+read at `7dc99e49` and say so; `AstridElementParams.tsx` is unchanged between
+the two App shas. Plan-136 heads are not part of the DECISION's install and
+are not pinned: App `release/18/plan-136` (`19bdcce7`) and Agent
+`release/18/plan-136` (`7f0e4a50`) are not ancestors of their
+`release/18/main` or `plan-137` heads (not landed); Runtime
+`release/18/plan-136` equals Runtime main `889a4159`. If plan-136 lands
+before TF-3, TF-3 re-reads on the candidate as for every other fact.
 
 Blob identity was checked, not assumed. `python_adapter.py`, `invocation.py`
 and both PG-3-listed test files are byte-identical at Agent main, plan-137
@@ -101,9 +122,27 @@ enters `dependency_manifest.media` (below) and travels in the ZIP as
 legal portable binding, proven against the ARC-2 P4 shape in the trace
 section.
 
-## Example 2 — installed Python RGBA producer
+## Example 2 — Python RGBA producer: no installed example at these shas
 
-Recipe id `python-rgba`. Descriptor facts read at Agent plan-138
+**There is no installed Python RGBA producer at these shas.** `git grep -E
+'adapter:\s*python'` over `*.yaml`/`*.yml` has zero matches at Agent
+`c4253d8d` (main), `7ae3c7fd` (plan-137), `0ad9e805` (plan-138) and
+`d7fce4e3` (provider pin). Across all files the pattern occurs only in
+`tests/packs/rendering/test_python_element_adapter.py` and, at the three
+tuple shas, `renderers/ffmpeg/python_adapter.py` (at the pin,
+`docs/contracts/render-backend-v1.md` instead). The only Python-adapter
+element is the synthetic test fixture written by that test (`packId:
+py_fixture`, element `py-square`). It exercises the adapter; it is not an
+installed example and has no pack registration in any shipped `pack.yaml`.
+Nearby candidates are not substitutes: Plan 125's stage-1 Python element lives
+in astrid-marketing's `resources/video` pack, outside the Agent install; Plan
+128 CR-6's `hello_renderer` example is a pack renderer (not `adapter: python`)
+under `tests/fixtures/renderer_packs/`, present only at the provider pin
+`d7fce4e3`. Registration is therefore **not pinned**, and the portable claim
+for this example is held for that reason as well as the missing binding.
+
+Recipe id `python-rgba` records the adapter contract an installed example would
+have to meet, mirroring the fixture. Descriptor facts read at Agent plan-138
 (`tests/packs/rendering/test_python_element_adapter.py` fixture and
 `astrid/core/element/schema.py`):
 
@@ -158,6 +197,28 @@ other keys. The neighbouring registered elements at the pin are
 `slide-left`, `slide-up`, `type-on`; `fade` is a source-less host wrapper
 with default `durationFrames: 12` and no pack component file.
 
+**Which timeline shape goes through Remotion.** This element also has an
+FFmpeg specialization (`element.yaml` `ffmpegAdapter: audio-reactive-colour/v1`;
+`renderers/ffmpeg/audio_reactive_colour.py`, dispatched at
+`renderers/ffmpeg/run.py:357-378`; identical at all three tuple shas).
+`audio_reactive_colour.match_and_validate` accepts only a timeline of exactly
+two clips — this effect at timeline zero on the sole visual track plus one
+audio media clip at zero on the sole audio track — and only when
+`rendering.ffmpeg` is the selected renderer (its `support()` keeps
+`allow_audio_reactive=True`). That shape bypasses Remotion through an FFmpeg
+`sendcmd` render. Default routing (`astrid/core/rendering/routing.py`
+`choose_renderer`, used by `host_render_support.py:67` and the render task
+adapter) calls `structural_reasons(..., allow_audio_reactive=False)` for both
+the media and element-pass checks, so any timeline containing this clip kind
+is refused by FFmpeg and, when Remotion is available, rendered whole-timeline
+by `rendering.remotion` (`renderers/remotion/run.py` `_protocol_render`); when
+Remotion is unavailable, FFmpeg is returned and fails with its own reasons.
+The PG-1 Remotion recipe therefore uses the shape that goes through Remotion:
+the managed plate on track `video` and this effect at 1 s (hold 1 s) on track
+`titles`, **no audio clip and no Python element**, renderer not named
+(`timeline` in the `remotion-js` recipe). It must not be reduced to the
+two-clip effect-plus-audio shape, which a selected FFmpeg renderer would take.
+
 Registration is generated, not hand-written.
 `astrid/core/rendering/_effect_registry.py` (`scripts/gen_effect_registry.py`
 is its CLI shim) discovers pack elements with `discover_plugins`, skips
@@ -172,10 +233,12 @@ package: `_public_registry_ids` runs Node
 `TOOLS_DIR/remotion`) and evaluates `resolveElementRegistries(DEFAULT_THEME)`
 from `@banodoco/timeline-composition/registries`. Source-less public winners
 resolve through the composition registry (`selectOwnedEffect` /
-`PUBLIC_EFFECT_REGISTRY`), never through the pack alias. Render dispatch is
-`elements._render_with_remotion` into the Remotion backend
-(`rendering.remotion`, backend version `1.0.0`); `elements.renderer_digest`
-keys that path on the pass version, backend version, composition id
+`PUBLIC_EFFECT_REGISTRY`), never through the pack alias. For this example the
+render is whole-timeline in the Remotion backend (`rendering.remotion`,
+backend version `1.0.0`), as routed above. Remotion elements that FFmpeg's
+element pass accepts (the hybrid route) instead render per window through
+`elements._render_with_remotion`; `elements.renderer_digest` keys that window
+path on the pass version, backend version, composition id
 (default `TimelineComposition`), the project `package-lock.json` digest and
 the project `src` tree digest excluding generated registries.
 
@@ -245,7 +308,17 @@ Publication media, ZIP and import remap (Agent plan-137):
 `export_plan` opens the saved bundle, strips workstation paths positionally
 (`_strip_machine_paths`, extension data carried verbatim), compiles it with
 `compile_authoring_candidate` and takes `publication.dependency_manifest.media`
-as `{media_id, content_digest}` rows. Each row is re-verified against Runtime
+as `{media_id, content_digest}` rows. Two further rules matter to PG-5
+(`astrid/sdk/timeline_export.py:441-451` at `7ae3c7fd`). First, after
+`inventory_elements`, `export_plan` refuses any element whose `packId` starts
+with `project_` ("This timeline uses custom effect … from a project pack;
+custom effects can't travel yet.") — so a timeline using a user-installed
+project-pack Python element cannot be exported at all at this sha (the same
+refusal is at Agent main and plan-138, line 306), before any binding
+question arises. Second, it appends shot text-binding media beyond
+`dependency_manifest.media`: `_text_binding_media` collects
+`shots.*.payload.text_bindings[].media_id` (or `mediaId`) and adds each
+digest not already known as a `{media_id}` row. Each row is re-verified against Runtime
 object metadata (verified flag, id, digest, size) before it enters
 `manifest.media` as `{sha256, size, media_type, original_name}`.
 `inventory_elements` records element dependencies as
@@ -260,9 +333,19 @@ descriptors and revision mismatches before any candidate is built,
 `timeline.json`, `prepare_import` copies content under fresh shot identities,
 carries media identities unchanged, and `_rewrite_transcript_references`
 remaps only the declared `/parent/config/bundle/transcriptReferences`
-associations. The App writers mirror the same entry names
-(`exportTimelineArchive` / `importTimelineArchive` in
-`timeline-transfer.ts`, stored ZIP via `timeline-transfer-zip.ts`).
+associations. The App writers, read at App plan-137 `7dc99e49`, mirror the
+same entry names (`exportTimelineArchive` at `timeline-transfer.ts:350`,
+`importTimelineArchive` at `:656`; stored ZIP via `timeline-transfer-zip.ts`;
+at `ddea1744` the same functions sit at `:158` and `:388`). Plan-137 ARC-5
+adds, on export: an optional share-selection review (`deriveShareSelection`,
+referenced transcripts selected by default, `initialShareChoice` /
+`backupShareChoice`) that re-reads `rendering.timeline_export_plan` after the
+choice and refuses before any destination is touched if the plan moved;
+transcripts are filtered by the choice while every plan media row is still
+written (`shareChoiceEntries`); and `mediaObjectStream` verifies each media
+stream's SHA-256 incrementally, erroring the export on a mismatch before the
+file is closed or downloaded. Import-side entry handling (`media/<hex>`
+lookup, `manifest.json` upload) is unchanged between the two App shas.
 
 Binding verdict, against the ARC-2 P4 documented shape (declared
 `/assets/0/managedCopy {digest, entry}` beside an undeclared extra file):
@@ -307,8 +390,12 @@ composited over black; cache records report `cache_hit` false then true on
 repeat, a hit after a pure position move, and misses with new keys after a
 parameter change, a `.py` source edit and a declared-closure change; a mixed
 Remotion/Python/media timeline invokes the Remotion window renderer exactly
-once; failed windows (short, crash, wrong size, timeout at the 1.5 s test
-override) name the element and clip and cache nothing. The production
+once; failed windows (short, crash, wrong size) name the element and clip,
+and those three cases assert that no window `.mov` is cached; the timeout
+case (1.5 s test override) asserts only the error naming `'py-square'`, its
+clip and the 1.5 s timeout — that a timed-out window caches nothing is not
+asserted. These receipts are from the `py_fixture` test pack, not an
+installed example. The production
 timeout default remains 600 s. Cold and warm host cost (elapsed, CPU, peak
 memory, scratch, retained bytes, retries) is method-pinned by
 [journey](../journey.md) local check 4 and is not measured here: no product
@@ -317,29 +404,45 @@ never as zero.
 
 ## Missing paths
 
+**Decision needed (route to the Lead).** D1 asks PG-1 to demonstrate an
+*installed* Python RGBA producer, and none exists at these shas (Example 2).
+Either the owner of the Python element adapter, Plan 125
+(element-runtime-adapters, EA-1/EA-2), supplies an installed Python RGBA
+example with its pack registration (`element.yaml` with
+`runtime: {adapter: python, …}` listed in a shipped `pack.yaml`) on a
+Release 18 head, or the demonstration uses the `py_fixture` test fixture and
+says so. The choice is the owner's, not this card's: new execution
+mechanisms go back to the owner, and PG-1 does not invent a producer. Until
+it is made, the Python example's registration is not pinned and its portable
+claim is held.
+
 | Path | Tuple status | Provider-pin status | Owner |
 | --- | --- | --- | --- |
+| Installed Python RGBA example (`adapter: python` element registered in a shipped pack) | Absent: zero `adapter: python` YAML matches at `c4253d8d`, `7ae3c7fd`, `0ad9e805`; only the `py_fixture` test fixture | Absent at `d7fce4e3` (Plan 128 `hello_renderer` is a pack renderer test fixture, not `adapter: python`) | Plan 125 (Python element adapter); owner decision above |
 | `invoke_host_clip_render`, `lookup_clip_copy`, `_prepare_clip_render_inputs`, `_invoke_clip_render` (Agent `astrid/sdk/invocation.py`) | Absent at main and plan-138; Runtime route import would fail | Present at `d7fce4e3` (lines 1258, 1360, 1425, 1477) | Plan 128 CR-3/CR-3d join to `release/18/main` |
 | `execute_clip_task`, `_clip_identity`, `_encode_clip_copy` (Agent `task_adapter.py`) | Absent; tuple adapter is film-export only | Present at `d7fce4e3` (lines 681, 711, 744) | Plan 128 CR-3/CR-3d |
 | Pack actions `clip_check` / `clip_copy` | Absent (0 matches in tuple `pack.yaml`) | Present at `d7fce4e3` | Plan 128 CR-3/CR-3d |
 | Python child helper `_communicate_owned` | Absent (tuple adapter inlines subprocess handling) | Present at `d7fce4e3` (`python_adapter.py:284`) | Plan 128 provider join |
 | Quality in copy identity (preview vs full) | Runtime freeze accepts `quality` at main; Agent identity has no quality field at the pin | Same at pin; EA-2f owns the join | Plan 125 EA-2f |
 | Automatic preview scheduling after commit | Absent | Absent at pin | Plan 125 EA-2g |
-| App clip-copy client and status display | Absent at App `ddea1744` (no `clipCopyClient`) | n/a (App pin is the tuple) | Plan 128 CR-5 / Plan 125 EA-2h |
+| App clip-copy client and status display | Absent at App `ddea1744` and `7dc99e49` (no `clipCopyClient`) | n/a (App pins are the tuple) | Plan 128 CR-5 / Plan 125 EA-2h |
+| Export of a project-pack (`project_*`) element | Refused by `export_plan` at Agent `7ae3c7fd` (line 443) and at main and plan-138 (line 306) ("custom effects can't travel yet") | n/a | No owner named in the Plan 138 inputs; PG-5 consumes it as a refusal case, and lifting it is a contract decision for the Lead |
 | Declared managed-copy binding in bundle, manifest, ZIP, import | Absent; synthetic ARC-2 shape only | Absent at pin as well | Contract decision with owners above; PG-5/TF-4 consume |
 
 ## How downstream cards consume this file
 
 | Card | Pins taken from here |
 | --- | --- |
-| PG-2 | Example descriptors, renderability values and parameter paths; source-only example exposes no controls; no invocation on selection. |
+| PG-2 | Example descriptors, renderability values and parameter paths; source-only example exposes no controls; no invocation on selection. The Python descriptor is the fixture's until the owner decides (Missing paths). |
 | PG-2a | `AstridElementParams` / `resolveAstridElementParamDescriptor` commit seam and its stale-identity refusal. |
 | PG-3 | Provider-pin functions (`lookup_clip_copy`, `_clip_identity`, `execute_clip_task`, `freeze_clip_render_request`) and the held binding; fixtures at the pin until the join lands. |
 | PG-4 | Baseline receipts, canvas and frame math, timeout and cache counters; host cost method from the journey. |
-| PG-5 | Publication-media membership rule, ZIP entry names, import refusal and remap rules; the held binding as an explicit rejection case. |
+| PG-5 | Publication-media membership rule (plus shot text-binding media), the `project_*` pack export refusal, ZIP entry names and App plan-137 writer behaviour, import refusal and remap rules; the held binding as an explicit rejection case. |
 
-Claims left: source-built install, re-read on the Release 18 candidate in
-TF-3 (every path, version and baseline above); FFmpeg, Pillow and numpy host
+Claims left: building the sandbox source-built install (not performed in
+this card) and replaying these readings on it; re-read on the Release 18
+candidate in TF-3 (every path, version and baseline above); the installed
+Python RGBA example, pending the owner decision in Missing paths; FFmpeg, Pillow and numpy host
 versions; cold and warm host measurements; the browser alpha format witness
 (Plan 125 EA-3b — the pin encodes VP9 `yuva420p` clip copies); the provider
 join to `release/18/main` and the declared-copy contract decision, which
