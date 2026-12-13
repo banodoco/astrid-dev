@@ -587,7 +587,59 @@ def publish_result(spec, result, no_post, before_post):
                     result["comment"] = url
             except (OSError, subprocess.SubprocessError):
                 result["post_failed"] = True
+        if result.get("post_failed"):
+            # Keep the holder-signed post. Posting it by hand under the orchestrator's name makes
+            # `task accept` refuse it (the READY-PROOF author must be the holder), which forced
+            # release-and-re-claim workarounds (12-13 Dec 2026). `ember_runner.py repost` sends this exact body.
+            try:
+                result["post_file"] = str(save_unposted(spec, result["post"]))
+            except OSError:
+                pass
     return result
+
+
+UNPOSTED_DIR = DEFAULT_CACHE_DIR / "unposted"
+_MESSAGE_ID_RE = re.compile(r"(?m)^message_id: (\S+)$")
+
+
+def save_unposted(spec, post: str, directory: Path | None = None) -> Path:
+    """Save a board post whose delivery failed or is uncertain, with its board, for `repost`."""
+    directory = directory or UNPOSTED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    found = _MESSAGE_ID_RE.search(post)
+    name = found[1] if found else uuid.uuid4().hex
+    path = directory / f"{name}.json"
+    path.write_text(json.dumps({"board_number": spec.board_number, "board_url": spec.board_url,
+                                "saved_at": int(time.time()), "post": post}, indent=2))
+    return path
+
+
+def _board_has_message(board_number: int, message_id: str, since_epoch: int) -> str:
+    """The URL of a board comment already carrying `message_id`, or "" (a timed-out post may have arrived)."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(0, since_epoch - 3600)))
+    listed = _run(["gh", "api", "--paginate",
+                   f"repos/{RECORDS_PROOF_REPO}/issues/{board_number}/comments?per_page=100&since={since}",
+                   "--jq", f'.[] | select(.body | contains("message_id: {message_id}\\n")) | .html_url'],
+                  timeout=120)
+    return next((line.strip() for line in (listed.stdout or "").splitlines() if line.strip()), "")
+
+
+def repost(path: Path) -> tuple[int, str]:
+    """Post a saved, holder-signed board message once. Returns (exit code, message)."""
+    saved = json.loads(Path(path).read_text())
+    post, board_number, board_url = saved["post"], int(saved["board_number"]), saved["board_url"]
+    found = _MESSAGE_ID_RE.search(post)
+    if not found:
+        return 2, f"{path}: no message_id header; refusing to post an unsigned body"
+    already = _board_has_message(board_number, found[1], int(saved.get("saved_at") or 0))
+    if already:
+        return 0, f"already posted: {already}"
+    spec = type("Spec", (), {"board_number": board_number, "board_url": board_url})()
+    url = _post_comment_rest(spec, post)
+    if not url:
+        return 1, "post failed; the file is kept, try again"
+    Path(path).rename(Path(path).with_suffix(".posted.json"))
+    return 0, f"posted: {url}"
 
 
 def _post_comment_rest(spec, body: str) -> str:
@@ -980,6 +1032,14 @@ def run_card(
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["repost"]:
+        reposter = argparse.ArgumentParser(prog="ember_runner.py repost",
+                                           description="Post a saved holder-signed board message once.")
+        reposter.add_argument("post_file", type=Path)
+        code, message = repost(reposter.parse_args(argv[1:]).post_file)
+        print(message, file=sys.stderr if code else sys.stdout)
+        return code
     parser = argparse.ArgumentParser(description="Run one astrid-dev card in a headless Muse Ember worker.")
     parser.add_argument("plan", help="Plan number (e.g. 126)")
     parser.add_argument("card", help="Card id (e.g. TS-2)")
@@ -1022,8 +1082,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(json.dumps({k: v for k, v in result.items() if k != "post"}, indent=2))
     if result.get("post_failed"):
-        print("ember_runner: the board post failed; the proof and branch are intact, post the READY-PROOF by hand",
-              file=sys.stderr)
+        hint = (f"run `scripts/ember_runner.py repost {result['post_file']}`" if result.get("post_file")
+                else "post the saved holder-signed body; do not re-sign it under your own name")
+        print(f"ember_runner: the board post failed; the proof and branch are intact: {hint}", file=sys.stderr)
     # A green proof whose only failure was the board post is not a failed card: the JSON carries post_failed.
     return 0 if result["status"] == "READY-PROOF" else 1
 
