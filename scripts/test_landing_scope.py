@@ -152,7 +152,7 @@ class ReportTests(unittest.TestCase):
         scope = ("Runtime only. Serialize ServiceSupervisor._attempt in runtime_protocol/services.py, "
                  "daemon.py instance binding and focused tests. Writer branch: `task/38/38-L9-2`.")
         self.assertEqual(ls.scope_paths(scope), {None: ["runtime_protocol/services.py", "daemon.py"]})
-        get = fake_api("task/38/38-L9-2", [commit("a", "38-L9: bind the owner")],
+        get = fake_api("release/18/plan-38", [commit("a", "38-L9: bind the owner")],
                        ["runtime_protocol/services.py", "runtime_protocol/daemon.py", "tests/test_l9.py"],
                        number=170)
         lines, ok = ls.report(38, "38-L9", scope, "banodoco/astrid-runtime", 170, get)
@@ -174,6 +174,15 @@ class ReportTests(unittest.TestCase):
         lines, ok = ls.report(128, "CR-3d", scope, "banodoco/astrid-runtime", 168, get, allow=tuple(files))
         self.assertTrue(ok, lines)
         self.assertIn("every file is allowed by name", " ".join(lines))
+
+    def test_a_task_branch_into_a_release_main_flags(self):
+        # astrid-runtime#170 came from task/38/38-L9-2; its landing reference job refused it.
+        get = fake_api("task/38/38-L9-2", [commit("a", "38-L9: bind")], ["runtime_protocol/services.py"],
+                       number=170)
+        lines, ok = ls.report(38, "38-L9", "`runtime_protocol/services.py`", "banodoco/astrid-runtime", 170, get)
+        self.assertFalse(ok)
+        self.assertIn("must come from release/18/plan-<PP> or release/18/<topic>, not task/38/38-L9-2",
+                      " ".join(lines))
 
     def test_listings_are_paged_and_an_incomplete_listing_flags(self):
         commits = [commit("e", f"EA-2f: step {i}") for i in range(130)]

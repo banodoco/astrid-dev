@@ -121,6 +121,13 @@ def report(plan, card, scope, repository, number, get, allow=()):
              f"Files changed: {len(files)}; in card scope: {len(files) - len(outside) - len(allowed)}; "
              f"allowed by --allow: {len(allowed)}; out of scope: {len(outside)}"]
     problems = []
+    base_ref, head_ref = pull["base"]["ref"], pull["head"]["ref"]
+    release = re.fullmatch(r"release/(\d+)/main", base_ref)
+    if release and not head_ref.startswith(f"release/{release[1]}/"):
+        # The product repositories' `landing reference` job refuses it after a full CI run
+        # (astrid-runtime#170 from task/38/38-L9-2, 13 Dec 2026).
+        problems.append(f"a pull request into {base_ref} must come from release/{release[1]}/plan-<PP> "
+                        f"or release/{release[1]}/<topic>, not {head_ref}")
     if not patterns and outside:
         # With every changed file named by --allow the acceptance is explicit; otherwise nothing
         # declares where this card may write (CR-3d's Scope is prose only, #2696 7664895245).
