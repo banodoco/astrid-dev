@@ -8,6 +8,8 @@ description: The deployer's tick for normal (N) cards, run as Muse Ember workers
 
 If Roles says `- **Programmatic dispatch:** on`, use the [dispatcher setup and combined limits](../../../docs/task-dispatch.md) and [orchestrator recovery procedure](../orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). Preserve unpushed work. Skip the chat tick, retries and cleanup below.
 
+In a lane hosted in a Claude Code cloud session with no deployer, the orchestrator runs steps 3 to 5 itself, and its worktrees, keep-awake and disk follow [run in a Claude Code cloud session](../../shared/workstreams/run-in-claude-code-cloud.md#run-workers); the ChatGPT parts below do not apply.
+
 Use this workstream at each tick of a [chat deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
 
 Two ideas cover the cases the steps don't:
