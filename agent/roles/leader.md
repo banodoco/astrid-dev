@@ -47,7 +47,7 @@ Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master d
 
 To take over a running release, follow [take over as Lead](leader/take-over-as-lead.md).
 
-Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures.
+Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures. When the owner asks to pause a release, or part of one, follow [pause a release](../shared/workstreams/pause-a-release.md).
 
 ## Always: Lead responsibilities
 
@@ -125,6 +125,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Pause a release](../shared/workstreams/pause-a-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
