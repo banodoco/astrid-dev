@@ -100,6 +100,50 @@ No live GPU venue is authorized. Every cell is **NOT RUN / unqualified-live**; n
 | Windows | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | Linux | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
+### Draft support matrix, QP-2 (12 Dec 2026): draft for owner signature, not a verdict
+
+Status words, kept apart on purpose:
+
+- **Required**: proof is required; it is not a pass.
+- **Unknown**: no fact is recorded.
+- **NOT RUN**: the R17 proof was not attempted.
+- **Unqualified-live**: needs a live GPU or paid run that is not authorized.
+- **Unqualified-native**: a hosted runner cannot exercise it. Per the [Lead ruling](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7659289499) (item 5) such a cell is shown as *pending a native run*, arranged by the Lead with the owner; it is not treated as withdrawn.
+- **Unqualified-marked**: not proved at verdict time, not advertised as qualified, support not withdrawn.
+
+No row withdraws or weakens existing support; a support reduction still needs owner approval (D3). Proof venues below are proposals to the owner; no machine is authorized beyond what the rulings name.
+
+| Cell | Class | Proof venue (QP-3) | Today |
+| --- | --- | --- | --- |
+| Linux standard direct install; update, forced rollback, re-update, repair and removal; lived-in state and refusal witnesses | qualified-required | Real installed receipts on a Linux venue the Lead names (no machine is authorized yet); hosted Linux CPU may supplement | NOT RUN. Distro and version unknown. |
+| Windows 11 direct and portable where advertised; same lifecycle legs and witnesses as Linux (forced rollback, lived-in state, refusal) | qualified-required | Hosted Windows jobs under the [job-order attestation](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409054807); legs hosted runners cannot exercise are unqualified-native (pending native) | Hosted legs NOT RUN; native legs unqualified-native. Runner version unknown until a job is read. |
+| Apple Silicon macOS direct; same lifecycle legs and witnesses | qualified-required | Hosted macOS jobs where they can exercise it (runner architecture recorded when read); the rest unqualified-native (pending native) | Hosted legs NOT RUN; native legs unqualified-native. |
+| Linux CPU and existing compatible ComfyUI; default H3/NKD and existing generation workflows | qualified-required | Same Linux venue, CPU only: actual output and no-usable-target refusal | NOT RUN. CPU is not GPU proof. |
+| Existing ComfyUI Desktop, Portable, Git and Pinokio environments, each separately; managed Windows/Linux setup | qualified-required where applicable | Per route on the OS where it exists; one Windows managed route, not both. Setup through requirements preview is in scope; the 94-J apply-dependent end is **unqualified, waits for Plan 90 in Release 18** (do not call preview apply; [Lead](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7383909372)) | The eight Q2/Q4 cells in "Existing environment routes" above: NOT RUN; applicable OS per route unknown until the owner names it. |
+| Genuine Pinokio hosted and fully local by OS, and other existing install/update routes | existing-must-not-regress | Existing proof map first (09/38/122); full 10/30 programme deferred | Existing proof map: NOT RUN (QP-3). Which prior legs are proved: unknown. Any leg still unproved at verdict: unqualified-marked, not withdrawn. |
+| NVIDIA RTX 20/30/40/50 on Windows and Linux (eight cells) | proof-only; unqualified-live | No live venue. Code-path, CPU, fixture and prior recorded evidence only | All eight cells NOT RUN. No GPU authority. |
+| Existing Apple Silicon MPS | proof-only; unqualified-live | No live venue. Code-path, CPU, fixture and prior recorded evidence only; existing compatible environment, no managed Mac provisioning claim | NOT RUN. |
+| RunPod experimental and other available paid routes | existing-must-not-regress | No-spend negatives and code-path proof only: consent, cost, expiry, cleanup | No-spend negatives NOT RUN; live paid leg unqualified-live. No paid run. |
+| Agent writes, save, concurrent writers, undo/redo, existing media, substantial-project render and export, failed/cancelled-task recovery | qualified-required | Installed candidate: 63/121 parity, 122 receipts, render and recovery receipts | NOT RUN on a frozen candidate. The large-media saving path stays unqualified (Plan 79; DS-5/DS-6 carried to R18, [#2789](https://github.com/banodoco/astrid-dev/pull/2789)); the named limits in "Named unproved limits" below stand. |
+| OpenShell Linux x86_64 KVM preview and extensions | unqualified (Tier 3) | None; deferred to Release 18 | No R17 claim. |
+| Other OS, versions, vendors and combinations | unqualified-marked | None | Not advertised as qualified; no support withdrawal inferred; no blanket VRAM floor. |
+| Every plan's remaining claims | per claim | Recorded at plan PR landing; mapped to a row or sent for a named support decision | See the QP-1 reconciliation (PR #4329) once merged. |
+
+Served Release 16 manifest readback of 12 Dec (a manifest readback only: not an installed tuple, not a by-ID reference; the Previous-release table above still reads pending for that reason): Agent `d6e0ef6334ec20598eb9a6d9c290989dde7bd727`, Runtime `d4274c6be12eda6662d64c164490edc742fdda34`, VibeComfy `c6c897c24556cadf6b36b0ec2e8235bcfad3600c`, lifecycle `9f88ef7640bc664f697112d966ecefa123d44340`, source `0b92279147d42f8d3b9300cbf0fef6534d54db63`, manifest release 16 / version 0.1.0, packs `astrid_motion` and `h3_nkd_steering` at poms_packs `81dcf0b499217532140b3392b723b28575e6f7af`; Pinokio identity not read. The live manifest's `app.sha` is `a35281c41a54a252273404752f326bc66d59ec46`. No R16 record carries that full SHA; it is also the R17 forward-baseline App head and the `app.sha` still in the `release/17/main` manifest, and its short form appears only as an inherited-from parent in the R16 retrospective. That is a finding, not a pass (see [qp2-baseline-2026-12-12](../../releases/17/evidence/qualification/qp2-baseline-2026-12-12.md)). The `release/17/main` App manifest pins Agent `a2551e02d559eecd88e80ab78c466f5617828111` and VibeComfy `9d176376d809e08d4208d1521c205dc69696c92f`, which differ from the served values.
+
+#### Decisions the owner needs
+
+1. Which App SHA is "the served Release 16 App": the live-manifest `a35281c4`, or a recorded App SHA. The records name `3d3fbe07163083e1b5237842da9e3e387bc8cfe2` (shipping tuple), `ae34bed22a2d12cfc9b27b79cdc91d71623aaba7` (NKD successor), `3fa332ac` (publication), `49c6cf26` (candidate manifest commit), `f5ac9a2f3625b78b3de78bdcb5a3b0dd622556d2` (embedded candidate manifest) and `5aeb9dfb878a3b65955192d4dadf6ffc737c4f34` (Phase 1 freeze).
+2. Which OS each existing environment route (Desktop, Portable, Git, Pinokio) is advertised on, so each pending cell gets one venue.
+3. Which Windows managed route is selected (one, not both).
+4. Native Mac and Windows runs for the unqualified-native cells: the Lead arranges them with the owner; the owner names the machines and the time.
+5. Which Linux venue takes the installed receipts.
+6. Accept the by-ID reference limits in [qp2-baseline-2026-12-12](../../releases/17/evidence/qualification/qp2-baseline-2026-12-12.md): no retained served per-ID pass/fail file for any repo. Agent has only the 43-ID served-only-absences list, unit and Darwin counts and log hashes for run `47052288252`, with no served Lanes run; Runtime, App, VibeComfy and poms_packs have no served run recorded.
+
+### Named witnesses (12 Dec 2026)
+
+Q7 (failed, cancelled or lease-lost task recovery), by test file, per Lead RULING [#2696 7661787075](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7661787075): Runtime `tests/test_runtime_lease_expiry_reads.py`, `tests/test_fail_closed_g28.py`, `tests/test_runtime_child_delegation.py`, `tests/test_a5_runtime_conformance.py`; Agent `tests/integrations/test_generic_host_runtime_restart.py`, `tests/core/execution/test_bug14_settlement_liveness.py`, `tests/core/execution/test_fail_closed_g28.py`, `tests/core/execution/test_generic_host_child_bridge_d18.py`, `tests/core/execution/test_delegated_publication_transport_g31.py`. At agent `f7efe996` eight of these fail and all eight are in the inherited 90; Q7 is red with inherited failures by id. The full map of the other named witnesses is in [qp3-witness-map-2026-12-12](../../releases/17/evidence/qualification/qp3-witness-map-2026-12-12.md).
+
 ## H3 qualification join
 
 Per the [Lead decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7412073572), H3 does not gate the freeze or Plan 124 merely by being in scope. H3 plans or rows landed on `release/17/main` by freeze join the candidate and the core bar: exact receipts, no harm on supported journeys and no advertised capability that is unqualified. Unlanded rows make no R17 claim. Q4's installed regression checks cover existing R16 single-pass and default NKD promises; a new H3 capability joins Q4 only if landed, with CPU, fixture or code-path evidence. GPU or generation-output proof is **unqualified-live**, not advertised as qualified and not blocking under the $0/no-GPU ruling. Each closing H3 plan sends exact SHAs, selectors and unqualified-live or unqualified-native limits through the H3 orchestrator to #2757. Hosted macOS/Windows proof follows the [job-order attestation](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7409054807); what those runners cannot exercise is unqualified-native. Plan 107 is owner-held and outside the candidate unless that hold is lifted. The support matrix remains unchanged.

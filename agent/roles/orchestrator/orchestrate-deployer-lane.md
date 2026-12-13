@@ -6,17 +6,11 @@ description: Run a lane's judgement when a deployer runs its chats. Every 30 min
 
 ## When to use
 
-You are the orchestrator of a lane whose brief has a `**Deployer:**` line. The lane has no plan managers: the [deployer](../deployer.md) starts chats, delivers replies and runs `task accept`, and you make every decision it can't. A lane run by plan managers follows the [orchestrator role](../orchestrator.md) instead.
+Use this procedure when the brief names a [deployer](../deployer.md). You take the plan managers’ decisions. With `- **Programmatic dispatch:** on` in Roles, follow [the programmatic check-in](#programmatic-check-in). Otherwise use [the chat check-in](#chat-check-in). A lane with plan managers follows the [orchestrator role](../orchestrator.md).
 
 ## Outcome
 
-**You own the lane's throughput.** Your first question every tick is: how many cards did the lane close this hour, how many could it have closed, and why not more? Every slot under the cap should hold a working chat on a card that will close. A free slot, a READY card nobody started, a proof nobody answered, or a plan with nothing READY is your fault to find and fix this tick. Don't wait for the Lead or the deployer to notice. Be selfish for your lane: push as much of it through as you can, every tick. An idle slot is your loss.
-
-At the end of each tick, nothing in your lane waits on you:
-- every READY-PROOF and BLOCKED is answered;
-- each plan has a READY card for the deployer's next starts;
-- every card closed on its board has its tick on main;
-- every silent chat is nudged or released.
+Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md) on both dispatch paths. Each authorized card has one writer, one current base and a clear next step. Every free slot has a reason. Every block has an owner, evidence and a next check. Never fill a slot by overriding a hold.
 
 ## Inputs
 
@@ -26,6 +20,21 @@ At the end of each tick, nothing in your lane waits on you:
 - The plan boards and your lane board.
 
 ## Procedure
+
+Check the brief and the latest stop, go and activation messages first. On standby or pause, prevent new admissions. Preserve current work and report anything requiring handoff. A timer or a permit alone cannot start a lane.
+
+### Programmatic check-in
+
+Check each lane at its brief’s cadence (default 30 minutes). For a 15-minute parent use [Deploy native Astra subagents](../deployer/native-astra.md). Delegate mechanical steps with explicit authority, a testable result and a safe stop. Own decisions, recovery, independent reviews and progress PRs the [dispatcher](../../../docs/task-dispatch.md) does not open.
+
+1. **Reconcile the last pass.** On the worker host run `python3 scripts/task_dispatch.py --status`, the pulse and held commands above, then `python3 scripts/task_dispatch.py --lane <lane>`. Use the scheduler’s `--state-dir` for every dispatcher command. Read the lane, deployer and plan boards from their last cursors. Compare the scheduler’s last start and finish, receipts, replies, progress PRs, branch tips and capacity across both providers. Check sibling plans even for a single-plan pass. Investigate missed passes and repeated lock deferrals.
+2. **Recover before replacing.** After a restart or partial batch, [reconcile each receipt and reservation](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). For BLOCKED, RECONCILE or an unanswered claim, check the process, worktree, remote head, board and CI run. Preserve unpushed work and verify a post is missing before restoring it. Confirm the old writer stopped before release. Supervise retries from the recovered head. A one-shot worker cannot receive a chat RESUME.
+3. **Verify and land.** Inspect the diff, outcome, exact proof and claims. Use [clean integration](../../../docs/task-dispatch.md#integrate-clean-changes) for permitted refreshes and inspected product heads. Check pending runs, escalations and closure PRs before repeating any action. Take conflicts, changed review trees and outstanding claims through the authorized [accept or close transition](../../../docs/workflow-transitions.md). For records on main retain PR head, proof link, run, ruling and landing commit. Before opening or merging a PR that lands a card, run `python3 scripts/astrid_dev.py task landing-scope <plan> <card> --repo <owner/repo> --pr <n>`: on FLAG, re-cut the branch from its base with only the card's commits, or have the Lead accept each carried file and rerun with `--allow <path>`.
+4. **Read each review stop now.** Use `task ready <plan>` and the review rows. Resolve due or open reviews with `review start`, a fresh independent reviewer over exact ranges, and `review verdict` within budget. A HOLD creates numbered findings. Permit eligible fixes and rerun the original failing gate. Keep unrelated plans moving. Never issue an author permit for a review.
+5. **Unblock the next pass.** For a new in-scope repair, record a bounded row in the plan’s tasks.md by progress PR. Include the triggering evidence, dependencies, owner of the wait, route, repository, paths and focused proof. Link the blocked card to the repair without a dependency cycle. After it lands, add the repair to the permit and set `"first": "<plan>/<card>"` for the next eligible slot. Remove the hint after admission. Preflight against fresh main. A merge decision belongs to the authorized integrator. A new task cannot grant merge authority, interrupt a writer, outrank a waiting resume or bypass scope, capacity, proof or review.
+6. **Post one lane STATUS.** Give the hour’s starts and closures, running holders and actual models, open slots and why, action taken and proof still owed. For each blocker give the cause or `unknown` with the next diagnostic, then the next owner and check time. Include the actual last comment ID read on each board in `cursor:` per the [board rules](../../shared/run-contract.md#coordination-boards-and-check-ins). If the scheduler or model is unavailable, stop that route and escalate only the decision you cannot make. Follow the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence) for the next check.
+
+### Chat check-in
 
 Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane cadence](../../shared/workstreams/check-in.md#lane-cadence)), so that what you clear is there for its tick. Each tick, in this order:
 
@@ -46,6 +55,9 @@ Check in every 30 minutes at your slot, 5 minutes before your deployer's ([lane 
 
    No READY-PROOF waits longer than one tick. If a standing Lead fallback routes the proof to the recorded Release Lead, the Lead supplies the claims-left RULING and the deployer executes `task accept` with `--approved`; do not wait for a silent orchestrator.
 3. **Answer every BLOCKED,** with a RULING or a RESUME to the holder, which the deployer delivers. The RESUME's declared `to:` must name the holder (`to: <holder>`), not only its body; `task ready --free` ignores a RESUME addressed to anyone else. Reply to the holder's BLOCKED by comment id. Take every decision that is yours to take ([decide it yourself](#decide-it-yourself)). Send what only the Lead or the owner can decide as one REQUEST on the Lead board, with the options and your recommendation.
+
+   To retain the stop, address a RULING or ANSWER (Lead: DECISION) to the holder on the plan board. Reply directly to the current BLOCKED by comment id or message_id. Put `disposition: HOLD` alone on the first body line, then give the reason. This cancels any pending reply for that stop, including an admitted one. To lift it, the orchestrator or Lead sends a RESUME to the same holder replying to that BLOCKED, or uses the same reply format with `disposition: RESUME`. Wait for admission before delivery. A follow-up without the marker cannot lift a retained stop. Without a hold, ordinary replies still enter admission regardless of their prose.
+
 4. **Keep the queue full.** The lane needs at least as many READY cards as the deployer's next tick can start: its free slots, up to its new starts per tick. For each plan with no READY card, find out why and fix it in the rows, using the [card check](../../shared/workstreams/sense-check.md#card-check):
    - an open dependency;
    - a vague card;
@@ -73,6 +85,8 @@ Mechanical reads, such as a CI run by id or a long log, go to cheap helpers.
 
 ## Decide it yourself
 
+Use the decisions below within the brief. Chat delivery, restart and provider fallback instructions apply only to chat lanes. For programmatic dispatch, use [supervised recovery](#programmatic-check-in).
+
 Before you ask the Lead, check this list. Each is a decision the Lead has already handed you.
 
 - **Carry the rest of a card to the next release.** When the remaining work needs something that has already moved there, land what's done with `claims left:`, record "carried to R<N+1>" on the row, and rule it on the plan board. Tell the Lead in your STATUS. The Lead rules only on dropping a release outcome, a change to another lane's plan, or what the owner reserved.
@@ -95,9 +109,9 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 
 - **Prove the card, not the world.** Never hold a card for a full suite, another operating system, real hardware, a joined run across repositories or a review outside the plan's review rows: write it in `claims left:` ([manager rule 11](../manager.md)).
 - **Never leave a slot idle for a decision you could have taken.** "Waiting for the current card" is not a reason to leave a plan without a READY card.
-- **The deployer judges nothing.** Anything it posts to you is a decision for you. You don't start chats, deliver messages or publish progress PRs: those are the deployer's.
+- **The deployer judges nothing.** Anything it posts to you is a decision for you. In chat lanes the deployer starts chats, delivers messages and publishes progress PRs.
 - **Each ruling that covers more than one card reaches the lane brief's Standing rulings in the same PR.**
 
 ## Completion
 
-The tick is complete when the STATUS is posted and the next pulse shows none of your flags. The Lead reads the release-level pulse at :07 and :37 and takes up any flag still standing.
+The tick is complete after STATUS and a next action for every flag. Confirm the effect on the next pulse. The Lead reads the release-level pulse at :07 and :37 and takes up any flag still standing.

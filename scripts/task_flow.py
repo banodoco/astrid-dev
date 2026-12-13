@@ -11,13 +11,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 WORKING = ("unstarted", "active", "resume admitted")
-IDLE_HELD = ("blocked", "stale", "nudged")
+IDLE_HELD = ("blocked", "stale", "nudged", "blocked, reply waiting")
+WAITING_REPLY = ("blocked, reply waiting", "resume waiting")
 PROOF = ("proof", "resume waiting")
 _MERGED = re.compile(r"(?m)^MERGED (\S+)")
 _ACCOUNT_CAP = re.compile(r"\*\*ChatGPT account:\*\*.*?\bat most (\d+) open writers", re.I)
 
 
-def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=()):
+def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), *, states=None):
     """Counts, last events and durations for one plan board's posts, as of `now`.
 
     Only cards with a RESERVATION on the board count. `starts` and the other counters cover the
@@ -104,7 +105,8 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=()):
     out["proof_waits"] = [((proof["answered"] or now) - proof["at"]).total_seconds() / 60
                           for proof in proofs if proof["at"] and inside(proof["at"])]
     # A card whose row on main is closed holds no writer, whatever the board says.
-    out["states"] = _dev_holder_states(posts, plan, orchestrators, now, pushes, done)
+    out["states"] = (states if states is not None else
+                     _dev_holder_states(posts, plan, orchestrators, now, pushes, done))
     return out
 
 
@@ -132,10 +134,11 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
     two-repository card the Deployer line leaves out, with no open RESERVATION on the board.
     With `hand`, a list, the cards waiting only on a prose condition the orchestrator has not
     confirmed are appended to it, so an empty queue can name them."""
-    from otto_dev import (_dev_board, _dev_card_repositories, _dev_open_reservation, _dev_task_ready_lines)
+    from otto_dev import (_DEV_EVERY_TWO_REPOSITORY, _dev_board, _dev_card_repositories,
+                          _dev_open_reservation, _dev_task_ready_lines)
 
     cards = []
-    for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number))):
+    for ready in _dev_task_ready_lines(workspace, SimpleNamespace(plan=str(number), posts=ctx.posts)):
         unconfirmed = re.match(r"CHECK (\S+): check by hand: ", ready)
         if unconfirmed and hand is not None and (number, unconfirmed[1]) not in held_cards:
             hand.append(unconfirmed[1])
@@ -144,7 +147,8 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
             continue
         row = next(r for r in ctx.rows if r.task_id == card[1])
         repositories = _dev_card_repositories(row)
-        if len(repositories) > 1 and not re.search(rf"\b{re.escape(card[1])}\b", line):
+        if len(repositories) > 1 and not (_DEV_EVERY_TWO_REPOSITORY.search(line)
+                                          or re.search(rf"\b{re.escape(card[1])}\b", line)):
             continue
         if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
             cards.append(card[1])
@@ -153,8 +157,8 @@ def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
 
 def lane_flow(workspace, name, text, now, hours):
     """Numbers for one lane brief: per plan from `flow_stats`, plus ready cards and cap."""
-    from otto_dev import (_dev_board, _dev_board_posts, _dev_branch_push, _dev_comments, _dev_context,
-                          _dev_done_cards, _dev_lane_limits, _dev_push_repositories, _dev_role_ids)
+    from otto_dev import (_DEV_OPEN_STATES, _dev_is_ember_holder, _dev_lane_limits,
+                          _dev_plan_holders, _dev_role_ids)
 
     plans, cap, _per_tick, line = _dev_lane_limits(text)
     per_plan, lane = {}, {"states": [], "ready": 0, "started": 0, "proofs": 0, "accepted": 0, "released": 0,
@@ -165,18 +169,13 @@ def lane_flow(workspace, name, text, now, hours):
     from otto_dev import _dev_split_active_plans
     plans, lane["inactive"] = _dev_split_active_plans(workspace, plans)
     for number in plans:
-        ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
-        board = _dev_board(ctx)
+        # Share admission's holder reader. It checks pushes only for outstanding
+        # reservations, recognizes Lead replies and supplies the same board snapshot.
+        ctx, states = _dev_plan_holders(workspace, number, now)
         orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
         if not ctx.lane:
             orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
-        posts = _dev_board_posts(_dev_comments(ctx, board))
-        reserved = {m[1] for post in posts if post["kind"] == "STATUS"
-                    for m in [re.search(rf"(?m)^<!-- otto:plan:{ctx.number}:task:(\S+?):holder:\S+ -->$",
-                                        post["body"])] if m}
-        repositories = _dev_push_repositories(ctx)
-        pushes = {card: push for card in reserved if (push := _dev_branch_push(ctx, card, repositories))}
-        stats = flow_stats(posts, ctx.number, orchestrators, now, hours, pushes, _dev_done_cards(ctx))
+        stats = flow_stats(ctx.posts, ctx.number, orchestrators, now, hours, states=states)
         held = {(number, state["card"]) for state in stats["states"]}
         hand = []
         stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line, hand))
@@ -194,8 +193,9 @@ def lane_flow(workspace, name, text, now, hours):
     lane.update(name=name, cap=cap, plans=per_plan)
     # Open writers as admission counts them (`_DEV_OPEN_STATES`): a blocked chat waits on an answer
     # and holds no slot.
-    from otto_dev import _DEV_OPEN_STATES
-    lane["open"] = sum(state["state"] in _DEV_OPEN_STATES for state in lane["states"])
+    writers = [state for state in lane["states"] if state["state"] in _DEV_OPEN_STATES]
+    lane["ember"] = sum(_dev_is_ember_holder(state["holder"]) for state in writers)
+    lane["open"] = len(writers) - lane["ember"]
     lane["free"] = max(0, cap - lane["open"])
     return lane
 
@@ -213,6 +213,7 @@ def render_lane(lane, now, hours):
              f"active {_group(lane['states'], ('active',))}, "
              f"resume admitted {_group(lane['states'], ('resume admitted',))}); "
              f"idle-held {_group(lane['states'], IDLE_HELD)} (blocked {_group(lane['states'], ('blocked',))}, "
+             f"blocked, reply waiting {_group(lane['states'], ('blocked, reply waiting',))}, "
              f"stale {_group(lane['states'], ('stale',))}, nudged {_group(lane['states'], ('nudged',))}); "
              f"proof {_group(lane['states'], PROOF)} (proof {_group(lane['states'], ('proof',))}, "
              f"resume waiting {_group(lane['states'], ('resume waiting',))}); cap {lane['cap']}",
@@ -226,6 +227,8 @@ def render_lane(lane, now, hours):
     for plan, stats in lane["plans"].items():
         lines.append(f"  plan {plan}: {_counts(stats['states'])}, ready {stats['ready']}, started {stats['started']}, "
                      f"proofs {stats['proofs']}, accepted {stats['accepted']}, released {stats['released']}")
+    if lane.get("ember"):
+        lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
     return lines
 
 
@@ -245,19 +248,22 @@ def current_release(workspace):
     return min((n for n, s in state.items() if s == "draft" and n > final), default=max(state))
 
 
-def lane_briefs(workspace, release):
-    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
+def _deployer_briefs(workspace):
+    """Yield each deployer brief once, with all releases listed in its header."""
     from workspace import get_workspace
 
     folder = get_workspace().relative_path("releases").as_posix()
-    found = []
     for path in sorted(workspace.root.glob(f"{folder}/*/briefs/*.md")):
         text = path.read_text(encoding="utf-8")
         header = re.search(r"(?m)^\*\*Releases:\*\*\s*(.*)$", text)
         numbers = re.findall(r"\d+", header[1]) if header else []
-        if str(release) in numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
-            found.append((path.relative_to(workspace.root), text))
-    return found
+        if numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
+            yield path.relative_to(workspace.root), text, numbers
+
+
+def lane_briefs(workspace, release):
+    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
+    return [(path, text) for path, text, numbers in _deployer_briefs(workspace) if str(release) in numbers]
 
 
 def account_cap(workspace, release):
@@ -345,7 +351,11 @@ def lane_flags(lane, hours):
     stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
     if stale:
         flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
-    if lane["ready"] == 0 and lane["free"] > 0:
+    pending = [state["card"] for state in lane["states"] if state["state"] in WAITING_REPLY]
+    if pending:
+        flags.append(f"RESUME WAITING: {', '.join(pending)} — deployer: check --free for ADMIT RESUME "
+                     "before new starts; verify delivery before ACK")
+    elif lane["ready"] == 0 and lane["free"] > 0:
         hand = lane.get("hand") or []
         flags.append("EMPTY QUEUE: no READY card for a free slot"
                      + (f"; waiting only on a hand check: {', '.join(hand)}" if hand else "")
@@ -374,6 +384,8 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     for lane in lanes:
         lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        if lane.get("ember"):
+            lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():
             held = ", ".join(f"{state['card']} {state['state']}" for state in stats["states"]) or "none"
             lines.append(f"  plan {plan}: {_pulse_counts(stats)}; ready {stats['ready']}; held: {held}")
@@ -396,15 +408,29 @@ def task_pulse_lines(workspace, args):
 def _task_pulse_lines(workspace, args):
     now = getattr(args, "now", None) or datetime.now(timezone.utc)
     hours = getattr(args, "hours", None) or 3
-    release = getattr(args, "release", None) or current_release(workspace)
-    briefs = lane_briefs(workspace, release)
-    if getattr(args, "lane", None):
-        briefs = [(path, text) for path, text in briefs if path.stem == args.lane or path.as_posix() == args.lane]
-    if not briefs:
-        raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+    requested = getattr(args, "release", None)
+    release = requested if requested is not None else current_release(workspace)
+    lane = getattr(args, "lane", None)
+    if lane:
+        matches = [(path, text, numbers) for path, text, numbers in _deployer_briefs(workspace)
+                   if lane in (path.stem, path.as_posix()) and (requested is None or str(requested) in numbers)]
+        if not matches:
+            scope = f" for release {requested}" if requested is not None else ""
+            raise ValueError(f"lane brief {lane!r} with a Deployer line not found{scope}")
+        if len(matches) > 1:
+            raise ValueError(f"ambiguous lane {lane!r}. Use a root-relative brief path")
+        path, text, numbers = matches[0]
+        # Continuing lanes keep the current release's cap when listed, otherwise use their first release.
+        if str(release) not in numbers:
+            release = numbers[0]
+        briefs = [(path, text)]
+    else:
+        briefs = lane_briefs(workspace, release)
+        if not briefs:
+            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
     lead_flags = []
-    if not getattr(args, "lane", None):
+    if not lane:
         # The Lead's own obligations: release contributions unplaced or waiting on its by-id gate.
         import release_contributions
         try:

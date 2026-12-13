@@ -29,9 +29,10 @@ Then qualify frontend-only, backend-only and combined packs across installation,
 | Step | Plan | Contributes (closure evidence it delivers) | Milestone |
 |---|---|---|---|
 | 1 | [Plan 78](../../plans/78-live-custom-element-editing/plan.md) | Partial: real project use of a pinned locally authored frontend rendering contribution; failed admission preserves prior selection and project references. | A creator sees a custom element edit in the open editor. |
+| 2 | [Plan 47](../../plans/47-pack-stress-tests/plan.md) | Proposed installed generation backend slice only. Public installation, version identity, interruption, refusal and rollback | Independent backend witness |
 | — | unplanned | Meaningful frontend-only, backend-only and combined packs with substantial interactive UI and long-running processing; install, use, update, rollback, pinned identity, dependency conflicts, rejected/untrusted contributions, incompatibility, failed migrations, interruption and recovery without lost references. | — |
 
-Critical path: step 1 and the unplanned lifecycle qualification; their order beyond the local proof is not yet decided.
+Critical path: step 1, the proposed backend witness and the remaining unplanned lifecycle qualification; their order beyond the local proof is not yet decided.
 
 ## Sources and reassessment
 

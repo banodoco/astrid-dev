@@ -1,0 +1,33 @@
+# Release 18 qualification — draft bar
+
+The Lead's draft bar for the owner's accepted scope (12 Dec 2026), followed by the [portable generation lane](briefs/portable-generation.md)'s portion. Keep all existing Tier 1 checks including update, rollback, App compatibility, whole-run comparisons, harm review and owner go on exact SHAs. The incoming Lead sets the complete release bar and owns the [qualification plan](../../agent/shared/workstreams/release-qualification.md). No candidate or result is claimed.
+
+
+## Whole release (Lead draft, 12 Dec 2026)
+
+The baseline is Release 17 as served. Every row runs on the frozen, installed candidate; an unrun row is reported as unrun, never as passed.
+
+1. **No harm against Release 17:** install, update and rollback; open, edit, save and render existing projects; Pinokio and fully local use unchanged. New failures by test id against Release 17's own runs.
+2. **Update on older Linux (Plan 30):** Update and rollback on Ubuntu 22.04 and Debian 12 systemd, after Release 17 is published, with truthful update direction.
+3. **Portable generation:** rows 1–4 below. Paid trials and the GPU gate need the owner's separate spend and machine authority; paid rented execution stays disabled and must refuse before any transfer or spend.
+4. **H3:** if Plan 107 lands, the H3 journeys of Release 17's bar still pass with it.
+5. **Measurement:** re-measure the installed Release 17 product with Plan 85's method as a non-gating baseline (owner, 25 Nov 2026).
+6. **Sweep:** Plan 135's fixed-checks join the regression run; the sweep itself gates nothing. The timeline format qualifies separately in its own repository.
+
+## Portable generation (lane draft)
+
+1. Preserve the served baseline and full [GPU gate](../../agent/shared/workstreams/gpu-validate.md), including every installed default, H3, failure behavior, local and rented paths, real reset, warm storage and cleanup. Record served and candidate versions, regressions and unrun cells separately.
+2. Before the freeze, the Qualifier pins Q2 on the Plan 34 branch, replays its positive and negative fixtures and records SHA and acceptance on the release board. This proof check consumes no formal review round. The Lead freezes an installed candidate including IP4 and MIX and its expected inventory independently of the Qualifier's observations. The offline evidence PR can land after the trials. Its code never changes the tested product. Record exact checkout, package, worker, recipe, pack and fixture identities.
+3. With separate authority and bounded exposure, execute [A–G](../../plans/34-real-gpu-proof/evidence/qualification.md). Stop on uncertainty. Require a verified project video, cost reconciliation and final resource census. Require refusal before billing for unsupported or changed selection. An interrupted paid attempt cannot cause a second submission. Require separate managed image and music receipts and both local and rented directions for the hybrid journey. A missing required case blocks the claim.
+4. Changing a shared pin invalidates dependent evidence. Repeat the affected baseline, controls, composition and author journey together on the frozen candidate. Hand signed observations to Q3, then review and land the Dev record. The Qualifier reports the installed verdict and the Lead decides whether to seek a scope cut or proceed to the remaining release gates. No plan completion or simulation substitutes for this verdict.
+
+## Timeline fit and finish
+
+The Release 18 Qualifier owns these installed claims for the [lane](briefs/timeline-fit.md). Use synthetic projects and the exact frozen installation. Record pinned commands, checksums, elapsed time, memory, scratch space, skipped paths and failures. Recheck affected rows if a pin changes. Missing work holds the affected claim and lane completion. The patch can proceed without the lane under the Lead's cut decision. No-harm and refusal before spend always apply.
+
+| Claim left | Inputs | Installed proof |
+| --- | --- | --- |
+| TF-1 · edit and sound | 136 SWN-4, SWN-6 and SWN-7 | Run the [editor gesture and retry](../../plans/136-shot-windows-and-sound/tasks.md#installed-sequence). Compare both clients, decoded score, linked clap and undo. |
+| TF-2 · reviewed archive | 137 ARC-3b, ARC-5a and ARC-6 | Run the [transfer](../../plans/137-predictable-timeline-archives/tasks.md#installed-transfer) through App and SDK, including CLI selection, a changed transcript, wrong bytes of identical length and interruption. |
+| TF-3 · local graphics | 138 PG-1 through PG-4 | Run the [local matrix](../../plans/138-portable-producers-in-the-stage/journey.md#local-checks). Verify pins, stale copies, measured resources and admission counts. |
+| TF-4 · one film on a clean installation | TF-1 through TF-3 and PG-5 | Use the same [edited film](../../plans/138-portable-producers-in-the-stage/journey.md#joined-replay) across both machines. Verify rejected substitutions and no hidden execution. Reuse earlier observations only when the build and fixture match exactly. |

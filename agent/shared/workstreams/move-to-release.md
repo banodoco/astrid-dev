@@ -71,6 +71,15 @@ A ruling that binds both releases' work is agreed by the two Leads by message, r
 
 Before release N goes Final, the outgoing Lead checks the next release's page against the pick-up steps above and [step 12 of How a release runs](release.md#how-a-release-runs): every **Moved in** entry has a `continue` ref or says "fresh start", every lane continuing into it is in its Lanes table, every included plan's accountable owner is live or "unassigned" under a named Lead, every "to Release <M>" in N's plans has its M entry, and stale rulings are removed. The Lead keeps that page until the owner names its Lead. Sessions that continue the work are handed over by [hand over work](hand-over.md).
 
+### Keep the next release current
+
+While release N is open and `release/<M>/main` already exists (an early start, or the gap between N's freeze and its publication), the next release's Lead keeps M on top of N. It merges each repository's `release/<N>/main` into `release/<M>/main`:
+
+1. **When:** at N's freeze, after any later landing on `release/<N>/main`, and at N's publication. At publication, merge the published `main` itself, and do it before M lands anything new.
+2. **How:** merge, never rebase. Plan branches, task branches and records already point at M's commits, and a rebase would orphan them. Conflicts go to the owning plan's manager on a fix branch; the Lead doesn't resolve product conflicts itself.
+3. **Then:** each M plan branch merges the new `release/<M>/main` before its next landing, and reruns the focused proofs the change touches. M's hosted runs pause during the merge if N is still landing.
+4. **Record:** post each merge on M's Lead board with the N and M SHAs per repository, and the proofs that were rerun. Publication isn't closed for M until every repository's `release/<M>/main` contains the published `main`.
+
 ## Limits
 
 - The Lead doesn't decide a move. It files findings that have no row for the next release without asking, through [follow-up](follow-up.md), and carries nothing else.

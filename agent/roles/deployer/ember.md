@@ -6,7 +6,11 @@ description: The deployer's tick for normal (N) cards, run as Muse Ember workers
 
 ## When to use
 
-At each tick of a [deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
+If Roles says `- **Programmatic dispatch:** on`, use the [dispatcher setup and combined limits](../../../docs/task-dispatch.md) and [orchestrator recovery procedure](../orchestrator/orchestrate-deployer-lane.md#programmatic-check-in). Preserve unpushed work. Skip the chat tick, retries and cleanup below.
+
+In a lane hosted in a Claude Code cloud session with no deployer, the orchestrator runs steps 3 to 5 itself, and its worktrees, keep-awake and disk follow [run in a Claude Code cloud session](../../shared/workstreams/run-in-claude-code-cloud.md#run-workers); the ChatGPT parts below do not apply.
+
+Use this workstream at each tick of a [chat deployer](../deployer.md) whose lane brief has an `Ember:` line. Run it in the same tick as [Deploy ChatGPT chats](chatgpt.md): Ember takes the lane's `N` cards, and ChatGPT keeps `X`, `S` and `T` cards and every review. The model, its terms and its free window are in the [run contract](../../shared/run-contract.md#muse-ember-route-for-n) (owner, 8 Dec 2026).
 
 Two ideas cover the cases the steps don't:
 - **Only the venue changes.** An Ember worker is a holder like any chat. It is claimed with `task claim`, has a start record, posts READY-PROOF or BLOCKED on its plan board, and is accepted by `task accept`. The orchestrator can't tell the two apart except by the start record's `chat:` line.
@@ -44,6 +48,7 @@ Run this at your slot, before [Deploy ChatGPT chats](chatgpt.md) step 5, so Embe
 2. **Collect finished workers.** For each worker that has exited:
    - **READY-PROOF posted:** accept it as in the ChatGPT tick's step 3.
    - **BLOCKED posted:** leave it to the orchestrator, as for a chat.
+   - **Proof green but the board post failed** (`post_failed` in the runner's JSON, exit 0): run `scripts/ember_runner.py repost <post_file>` with the `post_file` it printed. It posts the holder-signed body once, and first checks the board so a timed-out post that did arrive is not sent twice. Never re-post it under your own name: `task accept` refuses a READY-PROOF whose author is not the holder.
    - **Exited with no post, or over its step budget:** the worker died. Release the card with `task release ... --reason "ember worker died: <exit>"` and start it once more in Ember from the branch head the RELEASE names. After a second death, release it and start it in ChatGPT one band up, at `X`, as the [sweep rule](../manager/sweep.md) says. A card never goes back to Ember after that.
 
    Then delete its workspace, in all four cases.

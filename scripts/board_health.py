@@ -739,13 +739,15 @@ def health_boards(release: str, root: Path = ROOT) -> list[dict]:
     return sorted({board["number"]: board for board in found}.values(), key=lambda board: board["number"])
 
 
-def collect(release: str, root: Path = ROOT, days: float = 1.0) -> list[Post]:
+def collect(release: str, root: Path = ROOT, days: float = 1.0, *, boards: list[dict] | None = None) -> list[Post]:
     """Every post on the release's open boards and its lanes' deployer boards in the last `days`, oldest first."""
     from boards import api, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
     repository = planning_repository(root)
-    for board in health_boards(release, root):
+    if boards is None:
+        boards = health_boards(release, root)
+    for board in boards:
         page = 1
         while True:
             chunk = api(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
@@ -786,13 +788,14 @@ def main(args) -> int:
         return 2
     args.release = release_number(args.release)
     needs_boards = not only or bool(set(only) & BOARD_SIGNALS)
-    if needs_boards and not health_boards(args.release):
+    boards = health_boards(args.release) if needs_boards else []
+    if needs_boards and not boards:
         # Reading no board finds nothing to report; that must never pass as "no findings"
         # (`health release-17` read zero boards all of 7 Dec 2026).
         print(f"health: no boards found for release {args.release}; nothing was checked")
         return 1
     # Three days, so an ask to the Lead stays visible until the Lead answers it (LEAD_ASK_HOURS).
-    posts = collect(args.release, days=LEAD_ASK_HOURS / 24) if needs_boards else []
+    posts = collect(args.release, days=LEAD_ASK_HOURS / 24, boards=boards) if needs_boards else []
     flags_since = datetime.fromisoformat(args.flags_since.replace("Z", "+00:00")) if args.flags_since else None
     closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
     ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,

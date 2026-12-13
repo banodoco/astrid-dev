@@ -26,6 +26,8 @@ Delegated work and remaining blockers have verified receipts and an authorized h
 
 Choose when a Claude Cloud session runs Codex in its container, either as **workers** (default) or, when justified, as a managed Codex process. Follow the general [Orchestrate role](../../roles/orchestrator.md) and [run contract](../run-contract.md); which model each route uses is the run contract's [table](../run-contract.md#routing-and-bindings). The scripts sit in the sibling folder [`codex-in-claude-cloud/`](codex-in-claude-cloud/): [`codex-runner.sh`](codex-in-claude-cloud/codex-runner.sh), [`codex-hold.sh`](codex-in-claude-cloud/codex-hold.sh), [`codex-hold-daemon.sh`](codex-in-claude-cloud/codex-hold-daemon.sh), [`board-read.sh`](codex-in-claude-cloud/board-read.sh), [`fetch-artifacts.sh`](codex-in-claude-cloud/fetch-artifacts.sh) and the [`manager-brief.md`](codex-in-claude-cloud/manager-brief.md). For managers in separate Codex Cloud chats use [separate Codex Cloud sessions](../../roles/orchestrator/codex-cloud-sessions.md) instead.
 
+This page holds only what is specific to Codex. Waking, worktrees, cleanup and disk for any worker route are in [run in a Claude Code cloud session](run-in-claude-code-cloud.md).
+
 ## Claude Cloud setup: no permission prompts
 
 A session that waits on a prompt nobody sees is a stalled run. Before any work starts:

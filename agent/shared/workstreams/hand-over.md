@@ -6,6 +6,8 @@ description: Hand in-flight work to whoever replaces a session or an author, in 
 
 ## When to use
 
+For a lane changing machines, start with [Hand over a lane](hand-over-a-lane.md). Leave live authors and their branches in place.
+
 When a session or an author is replaced, or when work moves to another release. An orchestrator, a manager or the Lead runs it for the work it answers for.
 
 ## Outcome

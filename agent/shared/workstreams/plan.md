@@ -74,6 +74,12 @@ Each step below earns its cost only under its condition; skip it otherwise. Each
 | Ambiguity pass by N helpers per task group, resolving from code and listing only real owner decisions | other agents will execute the tasks, or any task is X, S or T |
 | Record owner decisions in `inputs.md` and enforce them with a test | a later merge could silently undo the decision |
 
+## Trace ownership across a handoff
+
+When correctness depends on a resource outliving its caller or ownership crossing components, map each supported path in existing planning evidence before committing to a design. Cite pinned source and tests. Name who creates the resource, who can observe completion, what proof survives interruption or rollback, and who can safely retry or replace it. Trace loss of either party at each handoff through the next attempt.
+
+Compare each test's setup and expected result with the supported path. If the only witness is gone, show an equivalent supported path with a surviving witness or isolate the exact guarantee for owner decision. Preserve success and refusal cases. Block only work that assumes the missing proof.
+
 ## Write the task list
 
 In the [tasks template](../../../templates/project/tasks.md), every task has a **scope** (the paths, and any shared surface or contract, it may change; a path includes its own tests, wherever they live) and:
@@ -85,8 +91,8 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
   - **`S` rarely:** an original design that later cards build on, where a wrong choice would pass the card's own proof. Most plans have none or one or two.
   - **Not reasons to go up:** the card is load-bearing, touches a contract, protocol, security or user data, or is large or unfamiliar. Those earn a review stop, tests and a scope that names consumers; a large card is split. When one hard part sits inside routine work, split it into its own card.
   - Split taste out of larger tasks, so the functional change is `N`, `X` or `S` and the wording or polish is its own small `T` task.
-- **Dependencies,** only where one task needs another's result, or both change the same function, class or contract. Sharing a file is not a dependency: tasks that change different functions in one file run in parallel, with a merge order. The same applies across other active projects. If a shared surface needs one model first, consult the advisor.
-- **The critical path:** state it in `tasks.md`, and keep it as short as the work allows. Chain tasks only where the rule above requires it.
+- **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Separate preparation that can start now from shared edits and landing. Name the first consumer that needs each result, the shared writer and the revision needed at the join. Consult the advisor if the model is unsettled.
+- **Keep only real dependencies.** Within and across plans, order cards only where one consumes another’s result, both change a function, class or contract, or a review or decision gates work. Treat capacity and file contention as scheduling constraints. For [programmatic dispatch](../../../docs/task-dispatch.md), give parallel writers disjoint paths including tests, evidence and manifests. Narrow directory permits where possible. Serialize overlapping paths even for different functions.
 - **Before implementation:** its actual base and dependency revisions, exact focused checks and authority.
 - **One whole table:** every row has its own bare id; notes, phase headings, history and review findings beyond their `R<round>.<n>` rows go below the table, and no cell holds a `|`, as the [tasks template](../../../templates/project/tasks.md) says.
 - **A deliberate base.** The default base is the release branch, `release/<NN>/main`. Question it before you accept it.
@@ -101,10 +107,10 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
 - **A test inventory and focused proofs.** `tasks.md` names the existing tests the plan affects (its test inventory) and, for each task, the exact test files that prove it. The manager's local baseline runs only these.
 - **Narrow proof on cards, breadth at the release.** A card's focused proof is its own tests on one venue. A claim that needs another operating system, real hardware, a full suite or a joined run across repositories is not a task's proof: name it in `claims left:` and give it a row in the release's qualification plan ([who proves what](../pipeline.md#who-proves-what)). A card that cannot be proved narrowly is too big: split it.
 - **Proofs run on inputs any session can rebuild.** A card's proof uses a generated fixture or a structure-only export (no media), never the owner's own project or media. When a real project surfaces a bug, record its shape: add a minimal reproduction to the fixture builder and file an issue, so the fix is proved and guarded on the fixture; a workaround made in the real project is the owner's to undo, not a card.
-- **A card its runner can decide alone.** Whoever runs a card should never have to ask what the plan could have settled. The plan does three things for each card:
-  - It checks every fact the card names (a command, flag, field, mode, file, anchor) against the source at its pinned revision. A finding from a review or sense check is evidence to check, not source to copy.
-  - It names the default for each judgment the card leaves open.
-  - It leaves to its runner what the [who-decides table](../run-contract.md#who-answers-for-a-run) gives the runner's level.
+- **A card its runner can decide alone.** Settle these points before dispatch.
+  - Check every fact the card names (a command, flag, field, mode, file, anchor) against the source at its pinned revision. A finding from a review or sense check is evidence to check, not source to copy.
+  - Name the default for each judgment the card leaves open.
+  - Leave to the runner what the [who-decides table](../run-contract.md#who-answers-for-a-run) gives the runner's level.
 
   When a card still meets contradicting source, its runner corrects the card to keep its outcome and records the change, by the [flags workstream](flags.md#raising-a-flag).
 - **A card's proof is evidence, not a review.** Tests, a measurement, a render or a read-back; never "an independent review". Reviews live only in the `R` row and any agreed `RS` stop, and a per-card high-judgment review follows the [run contract's per-card rule](../run-contract.md#review-and-promotion-boundaries).
@@ -117,10 +123,6 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
 
   Add a missing script there, not in the plan folder.
 
-The run contract defines each route; the same table applies to every task's route:
-
-See [routing and bindings](../run-contract.md#routing-and-bindings) in the run contract.
-
 **Suggest reviews only where they earn their cost.** State your recommendation in every plan, including when it is none; don't wait to be asked. Choose each review from what the plan needs (its load-bearing parts and its end), never from a card's route: the route labels `N`, `X` and `S` set only the model and effort that do the card, and a hard card is not a reason for a review.
 
 - **A simple, bounded project needs no review rounds,** so leave the review row out. For meaningful complexity, recommend one round at the end, before any publishing task, which depends on it. Recommend more only as the [run contract](../run-contract.md#review-and-promotion-boundaries)'s guide says, say why, and record the recommendation and the agreed number on the `Review rounds` line in `inputs.md`. **Every review row (`RS<n>` and `R`) says "at most _n_ rounds" in the row itself, and the plan states the total review budget** (the sum of its rows' maxima). The plan's manager runs them by the [review workstream](../../roles/manager/review.md).
@@ -132,5 +134,5 @@ See [routing and bindings](../run-contract.md#routing-and-bindings) in the run c
 - A defined project needs real prior-art findings, an explained reuse decision, a traceable owner choice and meaningful completion evidence; a consequential design also needs critique or an explicit unresolved blocker.
 - A plan is not Ready while `inputs.md` Review rounds is Pending: the owner, or the Lead under delegation, agrees the number first. A [check](../../../scripts/checks.py) enforces this and the maxima for active plans.
 - Don't make the agent fabricate evidence, or add heavy ritual to a simple decision.
-- **Cards are ready by default.** Before `plan ready`, every open card passes the [card check](sense-check.md#card-check), or its row records why it waits. A READY card is one a chat can finish without asking anyone. When one blocks on something the plan could have settled, that's a planning fault, not the runner's.
+- **Cards are ready by default.** Before `plan ready`, every open card passes the [card check](sense-check.md#card-check), or its row records why it waits. Fix gaps the planner can settle.
 - Once the owner (or delegated Lead) has accepted the scope and review budget and the required authority and test inventory are recorded, run `plan ready <plan>`. It checks the three documents, writes the dated Readiness checklist and source fingerprint in `inputs.md`, and leaves Status `queued`. Re-run after a source change invalidates that fingerprint before claim. A passing command records readiness; it does not approve scope or start execution.

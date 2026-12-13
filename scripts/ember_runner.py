@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Headless Muse Ember worker runner for astrid-dev deployer lanes."""
+"""Headless Muse Ember and Codex Astra worker runner for astrid-dev deployer lanes."""
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,7 +40,7 @@ RECORDS_PROOF_JOB = "documentation-tests"
 RECORDS_PROOF_BASE_REF = "origin/main"
 
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
-_SELECTOR_RE = re.compile(r"(?:tests?/\S+\.(?:py|ts|tsx)|test_[A-Za-z0-9_]+\.py(?:::[A-Za-z0-9_:.]+)?)")
+_SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
 
 
 @dataclass(frozen=True)
@@ -57,10 +59,12 @@ class CardSpec:
     lane: str
     orchestrator: str
     run_id: str
+    claims_left: str = "none"
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-         input_text: str | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
+         input_text: str | None = None, check: bool = True,
+         timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
         cwd=str(cwd) if cwd else None,
@@ -69,16 +73,17 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
         text=True,
         capture_output=True,
         check=check,
+        timeout=timeout,
     )
 
 
-def proof_workflow_path(repo: str, workflow: str) -> str | None:
+def proof_workflow_path(repo: str, workflow: str, *, timeout: float = 30) -> str | None:
     """Return the proof workflow's path when the repository can dispatch it, else None."""
     result = _run(
         ["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}", "--jq", ".path"],
-        check=False,
+        check=False, timeout=timeout,
     )
-    return result.stdout.strip() or None
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def records_proof_route(repo: str) -> bool:
@@ -95,41 +100,211 @@ def records_start_ref(repo: str, plan_branch: str) -> str:
     return RECORDS_PROOF_BASE_REF if records_proof_route(repo) else f"origin/{plan_branch}"
 
 
-def find_records_pr(repo: str, branch: str) -> dict | None:
-    """The records PR whose head is branch, or None while none has been opened."""
-    listed = _run(["gh", "pr", "list", "--repo", repo, "--head", branch, "--state", "all",
-                   "--limit", "5", "--json", "number,url,state"], check=False)
-    if listed.returncode != 0 or not listed.stdout.strip():
-        return None
-    pulls = json.loads(listed.stdout)
-    return pulls[0] if pulls else None
+class ProofError(Exception):
+    """The hosted proof could not be tied to the requested work."""
 
 
-def documentation_tests_runs(repo: str, branch: str) -> list[dict]:
-    """The shard runs on branch, newest first, each carrying the shard job's own verdict.
+class ProofUnavailable(ProofError):
+    """A read failed. This says nothing about the test result."""
 
-    A run without the shard job is not a venue, and a shard that is skipped or cancelled is
-    never a proof success; only its own success counts.
-    """
-    listed = _run(["gh", "run", "list", "--repo", repo, "--branch", branch,
-                   "--workflow", RECORDS_PROOF_WORKFLOW, "--limit", "10",
-                   "--json", "databaseId,name,status,conclusion,url"], check=False)
-    if listed.returncode != 0 or not listed.stdout.strip():
-        return []
-    runs: list[dict] = []
-    for run in json.loads(listed.stdout):
-        viewed = _run(["gh", "run", "view", str(run["databaseId"]), "--repo", repo,
-                       "--json", "jobs"], check=False)
-        if viewed.returncode != 0 or not viewed.stdout.strip():
-            continue
-        shards = [job for job in json.loads(viewed.stdout).get("jobs", [])
-                  if job.get("name") == RECORDS_PROOF_JOB]
-        if not shards:
-            continue
-        run = dict(run)
-        run["shard_conclusion"] = shards[0].get("conclusion")
-        runs.append(run)
-    return runs
+
+class ProofFailed(ProofError):
+    """The exact dispatched workflow completed with a failure."""
+
+
+def _remaining(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ProofUnavailable("hosted proof timed out")
+    return remaining
+
+
+def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
+    cmd = ["gh", "api", f"repos/{repo}/{endpoint}"]
+    if payload is not None:
+        cmd += ["--method", "POST", "--input", "-"]
+    try:
+        result = _run(cmd, check=False, timeout=_remaining(deadline),
+                      input_text=json.dumps(payload) if payload is not None else None)
+        if result.returncode:
+            raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+        return json.loads(result.stdout)
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    except json.JSONDecodeError as exc:
+        raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
+
+
+def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    # Leave inputs.ref unset so checkout uses the dispatch event SHA.
+    # The returned ID binds our selectors even when Actions omits inputs.
+    receipt = _proof_api(repo, f"actions/workflows/{proof_workflow}/dispatches", deadline,
+                         payload={"ref": task_branch, "inputs": {"selectors": selectors},
+                                  "return_run_details": True})
+    if type(receipt.get("workflow_run_id")) is not int or receipt["workflow_run_id"] <= 0:
+        raise ProofError("dispatch returned no workflow run ID")
+    run_id = receipt["workflow_run_id"]
+    return run_id
+
+
+def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    return (repo == "banodoco/astrid-agent" and task_branch.startswith("task/")
+            and proof_workflow == DEFAULT_PROOF_WORKFLOW)
+
+
+def check_push_trailer(message, selectors):
+    """Match the stock Agent workflow's git trailer parser, without a card fallback."""
+    parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
+    values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
+    if (parsed.returncode or not selectors or values != [selectors]
+            or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
+        raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+
+
+def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event):
+    if (type(run_id) is not int or run_id <= 0 or type(info["id"]) is not int
+            or info["id"] != run_id or info["repository"]["full_name"] != repo
+            or info["path"] != path or info["event"] != event
+            or info["head_branch"] != task_branch or info["head_sha"] != head_sha):
+        raise ProofError(f"run {run_id} does not match expected workflow and head")
+    if event == "push":
+        if (not automatic_focus(repo, task_branch) or path != f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+                or info["head_commit"]["id"] != head_sha or info.get("inputs")):
+            raise ProofError(f"run {run_id} does not match the automatic Agent proof")
+        check_push_trailer(info["head_commit"]["message"], selectors)
+    elif event != "workflow_dispatch":
+        raise ProofError("unexpected proof event")
+    elif "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
+        raise ProofError(f"run {run_id} has different proof inputs")
+
+
+def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
+    """Discover the unique automatic proof. Only an empty listing may lag the push."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"event": "push", "branch": task_branch, "head_sha": head_sha})
+    endpoint = f"actions/workflows/{DEFAULT_PROOF_WORKFLOW}/runs?{query}"
+    for remaining in range(6 if wait else 0, -1, -1):
+        page = _proof_api(repo, endpoint, deadline)
+        runs = page["workflow_runs"]
+        if (not isinstance(runs, list) or type(page["total_count"]) is not int
+                or page["total_count"] != len(runs) or len(runs) > 1):
+            raise ProofError("could not identify a unique automatic Agent proof")
+        if runs:
+            run_id = runs[0]["id"]
+            _check_focus(runs[0], repo, task_branch, head_sha, selectors, run_id,
+                         f".github/workflows/{DEFAULT_PROOF_WORKFLOW}", "push")
+            return run_id
+        if not wait:
+            return None
+        if remaining:
+            time.sleep(min(5, _remaining(deadline)))
+    raise ProofError("no automatic Agent proof found for the pushed head")
+
+
+def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *,
+                event="workflow_dispatch", run_attempt=None):
+    info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
+    _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event)
+    if run_attempt is not None and info["run_attempt"] != run_attempt:
+        raise ProofError(f"run {run_id} changed attempt")
+    if info["status"] == "completed":
+        conclusion = info["conclusion"]
+        if conclusion == "failure":
+            raise ProofFailed("hosted proof failure")
+        if conclusion != "success":
+            raise ProofError(f"hosted proof {conclusion}")
+        if run_attempt is not None:
+            data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+            jobs = data["jobs"]
+            if not jobs or len(jobs) != data["total_count"]:
+                raise ProofUnavailable(f"run {run_id} has incomplete job metadata")
+            if (repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+                    and not any(j["name"] == "proof" for j in jobs)):
+                raise ProofError(f"run {run_id} is missing the proof job")
+            if any(j["run_id"] != run_id or j["head_sha"] != head_sha or j["run_attempt"] != run_attempt
+                   or j["status"] != "completed" or j["conclusion"] != "success" for j in jobs):
+                raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
+        return True
+    if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
+        raise ProofUnavailable(f"run {run_id} has unknown status")
+    return False
+
+
+@dataclass(frozen=True)
+class RecordsRefresh:
+    number: int
+    previous_head: str
+    pr_base: str
+
+
+def find_records_pr(repo: str, branch: str, head_sha: str, deadline: float, *,
+                    refresh: RecordsRefresh | None = None) -> dict | None:
+    """Only a just-refreshed draft may briefly report its exact pre-push head."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"head": f"{repo.split('/')[0]}:{branch}", "base": "main", "state": "open"})
+    # Six five-second waits, with up to 15 seconds of additional API time.
+    retries = 6 if refresh else 0
+    if refresh:
+        deadline = min(deadline, time.monotonic() + 45)
+    for remaining in range(retries, -1, -1):
+        pulls = _proof_api(repo, f"pulls?{query}", deadline)
+        if pulls == [] and not refresh:
+            return None
+        if not isinstance(pulls, list) or len(pulls) != 1:
+            raise ProofError("could not identify a unique open records PR")
+        pr = pulls[0]
+        if (type(pr.get("number")) is not int or pr["state"] != "open"
+                or pr["head"]["repo"]["full_name"] != repo or pr["head"]["ref"] != branch
+                or pr["base"]["ref"] != "main" or not pr["base"]["sha"]):
+            break
+        if refresh and (pr["number"] != refresh.number or pr.get("draft") is not True
+                        or pr["base"]["sha"] != refresh.pr_base):
+            break
+        if pr["head"]["sha"] == head_sha:
+            return pr
+        if not refresh or pr["head"]["sha"] != refresh.previous_head or not remaining:
+            break
+        time.sleep(min(5, _remaining(deadline)))
+    raise ProofError(f"records PR does not match {branch} at {head_sha} targeting main")
+
+
+def _records_run(repo: str, pr: dict, deadline: float) -> dict | None:
+    """Only the newest run for this PR and candidate can prove it."""
+    head, base = pr["head"], pr["base"]
+    workflow = Path(RECORDS_PROOF_WORKFLOW).name
+    endpoint = f"actions/workflows/{workflow}/runs?event=pull_request&head_sha={head['sha']}"
+    runs = _proof_api(repo, endpoint, deadline)["workflow_runs"]
+    for run in sorted(runs, key=lambda row: row["id"], reverse=True):
+        if (run["event"] == "pull_request" and run["path"] == RECORDS_PROOF_WORKFLOW
+                and run["head_sha"] == head["sha"] and run["head_branch"] == head["ref"]
+                and any(p["number"] == pr["number"] and p["head"]["sha"] == head["sha"]
+                        and p["base"]["sha"] == base["sha"] for p in run["pull_requests"])):
+            return run
+    return None
+
+
+def _check_records_jobs(run: dict, jobs: list[dict]) -> None:
+    from ci_shards import SHARDS
+
+    # docs.yml's aggregate checks that every shard used the same merge tree,
+    # attempt and full test census. A records-only skip is not a test pass.
+    prefix = f"run {run['id']} {RECORDS_PROOF_JOB}"
+    shards = [j for j in jobs if j["name"].startswith(RECORDS_PROOF_JOB)]
+    names = sorted(j["name"] for j in shards)
+    for job in shards:
+        if job["status"] != "completed" or job["conclusion"] != "success":
+            raise ProofError(f"{prefix} {job['conclusion']} ({job['name']})")
+    legacy = names == [RECORDS_PROOF_JOB]
+    if not legacy and names != sorted(f"{RECORDS_PROOF_JOB} ({i})" for i in range(SHARDS)):
+        raise ProofError(f"{prefix} needs exactly shards 0 through {SHARDS - 1}")
+    aggregate = [j for j in jobs if j["name"] == "documentation"]
+    if (aggregate or not legacy) and (len(aggregate) != 1 or aggregate[0]["status"] != "completed"
+                                      or aggregate[0]["conclusion"] != "success"):
+        raise ProofError(f"{prefix} has no green documentation aggregate")
+    if run["status"] != "completed" or run["conclusion"] != "success":
+        raise ProofError(f"{prefix} workflow {run['conclusion']}")
 
 
 def prove_on_records_pr(
@@ -145,92 +320,88 @@ def prove_on_records_pr(
     steps: int,
     base_sha: str,
     start_time: float,
+    create_records_pr: bool = False,
+    refresh: RecordsRefresh | None = None,
+    before_post: Callable[[dict], None] | None = None,
 ) -> dict:
-    """Prove an astrid-dev card on its records PR's documentation-tests shards.
-
-    A skipped dispatch is never a proof success: the READY-PROOF goes out only once
-    every shard on the PR's head branch is green, and names the PR number and the
-    exact run ids. No PR, no shard, or any failure is a BLOCKED.
-    """
-    pr: dict | None = None
-    runs: list[dict] = []
-    while time.monotonic() < deadline:
+    """Verify one complete records PR run for the exact pushed head."""
+    pr = run = None
+    reason = ""
+    try:
+        pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
+        if pr is None and create_records_pr and not refresh:
+            _proof_api(spec.repo, "pulls", deadline, payload={
+                "head": task_branch, "base": "main", "draft": True,
+                "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            pr = find_records_pr(spec.repo, task_branch, head_sha, deadline)
         if pr is None:
-            pr = find_records_pr(spec.repo, task_branch)
-        if pr:
-            runs = documentation_tests_runs(spec.repo, task_branch)
-            if runs and all(r.get("status") == "completed" for r in runs):
+            raise ProofError(f"no records PR for {task_branch} at {head_sha}; open a draft against main")
+        while True:
+            run = _records_run(spec.repo, pr, deadline)
+            if run and run["status"] == "completed":
                 break
-        time.sleep(poll_interval)
-
-    failed = [r for r in runs
-              if r.get("conclusion") != "success" or r.get("shard_conclusion") != "success"]
-    if pr is None:
-        reason = f"no records PR for {task_branch}, so {spec.repo} has no proof venue"
-    elif not runs:
-        reason = f"records PR #{pr['number']} has run no documentation-tests shard yet"
-    elif failed:
-        bad = ", ".join(
-            f"run {r['databaseId']} {RECORDS_PROOF_JOB} {r.get('shard_conclusion')}" for r in failed)
-        reason = f"records PR #{pr['number']} documentation-tests shards are not green: {bad}"
-    else:
-        reason = ""
+            time.sleep(min(max(1, poll_interval), _remaining(deadline)))
+        jobs = _proof_api(spec.repo, f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs", deadline)
+        if jobs.get("total_count", len(jobs["jobs"])) != len(jobs["jobs"]):
+            raise ProofError("incomplete records workflow job list")
+        _check_records_jobs(run, jobs["jobs"])
+        current = find_records_pr(spec.repo, task_branch, head_sha, deadline)
+        if (not current or current["number"] != pr["number"]
+                or current["base"]["sha"] != pr["base"]["sha"]
+                or (refresh and current.get("draft") is not True)):
+            raise ProofError("records PR changed during proof")
+    except ProofError as exc:
+        reason = str(exc)
+    except (KeyError, TypeError, AttributeError):
+        reason = "incomplete GitHub records proof metadata"
 
     if reason:
         kind = "BLOCKED"
+        if pr:
+            reason = f"records PR #{pr['number']} not green: {reason}"
         body = (f"BLOCKED {spec.card} {reason}\n"
-                f"decision: fix the records PR's documentation-tests shards, then restart the card\n"
-                f"recommendation: this repository proves on its records PR, not on a dispatched "
-                f"{DEFAULT_PROOF_WORKFLOW}\n"
+                f"decision: verify the records PR and its documentation-tests for {task_branch} at {head_sha}\n"
+                f"recommendation: inspect the PR before retrying proof\n"
                 f"continuing work: none")
     else:
         kind = "READY-PROOF"
-        shards = ", ".join(
-            f"run {r['databaseId']} {RECORDS_PROOF_JOB} {r.get('shard_conclusion')}" for r in runs)
         body = (f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors or spec.proof} "
-                f"(records PR #{pr['number']}; documentation-tests shards green: {shards}) "
-                f"claims left: none")
+                f"(records PR #{pr['number']}; documentation-tests green: run {run['id']}) "
+                f"claims left: {spec.claims_left}")
 
     post_text = format_board_post(spec, holder, kind, body)
-    if not no_post:
-        _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
-              "--body-file", "-"], input_text=post_text)
-
     result = {"status": kind, "steps": steps, "base_sha": base_sha, "head_sha": head_sha,
               "selectors": selectors, "records_pr": pr["number"] if pr else None,
-              "run_ids": [r["databaseId"] for r in runs],
+              "run_ids": [run["id"]] if run else [],
               "elapsed_seconds": round(time.monotonic() - start_time, 1), "post": post_text}
     if reason:
         result["reason"] = reason
-    return result
+    return publish_result(spec, result, no_post, before_post)
 
 
-def _extract_plan_branch(plan_dir: Path, brief_text: str | None, plan: str, repo: str) -> str:
-    if brief_text:
-        pattern = re.compile(
-            rf"banodoco/{re.escape(repo)}:\s*`?([A-Za-z0-9._/-]+)`?"
-            rf"|`?([A-Za-z0-9._/-]*plan-{re.escape(plan)}[A-Za-z0-9._/-]*)`?"
-        )
-        for line in brief_text.splitlines():
-            if f"/{plan}-" in line or f"[{plan}" in line or f"plan-{plan}" in line:
-                m = pattern.search(line)
-                if m:
-                    return m[1] or m[2]
-    inputs_path = plan_dir / "inputs.md"
-    if inputs_path.is_file():
-        inputs = inputs_path.read_text(encoding="utf-8")
-        m = re.search(rf"banodoco/{re.escape(repo)}:\s*`?([A-Za-z0-9._/-]+)`?", inputs)
-        if m:
-            return m[1]
-    return f"release/17/plan-{plan}"
+def resolve_target(pairs: dict[str, str], named: set[str], override: str | None) -> str:
+    """Choose one recorded repository. An input or proof mention is not a write grant."""
+    if len(named) > 1:
+        raise ValueError("multi-repository card requires the orchestrator")
+    if override:
+        repo = override if "/" in override else f"banodoco/{override}"
+    elif named:
+        repo = "banodoco/" + next(iter(named))
+    elif len(pairs) == 1:
+        repo = next(iter(pairs))
+    else:
+        raise ValueError("ambiguous repository: specify a recorded target")
+    if repo.casefold() not in pairs or (named and repo.split("/")[-1] not in named):
+        raise ValueError("target disagrees with the card or its recorded plan branches")
+    return repo.casefold()
 
 
 def _extract_orchestrator(brief_text: str | None) -> str:
     if brief_text:
-        m = re.search(r"mailbox\s+`([^`]+)`|\*\*Orchestrator:\*\*[^\n]*signing\s+`([^`]+)`", brief_text)
+        m = re.search(r"mailbox\s+`([^`]+)`|\*\*Orchestrator:\*\*[^\n]*?(?:signing|sign-off)\s+`([^`]+)`", brief_text)
         if m:
             return m[1] or m[2]
-    return "h3-orchestrator"
+    return "all"
 
 
 def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
@@ -257,42 +428,15 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     planning_repo = source_repository(root) or "banodoco/astrid-dev"
     board_url = f"https://github.com/{planning_repo}/issues/{board_number}"
 
-    brief_path = lane or getattr(ctx, "lane", None) or ""
+    brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
-    if brief_path and not brief_text:
-        candidate = root / brief_path
-        if not candidate.is_file():
-            releases = get_workspace(root).relative_path("releases").as_posix()
-            found = sorted(root.glob(f"{releases}/*/briefs/{brief_path}.md"))
-            if found:
-                candidate = found[0]
-                brief_path = candidate.relative_to(root).as_posix()
-        if candidate.is_file():
-            brief_text = candidate.read_text(encoding="utf-8")
-
-    pairs = {}
-    try:
-        pairs = otto_dev._dev_branch_pairs(ctx)
-    except ValueError:
-        pass
-    if repo_override:
-        repo = repo_override if "/" in repo_override else f"banodoco/{repo_override}"
-    elif pairs:
-        hint = f"{row.scope}\n{row.proof}"
-        matched = next((r for r in pairs if r.split("/", 1)[-1] in hint), None)
-        repo = matched or next(iter(pairs))
-    else:
-        repo = "banodoco/astrid-agent"
-
-    repo_short = repo.split("/", 1)[-1]
-    plan_branch = (
-        branch_override
-        or pairs.get(repo)
-        or _extract_plan_branch(root / ctx.path, brief_text, str(plan), repo_short)
-    )
+    pairs = otto_dev._dev_branch_pairs(ctx)
+    repo = resolve_target(pairs, otto_dev._dev_card_repositories(row), repo_override)
+    plan_branch = pairs[repo]
     orchestrator = _extract_orchestrator(brief_text)
     lane_name = _extract_lane_name(brief_text, brief_path)
-    run_id = getattr(ctx, "run_id", None) or f"r{ctx.release or '17'}-p{plan}"
+    run_id = (otto_dev._dev_board_run(ws, board) if isinstance(board, dict) and board.get("body")
+              else getattr(ctx, "run_id", None) or f"r{ctx.release}-p{plan}")
 
     return CardSpec(
         plan=str(plan),
@@ -312,20 +456,32 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     )
 
 
+# Long marked integration suites can outlast a worker's command limit; hosted proof runs them.
+INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integration`; for each `-m integration` "
+                          "command run just `--collect-only -q` on its files. Hosted proof runs the full "
+                          "integration suites on your pushed commit. Commit before you finish. ")
+
+
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
-                             plan_folder: str) -> str:
+                             plan_folder: str, *, provider: str = "muse",
+                             start_ref: str | None = None, native: bool = False) -> str:
+    author = "Muse Ember" if provider == "muse" else "Codex Astra"
+    instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
+                   if native else f"Commit on {task_branch}, cut from that SHA.")
+    trailer = "Return" if native else "Put them on your last commit as"
     return (
-        f"You are {holder}, the Muse Ember author of ONE task of the {spec.lane} lane, "
+        f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
         f"created by deployer {spec.lane}-deployer-manager. "
         f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
         f"Outcome: {spec.outcome}. "
         f"May touch: {spec.scope}, and the fixtures its tests pin to. Must not touch: anything else.\n"
-        f"Repository: {spec.repo}. Base: {spec.plan_branch} at {base_sha}. "
-        f"Commit on {task_branch}, cut from that SHA. Open no pull request.\n"
+        f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
+        f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
-        f"Put them on your last commit as a trailer line, `Proof: <selectors>` "
+        f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
+        f"{trailer} a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
@@ -411,12 +567,253 @@ def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
     )
 
 
-def run_ember_card(
+def publish_result(spec, result, no_post, before_post):
+    if not no_post:
+        if before_post:
+            try:
+                before_post(result)
+            except Exception:
+                # The branch may already be pushed. Preserve the proof IDs
+                # and both SHAs without publishing an obsolete success.
+                return dict(result, status="RECONCILE",
+                            reason="verify reservation, base and tested head before posting")
+        try:
+            comment = _run(["gh", "issue", "comment", str(spec.board_number), "--repo", RECORDS_PROOF_REPO,
+                            "--body-file", "-"], input_text=result["post"], timeout=30)
+            if comment.stdout and comment.stdout.strip().startswith(spec.board_url + "#issuecomment-"):
+                result["comment"] = comment.stdout.strip()
+        except subprocess.TimeoutExpired:
+            # A timed-out post may have arrived. Never send a contradictory BLOCKED, and never post twice.
+            result["post_failed"] = True
+        except (OSError, subprocess.SubprocessError):
+            # `gh issue comment` is porcelain and is refused in Claude Code cloud sessions (REST only):
+            # post the same body through the REST comments endpoint instead.
+            try:
+                url = _post_comment_rest(spec, result["post"])
+                if url:
+                    result["comment"] = url
+            except (OSError, subprocess.SubprocessError):
+                result["post_failed"] = True
+        if result.get("post_failed"):
+            # Keep the holder-signed post. Posting it by hand under the orchestrator's name makes
+            # `task accept` refuse it (the READY-PROOF author must be the holder), which forced
+            # release-and-re-claim workarounds (12-13 Dec 2026). `ember_runner.py repost` sends this exact body.
+            try:
+                result["post_file"] = str(save_unposted(spec, result["post"]))
+            except OSError:
+                pass
+    return result
+
+
+UNPOSTED_DIR = DEFAULT_CACHE_DIR / "unposted"
+_MESSAGE_ID_RE = re.compile(r"(?m)^message_id: (\S+)$")
+
+
+def save_unposted(spec, post: str, directory: Path | None = None) -> Path:
+    """Save a board post whose delivery failed or is uncertain, with its board, for `repost`."""
+    directory = directory or UNPOSTED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    found = _MESSAGE_ID_RE.search(post)
+    name = found[1] if found else uuid.uuid4().hex
+    path = directory / f"{name}.json"
+    path.write_text(json.dumps({"board_number": spec.board_number, "board_url": spec.board_url,
+                                "saved_at": int(time.time()), "post": post}, indent=2))
+    return path
+
+
+def _board_has_message(board_number: int, message_id: str, since_epoch: int) -> str:
+    """The URL of a board comment already carrying `message_id`, or "" (a timed-out post may have arrived)."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(0, since_epoch - 3600)))
+    listed = _run(["gh", "api", "--paginate",
+                   f"repos/{RECORDS_PROOF_REPO}/issues/{board_number}/comments?per_page=100&since={since}",
+                   "--jq", f'.[] | select(.body | contains("message_id: {message_id}\\n")) | .html_url'],
+                  timeout=120)
+    return next((line.strip() for line in (listed.stdout or "").splitlines() if line.strip()), "")
+
+
+def repost(path: Path) -> tuple[int, str]:
+    """Post a saved, holder-signed board message once. Returns (exit code, message)."""
+    saved = json.loads(Path(path).read_text())
+    post, board_number, board_url = saved["post"], int(saved["board_number"]), saved["board_url"]
+    found = _MESSAGE_ID_RE.search(post)
+    if not found:
+        return 2, f"{path}: no message_id header; refusing to post an unsigned body"
+    already = _board_has_message(board_number, found[1], int(saved.get("saved_at") or 0))
+    if already:
+        return 0, f"already posted: {already}"
+    spec = type("Spec", (), {"board_number": board_number, "board_url": board_url})()
+    url = _post_comment_rest(spec, post)
+    if not url:
+        return 1, "post failed; the file is kept, try again"
+    Path(path).rename(Path(path).with_suffix(".posted.json"))
+    return 0, f"posted: {url}"
+
+
+def _post_comment_rest(spec, body: str) -> str:
+    """Post one board comment with the REST API (`gh api`), for sessions where `gh issue comment` is refused."""
+    payload = json.dumps({"body": body})
+    posted = _run(["gh", "api", "--method", "POST", f"repos/{RECORDS_PROOF_REPO}/issues/{spec.board_number}/comments",
+                   "--input", "-", "--jq", ".html_url"], input_text=payload, timeout=30)
+    url = (posted.stdout or "").strip()
+    return url if url.startswith(spec.board_url + "#issuecomment-") else ""
+
+
+def focus_result(spec, holder, branch, base, head, selectors, run_id, reason="", workflow=DEFAULT_PROOF_WORKFLOW):
+    url = f"https://github.com/{spec.repo}/actions/runs/{run_id}" if run_id else None
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify proof for {spec.repo} {branch} at {head}\n"
+                f"recommendation: inspect {url or workflow} before retrying\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = f"READY-PROOF {spec.repo} {branch} {head} {selectors} ({url}) claims left: {spec.claims_left}"
+    return dict(status=kind, base_sha=base, head_sha=head, run_id=run_id, run_url=url, selectors=selectors,
+                post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
+
+
+class _WorkerBlocked(Exception):
+    """A safe, local reason for refusing to publish the worker's result."""
+
+
+def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
+    if allowed and any(not any(p == a or p.startswith(a + "/") for a in allowed) for p in paths):
+        raise _WorkerBlocked("worker changed a path outside the authorized scope")
+
+
+def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
+                            allowed: tuple[str, ...]) -> None:
+    """Codex workspace-write can edit files but may have read-only Git metadata."""
+    if not allowed or not response.is_file() or response.stat().st_size > 8192:
+        return
+    lines = response.read_text(encoding="utf-8").strip().splitlines()
+    if len(lines) < 2 or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
+        return
+    paths = []
+    for line in lines[:-1]:
+        match = re.fullmatch(r"COMMIT ([\w.][\w./ @+-]*)", line)
+        if not match or any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
+            return
+        if (worktree / match[1]).is_dir():
+            return
+        paths.append(match[1])
+    _check_scope(paths, allowed)
+    _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
+    _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
+          "-m", lines[-1], "--", *paths], cwd=worktree)
+
+
+CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
+
+
+def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...]) -> bool:
+    """Commit in-scope edits a Muse worker left uncommitted after a clean finish.
+
+    Commits only when every changed, added or deleted path is inside the card's
+    allowed paths and the card names its focused selectors. Otherwise the index
+    is left unchanged and the caller reports BLOCKED as before.
+    """
+    if not allowed:
+        return False
+    selectors = extract_proof_selectors("", spec.proof, spec.repo)
+    if not selectors:
+        return False
+    _run(["git", "add", "--all"], cwd=worktree)
+    staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
+    paths = [p for p in staged.stdout.split("\0") if p]
+    try:
+        if not paths:
+            raise _WorkerBlocked("worker left no changes")
+        _check_scope(paths, allowed)
+    except _WorkerBlocked:
+        _run(["git", "reset", "-q"], cwd=worktree)
+        return False
+    _run(["git", "commit", "-q", "-m", f"{spec.card} ({spec.plan})", "-m", f"Proof: {selectors}"],
+         cwd=worktree)
+    return True
+
+
+def _note_controller_commit(result: dict) -> dict:
+    result = dict(result, controller_commit=CONTROLLER_COMMIT_NOTE)
+    if result.get("post"):
+        result["post"] = result["post"].rstrip("\n") + f"\nnote: {CONTROLLER_COMMIT_NOTE}\n"
+    return result
+
+
+def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False) -> dict[str, str]:
+    """Minimal worker environment. HOME is a fresh empty directory unless keep_host_home."""
+    keys = {"HOME", "USER", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR",
+            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+            "NODE_EXTRA_CA_CERTS"}
+    keys.add("CODEX_HOME" if provider == "codex" else "MUSE_HOME")
+    env = {key: os.environ[key] for key in keys if key in os.environ}
+    if not keep_host_home:
+        # A fresh, empty HOME keeps the operator's personal skills, agent config and
+        # login stores (for example ~/.claude/skills) out of the author's context.
+        host_home = Path(os.environ.get("HOME") or Path.home())
+        if provider == "codex":
+            env["CODEX_HOME"] = os.environ.get("CODEX_HOME") or str(host_home / ".codex")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        clean = Path(tempfile.mkdtemp(prefix="worker-home-", dir=cache_dir))
+        env["HOME"] = str(clean)
+        env["XDG_CONFIG_HOME"] = str(clean / ".config")
+        env["XDG_DATA_HOME"] = str(clean / ".local" / "share")
+    env["UV_CACHE_DIR"] = str(cache_dir / "uv")
+    env["pnpm_config_store_dir"] = str(cache_dir / "pnpm-store")
+    env["npm_config_store_dir"] = str(cache_dir / "pnpm-store")
+    return env
+
+
+def run_ember_card(**kwargs) -> dict:
+    """Compatibility entry point for the existing Ember CLI and callers."""
+    if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
+        raise RuntimeError("META_API_KEY must be set in the environment (Standard mode)")
+    return run_card(provider="muse", model=DEFAULT_MODEL, **kwargs)
+
+
+def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -> None:
+    """Serialize remote-tracking ref updates across workers sharing a clone."""
+    common = _run([*base_git, "rev-parse", "--path-format=absolute", "--git-common-dir"])
+    with (Path(common.stdout.strip()) / "ember-fetch.lock").open("a") as lock:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise _WorkerBlocked("fetch timed out")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(min(0.05, remaining))
+        _run([*base_git, "fetch", "origin"], timeout=remaining)
+        if plan_branch:
+            # A single-branch or shallow base clone does not track the plan branch by default: fetch it
+            # with an explicit refspec so `origin/<plan branch>` exists as the start ref.
+            remaining = max(deadline - time.monotonic(), 1.0)
+            _run([*base_git, "fetch", "origin",
+                  f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
+
+
+def run_card(
     *,
     root: Path,
     plan: str,
     card: str,
     holder: str,
+    provider: str,
+    model: str,
+    effort: str | None = None,
+    muse_cli_login: bool = False,
+    native_handoff: Callable[[Path, Path, float], str] | None = None,
+    spec: CardSpec | None = None,
+    allowed_paths: tuple[str, ...] = (),
+    on_start: Callable[[str], None] | None = None,
+    integrate: Callable | None = None,
+    focused_handoff: Callable | None = None,
+    before_push: Callable[[], None] | None = None,
+    before_post: Callable[[dict], None] | None = None,
+    create_records_pr: bool = False,
     lane: str | None = None,
     branch: str | None = None,
     base_ref: str | None = None,
@@ -430,186 +827,272 @@ def run_ember_card(
     timeout_seconds: int = 2700,
     no_post: bool = False,
 ) -> dict:
-    if not os.environ.get("META_API_KEY"):
-        raise RuntimeError("META_API_KEY must be set in the environment (Standard mode)")
-
-    spec = load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
+    spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
+    if (str(plan), card) != (spec.plan, spec.card):
+        raise ValueError("resolved card does not match request")
+    if provider == "muse":
+        if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
+            raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "codex":
+        if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
+                or effort not in {"high", "xhigh"}):
+            raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+    else:
+        raise ValueError("unknown worker provider")
+    allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
+    if native_handoff and (provider != "codex" or not allowed_paths):
+        raise ValueError("native handoff requires a scoped Codex author")
+    if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
+           for p in allowed_paths):
+        raise ValueError("allowed paths must be repository-relative")
     task_branch = branch or f"task/{spec.plan}/{spec.card}"
     repo_short = spec.repo.split("/", 1)[-1]
     base_repo = base_dir / repo_short
     if not base_repo.is_dir():
         raise FileNotFoundError(f"Base clone not found: {base_repo}")
 
-    plan_folders = sorted(get_workspace(root).paths["projects"].glob(f"{spec.plan}-*"))
+    plan_folders = sorted(p for p in get_workspace(root).paths["projects"].glob("*-*")
+                          if p.name.split("-", 1)[0].lstrip("0") == spec.plan.lstrip("0"))
     plan_folder = plan_folders[0].name if plan_folders else f"{spec.plan}-plan"
 
     worktree_dir.mkdir(parents=True, exist_ok=True)
-    worktree_path = worktree_dir / f"{repo_short}-{spec.plan}-{spec.card}-{uuid.uuid4().hex[:8]}"
-    prompt_dir = Path(tempfile.mkdtemp(prefix="ember-prompt-"))
+    worktree_path = worktree_dir.resolve() / f"{repo_short}-{uuid.uuid4().hex}"
+    prompt_dir = Path(tempfile.mkdtemp(prefix="worker-prompt-"))
     prompt_file = prompt_dir / "start.txt"
-
+    response = prompt_dir / "response.txt"
+    base_git = ["git", "-C", str(base_repo)]
+    git = ["git", "-C", str(worktree_path)]
     start_time = time.monotonic()
-    muse_proc = None
+    stage = "fetch"
+    base_sha = head_sha = ""
+    created = pushed = awaiting_agent = retain = False
+    steps = 0
     try:
-        _run(["git", "-C", str(base_repo), "fetch", "origin"])
+        _fetch_origin(base_git, start_time + timeout_seconds, spec.plan_branch)
         has_remote = _run(
-            ["git", "-C", str(base_repo), "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
+            [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,
         ).returncode == 0
         start_ref = base_ref or (
             f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
-        _run(["git", "-C", str(base_repo), "worktree", "add", "--force", "-B", task_branch,
+        stage = "worktree creation (check for an existing local task branch)"
+        # Never checkout over another writer or reset a branch retained for recovery.
+        _run([*base_git, "worktree", "add", "--no-track", "-b", task_branch,
               str(worktree_path), start_ref])
-        base_sha = _run(["git", "-C", str(worktree_path), "rev-parse", "HEAD"]).stdout.strip()
+        created = True
+        base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
 
-        prompt_text = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder)
-        prompt_file.write_text(prompt_text, encoding="utf-8")
+        prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
+                                          provider=provider, start_ref=start_ref, native=bool(native_handoff))
+        if allowed_paths:
+            prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+        if provider == "codex" and allowed_paths:
+            prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
+            prompt += (" a controller commit only on success. Reply with "
+                       "one COMMIT <repo-relative file> line per changed file, then a single "
+                       "Proof: <selectors> line, and nothing else. Do not list directories.\n")
+        prompt_file.write_text(prompt, encoding="utf-8")
+        stage = f"{provider} exec"
+        if provider == "muse":
+            cmd = ["muse", "exec", "--provider", "meta", "--model", model,
+                   "--contributor-mode", "off", "--prompt-file", str(prompt_file),
+                   "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
+                   "--json", "--yolo"]
+            stdin = ""
+            if not muse_cli_login:
+                if not os.environ.get("META_API_KEY"):
+                    raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
+                cmd.append("--api-key-stdin")
+                stdin = os.environ["META_API_KEY"] + "\n"
+        elif not native_handoff:
+            cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
+                   "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+            stdin = prompt_file.read_text(encoding="utf-8")
+        if on_start:
+            stage = "start acknowledgement"
+            on_start(base_sha)
+            stage = f"{provider} exec"
+        if native_handoff:
+            awaiting_agent = True
+            try:
+                message = native_handoff(prompt_file, worktree_path, start_time + timeout_seconds)
+            except Exception:
+                return dict(status="RECONCILE", reason="native reply missing or invalid, verify worker stopped",
+                            base_sha=base_sha, worktree=str(worktree_path))
+            awaiting_agent = False
+            if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
+                raise _WorkerBlocked("native worker changed Git history")
+            response.write_text(message, encoding="utf-8")
+        else:
+            # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
+            worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
+            try:
+                proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
+                                      input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+            finally:
+                if worker_env.get("HOME") != os.environ.get("HOME"):
+                    shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+            if provider == "muse":
+                steps = parse_muse_json_steps(proc.stdout)
+            else:
+                steps = sum('"turn.completed"' in line for line in proc.stdout.splitlines())
+            if proc.returncode or (provider == "muse" and parse_muse_terminal_reason(proc.stdout)):
+                # Surface a launch failure without relaying private provider diagnostics.
+                if provider == "codex" and not steps and re.search(
+                        r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
+                    raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
+                raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
 
-        env = os.environ.copy()
-        env["UV_CACHE_DIR"] = str(cache_dir / "uv")
-        env["pnpm_config_store_dir"] = str(cache_dir / "pnpm-store")
-        env["npm_config_store_dir"] = str(cache_dir / "pnpm-store")
-
-        muse_cmd = [
-            "muse", "exec",
-            "--provider", "meta",
-            "--model", DEFAULT_MODEL,
-            "--contributor-mode", "off",
-            "--prompt-file", str(prompt_file),
-            "--max-model-steps", str(max_steps),
-            "--workspace", str(worktree_path),
-            "--json",
-            "--yolo",
-        ]
-        muse_proc = subprocess.run(
-            muse_cmd,
-            cwd=str(worktree_path),
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=timeout_seconds,
-        )
-        steps = parse_muse_json_steps(muse_proc.stdout)
-        head_sha = _run(["git", "-C", str(worktree_path), "rev-parse", "HEAD"]).stdout.strip()
-        commit_msg = _run(["git", "-C", str(worktree_path), "log", "-1", "--format=%B"]).stdout
-
-        if muse_proc.returncode != 0 or head_sha == base_sha:
-            terminal_reason = parse_muse_terminal_reason(muse_proc.stdout)
-            reason = f"muse exec exited {muse_proc.returncode} (steps={steps}, head==base={head_sha == base_sha})"
-            if terminal_reason:
-                reason = f"{reason}: {terminal_reason}"
-            body = (f"BLOCKED {spec.card} {reason}\n"
-                    f"decision: retry or escalate {spec.card}\n"
-                    f"recommendation: release and retry in Ember once or escalate to ChatGPT X\n"
-                    f"continuing work: none")
-            post_text = format_board_post(spec, holder, "BLOCKED", body)
-            if not no_post:
-                _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
-                      "--body-file", "-"], input_text=post_text)
-            return {"status": "BLOCKED", "reason": reason, "steps": steps, "head_sha": head_sha,
-                    "base_sha": base_sha, "elapsed_seconds": round(time.monotonic() - start_time, 1),
-                    "post": post_text}
-
-        _run(["git", "-C", str(worktree_path), "push", "-u", "origin", f"HEAD:{task_branch}"])
+        stage = "checking worker changes"
+        head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
+            raise _WorkerBlocked("worker switched branches")
+        if provider == "codex" and head_sha == base_sha:
+            _commit_requested_files(worktree_path, response, spec, allowed_paths)
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        controller_committed = False
+        if (provider == "muse" and head_sha == base_sha
+                and _run([*git, "status", "--porcelain"]).stdout
+                and _controller_commit(worktree_path, spec, allowed_paths)):
+            # The worker finished cleanly (errors and timeouts raised above) but did not commit.
+            controller_committed = True
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        if head_sha == base_sha or _run([*git, "status", "--porcelain"]).stdout:
+            raise _WorkerBlocked("worker left no new commit or has uncommitted changes")
+        _run([*git, "merge-base", "--is-ancestor", base_sha, head_sha])
+        if allowed_paths:
+            # A push publishes the whole history, including later-reverted changes.
+            changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
+                            "--name-only", "-z", f"{base_sha}..{head_sha}"])
+            _check_scope(changed.stdout.rstrip("\0").split("\0"), allowed_paths)
+        commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
+        if before_push:
+            stage = "rechecking reservation"
+            try:
+                before_push()
+            except Exception:
+                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
+                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
+        stage = "push"
+        # An empty expected value makes creation atomic. Even a competing
+        # branch that points at our own base must not be fast-forwarded.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
+        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
+        pushed = True
+        stage = "proof or reporting"
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
 
-        if records_proof_route(spec.repo):
-            return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
-                                       no_post=no_post, poll_interval=poll_interval,
-                                       deadline=start_time + timeout_seconds, steps=steps,
-                                       base_sha=base_sha, start_time=start_time)
+        deadline = start_time + timeout_seconds
+        stage = "board post"
 
-        if proof_workflow_path(spec.repo, proof_workflow) is None:
-            reason = (f"{spec.repo} has no {proof_workflow} to dispatch; "
-                      f"{task_branch} is pushed at {head_sha}")
-            body = (f"BLOCKED {spec.card} {reason}\n"
-                    f"decision: give this repository a proof venue, then restart the card\n"
-                    f"recommendation: a test-only workflow_dispatch proof taking ref and selectors, as "
-                    f"astrid-agent, astrid-runtime and astrid-app have, or rule that this repository proves "
-                    f"on the records PR its run opens\n"
-                    f"continuing work: none")
-            post_text = format_board_post(spec, holder, "BLOCKED", body)
-            if not no_post:
-                _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
-                      "--body-file", "-"], input_text=post_text)
-            return {"status": "BLOCKED", "reason": reason, "steps": steps, "base_sha": base_sha,
-                    "head_sha": head_sha, "selectors": selectors,
-                    "elapsed_seconds": round(time.monotonic() - start_time, 1), "post": post_text}
-        dispatch_cmd = [
-            "gh", "workflow", "run", proof_workflow,
-            "--repo", spec.repo,
-            "--ref", task_branch,
-            "-f", f"ref=refs/heads/{task_branch}",
-        ]
-        if selectors:
-            dispatch_cmd += ["-f", f"selectors={selectors}"]
-        _run(dispatch_cmd)
+        event = "push" if automatic_focus(spec.repo, task_branch, proof_workflow) else "workflow_dispatch"
 
-        # Find and wait for the dispatched run on task_branch.
-        run_id = None
-        for _ in range(12):
-            listed = _run([
-                "gh", "run", "list", "--repo", spec.repo,
-                "--workflow", proof_workflow, "--branch", task_branch,
-                "--limit", "5", "--json", "databaseId,headSha,status,conclusion,url",
-            ])
-            runs = json.loads(listed.stdout)
-            match = next((r for r in runs if r.get("headSha") == head_sha), None) or (runs[0] if runs else None)
-            if match:
-                run_id = match["databaseId"]
-                break
-            time.sleep(5)
+        def verify_selectors():
+            expected = extract_proof_selectors("", spec.proof, spec.repo)
+            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+                    or (expected and selectors.split() != expected.split())):
+                raise ProofError("missing focused selectors or Proof trailer differs from the card")
+            if event == "push":
+                check_push_trailer(commit_msg, expected or selectors)
 
-        if run_id is None:
-            raise RuntimeError(f"Could not find dispatched {proof_workflow} run on {task_branch}")
+        if focused_handoff and not records_proof_route(spec.repo):
+            # The dispatcher owns publication after this point. Keep the checkout
+            # until it confirms ownership and the exact remote tip.
+            retain = True
+            try:
+                verify_selectors()
+            except ProofError as exc:
+                return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
+                            worktree=str(worktree_path))
+            result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
+            retain = "worktree" in result
+            return _note_controller_commit(result) if controller_committed else result
 
-        while True:
-            viewed = _run([
-                "gh", "run", "view", str(run_id), "--repo", spec.repo,
-                "--json", "status,conclusion,url",
-            ])
-            info = json.loads(viewed.stdout)
-            if info.get("status") == "completed":
-                conclusion = info.get("conclusion")
-                run_url = info.get("url")
-                break
-            time.sleep(poll_interval)
+        def prove(base_sha, head_sha, *, refresh=None):
+            if records_proof_route(spec.repo):
+                return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
+                                           no_post=True, poll_interval=poll_interval,
+                                           deadline=deadline, steps=steps, base_sha=base_sha,
+                                           start_time=start_time, create_records_pr=create_records_pr,
+                                           refresh=refresh, before_post=before_post)
 
-        if conclusion == "success":
-            kind = "READY-PROOF"
-            body = f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors or spec.proof} ({run_url}) claims left: none"
-        else:
-            kind = "BLOCKED"
-            body = (f"BLOCKED {spec.card} hosted proof {conclusion}: {run_url}\n"
-                    f"decision: fix failing proof tests or escalate\n"
-                    f"recommendation: inspect run {run_id}\n"
-                    f"continuing work: none")
+            run_id = conclusion = None
+            reason = ""
+            try:
+                path = proof_workflow_path(spec.repo, proof_workflow, timeout=_remaining(deadline))
+                if path != f".github/workflows/{proof_workflow}":
+                    raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
+                verify_selectors()
+                if event == "push":
+                    run_id = push_focus(spec.repo, task_branch, head_sha, selectors, deadline)
+                else:
+                    run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
+                while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path, event=event):
+                    time.sleep(min(max(1, poll_interval), _remaining(deadline)))
+                conclusion = "success"
+            except ProofError as exc:
+                reason = str(exc)
+            except (KeyError, TypeError, AttributeError):
+                reason = "incomplete GitHub proof metadata"
 
-        post_text = format_board_post(spec, holder, kind, body)
-        if not no_post:
-            _run(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
-                  "--body-file", "-"], input_text=post_text)
+            return dict(focus_result(spec, holder, task_branch, base_sha, head_sha, selectors,
+                                     run_id, reason, proof_workflow),
+                        proof_event=event, steps=steps, conclusion=conclusion,
+                        elapsed_seconds=round(time.monotonic() - start_time, 1))
 
-        return {
-            "status": kind,
-            "steps": steps,
-            "base_sha": base_sha,
-            "head_sha": head_sha,
-            "run_id": run_id,
-            "run_url": run_url,
-            "conclusion": conclusion,
-            "selectors": selectors,
-            "elapsed_seconds": round(time.monotonic() - start_time, 1),
-            "post": post_text,
-        }
+        result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        if controller_committed:
+            result = _note_controller_commit(result)
+        if result["status"] == "RECONCILE":
+            return result
+        return publish_result(spec, result, no_post, before_post)
+    except _WorkerBlocked as exc:
+        reason = str(exc)
+    except subprocess.TimeoutExpired:
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        reason = f"{stage} timed out"
+    except (subprocess.CalledProcessError, OSError, UnicodeError):
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        # Keep worker output, command arguments and environment out of public posts.
+        reason = f"{stage} failed"
     finally:
-        _run(["git", "-C", str(base_repo), "worktree", "remove", "--force", str(worktree_path)], check=False)
-        shutil.rmtree(worktree_path, ignore_errors=True)
-        _run(["git", "-C", str(base_repo), "worktree", "prune"], check=False)
         shutil.rmtree(prompt_dir, ignore_errors=True)
+        if created and base_sha and not awaiting_agent and not retain:
+            safe_head = head_sha if pushed else base_sha
+            current = _run([*git, "rev-parse", "HEAD"], check=False)
+            head_sha = current.stdout.strip()
+            # A non-forced removal also protects uncommitted and untracked work.
+            if head_sha == safe_head and not _run(
+                    [*base_git, "worktree", "remove", str(worktree_path)], check=False).returncode:
+                _run([*base_git, "update-ref", "-d", f"refs/heads/{task_branch}", safe_head],
+                     check=False)
+
+    if pushed:
+        reason += f" ({task_branch} pushed at {head_sha})"
+    body = (f"BLOCKED {spec.card} {reason}\n"
+            f"decision: inspect {task_branch} before retrying {spec.card}\n"
+            f"recommendation: keep the assigned route and recover any unpushed work\n"
+            f"continuing work: none")
+    post_text = format_board_post(spec, holder, "BLOCKED", body)
+    result = {"status": "BLOCKED", "reason": reason, "steps": steps, "head_sha": head_sha,
+              "base_sha": base_sha, "elapsed_seconds": round(time.monotonic() - start_time, 1),
+              "post": post_text}
+    if created and worktree_path.exists():
+        result["worktree"] = str(worktree_path)
+    return publish_result(spec, result, no_post, before_post)
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["repost"]:
+        reposter = argparse.ArgumentParser(prog="ember_runner.py repost",
+                                           description="Post a saved holder-signed board message once.")
+        reposter.add_argument("post_file", type=Path)
+        code, message = repost(reposter.parse_args(argv[1:]).post_file)
+        print(message, file=sys.stderr if code else sys.stdout)
+        return code
     parser = argparse.ArgumentParser(description="Run one astrid-dev card in a headless Muse Ember worker.")
     parser.add_argument("plan", help="Plan number (e.g. 126)")
     parser.add_argument("card", help="Card id (e.g. TS-2)")
@@ -625,7 +1108,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--proof-workflow", default=DEFAULT_PROOF_WORKFLOW)
     parser.add_argument("--poll-interval", type=int, default=15)
     parser.add_argument("--timeout-seconds", type=int, default=2700)
-    parser.add_argument("--no-post", action="store_true", help="Do not post on the plan board (dry run)")
+    parser.add_argument("--no-post", action="store_true", help="Skip board posts only. Still runs and pushes.")
+    parser.add_argument("--create-records-pr", action="store_true", help="Open a records PR for proof")
+    parser.add_argument("--muse-cli-login", action="store_true", help="Use Muse's stored CLI login")
     args = parser.parse_args(argv)
 
     result = run_ember_card(
@@ -645,8 +1130,15 @@ def main(argv: list[str] | None = None) -> int:
         poll_interval=args.poll_interval,
         timeout_seconds=args.timeout_seconds,
         no_post=args.no_post,
+        create_records_pr=args.create_records_pr,
+        muse_cli_login=args.muse_cli_login,
     )
     print(json.dumps({k: v for k, v in result.items() if k != "post"}, indent=2))
+    if result.get("post_failed"):
+        hint = (f"run `scripts/ember_runner.py repost {result['post_file']}`" if result.get("post_file")
+                else "post the saved holder-signed body; do not re-sign it under your own name")
+        print(f"ember_runner: the board post failed; the proof and branch are intact: {hint}", file=sys.stderr)
+    # A green proof whose only failure was the board post is not a failed card: the JSON carries post_failed.
     return 0 if result["status"] == "READY-PROOF" else 1
 
 

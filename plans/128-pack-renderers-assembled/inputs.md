@@ -64,10 +64,13 @@
 
 - **D5 — Plan 11 (Three.js as a pack).** *Decided by the owner on 7 Dec 2026:* Plan 11 is cancelled as superseded: this plan replaces its export route and app routing. Moving the three.js code into its own pack is filed as banodoco/astrid-dev#3319, tied to Plans 15 and 47, since shipping three.js from the pack store needs installed packs to run code. The Lead updates the Release 18 scope.
 
+- **D6 — One internal runner interface.** On 11 Dec 2026 the owner revised the original Release 18 placement in the planning chat and requested “Bring the cleanup forward to Release 17 and flag the editor test dependency” ([planning PR](https://github.com/banodoco/astrid-dev/pull/4049)). CR-10 is a Release 17 task. It stays blocked on CR-9, which remains in Release 18 with RS1.3a. The Lead and dependable orchestrator must reconcile the order before dispatch. D2, D5, the limit on Remotion fix attempts and pack execution permissions still apply. The existing final review covers CR-10.
+
 ## Source identities
 
 - astrid-dev main 8369f0c8c (planning base).
 - astrid-agent release/17/main 84602b4d (code read).
+- CR-10 inspection at [astrid-agent `d7fce4e3`](https://github.com/banodoco/astrid-agent/tree/d7fce4e35ece5bbc618c51fbf279a8f984b1157a) on `release/17/plan-128`. [Support](https://github.com/banodoco/astrid-agent/blob/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/astrid/packs/rendering/rendering/renderers/ffmpeg/support.py#L1271-L1316) infers a pack from punctuation in an adapter id. [Window execution](https://github.com/banodoco/astrid-agent/blob/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py#L518-L594) selects the runner separately for identity, preparation and rendering. Independent code review on 11 Dec recommended binding the existing claim once, keeping capability checks free of renderer execution and preserving source verification even on cache hits. Moving the built-ins into installable packs would add a dependency on Plans 15 and 47 without resolving this duplication.
 - astrid-runtime release/17/main def73d7.
 - astrid-app 8187f39.
 - The spike branch `spike/threejs-element-window` (local only, not pushed), with its diff in [evidence](evidence/2026-12-07-spike-threejs-element-window.diff).

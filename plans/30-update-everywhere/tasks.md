@@ -1,6 +1,6 @@
 # Tasks — Update everywhere: remaining setups
 
-Release 17 scope locked 2 Dec 2026: see [scope review](evidence/2026-12-02-scope-review.md); this plan's manager rewrites the cards to it as its first unit (R17-0)
+Release 18 scope locked 12 Dec 2026, Plan 30 cut down: the [fixes lane brief](../../releases/18/briefs/fixes.md) holds the order, gates and limits. As its first unit, R18-0, the lane orchestrator rewrites these cards to the locked Release 18 scope. That replaces the old R17-0 framing. The scope is UR-15 (old-systemd Update now) and truthful update direction (the [scope review's](evidence/2026-12-02-scope-review.md) cards B and C, including the minimal part of UR-16b). It folds in Plan 29's Settings and Fully rows; Plan 29 row A stays with Release 17's Plan 09. UR-16a, the rest of UR-16b, UR-18a, UR-18b and LA-1 to LA-7 leave Release 18.
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
@@ -8,6 +8,7 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
+| R18-0 Rewrite cards to the locked Release 18 scope | X | lane launch | plan records | Read back cards against the lane brief and the scope review; fold in Plan 29's Settings and Fully rows; mark out-of-scope rows; record exact commands and source identities | [ ] |
 | UR-15 Remove the systemd 254 floor | S | Plan 29 | agent `update_job*.py`, journey matrix; contract update helper | On systemd 249, the Linux worker runs from an owner-only file with no `$` or `%` expansion. An update started before the change still reconciles. An Ubuntu 22.04 row passes | [ ] |
 | UR-16a Helper-protocol schema owned by the Runtime | X | Plan 29 UR-10 | runtime helper-protocol schema; agent helper tests | A JSON Schema (Python on both sides) under `astrid_runtime/`, outside `contract/`; both repos test against it | [ ] |
 | UR-16b Update-status schema, kept outside the versioned contract | N | Plan 29 UR-11 | app `client.ts`; update-status schema | The App validates against it, and `schema_digest` is unchanged | [ ] |
@@ -22,6 +23,8 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 | LA-6 Define local repair | N | LA-1 | app `AstridUpdatesSection.tsx:159`, `copy.ts`, `dev-local-workspace.mjs:61-73` | A degraded Runtime under dev:local shows one repair line, then restart dev:local | [ ] not started (Plan 30) |
 | LA-7 App-half update log | N | UR-15l-2 | app `local-update-checkout.mjs`, `local-update-runner.mjs`, runtime `diagnostics.py` | A failed `npm ci` in prepare appears in Download diagnostics under its own label | [ ] not started (Plan 30) |
 | UR-R Independent reviews (at most 2 rounds) before closing | S | UR-15–UR-18b and LA-1–LA-7 | all Plan 30 scopes (read-only review) | Same review rounds as [Plan 29](../29-update-and-release/tasks.md#ur-r-review-rounds); findings become rows `UR-R<round>.<n>` directly below this one, done before the next round | [ ] rounds used: 0 of 2 |
+
+**Release 18 progress (13 Dec 2026):** truthful update direction is landed on App `release/18/plan-30`: C2, C1 (no-op update no longer rebuilds the App), B1 and B2 (`de9c3b7`), each with an independent review. UR-15 waits for Release 17's freeze (Plan 09 files).
 
 ## Task details
 

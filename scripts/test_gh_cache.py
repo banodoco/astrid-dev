@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -105,20 +106,56 @@ class GhCacheTests(unittest.TestCase):
         self.assertEqual(run.call_count, 2)
         sleep.assert_called_once_with(3)
 
-    def test_other_statuses_raise_the_api_message(self):
-        with self.assertRaisesRegex(ValueError, rf"^gh api GET {ENDPOINT} failed \(exit 1\)$"):
-            self.run_get(response(404, body='{"message": "Not Found"}', code=1))
-        with self.assertRaisesRegex(ValueError, r"failed \(exit 4\)$"):
-            self.run_get(subprocess.CompletedProcess([], 4, stdout="", stderr="auth"))
+    def test_permanent_failures_never_retry_or_expose_payloads(self):
+        for failure, reason in [
+            (response(404, body="PRIVATE", code=1), "http=404"),
+            (response(403, code=1), "http=403"),
+            (response(304, etag=ETAG, code=1), "http=304"),
+            (subprocess.CompletedProcess([], 4, "", "PRIVATE"), "exit=4"),
+            (subprocess.CompletedProcess([], 1, "", "PRIVATE API rate limit exceeded"), "rate limited"),
+            (subprocess.CompletedProcess([], 1, "", "PRIVATE"), "http=none exit=1"),
+            (OSError("PRIVATE"), "could not complete"),
+            (response(200, body="PRIVATE"), "invalid JSON"),
+        ]:
+            with self.subTest(reason=reason), mock.patch.object(gh_cache.subprocess, "run", side_effect=[failure]), \
+                    self.assertRaisesRegex(ValueError, reason) as error:
+                gh_cache.get(ENDPOINT + "?q=PRIVATE")
+            self.assertNotIn("PRIVATE", str(error.exception))
         self.assertFalse(gh_cache._entry_path(ENDPOINT).exists())
 
-    def test_not_modified_without_an_entry_raises(self):
-        with self.assertRaisesRegex(ValueError, r"failed \(exit 1\)$"):
-            self.run_get(response(304, etag=ETAG, code=1))
+    def test_transient_retries_same_page_only_once(self):
+        endpoint = ENDPOINT + "/comments?per_page=100&page=3&q=PRIVATE"
+        for failure, reason in [
+            (subprocess.CompletedProcess([], 1, "", "PRIVATE connection reset by peer"), "transport"),
+            (subprocess.TimeoutExpired("PRIVATE", 60), "timeout"),
+            (response(502, code=1, body="PRIVATE"), "http=502"),
+        ]:
+            with self.subTest(reason=reason), mock.patch.object(gh_cache.time, "sleep") as sleep, \
+                    mock.patch.object(gh_cache.subprocess, "run", side_effect=[failure, failure]) as run, \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as log, \
+                    self.assertRaisesRegex(ValueError, f"issue=2696 comments page=3.*{reason}.*attempt=2") as error:
+                gh_cache.get(endpoint)
+            sleep.assert_called_once_with(1)
+            self.assertEqual([call.args[0][-1] for call in run.call_args_list], [endpoint, endpoint])
+            self.assertNotIn("PRIVATE", log.getvalue() + str(error.exception))
 
-    def test_launch_failure_raises(self):
-        with self.assertRaisesRegex(ValueError, rf"^gh api GET {ENDPOINT} could not complete$"):
-            self.run_get(OSError("no gh"))
+    def test_search_limit_still_reported_after_one_retry(self):
+        limited = response(403, code=1, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "100"})
+        with mock.patch.object(gh_cache.time, "time", return_value=100), \
+                mock.patch.object(gh_cache.time, "sleep") as sleep, \
+                mock.patch.object(gh_cache.subprocess, "run", side_effect=[limited, limited]), \
+                self.assertRaisesRegex(ValueError, "search failed http=403.*rate limited reset=100.*attempt=2"):
+            gh_cache.get("/search/issues?q=PRIVATE")
+        sleep.assert_called_once_with(1)
+
+    def test_slow_success_after_transient_error_reports_only_metadata(self):
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as log, \
+                mock.patch.object(gh_cache.time, "sleep"), \
+                mock.patch.object(gh_cache.time, "monotonic", side_effect=[0, 1, 2, 8]):
+            result, _ = self.run_get(response(503, code=1), response(200, body='["PRIVATE"]'))
+        self.assertEqual(result, ["PRIVATE"])
+        self.assertIn("slow http=200 exit=0 attempt=2 elapsed=6.00s", log.getvalue())
+        self.assertNotIn("PRIVATE", log.getvalue())
 
     def test_disabled_by_environment(self):
         with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}):

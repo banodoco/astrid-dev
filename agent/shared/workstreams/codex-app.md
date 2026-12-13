@@ -48,9 +48,9 @@ Schedule the hourly check:
 
 ## Open and name a ChatGPT chat
 
-Open a new chat in Chrome and name it, through the Codex Chrome extension (`@Chrome`), in your own thread's tabs ([Share Chrome](#share-chrome)):
+Open a new chat in Chrome and name it, through the [OMP browser relay](chatgpt-browser-relay.md), in your own thread's tabs ([Share Chrome](#share-chrome)):
 
-1. Open a new Chrome tab at `https://chatgpt.com/` and select **Chat**.
+1. Open a new background tab at `https://chatgpt.com/` and select **Chat**.
 2. Open **Select ChatGPT model** and choose the task's route mode: N **High**, X **Extra High**, S **Pro** (only High is recorded: the power slider's arrow keys).
 3. Paste the filled task start message and send it.
 4. Open **Home** and find the new chat under **Recents**.
@@ -58,14 +58,14 @@ Open a new chat in Chrome and name it, through the Codex Chrome extension (`@Chr
 
 ## Resume a ChatGPT chat
 
-1. Open the recorded `chatgpt.com` conversation URL in a new tab of your own, through `@Chrome`.
+1. Open the recorded `chatgpt.com` conversation URL in a new tab of your own, through the [OMP browser relay](chatgpt-browser-relay.md).
 2. Paste the owner-authorized resume message into **Ask ChatGPT** and select **Send**.
 3. Check that the conversation shows the message and **Thinking**.
 
 ## Share Chrome
 
 Managers on one computer share one Chrome without a lease (Lead, 5 Dec 2026, after the [concurrency test](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7441856862): two threads sent one second apart, each in its own tab group, and each chat got exactly its own message).
-1. Drive Chrome only through the Codex Chrome extension (`@Chrome`), never Computer Use (screen and mouse control), which is one at a time.
+1. Drive Chrome only through the [OMP browser relay](chatgpt-browser-relay.md), never Computer Use (screen and mouse control), which is one at a time.
 2. Work only in tabs your own thread opened: open a new tab for each chat you start or resume, and never type into a tab another thread opened.
 3. Text already in a message box you did not type belongs to someone else: open a fresh tab and send there.
 4. If two messages ever land in one chat, or a tab is taken over, post it on #2795 with both chat URLs; the Lead restores the lease rule.

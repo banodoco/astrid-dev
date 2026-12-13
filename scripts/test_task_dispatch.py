@@ -1,0 +1,310 @@
+"""Dispatcher policy tests. No network or provider calls."""
+import fcntl
+import json
+from dataclasses import replace
+from datetime import datetime, timezone
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import task_dispatch as d
+import test_ember_runner as fixtures
+
+
+class TaskDispatchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=home/"state", execute=home/"permit", plan=125, lane=None,
+                                    base_dir=home, limit=3, muse_cli_login=True)
+        self.spec = fixtures.EmberRunnerTests()._spec()
+        self.job = d.Job(self.spec, "dependable-125-RS1.18-e1", "muse", d.runner.DEFAULT_MODEL,
+                         None, ("docs/a",))
+        self.permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+                           astra="gpt-6.3-astra", expires="2099-01-01T00:00:00Z",
+                           cards={"125/RS1.18": dict(paths=["docs/a"], repo=self.spec.repo,
+                                                      claims_left="joined playback")})
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.report = dict(lane=self.spec.lane, session="deploy", brief_sha256="hash",
+                           candidates=[("125", "RS1.18", "EMBER")], holds=[])
+
+    def stub(self, obj, name, value=None, **kwargs):
+        p = patch.object(obj, name, return_value=value, **kwargs)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def test_preview_prepared_is_read_only(self):
+        self.args.execute = None
+        self.stub(d, "scope", (None, "", {"state": "prepared", "lane": "test", "go": "Pending"}))
+        claim = self.stub(d, "claim")
+        self.assertIn("lane has no current go", d.tick(self.args)["holds"])
+        self.assertFalse(self.args.state_dir.exists())
+        claim.assert_not_called()
+
+    def test_lane_glob_is_not_an_identity(self):
+        with self.assertRaises(ValueError):
+            d.scope(SimpleNamespace(plan=None, lane="*"))
+
+    def test_capacity_includes_sibling_plans_and_resumes(self):
+        lines = ["HELD [125] A by a-e1 chat: ember:1 base: x state: stale act-on: 3",
+                 "ADMIT RESUME [121] B to b reply: 5", "ADMIT START [121] C",
+                 "ADMIT EMBER [125] RS1.18", "ADMIT START [125] R1.1"]
+        self.assertEqual(d.admissions(lines, 125, 3, 3), [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.admissions(lines, None, 2, 2), [])
+        self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
+
+    def test_review_stops_author_until_verdict(self):
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
+        self.stub(d, "load_workspace")
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
+            self.assertFalse(args.dispatch_filter(125, "unlisted", "N"))
+            self.assertTrue(args.dispatch_filter(125, "RS1.18", "N"))
+            args.attention.append("REVIEW [125] RS1 due")
+            return ["ADMIT EMBER [125] RS1.18"]
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, self.permit)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("independent review", report["holds"][0])
+
+    def test_wrong_deployer_stale_brief_and_expiry_prevent_claim(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        claim = self.stub(d, "claim")
+        for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
+                       dict(expires="2020-04-01T00:00:00Z")):
+            self.args.execute.write_text(json.dumps(self.permit | change))
+            with self.assertRaises(ValueError):
+                d.tick(self.args)
+        claim.assert_not_called()
+
+    def test_active_shared_lock_prevents_second_pass(self):
+        self.args.state_dir.mkdir()
+        with (self.args.state_dir/"admission.lock").open("a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            with self.assertRaises(BlockingIOError):
+                d.tick(self.args)
+
+    def test_path_overlap_and_uncertain_claim_prevent_replay(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        claim = self.stub(d, "claim", side_effect=TimeoutError)
+        run = self.stub(d, "run_one")
+        with self.assertRaises(TimeoutError):
+            d.tick(self.args)
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["status"], "RECONCILE")
+        d.tick(self.args)
+        self.assertIn("prior receipt", self.report["holds"][-1])
+        self.assertTrue(d.overlaps(("docs",), self.job.paths))
+        self.assertFalse(d.overlaps(("docs/ab",), self.job.paths))
+        claim.assert_called_once()
+        run.assert_not_called()
+
+    def test_failed_board_delivery_preserves_proof_for_parent(self):
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "post_failed": True, "run_id": 45})
+        d.record(self.args.state_dir, self.job, "CLAIMED", progress="progress-url")
+        result = d.run_one(self.job, self.args.state_dir, self.args.base_dir)
+        self.assertEqual((result["status"], result["run_id"], result["progress"]),
+                         ("RECONCILE", 45, "progress-url"))
+
+    def test_native_single_consumer_and_exact_reply(self):
+        job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        message = "COMMIT a\nProof: test_a.py"
+
+        def parent(_):
+            self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+            with self.assertRaises(FileExistsError):
+                d.relay(state, job.holder, "second")
+            with self.assertRaises(ValueError):
+                d.relay(state, job.holder, "second", message)
+            d.relay(state, job.holder, "author", message)
+            with self.assertRaises(FileExistsError):
+                d.relay(state, job.holder, "author", "duplicate")
+
+        with patch.object(d.time, "sleep", side_effect=parent):
+            result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30)
+        self.assertEqual(result, message)
+        self.assertEqual(d.record(state, job, "READY-PROOF")["native_agent"], "author")
+        with self.assertRaises(ValueError):
+            d.relay(state, job.holder, "second")
+
+    def test_orchestrator_is_first_signature_and_not_a_lane_default(self):
+        self.assertEqual(d.runner._extract_orchestrator(
+            "**Orchestrator:** signing \x60first\x60. Dispatcher signing \x60second\x60."), "first")
+        self.assertEqual(d.runner._extract_orchestrator(None), "all")
+
+    def test_codex_preflight_binds_effort_and_claims(self):
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_deployer_plan", True)
+        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a"*40)
+        self.stub(d.shutil, "which", "/bin/test")
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route="S"))
+        self.stub(d, "command", json.dumps({"models": [{"slug": "gpt-6.3-astra",
+                  "supported_reasoning_levels": [{"effort": "xhigh"}]}]}))
+        job = d.prepare("125/RS1.18", "START", self.permit, self.args)
+        self.assertEqual((job.effort, job.spec.claims_left), ("xhigh", "joined playback"))
+        self.permit["astra"] = "gpt-6-astra"
+        with self.assertRaisesRegex(ValueError, "does not advertise"):
+            d.prepare("125/RS1.18", "START", self.permit, self.args)
+
+    def upstream(self, depends, *rows):
+        source = SimpleNamespace(workspace=None, number=66, repository=self.spec.repo, rows=rows)
+        self.stub(d, "context", source)
+        self.stub(d.dev, "_dev_project", Path("plans/66-demo"))
+        self.stub(d.dev, "_dev_read", "**Status:** done")
+        self.stub(d.dev, "_dev_rows", rows)
+        self.stub(d.dev, "_dev_board", {})
+        self.stub(d.dev, "_dev_board_run", "test")
+        return SimpleNamespace(workspace=None, rows=[SimpleNamespace(task_id=self.spec.card, depends_on=depends)])
+
+    def test_cross_plan_card_requires_landing_in_consumer_tree(self):
+        remote, _ = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir)
+        git = ["git", "-C", str(remote)]
+        old = d.command(*git, "rev-parse", "main")
+        landed = d.command(*git, "rev-parse", self.spec.plan_branch)
+        dep = SimpleNamespace(task_id="CC-1", progress=f"[x] landed {self.spec.repo}@{landed} on main; "
+                              "proof run; accepted receipt ruling; READY-PROOF ready; claims left: none")
+        ctx = self.upstream("Plan 66 CC-1", dep)
+        # A squash landing must be checked by its landed commit, not the original PR head.
+        self.stub(d.dev, "_dev_records_landed_dependency", old)
+        self.stub(d.dev, "_dev_dependency_ancestor", side_effect=lambda repo, sha, base:
+                  subprocess.run([*git, "merge-base", "--is-ancestor", sha, base]).returncode == 0)
+        with self.assertRaisesRegex(ValueError, "Plan 66 CC-1: integrate"):
+            d.check_upstream(ctx, self.spec, old)
+        d.check_upstream(ctx, self.spec, landed)
+        dep.progress = "[x] done"
+        with self.assertRaisesRegex(ValueError, "unverified dependency"):
+            d.check_upstream(ctx, self.spec, landed)
+
+    def test_external_proof_only_and_other_repository_require_no_local_merge(self):
+        proof = SimpleNamespace(task_id="CC-1", progress="[x] proof-only, nothing pushed; "
+                                "accepted receipt ruling; READY-PROOF ready; claims left: none")
+        other = SimpleNamespace(task_id="CC-2", progress="[x] landed banodoco/astrid-app@" + "a"*40 +
+                                " on release/17/main; accepted receipt ruling; READY-PROOF ready; claims left: none")
+        ctx = self.upstream("Plan 66 CC-1, CC-2", proof, other)
+        proof_check = self.stub(d.dev, "_dev_proof_only_dependency")
+        other_check = self.stub(d.dev, "_dev_landed_dependency")
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor")
+        d.check_upstream(ctx, self.spec, "b"*40)
+        proof_check.assert_called_once()
+        other_check.assert_called_once()
+        ancestor.assert_not_called()
+
+    def test_whole_plan_requires_recorded_project_branch_in_base(self):
+        ctx = self.upstream("Plan 66")
+        self.stub(d.dev, "_dev_branch_pairs", {self.spec.repo: "project/custom"})
+        tip = self.stub(d.dev, "_dev_remote_tip", "a"*40)
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor", False)
+        with self.assertRaisesRegex(ValueError, "Plan 66: integrate"):
+            d.check_upstream(ctx, self.spec, "b"*40)
+        tip.assert_called_once_with(self.spec.repo, "project/custom")
+        ancestor.assert_called_once_with(self.spec.repo, "a"*40, "b"*40)
+
+    def test_multi_repository_dependency_checks_the_matching_landing(self):
+        primary, secondary = "banodoco/astrid-agent", "banodoco/astrid-app"
+        merge, other, tip, base = (digit * 40 for digit in "abcd")
+        also = f"also {secondary}@{other} READY-PROOF #2 run test; "
+        dep = SimpleNamespace(task_id="CC-1", progress=f"[x] merged {merge}; READY-PROOF ready; "
+                              f"proof run; {also}claims left: none")
+        ctx = self.upstream("Plan 66 CC-1", dep)
+        message = SimpleNamespace(run="test", from_role="manager", body=f"MERGED CC-1 {merge}\nREADY-PROOF ready")
+        self.stub(d.dev, "_dev_merged_closure", (message, ["closed: accepted by fast-forward, proof run "
+                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"]))
+        self.stub(d.dev, "_dev_merge_repository", (primary, "release/17/plan-66"))
+        self.stub(d.dev, "_dev_branch_pairs", {secondary: "release/17/plan-66"})
+        self.stub(d.dev, "_dev_remote_tip", tip)
+        self.stub(d.dev, "_dev_close_run", side_effect=lambda ctx, repo, sha, link, warnings: link)
+        ancestor = self.stub(d.dev, "_dev_dependency_ancestor", side_effect=lambda repo, sha, dest: dest == tip)
+        with self.assertRaisesRegex(ValueError, "integrate banodoco/astrid-app"):
+            d.check_upstream(ctx, replace(self.spec, repo=secondary), base)
+        ancestor.assert_called_with(secondary, other, base)
+
+    def test_remote_leftover_stops_fresh_claim(self):
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "command", side_effect=[f"https://github.com/{self.spec.repo}.git",
+                  "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            d.remote_base(self.args.base_dir, self.spec)
+
+    def test_moving_base_before_launch_push_or_proof_stops_publication(self):
+        base = "a" * 40
+        self.stub(d, "check_holder")
+        ack = self.stub(d, "acknowledge")
+        self.stub(d, "free_window")
+        remote = self.stub(d, "remote_base")
+
+        def worker(on_start, before_push, before_post, **kwargs):
+            on_start(base)
+            before_push()
+            before_post({"status": "READY-PROOF", "head_sha": "e" * 40})
+            self.fail("stale proof published")
+
+        self.stub(d.runner, "run_card", side_effect=worker)
+        for i in range(3):
+            remote.side_effect = [base] * i + ["b" * 40]
+            result = d.run_one(replace(self.job, expected_base=base), self.args.state_dir, self.args.base_dir)
+            self.assertEqual(result["status"], "RECONCILE")
+            self.assertIn("base", result["reason"])
+        self.assertEqual(ack.call_count, 2)
+
+    def test_exact_pushed_head_required_during_proof(self):
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "command", side_effect=[f"https://github.com/{self.spec.repo}.git",
+                  "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
+        with self.assertRaisesRegex(ValueError, "task head changed"):
+            d.remote_base(self.args.base_dir, self.spec, "c"*40)
+
+    def test_ember_budget_includes_worker_timeout(self):
+        clock = self.stub(d, "datetime")
+        clock.side_effect = datetime
+        clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "free window"):
+            d.free_window()
+
+    def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        claim = self.stub(d, "claim", "progress-url")
+        self.stub(d, "check_holder")
+        worker = self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        self.args.preflight, self.args.execute = self.args.execute, None
+        self.assertEqual(d.tick(self.args)["prepared"][0]["card"], "RS1.18")
+        claim.assert_not_called()
+        worker.assert_not_called()
+        self.args.execute, self.args.preflight = self.args.preflight, None
+        self.assertEqual(d.tick(self.args)["results"][0]["progress"], "progress-url")
+        d.tick(self.args)
+        worker.assert_called_once()
+        claim.assert_called_once()
+
+    def test_post_timeout_does_not_send_second_comment(self):
+        send = self.stub(d.runner, "_run", side_effect=subprocess.TimeoutExpired("gh", 30))
+        result = d.runner.publish_result(self.spec, {"post": "ready"}, False, None)
+        self.assertTrue(result["post_failed"])
+        send.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

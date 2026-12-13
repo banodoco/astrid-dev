@@ -977,10 +977,15 @@ def _dev_role_ids(workspace, ctx, role):
 
 def _dev_require_role(workspace, ctx, role, session):
     _dev_token(session, "session")
-    if session not in _dev_role_ids(workspace, ctx, role):
+    recorded = _dev_role_ids(workspace, ctx, role)
+    if session not in recorded:
+        # Name who is recorded: a session that passes its raw session ID where the record holds
+        # a role name (or the reverse) otherwise cannot tell a spelling mismatch from a missing record.
+        names = ", ".join(f"`{name}`" for name in sorted(recorded)) or "nobody"
         raise ValueError(f"session {session!r} is not recorded for role {role} in "
                          "the lane Roles or Run start / Release lead record "
-                         "(start-session, Check the brief first)")
+                         f"(recorded for this plan: {names}; pass that exact name as --session; "
+                         "start-session, Check the brief first)")
     return session
 
 
@@ -1060,12 +1065,18 @@ def _dev_is_38_continuation(ctx, row):
 
 def _dev_38_continuation_state(row):
     original = _DEV_38_CONTINUATIONS[row.task_id][3]
+    # When Plan 38 became an R17 plan, its closed continuations stopped being
+    # moves. Preserve the exact historical text and never admit a new claim in this form.
+    retained = row.progress.startswith("Retained in ")
+    if retained:
+        original = "Retained in " + original
     pattern = (re.escape(original) + r"(?:; holder: ([A-Za-z0-9][A-Za-z0-9_.:/-]*))?"
                r"(?:; (\[x\] merged [0-9a-f]{40}; READY-PROOF \S+; proof \S+; claims left: \S.*))?")
     match = re.fullmatch(pattern, row.progress)
     holders = re.findall(r"(?:^|;\s*)holder:\s*", row.progress)
     closes = re.findall(r"(?:^|;\s*)\[x\] merged\b", row.progress)
-    if not match or (match[2] and not match[1]) or len(holders) > 1 or len(closes) > 1:
+    if (not match or (retained and not match[2]) or (match[2] and not match[1])
+            or len(holders) > 1 or len(closes) > 1):
         raise ValueError(f"{row.task_id}: invalid, ambiguous or oversized continuation record")
     return original, match[1], match[2]
 
@@ -1211,9 +1222,11 @@ _DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
 _DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
 
 
-def _dev_dependencies(ctx, row, ignored=None):
+def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
-    left to the manager and, when `ignored` is a list, appended to it."""
+    left to the manager and, when `ignored` is a list, appended to it.
+    Collect external (plan, row) pairs separately when requested. A whole
+    plan has no single row. The return value remains local cards only."""
     depends = row.depends_on.strip()
     if depends in {"—", "-", ""} or depends.casefold() == "none" or re.match(r"none\s*[;.,]", depends, re.I):
         return ()
@@ -1238,6 +1251,8 @@ def _dev_dependencies(ctx, row, ignored=None):
             if len(matches) == 1:
                 raise _DevWaiting(message, f"Plan {number} {card}")
             raise ValueError(message)
+        if cross_plan is not None:
+            cross_plan.append((number, matches[0]))
 
     def check_plan_done(number):
         try:
@@ -1247,6 +1262,8 @@ def _dev_dependencies(ctx, row, ignored=None):
         status = re.search(r"^\*\*Status:\*\*\s*(\S+)", text, re.M)
         if not status or status[1].casefold() != "done":
             raise ValueError(f"{row.task_id}: plan dependency Plan {number} is not done")
+        if cross_plan is not None:
+            cross_plan.append((number, None))
 
     clauses = []
     # A note in brackets ("CC-1.1 (same unit)") annotates a dependency; it names nothing.
@@ -1469,12 +1486,14 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
     _dev_records_landing_receipt(ctx, row, receipt)
     _dev_close_run(ctx, repository, head, proof, [], require_green=True)
+    return head
 
 
 def _dev_dependency_merge(ctx, row, board, run):
     """A closed card counts as merged on the same facts task close checked:
     its record and MERGED post agree, its merge is on the recorded plan
-    branch, and its proof ran on (or names) that merge."""
+    branch, and its proof ran on (or names) that merge. Return verified
+    repository/landing pairs for callers checking a downstream base."""
     progress = (_dev_38_continuation_state(row)[2] if _dev_is_38_continuation(ctx, row)
                 else row.progress)
     carried = _DEV_CARRIED_CLOSED.fullmatch(progress or "")
@@ -1483,15 +1502,15 @@ def _dev_dependency_merge(ctx, row, board, run):
     proof_only = _DEV_PROOF_ONLY.fullmatch(progress or "")
     if proof_only:
         _dev_proof_only_dependency(ctx, row, board, run, *proof_only.groups())
-        return
+        return ()
     records_landed = _DEV_RECORDS_LANDED_ONLY.fullmatch(progress or "")
     if records_landed:
         _dev_records_landed_dependency(ctx, row, board, run, *records_landed.groups())
-        return
+        return (records_landed.groups()[:2],)
     landed = _DEV_LANDED_ONLY.fullmatch(progress or "")
     if landed:
         _dev_landed_dependency(ctx, row, board, run, *landed.groups())
-        return
+        return (landed.groups()[:2],)
     match = re.fullmatch(r"\[x\] merged ([0-9a-f]{40}); READY-PROOF (\S+); "
                          r"proof (\S+); ((?:also [^;]*; )*)claims left: (\S.*)", progress or "")
     if not match:
@@ -1557,8 +1576,15 @@ def _dev_dependency_merge(ctx, row, board, run):
             raise ValueError(f"dependency merge {other}@{sha} is not on the recorded plan branch")
         link = (other_proof if not other_proof.isdigit()
                 else f"https://github.com/{other}/actions/runs/{other_proof}")
-        if _dev_close_run(ctx, other, sha, link, []) != link:
+        actions = _DEV_ACTIONS_RUN.fullmatch(link)
+        if actions and actions[1].casefold() != other.casefold():
+            checked = _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, claims,
+                                                 other, sha, _comment, link)
+        else:
+            checked = _dev_close_run(ctx, other, sha, link, [])
+        if checked != link:
             raise ValueError(f"dependency proof for {other} is not the recorded canonical proof link")
+    return ((repository, merge), *((other, sha) for other, sha, _, _ in others))
 
 
 def _dev_legacy_38_01(ctx, row, board, run):
@@ -2772,6 +2798,9 @@ def _dev_card_repositories(row):
     issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
     both are left out."""
     text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    # A JSON filename such as config/astrid-runtime.json is not a repository.
+    # Keep any explicit repository prefix or separate mention in the same card.
+    text = re.sub(r"(?<=/)[\w-]+\.json\b", "", text)
     return set(_DEV_REPOSITORIES.findall(re.sub(r"\b[A-Za-z0-9_.-]+#\d+", "", text)))
 
 
@@ -2804,6 +2833,7 @@ def _dev_board_posts(comments):
         created = item.get("created_at")
         posts.append({"id": str(item.get("id") or 0), "at": datetime.fromisoformat(created.replace("Z", "+00:00"))
                       if created else None, "kind": fields["type"], "sender": fields.get("from_session", ""),
+                      "from": fields.get("from", ""),
                       "to": {fields.get("to_session", ""), fields.get("to", "")} - {""},
                       "reply_to": fields.get("reply_to", ""), "message_id": fields.get("message_id", ""),
                       "body": body, "url": item.get("html_url")})
@@ -2953,6 +2983,24 @@ def _dev_admission_row(ctx, row, posts):
         return row
 
 
+def _dev_corrects_start(post, original):
+    """A deployer may correct its own receipt across sessions, without restarting the writer."""
+    header, _, text = post["body"].partition("\n\n")
+    cited = re.match(r"CORRECTION to #(\d+)/(\d+)\b", text)
+    if not cited or cited[2] != original["id"]:
+        return False
+    if original.get("url") and not original["url"].endswith(f"/{cited[1]}#issuecomment-{cited[2]}"):
+        return False
+    current = dict(_DEV_HEADER_FIELD.findall(header))
+    prior = dict(_DEV_HEADER_FIELD.findall(original["body"].split("\n\n", 1)[0]))
+    if not all(current.get(key) and current[key] == prior.get(key) for key in ("run", "from")):
+        return False
+    chats = re.findall(r"(?m)^chat:[ \t]*(\S+)", text)
+    bases = re.findall(r"(?m)^base:[ \t]*(\S+)", text)
+    return (len(chats) == len(bases) == 1 and _DEV_CHAT_LINK.fullmatch(chats[0]) is not None
+            and re.fullmatch(r"[0-9a-f]{40}", bases[0]) is not None)
+
+
 def _dev_start_ack(body):
     """`(chat, base)` from a start ACK's body, or None when it names no chat. A start ACK names its
     chat on a `chat:` line, or (as written before the line existed) as a ChatGPT link anywhere."""
@@ -3032,6 +3080,15 @@ def _dev_done_cards(ctx):
     return {row.task_id for row in ctx.rows if _dev_closed(row, ctx) or _dev_later_release(row, ctx)}
 
 
+def _dev_posted_by(post, holder, orchestrators=()):
+    """Whether `holder` wrote this post. Claims record the holder by the --session name, and an
+    orchestrator holding its own card is recorded by its role name (h3-orchestrator), while a Claude
+    Cloud orchestrator's board identity carries its raw session ID in from_session and the role in
+    from (#2696, 13 Dec 2026). `from` counts only for a recorded orchestrator name: elsewhere it is a
+    generic label such as worker or manager."""
+    return post["sender"] == holder or (holder in orchestrators and post.get("from") == holder)
+
+
 def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), leads=()):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
@@ -3044,7 +3101,9 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     answers that holder's claim and ends nothing here (the form `_dev_open_reservation` reads). Only a RESUME
     from an orchestrator or recorded release Lead counts, and a holder's own STATUS after its BLOCKED ends the block but
     keeps an undelivered RESUME pending. An orchestrator's RULING or ANSWER, or a release Lead's
-    DECISION, to the BLOCKED ends it once a `delivered:` ACK replies to that answer. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
+    DECISION, to the BLOCKED ends it once a `delivered:` ACK replies to that answer. A retained
+    BLOCKED requires an explicit instruction on that stop before any delivery or holder activity
+    can end it. An ACK may reply by comment id or message_id. States: unstarted (no ACK with a chat: a `chat:` line or a ChatGPT link), active, blocked, stale
     (no holder post and no push to its task branch for 60 minutes), nudged (a nudge MESSAGE is unanswered), proof (a READY-PROOF
     nothing has answered), resume waiting (a RESUME for a proof-stopped holder, not yet admitted),
     resume admitted (admitted and not yet delivered), blocked (a BLOCKED nothing has answered) and
@@ -3052,18 +3111,21 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
     resume admitted counts as open among them."""
     marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
     held = {}
+    seen_blocks = set()
     for post in posts:
         body, kind = post["body"], post["kind"]
+        if kind == "BLOCKED":
+            seen_blocks.update(_dev_post_ids(post))
         found = marker.search(body)
         if found and kind == "STATUS":
             # One open RESERVATION per card: a claim while another holder's is open is refused
             # (`_dev_reservation_problems`), so a duplicate RESERVATION post must not re-point the
             # card and strand the holder still working on it (Plan 17 38-L6, #2686 7606334471).
-            if found[1] in held and held[found[1]]["holder"] != found[2]:
+            if found[1] in held and (held[found[1]]["holder"] != found[2] or held[found[1]]["retained"]):
                 continue
             held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
                               "reservation_ids": _dev_post_ids(post), "chat": None,
-                              "base": None, "stop": None, "ref": post["id"], "resume": None,
+                              "base": None, "stop": None, "retained": False, "ref": post["id"], "resume": None,
                               "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
@@ -3077,44 +3139,86 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if named is None or named == entry["holder"]:
                     del held[card]
             continue
+        start = _dev_start_ack(body) if kind == "ACK" else None
         for entry in held.values():
             holder = entry["holder"]
-            if post["sender"] == holder:
+            if start and post["reply_to"] in entry["reservation_ids"]:
+                # Only the first chat receipt starts this writer. Earlier messages cannot
+                # nudge it, and replaying the receipt is not fresh holder activity.
+                if entry["chat"] is not None:
+                    if _dev_corrects_start(post, entry["start_ack"]):
+                        entry["chat"], entry["base"] = start
+                    elif _dev_posted_by(post, holder, orchestrators) and start[0] != entry["chat"]:
+                        # The holder recording a fresh unit for a later review round is holder
+                        # activity (h3 TS-19a round 2, #3162 7664395762); a replayed receipt is not.
+                        entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                    continue
+                if not post["body"].partition("\n\n")[2].startswith("CORRECTION to "):
+                    entry["start_ack"] = post
+                    entry["chat"], entry["base"] = start
+                    entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                    if _dev_posted_by(post, holder, orchestrators):
+                        entry["ref"] = post["id"]
+                continue
+            on_block = (entry["stop"] and entry["stop"][0] == "blocked"
+                        and post["reply_to"] in entry["blocked_ids"])
+            if _dev_posted_by(post, holder, orchestrators):
+                answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
+                if entry["retained"] and not answers_resume and kind != "BLOCKED":
+                    continue  # Activity alone cannot lift a retained stop.
+                if start and not answers_resume:
+                    continue  # An ACK for another reservation is not this holder's reply.
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
-                if entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
+                if answers_resume:
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
-                    entry["resume"], entry["stop"] = None, None
+                    entry["resume"], entry["stop"], entry["retained"] = None, None, False
+                if (kind in ("READY-PROOF", "BLOCKED")
+                        and sum(other["holder"] == holder for other in held.values()) > 1
+                        and not _dev_card_answer(kind, entry["card"]).search(body)):
+                    # One holder (an orchestrator) holding several cards stops only the card its
+                    # READY-PROOF or BLOCKED names (h3-orchestrator on TS-19, 19a, 19b; #3162).
+                    continue
                 if kind == "READY-PROOF":
                     entry["stop"] = ("proof", post["id"])
                 elif kind == "BLOCKED":
+                    entry["resume"] = None
                     entry["stop"] = ("blocked", post["id"])
                     entry["blocked_ids"], entry["answers"], entry["answer"] = _dev_post_ids(post), set(), None
                 elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
-                elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                    # A manager-lane chat acknowledged its own RESERVATION with its chat (Plan 09
-                    # 09-B1, #2687 7489999539): the same start ACK a deployer posts for it.
-                    entry["chat"], entry["base"] = _dev_start_ack(body)
             elif (kind == "RESUME" and holder in post["to"]
                   and (post["sender"] in orchestrators or post["sender"] in leads)):
+                # Legacy RESUMEs need no reply id, except after a HOLD. Never transfer an
+                # instruction on an earlier BLOCKED to another stop or reservation.
+                if (entry["retained"] or post["reply_to"] in seen_blocks) and not on_block:
+                    continue
                 entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif kind == "ACK" and post["reply_to"] in entry["reservation_ids"] and _dev_start_ack(body):
-                entry["chat"], entry["base"] = _dev_start_ack(body)
-                entry["last"] = post["at"] or entry["last"]
             elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
                 if re.search(r"(?m)^delivered:", body):
-                    entry["resume"], entry["stop"] = None, None
+                    entry["resume"], entry["stop"], entry["retained"] = None, None, False
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
                 elif re.search(r"(?m)^admitted:", body):
                     entry["resume"]["admitted"] = True
             elif (((kind in ("RULING", "ANSWER") and post["sender"] in orchestrators)
                    or (kind == "DECISION" and post["sender"] in leads))
-                  and post["reply_to"] in entry["blocked_ids"]):
-                entry["answers"] |= _dev_post_ids(post)
-                entry["answer"] = {"id": post["id"], "admitted": False}
+                  and on_block):
+                first = body.partition("\n\n")[2].partition("\n")[0]
+                if first.startswith("disposition:"):
+                    if holder not in post["to"] or first not in ("disposition: HOLD", "disposition: RESUME"):
+                        continue
+                    # A correction supersedes even an admitted reply. Its late ACK cannot
+                    # release this stop. Keep the guard through delivery of the new instruction.
+                    entry["answers"], entry["answer"], entry["resume"] = set(), None, None
+                    if first == "disposition: HOLD":
+                        entry["retained"] = True
+                    else:
+                        entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
+                elif not entry["retained"]:
+                    entry["answers"] |= _dev_post_ids(post)
+                    entry["answer"] = {"id": post["id"], "admitted": False}
             elif (kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^admitted:", body) and not re.search(r"(?m)^delivered:", body)):
                 entry["answer"]["admitted"] = True
@@ -3200,7 +3304,7 @@ def _dev_account_cap(release_text):
     return int(found[1]) if found else None
 
 
-def _dev_account_open(workspace, release, now, counted):
+def _dev_account_open(workspace, release, now, counted, local=(), visible=None):
     """Open writers across every lane brief of `release` with a Deployer line. `counted` maps
     plan number to open writers already read; plans are read once each."""
     from records import is_lane_brief, lane_brief, lane_deployer
@@ -3219,14 +3323,18 @@ def _dev_account_open(workspace, release, now, counted):
         # Raised after the plans read before it, as a brief-by-brief walk would.
         failure = exc
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), numbers)
+    seen = set(visible or ())
     for number, outcome in zip(numbers, holders):
+        found = outcome.result()[1]
+        seen.update((number, s["holder"]) for s in found if s["state"] in _DEV_OPEN_STATES)
         counted[number] = sum(
             s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
-            for s in outcome.result()[1]
+            for s in found
         )
     if failure is not None:
         raise failure
-    return sum(counted.values())
+    return sum(counted.values()) + sum(n in counted and not _dev_is_ember_holder(holder)
+                                       for n, holder in set(local) - seen)
 
 
 def _dev_split_active_plans(workspace, plans):
@@ -3284,14 +3392,31 @@ def _dev_branch_push(ctx, card, repositories=None):
     """When the card's task branch last took a commit in any of `repositories` (default: the
     plan's recorded code repositories and its own), or None when no readable one has the branch."""
     latest = None
+    prefix = f"task/{ctx.number}/{card}"
+    # A later attempt pushes to `task/<plan>/<card>-<n>` (holder core-38-L9-2 works on
+    # task/38/38-L9-2). Reading only the bare branch showed that live writer as stale (#2696, 13 Dec 2026).
+    attempt = re.compile(rf"refs/heads/{re.escape(prefix)}-\d+")
     for repository in repositories or _dev_push_repositories(ctx):
+        dates = []
         try:
-            branch = _dev_api("GET", f"/repos/{repository}/branches/task/{ctx.number}/{card}")
-            date = branch["commit"]["commit"]["committer"]["date"]
-            found = datetime.fromisoformat(date.replace("Z", "+00:00"))
+            branch = _dev_api("GET", f"/repos/{repository}/branches/{prefix}")
+            dates.append(branch["commit"]["commit"]["committer"]["date"])
         except (ValueError, OSError, RuntimeError, KeyError, TypeError):
-            continue
-        latest = max(latest, found) if latest else found
+            pass
+        try:
+            refs = _dev_api("GET", f"/repos/{repository}/git/matching-refs/heads/{prefix}-")
+            for ref in refs if isinstance(refs, list) else []:
+                if attempt.fullmatch(ref.get("ref", "")):
+                    commit = _dev_api("GET", f"/repos/{repository}/commits/{ref['object']['sha']}")
+                    dates.append(commit["commit"]["committer"]["date"])
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+            pass
+        for date in dates:
+            try:
+                found = datetime.fromisoformat(date.replace("Z", "+00:00"))
+            except (ValueError, AttributeError):
+                continue
+            latest = max(latest, found) if latest else found
     return latest
 
 
@@ -3351,6 +3476,7 @@ def _dev_task_holder_lines(workspace, args):
         for state in found:
             state["plan"], state["ctx"] = number, ctx
             states.append(state)
+    proving = getattr(args, "proof_holders", ())
     for state in states:
         mark = f"[{state['plan']}] " if prefixed else ""
         lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
@@ -3363,7 +3489,7 @@ def _dev_task_holder_lines(workspace, args):
                          f"Progress names {named}; orchestrator: task release {state['plan']} {state['card']} "
                          f"--expected-holder {state['holder']}, then task claim {state['plan']} "
                          f"{state['card']} --holder {named}")
-        if state["deliver"]:
+        if state["deliver"] and (state["plan"], state["holder"]) not in proving:
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
     held_cards = {(state["plan"], state["card"]) for state in states}
@@ -3379,19 +3505,30 @@ def _dev_task_holder_lines(workspace, args):
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
     account_cap = _dev_account_cap(_dev_read(workspace, page.relative_to(workspace.root))) if page.is_file() else None
+    visible = {(s["plan"], s["holder"]) for s in states if s["state"] in _DEV_OPEN_STATES}
     if account_cap is not None:
         counted = {
             n: sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"])
                    for s in states if s["plan"] == n)
             for n in plans
         }
-        account_open = _dev_account_open(workspace, release, now, counted)
+        account_open = _dev_account_open(workspace, release, now, counted,
+                                         getattr(args, "dispatch_holders", ()), visible)
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates, checks = [], []
     for number, ready_lines in zip(plans, readies):
         ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
             workspace, SimpleNamespace(plan=str(number)))
+        attention = getattr(args, "attention", None)
+        if attention is not None:
+            for row in ctx.rows:
+                if (_DEV_REVIEW.fullmatch(row.task_id) and _DEV_REVIEW_STARTED.search(row.progress)
+                        and not _dev_closed(row, ctx)):
+                    attention.append(f"REVIEW [{number}] {row.task_id} {row.progress}")
         for ready in ready_lines.result():
+            if attention is not None and ready.startswith(("REVIEW ", "CHECK ", "WAITING ")):
+                kind, _, detail = ready.partition(" ")
+                attention.append(f"{kind} [{number}] {detail}")
             if ready.startswith("CHECK ") and _DEV_NO_PLAN_BRANCH in ready:
                 # Not admitted, and shown: only the orchestrator can cut the missing branch.
                 checks.append(f"CHECK [{number}] {ready.removeprefix('CHECK ')}")
@@ -3407,9 +3544,35 @@ def _dev_task_holder_lines(workspace, args):
             # A RESERVATION on the board that main does not show yet still holds the card.
             if not _dev_open_reservation(ctx, _dev_board(ctx), card[1]):
                 candidates.append((number, card[1], row.route.strip().upper()))
-    admits = _dev_admissions(states, cap, per_tick, free, candidates, room, ember=ember, ember_cap=ember_cap)
+    # Scope new work before slot allocation. Existing holders and resumes
+    # across the entire lane still count against the same limits.
+    eligible = getattr(args, "dispatch_filter", None)
+    if eligible is not None:
+        candidates = [c for c in candidates if eligible(*c)]
+    first = getattr(args, "dispatch_first", None)
+    if first:
+        # Stable promotion of an already eligible card. Resumes and all
+        # lane, provider and account caps still apply inside _dev_admissions.
+        candidates.sort(key=lambda c: f"{c[0]}/{c[1]}" != first)
+    effective_ember_cap = ember_cap
+    if ember_cap is not None:
+        unseen = set(getattr(args, "dispatch_holders", ())) - visible
+        effective_ember_cap -= sum(n in plans and _dev_is_ember_holder(holder) for n, holder in unseen)
     ember_note = (f", ember cap {ember_cap}" if ember_cap is not None else ", ember on") if ember else ""
-    return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    # Keep the board state visible, but never allocate a worker reply to a hosted check.
+    admissions = [dict(s, state="active") if (s["plan"], s["holder"]) in proving else s for s in states]
+
+    def select(excluded):
+        remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
+        admits = _dev_admissions(admissions, cap, per_tick, free, remaining, room,
+                                 ember=ember, ember_cap=effective_ember_cap)
+        return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+
+    if getattr(args, "dispatch_snapshot", None) is not None:
+        # A local preparation failure can free a slot without another board read.
+        args.dispatch_snapshot.select = select
+    return select(set())
 
 
 # A Deployer line that says `every two-repository card` lets the deployer start any card naming two
@@ -3805,13 +3968,14 @@ _DEV_READY_CLAIMS = re.compile(r"(?i)\bclaims left:[ \t]*(\S[^\n]*(?:\n(?![ \t]*
 
 
 def _dev_ready_bulleted(body, skip=()):
-    """A two-repository READY-PROOF written as one comment: `READY-PROOF <card>`, one
-    `- <repo> <branch> <sha> <tests and run>` line per repository, then one `claims left:`.
+    """A READY-PROOF written as `READY-PROOF <card>`, one `- <repo> <branch> <sha> <tests and run>`
+    line per repository (one or more), then one `claims left:`.
     Returns the one-repository block for the first repository not in `skip` (so the primary proof
-    takes the first and each --also-ready-proof the next), or None for any other shape."""
+    takes the first and each --also-ready-proof the next), or None for any other shape. One bullet
+    is the same shape (dependable EA-3c, #3168 7665260438, was refused for having only one)."""
     head, claims = _DEV_READY_HEAD.search(body), _DEV_READY_CLAIMS.search(body)
     bullets = list(_DEV_READY_BULLET.finditer(body))
-    if not head or not claims or len(bullets) < 2:
+    if not head or not claims or not bullets:
         return None
     skipped = {str(item).casefold() for item in skip}
     for bullet in bullets:
@@ -3863,7 +4027,11 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
     # check (Lead, 8 Dec 2026): it counts once the current holder or the orchestrator accepts it.
     chain = {holder for holder, _ in _dev_holder_chain(ctx, board, row.task_id)} if holder else set()
     author = _dev_author(message)
-    if holder and holder[1] != author and not {holder[1], author} <= chain:
+    # The lane's recorded orchestrator runs its X and S units in its own container; they have no
+    # board identity, so it posts their READY-PROOF itself (core 38-L9 by core-38-L9-2, #2693
+    # 7664466377). The orchestrator is accountable for its lane's writers.
+    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator") if ctx.lane else set()
+    if holder and holder[1] != author and author not in orchestrators and not {holder[1], author} <= chain:
         raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
                           f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
@@ -4134,12 +4302,54 @@ def _dev_task_branch_tips(ctx, row, repository):
     return names, [(name, tip) for name in names if (tip := _dev_remote_tip(repository, name))]
 
 
-def _dev_task_branch_tip(ctx, row, repository):
-    tips = _dev_task_branch_tips(ctx, row, repository)[1]
-    return tips[0][1] if tips else None
+def _dev_scratch_proof(ctx, board, row, message, proof, *, comment_id=None, retry=False):
+    """A retained focused proof can be submitted and recorded, never used by task accept."""
+    card = _DEV_READY_PROOF_CARD.match(proof[0])
+    repository, branch, sha = proof[1].casefold(), proof[2], proof[3]
+    if (not card or card[1] != row.task_id
+            or not re.fullmatch(rf"proof/{ctx.number}/[A-Za-z0-9][A-Za-z0-9._-]*", branch)):
+        raise ValueError("READY-PROOF must name the exact card and its plan's proof branch")
+    _dev_branch(ctx, repository)
+    author = message.from_session
+    holder = _DEV_HOLDER.search(row.progress)
+    chain = _dev_holder_chain(ctx, board, row.task_id)
+    if (message.from_role not in {"worker", author}
+            or message.run != _dev_board_run(ctx.workspace, board)
+            or not chain or chain[-1][0] != author
+            or (comment_id is not None and chain[-1][1] >= comment_id)
+            or (not retry and (not holder or holder[1] != author
+                               or _dev_open_reservation(ctx, board, row.task_id) != author))):
+        raise ValueError("scratch READY-PROOF requires the recorded holder's reservation on this board")
+    if _dev_remote_tip(repository, branch) != sha:
+        raise ValueError(f"scratch READY-PROOF must name the live tip of {branch}")
+    run_repo, run_id = _dev_accept_run(repository, proof[4])
+    if not run_id or run_repo.casefold() != repository:
+        raise ValueError("scratch READY-PROOF must name an Actions run in the same repository")
+    run = _dev_api("GET", f"/repos/{repository}/actions/runs/{run_id}")
+    if (not _dev_exact_green_run(run, sha) or run.get("head_branch") != branch
+            or run.get("path") != ".github/workflows/focused-proof.yml"
+            or (run.get("head_repository") or {}).get("full_name", "").casefold() != repository):
+        raise ValueError("scratch READY-PROOF requires green focused proof on the exact branch and SHA")
+    return f"https://github.com/{repository}/actions/runs/{run_id}"
 
 
-def _dev_close_task_commit(ctx, row, repository, merge, args):
+def _dev_close_scratch(ctx, board, row, repository, merge, args):
+    """Only after landing, with no task branch, verify the retained scratch against its own proof."""
+    if not getattr(args, "branch_retained", False) or getattr(args, "branch_deleted", False):
+        raise ValueError("scratch READY-PROOF requires --branch-retained without --branch-deleted")
+    item = _dev_linked_comment(ctx, board, args.ready_proof)
+    message, proof = _dev_ready_document(ctx.workspace, item.get("body") or "")
+    if (proof[1].casefold() != repository or proof[3] != merge
+            or (getattr(args, "task_sha", None) or merge) != merge):
+        raise ValueError("retained scratch must be the exact merged commit in its recorded repository")
+    retry = _dev_closed(row, ctx) and f"merged {merge}; READY-PROOF {args.ready_proof};" in row.progress
+    url = _dev_scratch_proof(ctx, board, row, message, proof, comment_id=item["id"], retry=retry)
+    if args.run != url:
+        raise ValueError(f"retained scratch requires the READY-PROOF run {url}")
+    return url
+
+
+def _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item):
     """The card's commit in the merge, as (sha, task branch or None).
 
     --task-sha, when given, is the card's commit. Otherwise any task branch
@@ -4153,14 +4363,12 @@ def _dev_close_task_commit(ctx, row, repository, merge, args):
         if not _dev_dependency_ancestor(repository, task_sha, merge):
             raise ValueError(f"{row.task_id}: merge {merge} does not contain --task-sha {task_sha}")
         return task_sha, None
-    names, tips = _dev_task_branch_tips(ctx, row, repository)
     for name, tip in tips:
         if _dev_dependency_ancestor(repository, tip, merge):
             return tip, name
     tried = [f"{name} at {tip}" for name, tip in tips]
-    if not tips and getattr(args, "ready_proof", None):
-        item, _ = _dev_issue_comment(ctx, args.ready_proof)
-        found = re.search(r"(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])", item.get("body") or "")
+    if ready_item:
+        found = re.search(r"(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])", ready_item.get("body") or "")
         if found and _dev_dependency_ancestor(repository, found[0], merge):
             return found[0], None
         if found:
@@ -4253,16 +4461,25 @@ def _dev_close_evidence(workspace, args, warnings=None):
             raise ValueError(f"{row.task_id}: merge is not on the recorded plan branch {repository}:{branch} "
                              f"(compare {merge[:12]}...{branch} is neither ahead nor identical)")
         release_merge = f"plan tip {tip} merged into release/{ctx.release}/main, "
-    task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args)
-    proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
-    args.session = _dev_close_session(workspace, ctx, args, warnings)
     board = _dev_board(ctx)
+    names, tips = _dev_task_branch_tips(ctx, row, repository)
+    ready_item = _dev_issue_comment(ctx, ready)[0] if ready and not tips else None
+    # A scratch proof must never fall back to the first SHA and "branch deleted",
+    # even with --task-sha or when the caller forgot --branch-retained.
+    if ready_item and re.search(r"(?m)^READY-PROOF[ \t]+[^\n]*[ \t]proof/", ready_item.get("body") or ""):
+        if release_merge:
+            raise ValueError("retained scratch must already be on the recorded plan branch")
+        proof = _dev_close_scratch(ctx, board, row, repository, merge, args)
+        kept = merge
+    else:
+        task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item)
+        proof = _dev_close_run(ctx, repository, merge, args.run, warnings)
+        # An explicit task SHA may name a commit whose task branch still exists.
+        kept = task if task_branch else tips[0][1] if tips else None
+    args.session = _dev_close_session(workspace, ctx, args, warnings)
     claims = _dev_one_line(getattr(args, "claims_left", None), "none stated")
     review = _dev_one_line(getattr(args, "review", None), "not recorded")
     ready = ready or "none"
-    # Report the branch as it is: --task-sha or a READY-PROOF SHA can name the
-    # commit while the card's task branch still exists.
-    kept = task if task_branch else _dev_task_branch_tip(ctx, row, repository)
     branch_state = f"branch retained at {kept}" if kept else "branch deleted"
     # The closed line states only what close checked; cleanup is not checked.
     closed = (f"closed: proof {proof} (READY-PROOF {ready}), review {review}, "
@@ -4633,7 +4850,12 @@ def _dev_accept_checks(workspace, args, problems):
                                              f"deployer: have {author} claim the card (task claim), then rerun"))
         elif author != next(iter(holders)):
             holder = next(iter(holders))
-            if _dev_earlier_holder(chain, author, holder, posted):
+            if author in _dev_role_ids(workspace, ctx, "orchestrator") and accepted_by(holder):
+                # The lane's orchestrator posts the READY-PROOF of an X or S unit it runs in its own
+                # container (no board identity of its own); it counts once accepted as above
+                # (core 38-L9 by core-38-L9-2, #2693 7664466377).
+                pass
+            elif _dev_earlier_holder(chain, author, holder, posted):
                 problems.append(_dev_problem(
                     f"{row.task_id}: READY-PROOF is from {author}, an earlier holder, but {holder} holds the "
                     "card; it counts once the current holder or the orchestrator accepts it",
@@ -4651,6 +4873,7 @@ def _dev_accept_checks(workspace, args, problems):
                                          f"{ctx.number}; wait for its verdict",
                                          f"deployer: wait for the verdict on {other.task_id}, then rerun"))
     run_id = None
+    primary = dict(repository=repository, sha=sha, message=message, comment=comment, run=None)
     if proof is not None:
         def inherited(red):
             if forward is not None and _dev_accept_check(problems, _dev_accept_repaired, workspace, ctx, board,
@@ -4662,9 +4885,13 @@ def _dev_accept_checks(workspace, args, problems):
         def repaired():
             return bool(forward is not None and _dev_accept_check(
                 problems, _dev_accept_repaired, workspace, ctx, board, args, message, comment, forward))
+        evidence = {}
+        before = len(problems)
         run_id = _dev_accept_proved(row, repository, task_branch, sha, proof[4], problems, inherited,
-                                    forward=forward, repaired=repaired)
-    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems)
+                                    forward=forward, repaired=repaired, evidence=evidence)
+        if run_id and len(problems) == before:
+            primary["run"] = evidence
+    also = _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems, primary)
     claims = " ".join(proof[5].split()) if proof is not None else None
     contained = None
     if proof is not None:
@@ -4708,10 +4935,11 @@ def _dev_accept_checks(workspace, args, problems):
 
 
 def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inherited=lambda red: False,
-                       forward=None, repaired=lambda: False):
-    """The id of the Actions run a READY-PROOF names, after checking it is a green run on the exact task
-    branch tip, or a completed red one that `inherited(run_id)` finds ruled as inheriting all its
-    failures from the base. Each failed check joins `problems`; the checks after the tip check still run.
+                       forward=None, repaired=lambda: False, evidence=None, shared=None):
+    """The id of the Actions run a READY-PROOF names, or the canonical URL `shared` returns for exact
+    primary-run evidence, after checking it is a green run on the exact task branch tip, or a completed
+    red one that `inherited(run_id)` finds ruled as inheriting all its failures from the base. Each failed
+    check joins `problems`; the checks after the tip check still run.
     With `forward`, the forward-merge of the proven tip (`_dev_accept_forward`), the task branch may
     also point at that merge, or at any commit that contains the proven tip. When `repaired()`
     finds the orchestrator's `repaired by forward-merge` RULING for it, the forward run, checked green on
@@ -4732,6 +4960,9 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
                                      "worker: post a READY-PROOF that names the Actions run of the proof"))
         return None
     if run_repository.casefold() != repository:
+        shared_url = shared(run_repository, run_id) if shared else None
+        if shared_url:
+            return shared_url
         problems.append(_dev_problem(f"{row.task_id}: the run belongs to {run_repository}, not {repository}",
                                      f"worker: post a READY-PROOF whose run is in {repository}"))
     try:
@@ -4742,6 +4973,8 @@ def _dev_accept_proved(row, repository, task_branch, sha, text, problems, inheri
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} is missing in {repository}",
                                      "worker: run the proof on the tip, then post a READY-PROOF naming that run"))
         return None
+    if evidence is not None and _dev_exact_green_run(run, sha):
+        evidence.update(repository=repository, run_id=run_id, head_sha=run.get("head_sha"))
     if (run.get("head_sha") != sha and not _dev_proof_child(repository, sha, run.get("head_sha"), text)
             and not (forward and repaired())):
         problems.append(_dev_problem(f"{row.task_id}: Actions run {run_id} ran on {run.get('head_sha')}, not {sha}",
@@ -4951,12 +5184,92 @@ def _dev_accept_forward(row, repository, branch, sha, merge, reference, problems
     return run_id if len(problems) == found else None
 
 
+def _dev_exact_green_run(run, sha):
+    # A primary may use a proof child, repaired run or inherited failure. A shared proof may not.
+    return (isinstance(run, dict) and run.get("head_sha") == sha and run.get("status") == "completed"
+            and run.get("conclusion") == "success")
+
+
+def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sha, other_comment,
+                           run_repository, run_id):
+    """The canonical URL when a secondary proof names the exact validated primary run and an
+    orchestrator's RULING binds both proofs, both repository/SHA pairs and that run. Otherwise None."""
+    evidence = primary.get("run") or {}
+    if (evidence.get("repository") != run_repository.casefold()
+            or str(evidence.get("run_id")) != str(run_id)
+            or evidence.get("head_sha") != primary["sha"]):
+        return None
+    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"]):
+        return None
+    body = _dev_parse_message(
+        workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
+    for repo, tip in ((primary["repository"], primary["sha"]), (other, other_sha)):
+        if not re.search(rf"(?<![\w.-]){re.escape(repo)}(?:@|\s+){tip}\b", body, re.I):
+            return None
+    if not any(match[1].casefold() == primary["repository"] and match[2] == str(run_id)
+               for match in _DEV_ACTIONS_RUN.finditer(body)) and not re.search(
+            rf"\brun\s+#?{run_id}\b", body, re.I):
+        return None
+    proof_ids = (primary["comment"].get("id"), other_comment.get("id"))
+    if any(identity is None or not re.search(rf"(?<!\d){re.escape(str(identity))}(?!\d)", body)
+           for identity in proof_ids):
+        return None
+    return f"https://github.com/{evidence['repository']}/actions/runs/{evidence['run_id']}"
+
+
+def _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, claims,
+                               other, sha, comment_id, link):
+    """Revalidate a recorded shared run against both original READY-PROOFs and their approval."""
+    try:
+        primary_comment, primary_message, primary_proof = _dev_worker_ready(
+            ctx.workspace, ctx, board, row, ready_link)
+        primary_sha = primary_proof[3]
+        if (primary_proof[1].casefold() != repository
+                or not _dev_dependency_ancestor(repository, primary_sha, merge)):
+            raise ValueError("shared run's primary proof does not match the recorded merge")
+        run_repository, run_id = _dev_accept_run(repository, primary_proof[4])
+        canonical = f"https://github.com/{run_repository.casefold()}/actions/runs/{run_id}"
+        if not run_id or run_repository.casefold() != repository or link != canonical:
+            raise ValueError("shared run is not the primary READY-PROOF's run")
+        approved = re.search(r"\(approved by (https://github\.com/[^\s()]+)\)", claims)
+        if not approved:
+            raise ValueError("shared run has no recorded approval")
+        args = SimpleNamespace(approved=approved[1])
+        run = _dev_api("GET", f"/repos/{run_repository}/actions/runs/{run_id}")
+        if not _dev_exact_green_run(run, primary_sha):
+            raise ValueError("shared run is not green on the exact primary proof head")
+        other_link = (f"https://github.com/{ctx.repository}/issues/{board['number']}"
+                      f"#issuecomment-{comment_id}")
+        other_comment, other_message, other_proof = _dev_worker_ready(
+            ctx.workspace, ctx, board, row, other_link, (repository,))
+        if _dev_author(other_message) != _dev_author(primary_message):
+            raise ValueError("shared proofs have different authors")
+        if other_proof[1].casefold() != other.casefold() or other_proof[3] != sha:
+            raise ValueError("shared run's secondary proof does not match the recorded merge")
+        other_run = _dev_accept_run(other, other_proof[4])
+        if (other_run[0].casefold(), other_run[1]) != (run_repository.casefold(), run_id):
+            raise ValueError("secondary READY-PROOF does not name the shared run")
+        primary = dict(repository=repository, sha=primary_sha, message=primary_message,
+                       comment=primary_comment,
+                       run=dict(repository=run_repository.casefold(), run_id=run_id,
+                                head_sha=run.get("head_sha")))
+        checked = _dev_accept_shared_run(ctx.workspace, ctx, board, args, primary, other, sha,
+                                         other_comment, run_repository, run_id)
+        if checked != link:
+            raise ValueError("shared run approval does not bind both proofs")
+    except (ValueError, _DevProblem) as error:
+        raise ValueError(f"dependency proof for {other} is not the recorded canonical shared run") from error
+    return link
+
+
 _DEV_ALSO_FORWARD = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)=([0-9a-f]{40})@(\S+)")
 
 
-def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems):
+def _dev_accept_also(workspace, ctx, board, row, args, author, repository, problems, primary):
     """A multi-repository card's READY-PROOFs for its other repositories (--also-ready-proof): one per
-    recorded plan repository, from the same holder, each on its exact task branch tip with a green run.
+    recorded plan repository, from the same holder, each on its exact task branch tip with a green
+    run or an approved inherited failure naming that specific run and a comparison run,
+    or an explicitly approved share of the exact green primary run.
     Each refusal joins `problems`; the proofs that read cleanly are returned for the later checks."""
     pairs, found = _dev_branch_pairs(ctx), []
     seen = {repository} - {None}
@@ -4994,9 +5307,23 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
             continue
         merge, reference = forwards.pop(other, (None, None))
         landing = sha
-        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, forward=merge)
+        # A combined RULING replies to the primary. Require the exact secondary run as
+        # well as a comparison run, so a verdict about the primary alone cannot cover it.
+        def inherited(red):
+            return bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                          ctx, board, args, primary["message"], primary["comment"], red))
+        shared = None
+        if not merge:
+            def shared(run_repository, shared_id):
+                return _dev_accept_check(problems, _dev_accept_shared_run, workspace, ctx, board, args,
+                                         primary, other, sha, comment, run_repository, shared_id)
+        run_id = _dev_accept_proved(row, other, task_branch, sha, proof[4], problems, inherited,
+                                    forward=merge, shared=shared)
         if merge:
-            forward_run = _dev_accept_forward(row, other, pairs[other], sha, merge, reference, problems)
+            forward_run = _dev_accept_forward(
+                row, other, pairs[other], sha, merge, reference, problems,
+                inherited=lambda red: bool(_dev_accept_check(problems, _dev_accept_forward_inherited, workspace,
+                                                             ctx, board, args, message, comment, red)))
             if forward_run is not None:
                 landing = merge
                 run_id = forward_run
@@ -5012,7 +5339,8 @@ def _dev_accept_also(workspace, ctx, board, row, args, author, repository, probl
 
 def _dev_accept_also_text(also):
     """The Progress and MERGED words for a card's other repositories; empty for one repository.
-    A run id is sufficient beside its repository and is the established compact record form."""
+    A run id is sufficient beside its repository and is the established compact record form; a
+    cross-repository shared run keeps its canonical Actions URL so dependency checks retain its owner."""
     return "".join(f"also {item['repository']}@{item['sha']} READY-PROOF #{item['comment']} "
                    f"run {item['run']}; " for item in also)
 
@@ -5268,10 +5596,11 @@ def _dev_task_close_args(parser):
     parser.add_argument("--session", help="the closing session; an unrecorded one is only warned")
     parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
                         help="orchestrator only where lane brief grants merge authority")
-    # Accepted so earlier commands still run; not checked.
     parser.add_argument("--checkout", help="accepted; not used")
     parser.add_argument("--review", help="recorded in the closed line only")
-    for flag in ("--branch-deleted", "--branch-retained", "--worktree-removed"):
+    parser.add_argument("--branch-retained", action="store_true",
+                        help="with no task branch, verify the holder's retained proof/<plan>/ branch")
+    for flag in ("--branch-deleted", "--worktree-removed"):
         parser.add_argument(flag, action="store_true", help="accepted; not checked")
 
 
@@ -5426,7 +5755,7 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         if _dev_is_38_continuation(ctx, other):
             run = _dev_board_run(workspace, board)
             _dev_dependency_merge(ctx, other, board, run)
-        # A READY-PROOF is optional since the close rewrite: when one parses,
+        # A READY-PROOF is optional for an ordinary merge: when one parses,
         # it adds its author; the merge in the reviewed range is what counts,
         # and the commit trailers below name the authors either way.
         links = re.findall(r"READY-PROOF\s+(https://github\.com/[^\s;,)<]+)",
@@ -5434,11 +5763,12 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
         proof = None
         if len(links) == 1:
             try:
-                _, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
+                comment, message, proof = _dev_worker_ready(workspace, ctx, board, other, links[0])
                 authors.add(message.from_session)
             except ValueError:
                 proof = None
-        merged = re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
+        records = _DEV_RECORDS_LANDED_ONLY.fullmatch(other.progress)
+        merged = None if records else re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
         if not merged:
             # A later round re-reviews the integrated result. Closed findings from this stop's
             # earlier rounds (record corrections, carries and declines) are ordering dependencies,
@@ -5447,13 +5777,28 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 continue
             # An earlier closed review stop that lists this card already
             # reviewed it; for this round it is only an ordering dependency
-            # (Plan 90 R and WS-2). Any other unmerged card still refuses.
+            # (Plan 90 R and WS-2).
             if any(stop.task_id != row.task_id and re.fullmatch(r"RS\d+[a-z]?", stop.task_id)
                    and _dev_closed(stop, ctx)
                    and any(dep.task_id == other.task_id for dep in _dev_dependencies(ctx, stop))
                    for stop in ctx.rows):
                 continue
-            raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            if not records:
+                raise ValueError(f"{other.task_id}: covered card has no recorded merge")
+            # A records PR can squash the worker's head. Verify the PR and closure again,
+            # bind its worker to the original head, and review the actual landing on main.
+            repository, landing, _, _, ready, _ = records.groups()
+            run = _dev_board_run(workspace, board)
+            head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
+            if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
+                raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
+            if not proof or links != [ready] or proof[1].casefold() != repository or proof[3] != head:
+                raise ValueError(f"{other.task_id}: READY-PROOF must identify the records PR head")
+            chain = _dev_holder_chain(ctx, board, other.task_id)
+            if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
+                raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
+            authors.add(_dev_author(message))
+            continue
         landed = merged[1]
         found = _dev_review_ranges_holding(ranges, landed)
         if not found:
@@ -5485,6 +5830,54 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
     return authors
 
 
+def _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts):
+    """Recover a missing start declaration, never an approval, from the recorded round."""
+    if len(ranges) != 1 or ctx.review_uncut or not row.progress.startswith("[ ] rounds used: 1 of 1"):
+        raise ValueError("reconciliation requires one open, counted round on one fetched plan branch")
+    (base, head, root), = ranges.values()
+    history = _dev_git(root, "show", "-s", "--format=%P %T", head)
+    fields = history.stdout.split()
+    if history.returncode or len(fields) != 2:
+        raise ValueError("reconciliation requires a single-parent metadata commit")
+    parent, tree = fields
+    original = _dev_git(root, "rev-parse", parent + "^{tree}")
+    if (original.returncode or original.stdout.strip() != tree
+            or base == parent or not _dev_ancestor(root, base, parent)):
+        raise ValueError("reconciliation requires the reviewed parent's identical tree and range")
+
+    # Read the canonical plan thread, not an arbitrary supplied verdict document.
+    comments = {str(item["id"]): item for item in _dev_comments(ctx, board)}
+    prefix = f"https://github.com/{ctx.repository}/issues/{board['number']}#issuecomment-"
+    if (any(not re.fullmatch(r"[1-9][0-9]*", key) or key not in comments
+            or prefix + key + ")" not in row.progress for key in receipts)
+            or not int(receipts[0]) < int(receipts[1]) < int(receipts[2])):
+        raise ValueError("reconciliation needs three ordered receipts already linked on this review row")
+    request, result, binding = messages = [
+        _dev_parse_message(workspace, comments[key]["body"]) for key in receipts]
+    managers = _dev_role_ids(workspace, ctx, "manager")
+    if (request.from_session not in managers or reviewer in managers
+            or any(m.from_session != request.from_session or m.run != request.run for m in messages)
+            or request.run not in {_dev_board_run(workspace, board), f"release-{ctx.release}"}
+            or [m.message_type for m in messages] != ["REQUEST", "REVIEW", "NOTE"]
+            or request.to_session != reviewer or result.reply_to != receipts[0]
+            or binding.reply_to != receipts[1]):
+        raise ValueError("reconciliation requires the original manager, reviewer and reply chain")
+    card = rf"\b{re.escape(row.task_id)}\b"
+
+    def mentions(body, *tokens):
+        return all(re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", body) for value in tokens)
+
+    if (not re.search(card, request.body) or not mentions(request.body, base)
+            or not re.search(rf"(?m)^ACCEPT\b[^\n]*{card}[^\n]*round 1 of 1\b", result.body)
+            or not re.search(r"(?m)^CONFIRMED\b", binding.body)
+            or not mentions(result.body, reviewer, base, parent, tree)
+            or not mentions(binding.body, reviewer, parent, head, tree, prefix + receipts[1])
+            or not re.search(rf"(?m)^Signed: .*{re.escape(reviewer)}", binding.body)
+            or not any(other.progress.startswith(f"[x] merged {head};")
+                       for other in _dev_review_covered(ctx, row))):
+        raise ValueError("receipts must bind the same review, accepted parent, tree and covered landing")
+
+
 def _dev_review_start_state(workspace, args):
     ctx = _dev_context(workspace, args)
     row, used, maximum = _dev_review_row(ctx, args.card)
@@ -5504,11 +5897,16 @@ def _dev_review_start_state(workspace, args):
         if declaration in row.progress:
             return ctx, row, row.progress
         raise ValueError(f"{row.task_id}: round {used} already started with another reviewer or head")
-    if used >= maximum:
+    receipts = getattr(args, "reconcile", None)
+    if receipts and (previous or used != 1 or maximum != 1 or "verdict:" in row.progress):
+        raise ValueError("reconciliation only restores a missing one-of-one declaration")
+    if used >= maximum and not receipts:
         raise ValueError(f"{row.task_id}: review at maximum {maximum}; no further round")
     if _dev_closed(row, ctx):
         raise ValueError(f"{row.task_id}: review already accepted")
     board = _dev_board(ctx)
+    if receipts:
+        _dev_review_reconcile(workspace, ctx, row, board, ranges, reviewer, receipts)
     authors = _dev_review_author_evidence(workspace, ctx, row, ranges, board)
     if reviewer in authors:
         raise ValueError(f"{row.task_id}: reviewer {reviewer} wrote covered code; "
@@ -5528,7 +5926,8 @@ def _dev_review_start_state(workspace, args):
                     raise ValueError("this reviewer already reviewed a round of this row")
                 raise ValueError(f"this reviewer already reviewed a round of {verdict[1]}; "
                                  "each review round needs a fresh reviewer session")
-    progress = f"rounds used: {used + 1} of {maximum}; {declaration}"
+    number = used if receipts else used + 1
+    progress = f"rounds used: {number} of {maximum}; {declaration}"
     if len(progress) > 600:
         raise ValueError("review declaration exceeds Progress cell limit; record a bounded review")
     return ctx, row, progress
@@ -5942,7 +6341,9 @@ def _dev_submit_state(workspace, args):
         if role != "worker":
             raise ValueError("READY-PROOF is the task holder's format")
         _, proof = _dev_ready_document(workspace, document)
-        if not _dev_names_task_branch(ctx, _dev_task_row(ctx, args.card), proof[2]):
+        if proof[2].startswith("proof/"):
+            _dev_scratch_proof(ctx, board, row, message, proof)
+        elif not _dev_names_task_branch(ctx, row, proof[2]):
             raise ValueError("READY-PROOF names a different card")
         _dev_branch(ctx, proof[1])
     else:
@@ -5992,6 +6393,8 @@ def _dev_submit_effects(workspace, args):
 def _dev_review_start_args(parser):
     _dev_card_args(parser)
     parser.add_argument("--reviewer", required=True, help="fresh recorded reviewer session")
+    parser.add_argument("--reconcile", nargs=3, metavar=("REQUEST", "REVIEW", "BINDING"),
+                        help="restore an already counted round from three linked plan comment IDs")
     parser.add_argument("--repository", help="covered owner/repository (default if unique)")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)

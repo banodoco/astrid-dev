@@ -2,11 +2,11 @@
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
-The manager first rewrites cards to the locked [review](../15-openshell-safe-execution/evidence/2026-12-02-scope-review.md) as R17-0, checking paths, exact focused commands, test inventory and identities before dispatch. **Critical path:** Plan 15's 15-1 → eligible item → 15-P → that item's proof. Size each item in engineer-days after its own spike. Each item can move independently to Release 18.
+Release 18 scope locked 12 Dec 2026, Plan 123 cut down: the [openshell lane brief](../../releases/18/briefs/openshell.md) holds the order, the cut order, machine limits and gates. As its first unit, R18-0, the lane orchestrator rewrites these cards to the locked Release 18 scope and this brief. That replaces the old R17-0 framing, the R17 managers and core's machine booking. It gives each item its own spike card first and records which items the cut-down keeps under the brief's cut order and machine grant. Check paths, exact focused commands, test inventory and identities against the [review](../15-openshell-safe-execution/evidence/2026-12-02-scope-review.md) before dispatch. **Critical path:** Plan 15's 15-1 → eligible item → 15-P → that item's proof. Size each item in engineer-days after its own spike. Each item ships when proven, or moves on to a later release.
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
-| R17-0 Rewrite cards | X | lane launch | plan records | Match locked scope, pin sources and exact commands | [ ] |
+| R18-0 Rewrite cards to the locked Release 18 scope | X | lane launch | plan records | Match the locked scope and lane brief, pin sources and exact commands | [ ] |
 | OS-1 Linux GPU via Docker/Podman and CDI; TBD | S | 15-1 | Docker GPU probe, OpenShell Linux driver and disclosure | On NVIDIA Linux, run GPU generation; verify shared-kernel boundary disclosure and denied ungranted access | [ ] |
 | OS-2 In-box local engines and ComfyUI; TBD | X | 15-1; Plan 94 pieces | engine installation and box integration | Install and run a supported engine and ComfyUI in the box; prove failure without prerequisites | [ ] |
 | OS-3 macOS first spike; TBD | X | 15-1 | Docker Desktop on Apple Silicon | Record up, connection and cloud or host-ComfyUI generation and platform limitations | [ ] |

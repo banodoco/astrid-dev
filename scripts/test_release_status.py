@@ -71,6 +71,21 @@ class ReleaseStatusTests(unittest.TestCase):
         self.assertEqual(progress(TASKS), ({"ticked": 1, "open": 1, "other": 1}, ["T2", "T3"]))
         self.assertEqual(progress("no table"), (None, []))
 
+    def test_progress_includes_owned_continuations_without_counting_other_tables(self):
+        text = TASKS + """
+| Task / owner | Depends on | Outcome and focused proof | Progress |
+| --- | --- | --- | --- |
+| P1-C1 Definitions / Plan 38 manager | 38 | Proof | [ ] |
+| P1-S Recovery / Plan 116 manager | 93 | Proof | [ ] |
+
+| Task / owner | Notes | Progress |
+| --- | --- | --- |
+| Info | example | [ ] |
+"""
+        self.assertEqual(progress(text), (
+            {"ticked": 1, "open": 3, "other": 1}, ["T2", "T3", "P1-C1", "P1-S"]
+        ))
+
     def test_progress_uses_otto_rows_with_legacy_final_cell_counts(self):
         text = (
             "| Task / outcome | Route | Focused proof | Progress |\n"

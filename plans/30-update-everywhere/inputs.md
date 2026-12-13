@@ -1,10 +1,18 @@
 # Inputs — Update everywhere: remaining setups
 
 > **Release 17 scope locked:** Owner decisions below supersede conflicting historical proposals.
+>
+> **12 Dec 2026:** Release 18 scope is locked and cut down in the [fixes lane](../../releases/18/briefs/fixes.md); see Owner decisions.
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
+
+## Owner decisions
+
+- **Release 18 lane and cut-down:** lane option A, four lanes. Plan 30 runs in a new `fixes` lane with the Release 18 friction sweep (Plan 135), beside portable-generation, timeline-format and openshell. It is cut down to UR-15 (old-systemd Update now) and truthful update direction, the scope review's cards B and C. Those absorb Plan 29's Settings and Fully rows. Plan 29 row A stays with Release 17's Plan 09. UR-16a, the rest of UR-16b, UR-18a, UR-18b and LA-1 to LA-7 leave Release 18. UR-15 starts after Release 17's freeze. The lane orchestrator first rewrites the cards to this scope as R18-0 (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Early start:** Release 18 opens now while Release 17 is unpublished. Land only into `release/18/main`, with Release 17's CI and machines first. Merge `release/17/main` forward at Release 17's publication and rerun the affected proofs (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
+- **Owner only:** plan scope, money, machines beyond GitHub Actions' hosted runners, credentials and publication (owner, 12 Dec 2026, [Release 18 Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)).
 
 ## Planning evidence
 

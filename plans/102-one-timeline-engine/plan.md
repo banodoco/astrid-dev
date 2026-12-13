@@ -12,7 +12,7 @@
 
 **Estimate:** Provisional 15–25 human engineering days (3–5 five-day weeks; central estimate 20) for product edit-provider cutover and qualification. Replaces the prior 30–60 day estimate conditional on shared engine work moving to Plan 129; see [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
-**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope and release placement; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
+**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope review and release base; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -20,9 +20,11 @@
 
 **Contributes to closure:** LS-006: E3: one deterministic timeline semantics and canonical commits.
 
+**Delivery lane:** [Release 19 · timeline-integration](../../releases/19/briefs/timeline-integration.md). Prepared for planning. The lane brief controls launch and the task table records dependencies.
+
 ## Outcome and scope
 
-**Draft proposal — owner agreed the native foundation direction on 26 November 2026 and requested the 2026-12-09 cross-plan revision. Detailed scope, architecture review and release placement remain pending. No implementation authorized.**
+**Draft proposal — owner agreed the native foundation direction on 26 November 2026 and requested the 2026-12-09 cross-plan revision. Detailed scope, architecture review and the integration base remain pending. No implementation authorized.**
 
 Adopt the pure deterministic timeline semantic engine delivered by [Plan 129](../129-open-creative-documents/plan.md) instead of building another generic timeline engine. That project owns the independently usable format, time/rounding, composition evaluation, validation, typed operations and language-neutral bindings. This project owns Astrid's authoritative edit-provider integration: map product command batches and dependency closures to the shared engine, compute or verify a deterministic candidate, apply product-specific admission/intent and inverse/history requirements, and retain Runtime's permission, conflict, idempotency, atomic revision, receipt and event semantics. Plan 130 owns the legacy/open document mapping, persistence representation migration, read/inspection and renderer adapters. [Shared end-state and ownership](../129-open-creative-documents/end-state.md) records the proposed boundary and handoff.
 
@@ -38,7 +40,7 @@ Runtime dynamically loads astrid.sdk.timeline.commit.create_runtime_commit_servi
 
 ## Sequence and readiness
 
-Pin actual supported command/commit schemas and accepted reference, capture deterministic vectors and heavy timeline fixture; consume the Plan 129 engine and Plan 130 reviewed mapping; review the product command/transaction adapter; implement provider and client-preview integration in bounded slices; differential test before swapping the reference provider. Prepare TE-1/TE-2 alongside Plan 130's mapping; TE-4 consumes AOT-4/AOT-5 candidate artifacts, TE-5 supplies the integrated edit/performance receipt to AOT-6. Coordinate final old-path deletion with AOT-7. Plan 103 consumes the proven shared engine and product commit boundary for future authority work; no independent DB writes from bindings. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+Pin actual supported command/commit schemas and accepted reference, capture deterministic vectors and heavy timeline fixture; consume the Plan 129 engine and Plan 130 reviewed mapping; review the product command/transaction adapter; implement provider and client-preview integration in bounded slices; differential test before swapping the reference provider. Start TE-1 after AOT-1 and the reviewed Plan 100 interface, alongside Plan 130’s mapping. TE-2 waits for AOT-3. TE-4a and TE-4 consume the AOT-4/AOT-5 candidates. TE-5 supplies the integrated edit and performance receipt to AOT-6 after R. Coordinate final old-path deletion with AOT-7. Plan 103 consumes the proven shared engine and product commit boundary for future authority work; no independent DB writes from bindings. The [task outline](tasks.md) is not a dispatch packet. Release 19 placement is recorded. Product bases and run authority remain pending. Re-estimate after the first bounded evidence slice.
 
 ## Interfaces and handoff
 

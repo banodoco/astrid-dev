@@ -30,7 +30,10 @@ def progress(text):
     # Its pinned table metadata preserves this report's narrower selection
     # and distinguishes an empty readable table from no task table.
     for header, _, cells_by_line in _tables(text):
-        if header[0] != "Task / outcome" or header[-1] != "Progress":
+        # Owned continuations (Plan 116) are task rows too. Keep this
+        # report separate from the dispatcher's exact admission schema.
+        owned = tuple(header) == ("Task / owner", "Depends on", "Outcome and focused proof", "Progress")
+        if not owned and (header[0] != "Task / outcome" or header[-1] != "Progress"):
             continue
         found = True
         for line, cells in cells_by_line:

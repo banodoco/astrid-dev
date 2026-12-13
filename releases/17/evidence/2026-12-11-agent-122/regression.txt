@@ -1,0 +1,1 @@
+tests/core/execution/test_fail_closed_g28.py::test_cancel_completion_error_propagates_and_retains_pending_evidence[True]
