@@ -559,7 +559,7 @@ def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
         f"message_id: {msg_id}\n"
         f"from: worker\n"
         f"from_session: {holder}\n"
-        f"to: orchestrator\n"
+        f"to: {spec.orchestrator if spec.orchestrator == 'release-17-lead' else 'orchestrator'}\n"
         f"to_session: {spec.orchestrator}\n"
         f"type: {kind}\n"
         f"reply_to: none\n\n"
@@ -835,8 +835,10 @@ def run_card(
             raise ValueError("Muse requires an N card and Ember Standard")
     elif provider == "codex":
         if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
-                or effort not in {"high", "xhigh"}):
-            raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+                or (effort not in {"high", "xhigh"} and not (
+                    effort == "low" and native_handoff and spec.route == "X"
+                    and model == "gpt-6.3-astra" and spec.lane in {"core", "h3", "dependable"}))):
+            raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort outside native R17 X")
     else:
         raise ValueError("unknown worker provider")
     allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
@@ -886,6 +888,12 @@ def run_card(
                                           provider=provider, start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+        if native_handoff and spec.lane in {"core", "h3", "dependable"}:
+            prompt += ("Use gpt-6-luna subagents for bounded work. Verify their findings yourself. "
+                       "Record their contribution or the exact obstacle for the parent before the final "
+                       "commit response. You retain the assignment and final response. Luna must not "
+                       "claim work, publish changes, post on boards or approve work. Keep reviewers "
+                       "and their helpers read-only and independent of the author.\n")
         if provider == "codex" and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
@@ -966,20 +974,6 @@ def run_card(
                             "--name-only", "-z", f"{base_sha}..{head_sha}"])
             _check_scope(changed.stdout.rstrip("\0").split("\0"), allowed_paths)
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
-        if before_push:
-            stage = "rechecking reservation"
-            try:
-                before_push()
-            except Exception:
-                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
-                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
-        stage = "push"
-        # An empty expected value makes creation atomic. Even a competing
-        # branch that points at our own base must not be fast-forwarded.
-        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
-        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
-        pushed = True
-        stage = "proof or reporting"
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
 
         deadline = start_time + timeout_seconds
@@ -1004,6 +998,21 @@ def run_card(
             except ProofError as exc:
                 return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
                             worktree=str(worktree_path))
+        if before_push:
+            stage = "rechecking reservation"
+            try:
+                before_push()
+            except Exception:
+                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
+                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
+        stage = "push"
+        # An empty expected value makes creation atomic. Even a competing
+        # branch that points at our own base must not be fast-forwarded.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
+        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
+        pushed = True
+        stage = "proof or reporting"
+        if focused_handoff and not records_proof_route(spec.repo):
             result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
             retain = "worktree" in result
             return _note_controller_commit(result) if controller_committed else result
