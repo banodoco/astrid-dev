@@ -81,6 +81,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
+- [Pause a release](../shared/workstreams/pause-a-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
