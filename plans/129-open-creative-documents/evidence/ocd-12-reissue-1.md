@@ -13,7 +13,7 @@ The Release 18 Lead ruled on Plan 129 decisions A to H under the owner's delegat
 | Repository | `banodoco/teimlein` (public) |
 | Candidate revision | `771cdf80dbcda29e18d2cda9bd1fbb2dca73332e` on `release/18/plan-129`. Compared with `dadde2024d3c8cc424b31628f237456895d75a9c`, the only change is `GOVERNANCE.md` (Teimlein PR #28, hosted run [49124471392](https://github.com/banodoco/teimlein/actions/runs/49124471392)). |
 | Merge into `main` | Teimlein PR #29, merge commit `69596fb7058cf59a10dd287aae5ac3275f00e556`, parents `27a32cede1bb2da1ca5d5bcd91aca6e71935d995` and `771cdf80dbcda29e18d2cda9bd1fbb2dca73332e`. A merge commit, not a squash. The merge commit adds no file change over `771cdf80` (verified with the GitHub compare). The release candidate commit named in the manifest stays `771cdf80`. |
-| Tag | `open-timeline-0.0.0.dev0` on `69596fb7`: **pending, not created.** The session git proxy refuses tag pushes and tag API writes; the owner will create it. Check with `gh api repos/banodoco/teimlein/git/refs/tags/open-timeline-0.0.0.dev0`. No registry upload. |
+| Tag | `open-timeline-0.0.0.dev0`, a lightweight tag on `69596fb7058cf59a10dd287aae5ac3275f00e556`, created by the owner on 13 Dec 2026 (checked with `gh api repos/banodoco/teimlein/git/refs/tags/open-timeline-0.0.0.dev0`: ref type `commit`, sha `69596fb7`). No registry upload. |
 | Archive | `open-timeline-0.0.0.dev0.tar.gz`, SHA-256 `2fbdd8011067c6ac6240cd021fc04af5e14c4c08668559688c2d45dcde805db0`, 124 files |
 | `MANIFEST.json` | SHA-256 `d1df5fd47715ee9c0b46df8f0c107745aa4cf3a2fdd57941198f904632a3bc05` |
 | Previous (superseded) | archive `876f5e2f4956c4c8e6065a6dabbb23ab68f318c77ce3724e1658c582b46a8860`, manifest `c859075ef1c12f34b30fc23433b34a3b886d4d287db9703b21e79534b0e9a97d` at `dadde2024` |
@@ -34,10 +34,9 @@ The Release 18 Lead ruled on Plan 129 decisions A to H under the owner's delegat
 
 ## For Plans 130 and 102
 
-Pin `69596fb7058cf59a10dd287aae5ac3275f00e556` (or the tag `open-timeline-0.0.0.dev0` once it exists) and verify the archive hash above, rebuilding it from the candidate revision `771cdf80`. Redistribution is as source under the three licences; there is no registry package. A changed hash, an absent dependency or a failed required case reopens the handoff; reissue the manifest and rerun the affected comparisons after any change.
+Pin the tag `open-timeline-0.0.0.dev0` (commit `69596fb7058cf59a10dd287aae5ac3275f00e556`) and verify the archive hash above, rebuilding it from the candidate revision `771cdf80`. Redistribution is as source under the three licences; there is no registry package. A changed hash, an absent dependency or a failed required case reopens the handoff; reissue the manifest and rerun the affected comparisons after any change.
 
 ## Not done
 
-- The tag does not exist yet (owner).
 - Stale wording remains in the candidate docs: `docs/RELEASE-CHECKLIST.md`, `docs/VERSIONING.md`, `docs/COMPATIBILITY.md` and `docs/RELEASE-CANDIDATE.md` still describe the steward as "pending owner decision". The ruling allowed only the `GOVERNANCE.md` change, so these were not edited; `GOVERNANCE.md` is the authority. Any wording fix needs a new change and a new reissue.
 - No publication to a package registry, no stock-OpenTimelineIO run on the replay host, and no hosted run of the replay itself.
