@@ -3445,6 +3445,8 @@ def _dev_plan_holders(workspace, number, now):
     _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
                   for card in held for repository in repositories)
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
+    # `task flow` reads the same pushes for a card only its report counts as started.
+    ctx.pushes = pushes
     return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done, leads)
 
 
