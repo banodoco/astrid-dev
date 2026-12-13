@@ -2,6 +2,8 @@
 
 **Version:** 0.1 (first design draft, 2026-12-13)
 
+**Standalone project:** `banodoco/molten-framework` is the intended canonical repository. Until it has been created and populated, this directory in Astrid Dev is the source of the initial framework. The framework is intentionally self-contained and can be exported from this directory as a repository root.
+
 Molten is to software design what a conventional application framework is to implementation: a shared set of conventions, primitives and reusable procedures that lets us build on prior reasoning instead of starting from scratch. Its language is ideas; its execution environment is the collaboration between people and agents. It can guide a new product or the evolution of an existing one, independently of implementation language, UI toolkit or model provider.
 
 The aim is software that people can reshape in the course of using it, while preserving the valuable work and accumulated structures that make the software useful. Agents reduce the cost of making a new tool, not the need to design a sound foundation. Molten is not a mandate to generate an application for every request, nor a runtime, an SDK, a substitute for good default tools, or an authorization to change running systems.
@@ -32,4 +34,4 @@ For an existing product, start at the first missing step; inspect the actual des
 
 ## Evolution
 
-Astrid is the first reference design and proving ground. Treat other domains as opportunities to challenge the assumptions, not as obligations to reuse video-specific primitives. Revise this framework through evidence from concrete design decisions, failed experiments and independent implementations; keep prior versions and migration reasoning accessible through version control. Extract a standalone project once the core vocabulary and skill interfaces have survived real use beyond one application. Do not claim conformance until the relevant outcomes are demonstrated.
+Astrid is the first reference design and proving ground. Treat other domains as opportunities to challenge the assumptions, not as obligations to reuse video-specific primitives. Revise this framework through evidence from concrete design decisions, failed experiments and independent implementations; keep prior versions and migration reasoning accessible through version control. Develop the framework independently of Astrid in `banodoco/molten-framework` from v0.1 onward, so other products can adopt it without Astrid Dev. Preserve the initial version and refine it through evidence from Astrid and other applications. Do not claim conformance until the relevant outcomes are demonstrated.

@@ -1,6 +1,6 @@
 # Reference design 001 — Astrid
 
-This is the first worked application of Molten v0.1. It describes intended architecture drawn from Astrid's [Molten Software pillar](../../../vision/pillars/liquid-software.md), not verified shipped functionality or new implementation scope. Existing [vision gaps](../../../vision/README.md) remain the canonical assessment.
+This is the first worked application of Molten v0.1. It describes intended architecture drawn from Astrid's [Molten Software pillar](https://github.com/banodoco/astrid-dev/blob/main/vision/pillars/liquid-software.md), not verified shipped functionality or new implementation scope. Existing [vision gaps](https://github.com/banodoco/astrid-dev/blob/main/vision/README.md) remain the canonical assessment.
 
 ## Work and intent
 
@@ -30,6 +30,6 @@ The proposal should not imply that one scalar control is a general artistic solu
 
 On a supported, identified Astrid setup, demonstrate a real edited timeline, a new or adapted extension exercising documented contracts, unchanged project identities and editability across the change, preservation of a concurrent unrelated edit, denied out-of-scope access, recovery from extension failure, and reopening the saved capability after restart. For a sharing claim, have an independent creator reuse or adapt the extension on another supported setup with compatible dependencies. Record what occurs, not just what the design promises.
 
-The closest existing gap outcomes include [portable components](../../../vision/gaps/LS-001-portable-components.md), [agent workspace control](../../../vision/gaps/LS-002-agent-workspace-control.md), [full-stack contributions](../../../vision/gaps/LS-003-full-stack-contributions.md), [agent-managed tools](../../../vision/gaps/LS-005-agent-managed-tools.md), [independent creative foundation](../../../vision/gaps/LS-006-independent-creative-foundation.md) and [open creative documents](../../../vision/gaps/LS-007-open-creative-documents.md). Do not treat this example as evidence that any of those gaps has closed.
+The closest existing gap outcomes include [portable components](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-001-portable-components.md), [agent workspace control](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-002-agent-workspace-control.md), [full-stack contributions](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-003-full-stack-contributions.md), [agent-managed tools](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-005-agent-managed-tools.md), [independent creative foundation](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-006-independent-creative-foundation.md) and [open creative documents](https://github.com/banodoco/astrid-dev/blob/main/vision/gaps/LS-007-open-creative-documents.md). Do not treat this example as evidence that any of those gaps has closed.
 
 **Status:** proposed reference design; conformance unproven here. First real Astrid usage should challenge and revise the framework, including whether the phase boundary and persistence vocabulary are useful.
