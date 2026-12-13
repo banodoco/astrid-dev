@@ -26,6 +26,7 @@ What fails in astrid-agent's own CI on `release/15/main`, grouped by where each 
 | [release-15-b324d7c1/wave-c-cards.md](release-15-b324d7c1/wave-c-cards.md) | Every unowned ID, as one card per test file, with the count of IDs per card owner |
 | [release-15-b324d7c1/prune-candidates.md](release-15-b324d7c1/prune-candidates.md) | The IDs whose failure points at removed, retired, moved or legacy code, for AG-P1 to sort into retire, redundant or keep |
 | [release-15-514499de/](release-15-514499de/README.md) | **AG-0's re-measure** on the head `release/15/plan-91` was cut from: the same files, regenerated, plus the IDs changed since `b324d7c1`, the parser fixes and what cancels `release/15/main` runs. New packets cite this folder's cluster numbers |
+| [release-18-f7efe996/](release-18-f7efe996/README.md) | **Release 18 Phase 0's re-measure** on `f7efe996` (CI 49029954194, Lanes 49029979782): the same files regenerated, the IDs changed since `514499de`, the sealed ceiling `agent-ceiling.tsv` keyed by (job family, id), and a check of `env/baseline-diff.py` against these logs |
 | [cluster_failures.py](cluster_failures.py) | Groups pytest failures in job logs by the frame that raised them; writes the clusters and the TSV |
 | [make_wave_c.py](make_wave_c.py) | Reads the TSVs and `assignment.json` and writes `wave-c-cards.md` and `prune-candidates.md`, counting each (job, id) once |
 | [critique.md](critique.md) | The independent critique and the two ambiguity passes, and what each changed |
