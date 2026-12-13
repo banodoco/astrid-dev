@@ -11,6 +11,8 @@ The canonical general framework is [banodoco/molten-framework](https://github.co
 - [Five agent skills](https://github.com/banodoco/molten-framework/tree/f8b9e7e905b8e36cb61019c8acf94575ba1ac203/skills): reusable modeling, boundary, design, reshape and critique procedures.
 - [Astrid reference design](https://github.com/banodoco/molten-framework/blob/f8b9e7e905b8e36cb61019c8acf94575ba1ac203/examples/astrid.md): an illustration of the principles, not proof of implementation.
 
+The [Molten barometer and assessment revision](https://github.com/banodoco/molten-framework/commit/f2a68bd51076975613e091d09888eaa07d3eef18) adds the two-axis F/M measure, visual diagram and gates to the original v0.1. Use [the proposed 0.3 witness](proposals/molten-03-witness.md) to coordinate existing frontend and backend projects, not to authorize them.
+
 The framework repository has restricted visibility at this revision; a reader or agent needs access. A future public distribution and licensing decision is separate from this integration.
 
 ## Apply Molten to Astrid
