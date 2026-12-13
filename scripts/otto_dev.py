@@ -3968,13 +3968,14 @@ _DEV_READY_CLAIMS = re.compile(r"(?i)\bclaims left:[ \t]*(\S[^\n]*(?:\n(?![ \t]*
 
 
 def _dev_ready_bulleted(body, skip=()):
-    """A two-repository READY-PROOF written as one comment: `READY-PROOF <card>`, one
-    `- <repo> <branch> <sha> <tests and run>` line per repository, then one `claims left:`.
+    """A READY-PROOF written as `READY-PROOF <card>`, one `- <repo> <branch> <sha> <tests and run>`
+    line per repository (one or more), then one `claims left:`.
     Returns the one-repository block for the first repository not in `skip` (so the primary proof
-    takes the first and each --also-ready-proof the next), or None for any other shape."""
+    takes the first and each --also-ready-proof the next), or None for any other shape. One bullet
+    is the same shape (dependable EA-3c, #3168 7665260438, was refused for having only one)."""
     head, claims = _DEV_READY_HEAD.search(body), _DEV_READY_CLAIMS.search(body)
     bullets = list(_DEV_READY_BULLET.finditer(body))
-    if not head or not claims or len(bullets) < 2:
+    if not head or not claims or not bullets:
         return None
     skipped = {str(item).casefold() for item in skip}
     for bullet in bullets:
