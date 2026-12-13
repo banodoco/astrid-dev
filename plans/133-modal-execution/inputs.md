@@ -45,3 +45,5 @@ Audited on Dev `25def457a5f5dbd701e3ad0c89436764342f8de9` against a fresh astrid
 ## References
 
 [Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)
+
+**Provisional F3 base (13 Dec 2026).** M3 branches from and proves on release/18/plan-32 `ff216594b61ea4aac8f5e8a62e242e19ce00f5a6`, per the [Lead DECISION](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7671712401). Plan 32 F3 landing in `release/18/main` and pinned ancestry are landing conditions, not start conditions. After each of Plan 32 R1.6, R1.2, R1.4 and R1.10 lands, merge the new plan-32 head and rerun the focused proof. If an R1 fix changes the public facade, `machine_protocol.py` or the documented v3 contribution, stop and report to the Lead.
