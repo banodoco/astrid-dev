@@ -820,7 +820,7 @@ def normalize(msg, roots):
     for r in roots:
         msg = msg.replace(r, "<co>")
     msg = re.sub(r"0x[0-9a-fA-F]+", "0x?", msg)
-    msg = re.sub(r"\d{6,}", "N", msg)
+    msg = re.sub(r"(?<![0-9a-zA-Z])\d{6,}(?![0-9a-zA-Z])", "N", msg)  # long numbers, not inside hashes
     msg = re.sub(r"\b\d+\.\d+s\b", "Ns", msg)
     return re.sub(r"\s+", " ", msg).strip()[:200]
 
@@ -870,8 +870,11 @@ def parse_details(text, roots):
     def close():
         if cur is None:
             return
-        title, blocks, crashes, files, _ = cur
-        typ, msg, src = crashes[-1] if crashes else ("", blocks[-1][0] if blocks else "", "")
+        title, blocks, crashes, files, extra = cur
+        typ, msg, src = crashes[-1] if crashes else ("", blocks[-1][0] if blocks else extra[1], "")
+        if not crashes and not blocks and title.startswith("ERROR collecting "):  # pytest.fail() at import time
+            m = re.match(r"^(\w[\w.]*): ", res.summary.get(strip_root(title[17:].strip(), roots), ""))
+            typ = m.group(1) if m else ""
         if typ and not msg.startswith(typ):
             msg = f"{typ}: {msg}" if msg else typ
         msg = normalize(msg or "(no failure line)", roots)
@@ -890,7 +893,7 @@ def parse_details(text, roots):
         t = TITLE.match(ln)
         if t and set(t.group(1)) - {"_", " "}:
             close()
-            cur = (t.group(1).strip(), [], [], set(), [""])  # title, E blocks, crashes, files, [last > line]
+            cur = (t.group(1).strip(), [], [], set(), ["", ""])  # title, E blocks, crashes, files, [> line, 1st]
             continue
         if cur is None:
             continue
@@ -903,6 +906,8 @@ def parse_details(text, roots):
             cur[1][-1][1] = False
         if ln.startswith(">"):
             cur[4][0] = ln[1:].strip()
+        elif ln.strip() and not cur[4][1]:
+            cur[4][1] = ln.strip()  # the first body line: the message when there is no E line
         c = CRASH.match(ln)
         if c:  # "path:line: ExcType" closes one traceback; pair it with the E block and source line before it
             cur[2].append((c.group(2), cur[1][-1][0] if cur[1] else "", f"{c.group(1)}: {cur[4][0]}"))

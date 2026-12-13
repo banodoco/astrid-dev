@@ -561,6 +561,16 @@ def test_second():
         self.assertVerdict(out, "PASS")
         self.assertIn("ModuleNotFoundError", out["details"]["ids"]["tests/test_gone.py::test_x"]["base_failure"])
 
+    def test_module_level_fail_on_base_is_the_first_failure(self):
+        self.base = self.commit({"tests/test_gone.py": "import pytest\n\npytest.fail('the Runtime checkout has no "
+                                 "commit d9e2a71e', pytrace=False)\n\n\ndef test_x():\n    pass\n"}, "base")
+        head = self.commit({"tests/test_gone.py": None})
+        out = self.verify(head, ["tests/test_gone.py::test_x"], "retired", ["tests/test_gone.py"],
+                          citations="tests/test_gone.py\tretired\tneeds Runtime d9e2a71e (D5)\n")
+        self.assertVerdict(out, "PASS")
+        self.assertEqual(out["details"]["ids"]["tests/test_gone.py::test_x"]["base_failure"],
+                         "Failed: the Runtime checkout has no commit d9e2a71e")
+
     # ---- logs are kept beside --out; side checkouts, envs and stale workdirs are removed
 
     def test_logs_kept_and_side_dirs_removed(self):
