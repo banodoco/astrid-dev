@@ -8,7 +8,7 @@
 
 **Approach:** Start with installed clip, managed media and parameter systems. Extension adapters supply capabilities. Use the existing commit provider. No second editor or cache. Keep unsupported execution explicitly unavailable.
 
-**Challenge:** Pending — independent scope review. Next: record the judgment and disposition before greenlight.
+**Challenge:** Reviewed — [independent scope check](../136-shot-windows-and-sound/evidence/sense-check.md) accepted the proposal. All three corrections were adopted. This is separate from task readiness and product review.
 
 **Proof and limits:** The examples exercise adapters. They do not prove installed overlay composition or rendering unsaved edits. Verify a graphic over actual moving footage, completed versus stale preview, missing executable, missing input, denied render and recovery.
 

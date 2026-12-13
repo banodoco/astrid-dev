@@ -8,7 +8,7 @@
 
 **Approach:** First try a single guarded change of occurrence B’s duration. Compare a true placement window with a source edit and a new independent copy. Use occurrence identity for local lanes and an explicit destination for shared sound. Preserve demonstrated legacy mixes. If the distinction is unknowable, show it and retain the original. Avoid a second command registry.
 
-**Challenge:** Pending — independent scope review. Next: record the judgment and disposition before greenlight.
+**Challenge:** Reviewed — [independent scope check](../136-shot-windows-and-sound/evidence/sense-check.md) accepted the proposal. All three corrections were adopted. This is separate from task readiness and product review.
 
 **Proof and limits:** The provider with an in-memory Runtime accepted 3000 → 2500 ms when the child ended at 2500 and refused when it ended at 3000. The 7000/6999 ms boundary replicated it. Swapping ordinals while retaining clip times changed the sole projected audio track between muted at 0.2 and audible at 1.0. This establishes projected settings only. Separate audio ignored the picture offset in an App helper. Verify linked and independent cases with real decoded samples.
 
