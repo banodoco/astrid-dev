@@ -45,6 +45,8 @@ class Job:
     authority: str = ""
     codex_config: str = ""
     key_env: str = ""
+    retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
+    fork_base: str = ""  # Where that preserved branch joins the destination.
 
 
 PARENT = runner.PARENT_PROVIDER
@@ -468,8 +470,11 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
     spec = job.spec
     clone = base_dir / spec.repo.split("/")[1]
 
+    tip = job.retry_tip or None
+
     def start(sha):
-        if job.expected_base and (sha != job.expected_base or remote_base(clone, spec) != sha):
+        if job.expected_base and (sha != (job.retry_tip or job.expected_base)
+                                  or remote_base(clone, spec, tip) != job.expected_base):
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
             free_window()
@@ -477,13 +482,17 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         record(state_dir, job, "RUNNING", base_sha=sha)
     def guard_push():
         check_holder(job)
-        if job.expected_base and remote_base(clone, spec) != job.expected_base and not job.integrate:
+        if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
     def handoff(base, head, selectors, worktree):
+        # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
+        # refresh compare the destination with the point where that branch joins it.
+        retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
         with (state_dir / (job.holder + ".proof.lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head, base_sha=base,
+            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head,
+                         base_sha=job.fork_base or base, **retry,
                          head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
                          workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
                          proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
@@ -500,11 +509,14 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         check_holder(job)
         options = {}
         if job.integrate:
-            options["integrate"] = lambda *a: prove_current(job, clone, *a, authorize=authorize)
+            options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
+                                                                  authorize=authorize)
         if job.native:
             options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
         if job.codex_config:
             options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
+        if job.retry_tip:
+            options["task_tip"] = job.retry_tip
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
@@ -844,17 +856,74 @@ def prepare(key, admission, permit, args):
         if not any(m["slug"] == model and any(level["effort"] == effort for level in
                                              m["supported_reasoning_levels"]) for m in models):
             raise ValueError(f"local Codex does not advertise {model} at {effort}")
-    base = remote_base(args.base_dir / spec.repo.split("/")[1], spec)
+    clone = args.base_dir / spec.repo.split("/")[1]
+    integrate = grant.get("integration") == "clean" and "base_sha" not in grant
+    retry = grant.get("retry_after")
+    tip = fork = ""
+    if retry is None:
+        base = remote_base(clone, spec)
+    else:
+        # A preserved task branch is the retry's starting point. Without one it starts fresh.
+        tip = remote_task_tip(clone, spec)
+        base = remote_base(clone, spec, tip or None)
     if grant.get("base_sha", base) != base:
         raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
     check_upstream(ctx, spec, base)
-    chain = dev._dev_holder_chain(ctx, dev._dev_board(ctx), card)
-    if chain:
+    board = dev._dev_board(ctx)
+    chain = dev._dev_holder_chain(ctx, board, card)
+    number = 1
+    if retry is not None:
+        number = retry_number(ctx, board, key, chain, retry, args.state_dir)
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
+                          cwd=clone, capture_output=True, timeout=120).returncode == 0:
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+        if tip:
+            fork = retry_fork(clone, spec, tip, base)
+            if fork != base and not integrate:
+                raise ValueError("preserved task branch predates the destination, "
+                                 "grant integration clean or integrate it before the retry")
+    elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
-    holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
-    return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
-               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec),
-               config, key_env)
+    holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}{number}"
+    return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
+               proof_authority(permit, spec), config, key_env, tip, fork if tip else "")
+
+
+def remote_task_tip(clone, spec):
+    """The task branch a previous attempt pushed, or "" when it has none."""
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+    refs = command("git", "ls-remote", "--heads", "origin", branch, cwd=clone)
+    if not refs:
+        return ""
+    match = re.fullmatch(r"([0-9a-f]{40})\s+" + re.escape(branch), refs)
+    if not match:
+        raise ValueError("ambiguous remote task branch")
+    return match[1]
+
+
+def retry_number(ctx, board, key, chain, prior, state_dir):
+    """One supervised attempt after `prior`, the board's last holder, has stopped and been released."""
+    plan, card = key.split("/")
+    if not isinstance(prior, str) or not chain or chain[-1][0] != prior:
+        raise ValueError("retry_after must name the card's last holder on the board")
+    if dev._dev_open_reservation(ctx, board, card) is not None:
+        raise ValueError(f"release {prior} on the board before a retry")
+    for row in receipts(state_dir):
+        if (row["plan"], row["card"]) == (plan, card) and row["status"] in ACTIVE:
+            raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")
+    numbers = [int(m[1]) for holder, _ in chain if (m := re.search(r"-e?(\d+)$", holder))]
+    return max(numbers + [len(chain)]) + 1
+
+
+def retry_fork(clone, spec, tip, base):
+    """Where the preserved task branch joins the current destination."""
+    branch = f"task/{spec.plan}/{spec.card}"
+    target = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+            f"+refs/heads/{target}:refs/remotes/origin/{target}", cwd=clone)
+    if command("git", "rev-parse", f"refs/remotes/origin/{branch}", cwd=clone) != tip:
+        raise ValueError("preserved task branch moved, verify it before a retry")
+    return command("git", "merge-base", tip, base, cwd=clone)
 
 
 def command(*argv, cwd=None):
@@ -868,6 +937,55 @@ def current():
             or command("git", "status", "--porcelain")
             or command("git", "rev-parse", "HEAD") != dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")):
         raise ValueError("run in a clean astrid-dev checkout at the current main SHA")
+
+
+REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
+REFRESH_LIMIT = 3
+
+
+def current_or_refresh():
+    """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
+    origin/main is fast-forwarded and the same command runs again on the new code. Every other
+    state still refuses."""
+    try:
+        current()
+    except ValueError:
+        fast_forward()  # Replaces this process when it can refresh.
+        raise
+
+
+def fast_forward():
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    # The same refusals as `current`: an operator's directory, another repository or a dirty tree.
+    if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain")
+            or git("symbolic-ref", "--quiet", "HEAD").stdout.strip() != "refs/heads/main"):
+        return
+    head = command("git", "rev-parse", "HEAD")
+    tip = dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")
+    if not tip or tip == head:
+        return
+    done = os.environ.get(REFRESH_ENV, "0")
+    if not done.isdigit() or int(done) >= REFRESH_LIMIT:
+        raise ValueError(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    target = command("git", "rev-parse", "refs/remotes/origin/main")
+    # Strictly behind: the checkout and the main tip just read are both in the fetched main.
+    if (target == head or git("merge-base", "--is-ancestor", head, target).returncode
+            or git("merge-base", "--is-ancestor", tip, target).returncode):
+        return
+    command("git", "merge", "--ff-only", "--quiet", target)
+    if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
+        raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
+          f"({int(done) + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    # The same interpreter options, script and arguments. Only the refresh count changes.
+    original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
+    os.execve(sys.executable, [sys.executable, *original[1:]],
+              dict(os.environ, **{REFRESH_ENV: str(int(done) + 1)}))
 
 
 def claim(jobs, session, state_dir):
@@ -1070,7 +1188,8 @@ def resume_proof(args, permit, holder):
                 or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{key}"
                 or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
                 or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
-                or grant.get("base_sha", row["worker_base"]) != row["worker_base"]):
+                or grant.get("base_sha", row.get("fork_base", row["worker_base"]))
+                != row.get("fork_base", row["worker_base"])):
             raise ValueError("original authority, card or proof scope changed")
         if row.get("proof_state") == "listing":
             if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
@@ -1096,7 +1215,7 @@ def tick(args):
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        current()
+        current_or_refresh()  # Nothing has been claimed, posted or launched yet.
         permit = json.loads((args.execute or args.preflight).read_text())
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
@@ -1165,7 +1284,8 @@ def tick(args):
                                        transport="native" if j.native else "cli",
                                        repo=j.spec.repo, base=j.expected_base, clean_refresh=j.integrate) for j in jobs]
             return report
-        current()
+        # A resumed proof or acceptance may already have written. Then a moved main still refuses.
+        current() if pending or integrations else current_or_refresh()
         check_permit(args, permit)
         try:
             report["progress"] = claim(jobs, report["session"], folder)

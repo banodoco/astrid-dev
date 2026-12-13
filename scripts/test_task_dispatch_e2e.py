@@ -85,7 +85,16 @@ class DispatchIntegrationTests(unittest.TestCase):
     def test_native_parent_handoff_to_proof_without_codex_cli(self):
         self.dispatch("codex", "gpt-6.3-astra", "xhigh", native=True)
 
-    def dispatch(self, provider, model, effort, *, stale=False, native=False):
+    def test_permitted_retry_continues_the_preserved_branch(self):
+        self.dispatch("codex", "gpt-6-astra", "high", retry="preserved")
+
+    def test_native_retry_continues_the_preserved_branch(self):
+        self.dispatch("codex", "gpt-6.3-astra", "xhigh", native=True, retry="preserved")
+
+    def test_retry_refuses_a_preserved_branch_that_moved(self):
+        self.dispatch("codex", "gpt-6-astra", "high", retry="moved")
+
+    def dispatch(self, provider, model, effort, *, stale=False, native=False, retry=None):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()  # /var is a symlink on macOS, as seen by the worker.
@@ -111,6 +120,22 @@ class DispatchIntegrationTests(unittest.TestCase):
             return subprocess.check_output(["git", "-C", str(remote), *args], text=True).strip()
 
         start = git("rev-parse", spec.plan_branch)
+        worker_start = start
+        if retry:
+            # A released earlier attempt left its pushed tip on the task branch.
+            seed = root / "seed"
+            for tip in ("preserved", "moved")[:1 + (retry == "moved")]:
+                subprocess.run(["git", "-C", seed, "checkout", "-q", "-B", "prior", start], check=True)
+                (seed / "inputs.md").write_text(tip)
+                subprocess.run(["git", "-C", seed, "-c", "user.name=Prior", "-c", "user.email=p@example.invalid",
+                                "commit", "-qam", f"{tip} attempt\n\nProof: tests/test_inputs.py"], check=True)
+                if tip == "preserved":
+                    preserved = subprocess.check_output(["git", "-C", seed, "rev-parse", "HEAD"], text=True).strip()
+                subprocess.run(["git", "-C", seed, "push", "-qf", "origin", f"HEAD:refs/heads/{branch}"], check=True)
+            moved = git("rev-parse", branch)
+            job = replace(job, holder="dependable-RS1.18-w2", expected_base=start,
+                          retry_tip=preserved, fork_base=start)
+            worker_start = preserved
         # Both CLIs must run in a checkout after its starting SHA was acknowledged.
         for name in ("muse", "codex"):
             cli = root / name
@@ -137,7 +162,7 @@ Proof: tests/test_inputs.py' -- inputs.md
                 self.assertFalse(native)
                 self.assertTrue(Path(kwargs["cwd"]).is_relative_to(root))
                 running, = dispatch.receipts(state)
-                self.assertEqual((running["status"], running["base_sha"]), ("RUNNING", start))
+                self.assertEqual((running["status"], running["base_sha"]), ("RUNNING", worker_start))
                 return real_run([str(root / cmd[0]), *cmd[1:]], **kwargs)
             if cmd[:3] == ["gh", "issue", "comment"]:
                 self.assertEqual(cmd[3], str(spec.board_number))
@@ -162,11 +187,18 @@ Proof: tests/test_inputs.py' -- inputs.md
                 self.fail(f"unexpected command: {cmd}")
             return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
 
+        handed = []
+
         def parent(_):
+            # time.sleep is patched process-wide, so subprocess waits can call this too.
+            # Act once, when the dispatcher is waiting on its native handoff.
+            if handed or not any(r["status"] == "RUNNING" and r.get("prompt") for r in dispatch.receipts(state)):
+                return
+            handed.append(True)
             self.assertTrue((root / "ack").exists())
             request = dispatch.relay(state, job.holder, "author")
             self.assertIn("Leave edits uncommitted", request["instructions"])
-            self.assertEqual(request["base_sha"], start)
+            self.assertEqual(request["base_sha"], worker_start)
             (Path(request["worktree"]) / "inputs.md").write_text(provider)
             dispatch.relay(state, job.holder, "author", "COMMIT inputs.md\nProof: tests/test_inputs.py")
 
@@ -178,16 +210,28 @@ Proof: tests/test_inputs.py' -- inputs.md
                 mock.patch.object(dispatch, "acknowledge", side_effect=lambda *_: (root / "ack").touch()) as ack:
             result = dispatch.run_one(job, state, base)
 
+        if retry == "moved":
+            # Never start on, or push over, a tip the permit did not name.
+            self.assertEqual(result["status"], "BLOCKED", result)
+            self.assertIn("preserved task branch moved", result["reason"])
+            ack.assert_not_called()
+            self.assertEqual(git("rev-parse", branch), moved)
+            self.assertEqual(proofs, [])
+            return
         status = "RECONCILE" if stale else "READY-PROOF"
         self.assertEqual(result["status"], status, result)
-        ack.assert_called_once_with(job, start)
-        self.assertEqual(git("rev-parse", branch + "^"), start)
+        ack.assert_called_once_with(job, worker_start)
+        self.assertEqual(git("rev-parse", branch + "^"), worker_start)
         self.assertEqual(git("show", branch + ":inputs.md"), provider)
         self.assertEqual(proofs, [git("rev-parse", branch)])
         saved, = dispatch.receipts(state)
         head = git("rev-parse", branch)
         self.assertEqual(saved["proof_event"], "push")
         self.assertEqual((saved["status"], saved["head_sha"], saved["run_id"]), (status, head, 45))
+        if retry:
+            # The board ACK names the preserved tip; proof compares the destination with the fork.
+            self.assertEqual((saved["holder"], saved["worker_base"], saved["retry_tip"], saved["base_sha"]),
+                             ("dependable-RS1.18-w2", preserved, preserved, start))
         if stale:
             self.assertEqual(comments, [])
             self.assertIn("does not match", saved["reason"])
