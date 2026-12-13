@@ -3796,7 +3796,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
     def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False,
-                     orchestrator_session="session_0orchestrator"):
+                     orchestrator_session="session_0orchestrator", posted_by_orchestrator=False):
         """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
         branch, a green run on that commit and the worker's READY-PROOF on the board. With
         `orchestrator`, the orchestrator holds D-1 as its own holder and posts the READY-PROOF from its
@@ -3819,12 +3819,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         self.actions_job(state, "9", self.head)
         self.set_state(state)
-        sender, role = (orchestrator_session, self.ORCHESTRATOR) if orchestrator else (self.WORKER, "worker")
+        by_orchestrator = orchestrator or posted_by_orchestrator
+        sender, role = (orchestrator_session, self.ORCHESTRATOR) if by_orchestrator else (self.WORKER, "worker")
         self.message("READY-PROOF", sender, role,
                      (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
                          repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
                          tests=self.ACCEPT_REPLY, claims=claims), "ready-accept-D-1")
-        if orchestrator:
+        if by_orchestrator:
             # An orchestrator posts to the board directly, under its mailbox name (#2686 7529367727).
             self.append_receipt(self.document.read_text(encoding="utf-8"))
         else:
@@ -4134,6 +4135,16 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accept_setup(orchestrator=True)
         self.accepted("task-accept", *self.accept_args())
         self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_the_orchestrators_proof_for_a_unit_it_runs(self):
+        """core 38-L9 (#2693 7664466377): the worker is an X unit in the orchestrator's container with
+        no board identity, so the orchestrator posts its READY-PROOF. It counts once the orchestrator
+        accepts it or the deployer passes the orchestrator's RULING on it; a plain deployer accept
+        does not take it."""
+        self.accept_setup(posted_by_orchestrator=True)
+        self.refused_accept(f"but {self.WORKER} holds the card")
+        result = self.invoke("task-accept", *self.accept_args(session=self.ORCHESTRATOR), dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
 
     def test_accept_takes_the_proof_of_an_orchestrator_on_a_local_session_id(self):
         """The H3 orchestrator moved to a Claude Code session on the owner's Mac (8 Dec 2026), whose id is

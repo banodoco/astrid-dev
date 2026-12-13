@@ -3984,7 +3984,11 @@ def _dev_worker_ready(workspace, ctx, board, row, reference, skip=()):
     # check (Lead, 8 Dec 2026): it counts once the current holder or the orchestrator accepts it.
     chain = {holder for holder, _ in _dev_holder_chain(ctx, board, row.task_id)} if holder else set()
     author = _dev_author(message)
-    if holder and holder[1] != author and not {holder[1], author} <= chain:
+    # The lane's recorded orchestrator runs its X and S units in its own container; they have no
+    # board identity, so it posts their READY-PROOF itself (core 38-L9 by core-38-L9-2, #2693
+    # 7664466377). The orchestrator is accountable for its lane's writers.
+    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator") if ctx.lane else set()
+    if holder and holder[1] != author and author not in orchestrators and not {holder[1], author} <= chain:
         raise _DevProblem(f"{row.task_id}: READY-PROOF author differs from the recorded holder",
                           f"deployer: pass the READY-PROOF that {holder[1]} posts for this card, then rerun")
     return comment, message, ready
@@ -4803,7 +4807,12 @@ def _dev_accept_checks(workspace, args, problems):
                                              f"deployer: have {author} claim the card (task claim), then rerun"))
         elif author != next(iter(holders)):
             holder = next(iter(holders))
-            if _dev_earlier_holder(chain, author, holder, posted):
+            if author in _dev_role_ids(workspace, ctx, "orchestrator") and accepted_by(holder):
+                # The lane's orchestrator posts the READY-PROOF of an X or S unit it runs in its own
+                # container (no board identity of its own); it counts once accepted as above
+                # (core 38-L9 by core-38-L9-2, #2693 7664466377).
+                pass
+            elif _dev_earlier_holder(chain, author, holder, posted):
                 problems.append(_dev_problem(
                     f"{row.task_id}: READY-PROOF is from {author}, an earlier holder, but {holder} holds the "
                     "card; it counts once the current holder or the orchestrator accepts it",
