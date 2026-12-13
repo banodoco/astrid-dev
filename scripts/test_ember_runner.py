@@ -802,6 +802,74 @@ class EmberRunnerCloudTests(unittest.TestCase):
         self.assertEqual(result["comment"], self.SPEC.board_url + "#issuecomment-99")
         self.assertEqual(len(calls), 2)
 
+    def setUp(self):
+        self._unposted = tempfile.TemporaryDirectory()
+        self.addCleanup(self._unposted.cleanup)
+        patcher = mock.patch.object(ember_runner, "UNPOSTED_DIR", Path(self._unposted.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    POST = ("run: release-17\nmessage_id: h3-TS-1-e1-abcd1234\nfrom: worker\nfrom_session: h3-TS-1-e1\n"
+            "to: orchestrator\nto_session: h3-orchestrator\ntype: READY-PROOF\nreply_to: none\n\nREADY-PROOF x\n")
+
+    def test_a_failed_post_is_saved_holder_signed_for_repost(self):
+        def refuse(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=refuse):
+            result = ember_runner.publish_result(self.SPEC, {"post": self.POST}, False, None)
+        saved = json.loads(Path(result["post_file"]).read_text())
+        self.assertEqual(Path(result["post_file"]).name, "h3-TS-1-e1-abcd1234.json")
+        self.assertEqual((saved["board_number"], saved["post"]), (3162, self.POST))
+
+    def test_repost_posts_once_and_never_duplicates(self):
+        def refuse(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=refuse):
+            path = Path(ember_runner.publish_result(self.SPEC, {"post": self.POST}, False, None)["post_file"])
+        posted = []
+
+        def board(cmd, **kwargs):
+            if "--paginate" in cmd:
+                self.assertIn("message_id: h3-TS-1-e1-abcd1234\\n", cmd[-1])
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            posted.append(json.loads(kwargs["input_text"])["body"])
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.SPEC.board_url + "#issuecomment-7\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=board):
+            code, message = ember_runner.repost(path)
+        self.assertEqual((code, posted), (0, [self.POST]))
+        self.assertIn("#issuecomment-7", message)
+        self.assertFalse(path.exists())
+        self.assertTrue(path.with_suffix(".posted.json").exists())
+
+    def test_repost_finds_an_already_delivered_post_and_does_not_post_again(self):
+        path = ember_runner.save_unposted(self.SPEC, self.POST)
+
+        def board(cmd, **kwargs):
+            self.assertIn("--paginate", cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.SPEC.board_url + "#issuecomment-5\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=board) as run:
+            code, message = ember_runner.repost(path)
+        self.assertEqual(code, 0)
+        self.assertIn("already posted", message)
+        run.assert_called_once()
+
+    def test_repost_refuses_an_unsigned_body(self):
+        path = ember_runner.save_unposted(self.SPEC, "READY-PROOF with no header\n")
+        with mock.patch.object(ember_runner, "_run") as run:
+            code, _ = ember_runner.repost(path)
+        self.assertEqual(code, 2)
+        run.assert_not_called()
+
+    def test_main_routes_the_repost_subcommand(self):
+        with mock.patch.object(ember_runner, "repost", return_value=(0, "posted: x")) as rp, \
+                mock.patch.object(sys, "stdout"):
+            self.assertEqual(ember_runner.main(["repost", "/tmp/x.json"]), 0)
+        rp.assert_called_once_with(Path("/tmp/x.json"))
+
     def test_post_failed_only_when_both_routes_fail_and_a_timeout_never_retries(self):
         def refuse(cmd, **kwargs):
             raise subprocess.CalledProcessError(1, cmd, stderr="refused")

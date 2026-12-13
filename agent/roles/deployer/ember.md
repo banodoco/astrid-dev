@@ -48,6 +48,7 @@ Run this at your slot, before [Deploy ChatGPT chats](chatgpt.md) step 5, so Embe
 2. **Collect finished workers.** For each worker that has exited:
    - **READY-PROOF posted:** accept it as in the ChatGPT tick's step 3.
    - **BLOCKED posted:** leave it to the orchestrator, as for a chat.
+   - **Proof green but the board post failed** (`post_failed` in the runner's JSON, exit 0): run `scripts/ember_runner.py repost <post_file>` with the `post_file` it printed. It posts the holder-signed body once, and first checks the board so a timed-out post that did arrive is not sent twice. Never re-post it under your own name: `task accept` refuses a READY-PROOF whose author is not the holder.
    - **Exited with no post, or over its step budget:** the worker died. Release the card with `task release ... --reason "ember worker died: <exit>"` and start it once more in Ember from the branch head the RELEASE names. After a second death, release it and start it in ChatGPT one band up, at `X`, as the [sweep rule](../manager/sweep.md) says. A card never goes back to Ember after that.
 
    Then delete its workspace, in all four cases.
