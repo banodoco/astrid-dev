@@ -32,7 +32,7 @@ First pin two independent counterexamples. Use SWN-2a to propose and RS1 to revi
 
 ## Interfaces and handoff
 
-Give [Plan 130](../130-adopt-open-timeline-format/integration.md) the two source revisions, placement IDs, supported windows, channel mapping, decoded reference data and revision readback. [Plan 102](../102-one-timeline-engine/tasks.md) consumes the exact request, guards, receipt and inverse. Preserve authored selection rules and immutable resolved revisions. Report any missing portable concept to 129 separately. This project has no dependency on a Teimlein binary.
+Give [Plan 130](../130-adopt-open-timeline-format/integration.md) the single shared Café revision, a separate two-revision audio control, placement IDs, supported windows, channel mapping, decoded reference data and revision readback. [Plan 102](../102-one-timeline-engine/tasks.md) consumes the exact request, guards, receipt and inverse. Preserve authored selection rules and immutable resolved revisions. Report any missing portable concept to 129 separately. This project has no dependency on a Teimlein binary.
 
 ## Completion
 
