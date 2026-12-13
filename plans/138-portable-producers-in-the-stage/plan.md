@@ -2,7 +2,7 @@
 
 **Project:** Local graphics in the Stage
 
-**Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine without its producer.
+**Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.
 
 **Status:** queued
 
@@ -26,7 +26,7 @@ Reuse [125](../125-element-runtime-adapters/plan.md), [128](../128-pack-renderer
 
 ## Sequence and readiness
 
-Run PG-1 on the R18 installation alongside the other two plans. Build the App inspector and Agent output checks independently against those examples. Test the edit and offline fallback alone in PG-4. After the other plans land, run the [joined journey](journey.md) on the refreshed build, then request one final review. [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md) will reuse these examples in R19. No adoption branch or Teimlein binary is needed here.
+Run PG-1 on the R18 installation alongside the other two plans. Build the App inspector and Agent output checks independently against those examples. Test the edit and offline fallback alone in PG-4. After the other plans land, check the [joined journey](journey.md) against the pinned receipts and request one final review. The Qualifier runs it on the frozen build. [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md) will reuse these examples in R19. No adoption branch or Teimlein binary is needed here.
 
 ## Interfaces and handoff
 
@@ -34,7 +34,9 @@ Consume immutable producer and input identities, source clock, parameters, statu
 
 ## Completion
 
-Change the tint on just the second use, preview, accept once, undo and reopen offline. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
+Plan review covers the candidate and reproducible controls. The Qualifier verifies the following installed claims under [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish) before lane closure.
+
+Change the tint on just the second use, preview, accept once, undo and reopen offline. Preserve required pins. Refuse missing or mismatched descriptors before import. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
 
 ## Delivery
 

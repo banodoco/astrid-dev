@@ -9,9 +9,11 @@ ARC-1 | WAITING on scope, confirmed bases and start authority
 ARC-2 | WAITING on scope, confirmed bases and start authority
 ARC-3 | WAITING on ARC-1, ARC-2 and D1
 ARC-3a | WAITING on ARC-3
+ARC-3b | WAITING on ARC-3 and D1
 ARC-4 | WAITING on ARC-3
 ARC-4b | WAITING on ARC-2
 ARC-5 | WAITING on ARC-1, ARC-2 and D1
-ARC-6 | WAITING on ARC-3a, ARC-4, ARC-4b, ARC-5 and the installed browser test command
-R | WAITING on ARC-6
+ARC-5a | WAITING on ARC-5
+ARC-6 | WAITING on ARC-3a, ARC-4, ARC-4b
+R | WAITING on ARC-3b, ARC-5a, ARC-6
 ```

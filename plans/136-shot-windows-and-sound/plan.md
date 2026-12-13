@@ -32,9 +32,11 @@ First pin two independent counterexamples. Use SWN-2a to propose and RS1 to revi
 
 ## Interfaces and handoff
 
-Give [Plan 130](../130-adopt-open-timeline-format/integration.md) the two source revisions, placement IDs, supported windows, channel mapping, decoded reference data and old-reader behavior. [Plan 102](../102-one-timeline-engine/tasks.md) consumes the exact request, guards, receipt and inverse. Preserve authored selection rules and immutable resolved revisions. Report any missing portable concept to 129 separately. This project has no dependency on a Teimlein binary.
+Give [Plan 130](../130-adopt-open-timeline-format/integration.md) the two source revisions, placement IDs, supported windows, channel mapping, decoded reference data and revision readback. [Plan 102](../102-one-timeline-engine/tasks.md) consumes the exact request, guards, receipt and inverse. Preserve authored selection rules and immutable resolved revisions. Report any missing portable concept to 129 separately. This project has no dependency on a Teimlein binary.
 
 ## Completion
+
+Plan review covers the candidate and reproducible controls. The Qualifier verifies the following installed claims under [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish) before lane closure.
 
 On a disposable project, preview and save the second-use cut, reload, export, undo from the other client and reopen. Prove a single publication on retry, unchanged first use and source, a silent muted tone and a synchronized clap. Compare decoded sound and picture. Reject the wrong target, changed source revision and unsupported precision before writing. A refusal alone cannot complete the required cut.
 

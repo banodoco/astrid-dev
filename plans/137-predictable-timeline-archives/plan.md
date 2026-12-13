@@ -22,7 +22,7 @@ Preview the saved revision, included files, exclusions and losses before sharing
 
 ## Existing work and decision
 
-The archive writer already streams media and verifies its digest. Keep that writer, import checks and workstation path protections. Use known schema positions for resource discovery. When the meaning of an unknown value is ambiguous, block a potentially lossy or disclosing export with a specific field and recovery option. Keep the saved project unchanged.
+The SDK writer verifies streamed media digests. The App stream checks length. Verify digests in both paths and preserve import checks and workstation path protections. Use known schema positions for resource discovery. When the meaning of an unknown value is ambiguous, block a potentially lossy or disclosing export with a specific field and recovery option. Keep the saved project unchanged.
 
 ## Sequence and readiness
 
@@ -30,9 +30,11 @@ Reproduce content selection and field collisions independently. Pin the existing
 
 ## Interfaces and handoff
 
-Give AOT-4a and AOT-4b a versioned archive pair, normalized expected content, selected publication, document revision or content hashes, exclusions, diagnostics and the old-reader matrix. Bind preview to the actual dependency snapshot. Reject a changed selection or export the same approved bytes. No new universal archive format.
+Give AOT-4a and AOT-4b a versioned archive pair, normalized expected content, selected publication, document revision or content hashes, exclusions, diagnostics and the current reader results. Bind preview to the actual dependency snapshot. Reject a changed selection or export the same approved bytes. No new universal archive format.
 
 ## Completion
+
+Plan review covers the candidate and reproducible controls. The Qualifier verifies the following installed claims under [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish) before lane closure.
 
 Transfer a small project to a clean disposable workspace. Inspect the ZIP independently, reopen and edit. Verify identifiers or documented remaps, media hashes, transcript choices, opaque extension fields and exact revision. Interrupt writing once and preserve the previous file. A missing required resource must be visible.
 

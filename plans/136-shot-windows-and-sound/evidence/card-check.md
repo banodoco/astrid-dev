@@ -13,6 +13,6 @@ SWN-3 | WAITING on RS1
 SWN-4 | WAITING on RS1 naming the mounted path and guarded request
 SWN-5 | WAITING on RS1
 SWN-6 | WAITING on RS1
-SWN-7 | WAITING on SWN-3, SWN-4, SWN-5, SWN-6 and a pinned disposable installation
-R | WAITING on SWN-7
+SWN-7 | WAITING on SWN-3, SWN-5
+R | WAITING on SWN-4, SWN-6, SWN-7
 ```
