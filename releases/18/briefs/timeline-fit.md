@@ -6,7 +6,7 @@
 **Go:** owner, 13 Dec 2026: the owner asked the Release 18 Lead to bring this lane into Release 18 with a Sonnet orchestrator: "id like to create a new orchestrator - sonnet level - who's deploying the tasks in this lane … it should be muse ember 1.1 for normal, glm 5.4 for xhard, and opus 5.5 for shard" ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), under the owner's standing permission to the Lead; recorded by `release-18-lead`. The go confirms the [scope request](https://github.com/banodoco/astrid-dev/pull/4428), its defaults and its four review limits, and covers this brief as written. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
 **Orchestrator:** hosted: a Claude Code cloud session on Claude Sonnet 5.5 in the owner's worker cloud environment, created by the Release 18 Lead, signing `timeline-fit-orchestrator`; the same session holds the deployer role and dispatches the lane's tasks through the programmatic dispatcher; session `session_011EzfW3SABzR8hdbAU5mw5P` (created 13 Dec 2026 03:14 UTC).
 **Reviewer:** a fresh independent read-only Claude Opus 5.5 subagent per stop, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
-**Board:** `board: lane timeline-fit`, open and link at launch
+**Board:** [`board: lane timeline-fit`](https://github.com/banodoco/astrid-dev/issues/4449) · plan boards [136](https://github.com/banodoco/astrid-dev/issues/4450) · [137](https://github.com/banodoco/astrid-dev/issues/4451) · [138](https://github.com/banodoco/astrid-dev/issues/4452)
 
 ## Outcome
 
@@ -59,7 +59,8 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 
 - **Orchestrator:** accountable for all three projects, permits, acceptances, joins and status. Record its live session at activation.
 - **Deployer:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: the orchestrator's Claude Code Sonnet 5.5 session `session_011EzfW3SABzR8hdbAU5mw5P`. One shared host and ledger. At most 6 open writers and 6 new starts per tick across all routes. First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
-- **Programmatic dispatch:** on. `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
+- **Programmatic dispatch:** on
+- **Dispatch routes:** `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
 - **Ember:** on, at most 6 workers inside the free window.
 - **Plan boards:** open and link 136, 137 and 138 at launch. Keep task receipts on their plan board.
 - **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md), never an author of that work.

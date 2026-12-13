@@ -2,20 +2,21 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested all three plans in one Release 18 lane on 13 December 2026 ([scope PR](https://github.com/banodoco/astrid-dev/pull/4428)). Next: Confirm the installed local producer subset and execution limits in D1. Placement carries no start or spending authority.
+**Scope decision:** Accepted — [Owner go](../../releases/18/briefs/timeline-fit.md), 13 Dec 2026, recorded by `release-18-lead` ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)): it confirms the [scope request](https://github.com/banodoco/astrid-dev/pull/4428) (all three plans in one Release 18 lane), its D1 defaults and its four review limits. Placement carries no start or spending authority beyond that go.
 
 **Prior art:** [Python adapter](https://github.com/banodoco/astrid-agent/blob/f7efe996fec5c32a7d6be3f73211ed6a4362282d/astrid/packs/rendering/rendering/renderers/ffmpeg/python_adapter.py#L141-L201) · [Inspector](https://github.com/banodoco/astrid-app/blob/bf30631f044350cb0d787000d384cd15fe1775af/src/tools/video-editor/components/PropertiesPanel/AstridElementParams.tsx#L15-L62) · [Teimlein examples](https://github.com/banodoco/teimlein/pull/16) · [browser reuse proposal](https://github.com/banodoco/astrid-dev/pull/4265).
 
 **Approach:** Start with installed clip, managed media and parameter systems. Extension adapters supply capabilities. Use the existing commit provider. No second editor or cache. Keep unsupported execution explicitly unavailable.
 
-**Challenge:** [Original investigation review](../136-shot-windows-and-sound/evidence/sense-check.md) and [revised lane rehearsal and sizing](../../releases/18/evidence/timeline-fit.md). Product review is separate.
+**Challenge:** Reviewed — [Original investigation review](../136-shot-windows-and-sound/evidence/sense-check.md) and [revised lane rehearsal and sizing](../../releases/18/evidence/timeline-fit.md). Product review is separate.
 
 **Proof and limits:** The examples exercise adapters. They do not prove installed overlay composition or rendering unsaved edits. Verify a graphic over actual moving footage, completed versus stale preview, missing executable, missing input, denied render and recovery.
 
-**Review rounds:** Proposed maximum one final R covering PG-4 and PG-5 together. If PG-1 exposes a new permission, cost or execution boundary, stop that path and propose a scoped review with its own limit before implementing it. Confirm before work.
+**Review rounds:** Owner agreed 13 Dec 2026 (brief Go). R at most 1 round covering PG-4 and PG-5 together. If PG-1 exposes a new permission, cost or execution boundary, stop that path and propose a scoped review with its own limit before implementing it. Total at most 1.
 
 **Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
+**Readiness:** 2026-12-13 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:5766992d4417380585546131de0246a6505bdc6f659c2aa171ed4edd0ddf62b0
 ## Owner decisions
 
 D1. Proposed for Release 18 on 13 December 2026. Demonstrate a managed file, an installed Python RGBA producer and a registered JavaScript composition via Remotion. Only invoke trusted installed examples on explicit local request. Offer inspection and last-copy playback when unavailable. No downloaded program runs on open. Hold a missing path and name its provider. Any new execution mechanism goes back to the owner.
