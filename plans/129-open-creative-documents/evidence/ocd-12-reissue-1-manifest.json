@@ -1,0 +1,95 @@
+{
+  "handoff_id": "plan129-ocd12-handoff-2",
+  "repository": "banodoco/teimlein",
+  "revision": "771cdf80dbcda29e18d2cda9bd1fbb2dca73332e",
+  "branch": "release/18/plan-129",
+  "archive": {
+    "name": "open-timeline-0.0.0.dev0.tar.gz",
+    "sha256": "2fbdd8011067c6ac6240cd021fc04af5e14c4c08668559688c2d45dcde805db0",
+    "files": 124
+  },
+  "manifest_sha256": "d1df5fd47715ee9c0b46df8f0c107745aa4cf3a2fdd57941198f904632a3bc05",
+  "versions": {
+    "schema_version": 0,
+    "profile_id": "provisional.open-timeline/otio-profile@0",
+    "otio_version": "0.18.1",
+    "package_version": "0.0.0.dev0",
+    "batch_protocol_version": 0,
+    "producer_declaration_schema": 0
+  },
+  "licences": [
+    "Apache-2.0",
+    "CC-BY-4.0",
+    "CC0-1.0"
+  ],
+  "maintainers": {
+    "owner": "banodoco",
+    "interim_technical_maintainer": "Plan 129 orchestrator (limited to release/18/plan-129)",
+    "permanent_steward": "the Astrid owner, who owns the banodoco organization (recorded in GOVERNANCE.md by role)",
+    "backup_release_contact": "the sitting Release Lead of the current Astrid release, then whoever the owner names as each later Lead (recorded in GOVERNANCE.md by role)"
+  },
+  "distribution_terms": "source-visible only: the public repository is the only channel; pinned revision or tag plus archive hash; Apache-2.0 code, CC-BY-4.0 prose, CC0-1.0 synthetic fixtures and media; no package registry (Release 18 Lead ruling A, astrid-dev#4341 comment 7674480878)",
+  "steward": "Astrid owner (by role)",
+  "backup_contact": "sitting Release Lead (by role)",
+  "build_command": "python3 tools/build_release.py --commit 771cdf80dbcda29e18d2cda9bd1fbb2dca73332e --out-dir <abs dir>",
+  "replay_command": "python3 tools/replay_release.py --archive <abs path to open-timeline-0.0.0.dev0.tar.gz> --manifest <abs path to MANIFEST.json> --work-dir <abs empty directory outside any repo>",
+  "replay_result": {
+    "ok": true,
+    "hash_status": "pass",
+    "commands_pass": 15,
+    "commands_skip": 2,
+    "commands_total": 17,
+    "skips": [
+      "git rev-parse HEAD: extracted tree has no .git of its own (recorded skip, not a pass)",
+      "opentimelineio version probe: opentimelineio not installed; guarded stock-OTIO tests skip (not a pass)"
+    ],
+    "host": "orchestrator container, not a hosted runner",
+    "builds": "two clean-clone builds gave identical archive and manifest hashes"
+  },
+  "open_limitations": [
+    "(a) adapter pin swap between hash and exec \u2014 fixed in R1.5 (`open_timeline/adapters.py`: `_verify_pin` hashes the admitted path, then the command launches that path again). A pinned producer now runs a verified staged copy from a private temporary directory, so swapping the original after hashing cannot change what runs.",
+    "(b) a detached grandchild survives a successful run \u2014 fixed in R1.5 (`open_timeline/adapters.py`: `_run_bounded` formerly killed the process group only on timeout or overflow). The whole process group is now also killed after a normal exit, so a detached grandchild does not outlive a successful run.",
+    "(c) a relative admission root resolves against cwd (`open_timeline/adapters.py`: `_resolve_admitted` joins a relative root to `Path.cwd()`).",
+    "(d) a setsid child escapes and admission is not a sandbox (`open_timeline/adapters.py`: producers run with `start_new_session=True`; admission is a pin check, as its docstring states, not confinement).",
+    "(e) stronger overlay and flattening proofs (OCD-10c condition 4) (`open_timeline/adapters.py`: `composite_over`, `compare_frames_at_times`, `flattening_report`).",
+    "(f) borrowed diagnostic codes INVALID_MEDIA, OUTPUT_EXISTS and INVALID_RANGE-for-timeout must be reconciled with \u00a711.2 (OCD-10c condition 5) (`open_timeline/render.py`, `open_timeline/adapters.py` use codes absent from the Section 11.2 catalogue in `spec/contract.md`; timeouts report `INVALID_RANGE`).",
+    "(g) the Python client does not wrap timeout or missing-interpreter errors in ClientError and has no output cap (`clients/python/client.py`: `_run` lets `TimeoutExpired` and missing-interpreter errors escape unwrapped and sets no output bound; the TypeScript client caps output at 64 MiB).",
+    "(h) clients do not guard '-'-prefixed arguments (`clients/python/client.py`, `clients/typescript/client.mjs`: paths and option values are passed to the CLI verbatim).",
+    "(i) expected_reads do not bind to the operation target (`open_timeline/edit.py`: `expected_reads` are checked against the basis as a whole, so two equal-duration uses are indistinguishable by that check alone; callers must check scoped `changed_ids`).",
+    "(j) a \u00a712.3 addendum for `windows` (`open_timeline/edit.py` emits the per-result `windows` field that the exact Section 12.3 shape in `spec/contract.md` does not yet list; the addendum shape and semantics are specified in `docs/CLARIFICATIONS.md` Section 2 pending promotion by a new freeze).",
+    "(k) compose validation reports in object order rather than \u00a77 stage order (`open_timeline/compose.py`).",
+    "(l) teimlein.compose is an implementation extension, not a v0 wire claim (`open_timeline/compose.py`: `NAMESPACE = \"teimlein.compose\"` lives in the Section 10.2 `extensions` envelope).",
+    "UF-6 (approved limitation, disclosed): Winter's `foreground` snow track covers the full film above the `picture` and `reflection` tracks, so in a composite render it occludes the nested 2x `interior` shot and the `glass` reflection. The 2x interior mapping is verified via compose and resolve, not via rendered pixels (`open_timeline/compose.py`).",
+    "(m) Winter as shipped refuses to render because its `corpus/winter/media/*.json` members are descriptors, not bytes (`open_timeline/render.py` needs media bytes for the members the Winter film references).",
+    "(n) the independent consumer's Winter render ran on media synthesized by the trial, not on shipped bytes, so it is not evidence that the shipped Winter corpus renders as shipped.",
+    "(o) the `teimlein.compose` grade, dissolve, opacity and transform facts never reach pixels in the reference renderer; they appear only as loss notices (`open_timeline/render.py` records loss notices for `teimlein.compose` extension facts and does not interpret their values)."
+  ],
+  "receiving_plans": [
+    "130",
+    "102"
+  ],
+  "redistribution": "by the three licences as source; no package registry; tag pending owner",
+  "published": false,
+  "supersedes": {
+    "handoff_id": "plan129-ocd12-handoff-1",
+    "revision": "dadde2024d3c8cc424b31628f237456895d75a9c",
+    "archive_sha256": "876f5e2f4956c4c8e6065a6dabbb23ab68f318c77ce3724e1658c582b46a8860",
+    "manifest_sha256": "c859075ef1c12f34b30fc23433b34a3b886d4d287db9703b21e79534b0e9a97d",
+    "reason": "GOVERNANCE.md stewardship roles recorded under the Release 18 Lead ruling (astrid-dev#4341 comment 7674480878); GOVERNANCE.md is part of the archive"
+  },
+  "main_merge": {
+    "repository": "banodoco/teimlein",
+    "pull_request": 29,
+    "merge_commit": "69596fb7058cf59a10dd287aae5ac3275f00e556",
+    "parents": [
+      "27a32cede1bb2da1ca5d5bcd91aca6e71935d995",
+      "771cdf80dbcda29e18d2cda9bd1fbb2dca73332e"
+    ],
+    "tree_changes_vs_revision": "none"
+  },
+  "tag": {
+    "name": "open-timeline-0.0.0.dev0",
+    "target": "69596fb7058cf59a10dd287aae5ac3275f00e556",
+    "status": "pending owner; not created"
+  }
+}
