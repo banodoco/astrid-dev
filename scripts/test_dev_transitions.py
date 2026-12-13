@@ -6324,6 +6324,103 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("rounds used: 2 of 2; reviewer: reviewer-2;",
                       self.tasks.read_text(encoding="utf-8"))
 
+    def closed_demo_card(self):
+        """D-1 closed on a merge in the reviewed range; returns that merge."""
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        return merge
+
+    def test_review_start_leaves_a_card_carried_to_a_later_release_out(self):
+        # Plan 126 R (13 Dec 2026): RS1.15, carried to Release 18 as `[ ] waiting on Release 18`,
+        # was refused as an unmerged covered card of the Release 17 final review.
+        merge = self.closed_demo_card()
+        original = self.tasks.read_text(encoding="utf-8")
+        carried = ("| D-2 Later demo | N | — | demo.py | python3 -m unittest test_demo | {progress} |\n"
+                   "| R Review rounds")
+        ruling = "carried (Lead RULING https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-1)"
+        for progress, diagnostic in (
+                ("[ ] ", "unmerged covered cards D-2"),
+                # A carry to the plan's own release is still this release's work.
+                (f"Release 17 (Lead, 13 Dec 2026; continue fresh) — [ ] waiting on Release 17: {ruling}",
+                 "unmerged covered cards D-2"),
+                (f"[ ] waiting on Release 17: {ruling}", "unmerged covered cards D-2"),
+                # A marker and a hold naming different releases carry nowhere.
+                (f"Release 17 (Lead, 13 Dec 2026; continue fresh) — [ ] waiting on Release 18: {ruling}",
+                 "unmerged covered cards D-2"),
+                ("[ ] waiting on the owner: Release 18 placement", "unmerged covered cards D-2"),
+                ("[ ] blocked: carried to Release 18 later", "unmerged covered cards D-2")):
+            with self.subTest(progress=progress):
+                self.tasks.write_text(original.replace(
+                    "| R Review rounds", carried.format(progress=progress), 1), encoding="utf-8")
+                self.refused(diagnostic, "review-start", *self.review_args(self.REVIEWER, merge))
+        for progress in (
+                f"Release 18 (Lead, 13 Dec 2026; continue fresh) — [ ] waiting on Release 18: {ruling}",
+                f"[ ] waiting on Release 18: {ruling}"):
+            with self.subTest(progress=progress):
+                self.tasks.write_text(original.replace(
+                    "| R Review rounds", carried.format(progress=progress), 1), encoding="utf-8")
+                self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+                started = self.tasks.read_text(encoding="utf-8")
+                self.assertIn(f"rounds used: 1 of 1; reviewer: {self.REVIEWER};", started)
+                # The carried card itself is left as it was.
+                self.assertIn(f"| {progress} |", started)
+
+    def test_review_start_counts_a_spent_review_stop_whose_findings_merged_or_carried(self):
+        # Plan 126 R (13 Dec 2026): RS1 used 2 of 2 rounds and held; its findings RS1.1 to RS1.14
+        # merged and RS1.15 was carried to Release 18, but RS1 never ticked, so R refused
+        # "unmerged covered cards RS1, RS1.15".
+        merge = self.closed_demo_card()
+        original = self.tasks.read_text(encoding="utf-8")
+        link = "https://github.com/banodoco/astrid-dev/issues/3162#issuecomment-1"
+        spent = (f"rounds used: 2 of 2; reviewer: rs1-reviewer-2; repository: {self.REPOSITORY}; "
+                 f"reviewed: {self.base}...{merge}; verdict: HOLD {link}; findings: RS1.1,RS1.2")
+        carried = ("Release 18 (Lead, 13 Dec 2026; continue fresh) — [ ] waiting on Release 18: "
+                   "carried (Lead RULING https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-1)")
+        rows = ("| RS1 Review stop (at most 2 rounds) | S | D-1 | read-only | "
+                "Inspect candidate and focused proof | {stop} |\n"
+                "| RS1.1 Fix the edge (blocking) | N | none | demo.py | python3 -m unittest test_demo | "
+                "{first} |\n"
+                "| RS1.2 Tighten the spelling (nonblocking) | N | none | demo.py | "
+                "python3 -m unittest test_demo | {second} |\n"
+                "| R Review rounds")
+        merged = f"[x] merged {merge}; proof by D-1; claims left: none"
+
+        def write(stop=spent, first=merged, second=carried):
+            self.tasks.write_text(original.replace(
+                "| R Review rounds", rows.format(stop=stop, first=first, second=second), 1),
+                encoding="utf-8")
+
+        for values, diagnostic in (
+                # A finding still open in this release keeps its stop unmerged.
+                ({"second": "[ ] "}, "unmerged covered cards RS1, RS1.2"),
+                # So does one carried to the plan's own release.
+                ({"second": carried.replace("Release 18", "Release 17")},
+                 "unmerged covered cards RS1, RS1.2"),
+                ({"first": "[ ] holder: w"}, "unmerged covered cards RS1, RS1.1"),
+                # The last round is still open: no verdict yet.
+                ({"stop": spent.split("; verdict:", 1)[0]}, "unmerged covered cards RS1"),
+                # A HOLD with a round left is not spent.
+                ({"stop": spent.replace("rounds used: 2 of 2", "rounds used: 1 of 2")},
+                 "unmerged covered cards RS1"),
+                # Its findings: line names a finding the table does not have.
+                ({"stop": spent.replace("RS1.1,RS1.2", "RS1.1,RS1.2,RS1.3")},
+                 "unmerged covered cards RS1")):
+            with self.subTest(**values):
+                write(**values)
+                self.refused(diagnostic, "review-start", *self.review_args(self.REVIEWER, merge))
+        write()
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        started = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"rounds used: 1 of 1; reviewer: {self.REVIEWER};", started)
+        # RS1 and its carried finding keep their records.
+        self.assertIn(f"| {spent} |", started)
+        self.assertIn(f"| {carried} |", started)
+
     def test_a_carried_review_row_keeps_its_release_and_plan_prefix(self):
         # Plan 31's R16-31-R (#2696 7487785989): review verdict refused "reviews exist only as R or
         # RS rows" for a review row carried from Release 16.

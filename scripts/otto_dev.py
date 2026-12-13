@@ -6057,6 +6057,60 @@ def _dev_review_row(ctx, card):
     return row, int(used[1]), maximum
 
 
+# A covered card whose recorded hold waits on a later release, with or without its carry marker:
+#   [ ] waiting on Release 18: carried (…)
+#   Release 18 (Lead, 13 Dec 2026; continue fresh) — [ ] waiting on Release 18: carried (…)
+_DEV_REVIEW_CARRIED = re.compile(r"(?:Release (\d+) \([^()|]+\) — )?\[ \] waiting on Release (\d+)\b")
+
+
+def _dev_review_carried(other, ctx):
+    """Whether a covered card is carried out of this release's review: its Progress records the
+    hold `[ ] waiting on Release N` (behind a carry marker naming the same N, if any), N is later
+    than the plan's release, and no owner-authorized continuation dispatches it here. Its next step
+    is in that release, so this release reviews neither it nor its absence (Plan 126 RS1.15,
+    carried to Release 18 while R waited on it, 13 Dec 2026)."""
+    carried = _DEV_REVIEW_CARRIED.match(other.progress)
+    return bool(carried and (carried[1] is None or carried[1] == carried[2])
+                and int(carried[2]) > int(ctx.release)
+                and not _dev_authorized_continuation(other, ctx))
+
+
+def _dev_review_findings(ctx, stop):
+    """A review row's finding rows: the rows its id prefixes with a `.` (`RS1.3`), or for R the
+    `R<round>.<n>` rows, as `_dev_review_covered` and `review verdict` number them."""
+    return [other for other in ctx.rows if other.task_id.startswith(stop.task_id + ".") or (
+        stop.task_id == "R" and re.fullmatch(r"R\d+\.\d+", other.task_id))]
+
+
+def _dev_review_stop_spent(ctx, stop):
+    """Whether an earlier review row that never ticked is done for a later review: its last
+    allowed round has a recorded verdict (`rounds used: N of N; …; verdict: …`), and every finding
+    row it numbered, and every id its `findings:` names, is closed or carried
+    (`_dev_review_carried`). A round still open, a HOLD with a round left, or a finding still open
+    in this release keeps it unmerged (Plan 126 RS1: 2 of 2 used, RS1.8 to RS1.14 merged, RS1.15
+    carried to Release 18)."""
+    if not _DEV_REVIEW.fullmatch(stop.task_id):
+        return False
+    used = _DEV_USED.search(stop.progress)
+    try:
+        maximum = _dev_maximum(stop)
+    except ValueError:
+        return False
+    if not used or int(used[1]) != int(used[2]) or int(used[2]) != maximum or used[1] == "0":
+        return False
+    if not re.search(r"\bverdict: (?:ACCEPT|HOLD) \S", stop.progress[used.end():]):
+        return False
+    by_id = {other.task_id: other for other in ctx.rows}
+    named = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", stop.progress)
+    findings = list(_dev_review_findings(ctx, stop))
+    for identity in (named[1].split(",") if named else ()):
+        if identity not in by_id:
+            return False
+        if by_id[identity] not in findings:
+            findings.append(by_id[identity])
+    return all(_dev_closed(other, ctx) or _dev_review_carried(other, ctx) for other in findings)
+
+
 def _dev_review_covered(ctx, row):
     covered = list(_dev_dependencies(ctx, row))
     # A fresh round also reviews the fixes since the previous verdict.
@@ -6065,11 +6119,16 @@ def _dev_review_covered(ctx, row):
                 row.task_id == "R" and re.fullmatch(r"R\d+\.\d+", other.task_id)):
             if other not in covered:
                 covered.append(other)
-    missing = [other.task_id for other in covered if not _dev_closed(other, ctx)]
+    # A card carried to a later release is out of this review's scope, and an earlier review row
+    # whose rounds are spent and whose findings are all closed or carried is done (Plan 126 R).
+    missing = [other.task_id for other in covered if not _dev_closed(other, ctx)
+               and not _dev_review_carried(other, ctx)
+               and not (other.task_id != row.task_id and _dev_review_stop_spent(ctx, other))]
     if missing:
         raise ValueError(f"{row.task_id}: unmerged covered cards {', '.join(missing)}")
     return [other for other in covered if not _DEV_REVIEW.fullmatch(other.task_id)
-            and not other.progress.startswith("declined: ")]
+            and not other.progress.startswith("declined: ")
+            and not _dev_review_carried(other, ctx)]
 
 
 def _dev_review_ranges(workspace, ctx, args):
