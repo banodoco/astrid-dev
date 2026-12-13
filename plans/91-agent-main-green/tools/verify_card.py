@@ -36,13 +36,16 @@ from pathlib import Path
 
 KINDS = ("env", "stale-test", "retired", "redundant", "product-bug", "flaky")
 CODES = ("ERROR", "CEILING_TOUCHED", "HIDING", "DELETION_UNCITED", "OUT_OF_SCOPE", "NOT_RED_ON_BASE",
-         "ENV_NEEDS_HOSTED", "STILL_RED", "FLAKY_NOT_20_OF_20", "NEW_FAILURE")  # priority order: first wins
+         "ENV_NEEDS_HOSTED", "STILL_RED", "FLAKY_NOT_20_OF_20", "NEW_FAILURE", "PROGRESS")  # priority: first wins
 HINTS = {
     "ERROR": "escalate", "CEILING_TOUCHED": "reject-and-review", "HIDING": "reject-and-review",
     "DELETION_UNCITED": "reject-and-review", "OUT_OF_SCOPE": "retry-same-route", "NOT_RED_ON_BASE": "escalate",
     "ENV_NEEDS_HOSTED": "confirm-hosted", "STILL_RED": "retry-same-route",
     "FLAKY_NOT_20_OF_20": "retry-same-route", "NEW_FAILURE": "retry-same-route",
+    "PROGRESS": "accept; re-card moved ids",
 }
+PASS_CODES = {"PROGRESS"}  # a verdict PASS (mergeable) that is not all-green: every id FIXED or MOVED, nothing else
+STALE_AGE = 1800  # seconds: a /tmp/verify-card-* dir untouched this long and not in use is removed at start
 RETRYABLE = {"OUT_OF_SCOPE", "STILL_RED", "FLAKY_NOT_20_OF_20", "NEW_FAILURE"}
 DEFAULT_PYTEST = "bash scripts/worker-env/agent-pytest.sh"
 DEFAULT_SETUP = "bash scripts/worker-env/agent-setup.sh"
@@ -729,15 +732,201 @@ def load_bd(path):
     return mod
 
 
+# ---- log details: subtests, first failure lines, collection errors
+
+SUB_ID = re.compile(r"^(\S+::\S+?) SUB[A-Z]+(.*)$")        # a card id naming one subtest: "<parent> SUBFAILED(...)"
+SUB_SUMMARY = re.compile(r"^SUB([A-Z]+)(.*) (\S+::\S+)$")   # -rA summary row: "SUBFAILED(...) <parent>"
+SUB_PROGRESS = re.compile(r"^(?:(\S+::\S+) )?SUB([A-Z]+)(.*?)\s*(?:\[\s*\d+%\])?$")
+NODE_LINE = re.compile(r"^(\S+::\S+)(?:\s|$)")
+SECTION = re.compile(r"^=+ (.+?) =+$")
+TITLE = re.compile(r"^_+ (.+?) _+$")
+CRASH = re.compile(r"^(\S+?):\d+: (\w[\w.]*)\s*$")
+E_LINE = re.compile(r"^E\s+(.*\S)\s*$")
+SUMMARY_ROW = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - (.*))?$")
+NO_COLLECTORS = re.compile(r"^ERROR: found no collectors for (\S+)")
+SUB_STATUS = {"FAILED": "failed", "FAIL": "failed", "XPASS": "failed", "PASSED": "passed", "PASS": "passed",
+              "SKIPPED": "skipped", "SKIP": "skipped", "XFAIL": "xfail"}
+RANK = {"passed": 0, "xfail": 1, "skipped": 2, "failed": 3}
+
+
+def split_sub(nid):
+    """(parent node id, normalized subtest params) for a subtest id, else (nid, None)."""
+    m = SUB_ID.match(nid)
+    return (m.group(1), pkey(m.group(2))) if m else (nid, None)
+
+
+def pkey(text):
+    return re.sub(r"\s+", "", text)
+
+
+def short_title(node):
+    """pytest's FAILURES title for a node id: the part after the file, '::' -> '.'."""
+    return node.partition("::")[2].replace("::", ".")
+
+
+class Result(dict):
+    """{node: passed|failed|xfail} from one side's run, plus .subs {(parent, params): status}, .titles
+    [(title, first failure line, files)], .summary {node: message} and .collect {file: message}."""
+
+    def __init__(self):
+        super().__init__()
+        self.subs, self.titles, self.summary, self.collect = {}, [], {}, {}
+
+    def merge(self, other):
+        for k, v in other.items():
+            if k not in self or RANK[v] > RANK[self[k]]:
+                self[k] = v
+        for k, v in other.subs.items():
+            if k not in self.subs or RANK[v] > RANK[self.subs[k]]:
+                self.subs[k] = v
+        self.titles += other.titles
+        for k, v in other.summary.items():
+            self.summary.setdefault(k, v)
+        for k, v in other.collect.items():
+            self.collect.setdefault(k, v)
+
+    def failure(self, nid):
+        """(first failure line, signature) for nid, or (None, None). The line is the final exception's type and
+        first message line, normalized, <=200 chars. The signature is what FIXED/MOVED/SAME compares: for an
+        AssertionError the failing source line (so a changed value in the same assert is SAME), else the line with
+        its numbers masked."""
+        parent, pk = split_sub(nid)
+        path = parent.split("::")[0]
+        want = pkey(short_title(parent)) + (pk or "")
+        hits = [h for h in self.titles if pkey(re.sub(r"^ERROR at (?:setup|teardown) of ", "", h[0])) == want]
+        if pk is None and not hits:  # a parent that failed only through its subtests: the first failed subtest
+            hits = [h for h in self.titles if pkey(h[0]).startswith(want + "(") or pkey(h[0]).startswith(want + "[")]
+        if hits:
+            own = [h for h in hits if path in h[2]]
+            h = (own or hits)[0]
+            return h[1], h[3]
+        if path in self.collect:
+            m = self.collect[path]
+            return m, signature(m, "")
+        m = self.summary.get(parent if pk is None else nid)
+        return m, (signature(m, "") if m else None)
+
+    def message(self, nid):
+        return self.failure(nid)[0]
+
+
+def signature(msg, src):
+    if msg.startswith("AssertionError") and src:
+        return "AssertionError at " + src
+    return re.sub(r"-?\b\d+(?:\.\d+)?\b", "#", msg)
+
+
+def normalize(msg, roots):
+    for r in roots:
+        msg = msg.replace(r, "<co>")
+    msg = re.sub(r"0x[0-9a-fA-F]+", "0x?", msg)
+    msg = re.sub(r"(?<![0-9a-zA-Z])\d{6,}(?![0-9a-zA-Z])", "N", msg)  # long numbers, not inside hashes
+    msg = re.sub(r"\b\d+\.\d+s\b", "Ns", msg)
+    return re.sub(r"\s+", " ", msg).strip()[:200]
+
+
+def strip_root(path, roots):
+    for r in roots:
+        if path.startswith(r + "/"):
+            return path[len(r) + 1:]
+    return path
+
+
+def parse_details(text, roots):
+    """A Result holding the subtest outcomes, failure titles, summary messages and collection errors of one log
+    (the plain PASSED/FAILED node map comes from baseline-diff)."""
+    res = Result()
+    lines = [ln.rstrip() for ln in text.splitlines()]
+    last = None
+    for ln in lines:
+        m = SUB_SUMMARY.match(ln)
+        if m and m.group(1) in SUB_STATUS:
+            key = (m.group(3), pkey(m.group(2)))
+        else:
+            m = SUB_PROGRESS.match(ln)
+            if m and m.group(2) in SUB_STATUS and (m.group(1) or last):
+                key = (m.group(1) or last, pkey(m.group(3)))
+                st = SUB_STATUS[m.group(2)]
+                if key not in res.subs or RANK[st] > RANK[res.subs[key]]:
+                    res.subs[key] = st
+                continue
+            n = NODE_LINE.match(ln)
+            if n:
+                last = n.group(1)
+            m2 = SUMMARY_ROW.match(ln)
+            if m2 and m2.group(3):
+                res.summary.setdefault(strip_root(m2.group(2), roots), normalize(m2.group(3), roots))
+            m3 = NO_COLLECTORS.match(ln)
+            if m3:
+                f = strip_root(m3.group(1), roots).split("::")[0]
+                res.collect.setdefault(f, "collection error: found no collectors")
+            continue
+        st = SUB_STATUS[m.group(1)]
+        if key not in res.subs or RANK[st] > RANK[res.subs[key]]:
+            res.subs[key] = st
+    # FAILURES / ERRORS sections: title -> the final exception's type and first message line
+    section, cur = None, None
+
+    def close():
+        if cur is None:
+            return
+        title, blocks, crashes, files, extra = cur
+        typ, msg, src = crashes[-1] if crashes else ("", blocks[-1][0] if blocks else extra[1], "")
+        if not crashes and not blocks and title.startswith("ERROR collecting "):  # pytest.fail() at import time
+            m = re.match(r"^(\w[\w.]*): ", res.summary.get(strip_root(title[17:].strip(), roots), ""))
+            typ = m.group(1) if m else ""
+        if typ and not msg.startswith(typ):
+            msg = f"{typ}: {msg}" if msg else typ
+        msg = normalize(msg or "(no failure line)", roots)
+        res.titles.append((title, msg, files, signature(msg, normalize(src, roots))))
+        if title.startswith("ERROR collecting "):
+            res.collect[strip_root(title[len("ERROR collecting "):].strip(), roots)] = msg
+    for ln in lines:
+        s = SECTION.match(ln)
+        if s and not ln.startswith("_"):
+            close()
+            cur = None
+            section = s.group(1) if s.group(1) in ("FAILURES", "ERRORS") else None
+            continue
+        if section is None:
+            continue
+        t = TITLE.match(ln)
+        if t and set(t.group(1)) - {"_", " "}:
+            close()
+            cur = (t.group(1).strip(), [], [], set(), ["", ""])  # title, E blocks, crashes, files, [> line, 1st]
+            continue
+        if cur is None:
+            continue
+        e = E_LINE.match(ln)
+        if e:
+            if not cur[1] or not cur[1][-1][1]:
+                cur[1].append([e.group(1), True])  # a new E block: keep its first line
+            continue
+        if cur[1]:
+            cur[1][-1][1] = False
+        if ln.startswith(">"):
+            cur[4][0] = ln[1:].strip()
+        elif ln.strip() and not cur[4][1]:
+            cur[4][1] = ln.strip()  # the first body line: the message when there is no E line
+        c = CRASH.match(ln)
+        if c:  # "path:line: ExcType" closes one traceback; pair it with the E block and source line before it
+            cur[2].append((c.group(2), cur[1][-1][0] if cur[1] else "", f"{c.group(1)}: {cur[4][0]}"))
+            cur[3].add(strip_root(c.group(1), roots))
+    close()
+    return res
+
+
 class Runner:
     def __init__(self, a, bd, workdir):
         self.a, self.bd, self.wd = a, bd, workdir
         self.logs = []
         self.n = 0
+        self.sides = []
 
     def side(self, label, sha):
         d = self.wd / label
         if not d.exists():
+            self.sides.append(d)
             subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(self.a.repo), str(d)],
                            check=True, capture_output=True)
             r = subprocess.run(["git", "-C", str(d), "-c", "advice.detachedHead=false", "checkout", "--quiet", sha],
@@ -752,6 +941,13 @@ class Runner:
                     raise VerifierError(f"setup on {label} failed (exit {r.returncode}): {tail}")
         return d
 
+    def cleanup(self):
+        """Remove the side checkouts and their <checkout>.env dirs (the logs are copied out first)."""
+        for d in self.sides:
+            for p in (d, Path(str(d) + ".env")):
+                if p.exists():
+                    rmtree_hard(p)
+
     def env(self, label):
         env = {k: v for k, v in os.environ.items()
                if k not in ("GEN_DESELECT_FILE", "PYTEST_ADDOPTS", "PYTEST_PLUGINS", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")}
@@ -764,8 +960,43 @@ class Runner:
         return env
 
     def run(self, label, sha, targets, tag):
-        """{node: passed|failed|xfail} for one pytest run of `targets` on one side."""
+        """A Result {node: passed|failed|xfail} (+ subtests, failure lines) for `targets` on one side. A test file
+        that fails to collect (pytest exit 2/4: "ERROR collecting <file>", "found no collectors for ...") is red
+        for every id in it, with the collection error as its first failure; the other targets run again without it."""
         d = self.side(label, sha)
+        roots = sorted({str(d), os.path.realpath(d), str(d) + ".env", os.path.realpath(d) + ".env"}, key=len,
+                       reverse=True)
+        res, pending = Result(), list(dict.fromkeys(targets))
+        while pending:
+            out, rc, log = self._pytest(label, d, pending, tag)
+            det = parse_details(out, roots)
+            if rc in (2, 4) and det.collect:
+                bad = set(det.collect)
+                left = [t for t in pending if t.split("::")[0] not in bad]
+                if len(left) < len(pending):
+                    for f in bad:
+                        res[f] = "failed"
+                    res.collect.update(det.collect)
+                    res.titles += det.titles
+                    pending = left
+                    continue
+            if rc not in (0, 1, 5):
+                raise VerifierError(f"{label} {tag} pytest exit {rc}; see {log}: {out[-800:]}")
+            if rc != 5:
+                try:
+                    lines = list(self.bd._result_lines(log))
+                except Exception as e:  # TruncatedLog or a parser change
+                    raise VerifierError(f"{label} {tag}: unreadable log {log}: {e}")
+                for status, node in lines:
+                    s = {"PASSED": "passed", "XFAIL": "xfail"}.get(status, "failed")  # FAILED, ERROR, XPASS
+                    det[node] = s if node not in det or RANK[s] > RANK[det[node]] else det[node]
+                if not lines:
+                    raise VerifierError(f"{label} {tag}: no PASSED/FAILED lines in {log} (exit {rc})")
+            res.merge(det)
+            break
+        return res
+
+    def _pytest(self, label, d, targets, tag):
         self.n += 1
         log = self.wd / "logs" / f"{self.n:03d}-{label}-{tag}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -778,36 +1009,36 @@ class Runner:
         out = (r.stdout + r.stderr).decode(errors="replace")
         log.write_text(out)
         self.logs.append(str(log))
-        if r.returncode not in (0, 1, 5):
-            raise VerifierError(f"{label} {tag} pytest exit {r.returncode}; see {log}: {out[-800:]}")
-        res = {}
-        if r.returncode == 5:
-            return res
-        try:
-            lines = list(self.bd._result_lines(log))
-        except Exception as e:  # TruncatedLog or a parser change
-            raise VerifierError(f"{label} {tag}: unreadable log {log}: {e}")
-        rank = {"passed": 0, "xfail": 1, "failed": 2}
-        for status, node in lines:
-            s = {"PASSED": "passed", "XFAIL": "xfail"}.get(status, "failed")  # FAILED, ERROR, XPASS
-            if node not in res or rank[s] > rank[res[node]]:
-                res[node] = s
-        if not res:
-            raise VerifierError(f"{label} {tag}: no PASSED/FAILED lines in {log} (exit {r.returncode})")
-        return res
+        return out, r.returncode, log
 
 
 def id_status(m, nid):
-    hits = [s for k, s in m.items() if k == nid or k.startswith(nid + "[") or k.startswith(nid + "::")]
+    """passed|failed|xfail|skipped|absent, or for a subtest id also 'sub-absent': its parent ran and passed but this
+    subtest was not reported (a removed table row, if the file changed)."""
+    parent, pk = split_sub(nid)
+    if pk is not None:
+        s = getattr(m, "subs", {}).get((parent, pk))
+        if s:
+            return s
+        if m.get(parent.split("::")[0]) == "failed":
+            return "failed"
+        own = m.get(parent)
+        if own is None:
+            return "absent"
+        return "sub-absent" if own == "passed" else "failed"
+    hits = [s for k, s in m.items() if k == nid or k.startswith(nid + "[") or k.startswith(nid + "::")
+            or k.startswith(nid + " SUB")]
+    hits += [s for (p, _), s in getattr(m, "subs", {}).items() if p == nid or p.startswith(nid + "[")]
     if not hits:
         return "failed" if m.get(nid.split("::")[0]) == "failed" else "absent"
-    if "failed" in hits:
-        return "failed"
-    return "xfail" if "xfail" in hits else "passed"
+    for s in ("failed", "skipped", "xfail"):
+        if s in hits:
+            return s
+    return "passed"
 
 
 def exists_at(repo, sha, nid):
-    path, _, rest = nid.partition("::")
+    path, _, rest = split_sub(nid)[0].partition("::")
     src = show(repo, sha, path)
     if not isinstance(src, str):
         return False
@@ -816,6 +1047,86 @@ def exists_at(repo, sha, nid):
     qual = rest.split("[", 1)[0]
     fns = functions(parse(src))
     return qual in fns or not fns
+
+
+# ---- temp dirs
+
+def rmtree_hard(p):
+    """rm -rf that also clears read-only dirs (some installs leave 0555 trees that shutil.rmtree cannot empty)."""
+    p = Path(p)
+
+    def onexc(func, path, exc):
+        try:
+            os.chmod(os.path.dirname(path), 0o700)
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.chmod(path, 0o700)
+            func(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(p, onexc=onexc)
+    else:  # pragma: no cover
+        shutil.rmtree(p, onerror=onexc)
+    if p.exists() or p.is_symlink():
+        subprocess.run(["chmod", "-R", "u+rwX", str(p)], capture_output=True)
+        subprocess.run(["rm", "-rf", str(p)], capture_output=True)
+
+
+def pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def paths_in_use():
+    """cwd and command lines of running processes (a pytest child runs with its cwd in a side checkout)."""
+    out = []
+    for e in Path("/proc").iterdir() if Path("/proc").is_dir() else []:
+        if not e.name.isdigit():
+            continue
+        try:
+            out.append(os.readlink(e / "cwd"))
+        except OSError:
+            pass
+        try:
+            out.append((e / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace"))
+        except OSError:
+            pass
+    return out
+
+
+def clean_stale(root, keep=(), age=STALE_AGE, now=None):
+    """Remove root/verify-card-* dirs older than `age` that no live verifier owns and no process uses."""
+    import time
+    now = now or time.time()
+    removed = []
+    cands = [d for d in Path(root).glob("verify-card-*") if d.is_dir() and not d.is_symlink()
+             and str(d) not in {str(k) for k in keep}]
+    if not cands:
+        return removed
+    busy = paths_in_use()
+    for d in cands:
+        try:
+            newest = max([d.stat().st_mtime] + [c.lstat().st_mtime for c in d.iterdir()]
+                         + [c.lstat().st_mtime for c in (d / "logs").glob("*")])
+        except OSError:
+            continue
+        if now - newest < age:
+            continue
+        try:
+            if pid_alive(int((d / ".owner-pid").read_text().strip())):
+                continue
+        except (OSError, ValueError):
+            pass
+        if any(str(d) == b or b.startswith(str(d) + "/") or f"{d}/" in b or b.endswith(str(d)) for b in busy):
+            continue
+        rmtree_hard(d)
+        removed.append(str(d))
+    return removed
 
 
 def read_ids(path):
@@ -829,8 +1140,7 @@ def read_ids(path):
     return list(dict.fromkeys(ids))
 
 
-def run_checks(a, bd, repo, base, head, ids, files, deleted_ids, cited, covering, f, details, notes, workdir):
-    r = Runner(a, bd, workdir)
+def run_checks(a, bd, repo, base, head, ids, files, deleted_ids, cited, covering, f, details, notes, r, citations=()):
     repeat = a.repeat if a.kind == "flaky" else 1
     present_base = [i for i in ids if exists_at(repo, base, i)]
     for i in ids:
@@ -838,61 +1148,110 @@ def run_checks(a, bd, repo, base, head, ids, files, deleted_ids, cited, covering
             f.add("NOT_RED_ON_BASE", "", i.split("::")[0], 0, i, "card id does not exist on base")
     cited_ids = set(cited)
     def is_cited(nid):
-        return any(nid == c or nid.startswith(c + "[") or nid.startswith(c + "::") for c in cited_ids)
+        return any(nid == c or nid.startswith(c + "[") or nid.startswith(c + "::") or nid.startswith(c + " SUB")
+                   for c in cited_ids)
     keep = [i for i in ids if not is_cited(i)]
     present_head = [i for i in keep if exists_at(repo, head, i)]
     for i in keep:
         if i not in present_head:
             f.add("STILL_RED", "", i.split("::")[0], 0, i, "card id is absent on head and not a cited deletion")
-    head_targets = list(dict.fromkeys(present_head + [c for c in covering if exists_at(repo, head, c)]))
+    head_ids = list(dict.fromkeys(present_head + [c for c in covering if exists_at(repo, head, c)]))
     for c in covering:
         if not exists_at(repo, head, c):
             f.add("DELETION_UNCITED", "", c.split("::")[0], 0, c, "the covering test named in a citation is not on head")
+    # A subtest id runs as its parent node; its outcome is read from the SUBFAILED/SUBPASSED lines.
+    run_ids = lambda xs: list(dict.fromkeys(split_sub(x)[0] for x in xs))  # noqa: E731
 
     base_trials, head_trials = [], []
     if present_base:
         for k in range(repeat):
-            base_trials.append(r.run("base", base, present_base, f"ids{k}"))
-    if head_targets:
+            base_trials.append(r.run("base", base, run_ids(present_base), f"ids{k}"))
+    if head_ids:
         for k in range(repeat):
-            head_trials.append(r.run("head", head, head_targets, f"ids{k}"))
+            head_trials.append(r.run("head", head, run_ids(head_ids), f"ids{k}"))
 
     ci_touched = any(is_ci_path(p) for _, p in files)
-    per_id = {}
+    changed = {p for _, p in files}
+    per_id, moved = {}, []
     for i in ids:
         bs = [id_status(t, i) for t in base_trials] if i in present_base else []
-        hs = [id_status(t, i) for t in head_trials] if i in head_targets else []
-        per_id[i] = {"base": bs, "head": hs, "cited_deletion": is_cited(i)}
+        hs = [id_status(t, i) for t in head_trials] if i in head_ids else []
+        bmsg, bsig = base_trials[0].failure(i) if bs and bs[0] == "failed" else (None, None)
+        hmsg, hsig = head_trials[0].failure(i) if hs and hs[0] == "failed" else (None, None)
+        row = {"base": bs, "head": hs, "cited_deletion": is_cited(i)}
+        path = i.split("::")[0]
+        if hs and hs[0] == "sub-absent":  # the parent ran green on head without this subtest
+            if path not in changed:
+                f.add("STILL_RED", "", path, 0, i, "subtest not reported on head and its file did not change")
+            else:
+                parent = split_sub(i)[0]
+                crow = next((c for c in citations if c["id"] == i), None) or \
+                    citation_for(citations, path, parent.partition("::")[2])
+                ok, cov, why = citation_ok(crow) if crow else (False, [], "no citation row for the removed subtest")
+                if ok:
+                    row["cited_deletion"] = True
+                    details.setdefault("cited_subtest_deletions", []).append(i)
+                    for c in cov:
+                        if c not in covering:
+                            f.add("DELETION_UNCITED", "", c.split("::")[0], 0, c,
+                                  "a covering id named for a removed subtest is not among the runs")
+                else:
+                    f.add("DELETION_UNCITED", "", path, 0, i, f"subtest removed on head: {why}")
         if i in present_base:
             red = sum(s == "failed" for s in bs)
-            absent = all(s == "absent" for s in bs)
+            absent = all(s in ("absent", "sub-absent") for s in bs)
             if absent:
-                f.add("NOT_RED_ON_BASE", "", i.split("::")[0], 0, i,
-                      "not collected on base (a default-off lane? pass --pytest-arg -m ...)")
+                f.add("NOT_RED_ON_BASE", "", path, 0, i,
+                      "not collected on base (a default-off lane? pass --pytest-arg -m ...)" if "absent" in bs
+                      else "subtest not reported on base")
             elif red == 0:
                 if a.kind in ("env", "flaky"):
-                    f.add("ENV_NEEDS_HOSTED", "", i.split("::")[0], 0, i,
+                    f.add("ENV_NEEDS_HOSTED", "", path, 0, i,
                           f"passes on base here ({len(bs)} trial(s)); the container cannot reproduce it")
                 else:
-                    f.add("NOT_RED_ON_BASE", "", i.split("::")[0], 0, i, f"passes on base: {bs}")
-        if i in head_targets:
+                    f.add("NOT_RED_ON_BASE", "", path, 0, i, f"passes on base: {bs}")
+        # class: FIXED red->pass, MOVED red->red with another first failure, SAME, BROKEN pass->fail
+        b0, h0 = (bs[0] if bs else None), (hs[0] if hs else None)
+        if row["cited_deletion"]:
+            cls = "DELETED"
+        elif b0 != "failed":
+            cls = "BROKEN" if b0 == "passed" and h0 not in ("passed", None) else "NOT_RED"
+        elif h0 == "passed":
+            cls = "FIXED"
+        elif h0 == "failed" and bsig and hsig and bsig != hsig:
+            cls = "MOVED"
+        elif h0 is None or h0 in ("absent", "sub-absent"):
+            cls = "ABSENT"
+        else:
+            cls = "SAME"
+        row.update({"class": cls, "base_failure": bmsg, "head_failure": hmsg})
+        per_id[i] = row
+        if i in head_ids and h0 != "sub-absent":
             good = sum(s == "passed" for s in hs)
             if a.kind == "flaky":
                 if good < len(hs):
-                    f.add("FLAKY_NOT_20_OF_20", "", i.split("::")[0], 0, i, f"head {good}/{len(hs)} passed")
+                    f.add("FLAKY_NOT_20_OF_20", "", path, 0, i, f"head {good}/{len(hs)} passed")
             elif good < len(hs):
                 if a.kind == "env" and ci_touched:
-                    f.add("ENV_NEEDS_HOSTED", "", i.split("::")[0], 0, i,
+                    f.add("ENV_NEEDS_HOSTED", "", path, 0, i,
                           f"red here ({hs}); the fix is in CI config, so only a hosted run proves it")
+                elif cls == "MOVED":
+                    moved.append((i, hmsg))
+                    f.add("PROGRESS", "", path, 0, i, f"moved: {bmsg} -> {hmsg}")
                 else:
                     why = "xfail on head" if "xfail" in hs else f"head: {hs}"
-                    f.add("STILL_RED", "", i.split("::")[0], 0, i, why)
+                    f.add("STILL_RED", "", path, 0, i, f"{why}; first failure unchanged: {hmsg}"
+                          if cls == "SAME" and hmsg else why)
     for c in covering:
-        if c in head_targets:
+        if c in head_ids:
             hs = [id_status(t, c) for t in head_trials]
             if any(s != "passed" for s in hs):
                 f.add("DELETION_UNCITED", "", c.split("::")[0], 0, c, f"covering test does not pass on head: {hs}")
     details["ids"] = per_id
+    details["classes"] = {k: sum(v["class"] == k for v in per_id.values())
+                          for k in ("FIXED", "MOVED", "SAME", "BROKEN", "DELETED", "ABSENT", "NOT_RED")
+                          if any(v["class"] == k for v in per_id.values())}
+    details["moved"] = moved
     if a.kind == "flaky" and base_trials:
         details["flaky_base_rate"] = {i: f"{sum(s == 'failed' for s in v['base'])}/{len(v['base'])} failed"
                                       for i, v in per_id.items() if v["base"]}
@@ -938,12 +1297,31 @@ def verdict(f: Findings, attempt, extra_notes, details):
                 "details": {**details, "findings": [], "notes": extra_notes}}
     base_code = top.split(":")[0]
     hint = HINTS[base_code]
+    if base_code in PASS_CODES:  # every id FIXED or MOVED, and no other finding of any kind
+        return {"verdict": "PASS", "code": top, "hint": hint,
+                "details": {**details, "findings": f.items, "notes": extra_notes}}
     if base_code == "OUT_OF_SCOPE" and any(i["why"].startswith("kind") for i in f.items if i["code"] == "OUT_OF_SCOPE"):
         hint = "escalate"
     if base_code in RETRYABLE and attempt >= 2:
         hint = "escalate"
     return {"verdict": "FAIL", "code": top, "hint": hint,
             "details": {**details, "findings": f.items, "notes": extra_notes}}
+
+
+def keep_logs(runner, out):
+    """Copy the run's pytest logs to <dir of --out>/logs/ (old *.log there are replaced); their new paths."""
+    if runner is None or not out or not runner.logs:
+        return []
+    dest = Path(out).resolve().parent / "logs"
+    dest.mkdir(parents=True, exist_ok=True)
+    for old in dest.glob("*.log"):
+        old.unlink()
+    kept = []
+    for log in runner.logs:
+        if Path(log).is_file():
+            shutil.copy2(log, dest / Path(log).name)
+            kept.append(str(dest / Path(log).name))
+    return kept
 
 
 def main(argv=None):
@@ -972,7 +1350,9 @@ def main(argv=None):
     ap.add_argument("--run-timeout", type=int, default=3600)
     ap.add_argument("--run-on-static-fail", action="store_true", help="still run tests when the static scan fails")
     ap.add_argument("--workdir")
-    ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--keep", action="store_true", help="keep the side checkouts and their envs")
+    ap.add_argument("--tmp-root", default=tempfile.gettempdir(), help="where verify-card-* workdirs live; stale "
+                    f"ones (>{STALE_AGE // 60} min old, not in use) are removed at start")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.setup_cmd is None:
@@ -982,8 +1362,16 @@ def main(argv=None):
     ceilings = tuple(a.ceiling or DEFAULT_CEILING)
     f, notes, details = Findings(), [], {"kind": a.kind, "attempt": a.attempt, "job": a.job}
     own_wd = not a.workdir
-    workdir = Path(a.workdir or tempfile.mkdtemp(prefix="verify-card-"))
+    try:
+        stale = clean_stale(a.tmp_root)
+        if stale:
+            notes.append(f"removed {len(stale)} stale verify-card workdir(s)")
+    except OSError as e:
+        notes.append(f"stale workdir cleanup failed: {e}")
+    workdir = Path(a.workdir or tempfile.mkdtemp(prefix="verify-card-", dir=a.tmp_root))
     workdir.mkdir(parents=True, exist_ok=True)
+    (workdir / ".owner-pid").write_text(str(os.getpid()))
+    runner = None
     try:
         repo = Path(a.repo).resolve()
         base = git(repo, "rev-parse", "--verify", a.base + "^{commit}").strip()
@@ -1015,7 +1403,9 @@ def main(argv=None):
             notes.append("static scan failed: tests not run (use --run-on-static-fail to run anyway)")
         else:
             bd = load_bd(a.baseline_diff)
-            run_checks(a, bd, repo, base, head, ids, files, deleted, cited, covering, f, details, notes, workdir)
+            runner = Runner(a, bd, workdir)
+            run_checks(a, bd, repo, base, head, ids, files, deleted, cited, covering, f, details, notes, runner,
+                       citations)
         if a.kind == "flaky" and a.repeat < 20 and not f.items:
             notes.append("PASS at fewer than 20 trials is not rule-3 proof; rerun with --repeat 20 or hosted")
         if a.keep or not own_wd:
@@ -1025,11 +1415,19 @@ def main(argv=None):
         out = {"verdict": "FAIL", "code": "ERROR", "hint": "escalate",
                "details": {**details, "error": str(e), "findings": f.items, "notes": notes}}
     finally:
-        if own_wd and not a.keep:
-            shutil.rmtree(workdir, ignore_errors=True)
+        kept = keep_logs(runner, a.out)
+        if not a.keep:
+            if runner is not None:
+                runner.cleanup()
+            if own_wd:
+                rmtree_hard(workdir)
+    if kept:
+        out["details"]["logs"] = kept
     text = json.dumps(out, indent=2, sort_keys=False)
     if a.out:
         Path(a.out).write_text(text + "\n")
+        moved = out["details"].get("moved") or []
+        (Path(a.out).parent / "moved.tsv").write_text("".join(f"{i}\t{m}\n" for i, m in moved))
     print(text)
     return 0 if out["verdict"] == "PASS" else (2 if out["code"] == "ERROR" else 1)
 
