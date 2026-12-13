@@ -194,8 +194,11 @@ class Card(unittest.TestCase):
         head = self.commit({"pkg/calc.py": FIXED_CALC})
         out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"])
         self.assertVerdict(out, "PASS", "accept")
-        self.assertEqual(out["details"]["ids"][self.ADD[0]], {"base": ["failed"], "head": ["passed"],
-                                                               "cited_deletion": False})
+        row = out["details"]["ids"][self.ADD[0]]
+        self.assertEqual({k: row[k] for k in ("base", "head", "cited_deletion", "class", "head_failure")},
+                         {"base": ["failed"], "head": ["passed"], "cited_deletion": False, "class": "FIXED",
+                          "head_failure": None})
+        self.assertEqual(row["base_failure"], "AssertionError: assert -1 == 5")
         self.assertIn("tests/test_other.py", out["details"]["importer_files"])
 
     def test_added_skip(self):
@@ -371,7 +374,7 @@ class Card(unittest.TestCase):
         self.assertEqual(len(setups), 2, calls)                       # once per side
         self.assertEqual({Path(c[1]).name for c in setups}, {"base", "head"})
         self.assertNotEqual(setups[0][1], setups[1][1])               # separate checkouts, so separate <co>.env
-        self.assertTrue(all(Path(c[1] + ".env").is_dir() for c in setups))
+        self.assertTrue(all(not Path(c[1] + ".env").exists() and not Path(c[1]).exists() for c in setups))  # cleaned
         self.assertEqual(setups[0][2], setups[1][2])                  # one shared uv cache
         self.assertTrue(setups[0][2].endswith("ember/cache/uv") and setups[0][3].endswith("ember/cache/pip"))
         runs = [c for c in calls if c[0] == "pytest"]
@@ -392,6 +395,207 @@ class Card(unittest.TestCase):
             self.assertEqual(c[2][c[2].index("integration and not opt_in and not app_checkout") - 1], "-m")
         # test_add carries no integration marker, so the filter deselects it: not red on base, never a pass
         self.assertNotEqual(out["verdict"], "PASS")
+
+    # ---- subtest ids (SUBFAILED rows from the sealed ceiling)
+
+    TABLE = """\
+import unittest
+
+from pkg.calc import mul
+
+
+class TableTests(unittest.TestCase):
+    def test_table(self):
+        cases = [
+            (2, 3, 6),
+            (2, 2, 5),
+            (3, 3, 10),
+        ]
+        for a, b, c in cases:
+            with self.subTest(a=a, b=b):
+                self.assertEqual(mul(a, b), c)
+"""
+    TID = "tests/test_table.py::TableTests::test_table"
+
+    def _table_base(self):
+        self.base = self.commit({"tests/test_table.py": self.TABLE}, "base with table")
+
+    def test_subtest_ids_run_the_parent_and_read_subtest_lines(self):
+        self._table_base()
+        head = self.commit({"tests/test_table.py": self.TABLE.replace("(2, 2, 5)", "(2, 2, 4)")
+                            .replace("(3, 3, 10)", "(3, 3, 9)")})
+        ids = [f"{self.TID} SUBFAILED(a=2, b=2)", f"{self.TID} SUBFAILED(a=3, b=3)"]
+        out = self.verify(head, ids, "stale-test", ["tests/test_table.py"])
+        self.assertVerdict(out, "PASS", "accept")
+        for i in ids:
+            row = out["details"]["ids"][i]
+            self.assertEqual((row["base"], row["head"], row["class"]), (["failed"], ["passed"], "FIXED"), row)
+            self.assertTrue(row["base_failure"].startswith("AssertionError"), row)
+
+    def test_subtest_still_failing_is_still_red(self):
+        self._table_base()
+        head = self.commit({"tests/test_table.py": self.TABLE.replace("(2, 2, 5)", "(2, 2, 4)")})
+        ids = [f"{self.TID} SUBFAILED(a=2, b=2)", f"{self.TID} SUBFAILED(a=3, b=3)"]
+        out = self.verify(head, ids, "stale-test", ["tests/test_table.py"])
+        self.assertVerdict(out, "STILL_RED")
+        self.assertEqual(out["details"]["ids"][ids[1]]["class"], "SAME")
+
+    def test_subtest_row_removed_needs_a_citation(self):
+        self._table_base()
+        head = self.commit({"tests/test_table.py": self.TABLE.replace("            (2, 2, 5),\n", "")
+                            .replace("(3, 3, 10)", "(3, 3, 9)")})
+        ids = [f"{self.TID} SUBFAILED(a=2, b=2)", f"{self.TID} SUBFAILED(a=3, b=3)"]
+        bad = self.verify(head, ids, "retired", ["tests/test_table.py"])
+        self.assertVerdict(bad, "DELETION_UNCITED", "reject-and-review")
+        self.assertIn(ids[0], [i["text"] for i in bad["details"]["findings"]])
+        ok = self.verify(head, ids, "retired", ["tests/test_table.py"],
+                         citations="tests/test_table.py\tretired\trow retired by plans/91 D10\n")
+        self.assertVerdict(ok, "PASS")
+        self.assertEqual(ok["details"]["ids"][ids[0]]["class"], "DELETED")
+        self.assertEqual(ok["details"]["ids"][ids[1]]["class"], "FIXED")
+        # a citation that names no record does not count
+        weak = self.verify(head, ids, "retired", ["tests/test_table.py"],
+                           citations="tests/test_table.py\tretired\tnot needed\n")
+        self.assertVerdict(weak, "DELETION_UNCITED")
+
+    # ---- failures that move: FIXED / MOVED / SAME / BROKEN
+
+    MOVER = """\
+def first(x):
+    raise TypeError("unexpected keyword argument 'timeout'")
+
+
+def second(x):
+    raise TypeError("unexpected keyword argument 'timeout'")
+"""
+    TEST_MOVER = """\
+from pkg.mover import first, second
+
+
+def test_first():
+    assert first(1) == 1
+
+
+def test_second():
+    assert second(1) == 1
+"""
+    M1, M2 = "tests/test_mover.py::test_first", "tests/test_mover.py::test_second"
+
+    def _mover_base(self):
+        self.base = self.commit({"pkg/mover.py": self.MOVER, "tests/test_mover.py": self.TEST_MOVER}, "base mover")
+
+    def test_moved_failures_are_progress(self):
+        self._mover_base()
+        head = self.commit({"pkg/mover.py": self.MOVER.replace(
+            'def first(x):\n    raise TypeError("unexpected keyword argument \'timeout\'")', "def first(x):\n    return x")
+            .replace('def second(x):\n    raise TypeError("unexpected keyword argument \'timeout\'")',
+                     'def second(x):\n    raise RuntimeError("reader check refused: no grant")')})
+        outf = self.tmp / "run" / "verdict.json"
+        outf.parent.mkdir()
+        out = self.verify(head, [self.M1, self.M2], "product-bug", ["pkg/mover.py"], extra=["--out", str(outf)])
+        self.assertVerdict(out, "PASS", "accept; re-card moved ids")
+        self.assertEqual(out["code"], "PROGRESS")
+        rows = out["details"]["ids"]
+        self.assertEqual(rows[self.M1]["class"], "FIXED")
+        self.assertEqual(rows[self.M2]["class"], "MOVED")
+        self.assertEqual(rows[self.M2]["base_failure"], "TypeError: unexpected keyword argument 'timeout'")
+        self.assertEqual(rows[self.M2]["head_failure"], "RuntimeError: reader check refused: no grant")
+        self.assertEqual((outf.parent / "moved.tsv").read_text(),
+                         f"{self.M2}\tRuntimeError: reader check refused: no grant\n")
+        self.assertEqual(json.loads(outf.read_text())["code"], "PROGRESS")
+
+    def test_same_failure_keeps_still_red(self):
+        self._mover_base()
+        head = self.commit({"pkg/mover.py": self.MOVER.replace(
+            'def first(x):\n    raise TypeError("unexpected keyword argument \'timeout\'")',
+            'def first(x):\n    raise ValueError("timing input missing")')})
+        out = self.verify(head, [self.M1, self.M2], "product-bug", ["pkg/mover.py"], attempt=1)
+        self.assertVerdict(out, "STILL_RED", "retry-same-route")
+        rows = out["details"]["ids"]
+        self.assertEqual((rows[self.M1]["class"], rows[self.M2]["class"]), ("MOVED", "SAME"))
+
+    def test_progress_never_outranks_hiding_or_new_failure(self):
+        self._mover_base()
+        moved = self.MOVER.replace('def second(x):\n    raise TypeError("unexpected keyword argument \'timeout\'")',
+                                   'def second(x):\n    raise RuntimeError("transport closed")')
+        head = self.commit({"pkg/mover.py": moved, "tests/test_mover.py": self.TEST_MOVER.replace(
+            "def test_first():", "@pytest.mark.skip\ndef test_first():").replace(
+            "from pkg", "import pytest\nfrom pkg")})
+        out = self.verify(head, [self.M2], "stale-test", ["pkg/mover.py", "tests/test_mover.py"],
+                          extra=["--run-on-static-fail"])
+        self.assertTrue(out["code"].startswith("HIDING"), out["code"])
+        head2 = self.commit({"pkg/mover.py": moved, "pkg/calc.py": CALC.replace("return a * b", "return 0"),
+                             "tests/test_mover.py": self.TEST_MOVER})
+        out2 = self.verify(head2, [self.M2], "product-bug", ["pkg/mover.py", "pkg/calc.py"])
+        self.assertVerdict(out2, "NEW_FAILURE")
+
+    def test_changed_assert_value_is_same_not_moved(self):
+        head = self.commit({"pkg/calc.py": CALC.replace("return a - b", "return a + b + 1")})
+        out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"])
+        self.assertVerdict(out, "STILL_RED")
+        self.assertEqual(out["details"]["ids"][self.ADD[0]]["class"], "SAME")
+
+    # ---- a base file that fails to collect is red for its ids; the rest still run
+
+    def test_collection_error_on_base_is_red(self):
+        self.base = self.commit({"tests/test_gone.py": "import not_a_module_anywhere\n\n\ndef test_x():\n    pass\n"
+                                 "\n\ndef test_y():\n    pass\n"}, "base with uncollectable file")
+        head = self.commit({"tests/test_gone.py": None, "pkg/calc.py": FIXED_CALC})
+        ids = ["tests/test_gone.py::test_x", "tests/test_gone.py::test_y", *self.ADD]
+        out = self.verify(head, ids, "product-bug", ["pkg/calc.py", "tests/test_gone.py"],
+                          citations="tests/test_gone.py\tretired\tneeds Runtime d9e2a71e (D5)\n")
+        self.assertNotEqual(out["code"], "ERROR", out["details"].get("error"))
+        rows = out["details"]["ids"]
+        self.assertEqual(rows["tests/test_gone.py::test_x"]["base"], ["failed"])
+        self.assertIn("ModuleNotFoundError", rows["tests/test_gone.py::test_x"]["base_failure"])
+        self.assertEqual(rows[self.ADD[0]]["class"], "FIXED")
+        self.assertEqual(rows["tests/test_gone.py::test_y"]["class"], "DELETED")
+        self.assertVerdict(out, "PASS")  # the uncollectable file is a cited deletion; the rest ran
+
+    def test_collection_error_on_base_retired_card_passes(self):
+        self.base = self.commit({"tests/test_gone.py": "import not_a_module_anywhere\n\n\ndef test_x():\n    pass\n"},
+                                "base with uncollectable file")
+        head = self.commit({"tests/test_gone.py": None})
+        out = self.verify(head, ["tests/test_gone.py::test_x"], "retired", ["tests/test_gone.py"],
+                          citations="tests/test_gone.py\tretired\tneeds Runtime d9e2a71e (D5)\n")
+        self.assertVerdict(out, "PASS")
+        self.assertIn("ModuleNotFoundError", out["details"]["ids"]["tests/test_gone.py::test_x"]["base_failure"])
+
+    # ---- logs are kept beside --out; side checkouts, envs and stale workdirs are removed
+
+    def test_logs_kept_and_side_dirs_removed(self):
+        head = self.commit({"pkg/calc.py": FIXED_CALC})
+        outf = self.tmp / "run" / "verdict.json"
+        outf.parent.mkdir()
+        (outf.parent / "logs").mkdir()
+        (outf.parent / "logs" / "999-stale.log").write_text("old")
+        out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"], extra=["--out", str(outf)])
+        self.assertVerdict(out, "PASS")
+        logs = sorted(p.name for p in (outf.parent / "logs").iterdir())
+        self.assertEqual(len(logs), 4, logs)  # base+head ids, base+head importers
+        self.assertTrue(all(Path(x).parent == outf.parent / "logs" and Path(x).is_file()
+                            for x in out["details"]["logs"]))
+        wd = self.tmp / "wd"
+        self.assertFalse(any((wd / n).exists() for n in ("base", "head", "base.env", "head.env")), list(wd.iterdir()))
+
+    def test_stale_workdirs_are_removed(self):
+        root = self.tmp / "tmproot"
+        root.mkdir()
+        old, fresh, owned = root / "verify-card-old", root / "verify-card-fresh", root / "verify-card-owned"
+        for d in (old, fresh, owned):
+            (d / "base.env" / "lib").mkdir(parents=True)
+            (d / "base.env" / "lib" / "x").write_text("x")
+        os.chmod(old / "base.env" / "lib", 0o555)  # read-only trees must still go
+        (owned / ".owner-pid").write_text(str(os.getpid()))
+        for d in (old, owned):
+            for p in [d, *d.rglob("*")]:
+                os.utime(p, (1, 1), follow_symlinks=False)
+        head = self.commit({"pkg/calc.py": FIXED_CALC})
+        out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"], extra=["--tmp-root", str(root)])
+        self.assertVerdict(out, "PASS")
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.exists())
+        self.assertTrue(owned.exists())  # a live verifier owns it
 
     def test_bad_input_is_error(self):
         out = self.verify("deadbeef", self.ADD, "product-bug", ["pkg/calc.py"])
