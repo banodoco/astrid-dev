@@ -77,6 +77,50 @@ python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FI
 
 For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
 
+## Bind X and S per route
+
+Use this when a lane binds X or S to a model other than Astra. Examples are GLM through a private Codex provider, or a fresh Claude subagent run by the supervising parent. Add `routes` beside `cards` in the permit, with placeholders replaced. A bound route ignores `astra` and `astra_transport`. Unbound routes keep the shared Astra binding, and `astra_transport` may also be a map such as `{"X": "cli", "S": "native"}`.
+
+```json
+"routes": {
+  "X": {"transport": "cli", "model": "<exact X model ID>", "effort": "<effort>",
+        "codex_config": "<absolute path to a private config.toml>", "key_env": "<KEY VARIABLE NAME>"},
+  "S": {"transport": "native", "model": "<exact S model ID>", "effort": "<effort>"}
+}
+```
+
+- **cli.** Ordinary passes run `codex exec` with that model and effort and a private `CODEX_HOME` holding a copy of `codex_config`. Use the same config as the [Codex unit runner](../agent/shared/workstreams/codex-in-claude-cloud.md#running-release-17-x-units-under-keep-alive). The config must be `chmod 600` and select a provider with a `base_url` whose `env_key` equals `key_env`. It must hold no credential. The worker gets that one variable by name from the dispatcher's environment, and its shell commands see only an allowlist without it. The key never enters argv, the permit, receipts or posts. `codex debug models` cannot list a private provider's model, so it is not checked. Preflight checks the config and that the variable is set.
+- **native.** Only the supervising parent's `--native-parent` pass takes these cards. Each becomes a RUNNING receipt with a prompt. `--status`, `--inspect` and preview list it under `waiting_native` until an agent takes it. Its ACK names `chat: parent-native:<holder>`, the model and the effort. Python cannot verify the model, so the parent starts a fresh author with exactly that binding and records its agent ID. Take, launch and reply exactly as for [native Codex subagents](#use-native-codex-subagents), giving the author the instructions and the absolute worktree path.
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --native-parent --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --native-parent --execute "$PERMIT" --limit 1
+```
+
+### From a Claude Code cloud session
+
+The [cloud session](../agent/shared/workstreams/run-in-claude-code-cloud.md) is both the host and the parent. It keeps:
+- a dedicated clean astrid-dev clone at main;
+- base clones under `~/ember/base`;
+- one state directory, such as `~/ember/state`;
+- the provider keys in its environment.
+
+The container is temporary. A reclaim kills a running pass and its handoff, and empties local state. After any restart, reconcile from boards, task branches and progress PRs.
+
+Run the following at each wake, and whenever a pass you started exits:
+
+```sh
+git -C "$CONTROLLER" pull -q --ff-only origin main
+cd "$CONTROLLER"
+python3 scripts/task_dispatch.py --status --state-dir "$STATE"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-parent --preflight "$PERMIT"
+```
+
+1. **Start the passes.** Run the ordinary pass (N and cli X) and the `--native-parent` pass (native S) separately, each with `--execute "$PERMIT" --limit 1`. Start each with the Bash tool's `run_in_background` and a timeout of 7200000, so that its exit wakes the session.
+2. **Take each waiting handoff.** For every `waiting_native` entry in `--status`, run `--take-native "$HOLDER" --agent "$NAME"` at once. Run the author on the bound model with the returned instructions and worktree. Then relay its final message with `--reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"`.
+
 ## Parent check every 30 minutes
 
 Use the brief’s approved cadence when it overrides this default. For a 15-minute parent see [Deploy native Astra subagents](../agent/roles/dispatcher/native-astra.md).

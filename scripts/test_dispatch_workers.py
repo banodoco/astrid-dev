@@ -118,6 +118,73 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
 
+    def test_parent_route_relays_its_bound_author_and_fails_closed(self):
+        parent = dict(provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="max")
+        for route, kwargs in (("N", dict(parent, native_handoff=mock.Mock())),
+                              ("S", dict(parent)),
+                              ("X", dict(parent, model="two words", native_handoff=mock.Mock())),
+                              ("X", dict(parent, effort="", native_handoff=mock.Mock()))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.assertFalse(self.trees.exists())
+        starts = []
+
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn("supervised native author", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("COMMIT <repo-relative file>", text)
+            (worktree / "inputs.md").write_text("Parent change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"), **parent,
+                                 native_handoff=author, on_start=starts.append)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Parent change")
+        self.assertEqual(starts, [self.git(self.remote, "rev-parse", self.branch + "~1")])
+
+    def test_bound_codex_route_keeps_its_key_out_of_argv_and_commands(self):
+        config = self.trees.parent / "codex-x.toml"
+        config.write_text('model_provider = "example"\n[model_providers.example]\n'
+                          'base_url = "http://127.0.0.1:9/v1"\nenv_key = "EXAMPLE_PROVIDER_KEY"\n')
+        config.chmod(0o600)
+        binding = dict(config=str(config), key_env="EXAMPLE_PROVIDER_KEY")
+        options = dict(self.options, spec=replace(self.spec, route="X"), provider="codex",
+                       model="example-x-model", effort="high", codex_binding=binding)
+        homes = []
+
+        def edit(cmd, cwd, env, input, **kwargs):
+            self.assertEqual(env["EXAMPLE_PROVIDER_KEY"], "sentinel-value")
+            self.assertNotIn("sentinel-value", " ".join(cmd))
+            self.assertEqual(cmd[cmd.index("--model") + 1], "example-x-model")
+            policy = next(c for c in cmd if c.startswith("shell_environment_policy.include_only="))
+            self.assertNotIn("EXAMPLE_PROVIDER_KEY", policy)
+            self.assertIn("shell_environment_policy.ignore_default_excludes=true", cmd)
+            home = Path(env["CODEX_HOME"])
+            homes.append(home)
+            self.assertTrue(home.is_relative_to(env["HOME"]))
+            self.assertEqual((home / "config.toml").read_text(), config.read_text())
+            self.assertIn("the Codex author", input)
+            self.assertNotIn("Codex Astra", input)
+            (Path(cwd) / "inputs.md").write_text("Bound change")
+            Path(cmd[cmd.index("--output-last-message") + 1]).write_text("COMMIT inputs.md\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"type":"turn.completed"}')
+
+        self.worker.side_effect = edit
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": ""}), self.assertRaises(ValueError):
+            runner.run_card(**options)
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel-value"}):
+            for bad in (dict(options, model="gpt-6-sol two"), dict(options, native_handoff=mock.Mock()),
+                        dict(options, spec=replace(self.spec, route="N"))):
+                with self.assertRaises(ValueError):
+                    runner.run_card(**bad)
+            result = runner.run_card(**options)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertNotIn("sentinel-value", str(result))
+        self.assertFalse(homes[0].exists())
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Bound change")
+
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
 
