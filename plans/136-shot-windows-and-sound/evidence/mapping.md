@@ -1,0 +1,328 @@
+# SWN-2a — Specify the reversible edit
+
+[Plan](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · [Sound vectors](audio.md) · [Lane brief](../../../releases/18/briefs/timeline-fit.md)
+
+This is a read-only trace of one edit: shortening the second use of a shared
+shot without touching the shot. It names the mounted App gesture, the request
+it must send, the provider code that takes it, the inverse, how each reader
+shows the result and where the linked sound goes on both projections. Every
+line reference was read in the pinned clones with `git show <sha>:<path>`;
+nothing was executed, no test was run and no projection was rendered for this
+file. It changes no behaviour. Where the pinned sources cannot settle a point,
+the point is listed as open and held for the owner in [section 8](#8-open-questions-and-held-expansions).
+
+**Bases.** Agent `a70022ae4737bf099621141bc8e63423ddb9b47b` (the SWN-1 merge),
+App `ddea17442796d0f377be159846bd006687107d31`, Runtime
+`385d4b514cead624b710057d6acd88c32e97513c`. These are newer than the bases
+[SWN-2](audio.md) read (Agent `f7efe996`, App `bf30631f`, Runtime `6887d5ff`):
+the projection and validation lines it cites were re-read here at the newer
+pins and the line numbers below are those of the newer pins. The sound vectors
+and every SWN-1 assertion are kept as written.
+
+## Outcome in one paragraph
+
+The edit is one `doc.patch` `set` on the parent payload:
+`["occurrences", "occurrence_id:<second use>", "duration_ms"]`, with the
+current value as its `before` guard. No registry verb on either client writes
+an existing occurrence's window, so a new verb is not needed to express it and
+none is proposed. On the pinned Agent the request is representable and guarded
+but refused: the shared child clip ends after the shortened window, and the
+final-candidate check judges a pure window change by the same rule as a child
+edit (`invalid_document`). The Agent reader already shows such a window
+correctly and clips the linked sound with it; the App reader at its pin does
+not read the authored window at all, so the two readers would disagree once
+the cut lands. The inverse is provider-derived and needs no second client
+patch. Three schema questions stay open for the owner: how validation tells a
+window cut from a child edit, how older readers are fenced, and the durable
+spelling of an explicit bus.
+
+## 1. The mounted gesture, App trace
+
+At `ddea1744` no production gesture ends in an occurrence window change. The
+trace below is therefore the path that exists up to the refusal, and the point
+where SWN-4 must bind.
+
+| Step | Path | What it does at the pin |
+| --- | --- | --- |
+| Handles | `src/tools/video-editor/components/TimelineEditor/ClipAction.tsx:43`, `ShotGroupOverlay.tsx:358-365` | Group members hide their clip-level handles; the overlay comment says edge handles were removed and clip handles route through `handleResizePointerDown`. |
+| Resize end | `components/TimelineEditor/TimelineEditorCore.tsx:374,431,975` → `hooks/useClipResize.ts:233-398` | `onClipEdgeResizeEnd` calls `applyEdit` with a `gestureBasis` of `kind: 'trim'` (`hooks/timelineLocalSaveHandoff.ts:28-34`). |
+| Ownership check | `hooks/timelineLocalSaveHandoff.ts:153-254`, `559-640` | A shot's own clip is refused before any patch: "Can't change a shot's own clips from here yet" (`:211-214`), pinned group "…belongs to a pinned shot group yet" (`:208-209`), recorded as `child-ownership-unavailable` (`:578-580`, `:710`). |
+| Command route | `hooks/useTimelineCommandsService.ts:697,759` | Move, trim and split of a pinned group clip return `pinned_group_edit_blocked`. |
+| Session port | `commands/commitSession.ts:1032-1087` | `clipTrimPort.capture` refuses any clip whose `app.canonical.occurrenceId` is set: "Trim requires one literal parent clip identity" (`:1041-1043`). This is the ordinary parent clip port; it refuses occurrences explicitly. |
+| Occurrence ports that are mounted | `commands/commitSession.ts:646-679`, `1148-1184`, exported `:1335-1349` | `occurrenceDuplicatePort` (copy, `select: occurrence:<id>`) and `shotSetPort` (`select: occurrence:<id>/shot`, name and settings). Each `capture` checks the displayed head against the raw basis, `finish` re-executes on the live bundle, `submit` requires the same generation and bundle. |
+| Gesture wrappers | `commands/occurrenceDuplicateGesture.ts:21-43`, `shotSetGesture.ts:21-68`, `clipTrimGesture.ts:22-40` | At `ddea1744` these wrappers have callers only in test files; `captureClipTrimEdit` requires `select === parent/clip:<id>`. |
+| Duplicate entry | `components/AstridTimelineEditor.tsx:346-361`, `:619` | `onShotGroupDuplicate` in document-shot mode calls `duplicateIndependentShot` with new `-copy-<suffix>` shot, revision, internal and occurrence ids. |
+
+The projected clip a gesture sees carries its owner in `app.canonical`:
+`occurrenceId`, `rawClipId` and `clipRef` `occurrence:<id>/clip:<raw id>`
+(`data/shotCompositionProjection.ts:461-472`); `resolveOwnedClipRef` in
+`commitSession.ts:861-891` is the session's owner-scoped check. RS1 freezes
+which of these is the mounted occurrence gesture before SWN-4.
+
+## 2. The request
+
+### 2.1 Shape
+
+`doc.patch` has `select: null`, `version: "1"` and `args.changes`
+([Runtime contract](https://github.com/banodoco/astrid-runtime/blob/385d4b514cead624b710057d6acd88c32e97513c/contract/commit-v2.md#L276-L285)
+`contract/commit-v2.md:278-282`; Agent `astrid/sdk/timeline/_doc_patch_schema.py:8-11,37-41`).
+A `set` carries `ref`, `path`, tagged `before` and `value`.
+
+```json
+{
+  "schema_version": 1,
+  "op": "doc.patch",
+  "version": "1",
+  "select": null,
+  "args": {
+    "changes": [
+      {
+        "op": "set",
+        "ref": "parent",
+        "path": ["occurrences", "occurrence_id:u2", "duration_ms"],
+        "before": { "state": "present", "value": 3000 },
+        "value": 2500
+      }
+    ]
+  }
+}
+```
+
+This is the SWN-1 `_cut` shape
+([Agent](https://github.com/banodoco/astrid-agent/blob/a70022ae4737bf099621141bc8e63423ddb9b47b/tests/editing_conformance/test_doc_patch_occurrence_history.py#L106-L108)
+`tests/editing_conformance/test_doc_patch_occurrence_history.py:106-108`;
+command envelope `tests/editing_conformance/test_doc_patch_v2.py:30-42`) with
+the numbers of [vector V4](audio.md): u2 runs [72,144) frames, which is
+3000 ms at 24 fps; twelve frames off the end leaves [72,132), 2500 ms. The
+`before` value is read from the current document, never typed in.
+
+### 2.2 Why this shape and not another
+
+- **Addressing.** `occurrences` is an identity-keyed array under `parent`
+  (`astrid/sdk/timeline/_doc_patch.py:9-17`). An item is addressed by the token
+  `occurrence_id:<id>`, never by position (`:39-63`). `duration_ms` is an
+  ordinary field of the row: `validate_submitted_change` refuses a third path
+  token only when it is `occurrence_id`, `shot_id`, `shot_revision_id` or
+  `revision_id` (`:370-387`). The App's own diff encoder emits exactly this
+  change for a changed occurrence leaf (`commands/documentPatchIntent.ts:161-165,196-212`)
+  and refuses any change to the managed edge or identity of a row (`:140-148`).
+- **App request.** `buildRequest` posts to
+  `/v1/projects/<id>/timelines/<id>/commit` with `api_version`,
+  `base_revision_id`, `base_publication_id`, `commands`, `label`, `steps` (the
+  patch under `patch`) and `source: {via: 'app'}`; it sets `merge: 'atomic'`
+  when patches exist (`commands/commitSession.ts:218-237`). SWN-1 submits with
+  `reads: []` (`test_doc_patch_occurrence_history.py:140`).
+- **Guards.** Three checks protect the stale case. The item must still exist
+  with that identity (`_doc_patch.py:94-101`). `before` is compared with the
+  stored value and a mismatch raises `previous_value_mismatch` (`:410-412`),
+  which SWN-1 pins with `before_ms=9999` (`test_doc_patch_occurrence_history.py:197-204`).
+  A later publication that wrote the same field or its ancestor refuses the
+  rebase (`astrid/sdk/timeline/_commit_patch.py:998-1017`;
+  `contract/commit-v2.md:604-612`). Order changes of the array are also
+  guarded (`_doc_patch.py:401-404`).
+
+### 2.3 What the Agent does with it
+
+| Stage | Path at `a70022ae4` | Result for this request |
+| --- | --- | --- |
+| Resolve | `astrid/sdk/timeline/_doc_patch.py:155-164,174-183,194-233` | `parent` payload rows are built from `bundle['placements']`; `['occurrences','occurrence_id:u2','duration_ms']` maps to the native site `('occurrence:u2', ['duration_ms'])`. |
+| Apply | `_doc_patch.py:390-468` | The row value is replaced; item identity cannot change. |
+| Install | `_doc_patch.py:235-278` | The occurrence row is rewritten; only `shot_id` is re-derived (`:260-264`). |
+| Final validation | `astrid/sdk/timeline/validation.py:1005-1051` | Refused: `invalid_document`, "timeline interval must fit the occurrence's half-open bounds" (`:519-525`). |
+| Reader check | `astrid/sdk/timeline/commit.py:1546-1556` | "What a commit accepts, every reader must be able to open": the candidate is compared with the baseline document. Not reached on refusal. |
+| Document links | `commit.py:77-151`, `:330-343` | A parent-only edit reuses the original immutable shot images; the shot and internal revisions are not rewritten. |
+
+The refusal is the SWN-1 defect, not a guard to keep. The placement loop sets
+`bound = duration_ms / 1000` for the addressed occurrence (`validation.py:1017`)
+and validates the shared child clip list against it with the baseline being the
+same internal timeline (`:1034-1051`). The child did not change
+(`timing_changed` is false, `:514-515`) but the bound did (`:518`), so the
+check runs (`:519`) and the retained child clip, which ends after the new bound,
+fails (`:525`). The retained-overrun allowance cannot help: it requires an
+unchanged duration (`:480-484`). The pinned pairs are 7000 ms accepted, 6999
+and 6500 refused, with history unchanged on refusal
+(`test_doc_patch_occurrence_history.py:134-146`).
+
+## 3. The inverse
+
+The inverse is derived by the provider from the recorded step. The client sends
+no second patch.
+
+- **Agent.** Each `doc.patch` step records its changes. An inverse of a step
+  carries `_inverse_effects` computed by `inverse_changes`
+  (`astrid/sdk/timeline/_step_undo.py:389-394`), and a record whose effects do
+  not equal that derivation is rejected (`astrid/sdk/timeline/inverse.py:991-1011`).
+  For this request the derived effect is the same `set` with `before` present
+  at 2500 and value 3000 (`astrid/sdk/timeline/_doc_patch.py:548-577`).
+- **App.** An accepted commit pushes its `publicationId` onto the session's
+  undo stack (`commands/commitSession.ts:332-378`). `undo()` enqueues
+  `{op: 'timeline.inverse', select: null, args: {publications: [<publication id>]}}`
+  (`:1403-1407`). The mounted shape is pinned for the duplicate port
+  (`commands/commitSession.occurrenceDuplicate.test.ts:132-135`).
+- **Guards.** Two are required and neither cascades
+  ([contract](https://github.com/banodoco/astrid-runtime/blob/385d4b514cead624b710057d6acd88c32e97513c/contract/commit-v2.md#L1630-L1648)
+  `contract/commit-v2.md:1630-1642`): the current value must still be the
+  recorded after state, and any later accepted publication that wrote the
+  field, its ancestor or a dependent read refuses the undo even if the bytes
+  are equal again. Unknown history is `history_unavailable`, never permission.
+  Runtime maps that reason to a diagnostic tag (`runtime_protocol/timeline_commit_execution.py:483-500`).
+
+So "undo restores the original window" (SWN-3) means: undo of this publication
+sets `duration_ms` back to 3000 on u2 only, unless a later publication touched
+u2's row, in which case the undo is refused and nothing changes.
+
+## 4. Reader behaviour on the two traces
+
+| Reader | Where the window is read | Result for u2 with `duration_ms` 2500 |
+| --- | --- | --- |
+| Agent projection | `astrid/core/timeline/shot_composition_projection.py:410-426` | Start and duration come from the occurrence's own `duration_ms`. |
+| Agent clipping | `shot_composition_projection.py:450-462` | A child clip is dropped if it starts at or after the occurrence end; otherwise its visible duration is cut to the occurrence end and `hold` or `to` is rewritten. |
+| App projection | `data/shotCompositionAdapter.ts:226` reads `duration_ms`; `data/shotCompositionProjection.ts:706-715` replaces it | The effective duration is `timelineOccurrenceEffectiveDurationMs`: content extent, capped by the next occurrence on the same lane (`data/shotCompositionTiming.ts:78-88,118-143`). The authored `duration_ms` is not an input. |
+| App clipping | `shotCompositionProjection.ts:579-591` | Clips are clamped to the effective duration, not the authored one. |
+| App stored value | `shotCompositionProjection.ts:560-575` | The authored duration survives only as view metadata: `canonicalTiming.occurrenceDurationMs` and `storedOccurrenceDurationMs`. |
+| App local editor rule | `data/shotCompositionEditor.ts:598-630` | `trimCanonicalOccurrence` refuses any duration other than the content extent. No non-test callers at the pin. |
+
+Reading the source, and without running it: with content extent 3000 ms on both
+uses, the App would project u2's picture over [72,144) and not show the black
+gap in [132,144), while the Agent projects [72,132). An App test pins the
+content-derived rule (`data/shotCompositionProjection.test.ts:84-96`). This
+is a cross-client invariant that no pinned source settles: see open question 2.
+
+Runtime stores `duration_ms` on the occurrence row with a positivity check
+(`runtime_protocol/store.py:514`, `canonical_schema.py:423`) and copies it into
+commit baselines (`runtime_protocol/timeline_commit_baseline.py:165`). Whether
+every Runtime reader accepts a window shorter than the content extent was not
+traced.
+
+## 5. Sound destinations on both traces, for this request
+
+The request writes one occurrence field. It addresses no track, clip, bus or
+the score. What changes is where each reader ends u2's own clips.
+
+| Sound object | Agent, `astrid/core/timeline/shot_composition_projection.py` | App, `src/tools/video-editor/data/shotCompositionProjection.ts` |
+| --- | --- | --- |
+| Linked audio of u2 | The child audio track is merged under its raw track id, once (`:371-384`). The instance is `<occurrence>:<clip id>` (`:477`), starts at occurrence start plus child `at` (`:450`) and ends at the occurrence end (`:454-457`). | Same merge rule: the audio id is kept when nothing collides, else `<occurrence>~<id>` (`:313-345`, `:511-513`). Instance `<occurrence>:<clip id>` (`:461`), `at` (`:533`), clamp (`:579-591`). |
+| Source offset on audio | Not applied to audio (`:464`). | Not applied to audio (`:485-488`, `:538-541`). |
+| Gain and mute | Child gain times occurrence gain; occurrence mute applies (`:505-511`). | `gain = childGain * occurrenceGain`, `muted`, written as `volume` (`:503-506`, `:548`). |
+| First use, u1 | Untouched: the request does not address its row. | Untouched. |
+| Free score | Untouched: only the addressed path is written (`astrid/sdk/timeline/_doc_patch.py:87-106`). | Untouched. |
+| Explicit bus | No field or verb names one. | No field or verb names one. |
+
+On the pinned Agent, V4's readback follows from the table: u2's Tone A instance
+plays on [72,132) and is silent after, u1 and the score are unchanged. On the
+pinned App it does not, because of the window rule in section 4: the instance
+would run to the content extent. SWN-6 changes that projection; this file only
+locates it.
+
+V7 (explicit bus) is the only vector that may name a shared destination
+([audio](audio.md), Reading the vectors downstream). No pinned source has a
+spelling for it, so it stays held (open question 5).
+
+## 6. Placement window, child edit and copy
+
+| | Placement window (V4) | Child edit | Copy |
+| --- | --- | --- | --- |
+| What changes | The occurrence row: `duration_ms` of one use | A clip inside the shared internal timeline, or a child clip moved with `placement.move` (`astrid/sdk/timeline/native_placement_commands.py:27-50`) | A new shot, revision, internal timeline and occurrence (`occurrenceDuplicateCapture.ts:128-246`; `AstridTimelineEditor.tsx:346-361`) |
+| Shared source | Unchanged; every other row equal | Changed for every use of that revision image | Original unchanged; a second definition exists |
+| Request | `doc.patch` on `parent`, section 2 | `doc.patch` on `internal-revision:<id>`, or a registry verb | `occurrence.duplicate` |
+| Agent at the pin | Refused `invalid_document` when a child outlasts the window | An overlong child is refused (`validation.py:519-525`; `tests/editing_conformance/test_commit_v2_validation.py`, `test_newly_overlong_child_is_refused_even_at_the_exact_boundary`) | Accepted; the reader rule for a copy is special-cased (`commit.py:1549-1555`) |
+| Inverse | Same field set back | Provider-derived from the child change | Provider-derived; removes the bound created roots (`contract/commit-v2.md:1624-1626`) |
+| Sound | u2's instance is clipped; u1 unchanged | Every use's audio changes | A new instance on the new occurrence; identically keyed child tracks collide on both pinned merges |
+
+The child-edit refusal is correct and stays. The copy does not shorten anything
+and breaks "the first use still reads source [24,96)" only by adding a second
+definition, which the plan forbids as a way to simulate success. The window cut
+is the only one of the three that changes one use and nothing else.
+
+## 7. Comparison with captured serializer output
+
+"Captured serializer output" is read here as the App serializer and the corpus
+documents its tests hold (`lib/serialize.ts`;
+`hooks/timelineLocalSaveHandoff.corpus.test.ts:261`;
+`commands/p1EncoderCorpus.test.ts:76-106`). No other capture was supplied.
+
+- `serializeClipForDisk` writes the sanitized raw authored clip, not the
+  projection (`lib/serialize.ts:25-31`).
+- `restoreStoredCap` drops `storedOccurrenceDurationMs` and puts back the
+  authored `canonical` and `canonicalTiming` values (`:33-49`);
+  `hasDerivedStoredCap` detects the derived form (`:51-57`).
+- So the V4 request changes no serialized clip. Café's picture and `audio`
+  child clips serialize identically before and after. The only serialized
+  difference is `duration_ms` in u2's row of
+  `parent_revision.payload.occurrences`, and the App's local diff emits exactly
+  that change (`commands/documentPatchIntent.ts:141-148,196-212`), which
+  production callers feed through `commands/localSaveSession.ts:510` and
+  `hooks/timelineLocalSaveHandoff.ts:924`.
+- The projected timing, including the clamp, is view metadata and never
+  reaches disk. A reader that ignores the authored window therefore sees no
+  evidence of the cut anywhere in the serialized document except the row
+  field. This is the same mismatch as section 4.
+- The two projections agree on the instance key (`<occurrence>:<child id>`,
+  Agent `:477`, App `:461`) and on ignoring the audio source offset. They
+  disagree on where the window comes from.
+
+## 8. Open questions and held expansions
+
+None of these is settled by the pinned sources. Each names the repository that
+would own a change; none is proposed as decided.
+
+1. **Telling a window cut from a child edit (Agent, SWN-3).** At the pin the
+   final check has two signals: the child did not change (`timing_changed`)
+   and the bound did. Whether those two together are enough to admit the cut,
+   and whether a cut that begins after a child clip starts (the clip is then
+   dropped entirely, Agent `shot_composition_projection.py:452-453`, App
+   `shotCompositionProjection.ts:581`) is legal, is for RS1 and SWN-3.
+2. **Reader disagreement (App; Runtime if a durable marker is chosen).** The
+   App reader ignores the authored window (section 4). Once SWN-3 admits the
+   cut, an App client at or before `ddea1744` shows a different picture from the
+   Agent. A reader fence or feature marker is a schema expansion and is held
+   for the owner.
+3. **Runtime readers.** Not traced: whether Runtime's own reopen and
+   materialization paths accept a window shorter than the content extent.
+4. **Source offset shape.** The App adapter reads `source_offset` as a number
+   (`shotCompositionAdapter.ts:232-233`); the Agent's SWN-1 fixture carries it
+   as a `{start, end}` object. V5 depends on this and the pinned sources do
+   not say which is canonical.
+5. **Open spellings 1 to 5 of [audio](audio.md).** Linked marker, bus
+   destination, instance key, per-use audio override and bus gain rule remain
+   as SWN-2 left them. The instance key is located (section 7); the others have
+   no spelling on either client. A durable bus field would be written first in
+   Runtime (below).
+6. **Moving a use (V6, step 2).** No registry verb moves an occurrence:
+   `placement.move` moves a child clip and refuses a move past the occurrence
+   duration (`native_placement_commands.py:46-50`). An occurrence `start_ms`
+   is writable only by `doc.patch` and must be non-negative
+   (`validation.py:1014-1016`). Not requested by this card; named for RS1.
+7. **Occurrence gain and mute.** Both projections read `gain` and `muted`
+   from the occurrence row (section 5), and no validation rule at the pin names
+   them. Whether they are authorable on a row is unstated; no vector needs it.
+8. **The mounted gesture (App, RS1 and SWN-4).** No production gesture reaches
+   an occurrence window at `ddea1744` (section 1).
+
+**Shared schema writers.** The request in section 2 needs none of them: it uses
+`doc.patch` version 1 as it stands.
+
+| Repository | Writers | Would own |
+| --- | --- | --- |
+| Runtime | `contract/schemas/edit-command.json:1916` (`doc.patch`), `runtime_protocol/schemas/timeline-commit-bundle.json:3477,3525`, `contract/commit-v2.md` | A new registry verb, a durable bus field, a reader fence |
+| Agent | `astrid/core/timeline/schema/edit-command.schema.json:1328-1408` (placement verbs), `astrid/sdk/timeline/_doc_patch_schema.py:44-53`, `astrid/sdk/timeline/commands.py:85-87` | The provider side of any verb or field Runtime adds |
+| App | No schema of its own; `commands/documentPatchIntent.ts:1` imports Runtime's types | Selection, gesture binding and projection |
+
+**Reasons.** `previous_value_mismatch` and `invalid_document` do not occur in
+Runtime's `runtime_protocol/` source at `385d4b5`; the contract lists both as
+stable reasons (`contract/commit-v2.md:1411-1412`) and the Agent defines them
+(`astrid/sdk/timeline/_commit_errors.py:9-24,33-48`). Reading the code, they
+are Agent facts that Runtime passes through; that was not exercised.
+
+## Proof
+
+- Not executed: no test, commit, projection or serializer was run for this
+  file. Every statement about behaviour is a reading of the pinned source and is
+  marked as such where it depends on running code.
+- `python3 scripts/astrid_dev.py check` is the only check for this file. Hosted
+  documentation-tests shards on the records PR for `task/136/SWN-2a` are the
+  proof venue; a local pass is not the proof.
+- The SWN-1 selectors below are the existing assertions this mapping must keep.
+  They pin the current refusal, which SWN-3 changes on purpose.
+- The App files below pin the mounted ports and the gesture wrappers named in
+  section 1.
