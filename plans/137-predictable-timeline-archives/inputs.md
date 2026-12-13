@@ -21,6 +21,8 @@
 
 D1. Recommend referenced transcripts by default for sharing, with affirmative selection for additional matching documents. Preserve a documented complete backup route. Alternative: retain the existing default with mandatory disclosure. Default from 13 December 2026 while undecided: no change to shipping behavior.
 
+**D1 decision:** D1 confirmed by Lead under owner go, 13 Dec 2026, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7668199827. Referenced transcripts are shared by default; the user picks any additional matching documents; a documented complete-backup route stays. Each proof must show the backup route still exports everything and that the disclosure screen lists exactly what will be written. Reversible: it changes shipped behaviour only through `release/18/plan-137`; if the owner overrules it before the plan lands in `release/18/main`, the default reverts there.
+
 ## Source identities
 
 Investigation samples on `release/18/main` were Agent `f7efe996fec5c32a7d6be3f73211ed6a4362282d`, App `bf30631f044350cb0d787000d384cd15fe1775af` and Runtime `6887d5ffa3791ea2751a3b3cac453f561c82bd47`. Before dispatch pin actual release heads, installed dependencies and test environment. Check open plans with merge-tree and compare shared contracts. Record the base, retained changes, stack or wait and rerun affected checks after any pin change. Proposed Agent, App and Dev destination `release/18/plan-137` per repository. Coordinate transfer files with 79 and 80 and publication history with 121. Never publish a real archive for proof.

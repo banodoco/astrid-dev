@@ -21,6 +21,8 @@
 
 D1. Proposed for Release 18 on 13 December 2026. Demonstrate a managed file, an installed Python RGBA producer and a registered JavaScript composition via Remotion. Only invoke trusted installed examples on explicit local request. Offer inspection and last-copy playback when unavailable. No downloaded program runs on open. Hold a missing path and name its provider. Any new execution mechanism goes back to the owner.
 
+**D1 decision:** D1 confirmed by Lead under owner go, 13 Dec 2026, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7668199827. Demonstrate a managed file, an installed Python RGBA producer and a registered JavaScript composition via Remotion; invoke trusted installed examples only on an explicit local request; when a producer is unavailable offer inspection and last-copy playback and name the provider for a missing path; no downloaded program runs on open; any new execution mechanism goes back to the owner. Reversible through `release/18/plan-138` before it lands in `release/18/main`.
+
 ## Source identities
 
 Investigation samples on `release/18/main` were Agent `f7efe996fec5c32a7d6be3f73211ed6a4362282d`, App `bf30631f044350cb0d787000d384cd15fe1775af` and Runtime `6887d5ffa3791ea2751a3b3cac453f561c82bd47`. Before dispatch pin actual release heads, installed dependencies and test environment. Check open plans with merge-tree and compare shared contracts. Record the base, retained changes, stack or wait and rerun affected checks after any pin change. Proposed Agent, App and Dev destination `release/18/plan-138` per repository. Verify 125 and 128 on the installed build, including the actual Python and Remotion entries. The browser reuse proposal is optional.
