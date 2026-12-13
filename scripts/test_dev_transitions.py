@@ -7247,6 +7247,42 @@ class DevTaskPulseLaneTests(unittest.TestCase):
         self.assertIn("open 0 of 4", self.pulse(path)[1])
         self.assertIn("open 0 of 9", self.pulse("core", release=17)[1])
 
+    def flow(self, release=None):
+        from task_flow import task_flow_lines
+
+        return task_flow_lines(self.workspace, SimpleNamespace(lane=None, release=release, hours=1))
+
+    def test_flow_reads_the_named_release_and_its_account_cap(self):
+        self.brief(17, "core", "17")
+        self.brief(18, "portable", "18")
+        default = self.flow()
+        self.assertEqual([line for line in default if line.startswith("lane ")], ["lane core"])
+        self.assertIn("account cap 9", default[-1])
+        named = self.flow(release=18)
+        self.assertEqual([line for line in named if line.startswith("lane ")], ["lane portable"])
+        self.assertIn("account cap 4", named[-1])
+
+    def test_flow_and_pulse_commands_take_release(self):
+        from unittest import mock
+        from astrid_dev import _run_task_flow
+        import contextlib
+        import io
+        import task_flow
+
+        seen = []
+        record = lambda workspace, options: seen.append(options) or ["ok"]
+        with mock.patch("otto.config.load_workspace", return_value=self.workspace), \
+                mock.patch.object(task_flow, "task_flow_lines", record), \
+                mock.patch.object(task_flow, "task_pulse_lines", record), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(_run_task_flow(self.workspace.root, ["--release", "18"]), 0)
+            self.assertEqual(_run_task_flow(self.workspace.root, []), 0)
+            self.assertEqual(_run_task_flow(self.workspace.root, ["--lane", "core", "--release", "17"], pulse=True), 0)
+            for bad in (["--release"], ["--release", "x"], ["--release", "0"], ["--release", "17", "--release", "18"]):
+                self.assertEqual(_run_task_flow(self.workspace.root, bad), 2, bad)
+        self.assertEqual([(o.lane, o.release) for o in seen], [(None, 18), (None, None), ("core", 17)])
+        self.assertIn("[--release N]", err.getvalue())
+
 
 class DevTaskFlowReadTests(unittest.TestCase):
     """Flow and pulse share the read-once scope used by task ready, across the whole command."""

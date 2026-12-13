@@ -122,14 +122,20 @@ def _run_task_flow(root, arguments, pulse=False):
     from otto.config import load_workspace
     from task_flow import task_flow_lines, task_pulse_lines
 
-    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
-    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
+    usage = (f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--release N] "
+             "[--hours N]")
+    # --release reads that release's lane briefs and account cap; without it, the lowest Draft release.
+    options = SimpleNamespace(lane=None, release=None, hours=3 if pulse else 24)
     rest = list(arguments)
     try:
         while rest:
             word = rest.pop(0)
             if word == "--lane" and rest and options.lane is None:
                 options.lane = rest.pop(0)
+            elif word == "--release" and rest and options.release is None:
+                options.release = int(rest.pop(0))
+                if options.release < 1:
+                    raise ValueError(usage)
             elif word == "--hours" and rest:
                 options.hours = int(rest.pop(0))
                 if options.hours < 1:
