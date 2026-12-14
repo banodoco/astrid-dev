@@ -758,6 +758,12 @@ def queue(args, permit=None, *, snapshot=None):
             return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
+        if LANDING_CARD.search(card):
+            # Landings (forward-merge, landing PR, by-id comparison) stay with the orchestrator.
+            note = f"LANDING [{number}] {card} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in result["attention"]:
+                result["attention"].append(note)
+            return False
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
                 and (permit is None or f"{number}/{card}" in permit["cards"]))
 
@@ -788,6 +794,10 @@ def queue(args, permit=None, *, snapshot=None):
         result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local))
         result["preview"]["waiting_native"] = waiting_native(local)
     return result
+
+
+# A landing card: LAND-1, LAND-0b, 38-LAND, 90-LAND.
+LANDING_CARD = re.compile(r"(?:^|-)LAND(?:-|$)")
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
