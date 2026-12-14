@@ -118,6 +118,15 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertFalse(d.landing_title(table, "WS-3T"))
         self.assertFalse(d.landing_title(table, "MISSING"))
 
+    def test_card_timeout_is_bounded_and_optional(self):
+        self.assertIsNone(d.card_timeout({}))
+        self.assertEqual(d.card_timeout({"timeout_minutes": 120}), 7200)
+        self.assertEqual(d.card_timeout({"timeout_minutes": 10}), 600)
+        self.assertEqual(d.card_timeout({"timeout_minutes": 240}), 14400)
+        for bad in (9, 241, 0, -5, 60.0, "120", True):
+            with self.assertRaises(ValueError):
+                d.card_timeout({"timeout_minutes": bad})
+
     def test_lane_dispatcher_accepts_both_role_labels(self):
         # New briefs say Dispatcher; briefs written before the rename say Deployer.
         for label in ("Dispatcher", "Deployer"):
