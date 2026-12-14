@@ -1,6 +1,6 @@
 ---
 parent: workspace:astrid-dev:roles/orchestrator/lane-orchestrator
-description: Run the orchestrator check-in for a chat or programmatic dispatcher lane. Resolve proof from a previous holder, blocked tasks and capacity when the account is full.
+description: Run the orchestrator check-in for a chat or programmatic dispatcher lane. Reconcile old proof from a previous holder and blocked tasks when the account is full or out of slots.
 ---
 
 # Orchestrate a dispatcher lane

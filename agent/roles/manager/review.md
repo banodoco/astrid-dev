@@ -1,5 +1,5 @@
 ---
-description: Run the independent reviews declared by a plan. Check the review limit before starting a round, record the verdict and resolve blocking findings after HOLD.
+description: Run a plan’s independent reviews. Check the review limit, record the verdict and resolve a HOLD on the last allowed round.
 ---
 
 # run a plan's reviews

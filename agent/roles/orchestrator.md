@@ -15,7 +15,11 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 **First check.** Read the governing release’s pause, inventory and rulings before the lane’s State and Go. Verify who actually dispatches. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
 
-**First handoff.** If the session is unassigned, request appointment from the Lead. A signing name alone leaves the role vacant. If paused or awaiting go, reply to the sender with the lane, hold and decision needed. Stop before boards, claims, timers or workers. On an authorized first launch, verify [check-ins](../shared/workstreams/check-in.md), address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md). A continuing holder uses the existing cursor and schedule. Preserve the named dispatcher.
+**First handoff.** Preserve the named dispatcher. Choose one path.
+
+- **Vacant, paused or waiting.** If unassigned, ask the Lead to record the appointment. A signing name alone leaves the role vacant. Tell the sender which hold applies and who can lift it. Include the next step after authorization, checking for an existing schedule before setting a timer and reporting the first STATUS to the Lead on the lane board. Stop before boards, claims, timers or workers.
+- **Authorized first launch.** Check for an existing schedule before setting a [check-in](../shared/workstreams/check-in.md). Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
+- **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant.
 
 **Next action within your authority**
 
@@ -155,7 +159,7 @@ Choose the workstream that fits the environment and assignment; these are **path
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
   - [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
   - [Deploy a plan's review](orchestrator/deploy-a-plan-review.md) — Deploy a plan's reviewer when, and only when, the plan's tasks.md has an RS or R review row that is due; every other card is proved by its own focused tests.
-  - [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) — Run the orchestrator check-in for a chat or programmatic dispatcher lane. Resolve proof from a previous holder, blocked tasks and capacity when the account is full.
+  - [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) — Run the orchestrator check-in for a chat or programmatic dispatcher lane. Reconcile old proof from a previous holder and blocked tasks when the account is full or out of slots.
   - [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Supervise plan managers. Check a silent manager’s last post and branch, route independent work and recover stalled sessions without duplicating writers.
 - [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
 <!-- workstreams:end -->

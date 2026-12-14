@@ -1,6 +1,6 @@
 ---
 parent: otto:workstreams/coordination
-description: Take over as a release's Lead from a link and nothing else, and leave the role so the next Lead can do the same.
+description: Replace a release Lead without losing decisions, work or board access. Verify the successor and retire the outgoing duty.
 ---
 
 # Take over as Lead

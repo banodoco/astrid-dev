@@ -80,7 +80,7 @@ Choose the specific operating pattern. Every manager-owned workstream inherits t
 - [reflect on AI Studio lab packets](manager/astra-reflection.md) — Gate each AI Studio lab packet and periodically replan the lab queue, merging accepted work into the lab and keeping the run board current.
 - [run a plan's ChatGPT chats](manager/chatgpt-chats.md) — Run ChatGPT web chats from the Codex app: a plan's task chats and reviews under a lane brief's `chatgpt` option, and report-only research and review chats for scoping and sense checks.
 - [run a loop plan](manager/live-loop.md) — Run a loop plan whose end state is known but whose tasks come from each live round of scenarios, strategist advice and fixes.
-- [run a plan's reviews](manager/review.md) — Run the independent reviews declared by a plan. Check the review limit before starting a round, record the verdict and resolve blocking findings after HOLD.
+- [run a plan's reviews](manager/review.md) — Run a plan’s independent reviews. Check the review limit, record the verdict and resolve a HOLD on the last allowed round.
 - [Run a speed plan](manager/speed.md) — Run a speed plan, a measured loop that traces an action until every second has a named home, fixes the costs that belong here in waves, routes the rest, and stops at the budget or the floor.
 - [Run a sweep plan](manager/sweep.md) — Run a sweep plan, a board of known fixes each with its own failing check, in rolling slots on the plan branch until every item is landed or reclassified.
 - [manage a whole project](manager/whole-project.md) — Manage a complete accepted plan, including worker coordination, tested integration, progress records and project closure.

@@ -1,5 +1,5 @@
 ---
-description: Assign, accept or request a role. Check who can claim a lane, name a release Lead, continue an assignment or hand over to another session.
+description: Volunteer for a role, assign or accept it, name a successor or continue an assignment. Check who can claim a lane or appoint a release Lead.
 skill: true
 parent: otto:workstreams/coordination
 applies_to: leader, orchestrator, manager, worker, dispatcher
