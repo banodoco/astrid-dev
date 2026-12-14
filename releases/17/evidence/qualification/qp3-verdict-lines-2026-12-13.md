@@ -82,3 +82,31 @@ Compared by id against the served Agent run `47052288252` and R16 control Lanes 
 QG-3 check by id (Lead deep-review ruling): the same App commit `bf30631f` has `[chromium-desktop] … capture real Vision roadmap: individual-release` passing in run `47846647282` (48 failures, not in the list) and failing in run `49029984063` (49 failures). The code is the same, so the cause is the live feed, as the dependable lane found. It is a known red tied to the feed, not a regression of the landing.
 
 Owners for the remaining Agent `d096460a` reds (Lead DECISION 7678808034): the two `test_focused_proof.py` ids go to dependable as card QG-6, and are known reds for landing comparisons until it lands (citing `49117125128` and `49142533147`). The `test_engine_custody.py` `[oversize]` and `[redirect]` ids go to core under #4532, as known intermittents for every landing comparison (ruled in 7678252075); core takes a stabilising card after 38-LAND.
+
+## Q1 line, Agent `dfe692b6` on `release/17/main` (13 Dec, 23:00Z)
+
+Push runs: CI `49164626804`, Lanes `49164626799` (landings QG-1 #803, QG-2, QJ-1b #800, HF-4445-17 on top of `d096460a`). Read by id, against the served run `47052288252` and against my `d096460a` read.
+
+**red by id, narrower than `d096460a`.** Unit shards: 5 ids not in the served run: the `test_focused_proof.py` pair (QG-6, owned by dependable), `test_engine_custody.py` `[oversize]` and `[redirect]` (owned by core under #4532, known intermittents), and one new id, `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]`, which dependable also saw on the HF-4445-17 branch run and called intermittent (it flips across heads); it needs a single re-read before it counts as intermittent here. 19 ids red at `d096460a` are green now, among them the `test_fork_abi1_binding_set.py` ids that HF-4445-17 fixes. Lanes: the QG-1 id (`test_shared_redo_rechecks_source_archive_at_acceptance`), the QG-2 id (`test_configured_limit_rejects_before_body_and_digest_error_reaches_agent`) and the capability-parity gate id all pass; integration 1, 2, 4 and opt-in show 0 new ids against the baseline; integration 3 was still running. Darwin: the 13 served ids plus 4 not served: the two known render flakes (#4532) and `test_r13_transitions_and_legacy_phases_change_real_remotion_pixels` and `test_all_supported_provider_routes_are_ready_and_grantable_with_declared_inputs`, which have no earlier read and are not yet classified.
+
+## Rerun classification, Agent `dfe692b6` (14 Dec, Lead GO 22:56Z, one whole-run rerun of CI `49164626804`)
+
+| id | attempt 1 | attempt 2 | class |
+|---|---|---|---|
+| `test_remotion_r13_render.py::test_r13_transitions_and_legacy_phases_change_real_remotion_pixels` (Darwin) | failed | passed | intermittent |
+| `test_provider_manifest_readiness.py::test_all_supported_provider_routes_are_ready_and_grantable_with_declared_inputs` (Darwin) | failed | passed | intermittent |
+| `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (unit shard 4) | failed | failed (`RendererTimeoutError: renderer command timed out after 10 seconds`) | deterministic on this head: card QG-8 |
+
+Darwin attempt 2 shows only the known audio-stream flake (#4532) beyond the 13 served ids.
+
+## Q1 lines, Agent `ca678101` and App `d000dec5` (14 Dec, 02:10Z)
+
+Read by id from push runs: Agent CI `49177066785` and Lanes `49177066850`; App E2E `49176937601`.
+
+- **Agent `ca678101`** (#805, restores the exact-node marker override). **red by id, narrower again.** The `test_focused_proof.py` pair (QG-6) and the custody `[oversize]` and `[redirect]` ids are all green here (custody ids are intermittent, so green once is not a close). Unit shards: 2 ids not in the served run: `test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (card QG-8, dependable started it) and `tests/test_example.py::test_parameter[other]`. The second one is a log artifact, not a failing test: its line is the output of the inner pytest run that the #805 focused-proof test starts (`assert 'other' == 'selected'` is that inner run's expected failure), so it is not counted. Darwin: 13 served ids plus the known audio-stream flake. Lanes integration 1 to 4 and opt-in: 0 new ids vs baseline except the intermittent capability-parity id (`test_every_ready_capability_has_a_passing_family_proof`, passed on `dfe692b6`).
+- **App `d000dec5`** (QJ-1 landing, #448 #449 #450 #452, pins Agent `b03303f6`). **red by id, no change from `3625ad46`.** All six E2E jobs show 0 new and 0 fixed ids against the `3625ad46` read. The quick-journey case is a Lanes job; its read is still to do.
+- **Plan 90 land head: pre-booked.** When the Lead posts LANDING-READY for Plan 90, I read Agent CI and Lanes and the App runs on that head by id, the same way, and post the line within one wake.
+
+## QG-4 closed as not reproduced (Lead RULING 2757 7686822232, 14 Dec)
+
+The four shard-split ids pass on `release/17/main` `ca678101` (CI `49177066785`). QG-4 is blocked as not reproduced. The three ids (`test_three_edit_image_references_are_admitted`, `test_public_cli_log_becoming_unwritable_cannot_block_manager_recovery`, `test_sigkill_in_manager_stop_real_cli_rerun_recovers`) and the custody `[oversize]` id stay on the qualifier's intermittent list. They are not known reds: a landing comparison can excuse them only if they are red on its base by id. The claim release is the holder's step: `task release` refused for the qualifier session (recorded-role), so dependable releases `dependable-QG-4-1`.
