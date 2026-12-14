@@ -758,7 +758,7 @@ def queue(args, permit=None, *, snapshot=None):
             return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
-        if LANDING_CARD.search(card):
+        if landing_card(number, card):
             # Landings (forward-merge, landing PR, by-id comparison) stay with the orchestrator.
             note = f"LANDING [{number}] {card} stays with the orchestrator; the dispatcher never starts a landing card"
             if note not in result["attention"]:
@@ -796,8 +796,22 @@ def queue(args, permit=None, *, snapshot=None):
     return result
 
 
-# A landing card: LAND-1, LAND-0b, 38-LAND, 90-LAND.
-LANDING_CARD = re.compile(r"(?:^|-)LAND(?:-|$)")
+# A landing card's outcome starts "Land ..." or "Partially land ..." after its id
+# (LAND-1, 38-LAND, 90-LAND, LAND-09P). Fix cards named after a landing, such as
+# LAND-0 and LAND-0b ("Fix ... before LAND"), are ordinary work and stay dispatchable.
+LANDING_TITLE = re.compile(r"(?:partially\s+)?land\b", re.IGNORECASE)
+
+
+def landing_card(number, card, root=None):
+    folders = [f for f in sorted((Path(root or ROOT) / "plans").glob("*-*/tasks.md"))
+               if f.parent.name.split("-", 1)[0].isdigit() and int(f.parent.name.split("-", 1)[0]) == int(number)]
+    if len(folders) != 1:
+        return False
+    for row in dev._dev_rows(folders[0].read_text(encoding="utf-8")):
+        if row.task_id == card:
+            title = row.outcome[len(card):].strip() if row.outcome.startswith(card) else row.outcome
+            return bool(LANDING_TITLE.match(title))
+    return False
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
