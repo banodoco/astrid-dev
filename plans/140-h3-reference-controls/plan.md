@@ -30,7 +30,7 @@ Extend [Plan 66](../66-h3-composable-core/plan.md) for per-occurrence data, reus
 
 ## Sequence and readiness
 
-1. **Foundation, 5–8 days.** In parallel, establish a reproducible legacy baseline, define a host-owned binding with two fixtures, and reproduce the runtime and installation constraints. Review the shared contract before clients depend on it.
+1. **Foundation, 5–8 days.** In parallel, record the legacy cutover checklist, define a host-owned binding with two fixtures, and reproduce the runtime and installation constraints. Review the shared contract before clients depend on it.
 2. **Usable feature, 7–11 days.** Wire through immutable shot edits, recipe, inspector and CLI. In parallel implement the adapter, delivery and measured compatibility. Join at an installed multi-reference job.
 3. **Default qualification, 3–5 days plus GPU time.** Exercise the actual default install and upgrade path with candidate pins, prove recovery and qualify a trained H3 workflow before recommending a release.
 
@@ -44,6 +44,6 @@ Deliver the tested Agent, App, Steerable Motion, upstream RAMP, default distribu
 
 ## Completion
 
-A fresh default installation passes the example above. Reopening and editing from the other client preserves the intended occurrences. Both dry run and worker report the effective mapping. A different pack adds an image-only control with no provider-specific H3 or App edit. A competing strength provider requires one explicit choice. Uninstall, update and rollback respect opt-outs, leave ordinary H3 usable and make active saved effects fail with a remedy. Show recovery from an updated old clone using the documented frozen revision. The original examples and dependencies remain available there.
+A fresh default installation passes the example above. Reopening and editing from the other client preserves the intended occurrences. Both dry run and worker report the effective mapping. A different pack adds an image-only control with no provider-specific H3 or App edit. A competing strength provider requires one explicit choice. Uninstall, update and rollback respect opt-outs, leave ordinary H3 usable and make active saved effects fail with a remedy. At cutover, rehearse recovery from an updated old clone using the documented frozen revision. The original examples and dependencies remain available there.
 
 Demonstrate the trained-model result with same-seed comparisons, cost and creator inspection. Prove a requested effect cannot silently disappear or change semantics after a failed call, worker retry or provider change. Attach reproducible installed-path evidence and scoped limitations to the completion PR before any default release.
