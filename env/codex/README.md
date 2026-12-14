@@ -10,11 +10,13 @@ Replace the entire field with this single command. It includes diagnostics. Save
 bash /workspace/astrid-dev/env/codex/install.sh
 ```
 
-**Start skill**
+## Start skill
+
+Paste this text into the separate Start skill field. It handles connection retries before the checkout is accessible. The [Cloud instructions](start.md) then load the [shared machine launch prompt](../launch.md).
 
 > Wait for Cloud startup and confirm shell access. For a transient executor reset or timeout, retry shell access up to five times after 10, 20, 40, 80 and 160 seconds. Once connected, follow /workspace/astrid-dev/env/codex/start.md. Record the initial state, repair safe setup failures and verify recovery. For read-only validation, skip repairs.
 
-**First session check**
+## First session check
 
 > Follow /workspace/astrid-dev/env/codex/validate.md and report the results before changing anything.
 
@@ -36,6 +38,6 @@ Use the [shared Otto environments](../dev/README.md#work-on-otto) from `/workspa
 
 Compare `/workspace/.astrid-cloud-setup` with `/workspace/.astrid-cloud-hook.history` and `~/.astrid-cloud-hook.history`. The receipt belongs to the last attempt to acquire the lock successfully. The histories and installation output also identify attempts that failed before acquiring it. Match entries by attempt ID. A later manual run has its own ID and cannot establish that the published hook worked.
 
-An entry without a finish can mean interrupted execution or incomplete logs. If both histories are absent, check the published Install script and Cloud build log. A skipped hook, a failure before the recorder loaded and discarded files can look identical. Follow the [recovery rules](start.md#recovery-rules) before retrying.
+An entry without a finish can mean interrupted execution or incomplete logs. If both histories are absent, check the published Install script and Cloud build log. A skipped hook, a failure before the recorder loaded and discarded files can look identical. Follow the [recovery rules](../../agent/shared/workstreams/prepare-a-development-environment.md#recover-setup) before retrying.
 
 Doctor verifies local provisioning. Check skill discovery in a fresh session and test product behavior separately. Installation starts no servers or workers. On Linux hosts where PID 1 leaves child processes behind, use `python3 ~/.local/share/astrid-env/codex/reap-children.py node --test scripts/dev-local-workspace.test.mjs` from the selected App checkout.
