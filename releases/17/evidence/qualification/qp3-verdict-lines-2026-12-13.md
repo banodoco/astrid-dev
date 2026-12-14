@@ -88,3 +88,13 @@ Owners for the remaining Agent `d096460a` reds (Lead DECISION 7678808034): the t
 Push runs: CI `49164626804`, Lanes `49164626799` (landings QG-1 #803, QG-2, QJ-1b #800, HF-4445-17 on top of `d096460a`). Read by id, against the served run `47052288252` and against my `d096460a` read.
 
 **red by id, narrower than `d096460a`.** Unit shards: 5 ids not in the served run: the `test_focused_proof.py` pair (QG-6, owned by dependable), `test_engine_custody.py` `[oversize]` and `[redirect]` (owned by core under #4532, known intermittents), and one new id, `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]`, which dependable also saw on the HF-4445-17 branch run and called intermittent (it flips across heads); it needs a single re-read before it counts as intermittent here. 19 ids red at `d096460a` are green now, among them the `test_fork_abi1_binding_set.py` ids that HF-4445-17 fixes. Lanes: the QG-1 id (`test_shared_redo_rechecks_source_archive_at_acceptance`), the QG-2 id (`test_configured_limit_rejects_before_body_and_digest_error_reaches_agent`) and the capability-parity gate id all pass; integration 1, 2, 4 and opt-in show 0 new ids against the baseline; integration 3 was still running. Darwin: the 13 served ids plus 4 not served: the two known render flakes (#4532) and `test_r13_transitions_and_legacy_phases_change_real_remotion_pixels` and `test_all_supported_provider_routes_are_ready_and_grantable_with_declared_inputs`, which have no earlier read and are not yet classified.
+
+## Rerun classification, Agent `dfe692b6` (14 Dec, Lead GO 22:56Z, one whole-run rerun of CI `49164626804`)
+
+| id | attempt 1 | attempt 2 | class |
+|---|---|---|---|
+| `test_remotion_r13_render.py::test_r13_transitions_and_legacy_phases_change_real_remotion_pixels` (Darwin) | failed | passed | intermittent |
+| `test_provider_manifest_readiness.py::test_all_supported_provider_routes_are_ready_and_grantable_with_declared_inputs` (Darwin) | failed | passed | intermittent |
+| `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (unit shard 4) | failed | failed (`RendererTimeoutError: renderer command timed out after 10 seconds`) | deterministic on this head: card QG-7 |
+
+Darwin attempt 2 shows only the known audio-stream flake (#4532) beyond the 13 served ids.
