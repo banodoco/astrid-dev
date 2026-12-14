@@ -5,7 +5,7 @@
 Reviewed against the prepared lane. Clear each wait on evidence from the named producer. Recheck the branch, test access and writer before assignment.
 
 ```text
-R18-0 | WAITING on release resume, lane launch and a named manager for the Lead source inventory and writer reservations
+R18-0 | WAITING on release resume, lane launch and dispatcher activation for the Lead source inventory and writer reservations
 EX-1 | WAITING on R18-0 and Lead acceptance of the integrated H3 donor including retained changes
 EX-2 | WAITING on R18-0 confirmation of the frozen legacy tree for disposable rehearsal
 EX-9 | WAITING on R18-0 workflow inventory and reserved registry writer

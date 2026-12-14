@@ -5,7 +5,7 @@
 **State:** prepared — Release 18 paused. No early start.
 **Go:** Pending
 **Orchestrator:** route S, session unassigned, signing `steerable-motion-orchestrator`. Owns cross-repository migration, pins and installed proof.
-**Reviewer:** a fresh independent high-judgment reviewer requested by the responsible manager for each agreed stop.
+**Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
 **Board:** `board: lane steerable-motion`, open and link at launch.
 
 ## Outcome
@@ -16,16 +16,16 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [141 Steerable Motion extraction](../../../plans/141-steerable-motion-extraction/plan.md) | 18 | R18-0 after launch. EX-2 and EX-9 can start without the H3 donor. EX-1 needs the agreed donor. | Agent and Dev `release/18/plan-141`, Steerable-Motion and poms_packs by pack PR |
-| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-10 stages bundled sources, PK-1 uses fixtures, PK-8 owns the transaction, PK-9 connects Runtime to Agent for PK-3, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | Agent, Runtime, App and Dev `release/18/plan-142` |
-| [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-5 preflight contract. | Agent and Dev `release/18/plan-143`, Steerable-Motion and poms_packs by pack PR |
-| [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3, SM-4 and SM-15 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs EX-5, PK-4 and all four provider proofs. | Agent, App and Dev `release/18/plan-140`, Steerable-Motion and poms_packs by pack PR |
+| [141 Steerable Motion extraction](../../../plans/141-steerable-motion-extraction/plan.md) | 18 | R18-0 after launch. EX-2 and EX-9 can start without the H3 donor. EX-1 needs the agreed donor. | `banodoco/astrid-agent: release/18/plan-141`; `banodoco/astrid-dev: release/18/plan-141`, Steerable-Motion and poms_packs by pack PR |
+| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-10 stages bundled sources, PK-1 uses fixtures, PK-8 owns the transaction, PK-9 connects Runtime to Agent for PK-3, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | `banodoco/astrid-agent: release/18/plan-142`; `banodoco/astrid-runtime: release/18/plan-142`; `banodoco/astrid-app: release/18/plan-142`; `banodoco/astrid-dev: release/18/plan-142` |
+| [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-5 preflight contract. | `banodoco/astrid-agent: release/18/plan-143`; `banodoco/astrid-dev: release/18/plan-143`, Steerable-Motion and poms_packs by pack PR |
+| [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3, SM-4 and SM-15 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs EX-5, PK-4 and all four provider proofs. | `banodoco/astrid-agent: release/18/plan-140`; `banodoco/astrid-app: release/18/plan-140`; `banodoco/astrid-dev: release/18/plan-140`, Steerable-Motion and poms_packs by pack PR |
 
 **Sources.** All listed plan branches are uncut. Before dispatch record reconciled release heads and retained changes in each plan. Compare [inspection pins and rehearsal](../evidence/scoping/steerable-motion.md) with the actual donors. Use the [landing rule](../../../agent/shared/pipeline.md#branches-and-pull-requests). Product release branches feed `release/18/main`. Dev records land by PR to `main`. Steerable-Motion and poms_packs have no release branch. Stage reviewed candidates in isolation and pin the resulting commits from approved PRs to their respective main branches. No pack publication or default-branch cutover during preparation.
 
-**First dispatch after activation.** Managers each reconcile their own R18-0. Launch EX-1, EX-2 and EX-9, PK-1, PK-8 and PK-10, RT-1 and RT-2, SM-3, SM-4 and SM-15 as their own inputs and capacity allow. Missing H3 holds EX-1 and its consumers. Use the recorded donor for staging Retake and synthetic fixtures for independent contract checks. Missing worker access holds SM-3 and live proofs, leaving CPU work available. No stage depends on the entire previous project when a pinned fixture suffices.
+**First dispatch after activation.** The dispatcher starts each plan with R18-0. Ember gathers the inventory. The orchestrator approves the pins and writer assignments for that plan. Launch EX-1, EX-2 and EX-9, PK-1, PK-8 and PK-10, RT-1 and RT-2, SM-3, SM-4 and SM-15 as their own inputs and capacity allow. Missing H3 holds EX-1 and its consumers. Use the recorded donor for staging Retake and synthetic fixtures for independent contract checks. Missing worker access holds SM-3 and live proofs, leaving CPU work available. No stage depends on the entire previous project when a pinned fixture suffices.
 
-**Handoffs.** The orchestrator records the producing commit, fixture digest and consuming run on the lane board. The receiving manager verifies each pin and replays its focused check. Reconcile changed pins before joining.
+**Handoffs.** The orchestrator records the producing commit, fixture digest and consuming run on the lane board. The receiving author verifies each pin and replays its focused check. Reconcile changed pins before joining.
 
 - EX-1 establishes the root pack and `steerable_motion.provider`. EX-7 migrates identities and EX-8 stages NKD and Dials alongside EX-3 hook work. EX-9 isolates discovery, EX-3 carries the admitted workflow identity through execution, and EX-10 moves generator policy out of preflight. After EX-1, [EX-12](../../../plans/141-steerable-motion-extraction/evidence/cleanup.md) simplifies the stock recipe alongside EX-3. Keep SM-2 and SM-5 fixtures isolated and reconcile shared compiler edits on EX-12 before landing. EX-4 joins EX-7, EX-8, EX-11 and EX-12 and replays parity, repeated-file staging and evidence from an independent generator before switching. EX-6 rehearses recovery from the successor README using both pinned ComfyUI demos. EX-5 uses a flat stock fixture. PK-10 builds a reusable source reader against independent fixtures. PK-4 checks the real staged sources after merging 141 into 142. Only generated copies of the host and four children go into poms_packs. Retake remains independently authored there.
 - EX-1 stock fixture → SM-2 discovery. EX-3 hook contract → SM-5 binding on a fixture. Reconcile EX-10 before joining. EX-3 hands Agent engine facts to EX-10, then SM-8 reconciles any additional worker evidence on that revision. Keep SM-8 fixture work independent. 141 owns workflow discovery and execution. 142 consumes admitted metadata through PK-1 and PK-5. PK-6 links the EX-11 example from installed help. Replay the [three responsibilities](../../../plans/141-steerable-motion-extraction/plan.md#vibecomfy-boundary) on the final candidate. Coordinate edits with portable-generation on the shared point and generation files. EX-5 installed stock and rollback pair → PK-4 inventory, RT-3 upgrade and SM-10 defaults. Consume the integrated stock revision before accepting these joins.
@@ -44,15 +44,15 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 
 ## How it runs
 
-**Option:** chatgpt
+**Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) for the lane.
 
 - **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
 - **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
-- **Dispatch.** A named manager for each plan dispatches only its cards using the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Hold unavailable routes. Managers coordinate shared writers with the orchestrator before dispatch.
-- **Proof.** Managers verify task evidence and test the merged tree. The orchestrator verifies full plan results and the installed journey on the joined candidate. The Lead owns release qualification.
-- **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. Managers record independent verdicts and resolve findings before dependent work. Escalate any additional round.
+- **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
+- **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
+- **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
 - **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) after activation. No scheduled work during the pause.
-- **Merges.** Managers own task acceptance. Escalate integration exceptions to the orchestrator and landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
+- **Merges.** The orchestrator owns task acceptance and integration, escalating landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
 ## Check-ins
 
@@ -65,10 +65,48 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 
 - **Orchestrator:** accountable for all four plans and the shared candidate.
 - **Plan boards:** open and link 141, 142, 143 and 140 at launch.
-- **Manager or chat sessions:** 141, 142, 143 and 140 each require a recorded manager before dispatch. Unassigned while prepared.
+- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. At most 4 open writers and 4 new starts per tick across all routes, subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
+- **Programmatic dispatch:** on
+- **Ember:** on, at most 4 workers within the shared limits.
+- **Dispatch routes:** N on Muse Ember 1.1 Standard, X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
 - **Reviewer:** one independent reviewer per agreed review.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
+
+## Worker routes
+
+Owner selection, 14 December 2026. Record the [actual bindings](../../../agent/shared/run-contract.md#routing-and-bindings) and capacity on the run board. This configures the prepared lane only.
+
+| Route | Work | How to run it |
+| --- | --- | --- |
+| N · 37 | Bounded implementation, inventories and checks | Ordinary pass with `muse-ember-1.1` Standard, Contributor off, clean HOME. |
+| X · 7 | EX-7, EX-4, PK-8, RT-3, SM-5, SM-8, SM-16 | Supervising parent runs GLM 5.4 via Modal with the [GLM runner](../../../scripts/glm_runner.py). |
+| S · 1 author | SM-2 reference contract | Use `codex exec` with `gpt-6.3-astra` at `medium`. Supervise the external pack checkout as described below. |
+| S · 5 reviews | 140 RS1 and one R per plan | Orchestrator starts fresh read-only `codex exec` reviews on `gpt-6.3-astra` at `medium` outside the author queue. Exclude authors and their helpers from reviewing their work. |
+
+Give X and S authors and reviewers fresh Ember helpers for fact finding, mechanical work and checks. The parent can supply helpers to an isolated worker. Count helpers against available capacity. Keep design, final changes, acceptance and review judgments with the responsible lead. Record actual models, efforts and helper contributions with each result.
+
+**Permit at activation.** Use the [per-route bindings](../../../docs/task-dispatch.md#bind-x-and-s-per-route) below in an expiring local permit for the dispatcher. Substitute the verified private Modal ID for GLM 5.4 and the absolute path to the approved private Codex provider config (mode 0600) before preflight. Use the config’s environment variable name for `key_env`. `default` denotes the GLM runner's provider default. Keep the permit and provider details off GitHub.
+
+```json
+{
+  "session": "steerable-motion-deployer",
+  "routes": {
+    "X": {"transport": "native", "model": "${GLM_MODEL}", "effort": "default"},
+    "S": {"transport": "cli", "model": "gpt-6.3-astra", "effort": "medium",
+          "codex_config": "${ASTRA_CODEX_CONFIG}", "key_env": "${ASTRA_KEY_ENV}"}
+  }
+}
+```
+
+1. Check the current go, brief hash, expiry and card grants. Preflight the ordinary pass for N and eligible S authors and the supervised `--native-parent` pass for X with the same permit and state. Omit the shared Astra fallback and `--native-astra`. Keep reviews, landings and multi-repository changes out of automated author grants. For cross-repository cards, split into single-repository grants at reconciliation or supervise the same route directly with one recorded holder.
+2. Take each waiting handoff immediately. For X, pass its worktree, prompt file and holder label to `scripts/glm_runner.py run` with one shared ledger, approved ceiling and output file. Verify the returned model and settled charge. Relay the result to the original holder. Hold mismatches or uncertain charges for reconciliation.
+3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) blocks starts from 16 December 2026 at 07:14 UTC, including helpers. Hold affected work pending renewed terms or an explicit route decision. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
+
+**Astra execution.** Check the host model and effort before launch. The shared Astra route hardcodes xhigh for S. The explicit CLI binding above preserves medium for eligible authors. A normal interactive login alone does not configure this private provider route.
+
+- **SM-2.** At reconciliation, verify the recorded target and hosted `focused-proof.yml` workflow. The external Steerable-Motion pack currently has neither a plan branch nor this workflow. Keep its change out of the automatic queue. After activation and reservation, the orchestrator runs `codex exec --ephemeral --model gpt-6.3-astra -c 'model_reasoning_effort="medium"' --sandbox workspace-write -` in the isolated pack checkout with the bounded author prompt on stdin. Verify the resulting diff, focused tests and pinned revision before handoff. Never redirect a pack change to Dev to make it eligible.
+- **Reviews.** Follow the [independent review procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). When due, the orchestrator checks the remaining budget, records `review start` with a fresh identity and exact ranges, then runs `codex exec --ephemeral --model gpt-6.3-astra -c 'model_reasoning_effort="medium"' --sandbox read-only -` with the review brief, fresh helper evidence and pinned diff. Check the returned evidence and record `review verdict` once. Never grant a review an author permit or auto-accept the result.
 
 ## Standing rulings
 

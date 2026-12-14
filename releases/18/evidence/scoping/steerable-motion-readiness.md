@@ -16,7 +16,7 @@ Release 17 is still draft. The [landing rule](../../../17.md#rulings) and [H3 qu
 | [126 Agent](https://github.com/banodoco/astrid-agent/tree/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64), [App](https://github.com/banodoco/astrid-app/tree/a19f08f03d817af4ff6483c7160af98653c2401b) and [recast](https://github.com/banodoco/astrid-agent/tree/c2a0f365cb4a28d90e4b4436516ad7d3352c6bec) | Stage fixtures only. Neither inspected App release head has ShotPlanCard. Require the reconciled Agent, Runtime and App contract and inspector before integrating edits. Port the recipe path once with the 126 R18-TAGS owner. Distinguish the close-up guidance in 67 CS-17 from the separate recast work. |
 | [47 fixtures](https://github.com/banodoco/astrid-agent/tree/74fb98e708008dcddb35d91df772612fe63ac4dd) and [107](https://github.com/banodoco/astrid-agent/tree/942cef2a0dd31aed680926fde219e3a4284698a9) | Coordinate point rename with the portable fixture owner. Default to single-pass. Exclude HP-8 until handed off. Check 125/128 against the [carry record](../../../17/cut-and-carry.md) before relying on any renderer additions. |
 
-The H3 lane supplies the reconciled donor or a list of retained changes with the Lead's decision. Never replace the integrated release with one of these branches. Each manager refreshes their inputs at R18-0 and records the exact forward merges and outstanding work. Missing inputs hold only their consumers.
+The H3 lane supplies the reconciled donor or a list of retained changes with the Lead's decision. Never replace the integrated release with one of these branches. The orchestrator verifies each plan’s updated inputs at R18-0 and records the exact forward merges and outstanding work. Missing inputs hold only their consumers.
 
 ## Generator
 

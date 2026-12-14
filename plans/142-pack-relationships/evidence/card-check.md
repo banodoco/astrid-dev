@@ -5,7 +5,7 @@
 Reviewed against the prepared lane. Clear each wait on evidence from the named producer. Recheck the branch, test access and writer before assignment.
 
 ```text
-R18-0 | WAITING on release resume, lane launch and a named manager for the Agent, Runtime and App revisions and Plan 47 ownership check
+R18-0 | WAITING on release resume, lane launch and dispatcher activation for the Agent, Runtime and App revisions and Plan 47 ownership check
 PK-1 | WAITING on R18-0 registry and caller fixture inputs
 PK-10 | WAITING on R18-0 source reader baseline and writer reservation
 PK-8 | WAITING on R18-0 transaction baseline and writer reservation. Stage on fixtures before EX-7 integration

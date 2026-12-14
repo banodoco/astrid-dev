@@ -5,7 +5,7 @@
 Reviewed against the prepared lane. Clear each wait on evidence from the named producer. Recheck the branch, test access and writer before assignment.
 
 ```text
-R18-0 | WAITING on release resume, lane launch and a named manager for the reviewed worker, shot and provider input inventory
+R18-0 | WAITING on release resume, lane launch and dispatcher activation for the reviewed worker, shot and provider input inventory
 SM-2 | WAITING on R18-0 and 141 EX-1 staged root and point contract
 SM-3 | WAITING on R18-0 worker identity and approved isolated test worker
 SM-4 | WAITING on R18-0 confirmed upstream and CPU fixture pins
