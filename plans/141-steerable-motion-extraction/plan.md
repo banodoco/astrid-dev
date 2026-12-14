@@ -55,11 +55,17 @@ Organize by responsibility. A request enters through the workflow hook. Generati
 
 ### VibeComfy boundary
 
-Steerable Motion is an ordinary contributor to `vibecomfy.workflows`. Astrid's VibeComfy pack must run an unrelated generator without knowing either generator's name. Keep the public `h3` entry. Steerable Motion owns H3 timing, input interpretation, graph construction, provider composition and result policy. The host owns generic discovery, job context, source verification, execution and evidence. Derive each call from the admitted contribution. No production dispatch by generator name, graph node substring, donor import, hard-coded job folder or private receipt label.
+Steerable Motion contributes the public `h3` entry through `vibecomfy.workflows`. Use one [authoring path](evidence/workflow-authoring.md#start-here) from a standalone recipe to an installed generator.
 
-Follow the [declaration and isolation tests](evidence/vibecomfy.md). Distinguish the Astrid pack dependency from the Python distribution actually imported. Keep exact source selection in the supported engine recipe. Reuse the existing point and injected helpers. Add only facts that cannot be conveyed today. An independent author should be able to start with a single ready template and add hooks progressively.
+| Where a change belongs | Responsibility | Example with one image placed twice |
+| --- | --- | --- |
+| VibeComfy Python SDK | Construct, edit, validate and compile a workflow. Own the canonical workflow bundle format. | Wire both inputs and preserve their connections on reload. |
+| Astrid, including its VibeComfy pack | Discover the selected pack, bind the job, stage media, run the engine and verify the returned files. Own the managed media archive and execution record. | Store the bytes once. Retain two bindings with separate lineage through local and remote preparation. |
+| Steerable Motion and its providers | Interpret the shot, compose H3 nodes, apply provider rules and decide timing and output composition. | Keep the two occurrences distinct. RAMP can change the second strength without touching the first. |
 
-Make [one recipe work standalone and installed](evidence/workflow-authoring.md). VibeComfy owns reusable graph operations. The Astrid integration handles job files and binding verification for any generator. Steerable Motion owns H3 recipes and provider policy. Require the documented minimal dynamic result to work through execution. [Share the managed asset writer and finish helper](evidence/shared-capabilities.md) in Astrid. Two references to the same file keep distinct controls and lineage. Pack authors can replace an output and return evidence without a custom list. Keep engine facts scoped to each invocation.
+Keep template-only use free of hooks. A variable graph adds a deterministic adapter returning the workflow, bindings and plan. Use the [injected helpers](evidence/shared-capabilities.md) only where needed. A recipe must never need an Astrid registry, a private host import or knowledge of job directories. Pass engine facts per invocation. The host verifies evidence against the final file and job attempt.
+
+Follow the [declaration and isolation tests](evidence/vibecomfy.md). Distinguish the pack dependency from the imported Python distribution. Keep the exact SDK pin in the engine recipe. Derive calls from the admitted contribution. Reject production dispatch by generator name, graph node substring, donor import, hard-coded job folder or private receipt label. Keep H3 timing and provider rules out of the shared helpers. Prove a second use before expanding the SDK.
 
 ### Simplify the extracted pack
 
