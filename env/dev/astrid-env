@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY
+here="$(dirname -- "$(readlink -f -- "$0")")"
+export ASTRID_WORKSPACE="$(cat "$here/workspace")"
+export ASTRID_RELEASES="${ASTRID_RELEASES:-$(cat "$here/releases")}"
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  echo 'Installed commands: doctor (verify this profile), path (print the physical snapshot directory)'
+fi
+if [[ ${1:-} == path ]]; then
+  if (( $# != 1 )); then echo 'Usage: path' >&2; exit 2; fi
+  current="$ASTRID_RELEASES/current"
+  if [[ ! -L $current || ! -f $current/snapshot.json ]]; then
+    echo 'No selected snapshot.' >&2
+    exit 1
+  fi
+  exec readlink -e "$current"
+fi
+if [[ ${1:-} == doctor ]]; then
+  if (( $# != 1 )); then echo 'Usage: doctor' >&2; exit 2; fi
+  exec bash "$here/doctor.sh"
+fi
+exec python3 "$here/releases.py" "$@"

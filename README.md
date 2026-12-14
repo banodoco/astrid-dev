@@ -33,4 +33,4 @@ agent/start.md. Find existing work before proposing
 anything new, and help me make and verify a meaningful contribution.
 ```
 
-[Contributing directly](CONTRIBUTING.md) · [Report an issue](https://github.com/banodoco/astrid-dev/issues/new)
+[Contributing directly](CONTRIBUTING.md) · [Development setup](agent/shared/workstreams/prepare-a-development-environment.md) · [Report an issue](https://github.com/banodoco/astrid-dev/issues/new)
