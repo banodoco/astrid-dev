@@ -18,7 +18,11 @@ skill: true
 
 Verify the named assignment, scope, brief, authority and reporting destination. If any are unclear, [resolve the assignment](take-a-role.md) first. For a replacement, finish the transfer checks before activating the successor. A continuing holder keeps the existing board and cursor.
 
-**Standby exit.** You may prepare an idle session and record an authorized appointment during a pause. Confirm standby and stop before operational setup, schedules, claims and launch. Check the release ruling before the lane state and latest authority. A running brief alone cannot override a pause.
+**Standby exit.** Check the release ruling before the lane state and latest authority. A running brief alone cannot override a pause. You may prepare an idle placeholder and record an authorized appointment. Stop before schedules, claims and launch.
+
+**Pending lane go.** Withhold the launch line even if validation passes. Report the actual State and Go to the requester. Include this sentence verbatim so they know whose approval counts and where to put it.
+
+> Please record the owner’s own words in the lane brief’s **Go** field and confirm that **State** is running.
 
 ## Outcome
 
@@ -48,7 +52,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Release Lead:** verify appointment on the release page, read the governing decisions and confirm what is authorized now. A mandate to scope the release permits planning only.
-   - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its State is `running` and its `**Go:**` records the owner’s own words. If either fails, withhold the launch line and report the actual failing fields. For example, “Launch held. State is prepared and Go is Pending. Please record the owner’s own words in the brief’s Go field and confirm State is running.” An idle placeholder may wait.
+   - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its State is `running` and its `**Go:**` records the owner’s own words. If any check fails, withhold the launch line and report each failing line. For a missing or pending go include the [required reply](#when-to-use).
    - **Plan outside a lane:** after fetching and merging the Run start record, run `python3 scripts/astrid_dev.py run check-start <PP>` from the fetched `main` checkout. It selects uniquely from `origin/main`, verifies the local plan and inputs match that pinned tree, and checks the declaration's structure; any lane brief it points to is also validated from the same pinned tree. Then verify that `Run start` names this session as accountable and carries the owner's go. **Hosted Codex delegate:** run the same selected-plan check; verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go. Preserve the host's identity as accountable.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any plan assignment:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
@@ -178,7 +182,7 @@ A standby session reports its role and stop without taking operational actions. 
 - the brief is missing from `origin/main` or is not merged;
 - its check fails (`lane-briefs` for a lane brief, the plan's check otherwise);
 - a plan's selected `Run start` fails `python3 scripts/astrid_dev.py run check-start <PP>` after the record is fetched and merged;
-- a lane brief’s State is not `running` or its `**Go:**` lacks the owner’s own words. Name the failing fields and the exact missing authorization in the refusal;
+- a lane brief’s State is not `running` or its `**Go:**` lacks the owner’s own words. Report the failing fields and include the [required reply](#when-to-use) for a missing go;
 - a plan outside a lane has no `Run start` line naming this session as accountable with the owner's go; for a hosted Codex delegate, refuse unless it can verify that `Run start` names its actual accountable host and that the host delegated this work within the recorded go;
 - a worker's card names no route, no proof or no manager, or a dependency is not merged;
 - the plan is in another active lane;
