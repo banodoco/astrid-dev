@@ -1,8 +1,22 @@
 # Shared worker environment
 
+## Multi-repository development
+
+Use the [Codex Cloud setup](codex/README.md) for a full development machine with agent tools, editable Otto and generated skills. For just the product on Linux x86_64, run the shared installer from `astrid-dev` with Git, Python 3.11+, uv, Node 22+ with npm, FFmpeg and Chromium available.
+
+```bash
+bash env/dev-setup.sh                 # latest opened, unpaused release
+bash env/dev-setup.sh 18              # alternatively, select release 18
+source ../astrid-releases/current/activate.sh
+```
+
+The installer fetches `release/<number>/main` for App, Agent, Runtime and VibeComfy into a separate snapshot beside `astrid-dev`. It prepares editable Python packages, frontend dependencies and the Remotion registry before switching `current`. Run `python3 env/dev/releases.py list` to see release states. Override the snapshot directory with `ASTRID_RELEASES`. These integration heads can differ from the Agent pins recorded in `snapshot.json`.
+
+## Single-repository workers
+
 Setup and test scripts that any Astrid project's worker can run in a **single-repository cloud session**. Plans reference these scripts instead of keeping their own copies.
 
-## Rules every script here follows
+### Rules for single-repository scripts
 
 - **Run from the product checkout root.** The script builds `<checkout>.env/` next to the checkout, never inside it.
 - **Other repositories come only from git,** at the commit the product checkout pins (for example `runtime.lock.json` or `VIBECOMFY_ENGINE_REVISION`), and each fetch checks the SHA. Nothing downloads a GitHub archive: a cloud session's GitHub proxy only serves archives for its attached repository.
