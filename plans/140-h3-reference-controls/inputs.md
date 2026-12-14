@@ -1,4 +1,4 @@
-# Inputs — Steerable Motion for Astrid
+# Inputs — Steerable Motion reference controls
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
@@ -8,9 +8,9 @@
 
 **Prior art:** Plan 66 provides the single typed compiler. [Schema](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/schemas/request.v2.json#L65-L76) and [normalization](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/request_v2.py#L666-L687) do not give references a strength field with durable internal identity. [Socket preparation precedes final reference binding](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/compile.py#L1741-L1769). Plan 126's [recipe](https://github.com/banodoco/astrid-agent/blob/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64/astrid/packs/h3_av/docs/recipes/references.json#L28-L86) maps motion to a guide. Its [projection](https://github.com/banodoco/astrid-agent/blob/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64/astrid/core/generation/templates.py#L90-L123) only copies declared fields. Add a true video reference choice and preserve guide behavior.
 
-**Approach:** A single global parameter cannot address two uses of one asset. Forking the compiler or building an arbitrary node graph language duplicates existing work. Reuse [provider admission](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/contributions.py#L188-L238) and [Plan 116's selected binding precedent](https://github.com/banodoco/astrid-agent/blob/d4d4ab1d6940d660c571fd76f112003699241330/astrid/packs/h3_av/shared/contributions.py#L743-L763). Keep one control schema per target, one host resolver, one adapter call per active pass. The pack remains separately authored in Steerable Motion. Default distribution follows the existing atomic group.
+**Approach:** A single global parameter cannot address two uses of one asset. Forking the compiler or building an arbitrary node graph language duplicates existing work. Reuse [provider admission](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/contributions.py#L188-L238) and [Plan 116's selected binding precedent](https://github.com/banodoco/astrid-agent/blob/d4d4ab1d6940d660c571fd76f112003699241330/astrid/packs/h3_av/shared/contributions.py#L743-L763). Keep one control schema per target, one host resolver, one adapter call per active pass. Author the RAMP adapter separately in poms_packs. Default distribution follows the existing atomic group.
 
-**Pack boundary.** Steerable Motion owns all H3-specific behavior. Astrid includes the external `h3_av` host and the independently removable `h3_ramp` companion. The original source path `astrid/packs/h3_av` below identifies the donor only. Transfer ownership once. Avoid an Agent fork, a permanent duplicate host or a second registration. Keep the upstream RAMP implementation separately pinned. Preserve the existing `vibecomfy` dependency, NKD default and H3 provider namespace. The pack must be usable from its own reviewed Git subpath and via default distribution.
+**Pack boundary.** Steerable Motion owns all H3-specific behavior. Astrid includes the external `steerable_motion` host and the independently removable `ramp` companion. The original source path `astrid/packs/h3_av` below identifies the donor only. Transfer ownership once. Avoid an Agent fork, a permanent duplicate host or a second registration. Keep the upstream RAMP implementation separately pinned. Preserve the existing `vibecomfy` dependency, NKD default and new `steerable_motion.provider` namespace. The pack must be usable from its reviewed repository root and via default distribution.
 
 **Challenge:** Reviewed — [Independent scope check](./evidence/sense-check.md) against 335d1ec321e323e5567594bd05a774ca69a134ef accepted the scope. Four nonblocking changes adopted. This initial review predates the expanded host boundary. See the follow-up in the same report. See the [Release 18 split and rehearsal](../../releases/18/evidence/scoping/steerable-motion.md) for the current boundaries.
 
@@ -29,7 +29,7 @@
 - D2 · 14 December 2026 · Owner, follow-up in the same scope discussion · Use the existing Steerable Motion repository as the next version, retain and link its original code. Plan the transition only. No branch changes, release or implementation now.
 - D3 · 14 December 2026 · Owner, scope clarification · Breaking ComfyUI Manager compatibility is acceptable. Keep the legacy source accessible without maintaining the old node entry points on main.
 
-- D4 · 14 December 2026 · Owner, H3 repository clarification · Make Steerable Motion the independently maintained H3 audiovisual pack included by Astrid. This supersedes the earlier provider-only placement. Plan for separate host and companion subdirectories in the same repo.
+- D4 · 14 December 2026 · Owner, H3 repository clarification · Make Steerable Motion the independently maintained H3 audiovisual pack included by Astrid. This supersedes the earlier provider-only placement. The [subsequent identity decision](../141-steerable-motion-extraction/plan.md#identity-cutover) supersedes the original layout.
 
 - D5 · 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Place all four outcomes together. SM-0, SM-1, SM-13, SM-14, the stock install and legacy handoff move to 141. Keep reference controls, RAMP and qualification here.
 
@@ -39,21 +39,21 @@ Research baseline [Agent R17 cc6087ef](https://github.com/banodoco/astrid-agent/
 
 [Plan 141](../141-steerable-motion-extraction/inputs.md#source-identities) owns the external package transition and rollback. Consume its tested stock candidate and record the exact revision with the joined proof.
 
-**Distribution.** [Current release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the default group. Generate byte-verifiable release snapshots of the installable `h3_av/` and `h3_ramp/` subtrees in [poms_packs](https://github.com/banodoco/poms_packs), beside NKD and Astrid Motion, from a reviewed upstream commit. Record origin, source and distributed tree digests, node pin and license. Never maintain a second editable copy. Publish the dedicated H3 worker node revision first. Then pin that immutable revision in the RAMP companion in a later commit so the manifest never needs to predict its own commit hash. If the integrated installer supports equivalent atomic independent pins, use that instead. Release preparation and consent freeze the full bundle. On interrupted staging keep the prior bundle, retry by digest and respect removal. The separate node install uses ordinary workflow setup only on selection.
+**Distribution.** [Current release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the default group. Generate byte-verifiable release snapshots of the Steerable-Motion root as `steerable_motion/` alongside the independently authored `ramp/` pack in [poms_packs](https://github.com/banodoco/poms_packs), beside NKD and Astrid Motion, from a reviewed upstream commit. Record origin, source and distributed tree digests, node pin and license. Never maintain a second editable copy. Publish the dedicated H3 worker node revision first. Then pin that immutable revision in the RAMP companion in a later commit so the manifest never needs to predict its own commit hash. If the integrated installer supports equivalent atomic independent pins, use that instead. Release preparation and consent freeze the full bundle. On interrupted staging keep the prior bundle, retry by digest and respect removal. The separate node install uses ordinary workflow setup only on selection.
 
 ## References
 
 **Client fixtures.** Capture discovery and edits as versioned data in SM-2. Example discovery row for a configured strength provider and corresponding edit request follow. The edit returns the new revision or a conflict without changing other inputs. Derive fields from the admitted contribution. Never let a client set applicability or the provider pin.
 
 ```json
-{"input_id":"street","component":"image","intent":"reference.strength","provider":"h3_ramp.strength","availability":"available","schema":{"type":"number","minimum":0,"maximum":1,"default":1},"value":0.65}
+{"input_id":"street","component":"image","intent":"reference.strength","provider":"ramp.strength","availability":"available","schema":{"type":"number","minimum":0,"maximum":1,"default":1},"value":0.65}
 {"shot_occurrence":"shot-7","input_id":"street","component":"image","control":"reference.strength","value":0.4,"expected_revision":"r12","request_id":"edit-9"}
 ```
 
-**Proposed contract, illustrative only.** An admitted `h3_av.provider` contribution advertises the intent `reference.strength`, qualified kind `h3_ramp.strength`, supported modalities, neutral default, bounds, help and presentation via the existing parameter schema machinery. Specialists use qualified control names. One binding carries only a provider's values plus the complete expected slot layout. No file paths or workflow handles come from authored JSON.
+**Proposed contract, illustrative only.** An admitted `steerable_motion.provider` contribution advertises the intent `reference.strength`, qualified kind `ramp.strength`, supported modalities, neutral default, bounds, help and presentation via the existing parameter schema machinery. Specialists use qualified control names. One binding carries only a provider's values plus the complete expected slot layout. No file paths or workflow handles come from authored JSON.
 
 ```yaml
-reference_providers: {reference.strength: h3_ramp.strength}
+reference_providers: {reference.strength: ramp.strength}
 media:
   - {id: actor, asset: actor.png, role: reference, modality: image}
   - {id: street, asset: street.png, role: reference, modality: image, strength: 0.65}

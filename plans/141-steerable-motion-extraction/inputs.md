@@ -8,7 +8,7 @@
 
 **Prior art:** [H3 manifest](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/pack.yaml#L27-L31) already owns the generation entry and recommends NKD. Isolated checks found missing external pack API compatibility, refused missing VibeComfy and rejected duplicate host IDs. A trial API declaration only passed the narrow compatibility check. [Plan 47](../47-pack-stress-tests/tasks.md) supplies the installer fixture pattern.
 
-**Approach:** Copy the verified donor once and keep a single editable origin. Reuse the existing atomic installer with reviewed release snapshots. A second wrapper pack would duplicate identity. A Git submodule alone would leave the built-in imports and worker cache unchanged.
+**Approach:** Move the verified implementation to one root pack. Retire the donor name and organize modules by responsibility. Reuse the existing atomic installer with reviewed release snapshots. A second wrapper pack would duplicate identity. A Git submodule alone would leave the built-in imports and worker cache unchanged.
 
 **Challenge:** Reviewed — [prior host review](../140-h3-reference-controls/evidence/sense-check.md) called for observable worker switching. Track the split and its cross-plan dependencies in the [lane review](../../releases/18/evidence/scoping/steerable-motion.md).
 
@@ -22,9 +22,11 @@
 
 - D1 · 14 December 2026 · [Owner direction](https://github.com/banodoco/astrid-dev/issues/4790#issuecomment-7708438722) and [lane ruling](../../releases/18.md#rulings) · Use the existing repository for the independent H3 pack. Keep the ComfyUI version recoverable. A breaking Manager update is acceptable. Plan the transition only.
 
+- D2 · 14 December 2026 · [Owner clarification](../../releases/18.md#rulings) · Steerable Motion replaces h3_av outright. The root manifest, new identity and independent companion sources implement that direction. Earlier guidance to preserve the old package ID is superseded.
+
 ## Source identities
 
-The H3 donor above and [Agent R18 104514d2](https://github.com/banodoco/astrid-agent/commit/104514d22d08c4533f7c78c0736168b990ec87d8) are research snapshots. Refresh release heads, legacy main, provider pins and retained donor changes before writing product code. Record actual base SHAs and landing refs for Agent and Steerable-Motion with the Lead. Use `release/18/plan-141` into `release/18/main` in release-branch repositories and the [landing rule](../../agent/shared/pipeline.md#branches-and-pull-requests) elsewhere. Stage [poms_packs](https://github.com/banodoco/poms_packs) snapshots in scratch. [Release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the group. Preserve NKD and Astrid Motion pins and prove the distributed H3 digest matches its origin.
+The H3 donor above and [Agent R18 104514d2](https://github.com/banodoco/astrid-agent/commit/104514d22d08c4533f7c78c0736168b990ec87d8) are research snapshots. Refresh release heads, legacy main, provider pins and retained donor changes before writing product code. Record actual base SHAs and landing refs for Agent and Steerable-Motion with the Lead. Use `release/18/plan-141` into `release/18/main` in release-branch repositories and the [landing rule](../../agent/shared/pipeline.md#branches-and-pull-requests) elsewhere. Stage [poms_packs](https://github.com/banodoco/poms_packs) snapshots in scratch. Land updated companion declarations by reviewed pack PR before switching the default bundle. [Release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the group. Update NKD to its reviewed compatible revision and keep unrelated pins unchanged. Record the mapping from the reviewed root tree to the distributed steerable_motion directory and verify identical installable contents.
 
 ## References
 

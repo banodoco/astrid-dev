@@ -17,7 +17,7 @@ These are observed remote heads on the planning date. Refresh on resume. The Age
 
 The owner selected one Release 18 lane over two release windows. Splitting the work across existing H3, portable generation and timeline lanes would divide ownership of one installed bundle and its rollback. The current H3 lane continues to own its existing plans. This lane consumes its handoff. No change to prior holds or running assignments.
 
-Estimate 18–32 engineering days plus authorized live work. Extraction 5–8, relationship management 2–4, Retake 3–6 and reference controls 8–14 including 3–5 for the provider. This assumes a reusable App transport and a worker that can deliver the adapter and report actual application. Revisit affected estimates if either fails. No GPU or publication authority follows.
+Estimate 20–36 engineering days plus authorized live work. Extraction 7–12 (includes 2–4 for retiring the old namespace, reorganizing the source and coordinating add-on migration), relationship management 2–4, Retake 3–6 and reference controls 8–14 including 3–5 for the provider. This assumes a reusable App transport and a worker that can deliver the adapter and report actual application. Revisit affected estimates if either fails. No GPU or publication authority follows.
 
 ## Independent review and rehearsal
 
@@ -32,3 +32,9 @@ Estimate 18–32 engineering days plus authorized live work. Extraction 5–8, r
 **Counterexample.** Two independent passing default snapshots could restore embedded Retake or lose opt-outs. Serialize the manifest changes, regenerate from one combined tree, and have the orchestrator compare clean and upgraded installs on that exact candidate. Check direct and Retake results after duplicate-media reorder, independent audio edits and removal. Withhold unverified live results and the RAMP default. A scope cut remains an owner decision.
 
 These checks rehearse the written plan. Product testing and launch remain outstanding.
+
+## Identity amendment
+
+The original review preceded the owner's decision to retire the old identity. An isolated metadata check with Agent's validator and the donor manifest renamed to `steerable_motion` with trial API 2.0 accepted both the new ID alone and the new ID with the old ID present. The old duplicate-ID check therefore cannot protect the cutover. Reject simultaneous selectable hosts before activation.
+
+The NKD, Experiments and Dials dependency fixtures failed with `missing_dep` against the new host until retargeted. A synthetic staged contribution passed under `steerable_motion.provider` and failed as an unknown point under `h3_av.provider`. Discovery accepted an explicit pack root. These probes exercise metadata and discovery only. EX-7 and EX-4 must verify full provider admission, upgrades, collisions and rollback. Validate the real source checkout name separately from its installed ID.

@@ -18,13 +18,13 @@
 
 ## Outcome and scope
 
-Install `retake` as a workflow alongside `h3_av` from Steerable-Motion. The user starts Retake to plan a scene, prepare materials, choose a method, compare takes and finish the edit. Keep existing users' access through the split. For a picture edit, choose an advertised H3 recipe and check its required inputs before requesting a job. Keep and voice-only paths leave the picture unchanged and never provision H3 weights.
+Install `retake` from poms_packs as an independent workflow that calls `steerable_motion`. The user starts Retake to plan a scene, prepare materials, choose a method, compare takes and finish the edit. Keep existing users' access through the split. For a picture edit, choose an advertised H3 recipe and check its required inputs before requesting a job. Keep and voice-only paths leave the picture unchanged and never provision H3 weights.
 
 Retake owns creative guidance. Astrid owns project documents, media, jobs and approval state. Steerable Motion owns generation and technical validation. Defer a general workflow engine, alternative generators and a bespoke Retake editor.
 
 ## Existing work and decision
 
-The [source evidence](inputs.md#planning-evidence) identifies the embedded skills, installed names and shot advice that need to move together. Moving just the folder breaks installed links. A sibling pack provides an independent entry and removal path while retaining one public H3 route. The [owner selected one Release 18 lane](../../releases/18.md#rulings).
+The [source evidence](inputs.md#planning-evidence) identifies the embedded skills, installed names and shot advice that need to move together. Moving just the folder breaks installed links. A separate pack provides an independent entry and removal path while retaining one public H3 route. The [owner selected one Release 18 lane](../../releases/18.md#rulings).
 
 ## Sequence and readiness
 
