@@ -48,6 +48,7 @@
         "scripts/test_checks.py",
         "scripts/test_ci_selection.py",
         "scripts/test_ci_shards.py",
+        "scripts/test_codex_cloud.py",
         "scripts/test_codex_runner.py",
         "scripts/test_dev_transitions.py",
         "scripts/test_dispatch_accept.py",
@@ -328,6 +329,7 @@
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_ci_compare.py",
+        "scripts/test_codex_cloud.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_sweep_check.py"
       ]
