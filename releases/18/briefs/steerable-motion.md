@@ -10,7 +10,7 @@
 
 ## Outcome
 
-Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and Context Smashing as [four removable defaults](../evidence/scoping/steerable-motion-subpacks.md). Revise a shot through Retake, adjust one placement through RAMP and blend paired inputs with Omni Reference Blend. Preserve existing projects and individual choices. The [joined installed journey](../qualification.md#steerable-motion) must work on one candidate.
+Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and Context Smashing as [four removable defaults](../evidence/scoping/steerable-motion-subpacks.md). Revise a shot through Retake, adjust one placement through RAMP and blend paired inputs with Omni Reference Blend. Preserve existing projects and individual choices. [Remove LanPaint entirely](../../../plans/141-steerable-motion-extraction/evidence/cleanup.md#remove-lanpaint-completely) from the new host and defaults. Keep native masked and full-frame editing. The [joined installed journey](../qualification.md#steerable-motion) must work on one candidate.
 
 ## Plans and order
 

@@ -83,6 +83,6 @@ An independent scope check of the four-default amendment identified two fixture 
 
 The [VibeComfy review](../../../../plans/141-steerable-motion-extraction/evidence/vibecomfy.md) adds EX-9, EX-10 and EX-11 before switching the default.
 
-[EX-12](../../../../plans/141-steerable-motion-extraction/evidence/cleanup.md) takes the EX-1 baseline and joins EX-4 before the default switch. Keep SM-2 and SM-5 fixture work independent of that join.
+[EX-12](../../../../plans/141-steerable-motion-extraction/evidence/cleanup.md) takes the EX-1 baseline and joins EX-4 before the default switch. Remove LanPaint without a fallback and check installed absence at EX-5. Keep SM-2 and SM-5 fixture work independent of that join.
 
 The 50 cards form an acyclic graph with all lane task references resolved. External pins, permissions and writer reservations still apply. The owner agreed to five review rounds. Each `plan ready --dry-run` stopped only at the prepared brief. After scope acceptance, release resume and lane launch, follow [the brief](../../briefs/steerable-motion.md#how-it-runs) for the official readiness records. Preserve the independent holds for hardware and publication.
