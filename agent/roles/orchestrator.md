@@ -179,6 +179,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Move work to another release](../shared/workstreams/move-to-release.md)
 - [Pause a release](../shared/workstreams/pause-a-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
+- [Prepare a development environment](../shared/workstreams/prepare-a-development-environment.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
