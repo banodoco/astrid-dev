@@ -1479,6 +1479,10 @@ def _dev_dependency_ancestor(repository, ancestor, descendant):
 
 # Task close's closed line for a merge of the plan branch into its release branch.
 _DEV_RELEASE_LANDING = re.compile(r"plan tip ([0-9a-f]{40}) merged into release/\d+/main")
+# Task close --pr's closed line for a card whose own PR merged straight into release/<N>/main.
+_DEV_DIRECT_LANDING = re.compile(
+    r"landed by PR (https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[1-9]\d*) "
+    r"into release/(\d+)/main, branch (?:deleted|retained at [0-9a-f]{40})$")
 
 
 _DEV_ACCEPT_ALSO = re.compile(r"also ([\w.-]+/[\w.-]+)@([0-9a-f]{40}) READY-PROOF #(\d+) run (\S+); ")
@@ -1609,7 +1613,13 @@ def _dev_dependency_merge(ctx, row, board, run):
     ordinary = re.fullmatch(shape, closed[0]) if len(closed) == 1 else None
     fast_forward = re.fullmatch(accepted, closed[0]) if len(closed) == 1 else None
 
-    closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+    # task close --pr landed the card by its own PR on release/<N>/main, never on a plan branch;
+    # its plan may record no plan branch, or one in another repository, at all. The Release Lead
+    # may close such a landing (task close --pr --as lead), so its MERGED post may be the Lead's.
+    direct = _DEV_DIRECT_LANDING.search(closed[0]) if len(closed) == 1 else None
+    closer = (merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+              or bool(direct and (merged.from_role == "lead"
+                                  or _dev_closer_mailbox(merged.from_role, "lead"))))
     if (merged.run != run or not closer
             or f"MERGED {row.task_id} {merge}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
@@ -1617,16 +1627,37 @@ def _dev_dependency_merge(ctx, row, board, run):
             or not (ordinary or fast_forward)):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
-    repository, branch = _dev_merge_repository(ctx, merge, proof)
-    tip = _dev_remote_tip(repository, branch)
-    if not tip:
+    try:
+        repository, branch = _dev_merge_repository(ctx, merge, proof)
+    except ValueError:
+        if not direct:
+            raise
+        repository = branch = None
+    tip = repository and _dev_remote_tip(repository, branch)
+    if not tip and not direct:
         raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
-    if not _dev_dependency_ancestor(repository, merge, tip):
+    pull = None
+    if not (tip and _dev_dependency_ancestor(repository, merge, tip)):
         landed = _DEV_RELEASE_LANDING.search(closed[0])
-        if not (landed and landed[1] == tip
-                and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
+        if direct:
+            # Verified on the facts task close --pr checked: that PR merged with this merge
+            # commit, based on this plan's release/<N>/main, whose tip still holds the merge.
+            if int(direct[2]) != ctx.release:
+                raise ValueError(f"dependency merge is not on the recorded plan branch, and it landed "
+                                 f"into release/{direct[2]}/main, not Plan {ctx.number}'s "
+                                 f"release/{ctx.release}/main")
+            try:
+                repository, pull, _ = _dev_direct_main_landing(ctx, row, merge, direct[1])
+            except ValueError as exc:
+                raise ValueError(f"dependency merge is not on the recorded plan branch, and its "
+                                 f"recorded direct release-main landing does not verify: {exc}") from exc
+        elif not (landed and landed[1] == tip
+                  and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
             raise ValueError("dependency merge is not on the recorded plan branch")
-    if _dev_close_run(ctx, repository, merge, proof, []) != proof:
+    # task close --pr accepted a run on the PR head as well as on the merge.
+    checked = (_dev_direct_main_run(repository, pull, merge, proof, []) if pull
+               else _dev_close_run(ctx, repository, merge, proof, []))
+    if checked != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
     pairs = _dev_branch_pairs(ctx) if others else {}
     for other, sha, _comment, other_proof in others:
