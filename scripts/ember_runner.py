@@ -453,7 +453,10 @@ def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
 
 
 def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
-                   repo_override: str | None = None, branch_override: str | None = None) -> CardSpec:
+                   repo_override: str | None = None, branch_override: str | None = None,
+                   pairs: dict[str, str] | None = None) -> CardSpec:
+    """`pairs` replaces the plan's recorded repository/plan-branch pairs, for a caller that has
+    checked another recorded landing (the dispatcher's direct release-main landing)."""
     import otto_dev
     from types import SimpleNamespace
     from records import source_repository
@@ -470,7 +473,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
 
     brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
-    pairs = otto_dev._dev_branch_pairs(ctx)
+    pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
     repo = resolve_target(pairs, otto_dev._dev_card_repositories(row), repo_override)
     plan_branch = pairs[repo]
     orchestrator = _extract_orchestrator(brief_text)

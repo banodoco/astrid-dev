@@ -805,6 +805,65 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((waiting["age_minutes"], waiting["overdue"]), (0, False))
         self.assertIsNotNone(waiting["waiting_since"])
 
+    # A plan whose cards land by their own PR directly on release/<N>/main (Plan 124, #4696).
+
+    def direct_ctx(self, landing, record="** Qualification records by astrid-dev PR to `main`"):
+        inputs = (f"**Run start:** **Go:** Owner. **Release and landing:** {landing} **May do alone:** "
+                  "evidence. **Advisor:** None.\n")
+        row = SimpleNamespace(task_id="QG-8", outcome="Stabilise an astrid-agent test", scope="a fix PR",
+                              depends_on="—", progress="[ ]")
+        return SimpleNamespace(release=17, number=124, repository="banodoco/astrid-dev", branch_record=record,
+                               inputs=inputs, rows=[row], path=Path("plans/124-x"),
+                               workspace=SimpleNamespace(root=self.args.base_dir))
+
+    def test_direct_landing_needs_no_plan_branch_and_the_releases_own_main(self):
+        plan124 = ("Qualification records by astrid-dev PR to `main`; product release branches "
+                   "`release/17/main`, Lead controls landing.")
+        self.assertEqual(d.direct_landing(self.direct_ctx(plan124)), "release/17/main")
+        for landing in ("astrid-dev PR to `main`.", "product release branch `release/18/main`.",
+                        "product branch `release/17/main-next`.", "Lead controls landing."):
+            with self.subTest(landing=landing):
+                self.assertIsNone(d.direct_landing(self.direct_ctx(landing)))
+        # A recorded plan branch keeps its plan-branch route; a faulty record still refuses.
+        self.assertIsNone(d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-124`")))
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-99`"))
+
+    def test_direct_landing_card_spec_targets_release_main(self):
+        landing = "product release branches `release/17/main`, Lead controls landing."
+        ctx = self.direct_ctx(landing)
+        self.stub(d, "context", ctx)
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if pairs is None:
+                raise ValueError("plan branch is not explicitly recorded in Plans and order / Run start")
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(ctx.rows[0]), repo_override)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo])
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        spec = d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        self.assertEqual((spec.repo, spec.plan_branch), ("banodoco/astrid-agent", "release/17/main"))
+        self.assertTrue(d.direct_main(spec))
+        self.assertFalse(d.direct_main(self.spec))
+        # Every other refusal stays: another repository, a records card, two repositories.
+        for repo in ("banodoco/astrid-app", "banodoco/astrid-dev"):
+            with self.subTest(repo=repo), self.assertRaisesRegex(ValueError, "target disagrees"):
+                d.card_spec("124", "QG-8", repo)
+        ctx.rows[0].scope = "astrid-agent and astrid-app"
+        with self.assertRaisesRegex(ValueError, "multi-repository"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        ctx.inputs = ctx.inputs.replace("release/17/main", "release/18/main")
+        with self.assertRaisesRegex(ValueError, "not explicitly recorded"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+
+    def test_direct_landing_is_closed_by_pr_never_accepted(self):
+        self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
+        reservation = self.stub(d, "reservation")
+        row = dict(plan="124", card="QG-8", head_sha="b" * 40)
+        with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
+            d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
+        reservation.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -99,6 +99,74 @@ class DispatchIntegrationTests(unittest.TestCase):
         self.assertEqual((after["candidates"], after["preview"]["handoffs"]), ([], []))
         self.assertIn(f"WAITING [{fixture.plan}] D-1 on the Lead: RULING 7700000001 holds D-1", after["attention"])
 
+    def outside_lane(self):
+        """A lane-less scratch plan (its manager's Run start) that lane `dp` dispatches: dp's brief
+        lists it on its Dispatcher line only. Returns (fixture, queue args, D-1 row)."""
+        from test_dev_transitions import DevWorkflowTransitionsTests
+        from test_lane_briefs import brief
+
+        fixture = DevWorkflowTransitionsTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        root = mock.patch.object(dispatch, "ROOT", fixture.root)
+        root.start()
+        self.addCleanup(root.stop)
+        fixture.define()
+        fixture.accepted("plan-claim", fixture.plan, "--session", fixture.LEAD, "--manager", fixture.MANAGER)
+        text = brief("dp", releases="17", state="running", go="Given on 6 Dec 2026 by the owner",
+                     option="chatgpt").replace("## Standing rulings", (
+            f"- **Dispatcher:** `{fixture.DISPATCHER}`. Plans: {fixture.plan}. At most 3 open writers and "
+            "1 new starts per tick.\n- **Programmatic dispatch:** on\n- **Ember:** on\n\n## Standing rulings"), 1)
+        briefs = fixture.releases / "17" / "briefs"
+        briefs.mkdir(parents=True, exist_ok=True)
+        (briefs / "dp.md").write_text(text, encoding="utf-8")
+        ctx = dispatch.context(fixture.plan)
+        self.assertIsNone(ctx.lane)
+        self.assertEqual(dispatch.plan_dispatcher(ctx)["session"], fixture.DISPATCHER)
+        row = "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |"
+        self.assertIn(row, fixture.tasks.read_text(encoding="utf-8"))
+        return fixture, SimpleNamespace(lane="dp", plan=None), row
+
+    def progress(self, fixture, row, cell):
+        tasks = fixture.tasks.read_text(encoding="utf-8")
+        current = next(line for line in tasks.splitlines() if line.startswith("| D-1 "))
+        fixture.tasks.write_text(tasks.replace(current, row.replace("| [ ] |", f"| {cell} |")), encoding="utf-8")
+
+    def test_carried_holds_on_a_lane_less_plan_stay_held_in_another_lanes_pass(self):
+        fixture, args, row = self.outside_lane()
+        plan = fixture.plan
+        admitted = dispatch.queue(args)
+        self.assertEqual(admitted["candidates"], [(plan, "D-1", "EMBER")])
+        carried = "Release 18 (Lead, 6 Dec 2026; continue fresh) — "
+        same = "Release 17 (Lead, 6 Dec 2026; continue fresh) — "
+        for cell, waiting in (
+                (carried + "[ ] waiting on Agent #784 (CR-3d) landing on release/18/main; $0 CPU-only",
+                 f"WAITING [{plan}] D-1 on Release 18"),
+                (carried + "[ ] blocked: needs the owner's machine; $0 CPU-only",
+                 f"WAITING [{plan}] D-1 on Release 18"),
+                (same + "[ ] waiting on Agent #784 (CR-3d) landing on release/17/main; $0 CPU-only",
+                 f"WAITING [{plan}] D-1 on Agent #784 (CR-3d) landing on release/17/main"),
+                (same + "[ ] blocked: needs the owner's machine; $0 CPU-only",
+                 f"WAITING [{plan}] D-1 blocked: needs the owner's machine")):
+            with self.subTest(cell=cell):
+                self.progress(fixture, row, cell)
+                report = dispatch.queue(args)
+                self.assertEqual((report["candidates"], report["preview"]["handoffs"]), ([], []))
+                self.assertIn(waiting, report["attention"])
+
+    def test_carried_open_card_follows_task_ready_for_its_release(self):
+        # "Release 18 (…) — [ ] not started" carries the card out of a Release 17 plan: task ready
+        # lists it WAITING on Release 18 and the dispatcher, which reads the same lines, admits
+        # nothing. The same marker naming the plan's own release is open and is admitted.
+        fixture, args, row = self.outside_lane()
+        plan = fixture.plan
+        self.progress(fixture, row, "Release 18 (Lead, 6 Dec 2026; continue fresh) — [ ] not started; $0 CPU-only")
+        report = dispatch.queue(args)
+        self.assertEqual((report["candidates"], report["preview"]["handoffs"]), ([], []))
+        self.assertIn(f"WAITING [{plan}] D-1 on Release 18", report["attention"])
+        self.progress(fixture, row, "Release 17 (Lead, 6 Dec 2026; continue fresh) — [ ] not started; $0 CPU-only")
+        self.assertEqual(dispatch.queue(args)["candidates"], [(plan, "D-1", "EMBER")])
+
     def test_muse(self):
         self.dispatch("muse", "muse-ember-1.1", None)
 
@@ -120,7 +188,10 @@ class DispatchIntegrationTests(unittest.TestCase):
     def test_retry_refuses_a_preserved_branch_that_moved(self):
         self.dispatch("codex", "gpt-6-astra", "high", retry="moved")
 
-    def dispatch(self, provider, model, effort, *, stale=False, native=False, retry=None):
+    def test_direct_release_main_card_branches_from_release_main_and_proves_without_merging(self):
+        self.dispatch("codex", "gpt-6-astra", "high", direct=True)
+
+    def dispatch(self, provider, model, effort, *, stale=False, native=False, retry=None, direct=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()  # /var is a symlink on macOS, as seen by the worker.
@@ -134,6 +205,20 @@ class DispatchIntegrationTests(unittest.TestCase):
         remote, base = fixture._seed_remote(root, "astrid-agent")
         spec = replace(fixture._spec(repo="banodoco/astrid-agent", proof="tests/test_inputs.py"),
                        scope="`inputs.md`", route="N" if provider == "muse" else "X")
+        if direct:
+            # Plan 124's shape: no plan branch; cards land by their own PR on release/17/main,
+            # which here is ahead of an unrelated plan branch.
+            seed = root / "seed"
+            subprocess.run(["git", "-C", seed, "fetch", "-q", "origin"], check=True)
+            subprocess.run(["git", "-C", seed, "checkout", "-q", "-B", "release-main", "origin/main"], check=True)
+            (seed / "release.md").write_text("release main\n")
+            subprocess.run(["git", "-C", seed, "add", "release.md"], check=True)
+            subprocess.run(["git", "-C", seed, "commit", "-qm", "release main"], check=True)
+            subprocess.run(["git", "-C", seed, "push", "-q", "origin", "HEAD:refs/heads/release/17/main"], check=True)
+            plan_tip = subprocess.check_output(["git", "-C", str(remote), "rev-parse", spec.plan_branch],
+                                               text=True).strip()
+            spec = replace(spec, plan="124", plan_branch="release/17/main")
+            self.assertTrue(dispatch.direct_main(spec))
         job = dispatch.Job(spec, "dependable-RS1.18-w1", provider, model, effort, ("inputs.md",))
         if native:
             job = replace(job, spec=replace(spec, route="S"), native=True)
@@ -199,7 +284,7 @@ Proof: tests/test_inputs.py' -- inputs.md
             elif (cmd[2].startswith(api + "actions/workflows/focused-proof.yml/runs?")
                   or cmd[2] == api + "actions/runs/45"):
                 head = git("rev-parse", branch)
-                proof = fixture._push_run(head, id=45)
+                proof = fixture._push_run(head, id=45, head_branch=branch)
                 if "/runs?" in cmd[2]:
                     proofs.append(head)
                     reply = json.dumps({"total_count": 1, "workflow_runs": [proof]})
@@ -261,6 +346,12 @@ Proof: tests/test_inputs.py' -- inputs.md
             # The board ACK names the preserved tip; proof compares the destination with the fork.
             self.assertEqual((saved["holder"], saved["worker_base"], saved["retry_tip"], saved["base_sha"]),
                              ("dependable-RS1.18-w2", preserved, preserved, start))
+        if direct:
+            # Started on the release main tip, proved on the task branch, merged nowhere.
+            self.assertEqual(branch, "task/124/RS1.18")
+            self.assertEqual(git("rev-parse", "release/17/main"), start)
+            self.assertEqual(git("rev-parse", "release/17/plan-125"), plan_tip)
+            self.assertEqual(git("show", start + ":release.md"), "release main")
         if stale:
             self.assertEqual(comments, [])
             self.assertIn("does not match", saved["reason"])

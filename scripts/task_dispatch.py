@@ -129,10 +129,56 @@ def board_orchestrators(ctx):
     return found | dev._dev_role_ids(ctx.workspace, ctx, "manager")
 
 
+def direct_landing(ctx):
+    """`release/<N>/main` when the plan records no plan branch and its branch record (Plans and
+    order, or Run start's Release and landing) names its own release's main branch (Plan 124).
+    Such a card branches `task/<plan>/<card>` from that tip and proves there; the orchestrator
+    lands it by its own PR and closes it with `task close --pr` (`_dev_direct_main_landing`).
+    None for any plan with a plan branch; other branch-record faults still raise."""
+    try:
+        dev._dev_branch_pairs(ctx)
+        return None
+    except ValueError as exc:
+        if "not explicitly recorded" not in str(exc):
+            raise
+    branch = f"release/{ctx.release}/main"
+    # Otto keeps only the first clause of Release and landing as the branch record; read it whole.
+    landing = re.search(r"\*\*Release and landing:\*\*([^\n]*?)(?=\s\*\*[A-Z][\w ]*:\*\*|\n|$)",
+                        getattr(ctx, "inputs", "") or "")
+    record = f"{ctx.branch_record or ''} {landing[1] if landing else ''}".replace("\x60", "")
+    return branch if re.search(rf"(?<![\w/-]){re.escape(branch)}(?![\w/-])", record) else None
+
+
+def direct_pairs(ctx, card, repo, branch):
+    """The code repositories a direct-landing card may write, each landing on `branch`: those the
+    card names, plus the permit's repository. An astrid-dev records card has no such landing."""
+    owner = ctx.repository.split("/")[0].casefold()
+    names = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    if repo:
+        names.add(repo.split("/")[-1].casefold())
+    return {f"{owner}/{name}": branch for name in names - {"astrid-dev"}}
+
+
+def direct_main(spec):
+    """Whether this card lands directly on its release's main branch instead of a plan branch."""
+    return re.fullmatch(r"release/\d+/main", spec.plan_branch) is not None
+
+
 def card_spec(plan, card, repo, ctx=None):
     """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
-    orchestrator from the one lane brief that dispatches it."""
-    spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
+    orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
+    on its release's main branch (`direct_landing`) takes that branch as its destination."""
+    try:
+        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
+    except ValueError as exc:
+        if "not explicitly recorded" not in str(exc):
+            raise
+        ctx = ctx or context(plan)
+        branch = direct_landing(ctx)
+        if not branch:
+            raise
+        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                     pairs=direct_pairs(ctx, card, repo, branch))
     if spec.brief_path:
         return spec
     found = dev._dev_outside_brief(ctx or context(plan))
@@ -1101,6 +1147,9 @@ def accept_product(args, permit, row, grant, persist):
     """One bounded step. No waiting on a workflow while holding admission."""
     plan, card, head = row["plan"], row["card"], row["head_sha"]
     spec = card_spec(plan, card, grant["repo"])
+    if direct_main(spec):
+        raise ValueError(f"lands directly on {spec.plan_branch}: the orchestrator opens its PR into "
+                         "that branch and closes it with task close --pr, never task accept")
     branch = f"task/{plan}/{card}"
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
@@ -1357,7 +1406,8 @@ def tick(args):
         if not args.execute or not jobs:
             report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
                                        transport="native" if j.native else "cli",
-                                       repo=j.spec.repo, base=j.expected_base, clean_refresh=j.integrate) for j in jobs]
+                                       repo=j.spec.repo, destination=j.spec.plan_branch, base=j.expected_base,
+                                       clean_refresh=j.integrate) for j in jobs]
             return report
         if pending or integrations:
             # A resumed proof or acceptance may already have posted or pushed. Never rerun those
