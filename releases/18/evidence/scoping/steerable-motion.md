@@ -21,4 +21,14 @@ Estimate 18–32 engineering days plus authorized live work. Extraction 5–8, r
 
 ## Independent review and rehearsal
 
-Pending independent review of the proposed split.
+**ACCEPT for prepared scope only.** An independent read-only reviewer compared the [proposal](https://github.com/banodoco/astrid-dev/commit/a112df72540dd9b21cf3cace5376e704706d0a94) with [main at intake](https://github.com/banodoco/astrid-dev/commit/a55244eb2cfe9bddd24926541ae2fd0878574fc7). No blocking findings. All three nonblocking findings were adopted.
+
+1. **Nonblocking · recipe ownership.** [126 R18-TAGS](../../../../plans/126-timeline-statuses/tasks.md) still targets the donor recipe and template paths. Record the EX-1 move and rebase owner at R18-0. Plan 126 keeps its broader proof. SM-7 now replays tag fill and missing-tag refusal.
+2. **Nonblocking · individual decline.** [CLI confirmation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/cli_manage.py#L339-L363) covers a group and [transaction skips](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/transaction.py#L1521-L1529) reflect removals. Check for an independent first-install decline before PK-2 and PK-3. Test an upgrade after choosing NKD while declining RAMP. Estimate any missing operation separately.
+3. **Nonblocking · avoid a false wait.** PK-4 uses PK-1's caller fixture. Only the lane demonstration requires real Retake. RT-3 can use PK-1 without waiting for PK-4.
+
+**Rehearsal.** Withhold the integrated H3 donor. After activation and reconciliation EX-2, PK-1, RT-1/2 on recorded inputs and SM-4 remain available. EX-1 waits for the donor. Remove a worker and SM-3 and live proofs wait. Remove the App transport and PK-3 waits. Change the EX-5 pin and repeat the installed PK-4, RT-3 and SM-10 checks. Plan 47 retains installer fixtures, 107 retains pass behavior and 126 retains shot semantics.
+
+**Counterexample.** Two independent passing default snapshots could restore embedded Retake or lose opt-outs. Serialize the manifest changes, regenerate from one combined tree, and have the orchestrator compare clean and upgraded installs on that exact candidate. Check direct and Retake results after duplicate-media reorder, independent audio edits and removal. Withhold unverified live results and the RAMP default. A scope cut remains an owner decision.
+
+These checks rehearse the written plan. Product testing and launch remain outstanding.

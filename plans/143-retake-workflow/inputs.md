@@ -12,7 +12,7 @@ At R18-0 compare the selected revisions against [#3573](https://github.com/banod
 
 **Approach:** Retain the agent-guided workflow and [public generation route](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/docs/SKILL.md#L96-L102). Resolve the H3 capability at picture generation. Keep method advice in Retake, field mapping and continuation ranges in H3. Coordinate [Plan 126's method mapping](https://github.com/banodoco/astrid-agent/blob/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64/astrid/packs/h3_av/shared/use_tags.py) and [SDK call](https://github.com/banodoco/astrid-agent/blob/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64/astrid/sdk/shot_plan.py#L439-L443) through Plan 141's external boundary. A missing workflow must leave a generic shot readable. A provider patch adds no value to this caller.
 
-**Challenge:** See the [independent lane review](../../releases/18/evidence/scoping/steerable-motion.md) for duplication, migration risk and whether the existing public route suffices.
+**Challenge:** Reviewed — See the [independent lane review](../../releases/18/evidence/scoping/steerable-motion.md) for duplication, migration risk and whether the existing public route suffices.
 
 **Proof and limits:** Compare direct and workflow requests against the same shot and worker. Retain cancellation, validation, permissions, spend limits and receipts. Check refusal with an unavailable recipe. Preserve old IDs and opt-outs across interrupted installation. Time assumes the existing public entry and shot operations suffice. Escalate a missing shared capability before expanding scope. GPU time is separate.
 

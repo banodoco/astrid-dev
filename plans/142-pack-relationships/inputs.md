@@ -10,7 +10,7 @@
 
 **Approach:** Derive grouping from the admitted inventory and show preview data separately. A direct dependency alone cannot distinguish a caller from a provider. A folder hierarchy would misrepresent a toolkit serving two hosts. Publish small author examples for both relationships and use the same transaction for both clients. Keep the existing default policy and source of truth for opt-outs.
 
-**Challenge:** Pending — [Lane review](../../releases/18/evidence/scoping/steerable-motion.md) covers scope overlap and the App handoff. Next: reconcile findings before readiness.
+**Challenge:** Reviewed — [Lane review](../../releases/18/evidence/scoping/steerable-motion.md) covers scope overlap and the App handoff. Check individual decline and persistence in both clients before committing to the estimate.
 
 **Proof and limits:** The App [editor manager](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/tools/video-editor/components/ExtensionManager/ExtensionManager.tsx#L1-L10) only manages supplied packages. [Settings](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/shared/components/SettingsModal/sections/ExtensionsSection.tsx#L1458-L1483) offers a trusted local install. Neither proves Agent pack transaction support. Demand a real Agent transaction and a reload of installed state before claiming App install parity. Never route external packs through the local test loader.
 

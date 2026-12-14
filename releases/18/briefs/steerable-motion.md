@@ -28,7 +28,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 **Handoffs.** The orchestrator records the producing commit, fixture digest and consuming run on the lane board. The receiving manager verifies each pin and replays its focused check. Reconcile changed pins before joining.
 
 - EX-1 stock fixture → SM-2 discovery. EX-3 hook contract → SM-5 binding. EX-5 installed stock and rollback pair → PK-4 inventory, RT-3 upgrade and SM-10 defaults. Consume the integrated stock revision before accepting these joins.
-- PK-1 usage example → RT-3 caller metadata. Replay caller versus provider discovery in PK-4. RT-4 uses stock H3 and can close independently of RAMP.
+- PK-1 usage example → RT-3 caller metadata. Use PK-1's caller fixture in PK-4. Replay with real Retake at the lane join. RT-4 uses stock H3 and can close independently of RAMP.
 - SM-5 generic binding → SM-6 strict adapter. SM-8 worker receipt and SM-7/9 clients → SM-10. SM-11 live result gates the RAMP default. A fixture cannot replace it.
 - Reconcile the integrated host manifest once after the Retake ownership switch and RAMP defaults. Replay the combined journey even if every plan passed individually. Watch for a later snapshot restoring embedded Retake or overwriting the user's opt-out.
 
@@ -79,7 +79,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 
 - **Never slips:** one admitted host, existing project recovery, consent, no silent fallback and no unapproved spend.
 - **Slips first:** defer optional refinements. If the live result cannot qualify, withhold RAMP default and affected feature. Report the missing proof and safe independent subset to the owner before changing any release commitment.
-- **Other lanes:** Release 17 H3 retains 107 and 126 handoffs. Confirm donor freeze or integrated successor before replacing stock H3. Coordinate installer fixtures with portable-generation 47 and workflow routing with 17. Reserve shot edits with timeline-fit. Use one writer at a time for Agent shot data, the host manifest and default bundle. EX-3 precedes SM-7 on shot files. EX-4 establishes the stock manifest. Apply RT-3 and SM-10 serially and regenerate snapshots from the combined tree.
+- **Other lanes:** Release 17 H3 retains 107 and 126 handoffs. Confirm donor freeze or integrated successor before replacing stock H3. Coordinate installer fixtures with portable-generation 47 and workflow routing with 17. Reserve shot edits with timeline-fit. Use one writer at a time for Agent shot data, the host manifest and default bundle. EX-3 precedes SM-7 on shot files. Record the EX-1 recipe move with 126's R18-TAGS owner. That owner rebases the carried row onto the external paths and retains the broader Minkhole proof. SM-7 replays tag fill and missing-tag refusal on its changed recipe. EX-4 establishes the stock manifest. Apply RT-3 and SM-10 serially and regenerate snapshots from the combined tree.
 - **CI:** coordinate with [Release Lead](https://github.com/banodoco/astrid-dev/issues/4341), prioritize current-release work, stagger full runs and reserve live hardware only with explicit approval.
 
 ## Owner only
