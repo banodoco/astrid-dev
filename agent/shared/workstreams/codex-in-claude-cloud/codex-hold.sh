@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Keep-alive and restarter for Codex runs in a Claude Code cloud session.
 # Run with the Bash tool's run_in_background (timeout 7200000), and re-arm it at EVERY check-in:
+#   never with &, nohup or setsid: a detached process is not activity, so the session counts as
+#   idle and its VM can be paused and restored, which ends every process.
 #   codex-hold.sh <run-dir> [<run-dir> ...]
-# It keeps the session busy for up to ~55 minutes (HOLD_SECONDS), and every 30 s, for each run, it:
+# It keeps the session busy for up to ~70 minutes (HOLD_SECONDS), so an armed hold outlasts the
+# hourly wake, and every 30 s, for each run, it:
 #   - restarts the runner if its process is gone while the run is unfinished (a container worker
 #     restart kills every process, the runner included); the runner resumes the same Codex session;
 #   - exits to wake the host when the run board (named in <run-dir>/board, written by the runner) has a
@@ -13,7 +16,7 @@
 # A worker restart kills this script too. Only the server-side scheduled check-in survives a
 # restart, so that check-in must start this script again.
 HERE=$(cd "$(dirname "$0")" && pwd)
-end=$(( $(date +%s) + ${HOLD_SECONDS:-3300} ))
+end=$(( $(date +%s) + ${HOLD_SECONDS:-4200} ))
 declare -A restarts first
 for RUN in "$@"; do first[$RUN]=$(cat "$RUN/status" 2>/dev/null)
   # First arm: start from the board as it is now.
