@@ -142,6 +142,8 @@ class AstridCloudTest(unittest.TestCase):
             data,
             {
                 "branch": "release/17/main",
+                "plan": None,
+                "repository_branches": dict.fromkeys(HEADS, "release/17/main"),
                 "state_at_selection": "active",
                 "astrid-dev_main": DEV_SHA,
                 "development_heads": HEADS,
@@ -209,6 +211,135 @@ class AstridCloudTest(unittest.TestCase):
             cloud.checkout("astrid-app", "release/18/main", expected, folder)
         self.assertIn("branch, remote or commit changed", str(caught.exception))
         self.assertEqual((repo_dir / "keep.txt").read_text(), "keep\n")
+
+    def test_plan_resolve_repository_branches(self):
+        branches = {
+            "astrid-app": "release/17/main",
+            "astrid-agent": "release/17/plan-63",
+            "astrid-runtime": "release/17/main",
+            "VibeComfy": "release/17/main",
+        }
+        with mock.patch.object(
+            cloud, "plan_branches", return_value={"astrid-agent": "release/17/plan-63"}
+        ) as plan_branches:
+            self._run(["resolve", "--release", "17", "--plan", "63", "--json"])
+        plan_branches.assert_called_once()
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["repository_branches"], branches)
+        self.assertEqual(data["development_heads"], HEADS)
+        self.assertEqual(set(self.branches), set(branches.values()))
+
+    def test_plan_switch_uses_repository_branches(self):
+        branches = {
+            "astrid-app": "release/17/main",
+            "astrid-agent": "release/17/plan-63",
+            "astrid-runtime": "release/17/main",
+            "VibeComfy": "release/17/main",
+        }
+        with mock.patch.object(
+            cloud, "plan_branches", return_value={"astrid-agent": "release/17/plan-63"}
+        ):
+            self._run(["17", "--plan", "63"])
+        folder = (self.root / "current").resolve()
+        self.assertTrue(folder.name.startswith("r17-"))
+        data = json.loads((folder / "snapshot.json").read_text())
+        self.assertEqual(data["repository_branches"], branches)
+        self.assertCountEqual([repo for repo, _branch, _expected in self.checkouts], HEADS)
+        for repo, branch, expected in self.checkouts:
+            self.assertEqual((branch, expected), (branches[repo], HEADS[repo]))
+
+    def test_branch_override_changes_key_for_same_sha(self):
+        self._run(["17"])
+        original = (self.root / "current").resolve()
+        plain = json.loads((original / "snapshot.json").read_text())
+        self._run(["17", "--branch", "astrid-app=topic", "--branch", "astrid-agent=topic"])
+        data = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertNotEqual(original, (self.root / "current").resolve())
+        self.assertEqual(data["development_heads"], plain["development_heads"])
+        self.assertEqual(
+            {
+                repo
+                for repo in HEADS
+                if data["repository_branches"][repo] != plain["repository_branches"][repo]
+            },
+            {"astrid-app", "astrid-agent"},
+        )
+        self.assertEqual(data["repository_branches"]["astrid-app"], "topic")
+
+    def test_wrong_expect_rejected_without_moving_current(self):
+        old = self._make_current()
+        wrong = "f" * 40
+        with self.assertRaises(SystemExit):
+            self._run(["17", "--expect", f"astrid-app={wrong}"])
+        current = self.root / "current"
+        self.assertEqual(current.readlink(), Path(old.name))
+        self.assertEqual(current.resolve(), old.resolve())
+
+    def test_plan_table_respects_padded_number_and_dev_branch(self):
+        page = """# Release 17
+## Included plans
+- [Plan 09](../plans/09-example/plan.md) — example
+
+## Branches
+| Repository | Branch | Role | Cut at | State |
+| --- | --- | --- | --- | --- |
+| astrid-agent | `release/17/plan-09` | plan 09 | not yet cut | open |
+| astrid-dev | `release/17/plan-09` | plan 09 | not yet cut | open |
+| astrid-runtime | `release/17/plan-90` | plan 90 | not yet cut | open |
+"""
+        with mock.patch.object(cloud, "git", return_value=page):
+            self.assertEqual(
+                cloud.plan_branches(DEV_SHA, 17, 9),
+                {"astrid-dev": "release/17/plan-09", "astrid-agent": "release/17/plan-09"},
+            )
+        for bad in (
+            page.replace("| open |", "| merged |"),
+            page.replace("/17/", "/18/"),
+            page.replace("[Plan 09]", "[Plan 90]"),
+            page + page.splitlines()[7],
+        ):
+            with mock.patch.object(cloud, "git", return_value=bad), self.assertRaises(SystemExit):
+                cloud.plan_branches(DEV_SHA, 17, 9)
+
+    def test_wrong_release_and_ambiguous_targets_are_refused(self):
+        for args in (
+            ["active", "--plan", "63"],
+            ["17", "--plan", "63", "--branch", "astrid-dev=topic"],
+            ["17", "--branch", "astrid-app=release/18/main"],
+            ["17", "--branch", "astrid-app=a", "--branch", "astrid-app=b"],
+            ["17", "--branch", "../other=topic"],
+        ):
+            with self.subTest(args=args), self.assertRaises(SystemExit):
+                self._run(args)
+            self.assertFalse(self.checkouts)
+
+    def test_missing_remote_branch_cannot_fall_back(self):
+        with (
+            mock.patch.object(cloud, "git", return_value=""),
+            self.assertRaisesRegex(SystemExit, "Missing remote branch"),
+        ):
+            cloud.resolve("astrid-agent", "topic")
+
+    def test_status_detects_wrong_branch_at_same_commit(self):
+        self._run(["17"])
+        folder = (self.root / "current").resolve()
+
+        def fake_git(*args):
+            repo = args[1].name
+            if "branch" in args:
+                return "topic" if repo == "astrid-agent" else "release/17/main"
+            if "rev-parse" in args:
+                return HEADS[repo]
+            if "status" in args:
+                return ""
+            return cloud.url(repo)
+
+        with (
+            mock.patch.object(cloud, "git", fake_git),
+            contextlib.redirect_stdout(self.out),
+            self.assertRaisesRegex(SystemExit, "astrid-agent"),
+        ):
+            cloud.local_status(folder)
 
     def test_interrupted_clone_does_not_block_retry(self):
         def fail_clone(*args):

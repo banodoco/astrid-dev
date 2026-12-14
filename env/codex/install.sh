@@ -12,8 +12,8 @@ if [[ $workspace != /* || $ASTRID_RELEASES != /* || $workspace != "$(dirname "$d
   exit 2
 fi
 release="${1:-${ASTRID_RELEASE:-active}}"
-if (( $# > 1 )) || [[ ! $release =~ ^(active|[1-9][0-9]*)$ ]]; then
-  echo 'Usage: bash env/codex/install.sh [active|N]' >&2
+if [[ ! $release =~ ^(active|[1-9][0-9]*)$ ]]; then
+  echo 'Usage: bash env/codex/install.sh [active|N] [--plan P | --branch REPO=BRANCH] [--expect REPO=SHA]' >&2
   exit 2
 fi
 receipt="$workspace/.astrid-cloud-setup"
@@ -53,7 +53,7 @@ record running
 bash "$here/install-skills.sh" "$dev"
 stage=product
 record running
-bash "$here/../dev-setup.sh" "$release"
+bash "$here/../dev-setup.sh" "$@"
 stage=verification
 record running
 bash "$base/doctor.sh" --installing

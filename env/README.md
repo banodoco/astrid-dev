@@ -10,7 +10,7 @@ bash env/dev-setup.sh 18              # alternatively, select release 18
 source ../astrid-releases/current/activate.sh
 ```
 
-The installer fetches `release/<number>/main` for App, Agent, Runtime and VibeComfy into a separate snapshot beside `astrid-dev`. It prepares editable Python packages, frontend dependencies and the Remotion registry before switching `current`. Run `python3 env/dev/releases.py list` to see release states. Override the snapshot directory with `ASTRID_RELEASES`. These integration heads can differ from the Agent pins recorded in `snapshot.json`.
+The installer fetches `release/<number>/main` for App, Agent, Runtime and VibeComfy into a separate snapshot beside `astrid-dev`. It prepares editable Python packages, frontend dependencies and the Remotion registry before switching `current`. Run `python3 env/dev/releases.py list` to see release states. Override the snapshot directory with `ASTRID_RELEASES`. These integration heads can differ from the Agent pins recorded in `snapshot.json`. To [choose the correct base](codex/README.md#choose-the-correct-base), add `--plan P` or explicit `--branch REPO=REF` options after the release number. Add `--expect REPO=SHA` for assigned commits.
 
 ## Single-repository workers
 

@@ -18,6 +18,7 @@ ROOT = Path(
     os.environ.get("ASTRID_RELEASES", Path(__file__).resolve().parents[3] / "astrid-releases")
 ).resolve()
 REPOS = ("astrid-app", "astrid-agent", "astrid-runtime", "VibeComfy")
+SUPPORTED = (*REPOS, "astrid-dev", "astrid-pinokio", "astrid-marketing", "otto", "Steerable-Motion")
 
 
 def url(repo):
@@ -61,9 +62,85 @@ def catalog():
     return sha, states
 
 
+def plan_branches(dev, number, plan):
+    """Use the same main commit as the release catalog. Never guess from a branch prefix."""
+    page = git("-C", ROOT / ".catalog.git", "show", f"{dev}:releases/{number}.md")
+    sections = {
+        section.partition("\n")[0]: section.partition("\n")[2]
+        for section in page.split("\n## ")[1:]
+    }
+    ids = re.findall(r"^- \[Plan (\d+)\]\(", sections.get("Included plans", ""), re.MULTILINE)
+    if sum(int(item) == plan for item in ids) != 1:
+        raise SystemExit(f"Plan {plan} is not uniquely included in Release {number}")
+    result = {}
+    for line in sections.get("Branches", "").splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 5:
+            raise SystemExit("Malformed release branch table")
+        repo, ref, role, _, state = cells
+        match = re.fullmatch(r"plan (\d+)", role)
+        if not match or int(match[1]) != plan:
+            continue
+        if repo not in SUPPORTED or repo in result or ref != f"`release/{number}/plan-{match[1]}`":
+            raise SystemExit(f"Ambiguous or invalid plan branch for {repo}")
+        if state != "open":
+            raise SystemExit(f"{repo} {ref} is {state}. Inspect a specific branch explicitly.")
+        result[repo] = ref.strip("`")
+    if not result:
+        raise SystemExit(f"No recorded branches for Plan {plan} in Release {number}")
+    return result
+
+
+def assignments(values):
+    result = {}
+    for pair in values:
+        repo, _, value = pair.partition("=")
+        if repo not in SUPPORTED or repo in result or not value:
+            raise SystemExit(
+                f"Expected a unique REPO=value for a supported repository, got {pair!r}"
+            )
+        result[repo] = value
+    return result
+
+
 def resolve(repo, branch):
-    result = git("ls-remote", "--exit-code", url(repo), "refs/heads/" + branch)
-    return result.split()[0]
+    ref = "refs/heads/" + branch
+    git("check-ref-format", ref)
+    rows = git("ls-remote", "--heads", url(repo), ref).splitlines()
+    for row in rows:
+        sha, name = row.split()
+        if name == ref:
+            return sha
+    raise SystemExit(f"Missing remote branch {repo}:{branch}. Selection unchanged.")
+
+
+def local_status(folder):
+    data = json.loads((folder / "snapshot.json").read_text())
+    heads = data["development_heads"]
+    branches = data.get("repository_branches", dict.fromkeys(REPOS, data["branch"]))
+    if not set(REPOS) <= heads.keys() or heads.keys() != branches.keys():
+        raise SystemExit("Incomplete snapshot")
+    print(folder)
+    print(json.dumps(data, indent=2))
+    drift = []
+    for repo, sha in heads.items():
+        if repo not in SUPPORTED:
+            raise SystemExit(f"Unexpected repository {repo}")
+        path = folder / repo
+        branch = git("-C", path, "branch", "--show-current")
+        tip = git("-C", path, "rev-parse", "HEAD")
+        modified = git("-C", path, "status", "--porcelain")
+        print(repo, branch or "detached", tip[:12], "modified" if modified else "clean")
+        if (
+            branch != branches[repo]
+            or tip != sha
+            or git("-C", path, "remote", "get-url", "origin") != url(repo)
+        ):
+            drift.append(repo)
+    if drift:
+        raise SystemExit(f"Branch, origin or HEAD differs from selection in {', '.join(drift)}")
 
 
 def agent_pins(sha, repo=None):
@@ -121,6 +198,21 @@ def main():
     parser.add_argument(
         "--setup", action="store_true", help="Prepare editable source dependencies before switching"
     )
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument("--plan", type=int, help="select the recorded open plan branches")
+    targets.add_argument(
+        "--branch",
+        action="append",
+        metavar="REPO=BRANCH",
+        help="select an exact remote branch (repeatable)",
+    )
+    parser.add_argument(
+        "--expect",
+        action="append",
+        default=[],
+        metavar="REPO=SHA",
+        help="require an exact base commit (repeatable)",
+    )
     args = parser.parse_args()
     choice = args.release
     if choice != "resolve" and (args.target or args.json):
@@ -132,6 +224,12 @@ def main():
         if choice != "active" and not re.fullmatch(r"[1-9][0-9]*", choice):
             parser.error("resolve --release expects active or a positive number")
         args.check = True
+    if (args.plan is not None or args.branch or args.expect) and not re.fullmatch(
+        r"[1-9][0-9]*", choice
+    ):
+        parser.error("plan, branch and base checks require a numbered release")
+    if args.plan is not None and args.plan <= 0:
+        parser.error("expected a positive plan number")
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -144,6 +242,7 @@ def select_release(parser, args, choice):
         if not current.is_symlink() or not (current / "snapshot.json").is_file():
             raise SystemExit("Select a release first with the development installer")
         folder = current.resolve()
+        local_status(folder)
         if choice == "setup":
             if args.check:
                 parser.error("setup does not take --check")
@@ -151,14 +250,6 @@ def select_release(parser, args, choice):
                 ["bash", Path(__file__).resolve().with_name("setup-source.sh"), folder], check=True
             )
             return
-        print(folder)
-        print((folder / "snapshot.json").read_text())
-        for repo in REPOS:
-            print(
-                repo,
-                git("-C", folder / repo, "rev-parse", "--short=12", "HEAD"),
-                "modified" if git("-C", folder / repo, "status", "--porcelain") else "clean",
-            )
         return
     if choice not in ("list", "active") and not re.fullmatch(r"[1-9][0-9]*", choice):
         parser.error("choose active, a positive number, list, status or setup")
@@ -176,14 +267,31 @@ def select_release(parser, args, choice):
     if number not in states:
         raise SystemExit(f"No release record for {number} on astrid-dev/main")
     branch = f"release/{number}/main"
+    overrides = (
+        plan_branches(dev, number, args.plan) if args.plan else assignments(args.branch or [])
+    )
+    branches = {**dict.fromkeys(REPOS, branch), **overrides}
+    for repo, ref in overrides.items():
+        if ref.startswith("-") or (
+            ref.startswith("release/") and not ref.startswith(f"release/{number}/")
+        ):
+            raise SystemExit(f"Invalid branch for Release {number}: {repo}={ref}")
+    expected = assignments(args.expect)
     if not args.json:
         print(f"{branch} ({states[number]}) — source selection only", flush=True)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        heads = dict(zip(REPOS, pool.map(lambda repo: resolve(repo, branch), REPOS)))
+        heads = dict(zip(branches, pool.map(lambda repo: resolve(repo, branches[repo]), branches)))
+        for repo, sha in expected.items():
+            if heads.get(repo) != sha:
+                raise SystemExit(
+                    f"{repo}: expected {sha}, resolved {heads.get(repo)}. Selection unchanged."
+                )
         if not args.json:
             for repo, sha in heads.items():
-                print(repo, sha, flush=True)
-        key = hashlib.sha256(json.dumps(heads, sort_keys=True).encode()).hexdigest()[:12]
+                print(repo, branches[repo], sha, flush=True)
+        # Older release-only snapshots are keyed by heads. Distinguish same-SHA branches.
+        identity = [args.plan, branches, heads] if overrides else heads
+        key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
         folder = ROOT / f"r{number}-{key}"
         if args.check:
             agent = folder / "astrid-agent"
@@ -195,6 +303,8 @@ def select_release(parser, args, choice):
                         {
                             "release": number,
                             "branch": branch,
+                            "plan": args.plan,
+                            "repository_branches": branches,
                             "state": states[number],
                             "paused": states[number] == "paused",
                             "astrid_dev_main": dev,
@@ -215,7 +325,7 @@ def select_release(parser, args, choice):
         if current.exists() and not current.is_symlink():
             raise SystemExit(f"{current} is not a symlink. Refusing to replace it.")
         folder.mkdir(exist_ok=True)
-        list(pool.map(lambda repo: checkout(repo, branch, heads[repo], folder), REPOS))
+        list(pool.map(lambda repo: checkout(repo, branches[repo], heads[repo], folder), branches))
     agent = folder / "astrid-agent"
     pins = agent_pins(heads["astrid-agent"], agent)
     for repo, pin in pins.items():
@@ -223,6 +333,8 @@ def select_release(parser, args, choice):
             print(f"Development heads differ: Agent pins {repo} {pin[:12]}.")
     data = {
         "branch": branch,
+        "plan": args.plan,
+        "repository_branches": branches,
         "state_at_selection": states[number],
         "astrid-dev_main": dev,
         "development_heads": heads,

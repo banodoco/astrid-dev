@@ -39,16 +39,7 @@ sys.exit(not json.loads(distribution("banodoco-otto").read_text("direct_url.json
 done
 check 'Astrid skills match sources' python3 "$dev/scripts/astrid_dev.py" skills check
 check 'Otto skills match sources' "$workspace/astrid-dev.env/otto-upstream/bin/otto" --root "$otto" skills check
-check 'Selected checkout and sources' python3 - "$current" <<'PY'
-import json,sys,subprocess
-from pathlib import Path
-p=Path(sys.argv[1])
-snap=json.loads((p/'snapshot.json').read_text())
-for name in ('astrid-app', 'astrid-agent', 'astrid-runtime', 'VibeComfy'):
-    sha = snap['development_heads'][name]
-    if subprocess.check_output(['git','-C',p/name,'rev-parse','HEAD'],text=True).strip()!=sha:
-        sys.exit(1)
-PY
+check 'Selected branches, origins and commits' python3 "$(dirname "$0")/releases.py" status
 check 'Activation script' test -s "$current/activate.sh"
 check 'Editable product packages' "$current/.venv/bin/python" -Ic '
 import astrid,astrid_runtime,astrid_runtime_client,vibecomfy,json,sys
