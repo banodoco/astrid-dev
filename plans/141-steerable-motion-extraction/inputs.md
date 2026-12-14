@@ -35,6 +35,8 @@ The H3 donor above and [Agent R18 104514d2](https://github.com/banodoco/astrid-a
 
 **Workflow boundary.** [Pinned source findings and probes](evidence/vibecomfy.md) extend the earlier metadata-only check. EX-1 validates every import in the actual installable payload. EX-9, EX-3, EX-10 and EX-11 close selection, worker, preflight and author isolation gaps. Keep the activation and publication holds.
 
+**Shared capabilities.** [Astra review and CPU probes](evidence/shared-capabilities.md) show that the generic archive writer mishandles repeated files and that the finish interface needs a supported result constructor. Both are acceptance requirements before EX-4. Keep model-specific time and composition local. Exercise isolated engine facts across overlapping calls.
+
 **Authoring evidence.** The [source map and CPU probe](evidence/workflow-authoring.md#source-map-and-limits) track SDK versions, other generators and the missing bundle in the documented author path. EX-3 closes that gap. EX-11 checks the same recipe standalone and installed.
 
 **Cleanup decision.** The [cleanup pass](evidence/cleanup.md) covers unused code, test-only adapters and the active discovery graph. Prefer removal and existing SDK calls. Record evidence for any permitted exception.
@@ -45,14 +47,4 @@ The H3 donor above and [Agent R18 104514d2](https://github.com/banodoco/astrid-a
 
 **Repository cutover.** [Steerable Motion 1b18a647](https://github.com/banodoco/Steerable-Motion/tree/1b18a647f70528076156d6b9867d4684bab0e148) is the original ComfyUI package. [Manager clones the repo](https://github.com/Comfy-Org/ComfyUI-Manager/blob/eb5fefa46c76f68cfdc97071edcbf667a7d19efe/custom-node-list.json#L4271-L4281). Before any future cutover, freeze the then-current working revision on `legacy/comfyui` and an immutable release tag, retain notices, and link both in the README. Manager's git-clone entry follows the repository URL, with no legacy ref. Retire the obsolete listing via a separate request to the catalog maintainers at cutover. This cannot protect existing clones or stale catalogs. Announce the breaking change before the switch. Show existing users how to back up local changes, disable updates and use a separate checkout at the frozen SHA with the legacy dependencies. Test that recovery from a simulated update restores [the original registrations](https://github.com/banodoco/Steerable-Motion/blob/1b18a647f70528076156d6b9867d4684bab0e148/SteerableMotion.py#L1055-L1073) on the legacy setup. Make Astrid the main README and install path. No dual runtime, migration of old workflows or promise of ongoing Manager support. Keep the reviewed H3 adapter separate from the archived node bundle.
 
-**README handoff for cutover.** Put “Steerable Motion is now an Astrid pack” first. Follow it immediately with “Already using the ComfyUI nodes? Updating to this version removes those nodes. Use the archived ComfyUI version for existing workflows.” Link the old README, demos, license, branch, frozen commit and new install instructions. Publish the transition notice on the old version before changing the default branch contents. Do not repoint the old Manager identifier to an unrelated installer. Record the status of the separate retirement request. A delayed catalog update need not block the new pack.
-
-For recovery, first back up the existing clone outside the custom nodes directory with local edits intact. Prepare a clean checkout outside that directory. Substitute the actual legacy SHA at cutover. The reviewed example below uses the investigation baseline.
-
-```sh
-git clone https://github.com/banodoco/Steerable-Motion.git Steerable-Motion-legacy
-git -C Steerable-Motion-legacy switch --detach 1b18a647f70528076156d6b9867d4684bab0e148
-git -C Steerable-Motion-legacy rev-parse HEAD
-```
-
-With ComfyUI stopped, install just that verified checkout under the original custom node folder name on the legacy setup, keeping it outside bulk updates. Restart and check the archived demo. Existing workflows remain on their old dependency set. Do not auto-rewrite them.
+**README handoff for cutover.** Use the [opening notice, instructions and rehearsal](evidence/legacy-readme.md). The owner requested a visible route for existing ComfyUI users. Publish a transition notice on the old version before changing the default branch contents. Do not repoint the old Manager identifier to an unrelated installer. Record the status of the separate retirement request. A delayed catalog update need not block the new pack.
