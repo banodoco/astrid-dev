@@ -21,8 +21,8 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
   > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
 
-- **Authorized first launch.** Check for an existing schedule before setting a [check-in](../shared/workstreams/check-in.md). Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
-- **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant.
+- **Authorized first launch.** Check for an existing schedule before setting your [session check-in](../shared/workstreams/check-in.md#host-setup-and-proof). For programmatic dispatch, follow [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) now. Your own wake and the worker timer have separate schedules. Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
+- **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant. In dispatcher mode [supervise the lane](orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) from the last receipts.
 
 **Next action within your authority**
 
@@ -38,7 +38,7 @@ When moving your lane to another machine, [hand over the lane](../shared/workstr
 | --- | --- | --- |
 | Plan managers, no named dispatcher | The assigned managers | Follow the manager procedure below. |
 | Chat dispatcher, named Dispatcher alone | The named dispatcher | Use the [chat check-in](orchestrator/orchestrate-dispatcher-lane.md#chat-check-in). |
-| Programmatic, named Dispatcher and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). Verify the timer and receipts on the worker host. |
+| Programmatic, named Dispatcher and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) once, then [supervise](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). |
 
 `Ember: on` selects a worker for normal cards. It does not select the programmatic dispatcher. Local inspection reads configuration and receipts only. A missing receipt on your machine says nothing about another host. Resolve contradictory assignments before starting anyone.
 

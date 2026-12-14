@@ -24,6 +24,14 @@ Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md
 
 Check the brief and the latest stop, go and activation messages first. On standby or pause, prevent new admissions. Preserve current work and report anything requiring handoff. A timer or a permit alone cannot start a lane.
 
+### Launch the queue
+
+On the first authorized programmatic launch, establish two independent schedules. An approved interval alone proves neither is running. On takeover, [reconcile the existing host](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts) first. On an ordinary wake go straight to [supervision](#supervise-the-lane).
+
+1. **Your session** wakes at the brief’s parent or Hourly interval. Check for an existing wake, then [set and prove it on this host](../../shared/workstreams/check-in.md#host-setup-and-proof). In the first STATUS to the Lead on the lane board give the wake ID, next fire, stop condition and what still needs verification.
+2. **The worker host** runs authorized batches. Check the existing timer, host state and receipts. Follow [the supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass) with the same state directory throughout. Preview, preflight the expiring permit, execute with limit one and confirm a real start or explain the hold. Verify the approved repeat schedule and its first automatic receipt. If no interval or host is authorized, report that gap. Never assume a timer was installed.
+3. **Let the dispatcher work.** It handles eligible admissions between your wakes. Do not wake yourself for every batch, race it with manual launches or start a parallel queue. Stay available for [native handoffs](../../../docs/task-dispatch.md#bind-x-and-s-per-route) while supervising a native pass. You handle exceptions, proof, decisions and [the hourly lane report](#hourly-lane-report).
+
 ### Supervise the lane
 
 You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
@@ -37,7 +45,7 @@ Send [one flag](../../shared/workstreams/flags.md#raising-a-flag) per cause. Giv
 
 ### Hourly lane report
 
-After the first launch STATUS, post **one STATUS per hour on your own lane board**, addressed to the Lead, even on a quiet hour. Faster checks and urgent messages do not reset the hour. Check the last post before sending after a restart. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins). Keep the body within ten lines. For example:
+After the first launch STATUS, post **one STATUS per hour on your own lane board**, addressed to the Lead, even on a quiet hour. Faster checks and urgent messages do not reset the hour. Check the last post before sending after a restart. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins). Write the actual counts and card IDs in the post, including zeroes. A list of checks performed cannot tell the Lead whether the lane moved. Keep the body within ten lines. For example:
 
 ```text
 12:00–13:00 UTC · at risk — dispatcher stopped on one route, independent work advancing
@@ -49,7 +57,7 @@ flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gap
 cursor: <board and actual last comment id for each board read>
 ```
 
-Say healthy, at risk or blocked and why. Use the last hour's pulse and receipts. Count distinct plan/card starts and acceptances, separating retries. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Report zero explicitly or mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Include `slot:` for chat lanes.
+Say healthy, at risk or blocked and why. Use the last hour's pulse and receipts. Count distinct plan/card starts and acceptances, separating retries. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Include `slot:` for chat lanes.
 
 ### Programmatic check-in
 

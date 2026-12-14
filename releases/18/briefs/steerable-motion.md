@@ -55,14 +55,14 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
-- **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) after activation. No scheduled work during the pause.
+- **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
 - **Merges.** The orchestrator owns task acceptance and integration, escalating landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | none | from activation until pause or lane closure |
+| Hourly | 60 min | Orchestrator [supervision and lane report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from activation until pause or lane closure |
 | Zoom-out | off | none | — |
 
 ## Roles
