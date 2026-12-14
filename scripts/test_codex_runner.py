@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "agent" / "shared" / "workstreams" / "codex-in-claude-cloud"
 RUNNER = TOOLS / "codex-runner.sh"
+HOLD = TOOLS / "codex-hold.sh"
 DAEMON = TOOLS / "codex-hold-daemon.sh"
 WATCH = TOOLS / "unit-watch.sh"
 SID = "11111111-2222-3333-4444-555555555555"
@@ -206,6 +207,32 @@ class CodexRunnerTests(RunnerCase):
             daemon.wait()
         self.assertIn("UNCERTAIN unit ts19-n7", (self.home / "codex" / "alerts.log").read_text())
         self.assertEqual(self.read("status"), "done")  # the finished unit is left alone
+
+
+@unittest.skipUnless(shutil.which("bash"), "needs bash")
+class CodexHoldTests(unittest.TestCase):
+    def test_default_hold_outlasts_the_hourly_wake(self):
+        tmp = Path(tempfile.mkdtemp(prefix="codex-hold-test-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        fake = tmp / "bin"
+        fake.mkdir()
+        clock = tmp / "clock"
+        # A stub clock: each `date +%s` call advances 60 s from 1, so the hold's default deadline
+        # is the advance between its first and last call.
+        (fake / "date").write_text(
+            '#!/usr/bin/env bash\n'
+            '[ "$1" = "+%s" ] || exec /bin/date "$@"\n'
+            'n=$(( $(cat "$CLOCK.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$CLOCK.count"\n'
+            'v=$(( 1 + (n - 1) * 60 )); echo "$v" >> "$CLOCK"; echo "$v"\n')
+        (fake / "date").chmod(0o755)
+        env = {"PATH": f"{fake}:{os.environ['PATH']}", "CLOCK": str(clock), "HOLD_TICK": "0"}
+        done = subprocess.run(["bash", str(HOLD)], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("STILL RUNNING (re-arm codex-hold.sh)", done.stdout)
+        ticks = [int(line) for line in clock.read_text().splitlines()]
+        self.assertEqual(ticks[0], 1)
+        self.assertEqual(ticks[-1] - ticks[0], 4200)  # the default, with no HOLD_SECONDS
+        self.assertGreater(ticks[-1] - ticks[0], 3600)  # it outlasts the hourly wake
 
 
 def git(cwd, *args):
