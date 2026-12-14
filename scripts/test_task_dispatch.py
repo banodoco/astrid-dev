@@ -79,6 +79,29 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["candidates"], [])
         self.assertIn("independent review", report["holds"][0])
 
+    def test_landing_cards_stay_with_the_orchestrator(self):
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={66, 90}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([66, 90], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([66, 90], []))
+        self.stub(d, "load_workspace")
+        self.args.plan = None
+
+        def ready(ws, args):
+            for card in ("LAND-1", "LAND-0b", "90-LAND", "38-LAND"):
+                self.assertFalse(args.dispatch_filter(66, card, "X"), card)
+            for card in ("WS-3d", "LANDMARK-1", "ISLAND-2", "R1.1"):
+                self.assertTrue(args.dispatch_filter(90, card, "X"), card)
+            return ["ADMIT START [66] LAND-1"] if args.dispatch_filter(66, "LAND-1", "X") else []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("LANDING [66] LAND-1 stays with the orchestrator; the dispatcher never starts a landing card",
+                      report["attention"])
+        self.assertEqual(sum(a.startswith("LANDING [66] LAND-1 ") for a in report["attention"]), 1)
+
     def test_lane_dispatcher_accepts_both_role_labels(self):
         # New briefs say Dispatcher; briefs written before the rename say Deployer.
         for label in ("Dispatcher", "Deployer"):
