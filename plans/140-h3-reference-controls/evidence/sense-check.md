@@ -8,3 +8,11 @@
 4. **Adopted, nonblocking.** The critical path at line 5 missed the separate RAMP probe, client join and handoff. The revised sequence shows those dependencies. GPU authority gates the live run only.
 
 Keep the shared binding, strict execution evidence and real default install. The [release manifest](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires an atomic same-source revision.
+
+## Whole H3 host follow-up
+
+**ACCEPT** for the expanded catalog scope at 89d8917135d8f4a09453d30c0d522ee36add1a59 against 20d7cc9e193529c0ee2d8f8f2909dc25f0372a5b. The independent reviewer found no blocking issues. The additional tasks cover extraction, cross-repository calls and upgrade.
+
+1. **Adopted, nonblocking.** Inputs line 39 and tasks lines 14 and 21 could accept an old cached module under a new pin. Require distinguishable A → B → A behavior after a worker restart or isolated import.
+2. **Adopted, nonblocking.** Tasks lines 11 and 14 left ownership of the external hooks implicit. SM-13 owns loader, declarations and new hooks. SM-2 defines the discovery contract and SM-5 wires capabilities after RS1 to avoid simultaneous edits.
+3. **Adopted, nonblocking.** Tasks lines 22 and 27 could put the installed default test in the pack repository. SM-10 locates it in Agent.
