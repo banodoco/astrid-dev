@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** portable-generation-orchestrator
+**Owner:** timeline-format-orchestrator
 
 **Target milestone:** 0.3
 
@@ -32,7 +32,7 @@ The [source map](inputs.md#source-identities) identifies the registered Wan2GP s
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a Dev records PR documenting the first GPU report and current Agent baseline. This can precede F3. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. The [lane](../../releases/18/briefs/portable-generation.md) requires claim, permit and preflight before dispatch. The go covers offline engineering only.
+[Tasks](tasks.md) start with a Dev records PR documenting the first GPU report and current Agent baseline. This can precede F3. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. The [lane](../../releases/18/briefs/timeline-format.md) requires claim, permit and preflight before dispatch. The go covers offline engineering only.
 
 ## Interfaces and handoff
 

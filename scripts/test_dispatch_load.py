@@ -68,7 +68,7 @@ class DispatchLoadTests(unittest.TestCase):
         path = Path(f"releases/16/briefs/{name}.md")
         text = brief(lane=name, state="running", go="granted",
                      rows=[(f"{n}-demo", "16") for n in routes]).replace(
-            "## Roles", f"## Roles\n\n- **Deployer:** `deploy`. Plans: {', '.join(map(str, routes))}. "
+            "## Roles", f"## Roles\n\n- **Dispatcher:** `deploy`. Plans: {', '.join(map(str, routes))}. "
             f"At most {cap} open writers and {starts} new starts.\n- **Ember:** on\n"
             "- **Programmatic dispatch:** on")
         (self.root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -125,6 +125,44 @@ class DispatchLoadTests(unittest.TestCase):
         native = d.tick(args)
         self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in native["results"]],
                          [("C-1", "high", "native"), ("C-2", "xhigh", "native")])
+
+    def test_routes_send_x_to_the_cli_and_s_to_the_parent_without_astra(self):
+        args = self.lane("cloud", {102: "NXS"})
+        config = self.root / "codex-x.toml"
+        config.write_text('model_provider = "example"\n[model_providers.example]\n'
+                          'base_url = "http://127.0.0.1:9/v1"\nenv_key = "EXAMPLE_PROVIDER_KEY"\n')
+        config.chmod(0o600)
+        permit = json.loads(args.execute.read_text())
+        del permit["astra"]
+        permit["routes"] = {"X": {"transport": "cli", "model": "example-x-model", "effort": "high",
+                                  "codex_config": str(config), "key_env": "EXAMPLE_PROVIDER_KEY"},
+                            "S": {"transport": "native", "model": "example-s-model", "effort": "max"}}
+        args.execute.write_text(json.dumps(permit))
+        self.stub(d, "command", lambda *a: self.fail("unexpected CLI model lookup"))
+        self.stub(d.os, "environ", dict(d.os.environ, EXAMPLE_PROVIDER_KEY="sentinel"))
+        normal = d.tick(args)
+        self.assertEqual([(r["card"], r["model"], r["transport"], r["provider"]) for r in normal["results"]],
+                         [("C-0", d.runner.DEFAULT_MODEL, "cli", "muse"),
+                          ("C-1", "example-x-model", "cli", "codex")])
+        args.native_astra = "gpt-6-astra"
+        self.assertEqual(d.tick(args)["candidates"], [])
+        del args.native_astra
+        args.native_parent = True
+        parent = d.tick(args)
+        self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"], r["provider"])
+                          for r in parent["results"]], [("C-2", "example-s-model", "max", "native", "parent")])
+        self.assertEqual(d.tick(args)["candidates"], [])
+
+    def test_shared_astra_transport_can_differ_per_route(self):
+        args = self.lane("split", {103: "NXS"})
+        permit = json.loads(args.execute.read_text())
+        permit["astra_transport"] = {"X": "cli", "S": "native"}
+        args.execute.write_text(json.dumps(permit))
+        normal = d.tick(args)
+        self.assertEqual([(r["card"], r["transport"]) for r in normal["results"]], [("C-0", "cli"), ("C-1", "cli")])
+        args.native_astra = permit["astra"]
+        self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in d.tick(args)["results"]],
+                         [("C-2", "xhigh", "native")])
 
     def test_one_two_and_many_plans_drain_in_bounded_mixed_batches(self):
         for plans, routes in (([10], "NXNS"), ([11, 12], "NX"), (range(20, 52), "NX")):
@@ -247,13 +285,28 @@ class DispatchLoadTests(unittest.TestCase):
         with patch.object(d.dev, "_dev_task_ready_lines", side_effect=AssertionError):
             info = d.inspect_scope(args)
             self.assertEqual(info["mode"], "programmatic")
-            self.assertEqual(info["deployer_plans"], [10, 11])
+            self.assertEqual(info["dispatcher"], "deploy")
+            self.assertEqual(info["dispatcher_plans"], [10, 11])
+            # Legacy keys carry the same values until external readers move.
+            self.assertEqual(info["deployer"], info["dispatcher"])
+            self.assertEqual(info["deployer_plans"], info["dispatcher_plans"])
             self.assertIsNone(info["last_local_pass"])
             self.assertIn("not verified", info["scheduler"])
             self.assertFalse(self.state.exists())
         self.assertEqual(d.dispatch_mode("## Roles\n", None), "plan managers")
         stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
-        self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat deployer")
+        self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat dispatcher")
+
+    def test_old_deployer_line_still_dispatches(self):
+        # A brief written before the rename keeps the Deployer label; it still reads.
+        args = self.lane("legacy", {10: "N"})
+        path = self.root / self.plans[10].lane_path
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        info = d.inspect_scope(args)
+        self.assertEqual(info["mode"], "programmatic")
+        self.assertEqual(info["dispatcher_plans"], [10])
+        self.assertEqual(info["deployer_plans"], [10])
 
     def test_preview_identifies_next_operator_without_claiming_or_checking_permits(self):
         args = self.lane("preview", {10: "X", 11: "NXS"})
@@ -300,12 +353,12 @@ class DispatchLoadTests(unittest.TestCase):
             self.assertNotIn("--preflight", prior["next_action"])
             self.assertIn("Ember", sibling["next_action"])
 
-    def test_browser_deployer_never_takes_programmatic_tasks(self):
+    def test_browser_dispatcher_never_takes_programmatic_tasks(self):
         args = self.lane("browser", {10: "NX"})
         path = self.root / self.plans[10].lane_path
         path.write_text(path.read_text().replace("- **Programmatic dispatch:** on", ""))
         report = d.queue(args)
-        self.assertIn("existing deployer", report["holds"][0])
+        self.assertIn("existing dispatcher", report["holds"][0])
         self.assertEqual(report["preview"]["handoffs"], [])
         self.assertFalse(report["candidates"])
         self.assertFalse(self.boards[10])

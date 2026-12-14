@@ -50,8 +50,8 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d, "queue", self.report)
         self.stub(d.runner, "load_card_spec", spec)
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
-        self.stub(d.dev, "_dev_deployer_plan", True)
-        self.stub(d.dev, "_dev_deployer", dict(session="deploy"))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", dict(session="deploy"))
         self.stub(d.dev, "_dev_comments", [])
         self.stub(d.dev, "_dev_role_ids", set())
         self.holders = self.stub(d.dev, "_dev_holder_states", [dict(card=spec.card, holder="worker",
@@ -193,7 +193,7 @@ class DispatchAcceptTests(unittest.TestCase):
         root.start()
         self.addCleanup(root.stop)
         self.spec = replace(d.runner.load_card_spec(f.root, f.plan, "D-1"), proof="test_demo.py")
-        self.install(f.DEPLOYER, f.WORKER, f.base, f.head, f.ready)
+        self.install(f.DISPATCHER, f.WORKER, f.base, f.head, f.ready)
         # The Otto scratch repository stands in for a product venue.
         self.stub(d.runner, "records_proof_route", False)
         self.stub(d.runner, "load_card_spec", self.spec)

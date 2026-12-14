@@ -1,4 +1,4 @@
-"""One Astrid deployer pass. Preview by default. See docs/task-dispatch.md."""
+"""One Astrid programmatic dispatcher pass. Preview by default. See docs/task-dispatch.md."""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +25,9 @@ from otto.transitions import invoke
 
 import ember_runner as runner
 import otto_dev as dev
-from records import lane_brief, lane_deployer, section
+from records import lane_brief, lane_dispatcher, section
+
+lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
 
 
@@ -41,6 +43,51 @@ class Job:
     native: bool = False
     integrate: bool = False
     authority: str = ""
+    codex_config: str = ""
+    key_env: str = ""
+
+
+PARENT = runner.PARENT_PROVIDER
+TRANSPORTS = ("cli", "native")
+
+
+def route_binding(permit, route):
+    """A per-route binding from the permit's `routes`, or None for the shared `astra` binding."""
+    return (permit.get("routes") or {}).get(route)
+
+
+def transport(permit, route):
+    binding = route_binding(permit, route)
+    if binding is not None:
+        return binding["transport"]
+    shared = permit.get("astra_transport", "cli")
+    return shared.get(route, "cli") if isinstance(shared, dict) else shared
+
+
+def lane_of(permit, route, args):
+    """Which pass takes this X/S route: cli (ordinary), astra (--native-astra) or parent (--native-parent)."""
+    if transport(permit, route) == "cli":
+        return "cli"
+    return "parent" if route_binding(permit, route) is not None else "astra"
+
+
+def check_routes(permit):
+    # Each binding names its exact model and effort. Python cannot verify a native author's model.
+    routes, shared = permit.get("routes", {}), permit.get("astra_transport", "cli")
+    if not (shared in TRANSPORTS or isinstance(shared, dict) and all(
+            r in ("X", "S") and t in TRANSPORTS for r, t in shared.items())):
+        raise ValueError("astra_transport is cli or native, or a map of X and S to one of them")
+    if not isinstance(routes, dict):
+        raise ValueError("routes binds only X or S")
+    for route, b in routes.items():
+        keys = {"transport", "model", "effort"} | ({"codex_config", "key_env"} if isinstance(b, dict)
+                                                    and b.get("transport") == "cli" else set())
+        if (route not in ("X", "S") or not isinstance(b, dict) or b.get("transport") not in TRANSPORTS
+                or not {"transport", "model", "effort"} <= set(b) <= keys
+                or not runner.parent_binding_ok(b["model"], b["effort"])
+                or b["transport"] == "cli" and "codex_config" not in b):
+            raise ValueError("routes binds only X or S to a transport, exact model and effort, "
+                             "and a cli route to its codex_config")
 
 
 def context(plan):
@@ -70,10 +117,10 @@ def check_holder(job, *, proof=None):
     named = dev._DEV_HOLDER.search(task.progress)
     if dev._DEV_RECORDED_HOLD.match(task.progress):
         raise ValueError("recorded task hold, verify before proof")
-    if (not dev._dev_deployer_plan(ctx) or (named and named[1] != job.holder)
+    if (not dev._dev_dispatcher_plan(ctx) or (named and named[1] != job.holder)
             or dev._dev_board_run(ctx.workspace, board) != spec.run_id
             or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
-        raise ValueError("deployer, board or original reservation changed")
+        raise ValueError("dispatcher, board or original reservation changed")
     posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
     states = dev._dev_holder_states(posts, ctx.number, dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"),
                                     None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
@@ -93,13 +140,16 @@ def check_holder(job, *, proof=None):
 
 def acknowledge(job, base_sha):
     ctx, board = reservation(job)
-    actor = dev._dev_deployer(ctx)["session"]
+    actor = dev._dev_dispatcher(ctx)["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
-    label = "astra-native" if job.native else "ember" if job.provider == "muse" else "codex"
+    label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
+             else "ember" if job.provider == "muse" else "codex")
     body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
+    if job.provider == PARENT:
+        body += f"\neffort: {job.effort}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
-                           "ACK", body, tag, role="deployer", reply_to=reply)
+                           "ACK", body, tag, role="dispatcher", reply_to=reply)
     if effect.needed():
         effect.apply()
 
@@ -117,7 +167,7 @@ def record(state_dir, job, status, **fields):
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
                  repo=spec.repo, paths=job.paths, board=spec.board_url, status=status, plan_branch=spec.plan_branch,
                  model=job.model, effort=job.effort, claims_left=spec.claims_left,
-                 transport="native" if job.native else "cli",
+                 transport="native" if job.native else "cli", provider=job.provider,
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
     if status in {"RECONCILE", "BLOCKED"}:
@@ -280,7 +330,10 @@ def proof_authority(permit, spec):
     # Other cards and permit renewals may change between passes.
     grant = permit["cards"][f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
-    if spec.route in ("X", "S"):
+    binding = route_binding(permit, spec.route)
+    if binding is not None:
+        identity.extend(["routes", binding])
+    elif spec.route in ("X", "S"):
         identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
@@ -450,6 +503,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             options["integrate"] = lambda *a: prove_current(job, clone, *a, authorize=authorize)
         if job.native:
             options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
+        if job.codex_config:
+            options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
@@ -475,7 +530,7 @@ def scope(args):
     if args.plan is not None:
         ctx = context(args.plan)
         if not ctx.lane:
-            raise ValueError("this plan has no lane deployer")
+            raise ValueError("this plan has no lane dispatcher")
         path = ctx.lane_path
     else:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
@@ -492,22 +547,22 @@ def scope(args):
     return path, text, brief
 
 
-def dispatch_mode(text, deployer):
+def dispatch_mode(text, dispatcher):
     roles = section(text, "Roles", missing="none") or ""
     settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
-    if settings and (settings not in (["on"], ["off"]) or not deployer):
-        raise ValueError("ambiguous programmatic dispatch setting or missing named deployer")
-    if not deployer:
+    if settings and (settings not in (["on"], ["off"]) or not dispatcher):
+        raise ValueError("ambiguous programmatic dispatch setting or missing named dispatcher")
+    if not dispatcher:
         return "plan managers"
-    return "programmatic" if settings == ["on"] else "chat deployer"
+    return "programmatic" if settings == ["on"] else "chat dispatcher"
 
 
 def inspect_scope(args):
     """Local orientation only. A brief describes configuration, never a live process."""
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    mode = dispatch_mode(text, deployer)
-    plans = sorted(deployer["plans"]) if deployer else []
+    dispatcher = lane_dispatcher(text)
+    mode = dispatch_mode(text, dispatcher)
+    plans = sorted(dispatcher["plans"]) if dispatcher else []
     lane = brief["lane"]
     keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
     passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
@@ -515,19 +570,23 @@ def inspect_scope(args):
     held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         action = "Standby. Do not start workers or timers."
-    elif args.plan and deployer and args.plan not in plans:
-        action = "Outside the deployer's plans. Check the plan assignment."
+    elif args.plan and dispatcher and args.plan not in plans:
+        action = "Outside the dispatcher's plans. Check the plan assignment."
     elif mode == "programmatic":
         action = "Verify activation and scheduler on the worker host. Reconcile receipts and boards before admission."
-    elif mode == "chat deployer":
+    elif mode == "chat dispatcher":
         action = "Use the chat check-in. Keep programmatic dispatch off."
     else:
         action = "Follow the manager assignments in the brief."
+    session = dispatcher["session"] if dispatcher else None
     return dict(lane=lane, mode=mode, state=brief["state"], go=brief["go"], next_action=action,
-                brief=path.as_posix(), deployer=deployer["session"] if deployer else None,
-                deployer_plans=plans, selected_plan=args.plan, state_dir=str(args.state_dir),
+                brief=path.as_posix(), dispatcher=session, dispatcher_plans=plans,
+                # Legacy keys with the same values, kept until external readers move.
+                deployer=session, deployer_plans=plans,
+                selected_plan=args.plan, state_dir=str(args.state_dir),
                 last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
-                unresolved_local_holders=held, scheduler="not verified by local inspection")
+                unresolved_local_holders=held, scheduler="not verified by local inspection",
+                waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
 
 
 def preview_handoffs(candidates, routes, local):
@@ -538,30 +597,33 @@ def preview_handoffs(candidates, routes, local):
         if (plan, card) in prior:
             action = "Reconcile the existing attempt with the parent using --status and the board before any retry."
         elif route == "N" and admission == "EMBER":
-            action = "Ordinary Ember dispatcher verifies authority before --preflight PERMIT."
+            action = "Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT."
         elif route in ("X", "S") and admission == "START":
-            action = ("Astra deployer verifies authority before --preflight PERMIT. "
-                      "Native Astra requires the supervising parent to include --native-astra MODEL.")
+            action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "Native Astra requires the supervising parent to include --native-astra MODEL. "
+                      "A native routes binding becomes a waiting handoff in the parent's --native-parent pass.")
         else:
-            action = "Deployer must reconcile the route and provider before dispatch."
+            action = "Dispatcher must reconcile the route and provider before dispatch."
         yield dict(task=f"{plan}/{card}", route=route, next_action=action)
 
 
 def queue(args, permit=None, *, snapshot=None):
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    result = dict(lane=brief["lane"], mode=dispatch_mode(text, deployer), state=brief["state"], lines=[], candidates=[], holds=[],
+    dispatcher = lane_dispatcher(text)
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[], holds=[],
                   attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if permit is None:
         result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
         return result
-    if not deployer or (args.plan and args.plan not in deployer["plans"]):
-        raise ValueError("scope is outside the named deployer's plans")
+    if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
+        raise ValueError("scope is outside the named dispatcher's plans")
+    if permit is not None:
+        check_routes(permit)
     first = permit.get("first") if permit else None
     if first is not None and (not isinstance(first, str) or first not in permit["cards"]
-            or first.partition("/")[0] not in {str(n) for n in deployer["plans"]}):
+            or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
         raise ValueError("first must name a permitted card in this lane")
     plans, cap, per_tick, _ = dev._dev_lane_limits(text)
     ws = load_workspace(ROOT, validate_registrations=False)
@@ -574,10 +636,13 @@ def queue(args, permit=None, *, snapshot=None):
         if permit is None:
             routes[str(number), card] = route
         # Otto collects each plan's review signals before allocating starts.
-        if getattr(args, "native_astra", None) and route not in ("X", "S"):
+        # Each pass takes only its own transport: ordinary passes the CLI routes,
+        # --native-astra the shared native Astra routes, --native-parent the native routes bindings.
+        native = ("parent" if getattr(args, "native_parent", False)
+                  else "astra" if getattr(args, "native_astra", None) else "cli")
+        if native != "cli" and route not in ("X", "S"):
             return False
-        if (permit and permit.get("astra_transport") == "native" and route in ("X", "S")
-                and not getattr(args, "native_astra", None)):
+        if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
             return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
@@ -592,9 +657,9 @@ def queue(args, permit=None, *, snapshot=None):
         proof_holders={(int(r["plan"]), r["holder"]) for r in active
                        if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
         dispatch_snapshot=snapshot))
-    result.update(lines=lines, session=deployer["session"])
+    result.update(lines=lines, session=dispatcher["session"])
     if result["mode"] != "programmatic":
-        result["holds"].append("existing deployer only, no programmatic dispatch authorized")
+        result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
         return result
     limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
     if snapshot is not None:
@@ -609,10 +674,18 @@ def queue(args, permit=None, *, snapshot=None):
             result["holds"].append(f"Plan {match[1]} awaits independent review")
     if permit is None:
         result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local))
+        result["preview"]["waiting_native"] = waiting_native(local)
     return result
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
+
+
+def waiting_native(rows):
+    """Native handoffs whose prompt no agent has taken yet. The parent takes each at once."""
+    return [{k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
+            for r in rows if r["status"] == "RUNNING" and r.get("transport") == "native"
+            and r.get("prompt") and not r.get("native_agent")]
 
 
 def admissions(lines, plan, cap, per_tick, active=()):
@@ -705,8 +778,8 @@ def check_upstream(ctx, spec, base):
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     ctx = context(plan)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("different plan deployer")
+    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+        raise ValueError("different plan dispatcher")
     grant = permit["cards"][key]
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
@@ -728,7 +801,25 @@ def prepare(key, admission, permit, args):
         workflow = runner.DEFAULT_PROOF_WORKFLOW
         if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
             raise ValueError("missing focused proof workflow or repository access")
-    if spec.route == "N" and admission == "EMBER":
+    binding = route_binding(permit, spec.route) if spec.route in ("X", "S") else None
+    parent = bool(getattr(args, "native_parent", False))
+    config = key_env = ""
+    if parent and (binding is None or binding["transport"] != "native"):
+        raise ValueError("the --native-parent pass takes only native routes bindings")
+    if binding is not None:
+        if admission != "START":
+            raise ValueError("unsupported route or provider mismatch")
+        model, effort = binding["model"], binding["effort"]
+        if binding["transport"] == "native":
+            if not parent or getattr(args, "native_astra", None):
+                raise ValueError("a native routes binding needs the parent's --native-parent pass")
+            provider = PARENT
+        else:
+            if getattr(args, "native_astra", None):
+                raise ValueError("a cli routes binding runs in ordinary passes")
+            provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
+            runner.check_codex_config(config, key_env)
+    elif spec.route == "N" and admission == "EMBER":
         free_window()
         provider, model, effort = "muse", runner.DEFAULT_MODEL, None
         if not args.muse_cli_login and not os.getenv("META_API_KEY"):
@@ -740,15 +831,15 @@ def prepare(key, admission, permit, args):
             raise ValueError("expected an explicit Astra model ID")
     else:
         raise ValueError("unsupported route or provider mismatch")
-    native = bool(getattr(args, "native_astra", None))
-    if native and (provider != "codex" or permit.get("astra_transport") != "native"
-                   or args.native_astra != model):
+    native = bool(getattr(args, "native_astra", None)) or provider == PARENT
+    if provider != PARENT and native and (provider != "codex" or transport(permit, spec.route) != "native"
+                                          or binding is not None or args.native_astra != model):
         raise ValueError("native handoff requires an approved matching Astra model and transport")
-    if provider == "codex" and not native and permit.get("astra_transport", "cli") != "cli":
+    if provider == "codex" and not native and transport(permit, spec.route) != "cli":
         raise ValueError("this permit does not allow the Codex CLI")
     if not native and not shutil.which(provider):
         raise ValueError(f"{provider} is unavailable")
-    if provider == "codex" and not native:
+    if provider == "codex" and not native and binding is None:
         models = json.loads(command("codex", "debug", "models"))["models"]
         if not any(m["slug"] == model and any(level["effort"] == effort for level in
                                              m["supported_reasoning_levels"]) for m in models):
@@ -762,7 +853,8 @@ def prepare(key, admission, permit, args):
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
-               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec))
+               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec),
+               config, key_env)
 
 
 def command(*argv, cwd=None):
@@ -828,8 +920,8 @@ def accept_product(args, permit, row, grant, persist):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
     ctx, board = reservation(job)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("wrong deployer for task acceptance")
+    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+        raise ValueError("wrong dispatcher for task acceptance")
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
                                     dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"), None)
     if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
@@ -989,7 +1081,8 @@ def resume_proof(args, permit, holder):
                 type(row["run_id"]) is not int or row["run_id"] <= 0
                 or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
             raise ValueError("missing or inconsistent dispatch receipt")
-        job = Job(spec, holder, "muse" if spec.route == "N" else "codex", row["model"], row["effort"],
+        job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"),
+                  row["model"], row["effort"],
                   tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
                   grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
         return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
@@ -1016,7 +1109,7 @@ def tick(args):
             return report
         if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
                 or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
-            raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+            raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"
@@ -1108,9 +1201,12 @@ def main():
     parser.add_argument("--muse-cli-login", action="store_true")
     parser.add_argument("--native-astra", metavar="MODEL",
                         help="live Codex parent available for X/S subagents on this host")
+    parser.add_argument("--native-parent", action="store_true",
+                        help="live supervising parent on this host for the permit's native routes bindings")
     args = parser.parse_args()
     relaying = args.take_native is not None or args.reply_native is not None
-    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None):
+    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
+                     or args.native_parent):
         parser.error("take/reply cannot launch a pass")
     if relaying != bool(args.agent):
         parser.error("use --agent with --take-native or --reply-native")
@@ -1118,6 +1214,8 @@ def main():
         parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
+    if args.native_parent and (args.native_astra is not None or args.status or args.inspect):
+        parser.error("--native-parent requires a lane or plan pass without --native-astra")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
@@ -1126,7 +1224,8 @@ def main():
             report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
                            None if args.take_native else sys.stdin.read(8193))
         elif args.status:
-            report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
+            rows = receipts(args.state_dir)
+            report = {"passes": receipts(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
         elif args.inspect:
             report = inspect_scope(args)
         else:

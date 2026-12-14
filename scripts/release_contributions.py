@@ -44,7 +44,7 @@ _TOPIC_ONLY = re.compile(r"(?is)\bno\s+PR\b.{0,200}?\btopic\s+branch\s+only\b")
 # Any Lead reply to the REQUEST rules on it (a RULING, ANSWER, DECISION, or a STATUS or FINDING
 # that replies to it); an ACK only says it was read.
 NOT_A_RULING = ("ACK",)
-_LANE_ROLE = re.compile(r"(?:manager|orchestrator|deployer)(?:-\d+)?$")
+_LANE_ROLE = re.compile(r"(?:manager|orchestrator|dispatcher|deployer)(?:-\d+)?$")
 
 
 @dataclass

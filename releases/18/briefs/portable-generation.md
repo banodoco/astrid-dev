@@ -19,9 +19,7 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | Reconcile T8 and 132 at R18-0. Check CT-6 before changing the host. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
-| [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after reviewed F3 lands, prior evidence is checked, CT-3 custody is resolved and the consumer replays the contract. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
 | [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | Use a pinned operator deployment and one job at a time in offline tests. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
-| [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | The owner lifted the pause for this slice. Start after F3, E1 and W4 land and replay. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
 | [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | Audit early. Verify the approved install route before IP1. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
 | [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit early. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
 | [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | First supervised R18-0, then offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
@@ -38,13 +36,13 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 ## Queue
 
-[32](../../../plans/32-generation-placement-targets/tasks.md) · [12](../../../plans/12-multiple-inference-routes/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [17](../../../plans/17-vibecomfy-extensibility/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
+[32](../../../plans/32-generation-placement-targets/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
 
 ## How it runs
 
 **Option:** hosted with one programmatic dispatcher.
 
-One [deployer](../../../agent/roles/deployer.md) handles all seven queues under the same parent. Follow the [native workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) and [checklist](../evidence/portable-generation/process.md#activation-checklist). No managers or chat fallback.
+One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues under the same parent. Follow the [native workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) and [checklist](../evidence/portable-generation/process.md#activation-checklist). No managers or chat fallback.
 
 - **Start.** Owner launch recorded here and on the lane board. Check main, scheduler, provider terms, shared state and holders before admission. Confirm an active plan and current permit. Never launch a second controller for the same pass.
 - **Dispatch.** Use Otto eligibility, reservation, dedicated workspaces, branch push, proof and cleanup. Ordinary passes use Muse Ember Standard for N. The parent takes each X and S through the supervised native handoff, checks model and base and immediately relays the worker’s actual final message after it stops. Preserve uncertain work.
@@ -63,7 +61,7 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 
 ## Roles
 
-- **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
+- **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
 - **Deployer:** `portable-generation-deployer-manager`. Plans: 32, 12, 133, 17, 47, 25, 34. At most 4 open writers and 4 new starts per tick across both providers. First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
@@ -74,9 +72,9 @@ One [deployer](../../../agent/roles/deployer.md) handles all seven queues under 
 
 - **Plan board, Plan 34:** https://github.com/banodoco/astrid-dev/issues/4086
 - **Plan board, Plan 32:** https://github.com/banodoco/astrid-dev/issues/4087
-- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088
+- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 133:** https://github.com/banodoco/astrid-dev/issues/4089
-- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090
+- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
 - **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
 
