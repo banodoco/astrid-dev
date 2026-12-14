@@ -11,6 +11,8 @@ skill: true
 
 ## Taking responsibility for a release or lane
 
+**Only have a release, lane, project number or session name?** [Find the assignment and its start or takeover procedure](shared/workstreams/take-a-role.md#find-the-assignment).
+
 - **You received an assignment or are continuing one?** Open **Taking this role** in the [named role](shared/workstreams/take-a-role.md#find-your-role) with your brief.
 - **Setting up someone else’s session?** [Start a session](shared/workstreams/start-session.md) covers preparation, authorized delivery and confirmation.
 - **Assign, claim or replace a role?** Start with [Take a role](shared/workstreams/take-a-role.md). Check the governing release's pause and inventory first, even when a lane says running. A project claim cannot give you a lane.

@@ -11,7 +11,7 @@ applies_to: leader, orchestrator, manager, worker, dispatcher
 
 **Find your assignment, check what you may do, then follow one action in your role.**
 
-- **Named role and exact brief in hand?** Go straight to [your role](#find-your-role) and follow **Taking this role**. Otherwise [check the assignment](#accept-or-continue-an-assignment).
+- **Named role and exact brief in hand?** Go straight to [your role](#find-your-role) and follow **Taking this role**. Have only a number, lane name or sign-off? [Find the assignment](#find-the-assignment) first.
 - **Offering, assigning or transferring work?** [Choose the change](#choose-the-change). Only a creator setting up a new session needs [Start a session](start-session.md).
 
 For a contributor claiming a queued project, follow [Claim a project](../../../docs/contribution-workflow.md#claim-a-project). For work you already hold, go to the relevant action in your role.
@@ -25,6 +25,21 @@ One recognized holder for the duty, or a request to the right decision maker. As
 **Identify the work first.** Name the release, lane, plan or task using the request or a verified current assignment. If it is ambiguous, ask for the missing identifier before opening candidate records. Never select by resemblance, cadence or recent activity.
 
 ## Procedure
+
+### Find the assignment
+
+Use current main for authority and the assigned branch for work in progress. Start with the identifier you were given. Follow the links in the record. Check the release pause and rulings before acting on a lane or plan.
+
+| You have | Read in order | First start | Different holder |
+| --- | --- | --- | --- |
+| Release number | `releases/<N>.md` → Release lead, Rulings, Lanes, inventory, Lead board and Check-ins | [Prepare](scope-release.md#procedure), then [open](release.md#how-a-release-runs) with owner approval | [Take over as Lead](../../roles/leader/take-over-as-lead.md) |
+| Lane and release | Release page → Lanes → exact brief → Orchestrator, State, Go, Roles, plans and board | [Prepare the lane](../../roles/leader/lane-orchestrators.md) or [run an authorized lane](../../roles/orchestrator/lane-orchestrator.md) | [Hand over a lane](hand-over-a-lane.md) |
+| Project number | [Project index](../../../plans/index.md) → exact `plan.md` and Owner → `inputs.md` Run start → governing release and lane, if any → `tasks.md`, evidence and board | [Start a project](../../roles/orchestrator/start-project.md) or [standalone manager](start-session.md#prepare-a-plan-run-outside-a-lane) | [Transfer the project](hand-over.md#project-manager) |
+| Task or review | Parent project → assigned card or review row → branch, dependencies, limits, proof and receiver | [Worker](../../roles/worker.md#taking-this-role) or [independent review](../../roles/manager/review.md#the-reviewer-brief) | [Change author](hand-over.md#another-author) or request a fresh independent assignment |
+
+From the repository root, `python3 scripts/astrid_dev.py projects --search <number>` finds candidates. Match the exact ID. Use `--release <N>` for release membership or `--owner <sign-off>` for recorded project ownership. These filters cannot identify an incoming session. If given only a lane name, locate its exact row in the numbered release pages. If multiple scopes fit, ask for the release or plan number. With only a session ID, match the exact current header and board assignment. Never turn a historical message or the only vacancy into an appointment.
+
+**Same holder and scope?** Continue from the existing cursor and check the latest STATUS, open work, proof, pending requests and next wake. Use [release coordination](release.md#how-a-release-runs), [lane supervision](../../roles/orchestrator/supervise-check-in.md) or [manage the project](../../roles/manager/whole-project.md). Do not repeat setup.
 
 ### Accept or continue an assignment
 
