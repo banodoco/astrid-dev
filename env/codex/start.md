@@ -1,6 +1,8 @@
-# Working on Astrid in Codex Cloud
+# Working on Astrid
 
-For read-only validation, follow [validate.md](validate.md) and stop before repairs.
+## Check the machine first
+
+If the user requests read-only validation, follow [validate.md](validate.md) and stop before repairs.
 
 Otherwise follow the [shared machine launch](../launch.md) using the [development environment workstream](../../agent/shared/workstreams/prepare-a-development-environment.md). Use these Cloud settings throughout.
 

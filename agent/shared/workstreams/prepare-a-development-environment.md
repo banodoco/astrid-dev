@@ -19,7 +19,7 @@ The host, tools, assignment, release, repositories, branch names and any pinned 
 
 ## Procedure
 
-The host determines what can run. The assignment determines what to check out. A successful install grants no release authority.
+Check the request before touching the machine. Leave unrelated workspaces alone. If the scope is unclear, ask for the missing detail and wait. A setup request alone grants no release authority.
 
 1. **Record the starting state.** Work in the supplied checkout with the [host profile](../../../env/dev/README.md#install-once). Check the user, free disk, installed skills, [setup history](../../../env/dev/README.md#diagnose-setup), snapshot and local edits. Try `astrid-env doctor` and `astrid-env status` or the host equivalent. For read-only validation, report the evidence and stop before repairs or switches.
 2. **Confirm the base.** [Inspect the selection](../../../env/dev/README.md#inspect-without-switching). Compare each repository, branch and commit with the task and lane brief or Run start. Check release holds. For machine setup alone, verify the existing selection or use the active release on a fresh machine. Stop on missing branches or conflicts and ask the assigner to reconcile them.
