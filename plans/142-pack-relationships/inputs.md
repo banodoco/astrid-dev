@@ -1,0 +1,31 @@
+# Inputs — Pack relationships
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Accepted — On 14 December 2026 the owner requested the four projects in one Release 18 lane. See [Rulings](../../releases/18.md#rulings). Scope covers relationships, discovery and selection across App and CLI. Execution remains on hold.
+
+**Prior art:** Agent [owner validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/pack_validation.py#L546-L565) checks a contribution against its point and direct dependency. A controlled fixture targeting two hosts passed with both dependencies and failed with one omitted. Sibling manifests were discovered. An inner manifest required an explicit root. [Default selection](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/defaults.py#L70-L108) uses pins and removal history. [CLI consent](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/cli_manage.py#L339-L365) shows selected and skipped companions before confirming the staged group.
+
+**Approach:** Derive grouping from the admitted inventory and show preview data separately. A direct dependency alone cannot distinguish a caller from a provider. A folder hierarchy would misrepresent a toolkit serving two hosts. Publish small author examples for both relationships and use the same transaction for both clients. Keep the existing default policy and source of truth for opt-outs.
+
+**Challenge:** Pending — [Lane review](../../releases/18/evidence/scoping/steerable-motion.md) covers scope overlap and the App handoff. Next: reconcile findings before readiness.
+
+**Proof and limits:** The App [editor manager](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/tools/video-editor/components/ExtensionManager/ExtensionManager.tsx#L1-L10) only manages supplied packages. [Settings](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/shared/components/SettingsModal/sections/ExtensionsSection.tsx#L1458-L1483) offers a trusted local install. Neither proves Agent pack transaction support. Demand a real Agent transaction and a reload of installed state before claiming App install parity. Never route external packs through the local test loader.
+
+**Review rounds:** Pending — recommend R at most one round on cross-client consent, failure and restoration. Next: confirm the review budget before readiness.
+
+**Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until plan completion or hold.
+
+## Owner decisions
+
+None
+
+## Source identities
+
+Agent `cc6087efb49bfa600beeaaff7907ee87570df1bf` and App `376b69d175e9d609934237f5e747a1fed4a0a9e0` above are inspection snapshots. Record actual `release/18/main` bases, retained changes, transaction operation and client transport in R18-0. Target `release/18/plan-142` in astrid-agent and astrid-app for Lead integration into each release line. Pin Plan 141's landed host and NKD release manifest at the installed check. No product branch or source replacement is authorized here.
+
+## References
+
+[Plan 47 installer fixtures](../47-pack-stress-tests/tasks.md) · [Plan 116 provider scope](../116-h3-optional-steering-extras/plan.md) · [H3 default and dependency](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/pack.yaml#L27-L31) · [Extension use case #4790](https://github.com/banodoco/astrid-dev/issues/4790)

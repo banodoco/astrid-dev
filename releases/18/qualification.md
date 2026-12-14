@@ -31,3 +31,15 @@ The Release 18 Qualifier owns these installed claims for the [lane](briefs/timel
 | TF-2 · reviewed archive | 137 ARC-3b, ARC-5a and ARC-6 | Run the [transfer](../../plans/137-predictable-timeline-archives/tasks.md#installed-transfer) through App and SDK, including CLI selection, a changed transcript, wrong bytes of identical length and interruption. |
 | TF-3 · local graphics | 138 PG-1 through PG-4 | Run the [local matrix](../../plans/138-portable-producers-in-the-stage/journey.md#local-checks). Verify pins, stale copies, measured resources and admission counts. |
 | TF-4 · one film on a clean installation | TF-1 through TF-3 and PG-5 | Use the same [edited film](../../plans/138-portable-producers-in-the-stage/journey.md#joined-replay) across both machines. Verify rejected substitutions and no hidden execution. Reuse earlier observations only when the build and fixture match exactly. |
+
+## Steerable Motion
+
+The [lane orchestrator](briefs/steerable-motion.md) supplies the Lead with the exact installed Agent, App, engine, worker, host, Retake and provider revisions, default bundle digest, consent and rollback pair. Run on a clean candidate and an upgrade from bundled H3. A source checkout, fixture alone or skipped job cannot qualify a live claim.
+
+1. Install core only and run stock H3 with one host identity. Compare fresh recommended selection with NKD and qualified RAMP against deliberate opt-out on upgrade. Interrupt staging and prove the prior generation works. Observe a real behavior switch A → B → A. Confirm old ComfyUI recovery in an isolated rehearsal.
+2. Compare App and CLI. Discover Retake as a caller. Find extensions by host, add a third-party control without a menu edit, reject an undeclared host and prove a single toolkit can appear under two declared hosts. Reject stale consent and explain required removal impact.
+3. Reopen an existing Retake checklist. Use the same asset twice, change only its second occurrence and adjust an attached sound independently. Reorder, save, reopen in the other client and compare resolved slots, cost, dry run and execution receipt. A direct H3 request must match Retake. Verify no private dependency on RAMP.
+4. On explicitly approved hardware compare the same trained job at stock, neutral and reduced strength. Capture influence, actual path, coverage and cost. A missing target, unproved fallback or conflicting writer must refuse the affected request. Retry on the same worker. A missing or skipped live check leaves the default unqualified.
+5. Remove RAMP. Preserve the active edit and offer restore or reset. Reset, run stock, explicitly approve a take, remove Retake and reopen the same timeline and media. Verify no duplicate jobs, lost approvals or silent substitutions. Keep and voice-only paths require no picture weights.
+
+If a pin changes, repeat affected checks on the final candidate. Record failures against the owning plan and refer any scope change to the owner before cut.

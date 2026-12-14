@@ -1,0 +1,99 @@
+# Lane brief — Steerable Motion
+
+**Lane:** steerable-motion
+**Releases:** 18
+**State:** prepared — Release 18 paused. No early start.
+**Go:** Pending
+**Orchestrator:** route S, session unassigned, signing `steerable-motion-orchestrator`. Owns cross-repository migration, pins and installed proof.
+**Reviewer:** a fresh independent high-judgment reviewer requested by the responsible manager for each agreed stop.
+**Board:** `board: lane steerable-motion`, open and link at launch.
+
+## Outcome
+
+Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise a shot through Retake and change one placed reference through RAMP. Preserve existing projects and remove either companion independently. The [joined installed journey](../qualification.md#steerable-motion) must work on one candidate.
+
+## Plans and order
+
+| Plan | Release | Starts when | Branches |
+| --- | --- | --- | --- |
+| [141 Steerable Motion extraction](../../../plans/141-steerable-motion-extraction/plan.md) | 18 | R18-0 after launch. EX-2 can start without the H3 donor. EX-1 needs the agreed donor. | Agent and Dev `release/18/plan-141`, Steerable-Motion by pack PR |
+| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-1 uses fixtures, PK-3 needs verified App transport, PK-4 needs installed 141. | Agent, App and Dev `release/18/plan-142` |
+| [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-1 use contract. | Agent and Dev `release/18/plan-143`, Steerable-Motion by pack PR |
+| [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3 and SM-4 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs the installed 141 host. | Agent, App and Dev `release/18/plan-140`, Steerable-Motion by pack PR |
+
+**Sources.** All listed plan branches are uncut. Before dispatch record reconciled release heads and retained changes in each plan. Compare [inspection pins and rehearsal](../evidence/scoping/steerable-motion.md) with the actual donors. Use the [landing rule](../../../agent/shared/pipeline.md#branches-and-pull-requests). Product release branches feed `release/18/main`. Dev records land by PR to `main`. Steerable-Motion and poms_packs have no release branch. Stage reviewed candidates in isolation and pin the resulting commits from approved PRs to their respective main branches. No pack publication or default-branch cutover during preparation.
+
+**First dispatch after activation.** Managers each reconcile their own R18-0. Launch EX-1 and EX-2, PK-1, RT-1 and RT-2, SM-3 and SM-4 as their own inputs and capacity allow. Missing H3 holds EX-1 and its consumers. Use the recorded donor for staging Retake and synthetic fixtures for independent contract checks. Missing worker access holds SM-3 and live proofs, leaving CPU work available. No stage depends on the entire previous project when a pinned fixture suffices.
+
+**Handoffs.** The orchestrator records the producing commit, fixture digest and consuming run on the lane board. The receiving manager verifies each pin and replays its focused check. Reconcile changed pins before joining.
+
+- EX-1 stock fixture → SM-2 discovery. EX-3 hook contract → SM-5 binding. EX-5 installed stock and rollback pair → PK-4 inventory, RT-3 upgrade and SM-10 defaults. Consume the integrated stock revision before accepting these joins.
+- PK-1 usage example → RT-3 caller metadata. Replay caller versus provider discovery in PK-4. RT-4 uses stock H3 and can close independently of RAMP.
+- SM-5 generic binding → SM-6 strict adapter. SM-8 worker receipt and SM-7/9 clients → SM-10. SM-11 live result gates the RAMP default. A fixture cannot replace it.
+- Reconcile the integrated host manifest once after the Retake ownership switch and RAMP defaults. Replay the combined journey even if every plan passed individually. Watch for a later snapshot restoring embedded Retake or overwriting the user's opt-out.
+
+## Queue
+
+- [141 execution units](../../../plans/141-steerable-motion-extraction/tasks.md)
+- [142 execution units](../../../plans/142-pack-relationships/tasks.md)
+- [143 execution units](../../../plans/143-retake-workflow/tasks.md)
+- [140 execution units](../../../plans/140-h3-reference-controls/tasks.md)
+
+## How it runs
+
+**Option:** chatgpt
+
+- **Start.** Wait for release resumption and the owner's launch. Confirm sessions, review limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
+- **Dispatch.** A named manager for each plan dispatches only its cards using the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Hold unavailable routes. Managers coordinate shared writers with the orchestrator before dispatch.
+- **Proof.** Managers verify task evidence and test the merged tree. The orchestrator verifies full plan results and the installed journey on the joined candidate. The Lead owns release qualification.
+- **Reviews.** Proposed maximum of one final R for each plan plus one binding review RS1 in 140. Managers request and record fresh independent verdicts. Confirm limits before readiness.
+- **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) after activation. No scheduled work during the pause.
+- **Merges.** Managers own task acceptance. Escalate integration exceptions to the orchestrator and landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
+
+## Check-ins
+
+| Depth | Every | Additions | Until |
+| --- | --- | --- | --- |
+| Hourly | 60 min | none | from activation until pause or lane closure |
+| Zoom-out | off | none | — |
+
+## Roles
+
+- **Orchestrator:** accountable for all four plans and the shared candidate.
+- **Plan boards:** open and link 141, 142, 143 and 140 at launch.
+- **Manager or chat sessions:** 141, 142, 143 and 140 each require a recorded manager before dispatch. Unassigned while prepared.
+- **Reviewer:** one independent reviewer per agreed review.
+- **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
+- **Owner:** see Owner only.
+
+## Standing rulings
+
+- **Placement:** All four projects share one lane. No exception to the release pause (owner, 14 Dec 2026, [ruling](../../18.md#rulings)).
+
+## Context
+
+- [Scope and rehearsal](../evidence/scoping/steerable-motion.md) and [original issue](https://github.com/banodoco/astrid-dev/issues/4790).
+- **Skills:** 141 retains the H3 generator instructions, 143 moves the Retake skill and workstreams, 142 documents author discovery, 140 owns the provider example. Preserve old entry resolution through upgrade.
+
+## Cut line and coordination
+
+- **Never slips:** one admitted host, existing project recovery, consent, no silent fallback and no unapproved spend.
+- **Slips first:** defer optional refinements. If the live result cannot qualify, withhold RAMP default and affected feature. Report the missing proof and safe independent subset to the owner before changing any release commitment.
+- **Other lanes:** Release 17 H3 retains 107 and 126 handoffs. Confirm donor freeze or integrated successor before replacing stock H3. Coordinate installer fixtures with portable-generation 47 and workflow routing with 17. Reserve shot edits with timeline-fit. Use one writer at a time for Agent shot data, the host manifest and default bundle. EX-3 precedes SM-7 on shot files. EX-4 establishes the stock manifest. Apply RT-3 and SM-10 serially and regenerate snapshots from the combined tree.
+- **CI:** coordinate with [Release Lead](https://github.com/banodoco/astrid-dev/issues/4341), prioritize current-release work, stagger full runs and reserve live hardware only with explicit approval.
+
+## Owner only
+
+Release resume, go, scope changes, review and spend limits, real hardware, publication, legacy cutover and Manager retirement. Keep the prior host and bundle restorable until the switch is verified.
+
+## Launch
+
+After resume and go the owner sends this message to a new orchestrator session.
+
+```text
+Follow the astrid-dev-orchestrator skill. Your brief is releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Prepared by session 01a27598-2f6d-78a3-9b3d-7b4d6f834cd8, signing planning contributor. Verify the Release 18 ruling, recorded go and holds before starting.
+```
+
+## Status
+
+Read `python3 scripts/astrid_dev.py release status 18` and the lane board once open.
