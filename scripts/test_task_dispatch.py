@@ -688,6 +688,35 @@ class TaskDispatchTests(unittest.TestCase):
         job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         self.assertEqual((job.expected_base, job.retry_tip, job.fork_base, job.integrate), (main, tip, old, True))
 
+    def test_start_tip_continues_pushed_merge_plumbing_as_the_first_holder(self):
+        self.retry_setup(chain=())
+        main = self.git("rev-parse", "main")
+        tip = self.preserve(content="mechanical merge")
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        for bad in ("abc", tip[:12], 7):
+            self.permit["cards"]["125/RS1.18"]["start_tip"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "full sha"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = main
+        with self.assertRaisesRegex(ValueError, "equal the pushed task branch head"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e1", main, tip, main))
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
+        with self.assertRaisesRegex(ValueError, "not both"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del self.permit["cards"]["125/RS1.18"]["retry_after"]
+        self.chain.return_value = [("dependable-125-RS1.18-e1", 1)]
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.chain.return_value = []
+        self.advance_main()
+        with self.assertRaisesRegex(ValueError, "start_tip predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
     def test_native_parent_retry_admits_the_same_way(self):
         binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
         self.retry_setup(route="S", chain=("dependable-125-RS1.18-1",), retry_after="dependable-125-RS1.18-1")

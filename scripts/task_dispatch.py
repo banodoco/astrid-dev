@@ -1020,8 +1020,19 @@ def prepare(key, admission, permit, args):
     clone = args.base_dir / spec.repo.split("/")[1]
     integrate = grant.get("integration") == "clean" and "base_sha" not in grant
     retry = grant.get("retry_after")
+    start = grant.get("start_tip")
     tip = fork = ""
-    if retry is None:
+    if start is not None and retry is not None:
+        raise ValueError("grant start_tip or retry_after, not both")
+    if start is not None:
+        # A first attempt that continues merge plumbing the Lead or orchestrator pushed.
+        if not isinstance(start, str) or not re.fullmatch(r"[0-9a-f]{40}", start):
+            raise ValueError("start_tip must be the full sha of the pushed task branch head")
+        tip = remote_task_tip(clone, spec)
+        if tip != start:
+            raise ValueError("start_tip must equal the pushed task branch head")
+        base = remote_base(clone, spec, tip)
+    elif retry is None:
         base = remote_base(clone, spec)
     else:
         # A preserved task branch is the retry's starting point. Without one it starts fresh.
@@ -1045,6 +1056,11 @@ def prepare(key, admission, permit, args):
                                  "grant integration clean or integrate it before the retry")
     elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
+    if start is not None:
+        fork = retry_fork(clone, spec, tip, base)
+        if fork != base and not integrate:
+            raise ValueError("start_tip predates the destination, "
+                             "grant integration clean or merge the destination into it first")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}{number}"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
                proof_authority(permit, spec), config, key_env, tip, fork if tip else "",
