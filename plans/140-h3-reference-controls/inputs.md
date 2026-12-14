@@ -43,22 +43,38 @@ Research baseline [Agent R17 cc6087ef](https://github.com/banodoco/astrid-agent/
 
 ## References
 
-**Client fixtures.** Capture discovery and edits as versioned data in SM-2. Example discovery row for a configured strength provider and corresponding edit request follow. The edit returns the new revision or a conflict without changing other inputs. Derive fields from the admitted contribution. Never let a client set applicability or the provider pin.
+**Shared client fixture.** PK-1 publishes the entry, query and selection example in Agent's public author fixtures. PK-5 exercises it through the public host call. SM-2 specializes it for the strength contract. Compare the same revision in RS1, RT-3, SM-7, SM-9 and the installed replay. The following is proposed data, with symbolic revisions and digests for readability. Replace them with actual recorded identities during implementation.
+
+**One operation, two implementations.** The key is the owning pack, public entry, machine-readable operation and operation version. Point API compatibility is checked separately. Neither a translated intent label nor a provider name establishes equivalence. Both providers advertise the same operation contract with distinct qualified kinds. [Admission](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/contributions.py#L337-L343) still rejects duplicate kinds. The host checks target support, value semantics and compatibility before offering either choice. A fixture showing another provider proves choice and routing only.
 
 ```json
-{"input_id":"street","component":"image","intent":"reference.strength","provider":"ramp.strength","availability":"available","schema":{"type":"number","minimum":0,"maximum":1,"default":1},"value":0.65}
-{"shot_occurrence":"shot-7","input_id":"street","component":"image","control":"reference.strength","value":0.4,"expected_revision":"r12","request_id":"edit-9"}
+{
+  "query": {"host":"steerable_motion","entry":"h3","operation":"reference.strength","version":1,"shot_occurrence":"shot-7","input_id":"street","component":"image","expected_revision":"r12"},
+  "result": {"status":"choose","choices":["ramp.strength","alternate.strength"],"selection_revision":"s8","schema":{"type":"number","minimum":0,"maximum":1,"default":1}},
+  "edit": {"shot_occurrence":"shot-7","input_id":"street","component":"image","operation":"reference.strength","version":1,"provider":"ramp.strength","selection_revision":"s8","value":0.4,"expected_revision":"r12","request_id":"edit-9"},
+  "saved": {"revision":"r13","binding":{"operation":"reference.strength","version":1,"provider":"ramp.strength","digest":"p7"},"values":[{"input_id":"street","component":"image","value":0.4}]},
+  "preview": {"revision":"r13","provider":"ramp.strength","digest":"p7","input_id":"street","component":"image","slot":"Picture 2","value":0.4,"request_digest":"q9"},
+  "receipt": {"request_digest":"q9","provider":"ramp.strength","digest":"p7","slot":"Picture 2","value":0.4,"applied":true}
+}
 ```
 
-**Proposed contract, illustrative only.** An admitted `steerable_motion.provider` contribution advertises the intent `reference.strength`, qualified kind `ramp.strength`, supported modalities, neutral default, bounds, help and presentation via the existing parameter schema machinery. Specialists use qualified control names. One binding carries only a provider's values plus the complete expected slot layout. No file paths or workflow handles come from authored JSON.
+The example shows the changed row only. The shot owns one provider selection per operation, with independent values keyed by placement and component. Re-selecting a provider previews all affected rows. A partial replacement that cannot honor all active values is refused. The client can select an offered ID but cannot supply trusted pins, slot numbers or application evidence. The host obtains the resolved source, implementation and node digests from the admitted inventory, binds them to the shot revision and recomputes the target mapping at compilation. Recheck that exact selection at edit and submission. A stale revision yields a conflict before job creation. The worker must attest actual execution against the same job, request digest, provider pin and targets. A copied preview or boolean alone fails SM-8.
+
+**Worked starting shot.** Use the same operation and values throughout CLI, App and Retake. The data below represents normalized host state before the example edit. Derive the model payload from this single representation.
 
 ```yaml
-reference_providers: {reference.strength: ramp.strength}
 media:
   - {id: actor, asset: actor.png, role: reference, modality: image}
-  - {id: street, asset: street.png, role: reference, modality: image, strength: 0.65}
-  - {id: motion, asset: blockout.mp4, role: reference, modality: video, audio: true, strength: 0.30, soundtrack_controls: {reference.strength: 0.45}}
-  - {id: voice, asset: voice.wav, role: reference, modality: audio, strength: 0.50}
+  - {id: street, asset: street.png, role: reference, modality: image}
+  - {id: motion, asset: blockout.mp4, role: reference, modality: video, audio: true}
+  - {id: voice, asset: voice.wav, role: reference, modality: audio}
+controls:
+  - binding: {operation: reference.strength, version: 1, provider: ramp.strength, digest: p7}
+    values:
+      - {input_id: street, component: image, value: 0.65}
+      - {input_id: motion, component: video, value: 0.30}
+      - {input_id: motion, component: soundtrack, value: 0.45}
+      - {input_id: voice, component: audio, value: 0.50}
 ```
 
 [Effective order](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/compile.py#L124-L170) is actor → Picture 1 (neutral), street → Picture 2, motion → Video 1, motion.soundtrack → Audio 1, voice → Audio 2. Propose independent soundtrack strength, neutral unless set. With audio off refuse an active soundtrack value. Once reset, voice becomes Audio 1. Recompute the table per arrangement and evaluated branch. Refuse mismatched layouts until supported. Reject duplicate IDs, out-of-range values and ambiguous providers. Preserve explicit provider and implementation pins on replay. Select the qualified used kind for conflict checks. Disabled or missing providers keep saved intent visible with reset or restore.

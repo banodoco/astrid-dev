@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 5–9 engineering days assuming reuse of the approved pack transaction and App transport
+**Estimate:** 7–12 engineering days including production selection, assuming reuse of the approved App transport
 
 **Waiting on:** Release 18 resumption and lane go, review budget and confirmed App transport for installation. Only the installed H3 check needs Plan 141's release pin.
 
@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-Open Steerable Motion in the App or inspect it through the CLI. See **Extensions** such as NKD and **Used by** workflows such as Retake when present. Follow each relationship in either direction. A toolkit with its own entry can contribute to two hosts and still have one installed identity. Standalone entries keep their existing destinations. An extension without one needs only its host surface and the management view.
+Open Steerable Motion in the App or inspect it through the CLI. See **Extensions** such as NKD and **Works with** for declared callers such as Retake. Reserve **Used by** for actual use with a receipt. Follow each relationship in either direction. A toolkit with its own entry can contribute to two hosts and still have one installed identity. Standalone entries keep their existing destinations. An extension without one needs only its host surface and the management view.
 
 Preview required dependencies separately from recommended add-ons and available alternatives. Support host only, individual selection, removal and restoration. Preserve explicit opt-outs through upgrades. Distinguish available, incompatible, disabled and installed states. Show actual use only with execution evidence. Explain affected dependents before removal and refuse changes that would break a required dependency.
 
@@ -35,7 +35,7 @@ Expose a single read-only view over those records. A standalone tool can also co
 
 **Optional use.** Scope a query to the public host entry, an operation and a compatible contract version. A fresh request for `reference.strength` may use a compatible provider selected through the host. Return applicability to this shot, available choices, limitations and a reason and remedy for refusal. Zero choices leave stock generation usable without the effect. Ask when several providers qualify. Revalidate on submit. A saved choice pins the implementation and revision. Never silently change, drop or substitute an active effect. Require restore, explicit compatible re-selection with a new preview, or reset.
 
-**Author experience.** An installed point description exposes owner, purpose, API versions, inputs, outputs, allowed effects, limits, conflicts, an example, a starter template and a focused validation command. Show how to ask for a capability separately from implementing it. Reuse existing descriptors and host help. Inspect without executing provider code. No new plugin type, global provider resolver, free-form graph API or second manifest catalog.
+**Author experience.** An installed point description exposes owner, purpose, API versions, inputs, outputs, allowed effects, limits, conflicts, an example, a starter template and a focused validation command. Show how to ask for a capability separately from implementing it. Reuse existing descriptors and host help. Keep static inspection side-effect free. Read declared metadata and installed resources without loading provider code or importing documentation or test hooks. Only an explicit preflight may ask the trusted host about the actual request. It may read the shot context and admitted metadata without running contributions, creating jobs or spending. Use the existing host-specific dry run to prove the resulting binding. No new plugin type, global provider resolver, free-form graph API or second manifest catalog.
 
 ## Existing work and decision
 
@@ -43,9 +43,15 @@ Build one read model over admitted declarations and the approved selection previ
 
 Reuse [Plan 47](../47-pack-stress-tests/plan.md) lifecycle fixtures and [Plan 116](../116-h3-optional-steering-extras/plan.md) provider examples. Keep one pack format. Recommend sibling manifests for separately removable adapters when only part of a toolkit requires a host. Defer recursive discovery, an external marketplace and optional activation of arbitrary parts of a single manifest.
 
+### Non-video example
+
+A color pack exposes its own swatch command and adds a palette to caption and chart tools. Each provider declares its host directly. Within the pack, use distinct contribution keys `caption_palette` and `chart_palette`. A filename key participates in the identity across points. Diagnose a reused key with both paths and a suggested name before activation. Do not silently hide one contribution.
+
+With both hosts mandatory, removal must explain the affected pack and refuse the broken dependency. For optional integration, keep the swatch command in the base pack and distribute two small adapters independently. Remove the chart adapter and host, then verify the swatch command and caption palette still work. Have the author call a separate optional color service by public entry. Withhold it, verify an actionable result and keep both palette contributions usable. This needs no per-file activation rules.
+
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). If the existing App bridge or transaction cannot support reviewed selection, report the missing operation and re-estimate before expanding scope. Continue independent inventory work. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
+[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). PK-8 owns the selection transaction. If the App lacks an approved connection, identify the missing method and cost at R18-0 before broadening that client. Continue independent inventory work. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
 
 ## Interfaces and handoff
 

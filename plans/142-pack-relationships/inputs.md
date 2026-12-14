@@ -10,17 +10,17 @@
 
 **Approach:** Derive grouping from the admitted inventory and show preview data separately. A direct dependency alone cannot distinguish a caller from a provider. A folder hierarchy would misrepresent a toolkit serving two hosts. Publish small author examples for both relationships and use the same transaction for both clients. Keep the existing default policy and source of truth for opt-outs.
 
-**Challenge:** Reviewed — [Lane review](../../releases/18/evidence/scoping/steerable-motion.md) covers scope overlap and the App handoff. Check individual decline and persistence in both clients before committing to the estimate.
+**Challenge:** Reviewed — [Combined architecture review](../../releases/18/evidence/scoping/steerable-motion-architecture.md) covers the amended scope. [Lane review](../../releases/18/evidence/scoping/steerable-motion.md) covers scope overlap and the App handoff. Check individual decline and persistence in both clients before committing to the estimate.
 
 **Proof and limits:** The App [editor manager](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/tools/video-editor/components/ExtensionManager/ExtensionManager.tsx#L1-L10) only manages supplied packages. [Settings](https://github.com/banodoco/astrid-app/blob/376b69d175e9d609934237f5e747a1fed4a0a9e0/src/shared/components/SettingsModal/sections/ExtensionsSection.tsx#L1458-L1483) offers a trusted local install. Neither proves Agent pack transaction support. Demand a real Agent transaction and a reload of installed state before claiming App install parity. Never route external packs through the local test loader.
 
-**Review rounds:** Pending — recommend R at most one round on cross-client consent, failure and restoration. Next: confirm the review budget before readiness.
+**Review rounds:** Pending — recommend R at most one round on cross-client consent, failure, restoration and independent authoring. Next: confirm the review budget before readiness.
 
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until plan completion or hold.
 
 ## Owner decisions
 
-- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Scope estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise. Re-estimate if transaction or transport is missing.
+- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Scope estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise, plus an estimated 2–3 for persisting choices through the existing production installer. Re-estimate a missing App bridge separately.
 
 ## Source identities
 
@@ -29,6 +29,5 @@ Agent `cc6087efb49bfa600beeaaff7907ee87570df1bf` and App `376b69d175e9d609934237
 ## References
 
 [Point metadata](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/extensions/model.py#L79-L98) includes schema, optional documentation, harness and template. [H3 capabilities and intent](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/generation.py#L329-L389) already distinguish executable operations from human guidance. Reuse those surfaces. A compatibility probe accepted a Retake fixture requiring both host and provider, rejected a missing provider and caught a cycle. These checks cover installation metadata only.
-
 
 [Plan 47 installer fixtures](../47-pack-stress-tests/tasks.md) · [Plan 116 provider scope](../116-h3-optional-steering-extras/plan.md) · [H3 default and dependency](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/pack.yaml#L27-L31) · [Extension use case #4790](https://github.com/banodoco/astrid-dev/issues/4790)
