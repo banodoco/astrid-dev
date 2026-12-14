@@ -127,6 +127,11 @@ class TaskDispatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 d.card_timeout({"timeout_minutes": bad})
 
+    def test_lane_dispatcher_reads_plans_after_a_parenthetical_note(self):
+        text = ("# Lane\n\n## Roles\n\n- **Dispatcher:** `deploy`. Plans: 31, 124 (QJ-1 only; Lead, 13 Dec 2026)"
+                " and 127 (DP-7 only; 14 Dec 2026). It follows the role.\n")
+        self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {31, 124, 127}})
+
     def test_lane_dispatcher_accepts_both_role_labels(self):
         # New briefs say Dispatcher; briefs written before the rename say Deployer.
         for label in ("Dispatcher", "Deployer"):
