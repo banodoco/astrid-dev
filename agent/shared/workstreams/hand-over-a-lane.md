@@ -23,6 +23,8 @@ Use the [transfer records](../../../docs/handoffs/lane-transfer-records.md) for 
 
 **First read the governing release page** at `releases/<N>.md`. Look for a pause even if the brief says running. Under a pause, no helpers, workers or timers may start outside a recorded exception. The Lead records the assignment. Only the owner can resume the release or send the lane launch.
 
+Before accepting, compare the release lane assignment and active plan owners with the declared dispatcher coverage. For moved plans, reconcile both host queues and any surviving writer with the Lead. A stale permit grants no work.
+
 Move decision authority at a breakpoint. Leave execution where its state lives until it can move safely.
 
 1. **Name what moves.** The Lead records the two hosts and sessions, exact plans, board, approver, dispatch mode and parent, check-in depths and rollback owner. Mark each duty moving, staying or held. If one session serves multiple lanes, remove only this lane from its remit and verify the others still have coverage. Keep the existing authority until cutover. If the destination already owns the lane, verify its receipts and fill gaps without launching another successor.

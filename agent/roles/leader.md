@@ -13,7 +13,7 @@ Own approved Astrid release and cross-project outcomes. If your assignment is mi
 
 **Record.** The owner names the Lead in the release page’s **Release lead** header. Keep the Lead row in Lanes consistent. An outgoing Lead remains responsible until transfer.
 
-**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment [prepare the release](../shared/workstreams/scope-release.md). For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
+**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure) from the template if needed. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
 
 **First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. A continuing Lead reads the last cursor and follows the release’s own check-in table.
 

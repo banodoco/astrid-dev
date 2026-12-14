@@ -13,7 +13,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 **Record.** You receive the launch. The creator prepares the message and checks for your first STATUS. Never rebuild or forward your own launch. The Lead or owner prepares the assignment in the lane brief’s **Orchestrator** header. Match the release Lanes row and reconcile active plan Owner lines naming the outgoing session. The owner gives the lane go and sends its launch.
 
-**First check.** Read the governing release’s pause, inventory and rulings before the lane’s State and Go. Verify who actually dispatches. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
+**First check.** Read the governing release’s pause, inventory and rulings before the lane’s State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
