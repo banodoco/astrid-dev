@@ -4,13 +4,15 @@ Attach `banodoco/astrid-dev` and `banodoco/otto` on `main`. Product checkouts ca
 
 **Install script**
 
+Replace the entire field with this single command. It includes diagnostics. Save the configuration for future chats.
+
 ```bash
 bash /workspace/astrid-dev/env/codex/install.sh
 ```
 
 **Start skill**
 
-> Read /workspace/astrid-dev/env/codex/start.md and follow it for this session.
+> Wait for Cloud startup and confirm shell access. For a transient executor reset or timeout, retry shell access up to five times after 10, 20, 40, 80 and 160 seconds. Once connected, follow /workspace/astrid-dev/env/codex/start.md. Record the initial state, repair safe setup failures and verify recovery. For read-only validation, skip repairs.
 
 **First session check**
 
@@ -32,6 +34,8 @@ Use the [shared Otto environments](../dev/README.md#work-on-otto) from `/workspa
 
 ## Diagnose setup
 
-Inspect `/workspace/.astrid-cloud-setup` for the user, time and last stage. A missing file alone cannot explain why setup did not persist. Check the Cloud installation log and try `~/.local/bin/astrid-cloud doctor` if PATH is incomplete. After addressing the failure, rerun the install script as the checkout owner.
+Compare `/workspace/.astrid-cloud-setup` with `/workspace/.astrid-cloud-hook.history` and `~/.astrid-cloud-hook.history`. The receipt belongs to the last attempt to acquire the lock successfully. The histories and installation output also identify attempts that failed before acquiring it. Match entries by attempt ID. A later manual run has its own ID and cannot establish that the published hook worked.
+
+An entry without a finish can mean interrupted execution or incomplete logs. If both histories are absent, check the published Install script and Cloud build log. A skipped hook, a failure before the recorder loaded and discarded files can look identical. Follow the [recovery rules](start.md#recovery-rules) before retrying.
 
 Doctor verifies local provisioning. Check skill discovery in a fresh session and test product behavior separately. Installation starts no servers or workers. On Linux hosts where PID 1 leaves child processes behind, use `python3 ~/.local/share/astrid-env/codex/reap-children.py node --test scripts/dev-local-workspace.test.mjs` from the selected App checkout.
