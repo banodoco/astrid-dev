@@ -47,10 +47,25 @@ class Job:
     key_env: str = ""
     retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
     fork_base: str = ""  # Where that preserved branch joins the destination.
+    timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
 
 
 PARENT = runner.PARENT_PROVIDER
 TRANSPORTS = ("cli", "native")
+
+
+TIMEOUT_MINUTES = (10, 240)
+
+
+def card_timeout(grant):
+    """The worker budget a permit grants one card, `timeout_minutes` (10 to 240), in seconds.
+    Absent means the runner's default. Anything else refuses, so a typo never runs unbounded."""
+    minutes = grant.get("timeout_minutes")
+    if minutes is None:
+        return None
+    if type(minutes) is not int or not TIMEOUT_MINUTES[0] <= minutes <= TIMEOUT_MINUTES[1]:
+        raise ValueError(f"timeout_minutes must be a whole number from {TIMEOUT_MINUTES[0]} to {TIMEOUT_MINUTES[1]}")
+    return minutes * 60
 
 
 def route_binding(permit, route):
@@ -616,6 +631,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
         if job.retry_tip:
             options["task_tip"] = job.retry_tip
+        if job.timeout_seconds:
+            options["timeout_seconds"] = job.timeout_seconds
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
@@ -1011,7 +1028,8 @@ def prepare(key, admission, permit, args):
         raise ValueError("previous attempt exists, parent must reconcile retry")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}{number}"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
-               proof_authority(permit, spec), config, key_env, tip, fork if tip else "")
+               proof_authority(permit, spec), config, key_env, tip, fork if tip else "",
+               card_timeout(grant))
 
 
 def remote_task_tip(clone, spec):
