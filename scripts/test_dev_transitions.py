@@ -1666,12 +1666,12 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
 
-    def direct_landing(self, *, plan_branch=True):
+    def direct_landing(self, *, plan_branch=True, two_tasks=False):
         """D-1 landed by its own PR straight onto release/17/main: a squash of the PR head, with
         the PR's CI run on that head. With plan_branch=False the plan records no plan branch at
         all (Plan 124's shape) and the closing orchestrator is the one of the lane brief whose
-        Dispatcher line lists the plan."""
-        self.define()
+        Dispatcher line lists the plan. With two_tasks, D-2 depends on D-1."""
+        self.define(two_tasks=two_tasks)
         self.claim()
         self.reserve("D-1", self.WORKER)
         file = self.root / "wf3-direct.py"
@@ -1822,6 +1822,78 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"landed by PR https://github.com/{self.REPOSITORY}/pull/21 into release/17/main",
                       closed)
         self.assertIn("from: dp-orchestrator\n", closed)
+
+    def test_a_dependency_on_a_direct_release_main_landing_counts(self):
+        # Plan 70 LAND-1 closed by `task close --pr` (astrid-agent PR #796 into release/17/main), so
+        # its merge is on release/17/main, never on its plan branch, and its proof ran on the PR
+        # head. A card depending on it met "dependency merge is not on the recorded plan branch".
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.accepted("task-close", *self.direct_args(landed, ready))
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # check_upstream reads the same verification: the landing it names is the merge on
+        # release/17/main, which a downstream base must still contain.
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        row = dev._dev_task_row(ctx, "D-1")
+        board = dev._dev_board(ctx)
+        run = dev._dev_board_run(ctx.workspace, board)
+        self.assertEqual(dev._dev_dependency_merge(ctx, row, board, run),
+                         ((self.REPOSITORY.casefold(), landed),))
+
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {landed}" in c["body"].splitlines())
+        written = post["body"]
+        self.assertIn("from: lead\n", written)
+        # The Lead closes only a direct landing: without that clause its MERGED post is no closure.
+        post["body"] = re.sub(r"landed by PR \S+ into release/17/main, ", "", written)
+        self.assertNotEqual(post["body"], written)
+        self.set_state(state)
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+        # Refused: the landing recorded into another release's main branch.
+        post["body"] = written.replace("into release/17/main, ", "into release/16/main, ", 1)
+        self.assertNotEqual(post["body"], written)
+        self.set_state(state)
+        self.refused("landed into release/16/main, not Plan", "task-claim", *claim)
+        post["body"] = written
+        self.set_state(state)
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # Refused: the recorded PR did not make this merge.
+        other = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "another landing")
+        state["pulls"]["21"]["merge_commit_sha"] = other
+        self.set_state(state)
+        self.refused("is not the merge commit of", "task-claim", *claim)
+        state["pulls"]["21"]["merge_commit_sha"] = landed
+        self.set_state(state)
+        # Refused: release/17/main no longer holds the merge.
+        self.git("update-ref", "refs/remotes/origin/release/17/main", other)
+        self.refused(f"merge is not on {self.REPOSITORY}:release/17/main", "task-claim", *claim)
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # Refused: a PR not based on release/17/main.
+        state["pulls"]["21"]["base"]["ref"] = f"release/17/plan-{self.plan}"
+        self.set_state(state)
+        self.refused("not on the recorded plan branch, and its recorded direct release-main "
+                     "landing does not verify", "task-claim", *claim)
+        state["pulls"]["21"]["base"]["ref"] = "release/17/main"
+        self.set_state(state)
+        result = self.accepted("task-claim", *claim)
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
+
+    def test_a_dependency_on_a_direct_landing_of_a_plan_with_no_plan_branch_counts(self):
+        head, landed, ready = self.direct_landing(plan_branch=False, two_tasks=True)
+        self.accepted("task-close", *self.direct_args(landed, ready, actor=("--as", "orchestrator")))
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = dev._dev_board(ctx)
+        self.assertEqual(
+            dev._dev_dependency_merge(ctx, dev._dev_task_row(ctx, "D-1"), board,
+                                      dev._dev_board_run(ctx.workspace, board)),
+            ((self.REPOSITORY.casefold(), landed),))
 
     def carried_landing(self, *, two_tasks=False):
         """An open carried row whose claimed commit is only on release/16/main."""
