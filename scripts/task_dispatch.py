@@ -97,12 +97,63 @@ def context(plan):
     return dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
 
 
+def plan_dispatcher(ctx):
+    """The Dispatcher line that deploys this plan, exactly where otto_dev grants its session the
+    dispatcher role: the plan's own lane brief when that line lists the plan, or, for a plan with
+    no lane of its own, the one lane brief whose Dispatcher line lists it
+    (`_dev_outside_dispatcher`). None otherwise. Two lane briefs listing a lane-less plan raise
+    as ambiguous."""
+    if dev._dev_dispatcher_plan(ctx):
+        return dev._dev_dispatcher(ctx)
+    return None if ctx.lane else dev._dev_outside_dispatcher(ctx)
+
+
+def plan_dispatched(ctx):
+    return bool(dev._dev_dispatcher_plan(ctx) or not ctx.lane and dev._dev_outside_dispatcher(ctx))
+
+
+def dispatch_brief(ctx):
+    """(path, text) of the lane brief the plan is dispatched under, or None."""
+    if ctx.lane:
+        return ctx.lane_path.as_posix(), ctx.lane_text
+    found = dev._dev_outside_brief(ctx)
+    return found[:2] if found else None
+
+
+def board_orchestrators(ctx):
+    """Who may stop or resume a holder on the plan board, as `_dev_plan_holders` reads it: a plan
+    with no lane of its own also counts its manager."""
+    found = dev._dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    if dev._dev_dispatcher_plan(ctx):
+        return found
+    return found | dev._dev_role_ids(ctx.workspace, ctx, "manager")
+
+
+def card_spec(plan, card, repo, ctx=None):
+    """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
+    orchestrator from the one lane brief that dispatches it."""
+    spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
+    if spec.brief_path:
+        return spec
+    found = dev._dev_outside_brief(ctx or context(plan))
+    if not found:
+        return spec
+    path, text, _ = found
+    return replace(spec, brief_path=path, lane=runner._extract_lane_name(text, path),
+                   orchestrator=runner._extract_orchestrator(text))
+
+
 def reservation(job):
     spec = job.spec
     ctx = context(spec.plan)
     board = dev._dev_board(ctx)
-    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active"
-            or ctx.lane["state"] != "running" or ctx.lane["lane"] != spec.lane
+    lane = ctx.lane
+    if not lane:
+        # A plan with no lane of its own runs under the lane brief that dispatches it.
+        found = dispatch_brief(ctx)
+        lane = lane_brief(found[1], found[0]) if found else None
+    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active" or not lane
+            or lane["state"] != "running" or lane["lane"] != spec.lane
             or dev._dev_open_reservation(ctx, board, spec.card) != job.holder):
         raise ValueError(f"{job.holder}: no matching active reservation")
     return ctx, board
@@ -119,12 +170,12 @@ def check_holder(job, *, proof=None):
     named = dev._DEV_HOLDER.search(task.progress)
     if dev._DEV_RECORDED_HOLD.match(task.progress):
         raise ValueError("recorded task hold, verify before proof")
-    if (not dev._dev_dispatcher_plan(ctx) or (named and named[1] != job.holder)
+    if (not plan_dispatched(ctx) or (named and named[1] != job.holder)
             or dev._dev_board_run(ctx.workspace, board) != spec.run_id
             or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
         raise ValueError("dispatcher, board or original reservation changed")
     posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
-    states = dev._dev_holder_states(posts, ctx.number, dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"),
+    states = dev._dev_holder_states(posts, ctx.number, board_orchestrators(ctx),
                                     None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
     state = next((s for s in states if s["card"] == spec.card and s["holder"] == job.holder), None)
     if not state or state["resume"] or state["base"] != proof["worker_base"]:
@@ -142,7 +193,8 @@ def check_holder(job, *, proof=None):
 
 def acknowledge(job, base_sha):
     ctx, board = reservation(job)
-    actor = dev._dev_dispatcher(ctx)["session"]
+    # The plan's own lane dispatcher, or the one that dispatches a plan with no lane of its own.
+    actor = (dev._dev_dispatcher(ctx) or dev._dev_outside_dispatcher(ctx))["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
     label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
@@ -224,7 +276,8 @@ def native_reply(job, state_dir, prompt, worktree, deadline):
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
-    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid())
+    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid(),
+           waiting_since=datetime.now(timezone.utc).isoformat())
     while time.monotonic() < deadline:
         if agent is None and owner.exists():
             agent = owner.read_text()
@@ -540,10 +593,10 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
 
 def scope(args):
     if args.plan is not None:
-        ctx = context(args.plan)
-        if not ctx.lane:
+        found = dispatch_brief(context(args.plan))
+        if not found:
             raise ValueError("this plan has no lane dispatcher")
-        path = ctx.lane_path
+        path = Path(found[0])
     else:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
             raise ValueError("expected one lane name")
@@ -607,7 +660,8 @@ def preview_handoffs(candidates, routes, local):
     for plan, card, admission in candidates:
         route = routes[plan, card]
         if (plan, card) in prior:
-            action = "Reconcile the existing attempt with the parent using --status and the board before any retry."
+            action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
+                      "A permitted retry names the released holder in the grant's retry_after.")
         elif route == "N" and admission == "EMBER":
             action = "Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT."
         elif route in ("X", "S") and admission == "START":
@@ -693,11 +747,25 @@ def queue(args, permit=None, *, snapshot=None):
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
 
 
+NATIVE_WAIT_ALERT = timedelta(minutes=15)
+
+
 def waiting_native(rows):
-    """Native handoffs whose prompt no agent has taken yet. The parent takes each at once."""
-    return [{k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
-            for r in rows if r["status"] == "RUNNING" and r.get("transport") == "native"
-            and r.get("prompt") and not r.get("native_agent")]
+    """Native handoffs whose prompt no agent has taken yet, with how long each has waited. The
+    orchestrator takes each at once; `overdue` marks one left longer than NATIVE_WAIT_ALERT."""
+    now = datetime.now(timezone.utc)
+    waiting = []
+    for r in rows:
+        if r["status"] != "RUNNING" or r.get("transport") != "native" or not r.get("prompt") or r.get("native_agent"):
+            continue
+        entry = {k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
+        # Receipts written before `waiting_since` existed date the handoff by their last update.
+        since = r.get("waiting_since") or r.get("updated")
+        age = now - datetime.fromisoformat(since) if since else None
+        entry.update(waiting_since=since, age_minutes=None if age is None else max(0, int(age.total_seconds() // 60)),
+                     overdue=age is not None and age >= NATIVE_WAIT_ALERT)
+        waiting.append(entry)
+    return waiting
 
 
 def admissions(lines, plan, cap, per_tick, active=()):
@@ -790,7 +858,8 @@ def check_upstream(ctx, spec, base):
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     ctx = context(plan)
-    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
         raise ValueError("different plan dispatcher")
     grant = permit["cards"][key]
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
@@ -800,7 +869,7 @@ def prepare(key, admission, permit, args):
             not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
             or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
         raise ValueError("supply literal repository-relative file or directory paths")
-    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
+    spec = card_spec(plan, card, grant["repo"], ctx)
     claims = grant.get("claims_left")
     if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
         raise ValueError("state what the hosted tests leave unproved in claims_left")
@@ -940,21 +1009,26 @@ def current():
 
 
 REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
+REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
 REFRESH_LIMIT = 3
 
 
-def current_or_refresh():
+def current_or_refresh(permit_bytes):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
-    state still refuses."""
+    state still refuses. The rerun carries the permit's digest: a permit changed in between
+    refuses, and the new code checks the brief hash again."""
+    digest = hashlib.sha256(permit_bytes).hexdigest()
+    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
+        raise ValueError("permission changed or expired")
     try:
         current()
     except ValueError:
-        fast_forward()  # Replaces this process when it can refresh.
+        fast_forward(digest)  # Replaces this process when it can refresh.
         raise
 
 
-def fast_forward():
+def fast_forward(permit_digest):
     def git(*args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
 
@@ -985,7 +1059,7 @@ def fast_forward():
     # The same interpreter options, script and arguments. Only the refresh count changes.
     original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
     os.execve(sys.executable, [sys.executable, *original[1:]],
-              dict(os.environ, **{REFRESH_ENV: str(int(done) + 1)}))
+              dict(os.environ, **{REFRESH_ENV: str(int(done) + 1), REFRESH_PERMIT_ENV: permit_digest}))
 
 
 def claim(jobs, session, state_dir):
@@ -1026,7 +1100,7 @@ def progress_pr(jobs, change, transition):
 def accept_product(args, permit, row, grant, persist):
     """One bounded step. No waiting on a workflow while holding admission."""
     plan, card, head = row["plan"], row["card"], row["head_sha"]
-    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
+    spec = card_spec(plan, card, grant["repo"])
     branch = f"task/{plan}/{card}"
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
@@ -1038,10 +1112,11 @@ def accept_product(args, permit, row, grant, persist):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
     ctx, board = reservation(job)
-    if not dev._dev_dispatcher_plan(ctx) or dev._dev_dispatcher(ctx)["session"] != permit["session"]:
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
         raise ValueError("wrong dispatcher for task acceptance")
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
-                                    dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"), None)
+                                    board_orchestrators(ctx), None)
     if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
                and row["comment"] == f"{spec.board_url}#issuecomment-{s['ref']}" for s in states):
         raise ValueError("the board no longer awaits this exact proof")
@@ -1179,8 +1254,7 @@ def resume_proof(args, permit, holder):
         grant = permit["cards"].get(key)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
-        spec = runner.load_card_spec(ROOT, row["plan"], row["card"], repo_override=grant["repo"])
-        spec = replace(spec, claims_left=grant["claims_left"])
+        spec = replace(card_spec(row["plan"], row["card"], grant["repo"]), claims_left=grant["claims_left"])
         selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
         if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
                 or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
@@ -1215,8 +1289,9 @@ def tick(args):
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        current_or_refresh()  # Nothing has been claimed, posted or launched yet.
-        permit = json.loads((args.execute or args.preflight).read_text())
+        raw = (args.execute or args.preflight).read_bytes()
+        current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         accepting = any("accept_sha" in g for g in permit["cards"].values())
@@ -1284,8 +1359,16 @@ def tick(args):
                                        transport="native" if j.native else "cli",
                                        repo=j.spec.repo, base=j.expected_base, clean_refresh=j.integrate) for j in jobs]
             return report
-        # A resumed proof or acceptance may already have written. Then a moved main still refuses.
-        current() if pending or integrations else current_or_refresh()
+        if pending or integrations:
+            # A resumed proof or acceptance may already have posted or pushed. Never rerun those
+            # steps: a moved main defers new admissions to the next pass.
+            try:
+                current()
+            except ValueError as exc:
+                report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
+                return report
+        else:
+            current_or_refresh(raw)
         check_permit(args, permit)
         try:
             report["progress"] = claim(jobs, report["session"], folder)

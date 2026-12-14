@@ -432,6 +432,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.addCleanup(environ.stop)
         d.os.environ.pop(d.REPOSITORY_ENV, None)
         d.os.environ.pop(d.REFRESH_ENV, None)
+        d.os.environ.pop(d.REFRESH_PERMIT_ENV, None)
         execs = self.stub(d.os, "execve", side_effect=SystemExit("re-executed"))
 
         def land(message="landing"):
@@ -447,15 +448,17 @@ class TaskDispatchTests(unittest.TestCase):
         c.land("sibling landing")
         tip = c.land("progress PR")
         with self.assertRaisesRegex(SystemExit, "re-executed"):
-            d.current_or_refresh()
+            d.current_or_refresh(b"{}")
         self.assertEqual(c.head(), tip)
         (path, argv, env), _ = c.execs.call_args
         self.assertEqual((path, argv[0]), (sys.executable, sys.executable))
         self.assertEqual(argv[1:], sys.orig_argv[1:])
         self.assertEqual(env[d.REFRESH_ENV], "1")
+        # The rerun refuses a permit that changed in between.
+        self.assertEqual(env[d.REFRESH_PERMIT_ENV], d.hashlib.sha256(b"{}").hexdigest())
         d.current()  # The rerun finds the checkout at main.
         c.execs.reset_mock()
-        d.current_or_refresh()
+        d.current_or_refresh(b"{}")
         c.execs.assert_not_called()
 
     def test_refresh_is_bounded_across_reruns(self):
@@ -464,14 +467,14 @@ class TaskDispatchTests(unittest.TestCase):
         c.land()
         d.os.environ[d.REFRESH_ENV] = "2"
         with self.assertRaises(SystemExit):
-            d.current_or_refresh()
+            d.current_or_refresh(b"{}")
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "3")
         c.run("reset", "-q", "--hard", before, cwd=c.ctl)
         c.execs.reset_mock()
         for count in ("3", "x"):
             d.os.environ[d.REFRESH_ENV] = count
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, "kept moving"):
-                d.current_or_refresh()
+                d.current_or_refresh(b"{}")
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
 
@@ -482,7 +485,7 @@ class TaskDispatchTests(unittest.TestCase):
 
         def refused(label):
             with self.subTest(label), self.assertRaisesRegex(ValueError, "current main SHA"):
-                d.current_or_refresh()
+                d.current_or_refresh(b"{}")
             c.execs.assert_not_called()
 
         (c.ctl / "scratch.txt").write_text("operator edit")
@@ -649,6 +652,158 @@ class TaskDispatchTests(unittest.TestCase):
         d.record(self.args.state_dir, replace(job, holder="dependable-125-RS1.18-1"), "RUNNING")
         with self.assertRaisesRegex(ValueError, "archive it before a retry"):
             d.prepare("125/RS1.18", "START", permit, self.args)
+
+    def test_a_rerun_refuses_a_changed_permit_or_brief(self):
+        environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
+        environ.start()
+        self.addCleanup(environ.stop)
+        self.stub(d, "current")
+        queue = self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        claim = self.stub(d, "claim", "progress-url")
+        raw = self.args.execute.read_bytes()
+        # The first process saw another permit: the rerun refuses before it reads the lane.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw + b" ").hexdigest()
+        with self.assertRaisesRegex(ValueError, "permission changed"):
+            d.tick(self.args)
+        queue.assert_not_called()
+        # The new main changed the brief: the permit's hash no longer matches.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw).hexdigest()
+        self.report["brief_sha256"] = "changed on the new main"
+        with self.assertRaisesRegex(ValueError, "brief"):
+            d.tick(self.args)
+        claim.assert_not_called()
+        self.report["brief_sha256"] = "hash"
+        d.tick(self.args)
+        claim.assert_called_once()
+
+    def test_a_main_move_after_proof_steps_defers_new_admissions(self):
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], attention=[],
+                                                                         mode="programmatic"))
+        self.stub(d, "prepare", replace(self.job, holder="dependable-125-RS1.18-e9", paths=("docs/b",)))
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one")
+        self.stub(d, "current_or_refresh")
+        self.stub(d, "current", side_effect=ValueError("run in a clean astrid-dev checkout at the current main SHA"))
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.stub(d, "resume_proof", {"holder": pending.holder, "status": "PROOF_PENDING"})
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [{"holder": pending.holder, "status": "PROOF_PENDING"}])
+        self.assertIn("new admissions wait for the next pass: run in a clean", report["holds"][-1])
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_retry_after_must_name_a_holder(self):
+        self.retry_setup(retry_after=1)
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    # Gap: a plan with no lane of its own, listed on one lane brief's Dispatcher line (Plan 124).
+
+    def outside(self, *listings):
+        """A lane-less plan 124 and lane briefs whose Dispatcher lines list `listings`."""
+        from test_lane_briefs import brief
+
+        root = self.args.base_dir / "records"
+        for lane, release, session, plans in listings:
+            text = brief(lane=lane, releases=str(release), state="running", go="granted").replace(
+                "## Standing rulings", f"- **Dispatcher:** `{session}`. Plans: {plans}.\n"
+                "- **Programmatic dispatch:** on\n\n## Standing rulings", 1)
+            path = root / "releases" / str(release) / "briefs" / f"{lane}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        ctx = SimpleNamespace(workspace=SimpleNamespace(root=root), lane=None, lane_text="", lane_path=None,
+                              number=124, release=17, fields={"Status": "active"},
+                              rows=[SimpleNamespace(task_id="QJ-2", depends_on="—")])
+        self.stub(d, "context", ctx)
+        spec = replace(self.spec, plan="124", card="QJ-2", brief_path="", lane="", orchestrator="all")
+        self.stub(d.runner, "load_card_spec", spec)
+        self.stub(d.dev, "_dev_board", dict(number=spec.board_number))
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a" * 40)
+        self.stub(d, "check_upstream")
+        self.stub(d, "free_window")
+        self.stub(d.shutil, "which", "/bin/test")
+        self.permit["cards"] = {"124/QJ-2": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback")}
+        return root, ctx
+
+    def test_lane_less_plan_takes_the_one_lane_brief_that_lists_it(self):
+        root, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("h3", 17, "h3-orchestrator", "66"))
+        self.assertEqual(d.plan_dispatcher(ctx), {"session": "deploy", "plans": {124, 125}})
+        self.assertTrue(d.plan_dispatched(ctx))
+        self.assertEqual(d.dispatch_brief(ctx)[0], "releases/16/briefs/dependable.md")
+        job = d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.spec.lane, job.spec.brief_path, job.spec.orchestrator),
+                         ("dependable-124-QJ-2-e1", "dependable", "releases/16/briefs/dependable.md",
+                          "dependable-orchestrator"))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        # The reservation reads that lane's state, and the board counts the plan's manager.
+        self.stub(d.dev, "_dev_open_reservation", job.holder)
+        self.assertIs(d.reservation(job)[0], ctx)
+        roles = self.stub(d.dev, "_dev_role_ids", side_effect=lambda ws, ctx, role: {f"{role}-session"})
+        self.assertEqual(d.board_orchestrators(ctx), {"orchestrator-session", "manager-session"})
+        roles.assert_any_call(ctx.workspace, ctx, "manager")
+        # --plan 124 reads the same brief.
+        with patch.object(d, "ROOT", root):
+            path, _, found = d.scope(SimpleNamespace(plan=124, lane=None))
+        self.assertEqual((path.as_posix(), found["lane"]), ("releases/16/briefs/dependable.md", "dependable"))
+        # Another session is still a different dispatcher.
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", dict(self.permit, session="other"), self.args)
+
+    def test_lane_less_plan_listed_twice_or_nowhere_still_refuses(self):
+        _, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("core", 17, "core-orchestrator", "9, 124"))
+        for call in (lambda: d.prepare("124/QJ-2", "EMBER", self.permit, self.args), lambda: d.plan_dispatched(ctx),
+                     lambda: d.reservation(replace(self.job, spec=replace(self.spec, plan="124", card="QJ-2")))):
+            with self.assertRaisesRegex(ValueError, "ambiguous dispatcher for plan 124"):
+                call()
+        _, ctx = self.outside()
+        for path in (ctx.workspace.root / "releases").glob("*/briefs/*.md"):
+            path.unlink()
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        with self.assertRaisesRegex(ValueError, "no lane dispatcher"):
+            d.scope(SimpleNamespace(plan=124, lane=None))
+        # A plan whose own lane does not list it gains nothing from another brief.
+        ctx.lane = dict(lane="own", state="running")
+        self.stub(d.dev, "_dev_dispatcher_plan", False)
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        self.assertFalse(d.plan_dispatched(ctx))
+
+    # Gap: a waiting native handoff names its age, so a Lead can see one left over 15 minutes.
+
+    def test_waiting_native_handoffs_show_their_age(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        state = self.args.state_dir
+        now = datetime.now(timezone.utc)
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1,
+                 waiting_since=(now - d.timedelta(minutes=20)).isoformat())
+        other = replace(job, holder="dependable-125-RS1.19-1")
+        d.record(state, other, "RUNNING", prompt=str(state / "other.txt"), dispatcher_pid=1,
+                 waiting_since=now.isoformat())
+        late, fresh = d.waiting_native(d.receipts(state))
+        self.assertEqual((late["holder"], late["age_minutes"], late["overdue"]), (job.holder, 20, True))
+        self.assertEqual((fresh["holder"], fresh["age_minutes"], fresh["overdue"]), (other.holder, 0, False))
+        # A receipt from before `waiting_since` dates the handoff by its last update.
+        row = json.loads((state / (other.holder + ".json")).read_text())
+        del row["waiting_since"]
+        row["updated"] = (now - d.timedelta(minutes=16)).isoformat()
+        d.save(state / (other.holder + ".json"), row)
+        self.assertEqual([w["overdue"] for w in d.waiting_native(d.receipts(state))], [True, True])
+
+    def test_native_reply_dates_its_waiting_handoff(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        prompt = self.args.state_dir / "prompts" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "native handoff expired"):
+            d.native_reply(job, self.args.state_dir, prompt, self.args.base_dir, 0)
+        waiting, = d.waiting_native(d.receipts(self.args.state_dir))
+        self.assertEqual((waiting["age_minutes"], waiting["overdue"]), (0, False))
+        self.assertIsNotNone(waiting["waiting_since"])
 
 
 if __name__ == "__main__":

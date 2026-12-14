@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -72,6 +73,31 @@ class DispatchIntegrationTests(unittest.TestCase):
             ack = fixture.state()["comments"][str(spec.board_number)][-1]["body"]
             self.assertIn("type: ACK", ack)
             self.assertIn(f"base: {sha}", ack)
+
+    def test_a_waiting_on_progress_cell_keeps_a_card_out_of_handoffs(self):
+        # A Lead ruling that holds a card is recorded in its row as `[ ] waiting on …`; the preview
+        # then lists it under attention, never as a handoff.
+        from test_dev_transitions import DevWorkflowTransitionsTests
+
+        fixture = DevWorkflowTransitionsTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        with mock.patch.object(dispatch, "ROOT", fixture.root):
+            fixture.define()
+            fixture.lane(plans=f"{fixture.plan}. At most 3 open writers and 1 new starts per tick.\n"
+                         "- **Programmatic dispatch:** on\n- **Ember:** on")
+            fixture.accepted("plan-claim", fixture.plan, "--session", fixture.ORCHESTRATOR)
+            args = SimpleNamespace(plan=int(fixture.plan))
+            before = dispatch.queue(args)
+            self.assertEqual([h["task"] for h in before["preview"]["handoffs"]], [f"{fixture.plan}/D-1"])
+            tasks = fixture.tasks.read_text(encoding="utf-8")
+            row = "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |"
+            self.assertIn(row, tasks)
+            fixture.tasks.write_text(tasks.replace(row, row.replace(
+                "| [ ] |", "| [ ] waiting on the Lead: RULING 7700000001 holds D-1 |")), encoding="utf-8")
+            after = dispatch.queue(args)
+        self.assertEqual((after["candidates"], after["preview"]["handoffs"]), ([], []))
+        self.assertIn(f"WAITING [{fixture.plan}] D-1 on the Lead: RULING 7700000001 holds D-1", after["attention"])
 
     def test_muse(self):
         self.dispatch("muse", "muse-ember-1.1", None)
@@ -187,14 +213,12 @@ Proof: tests/test_inputs.py' -- inputs.md
                 self.fail(f"unexpected command: {cmd}")
             return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
 
-        handed = []
-
         def parent(_):
-            # time.sleep is patched process-wide, so subprocess waits can call this too.
-            # Act once, when the dispatcher is waiting on its native handoff.
-            if handed or not any(r["status"] == "RUNNING" and r.get("prompt") for r in dispatch.receipts(state)):
-                return
-            handed.append(True)
+            # Only the dispatcher's own poll reaches here, never a subprocess wait: patching
+            # time.sleep process-wide let a git child's reap run this before the prompt existed
+            # (CI: RECONCILE instead of READY-PROOF under load).
+            waiting, = dispatch.waiting_native(dispatch.receipts(state))
+            self.assertEqual(waiting["holder"], job.holder)
             self.assertTrue((root / "ack").exists())
             request = dispatch.relay(state, job.holder, "author")
             self.assertIn("Leave edits uncommitted", request["instructions"])
@@ -202,8 +226,11 @@ Proof: tests/test_inputs.py' -- inputs.md
             (Path(request["worktree"]) / "inputs.md").write_text(provider)
             dispatch.relay(state, job.holder, "author", "COMMIT inputs.md\nProof: tests/test_inputs.py")
 
+        # The dispatcher module gets its own clock: the real monotonic time and a sleep that acts as
+        # the supervising parent. The time module that subprocess uses to reap children is untouched.
+        pause = mock.Mock(side_effect=parent if native else None)
         with mock.patch.object(subprocess, "run", run), \
-                mock.patch.object(dispatch.time, "sleep", side_effect=parent if native else None), \
+                mock.patch.object(dispatch, "time", SimpleNamespace(monotonic=time.monotonic, sleep=pause)), \
                 mock.patch.object(dispatch, "repository_identity", return_value=spec.repo), \
                 mock.patch.object(dispatch, "_origin_identity", return_value=spec.repo), \
                 mock.patch.object(dispatch, "check_holder"), \
@@ -220,6 +247,8 @@ Proof: tests/test_inputs.py' -- inputs.md
             return
         status = "RECONCILE" if stale else "READY-PROOF"
         self.assertEqual(result["status"], status, result)
+        # One poll: the parent takes and answers the handoff while the dispatcher waits once.
+        self.assertEqual(pause.call_count, 1 if native else 0)
         ack.assert_called_once_with(job, worker_start)
         self.assertEqual(git("rev-parse", branch + "^"), worker_start)
         self.assertEqual(git("show", branch + ":inputs.md"), provider)
