@@ -2,7 +2,7 @@
 
 14 December 2026 · [Lane](../../briefs/steerable-motion.md) · [Inspection pins](steerable-motion.md#inspection-pins) · [Installed qualification](../../qualification.md#steerable-motion)
 
-Use the installed Release 17 candidate as the upgrade fixture. Move the H3 implementation once, retain its compiler and use its resolved reference map. Keep pack discovery and installation in Astrid. Let Retake call the public generator and let RAMP contribute to the generator's point. Neither needs a private API.
+Apply the [four-default amendment](steerable-motion-subpacks.md) to all earlier handoffs. Use the installed Release 17 candidate as the upgrade fixture. Move the H3 implementation once, retain its compiler and use its resolved reference map. Keep pack discovery and installation in Astrid. Let Retake call the public generator and let RAMP contribute to the generator's point. Neither needs a private API.
 
 ## Source reconciliation
 
@@ -12,7 +12,7 @@ Release 17 is still draft. The [landing rule](../../../17.md#rulings) and [H3 qu
 | --- | --- |
 | [Agent cc6087ef](https://github.com/banodoco/astrid-agent/tree/cc6087efb49bfa600beeaaff7907ee87570df1bf) | Inspect the landed implementation of 66, 68 and 70, existing reference bindings, Retake and installer. Preserve actual behavior even where project tracking is still open. Reconcile later fixes before EX-1. |
 | [116](https://github.com/banodoco/astrid-agent/tree/d4d4ab1d6940d660c571fd76f112003699241330) and [67](https://github.com/banodoco/astrid-agent/tree/03cf5ea11f8a77275690855c58bc807bce404bd4) | Both have the provider library. They differ in VibeComfy local handoff and release manifest. Check 116 CS-16/17 and P1-S installation recovery against the accepted successor. Keep [P1-C1 through P1-C3](../../../../plans/116-h3-optional-steering-extras/tasks.md) with their owners for provider definitions, committed group identity and delivery to workers. SM-8 must show the exact selected provider reached its worker. Reuse 67 stacking and removal evidence where available. |
-| [poms_packs 116](https://github.com/banodoco/poms_packs/tree/3737bdd5eb493c07e41964cfbaa57b41fe613826) and [67](https://github.com/banodoco/poms_packs/tree/d6bf19b4e14c3dc86c5a15d795a520d2456b7d29) | Main has NKD. Compare staged Dials, Experiments and NKD to the released versions. Retarget reviewed contributions together, preserving their IDs and independent dependencies. EX-5 pins a complete stock group before Retake or RAMP defaults change. |
+| [poms_packs 116](https://github.com/banodoco/poms_packs/tree/3737bdd5eb493c07e41964cfbaa57b41fe613826) and [67](https://github.com/banodoco/poms_packs/tree/d6bf19b4e14c3dc86c5a15d795a520d2456b7d29) | Main has NKD. Compare staged Dials, Experiments and NKD to the released versions. Rename NKD, retain Dials and extract only Omni Reference Blend. Preserve independent dependencies. EX-5 pins a complete stock group before Retake or RAMP defaults change. |
 | [126 Agent](https://github.com/banodoco/astrid-agent/tree/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64), [App](https://github.com/banodoco/astrid-app/tree/a19f08f03d817af4ff6483c7160af98653c2401b) and [recast](https://github.com/banodoco/astrid-agent/tree/c2a0f365cb4a28d90e4b4436516ad7d3352c6bec) | Stage fixtures only. Neither inspected App release head has ShotPlanCard. Require the reconciled Agent, Runtime and App contract and inspector before integrating edits. Port the recipe path once with the 126 R18-TAGS owner. Distinguish the close-up guidance in 67 CS-17 from the separate recast work. |
 | [47 fixtures](https://github.com/banodoco/astrid-agent/tree/74fb98e708008dcddb35d91df772612fe63ac4dd) and [107](https://github.com/banodoco/astrid-agent/tree/942cef2a0dd31aed680926fde219e3a4284698a9) | Coordinate point rename with the portable fixture owner. Default to single-pass. Exclude HP-8 until handed off. Check 125/128 against the [carry record](../../../17/cut-and-carry.md) before relying on any renderer additions. |
 
@@ -74,9 +74,11 @@ python -m pytest -q \
 
 | Plan | Cards including reviews | First candidates after its R18-0 |
 | --- | ---: | --- |
-| [141](../../../../plans/141-steerable-motion-extraction/evidence/card-check.md) | 9 | EX-2 legacy rehearsal. EX-1 once the integrated donor is agreed. |
-| [142](../../../../plans/142-pack-relationships/evidence/card-check.md) | 11 | PK-1 registry and PK-8 transaction fixtures. |
+| [141](../../../../plans/141-steerable-motion-extraction/evidence/card-check.md) | 10 | EX-2 legacy rehearsal. EX-1 once the integrated donor is agreed. |
+| [142](../../../../plans/142-pack-relationships/evidence/card-check.md) | 12 | PK-1 registry, PK-8 transaction and PK-10 source fixtures. |
 | [143](../../../../plans/143-retake-workflow/evidence/card-check.md) | 6 | RT-1 staged resources and RT-2 recorded caller. |
-| [140](../../../../plans/140-h3-reference-controls/evidence/card-check.md) | 14 | SM-4 CPU checks. SM-3 once an isolated worker is available. |
+| [140](../../../../plans/140-h3-reference-controls/evidence/card-check.md) | 18 | SM-4 and SM-15 CPU checks. SM-3 once an isolated worker is available. |
 
-The 40 cards form an acyclic graph with all lane task references resolved. External pins, permissions and writer reservations still apply. The owner agreed to five review rounds. Each `plan ready --dry-run` stopped only at the prepared brief. After scope acceptance, release resume and lane launch, follow [the brief](../../briefs/steerable-motion.md#how-it-runs) for the official readiness records. Preserve the independent holds for hardware and publication.
+An independent scope check of the four-default amendment identified two fixture dependencies. EX-3 now uses an isolated host, and SM-18 a flat pair. PK-4 and SM-10 own full source parity.
+
+The 46 cards form an acyclic graph with all lane task references resolved. External pins, permissions and writer reservations still apply. The owner agreed to five review rounds. Each `plan ready --dry-run` stopped only at the prepared brief. After scope acceptance, release resume and lane launch, follow [the brief](../../briefs/steerable-motion.md#how-it-runs) for the official readiness records. Preserve the independent holds for hardware and publication.

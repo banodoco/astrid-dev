@@ -20,7 +20,7 @@
 
 ## Owner decisions
 
-- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Planning estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise, plus an estimated 2–3 for persisting choices through the existing production installer. Add 3–5 days for the [missing Settings connection](../../releases/18/evidence/scoping/steerable-motion-readiness.md#settings), subject to reuse of the existing authenticated channel. Confirm the Runtime producer with the Lead before PK-9.
+- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Planning estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise, plus an estimated 2–3 for persisting choices through the existing production installer. Add 3–5 days for the [missing Settings connection](../../releases/18/evidence/scoping/steerable-motion-readiness.md#settings), subject to reuse of the existing authenticated channel. Confirm the Runtime producer with the Lead before PK-9. Add 2–3 days for PK-10, the [bundled source amendment](../../releases/18/evidence/scoping/steerable-motion-subpacks.md), including direct, local and release parity.
 
 ## Source identities
 

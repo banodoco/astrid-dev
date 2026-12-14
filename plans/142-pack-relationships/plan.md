@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 10–17 engineering days including production selection and 3–5 for the Runtime connection to Settings
+**Estimate:** 12–20 engineering days including 2–3 for bundled sources and 3–5 for the Runtime connection to Settings
 
 **Waiting on:** Release 18 resumption and lane go. Confirm Runtime ownership with the Lead for PK-9. Only the installed H3 check needs Plan 141's release pin.
 
@@ -27,7 +27,7 @@ Preview required dependencies separately from recommended add-ons and available 
 | Question | Authority | Example |
 | --- | --- | --- |
 | What must be present for installation? | Existing `dependencies.packs`, checked for missing packs and cycles | RAMP requires Steerable Motion. A specialist workflow can require RAMP directly. |
-| What should be offered together? | Existing `default_addons` plus approved inventory and explicit user selection | Steerable Motion recommends RAMP after qualification. This creates no reverse requirement. |
+| What should be offered together? | Existing `default_addons` plus approved inventory and explicit user selection | Steerable Motion recommends NKD, RAMP, Dials and Context Smashing. This creates no reverse requirement. |
 | What can I call? | Host's public entry and capability description | Retake can invoke the public generation entry. A picture operation requires that entry. Other Retake operations can run without it. |
 | What can I contribute? | Host's versioned point contract and contribution in the author's own pack | RAMP contributes `ramp.strength` under `extensions/steerable_motion.provider/`. No files are installed in the host. |
 
@@ -41,7 +41,11 @@ Expose a single read-only view over those records. A standalone tool can also co
 
 Build one read model over admitted declarations and the approved selection preview. The [source checks](inputs.md#planning-evidence) show that point ownership already answers where a feature belongs. Only a declared public capability call establishes use. If existing metadata cannot express that call, add only a validated descriptive reference to the published entry. It grants no permissions and creates no hard install edge.
 
-Reuse [Plan 47](../47-pack-stress-tests/plan.md) lifecycle fixtures and [Plan 116](../116-h3-optional-steering-extras/plan.md) provider examples. Keep one pack format. Recommend sibling manifests for separately removable adapters when only part of a toolkit requires a host. Defer recursive discovery, an external marketplace and optional activation of arbitrary parts of a single manifest.
+Reuse [Plan 47](../47-pack-stress-tests/plan.md) lifecycle fixtures and [Plan 116](../116-h3-optional-steering-extras/plan.md) provider examples. Keep one pack format. Support independent sources and co-authored packs with the same installed layout. Defer recursive discovery, an external marketplace and optional activation of arbitrary parts of a single manifest.
+
+### Bundled source
+
+PK-10 adds one explicit source layout. A reviewed bundle can contain a root pack and one level of `subpacks/<id>/pack.yaml`. Validate and project each into an independent installable tree. The [bundle contract](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#source-and-installation) covers source paths, selection and digest checks. Keep release inventory authoritative. Membership conveys no loading, dependency or consent. Derive placement from contributions. A sibling pack from another repository uses the same contract.
 
 ### Non-video example
 
@@ -51,7 +55,7 @@ With both hosts mandatory, removal must explain the affected pack and refuse the
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). PK-8 owns the selection transaction. The [inspected Runtime](../../releases/18/evidence/scoping/steerable-motion-readiness.md#settings) exposes editor assets only on its inventory route. PK-9 adds a versioned management capability to the authenticated connection and a typed App client. PK-3 mounts Settings using that client. Keep one Agent transaction and one source of selection state. Preserve editor inventory and update behavior. An older installation can show an upgrade remedy without offering an unsupported action. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
+[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). PK-8 owns the selection transaction. PK-10 supplies the staged inputs and joins the installed proof. The [inspected Runtime](../../releases/18/evidence/scoping/steerable-motion-readiness.md#settings) exposes editor assets only on its inventory route. PK-9 adds a versioned management capability to the authenticated connection and a typed App client. PK-3 mounts Settings using that client. Keep one Agent transaction and one source of selection state. Preserve editor inventory and update behavior. An older installation can show an upgrade remedy without offering an unsupported action. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
 
 ## Interfaces and handoff
 
@@ -59,4 +63,4 @@ Pin Agent, Runtime and App revisions, the installed inventory generation and the
 
 ## Completion
 
-On a clean installed H3 build, compare CLI output and the App for core only, NKD selected, an added third-party fixture, removal, upgrade and restoration. Show one toolkit under two hosts, a caller distinct from an extension and no phantom entry after rejection. Record tested pins, before and after inventories, App evidence and the exact transaction result in the [completion PR](../../docs/contribution-workflow.md#submit-a-completed-project). Give a fresh agent only the installed product, public author materials and an empty workspace. Require it to discover a point, author a new contribution with a different name and value, catch a deliberate version error, install, exercise and remove it without host source edits or private imports. Capture the prompt, commands, patch, before/after inventories and observed host result. Use a non-video fixture here. [Release qualification](../../releases/18/qualification.md#steerable-motion) repeats the exercise on the real host. Live quality remains with the provider.
+On a clean installed H3 build, compare CLI output and the App for a co-authored bundle, core only, NKD selected, an added third-party fixture, removal, upgrade and restoration. Show one toolkit under two hosts, a caller distinct from an extension and no phantom entry after rejection. Record tested pins, before and after inventories, App evidence and the exact transaction result in the [completion PR](../../docs/contribution-workflow.md#submit-a-completed-project). Give a fresh agent only the installed product, public author materials and an empty workspace. Require it to discover a point, author a new contribution with a different name and value, catch a deliberate version error, install, exercise and remove it without host source edits or private imports. Capture the prompt, commands, patch, before/after inventories and observed host result. Use a non-video fixture here. [Release qualification](../../releases/18/qualification.md#steerable-motion) repeats the exercise on the real host. Live quality remains with the provider.

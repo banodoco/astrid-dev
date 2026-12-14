@@ -7,8 +7,9 @@ Reviewed against the prepared lane. Clear each wait on evidence from the named p
 ```text
 R18-0 | WAITING on release resume, lane launch and a named manager for the Agent, Runtime and App revisions and Plan 47 ownership check
 PK-1 | WAITING on R18-0 registry and caller fixture inputs
+PK-10 | WAITING on R18-0 source reader baseline and writer reservation
 PK-8 | WAITING on R18-0 transaction baseline and writer reservation. Stage on fixtures before EX-7 integration
-PK-2 | WAITING on PK-1 projection and PK-8 preview and confirmation operation
+PK-2 | WAITING on PK-1 projection, PK-8 confirmation and PK-10 staged source map
 PK-9 | WAITING on PK-1 view, PK-8 transaction and Lead confirmation of the Runtime producer
 PK-3 | WAITING on PK-9 versioned client and installed helper proof
 PK-4 | WAITING on PK-2 CLI, PK-3 Settings, 141 EX-5 installed stock and PK-8 replay after merge

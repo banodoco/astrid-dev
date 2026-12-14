@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 7–12 engineering days including identity migration
+**Estimate:** 8–14 engineering days including the host and NKD migrations and Dials packaging
 
 **Waiting on:** Release 18 resume and lane go, integrated H3 donor for parity, approved migration pins for the installed proof
 
@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-[Steerable-Motion](https://github.com/banodoco/Steerable-Motion) is one native Astrid pack. A clone's root contains `pack.yaml` with ID `steerable_motion`. Retire `h3_av` entirely as a package, folder, import path, dependency, installed identity and extension namespace. H3 is the model Steerable Motion runs. Preserve VibeComfy, the NKD recommendation and access to saved work.
+[Steerable-Motion](https://github.com/banodoco/Steerable-Motion) is one native Astrid pack. A clone's root contains `pack.yaml` with ID `steerable_motion`. Retire `h3_av` entirely as a package, folder, import path, dependency, installed identity and extension namespace. H3 is the model Steerable Motion runs. Preserve VibeComfy, the four [default subpacks](../../releases/18/evidence/scoping/steerable-motion-subpacks.md) and access to saved work.
 
 ### Repository layout
 
@@ -36,19 +36,26 @@ Steerable-Motion/
   workflows/                Pinned templates and resources
   docs/                     Creator recipes and pack-author examples
   tests/                    Parity, contract and installed-pack fixtures
+  subpacks/                 First-party source packages
+    nkd/                    Event Curve guides
+    ramp/                   Per-reference strength
+    dials/                  Steering from a selected dial
+    context_smashing/       Omni Reference Blend only
 ```
 
-Install the source root at a reviewed commit with `--pack-id steerable_motion --subpath .`. The installer stages it under its pack ID. For direct local discovery, check out the repo into a directory named `steerable_motion`. This is the checkout name, with no second directory inside it.
+Each child has its own `pack.yaml`, `extensions/steerable_motion.provider/`, documentation and tests. The host declares `default_addons: [nkd, ramp, dials, context_smashing]` on the qualified candidate. Keep the provider point and the VibeComfy contribution at the root. Preserve the supported library point used by Dials. No parent field or nested installed copies.
 
-The approved Astrid distribution can offer NKD and, after qualification, RAMP from its pinned group. A direct developer install from the generator repository has a different origin. Keep the host usable with required dependencies, show why companions were skipped and offer a separate reviewed install when available. Never silently change a user's chosen origin.
+Install from a reviewed commit with `--pack-id steerable_motion --subpath .`. [Plan 142](../142-pack-relationships/plan.md#bundled-source) stages five independent trees. Use the same projection for local development and the generated flat release. The host digest excludes child source by construction. A changed child needs its own review and pin.
+
+Offer all four on a fresh approved installation. If a direct source lacks approved same-origin child pins, explain the skips and allow the host alone. Preserve independent choices on upgrade. Never switch origin silently.
 
 Organize by responsibility. A request enters through the workflow hook. Generation resolves media and the provider contract resolves contributions. Only H3 code translates these into a model graph. Verify output before returning it to Astrid. Keep a single implementation of each step. Move donor modules with parity tests and keep their behavior. Avoid a general backend interface with only one model. Keep generic jobs, project state and the installer in Astrid.
 
-**External packs.** Publish `steerable_motion.provider`. A third party can implement it from the documented schema, example and test kit without importing generator code. Keep the existing provider sources in poms_packs. Stage Retake and RAMP as independent ordinary packs there too. Retake calls the public generation entry. RAMP implements the point. Keep old Retake access during transition until [143](../143-retake-workflow/plan.md) takes ownership. The final generator checkout contains neither companion.
+**Ownership.** Steerable-Motion owns the four source packs. Plan 141 moves NKD and Dials and supplies a stock fixture. Plan 140 implements RAMP and Context Smashing and joins all four. Keep generated snapshots in poms_packs. Third parties may publish in independent repositories and implement `steerable_motion.provider` through the public schema and test kit. Retake calls the public entry and remains separately authored in poms_packs. Keep existing access through [143](../143-retake-workflow/plan.md).
 
 ### Identity cutover
 
-Replace the host, provider dependencies, contribution targets and release inventory together. Read legacy IDs only at the upgrade boundary. Translate known references into a new revision, preserve original receipts and pinned history, and refuse ambiguous replays with recovery instructions. No compatibility pack, dual registration or permanent forwarding import. Make the migration idempotent and rollback restore the complete previous set. Never rewrite a third party's files behind their back.
+Follow the [migration cases](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#upgrades). Replace the host, provider dependencies, contribution targets and release inventory together. Read legacy IDs only at the upgrade boundary. Translate known references into a new revision, preserve original receipts and pinned history, and refuse ambiguous replays with recovery instructions. No compatibility pack, dual registration or permanent forwarding import. Make the migration idempotent and rollback restore the complete previous set. Never rewrite a third party's files behind their back.
 
 Prepare the legacy ComfyUI archive, warning and recovery instructions in a disposable rehearsal. Publishing the transition, changing the legacy branch and retiring the Manager entry need separate authority. Exclude ongoing ComfyUI compatibility, new controls and a second host identity.
 
@@ -58,7 +65,7 @@ Prepare the legacy ComfyUI archive, warning and recovery instructions in a dispo
 
 ## Sequence and readiness
 
-After the lane starts, reconcile the donor with the H3 lane and stage unchanged behavior alongside the legacy rehearsal. Prove hooks with built-ins masked before removing the donor. Switch the Agent and default group together, then verify actual worker behavior after a failed upgrade and rollback. See [tasks](tasks.md). No dependency on RAMP, new menus or Retake extraction.
+After the lane starts, reconcile the donor with the H3 lane and stage unchanged behavior alongside the legacy rehearsal. Prove hooks with built-ins masked before removing the donor. Switch the Agent and default group together, then verify actual worker behavior after a failed upgrade and rollback. See [tasks](tasks.md). Use a flat stock fixture for EX-5 until PK-10 is joined. Final direct-source parity is checked in PK-4 and SM-10. No dependency on RAMP or Retake extraction.
 
 ## Interfaces and handoff
 
@@ -66,4 +73,4 @@ The H3 lane supplies the integrated donor tree and the disposition of later chan
 
 ## Completion
 
-A clean install from the repository root and the released default bundle each expose only `steerable_motion`. An Agent wheel without the donor succeeds. Prove that the legacy ID, point and Python module cannot resolve. Reopen an existing project, compare stock requests and results against the donor, preserve opt-outs, then exercise interrupted activation and restore the old working pair. A missing host must leave unrelated commands usable and give H3 callers a repair action. Link integrated PRs, installed results and the legacy recovery rehearsal in the completion PR. Stock parity proves neither RAMP quality nor publication readiness for other packs.
+At EX-3 install the isolated host-only root fixture. At EX-5 install the projected flat stock fixture. Each exposes exactly one host, `steerable_motion`. PK-4 owns the later direct bundled-source check and SM-10 the complete four-default check. An Agent wheel without the donor succeeds. Prove that the legacy ID, point and Python module cannot resolve. Reopen an existing project, compare stock requests and results against the donor, preserve opt-outs, then exercise interrupted activation and restore the old working pair. A missing host must leave unrelated commands usable and give H3 callers a repair action. Link integrated PRs, installed results and the legacy recovery rehearsal in the completion PR. Stock parity proves neither RAMP quality nor publication readiness for other packs.
