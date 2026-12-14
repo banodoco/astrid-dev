@@ -95,6 +95,6 @@ Push runs: CI `49164626804`, Lanes `49164626799` (landings QG-1 #803, QG-2, QJ-1
 |---|---|---|---|
 | `test_remotion_r13_render.py::test_r13_transitions_and_legacy_phases_change_real_remotion_pixels` (Darwin) | failed | passed | intermittent |
 | `test_provider_manifest_readiness.py::test_all_supported_provider_routes_are_ready_and_grantable_with_declared_inputs` (Darwin) | failed | passed | intermittent |
-| `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (unit shard 4) | failed | failed (`RendererTimeoutError: renderer command timed out after 10 seconds`) | deterministic on this head: card QG-7 |
+| `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (unit shard 4) | failed | failed (`RendererTimeoutError: renderer command timed out after 10 seconds`) | deterministic on this head: card QG-8 |
 
 Darwin attempt 2 shows only the known audio-stream flake (#4532) beyond the 13 served ids.
