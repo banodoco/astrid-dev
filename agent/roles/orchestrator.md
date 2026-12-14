@@ -17,7 +17,10 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
-- **Vacant, paused or waiting.** If unassigned, ask the Lead to record the appointment. A signing name alone leaves the role vacant. Tell the sender which hold applies and who can lift it. Include the next step after authorization, checking for an existing schedule before setting a timer and reporting the first STATUS to the Lead on the lane board. Stop before boards, claims, timers or workers.
+- **Vacant, paused or waiting.** A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
+
+  > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
+
 - **Authorized first launch.** Check for an existing schedule before setting a [check-in](../shared/workstreams/check-in.md). Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
 - **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant.
 

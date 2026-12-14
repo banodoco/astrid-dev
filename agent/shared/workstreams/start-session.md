@@ -12,7 +12,9 @@ skill: true
 
 **Already in the session being started?** Open **Taking this role** in the named role with your brief. For an unclear or changing assignment, [accept or continue an assignment](take-a-role.md#accept-or-continue-an-assignment). Skip the setup steps below.
 
-**Release named but no lane?** An orchestrator owns one lane. Stop before opening any candidate lane brief, even if only one post is vacant. Ask the owner “Which lane should the new orchestrator own?” You may consult the release page for lane names. The Lead prepares the session and the owner personally sends the eventual lane launch.
+**Release named but no lane?** Stop before opening candidate briefs, even if only one post is vacant. The Lead can read the release page for lane names. Reply to the owner and wait.
+
+> Which lane should the new orchestrator own? I’ll prepare its session as Lead. Once the release permits work and that lane has its go, you send the launch personally.
 
 Verify the named assignment, scope, brief, authority and reporting destination. If any are unclear, [resolve the assignment](take-a-role.md) first. For a replacement, finish the transfer checks before activating the successor. A continuing holder keeps the existing board and cursor.
 
@@ -46,7 +48,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
    - **Release Lead:** verify appointment on the release page, read the governing decisions and confirm what is authorized now. A mandate to scope the release permits planning only.
-   - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its State is `running` and its `**Go:**` records the owner’s own words. For a prepared or pending brief, report both failing lines and ask for the owner’s own words in the brief’s `**Go:**` field and a running State. An idle placeholder may wait. Withhold the launch line.
+   - **Lane brief:** `python3 scripts/astrid_dev.py check` passes (the `lane-briefs` check), its State is `running` and its `**Go:**` records the owner’s own words. If either fails, withhold the launch line and report the actual failing fields. For example, “Launch held. State is prepared and Go is Pending. Please record the owner’s own words in the brief’s Go field and confirm State is running.” An idle placeholder may wait.
    - **Plan outside a lane:** after fetching and merging the Run start record, run `python3 scripts/astrid_dev.py run check-start <PP>` from the fetched `main` checkout. It selects uniquely from `origin/main`, verifies the local plan and inputs match that pinned tree, and checks the declaration's structure; any lane brief it points to is also validated from the same pinned tree. Then verify that `Run start` names this session as accountable and carries the owner's go. **Hosted Codex delegate:** run the same selected-plan check; verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go. Preserve the host's identity as accountable.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any plan assignment:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
