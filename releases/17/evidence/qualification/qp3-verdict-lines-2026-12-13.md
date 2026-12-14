@@ -98,3 +98,11 @@ Push runs: CI `49164626804`, Lanes `49164626799` (landings QG-1 #803, QG-2, QJ-1
 | `tests/core/rendering/test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (unit shard 4) | failed | failed (`RendererTimeoutError: renderer command timed out after 10 seconds`) | deterministic on this head: card QG-8 |
 
 Darwin attempt 2 shows only the known audio-stream flake (#4532) beyond the 13 served ids.
+
+## Q1 lines, Agent `ca678101` and App `d000dec5` (14 Dec, 02:10Z)
+
+Read by id from push runs: Agent CI `49177066785` and Lanes `49177066850`; App E2E `49176937601`.
+
+- **Agent `ca678101`** (#805, restores the exact-node marker override). **red by id, narrower again.** The `test_focused_proof.py` pair (QG-6) and the custody `[oversize]` and `[redirect]` ids are all green here (custody ids are intermittent, so green once is not a close). Unit shards: 2 ids not in the served run: `test_transport.py::test_sigint_kills_process_group_reaps_and_reraises[10]` (card QG-8, dependable started it) and `tests/test_example.py::test_parameter[other]`. The second one is a log artifact, not a failing test: its line is the output of the inner pytest run that the #805 focused-proof test starts (`assert 'other' == 'selected'` is that inner run's expected failure), so it is not counted. Darwin: 13 served ids plus the known audio-stream flake. Lanes integration 1 to 4 and opt-in: 0 new ids vs baseline except the intermittent capability-parity id (`test_every_ready_capability_has_a_passing_family_proof`, passed on `dfe692b6`).
+- **App `d000dec5`** (QJ-1 landing, #448 #449 #450 #452, pins Agent `b03303f6`). **red by id, no change from `3625ad46`.** All six E2E jobs show 0 new and 0 fixed ids against the `3625ad46` read. The quick-journey case is a Lanes job; its read is still to do.
+- **Plan 90 land head: pre-booked.** When the Lead posts LANDING-READY for Plan 90, I read Agent CI and Lanes and the App runs on that head by id, the same way, and post the line within one wake.
