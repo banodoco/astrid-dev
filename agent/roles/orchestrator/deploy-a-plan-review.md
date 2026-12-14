@@ -1,4 +1,5 @@
 ---
+parent: workspace:astrid-dev:roles/orchestrator/lane-orchestrator
 description: Deploy a plan's reviewer when, and only when, the plan's tasks.md has an RS or R review row that is due; every other card is proved by its own focused tests.
 ---
 

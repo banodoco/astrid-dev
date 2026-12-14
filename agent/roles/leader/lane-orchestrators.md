@@ -1,4 +1,5 @@
 ---
+parent: otto:workstreams/release-lane-delivery
 description: Divide a release into lanes with the owner, record the agreed split, then write briefs and select the execution model for each lane, with the Lead as strategist and gatekeeper.
 ---
 
@@ -79,7 +80,7 @@ Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pen
 
 ## 4. The owner sends each launch
 
-Start the session by the [start-session workstream](../../shared/workstreams/start-session.md): it checks the brief, sets the session up, creates it with a placeholder prompt and hands over the three-part launch line, which is the template's [Launch](../../../templates/release/lane.md#launch). The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
+Start the session by the [start-session workstream](../../shared/workstreams/start-session.md): it checks the brief, sets the session up, creates it with a placeholder prompt and hands over the launch line, which is the template's [Launch](../../../templates/release/lane.md#launch). The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
 
 ## How it runs
 

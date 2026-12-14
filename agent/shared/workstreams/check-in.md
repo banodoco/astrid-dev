@@ -1,4 +1,5 @@
 ---
+parent: otto:workstreams/coordination
 description: Run and resume a role's scheduled check-ins from its master document and board.
 ---
 

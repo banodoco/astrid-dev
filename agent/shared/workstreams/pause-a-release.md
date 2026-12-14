@@ -1,4 +1,5 @@
 ---
+parent: otto:workstreams/release-lane-delivery
 description: At the owner's word, pause all or part of a running release so nothing new starts, work in flight stops safely, no paid machine runs, carve-outs continue and a resume can start from an inventory.
 ---
 

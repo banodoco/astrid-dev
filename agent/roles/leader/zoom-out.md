@@ -6,6 +6,8 @@ description: Every six hours on a complex release, count the cards that finished
 
 ## When to use
 
+**Which release?** Verify the current assignment and that release's Check-ins table first. If neither a release nor an assignment is identified, explain the general steps and ask for the release number. Do not select a release by cadence or reuse another release’s reviewers, board or times.
+
 Every 6 hours while the release is above the **threshold**:
 - two or more lanes;
 - four or more active plans;

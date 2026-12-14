@@ -1,4 +1,5 @@
 ---
+parent: otto:workstreams/coordination
 description: Hand in-flight work to whoever replaces a session or an author, in four steps: push every head, write the continue ref, post one HANDOVER, and let the old session stop.
 ---
 

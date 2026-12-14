@@ -7,6 +7,25 @@ skill: true
 
 **Start here for any Astrid contribution.** For creating art *with* Astrid, use its creative tools instead. See Otto's [goal-first orientation to existing work](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 
+**Which work is this?** Use a named release, lane, plan or a verified current assignment. If the target is missing or ambiguous, explain the general procedure and ask for the smallest missing identifier. Never pick a record because its words, timing or status resemble the request.
+
+## Taking responsibility for a release or lane
+
+- **You received an assignment or are continuing one?** Open **Taking this role** in the [named role](shared/workstreams/take-a-role.md#find-your-role) with your brief.
+- **Setting up someone else’s session?** [Start a session](shared/workstreams/start-session.md) covers preparation, authorized delivery and confirmation.
+- **Assign, claim or replace a role?** Start with [Take a role](shared/workstreams/take-a-role.md). Check the governing release's pause and inventory first, even when a lane says running. A project claim cannot give you a lane.
+- **New release or lane?** [Prepare the release](shared/workstreams/scope-release.md) or [prepare a lane](roles/leader/lane-orchestrators.md). Use [Start a session](shared/workstreams/start-session.md) to set up the chosen person or agent. [Resume](shared/workstreams/resume-a-release.md) requires its own authority.
+
+## Already assigned?
+
+| What happened | Go directly to |
+| --- | --- |
+| A manager stopped reporting | [Orchestrator supervision](roles/orchestrator/supervise-check-in.md). Check the holder and branch before replacing anyone. |
+| A timer restarted or a worker receipt is missing | [Programmatic recovery](../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). Reconcile the previous attempt first. |
+| An independent check is requested | [Review limits and findings](roles/manager/review.md#procedure). Check whether a round is due and available before calling anyone. |
+| An authorized plan joins a running lane | [Add a plan](roles/leader/add-a-plan-to-a-running-lane.md). Placement, claim and dispatcher membership have different owners. |
+| You have a task and need a decision | [Worker](roles/worker.md) and [who decides](shared/run-contract.md#who-answers-for-a-run). Check the assignment before editing. |
+
 ## Choose the right work
 
 | Work | Where it goes |

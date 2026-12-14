@@ -1,9 +1,10 @@
 ---
-description: Prepare every release before its plans start: the incoming Lead takes over, turns carried work, issues, PRs and research into an owner-accepted scope, reviews doubtful plans against today's code, and prepares lanes held for the owner's go.
+parent: otto:workstreams/release-lane-delivery
+description: Prepare a new release. The incoming Lead reconciles carried work, proposes scope and lanes and obtains the owner’s decision before any start.
 skill: true
 ---
 
-# Prepare a release
+# Prepare a new release
 
 ## When to use
 
