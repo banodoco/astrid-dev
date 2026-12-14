@@ -22,13 +22,26 @@ The host, tools, assignment, release, repositories, branch names and any pinned 
 Check the request before touching the machine. Leave unrelated workspaces alone. If the scope is unclear, ask for the missing detail and wait. A setup request alone grants no release authority.
 
 1. **Record the starting state.** Work in the supplied checkout with the [host profile](../../../env/dev/README.md#install-once). Check the user, free disk, installed skills, [setup history](../../../env/dev/README.md#diagnose-setup), snapshot and local edits. Try `astrid-env doctor` and `astrid-env status` or the host equivalent. For read-only validation, report the evidence and stop before repairs or switches.
-2. **Confirm the base.** [Inspect the selection](../../../env/dev/README.md#inspect-without-switching). Compare each repository, branch and commit with the task and lane brief or Run start. Check release holds. For machine setup alone, verify the existing selection or use the active release on a fresh machine. Stop on missing branches or conflicts and ask the assigner to reconcile them.
-3. **Prepare the sources.** For a clean new machine, run the installer as the checkout owner with the verified selection. For a failed setup, follow [recovery](#recover-setup) below. To switch, use a fresh shell to [select the release, plan or explicit branches](../../../env/dev/README.md#prepare-one-selection). Pass `--expect REPO=FULL_SHA` for every assigned pin. A failed switch leaves the earlier selection in place.
+2. **Confirm the base.** [Match the assignment to a checkout](#choose-the-checkout). Compare each resolved branch and commit with the brief. Check release holds. Stop on missing branches or conflicts and ask the assigner to reconcile them.
+3. **Prepare the sources.** If the CLI is absent on a clean machine, run [`env/install.sh`](../../../env/install.sh) as the checkout owner with the verified profile and selection. For example, `bash env/install.sh --profile claude 17 --plan 63`. For an installed machine [switch in a fresh shell](../../../env/dev/README.md#prepare-one-selection) with `astrid-env 17 --plan 63 --setup`. Append `--expect REPO=FULL_SHA` for every assigned pin. For partial setup, [recover](#recover-setup) first.
 4. **Verify before editing.** [Activate the physical snapshot](../../../env/dev/README.md#activate-and-verify). Check `git status -sb` and `git rev-parse HEAD` in each assigned repo. Workers follow the [task branch procedure](../pipeline.md#branches-and-pull-requests) from that verified base.
 
 ## Completion
 
 Report a clean start, recovery or blocker. Verify doctor, status and editable imports against the intended checkout. Report skill discovery separately. Follow [After setup](#after-setup) only once ready.
+
+## Choose the checkout
+
+The profile selects the machine tools. The assignment selects the source. Use the same installer for every role. If the checkout or installer is missing, [attach or clone astrid-dev on main](../../../env/README.md#set-up-a-new-machine) alongside existing work. Run commands from its root. Choose `--profile linux`, `--profile claude` or `--profile codex` for the host.
+
+| Request | Verify on current astrid-dev/main | Example selection |
+| --- | --- | --- |
+| Machine only | Preserve any existing selection. On a new machine use the latest active release. | `active` |
+| Lead or lane coordination | Release page and exact lane brief. Use the release baseline only when assigned. | `17` |
+| Project or plan | Plan's Run start, governing lane and release Branches table. | `17 --plan 63` |
+| Worker or reviewer | Task card or review brief, named remote branches and base commits. | `17 --branch astrid-app=topic --expect astrid-app=FULL_SHA` |
+
+Before installation run `python3 env/dev/releases.py resolve --release 17 --plan 63 --json` with the verified selection. After installation use `astrid-env resolve` with the same flags. Check `repository_branches` and `development_heads` across all repositories. An explicit branch replaces plan lookup. Repeat `--branch` for each override and verify the release defaults for the rest. Never infer a branch from a role title.
 
 ## Recover setup
 
