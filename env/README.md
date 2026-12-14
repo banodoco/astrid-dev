@@ -4,6 +4,23 @@
 
 [Prepare a development environment](../agent/shared/workstreams/prepare-a-development-environment.md) on a workstation or a cloud host. The [shared installer](dev/README.md) supports Linux, Claude Code and Codex. Use the [Codex Cloud settings](codex/README.md) for the managed install hook and startup instructions.
 
+### Set up a new machine
+
+On a Linux x86_64 host with the [prerequisites](dev/README.md#install-once), run these commands as the developer who will own the workspace. Skip the clone if the host already supplies `astrid-dev`.
+
+```bash
+git clone https://github.com/banodoco/astrid-dev.git
+cd astrid-dev
+export PATH="$HOME/.local/bin:$PATH"
+bash env/install.sh --profile claude --dry-run
+bash env/install.sh --profile claude
+astrid-env doctor
+```
+
+This example adds Claude Code to an existing machine. Use `--profile linux` for the shared tools alone or `--profile codex` for Codex. [Select the assigned base](dev/README.md#prepare-one-selection) before editing.
+
+Keep the same workflow Python when switching profiles in one checkout. If Otto reports `expected canonical repo link` after a Python change, its generated skills may still point to the earlier installation. Retry with the original interpreter or use a clean checkout with the new interpreter. Preserve existing work and skill links.
+
 ## Single-repository workers
 
 Setup and test scripts that any Astrid project's worker can run in a **single-repository cloud session**. Plans reference these scripts instead of keeping their own copies.
