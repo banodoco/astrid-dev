@@ -1,6 +1,6 @@
 # Tasks — Wan2GP as a second engine on the one generation path
 
-[Plan](plan.md) · [Inputs](inputs.md) · [Lane brief](../../releases/18/briefs/portable-generation.md)
+[Plan](plan.md) · [Inputs](inputs.md) · [Lane brief](../../releases/18/briefs/timeline-format.md)
 
 R18-0 is the first unit. Reconcile these cards against locked scope and actual branch heads before any implementation. Record any changed decision with its authority.
 

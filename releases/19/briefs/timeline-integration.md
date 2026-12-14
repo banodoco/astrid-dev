@@ -4,7 +4,7 @@
 **Releases:** 19
 **State:** prepared — read-only compatibility preparation only
 **Go:** Pending for product work. Owner, 12 Dec 2026 approved read-only preparation and dependency checks only. No claims, writes or migration.
-**Orchestrator:** shared Codex parent session `timeline-parent-20261212`, signing `timeline-integration-orchestrator`. Owns the migration and cross-repository ordering.
+**Orchestrator:** Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-integration-orchestrator`. Owns read-only preparation and cross-repository sequencing. Product work remains gated.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · preparation only
 
@@ -38,10 +38,10 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## How it runs
 
-**Option:** hosted with one [deployer](../../../agent/roles/deployer.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
+**Option:** hosted with one [deployer](../../../agent/roles/dispatcher.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including artifact hashes, product pins, pending external dependencies and the recovery owner.
-- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start AOT-1 alone. After AOT-1, overlap TE-1 with AOT-2 if the Plan 100 boundary is ready. Allow three disjoint tasks total across both plans. Stagger changes to the same SDK, manifest, provider, fixture or lockfile. Plan 130 owns representation and read/render adapters. Plan 102 owns edit dispatch and preview. Sequence each shared path through its 130 candidate before the corresponding 102 change.
+- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start AOT-1 alone. After AOT-1, overlap TE-1 with AOT-2 if the Plan 100 boundary is ready. Allow three disjoint tasks total across both plans. Stagger changes to the same SDK, manifest, provider, fixture or lockfile. Plan 130 owns representation and read/render adapters. Plan 102 owns edit dispatch and preview. Sequence each shared path through its 130 candidate before the corresponding 102 change.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree. Use synthetic or reconstruction-safe fixtures on isolated copies. The orchestrator proves the integrated candidate in the approved installed environment. Give the release qualifier the exact pins and claims for platform, migration, output, performance and recovery checks.
 - **Reviews.** 130 RS1 protects the mapping and rollback design. 102 RS1 protects the transaction boundary. 102 R validates TE-5 for AOT-6. 130 R assesses the final combined result. Reopen affected evidence on any changed pin. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). After delegation the orchestrator merges task branches. Pin 130 staging branches at AOT-4/5. Test 102 with those pins in an isolated combined candidate using the agreed dependency overrides or a disposable integration merge. For overlap, use the actual pinned 130 base in 102, then forward-merge any revised dependency and reprove it before landing. The temporary merge alone is insufficient. Keep the two plan diffs reviewable. No unreviewed staging branch lands to unblock a test. Keep default behavior on the current route until joint proof. After both acceptances the Lead lands backward-compatible 130 support first, then 102 against that exact base, before any activation. Recheck the merged tuple. If 130 cannot stand alone, hold both for a revised landing plan. Retirement follows proven release integration separately.
@@ -67,7 +67,9 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Standing rulings
 
-- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
+- **Owner, 13 Dec 2026.** The [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304) moves read-only coverage to the serving R18 session. Codex stopped its reminder at 01:59:57 UTC. Use the existing Claude check-in with a separate #4076 cursor. Acknowledge the handover and answer the [owner’s integration question](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7664051278) there. Verify the next scheduled pass before marking the transfer complete. This supersedes the earlier supervision assignment only. Keep both product queues closed. No new timer, worker, review, spend or product action is authorized. Do not restart Codex without owner direction.
+
+- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original Codex supervision assignment ended on 13 December. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
 - **Placement only:** adopt the output of the [independent build](../../18/briefs/timeline-format.md) in a single product lane (owner, 11 Dec 2026).
 
@@ -90,7 +92,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Launch
 
-The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
+Use the existing Claude session for preparation. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/timeline-integration.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-integration-orchestrator.

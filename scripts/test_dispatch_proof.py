@@ -55,7 +55,7 @@ class HostedProofTests(unittest.TestCase):
         self.remote = self.stub(d, "remote_base", self.base)
         self.load = self.stub(d.runner, "load_card_spec", s)
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
-        self.stub(d.dev, "_dev_deployer_plan", True)
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
         self.task = SimpleNamespace(progress="holder: " + self.holder)
         self.stub(d.dev, "_dev_task_row", self.task)
         self.stub(d.dev, "_dev_board_run", s.run_id)
@@ -243,7 +243,7 @@ class HostedProofTests(unittest.TestCase):
                 report = d.tick(self.args)
                 self.assertEqual(bool(report["holds"]), "activation" in change)
         self.args.execute.write_text(json.dumps(self.permit))
-        self.report["mode"] = "chat deployer"
+        self.report["mode"] = "chat dispatcher"
         d.tick(self.args)
         self.report["mode"] = "programmatic"
         self.report["attention"] = ["REVIEW [125] due"]

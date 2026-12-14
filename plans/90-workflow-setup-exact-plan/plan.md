@@ -8,11 +8,11 @@
 
 **Status:** active
 
-**Owner:** Plan 90 Codex manager in the Release 16 dependable lane (dependable-orchestrator); release-16-lead accountable
+**Owner:** dependable-orchestrator (Release 17 lane, carried work); release-17-lead accountable ([13 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7678924582))
 
 **Estimate:** TBD — R16 exact-plan plus inherited P56 residual only; historical estimate about 10 engineering days after P56
 
-**Waiting on:** nothing to start. Release 16 (owner, 1 Dec 2026): continuing work; core chain targets Wed 2 Dec 22:00Z, the remaining follow-on continues in Release 18 on the same branch (owner, 2 Dec 2026 six-project cut). Plan 94 consumes the Release 16 core producer; report a missing essential dependency to the Lead and owner, not a new Release 17 Plan 90 launch.
+**Waiting on:** nothing. Issuer/receiver boundary: **option B** (owner, [13 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7679045981)). Prove the protected issuer and receiver on Linux first. On macOS and Windows, apply stays on, labelled beta, with a notice that asks users to report issues on [#4680](https://github.com/banodoco/astrid-dev/issues/4680). Release 17 landing cards keep slot priority until the cut. Cards go through the lane dispatcher.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

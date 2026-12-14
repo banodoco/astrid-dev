@@ -1,0 +1,5 @@
+lane	cluster	outcome	job	id
+ci	C29	FAILED	unit shard 6 _ 8 (ubuntu-latest)	tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[rendering]
+ci	C29	FAILED	unit shard 6 _ 8 (ubuntu-latest)	tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[runpod]
+ci	C29	FAILED	unit shard 6 _ 8 (ubuntu-latest)	tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[training]
+ci	C29	FAILED	unit shard 6 _ 8 (ubuntu-latest)	tests/packs/test_portfolio_parity.py::test_pack_manifest_v3_compliant[vibecomfy]

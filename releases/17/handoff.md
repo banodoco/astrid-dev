@@ -1,5 +1,7 @@
 # Release 17 handoff
 
+> **Lead in Claude cloud · 13 Dec 2026.** The current Lead, lanes, schedule and recovery steps are in [lead-schedule.md](lead-schedule.md). The landing push and cut are in the [release page Rulings](../17.md#rulings) and the [cut-and-carry runbook](cut-and-carry.md). The table below is the 11–12 Dec restart record.
+
 > **Restart · 11 Dec 2026.** The [owner restart recorded by the Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7633519878) applies to the new Codex team only. Retired sessions, stale wakes and old waiters remain stopped. Each deployer waits for ACTIVATE addressed to its new session. Existing holds, proof gates and owner decisions stand.
 
 ## Find your first action
@@ -25,7 +27,7 @@ After explicit reactivation of your role, use the [release page](../17.md) for s
 Use the [existing slots](../17.md#lane-slots) and boards. Record the latest message actually read on each relevant board. A timer firing does not demonstrate that the role consumed the wake. Check the session turn, read position and resulting action or justified wait. Report two missed slots to the owner. Never start a second writer to repair a missing acknowledgment.
 
 - **At takeover** verify previous sessions and schedules stopped. Confirm the reopened Dependable board and the H3 exception before dispatch. Confirm the machine has the Otto commit pinned in `otto.toml`. A stale installation can reject this workspace before the first read.
-- **Before dispatch** use [the lane procedure](../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and [the deployer tick](../../agent/roles/deployer/chatgpt.md). Reconcile both the lane and plan board, including card-specific holds. An admitted row still needs authority. A blocked or proof-stopped chat needs an admitted resume before a new send. Check actual delivery before retrying when GitHub is unavailable.
+- **Before dispatch** use [the lane procedure](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and [the deployer tick](../../agent/roles/dispatcher/chatgpt.md). Reconcile both the lane and plan board, including card-specific holds. An admitted row still needs authority. A blocked or proof-stopped chat needs an admitted resume before a new send. Check actual delivery before retrying when GitHub is unavailable.
 - **Before calling a lane idle** check unprocessed proofs, review rows, release PRs, accepted work still awaiting integration and owner-gated evidence. Give each wait one next actor and the specific event that releases it. If a core decision waits beyond one check-in, take it at the next Lead check within existing authority. Route unresolved tool faults to the Lead with command, current head and refusal.
 - **Before counting a landing** verify each repository against the release branch. Compare the exact run to the current complete base by test ID. Check new and missing IDs separately and honor required gates. Refresh evidence when a head moves. A card tick, a plan merge, release integration and installed qualification are four different results.
 

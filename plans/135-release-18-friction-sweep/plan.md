@@ -4,9 +4,9 @@
 
 **Goal:** Creators stop hitting the small, independent failures found in the Release 18 triage, because each one is fixed and proved by a check that fails today.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** unassigned — the fixes lane orchestrator, once launched
+**Owner:** the Release 18 fixes lane orchestrator (session `session_011EzfW16ibb8RYtBH7rbQCN`, board [#4423](https://github.com/banodoco/astrid-dev/issues/4423))
 
 **Estimate:** About 14–18 engineering days across the lane's rolling slots (about 15 bring-ins at a quarter day each, about 15 fresh fixes at half a day to a day, plus setup, the verify-and-close batch and closeout); provisional until R18-0 rechecks the rows.
 

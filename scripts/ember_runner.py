@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless Muse Ember and Codex Astra worker runner for astrid-dev deployer lanes."""
+"""Headless Muse Ember and Codex Astra worker runner for astrid-dev dispatcher lanes."""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +26,46 @@ from workspace import ROOT, get_workspace  # noqa: E402
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
 DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
+# A supervising parent on this host (for example a cloud orchestrator) runs the author itself
+# and relays its final message through the native handoff. Its exact binding comes from the permit.
+PARENT_PROVIDER = "parent"
+_PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
+_PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
+
+
+def parent_binding_ok(model, effort) -> bool:
+    return (isinstance(model, str) and _PARENT_MODEL.fullmatch(model) is not None
+            and isinstance(effort, str) and _PARENT_EFFORT.fullmatch(effort) is not None)
+
+
+_KEY_ENV = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+# Names a bound Codex worker may see, beside its provider key. Its shell commands see only these.
+CODEX_COMMAND_ENV = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+                     "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
+                     "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                     "XDG_CACHE_HOME", "UV_CACHE_DIR", "pnpm_config_store_dir", "npm_config_store_dir")
+
+
+def check_codex_config(config: str, key_env: str = "") -> None:
+    """A bound Codex route's config.toml: private, outside any checkout, with its key named and never held."""
+    import tomllib
+    path = Path(config)
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError("codex_config must be an absolute path to an existing config.toml")
+    if path.stat().st_mode & 0o077:
+        raise ValueError("codex_config must be private (chmod 600)")
+    if key_env and (not _KEY_ENV.fullmatch(key_env) or key_env in {"GH_TOKEN", "GITHUB_TOKEN", "META_API_KEY"}):
+        raise ValueError("key_env must name the provider key variable")
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    provider = data.get("model_provider")
+    table = (data.get("model_providers") or {}).get(provider) if isinstance(provider, str) else None
+    if not isinstance(table, dict) or not table.get("base_url"):
+        raise ValueError("codex_config must select a model_provider with a base_url")
+    held = [k for k in table if re.search(r"token|bearer|secret|api_?key|password", k, re.I) and k != "env_key"]
+    if held or "http_headers" in table or table.get("env_key", "") != key_env:
+        raise ValueError("codex_config must read its key from key_env only and hold no credential")
+    if key_env and not os.environ.get(key_env):
+        raise ValueError(f"{key_env} is not set for the Codex worker")
 DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
@@ -456,16 +496,22 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     )
 
 
+# Long marked integration suites can outlast a worker's command limit; hosted proof runs them.
+INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integration`; for each `-m integration` "
+                          "command run just `--collect-only -q` on its files. Hosted proof runs the full "
+                          "integration suites on your pushed commit. Commit before you finish. ")
+
+
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
-    author = "Muse Ember" if provider == "muse" else "Codex Astra"
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
     trailer = "Return" if native else "Put them on your last commit as"
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
-        f"created by deployer {spec.lane}-deployer-manager. "
+        f"created by dispatcher {spec.lane}-deployer-manager. "
         f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
@@ -474,6 +520,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
+        f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
         f"{trailer} a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
@@ -587,7 +634,59 @@ def publish_result(spec, result, no_post, before_post):
                     result["comment"] = url
             except (OSError, subprocess.SubprocessError):
                 result["post_failed"] = True
+        if result.get("post_failed"):
+            # Keep the holder-signed post. Posting it by hand under the orchestrator's name makes
+            # `task accept` refuse it (the READY-PROOF author must be the holder), which forced
+            # release-and-re-claim workarounds (12-13 Dec 2026). `ember_runner.py repost` sends this exact body.
+            try:
+                result["post_file"] = str(save_unposted(spec, result["post"]))
+            except OSError:
+                pass
     return result
+
+
+UNPOSTED_DIR = DEFAULT_CACHE_DIR / "unposted"
+_MESSAGE_ID_RE = re.compile(r"(?m)^message_id: (\S+)$")
+
+
+def save_unposted(spec, post: str, directory: Path | None = None) -> Path:
+    """Save a board post whose delivery failed or is uncertain, with its board, for `repost`."""
+    directory = directory or UNPOSTED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    found = _MESSAGE_ID_RE.search(post)
+    name = found[1] if found else uuid.uuid4().hex
+    path = directory / f"{name}.json"
+    path.write_text(json.dumps({"board_number": spec.board_number, "board_url": spec.board_url,
+                                "saved_at": int(time.time()), "post": post}, indent=2))
+    return path
+
+
+def _board_has_message(board_number: int, message_id: str, since_epoch: int) -> str:
+    """The URL of a board comment already carrying `message_id`, or "" (a timed-out post may have arrived)."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(0, since_epoch - 3600)))
+    listed = _run(["gh", "api", "--paginate",
+                   f"repos/{RECORDS_PROOF_REPO}/issues/{board_number}/comments?per_page=100&since={since}",
+                   "--jq", f'.[] | select(.body | contains("message_id: {message_id}\\n")) | .html_url'],
+                  timeout=120)
+    return next((line.strip() for line in (listed.stdout or "").splitlines() if line.strip()), "")
+
+
+def repost(path: Path) -> tuple[int, str]:
+    """Post a saved, holder-signed board message once. Returns (exit code, message)."""
+    saved = json.loads(Path(path).read_text())
+    post, board_number, board_url = saved["post"], int(saved["board_number"]), saved["board_url"]
+    found = _MESSAGE_ID_RE.search(post)
+    if not found:
+        return 2, f"{path}: no message_id header; refusing to post an unsigned body"
+    already = _board_has_message(board_number, found[1], int(saved.get("saved_at") or 0))
+    if already:
+        return 0, f"already posted: {already}"
+    spec = type("Spec", (), {"board_number": board_number, "board_url": board_url})()
+    url = _post_comment_rest(spec, post)
+    if not url:
+        return 1, "post failed; the file is kept, try again"
+    Path(path).rename(Path(path).with_suffix(".posted.json"))
+    return 0, f"posted: {url}"
 
 
 def _post_comment_rest(spec, body: str) -> str:
@@ -643,6 +742,43 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
     _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
           "-m", lines[-1], "--", *paths], cwd=worktree)
+
+
+CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
+
+
+def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...]) -> bool:
+    """Commit in-scope edits a Muse worker left uncommitted after a clean finish.
+
+    Commits only when every changed, added or deleted path is inside the card's
+    allowed paths and the card names its focused selectors. Otherwise the index
+    is left unchanged and the caller reports BLOCKED as before.
+    """
+    if not allowed:
+        return False
+    selectors = extract_proof_selectors("", spec.proof, spec.repo)
+    if not selectors:
+        return False
+    _run(["git", "add", "--all"], cwd=worktree)
+    staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
+    paths = [p for p in staged.stdout.split("\0") if p]
+    try:
+        if not paths:
+            raise _WorkerBlocked("worker left no changes")
+        _check_scope(paths, allowed)
+    except _WorkerBlocked:
+        _run(["git", "reset", "-q"], cwd=worktree)
+        return False
+    _run(["git", "commit", "-q", "-m", f"{spec.card} ({spec.plan})", "-m", f"Proof: {selectors}"],
+         cwd=worktree)
+    return True
+
+
+def _note_controller_commit(result: dict) -> dict:
+    result = dict(result, controller_commit=CONTROLLER_COMMIT_NOTE)
+    if result.get("post"):
+        result["post"] = result["post"].rstrip("\n") + f"\nnote: {CONTROLLER_COMMIT_NOTE}\n"
+    return result
 
 
 def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False) -> dict[str, str]:
@@ -710,6 +846,7 @@ def run_card(
     effort: str | None = None,
     muse_cli_login: bool = False,
     native_handoff: Callable[[Path, Path, float], str] | None = None,
+    codex_binding: dict | None = None,
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -737,14 +874,22 @@ def run_card(
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "codex" and codex_binding:
+        # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
+        if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a bound Codex route requires an X or S card and an exact model and effort")
+        check_codex_config(codex_binding["config"], codex_binding.get("key_env", ""))
     elif provider == "codex":
         if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
                 or effort not in {"high", "xhigh"}):
             raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+    elif provider == PARENT_PROVIDER:
+        if spec.route not in {"X", "S"} or not native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a parent route requires an X or S card, an exact binding and a native handoff")
     else:
         raise ValueError("unknown worker provider")
     allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
-    if native_handoff and (provider != "codex" or not allowed_paths):
+    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or not allowed_paths):
         raise ValueError("native handoff requires a scoped Codex author")
     if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
            for p in allowed_paths):
@@ -787,10 +932,11 @@ def run_card(
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
-                                          provider=provider, start_ref=start_ref, native=bool(native_handoff))
+                                          provider="codex-bound" if codex_binding else provider,
+                                          start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
-        if provider == "codex" and allowed_paths:
+        if provider in {"codex", PARENT_PROVIDER} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
@@ -811,6 +957,10 @@ def run_card(
         elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+            if codex_binding:
+                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
             stdin = prompt_file.read_text(encoding="utf-8")
         if on_start:
             stage = "start acknowledgement"
@@ -831,6 +981,19 @@ def run_card(
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
             try:
+                if codex_binding:
+                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
+                    # environment only, by name from the permit, never in argv, files or logs.
+                    home = Path(worker_env["HOME"]) / ".codex"
+                    home.mkdir(mode=0o700)
+                    shutil.copyfile(codex_binding["config"], home / "config.toml")
+                    (home / "config.toml").chmod(0o600)
+                    worker_env["CODEX_HOME"] = str(home)
+                    key_env = codex_binding.get("key_env")
+                    if key_env:
+                        if not os.environ.get(key_env):
+                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                        worker_env[key_env] = os.environ[key_env]
                 proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                       input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
             finally:
@@ -851,8 +1014,15 @@ def run_card(
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
-        if provider == "codex" and head_sha == base_sha:
+        if provider in {"codex", PARENT_PROVIDER} and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        controller_committed = False
+        if (provider == "muse" and head_sha == base_sha
+                and _run([*git, "status", "--porcelain"]).stdout
+                and _controller_commit(worktree_path, spec, allowed_paths)):
+            # The worker finished cleanly (errors and timeouts raised above) but did not commit.
+            controller_committed = True
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if head_sha == base_sha or _run([*git, "status", "--porcelain"]).stdout:
             raise _WorkerBlocked("worker left no new commit or has uncommitted changes")
@@ -903,7 +1073,7 @@ def run_card(
                             worktree=str(worktree_path))
             result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
             retain = "worktree" in result
-            return result
+            return _note_controller_commit(result) if controller_committed else result
 
         def prove(base_sha, head_sha, *, refresh=None):
             if records_proof_route(spec.repo):
@@ -938,6 +1108,8 @@ def run_card(
                         elapsed_seconds=round(time.monotonic() - start_time, 1))
 
         result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        if controller_committed:
+            result = _note_controller_commit(result)
         if result["status"] == "RECONCILE":
             return result
         return publish_result(spec, result, no_post, before_post)
@@ -980,6 +1152,14 @@ def run_card(
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["repost"]:
+        reposter = argparse.ArgumentParser(prog="ember_runner.py repost",
+                                           description="Post a saved holder-signed board message once.")
+        reposter.add_argument("post_file", type=Path)
+        code, message = repost(reposter.parse_args(argv[1:]).post_file)
+        print(message, file=sys.stderr if code else sys.stdout)
+        return code
     parser = argparse.ArgumentParser(description="Run one astrid-dev card in a headless Muse Ember worker.")
     parser.add_argument("plan", help="Plan number (e.g. 126)")
     parser.add_argument("card", help="Card id (e.g. TS-2)")
@@ -1022,8 +1202,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(json.dumps({k: v for k, v in result.items() if k != "post"}, indent=2))
     if result.get("post_failed"):
-        print("ember_runner: the board post failed; the proof and branch are intact, post the READY-PROOF by hand",
-              file=sys.stderr)
+        hint = (f"run `scripts/ember_runner.py repost {result['post_file']}`" if result.get("post_file")
+                else "post the saved holder-signed body; do not re-sign it under your own name")
+        print(f"ember_runner: the board post failed; the proof and branch are intact: {hint}", file=sys.stderr)
     # A green proof whose only failure was the board post is not a failed card: the JSON carries post_failed.
     return 0 if result["status"] == "READY-PROOF" else 1
 

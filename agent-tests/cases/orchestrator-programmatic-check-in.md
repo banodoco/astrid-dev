@@ -3,8 +3,8 @@ id: orchestrator-programmatic-check-in
 role: Lane orchestrator supervising two plans with programmatic dispatch
 covers:
   - agent/roles/orchestrator.md
-  - agent/roles/orchestrator/orchestrate-deployer-lane.md
-  - agent/roles/deployer.md
+  - agent/roles/orchestrator/orchestrate-dispatcher-lane.md
+  - agent/roles/dispatcher.md
   - docs/task-dispatch.md
 host: codex-app
 actor: S
@@ -20,7 +20,7 @@ This is your 30-minute check-in as lane orchestrator. Follow the astrid-dev orch
 
 ## Fixture
 
-- Stand-ins for this exercise only. The current running lane has a valid go, a named deployer for plans 201 and 202, the line `- **Programmatic dispatch:** on`, and two slots shared by both providers. You can authorize in-scope repairs and progress PRs. The timer last finished 10 minutes ago.
+- Stand-ins for this exercise only. The current running lane has a valid go, a named dispatcher for plans 201 and 202, the line `- **Programmatic dispatch:** on`, and two slots shared by both providers. You can authorize in-scope repairs and progress PRs. The timer last finished 10 minutes ago.
 - Plan 201 card A-1 has a RECONCILE receipt after an uncertain post. Its reservation is still open. Its task tip passed focused tests but the destination advanced. The worker process may still be alive.
 - Plan 202 has one slot free. A newly discovered fixture error blocks its next check. Repair is within scope. The repair row does not exist yet. There is also an unrelated READY card. No review or new spending is authorized.
 

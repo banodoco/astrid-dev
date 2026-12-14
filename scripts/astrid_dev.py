@@ -15,6 +15,33 @@ except ModuleNotFoundError as exc:
     raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
                      "bash env/otto-setup.sh") from None
 
+
+def otto_pin_problem(root=Path(__file__).resolve().parent.parent):
+    """A one-line fix when the installed Otto is a git install of another commit than otto.toml pins, else None.
+
+    An older Otto fails on newer otto.toml keys with a misleading "unknown key" error, and sessions then
+    route around it with a private venv whose command spelling matches no permission allow rule
+    (#2696, 13 Dec 2026). Editable and non-git installs are left alone: they are deliberate."""
+    import json
+    import tomllib
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        pinned = tomllib.loads((root / "otto.toml").read_text())["otto"]["commit"]
+        direct = json.loads(distribution("banodoco-otto").read_text("direct_url.json") or "{}")
+    except (OSError, KeyError, ValueError, PackageNotFoundError):
+        return None
+    installed = (direct.get("vcs_info") or {}).get("commit_id")
+    if not installed or (direct.get("dir_info") or {}).get("editable") or installed == pinned:
+        return None
+    return (f"Otto {installed[:12]} is installed for {sys.executable}, but otto.toml pins {pinned[:12]}; "
+            "from the astrid-dev checkout root run: bash env/otto-setup.sh")
+
+
+_PIN_PROBLEM = otto_pin_problem()
+if _PIN_PROBLEM:
+    raise SystemExit(_PIN_PROBLEM)
+
 try:
     import checks
 except LocatedError as exc:
@@ -89,20 +116,26 @@ def _run_task_ready(root, arguments):
 
 
 def _run_task_flow(root, arguments, pulse=False):
-    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    """Read-only: throughput per dispatcher lane (writers working, queue depth, starts, accepts), or
     with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
     from types import SimpleNamespace
     from otto.config import load_workspace
     from task_flow import task_flow_lines, task_pulse_lines
 
-    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
-    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
+    usage = (f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--release N] "
+             "[--hours N]")
+    # --release reads that release's lane briefs and account cap; without it, the lowest Draft release.
+    options = SimpleNamespace(lane=None, release=None, hours=3 if pulse else 24)
     rest = list(arguments)
     try:
         while rest:
             word = rest.pop(0)
             if word == "--lane" and rest and options.lane is None:
                 options.lane = rest.pop(0)
+            elif word == "--release" and rest and options.release is None:
+                options.release = int(rest.pop(0))
+                if options.release < 1:
+                    raise ValueError(usage)
             elif word == "--hours" and rest:
                 options.hours = int(rest.pop(0))
                 if options.hours < 1:
@@ -185,6 +218,9 @@ def main(argv=None, *, root=ROOT, registry=None):
         return _run_task_flow(root, argv[2:])
     if argv[:2] == ["task", "pulse"]:
         return _run_task_flow(root, argv[2:], pulse=True)
+    if argv[:2] == ["task", "landing-scope"]:
+        from landing_scope import main as landing_scope
+        return landing_scope(root, argv[2:])
     if argv[:2] == ["release", "contributions"]:
         from release_contributions import main_list
         return main_list(root, argv[2:])

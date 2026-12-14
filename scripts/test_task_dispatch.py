@@ -62,7 +62,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_review_stops_author_until_verdict(self):
         self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
                                dict(state="running", lane="test", go="granted")))
-        self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
+        self.stub(d, "lane_dispatcher", dict(plans={121, 125}, session="deploy"))
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
@@ -79,7 +79,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["candidates"], [])
         self.assertIn("independent review", report["holds"][0])
 
-    def test_wrong_deployer_stale_brief_and_expiry_prevent_claim(self):
+    def test_lane_dispatcher_accepts_both_role_labels(self):
+        # New briefs say Dispatcher; briefs written before the rename say Deployer.
+        for label in ("Dispatcher", "Deployer"):
+            text = f"# Lane\n\n## Roles\n\n- **{label}:** `deploy`. Plans: 121, 125.\n"
+            self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {121, 125}})
+        self.assertIs(d.lane_deployer, d.lane_dispatcher)
+
+    def test_wrong_dispatcher_stale_brief_and_expiry_prevent_claim(self):
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         claim = self.stub(d, "claim")
@@ -153,8 +160,8 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_codex_preflight_binds_effort_and_claims(self):
         self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
-        self.stub(d.dev, "_dev_deployer_plan", True)
-        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a"*40)
@@ -167,6 +174,99 @@ class TaskDispatchTests(unittest.TestCase):
         self.permit["astra"] = "gpt-6-astra"
         with self.assertRaisesRegex(ValueError, "does not advertise"):
             d.prepare("125/RS1.18", "START", self.permit, self.args)
+
+    def prepared(self, route):
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a"*40)
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route=route))
+        return self.stub(d, "command")
+
+    def config(self, key="EXAMPLE_PROVIDER_KEY", **extra):
+        path = self.args.base_dir / "codex-x.toml"
+        body = ('model_provider = "example"\n[model_providers.example]\nbase_url = "http://127.0.0.1:9/v1"\n'
+                f'env_key = "{key}"\n' + "".join(f'{k} = "{v}"\n' for k, v in extra.items()))
+        path.write_text(body)
+        path.chmod(0o600)
+        return str(path)
+
+    def test_native_routes_binding_is_exclusive_and_needs_no_astra(self):
+        lookup = self.prepared("S")
+        which = self.stub(d.shutil, "which")
+        binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
+        permit = dict(self.permit, routes={"S": binding})
+        del permit["astra"]
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        self.args.native_parent = True
+        job = d.prepare("125/RS1.18", "START", permit, self.args)
+        self.assertEqual((job.provider, job.model, job.effort, job.native),
+                         (d.PARENT, "example-parent-model", "max", True))
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec))
+        self.assertNotEqual(job.authority, d.proof_authority(
+            dict(permit, routes={"S": dict(binding, effort="high")}), job.spec))
+        self.args.native_astra = "gpt-6.3-astra"
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        which.assert_not_called()
+        lookup.assert_not_called()
+        for routes in ({"N": binding}, {"X": dict(binding, extra="x")}, {"S": dict(binding, model="a b")},
+                       {"S": dict(binding, transport="other")}, {"X": dict(binding, transport="cli")}, []):
+            with self.subTest(routes=routes), self.assertRaisesRegex(ValueError, "routes"):
+                d.check_routes(dict(permit, routes=routes))
+        with self.assertRaisesRegex(ValueError, "astra_transport"):
+            d.check_routes(dict(permit, astra_transport={"N": "native"}))
+
+    def test_cli_routes_binding_runs_codex_on_its_private_config_and_named_key(self):
+        lookup = self.prepared("X")
+        self.stub(d.shutil, "which", "/bin/codex")
+        binding = {"transport": "cli", "model": "example-x-model", "effort": "high",
+                   "codex_config": self.config(), "key_env": "EXAMPLE_PROVIDER_KEY"}
+        permit = dict(self.permit, routes={"X": binding}, astra_transport="native")
+        with patch.dict(d.os.environ, {"EXAMPLE_PROVIDER_KEY": ""}), \
+                self.assertRaisesRegex(ValueError, "EXAMPLE_PROVIDER_KEY is not set"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        with patch.dict(d.os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel"}):
+            job = d.prepare("125/RS1.18", "START", permit, self.args)
+            self.assertEqual((job.provider, job.model, job.effort, job.native, job.codex_config, job.key_env),
+                             ("codex", "example-x-model", "high", False, binding["codex_config"],
+                              "EXAMPLE_PROVIDER_KEY"))
+            self.assertNotIn("sentinel", json.dumps(d.record(self.args.state_dir, job, "CLAIMED")))
+            for bad in (dict(binding, codex_config=self.config(experimental_bearer_token="inline")),
+                        dict(binding, key_env="OTHER_KEY"), dict(binding, codex_config="relative.toml")):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    d.prepare("125/RS1.18", "START", dict(permit, routes={"X": bad}), self.args)
+            Path(self.config()).chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "private"):
+                d.prepare("125/RS1.18", "START", permit, self.args)
+        lookup.assert_not_called()
+
+    def test_status_and_preview_name_waiting_native_handoffs(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        state = self.args.state_dir
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1)
+        waiting, = d.waiting_native(d.receipts(state))
+        self.assertEqual((waiting["holder"], waiting["provider"], waiting["effort"]), (job.holder, "parent", "max"))
+        d.record(state, job, "RUNNING", native_agent="author")
+        self.assertEqual(d.waiting_native(d.receipts(state)), [])
+
+    def test_parent_acknowledgement_names_its_route_model_and_effort(self):
+        posts = []
+        self.stub(d, "reservation", (SimpleNamespace(workspace=None), None))
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_reservation_message_id", "7")
+        self.stub(d.dev, "_dev_post", side_effect=lambda *a, **kw: posts.append(a[5]) or
+                  SimpleNamespace(needed=lambda: False))
+        job = replace(self.job, provider=d.PARENT, model="example-parent-model", effort="max", native=True)
+        d.acknowledge(job, "a"*40)
+        d.acknowledge(replace(self.job, provider="codex", model="gpt-6.3-astra", native=True), "a"*40)
+        self.assertEqual(posts[0], f"chat: parent-native:{job.holder}\nbase: {'a'*40}\n"
+                                   "model: example-parent-model\neffort: max")
+        self.assertTrue(posts[1].startswith(f"chat: astra-native:{job.holder}\n"))
+        self.assertNotIn("effort", posts[1])
 
     def upstream(self, depends, *rows):
         source = SimpleNamespace(workspace=None, number=66, repository=self.spec.repo, rows=rows)

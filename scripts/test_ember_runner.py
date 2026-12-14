@@ -167,6 +167,210 @@ class EmberRunnerTests(unittest.TestCase):
             comment_calls = [c for c in seen["gh_calls"] if c[0][:3] == ["gh", "issue", "comment"]]
             self.assertEqual(len(comment_calls), 1)
 
+    def test_run_card_controller_commits_a_clean_muse_finish_without_a_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remote_repo = tmp_path / "remote" / "astrid-agent.git"
+            remote_repo.parent.mkdir(parents=True)
+            subprocess.run(["git", "init", "--bare", str(remote_repo)], check=True, capture_output=True)
+
+            seed = tmp_path / "seed"
+            subprocess.run(["git", "clone", str(remote_repo), str(seed)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.name", "Test"], check=True)
+            (seed / "README.md").write_text("init\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "README.md"], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "checkout", "-b", "release/17/plan-126"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push", "-u", "origin", "release/17/plan-126"], check=True, capture_output=True)
+
+            base_dir = tmp_path / "base"
+            base_dir.mkdir()
+            subprocess.run(["git", "clone", str(remote_repo), str(base_dir / "astrid-agent")], check=True, capture_output=True)
+            worktree_dir = tmp_path / "worktrees"
+            cache_dir = tmp_path / "cache"
+
+            spec = ember_runner.CardSpec(
+                plan="126",
+                card="TS-2",
+                outcome="Status registry",
+                scope="`status.py`",
+                proof="bash scripts/worker-env/agent-pytest.sh -q tests/test_ts2.py",
+                route="N",
+                repo="banodoco/astrid-agent",
+                plan_branch="release/17/plan-126",
+                board_number=3162,
+                board_url="https://github.com/banodoco/astrid-dev/issues/3162",
+                brief_path="releases/16/briefs/h3.md",
+                lane="h3",
+                orchestrator="h3-orchestrator",
+                run_id="r17-p126",
+            )
+
+            seen = {"muse_cmd": None, "muse_env": None, "prompt": None, "gh_calls": []}
+            real_run = subprocess.run
+
+            def fake_subprocess_run(cmd, cwd=None, env=None, text=None, capture_output=None, timeout=None, check=False, input=None):
+                if cmd[0] == "git":
+                    return real_run(cmd, cwd=cwd, env=env, text=text, capture_output=capture_output,
+                                    timeout=timeout, check=check, input=input)
+                if cmd[0] == "muse":
+                    seen["muse_cmd"] = cmd
+                    seen["muse_env"] = env
+                    prompt_idx = cmd.index("--prompt-file") + 1
+                    seen["prompt"] = Path(cmd[prompt_idx]).read_text(encoding="utf-8")
+                    # Simulate worker committing a change in the worktree.
+                    wt = Path(cwd)
+                    subprocess.run(["git", "-C", str(wt), "config", "user.email", "w@example.com"], check=True)
+                    subprocess.run(["git", "-C", str(wt), "config", "user.name", "Worker"], check=True)
+                    (wt / "status.py").write_text("x = 1\n", encoding="utf-8")  # left uncommitted
+                    return subprocess.CompletedProcess(
+                        cmd, 0,
+                        stdout=json.dumps({"type": "step_start", "step": 1}) + "\n",
+                        stderr="",
+                    )
+                if cmd[0] == "gh":
+                    seen["gh_calls"].append((cmd, input))
+                    self.assertFalse(cmd[2].endswith("/dispatches"))
+                    if "/runs?" in cmd[2] or cmd[2].endswith("/actions/runs/99901"):
+                        head_sha = subprocess.run(
+                            ["git", "-C", str(remote_repo), "rev-parse", "refs/heads/task/126/TS-2"],
+                            check=True, capture_output=True, text=True,
+                        ).stdout.strip()
+                        run = self._push_run(head_sha, "tests/test_ts2.py", head_branch="task/126/TS-2")
+                        if "/runs?" in cmd[2]:
+                            run = {"total_count": 1, "workflow_runs": [run]}
+                        return subprocess.CompletedProcess(cmd, 0, json.dumps(run), "")
+                    if cmd[:2] == ["gh", "api"]:
+                        return subprocess.CompletedProcess(
+                            cmd, 0, stdout=".github/workflows/focused-proof.yml\n", stderr=""
+                        )
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.dict(os.environ, {"META_API_KEY": "secret-test-key", "GIT_AUTHOR_NAME": "C", "GIT_AUTHOR_EMAIL": "c@example.com", "GIT_COMMITTER_NAME": "C", "GIT_COMMITTER_EMAIL": "c@example.com"}), \
+                 mock.patch.object(ember_runner, "load_card_spec", return_value=spec), \
+                 mock.patch.object(ember_runner.subprocess, "run", side_effect=fake_subprocess_run):
+                result = ember_runner.run_card(
+                    root=SCRIPTS_DIR.parent,
+                    plan="126",
+                    card="TS-2",
+                    holder="h3-TS-2-e1",
+                    provider="muse",
+                    model=ember_runner.DEFAULT_MODEL,
+                    allowed_paths=("status.py",),
+                    max_steps=40,
+                    base_dir=base_dir,
+                    worktree_dir=worktree_dir,
+                    cache_dir=cache_dir,
+                    poll_interval=0,
+                )
+
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(result["controller_commit"], "controller-committed; worker did not commit")
+            self.assertIn("note: controller-committed; worker did not commit", result["post"])
+            msg = subprocess.run(["git", "-C", str(remote_repo), "log", "-1", "--format=%B",
+                                  "refs/heads/task/126/TS-2"], check=True, capture_output=True, text=True).stdout
+            self.assertTrue(msg.startswith("TS-2 (126)"))
+            self.assertIn("Proof: tests/test_ts2.py", msg)
+            self.assertEqual(result["steps"], 1)
+            self.assertEqual(result["run_id"], 99901)
+            self.assertIn("--contributor-mode", seen["muse_cmd"])
+            idx = seen["muse_cmd"].index("--contributor-mode")
+            self.assertEqual(seen["muse_cmd"][idx + 1], "off")
+            self.assertIn("muse-ember-1.1", seen["muse_cmd"])
+            self.assertEqual(seen["muse_env"]["UV_CACHE_DIR"], str(cache_dir / "uv"))
+            self.assertEqual(seen["muse_env"]["pnpm_config_store_dir"], str(cache_dir / "pnpm-store"))
+            self.assertNotIn("secret-test-key", result["post"])
+            self.assertIn("READY-PROOF banodoco/astrid-agent task/126/TS-2", result["post"])
+            self.assertIn("from_session: h3-TS-2-e1", result["post"])
+            # Worktree and prompt temp dir must be cleaned up.
+            self.assertEqual(list(worktree_dir.iterdir()), [])
+            # gh issue comment was called once.
+            comment_calls = [c for c in seen["gh_calls"] if c[0][:3] == ["gh", "issue", "comment"]]
+            self.assertEqual(len(comment_calls), 1)
+
+    # --- controller commit fallback for Muse workers that finish without committing ---
+
+    def _uncommitted_worktree(self, tmp: Path) -> Path:
+        wt = tmp / "wt"
+        subprocess.run(["git", "init", "-q", str(wt)], check=True)
+        subprocess.run(["git", "-C", str(wt), "config", "user.email", "c@example.com"], check=True)
+        subprocess.run(["git", "-C", str(wt), "config", "user.name", "Controller"], check=True)
+        (wt / "src").mkdir()
+        (wt / "src" / "a.py").write_text("a = 1\n", encoding="utf-8")
+        (wt / "other.py").write_text("o = 1\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(wt), "commit", "-q", "-m", "base"], check=True)
+        return wt
+
+    def _cc_spec(self, proof="bash scripts/worker-env/agent-pytest.sh -q tests/test_a.py"):
+        return ember_runner.CardSpec(
+            plan="32", card="R1.11", outcome="o", scope="`src/a.py`", proof=proof, route="N",
+            repo="banodoco/astrid-agent", plan_branch="release/18/plan-32", board_number=4087,
+            board_url="https://github.com/banodoco/astrid-dev/issues/4087",
+            brief_path="releases/18/briefs/portable-generation.md", lane="portable-generation",
+            orchestrator="portable-generation-orchestrator", run_id="r18")
+
+    def _head(self, wt: Path) -> str:
+        return subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def _dirty(self, wt: Path) -> str:
+        return subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], check=True,
+                              capture_output=True, text=True).stdout
+
+    def test_controller_commit_commits_in_scope_edits_with_the_card_selectors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = self._uncommitted_worktree(Path(tmp))
+            base = self._head(wt)
+            (wt / "src" / "a.py").write_text("a = 2\n", encoding="utf-8")
+            (wt / "src" / "new.py").write_text("n = 1\n", encoding="utf-8")
+            self.assertTrue(ember_runner._controller_commit(wt, self._cc_spec(), ("src",)))
+            self.assertNotEqual(self._head(wt), base)
+            self.assertEqual(self._dirty(wt), "")
+            msg = subprocess.run(["git", "-C", str(wt), "log", "-1", "--format=%B"], check=True,
+                                 capture_output=True, text=True).stdout
+            self.assertTrue(msg.startswith("R1.11 (32)\n"))
+            self.assertEqual(msg.strip().splitlines()[-1], "Proof: tests/test_a.py")
+
+    def test_controller_commit_refuses_and_leaves_the_worktree_unchanged(self):
+        cases = {
+            "out of scope edit": (lambda wt: (wt / "other.py").write_text("o = 2\n", encoding="utf-8"), ("src",), None),
+            "out of scope deletion": (lambda wt: (wt / "other.py").unlink(), ("src",), None),
+            "no allowed paths": (lambda wt: (wt / "src" / "a.py").write_text("a = 2\n", encoding="utf-8"), (), None),
+            "no card selectors": (lambda wt: (wt / "src" / "a.py").write_text("a = 2\n", encoding="utf-8"),
+                                  ("src",), "Unit tests"),
+            "no changes": (lambda wt: None, ("src",), None),
+        }
+        for name, (edit, allowed, proof) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                wt = self._uncommitted_worktree(Path(tmp))
+                base = self._head(wt)
+                edit(wt)
+                before = self._dirty(wt)
+                spec = self._cc_spec(proof) if proof else self._cc_spec()
+                self.assertFalse(ember_runner._controller_commit(wt, spec, allowed))
+                self.assertEqual(self._head(wt), base)
+                self.assertEqual(self._dirty(wt), before)
+                staged = subprocess.run(["git", "-C", str(wt), "diff", "--cached", "--name-only"],
+                                        check=True, capture_output=True, text=True).stdout
+                self.assertEqual(staged, "")
+
+    def test_controller_commit_note_marks_the_result_and_the_post(self):
+        result = ember_runner._note_controller_commit({"status": "READY-PROOF", "post": "READY-PROOF x\n"})
+        self.assertEqual(result["controller_commit"], "controller-committed; worker did not commit")
+        self.assertTrue(result["post"].endswith("note: controller-committed; worker did not commit\n"))
+
+    def test_prompt_keeps_marked_integration_runs_for_hosted_proof(self):
+        long = self._cc_spec("bash scripts/worker-env/agent-pytest.sh -q tests/test_a.py && "
+                          "bash scripts/worker-env/agent-pytest.sh -q -m integration tests/integrations/test_b_cpu.py")
+        prompt = ember_runner.build_task_start_message(long, "h-e1", "abc", "task/32/R1.11", "32-x")
+        self.assertIn("--collect-only -q", prompt)
+        self.assertIn("Commit before you finish", prompt)
+        short = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
+        self.assertNotIn("--collect-only", short)
+
     def test_load_card_spec_board_number_is_int_not_issue_dict(self):
         import otto_dev
         import otto.config
@@ -597,6 +801,74 @@ class EmberRunnerCloudTests(unittest.TestCase):
         self.assertNotIn("post_failed", result)
         self.assertEqual(result["comment"], self.SPEC.board_url + "#issuecomment-99")
         self.assertEqual(len(calls), 2)
+
+    def setUp(self):
+        self._unposted = tempfile.TemporaryDirectory()
+        self.addCleanup(self._unposted.cleanup)
+        patcher = mock.patch.object(ember_runner, "UNPOSTED_DIR", Path(self._unposted.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    POST = ("run: release-17\nmessage_id: h3-TS-1-e1-abcd1234\nfrom: worker\nfrom_session: h3-TS-1-e1\n"
+            "to: orchestrator\nto_session: h3-orchestrator\ntype: READY-PROOF\nreply_to: none\n\nREADY-PROOF x\n")
+
+    def test_a_failed_post_is_saved_holder_signed_for_repost(self):
+        def refuse(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=refuse):
+            result = ember_runner.publish_result(self.SPEC, {"post": self.POST}, False, None)
+        saved = json.loads(Path(result["post_file"]).read_text())
+        self.assertEqual(Path(result["post_file"]).name, "h3-TS-1-e1-abcd1234.json")
+        self.assertEqual((saved["board_number"], saved["post"]), (3162, self.POST))
+
+    def test_repost_posts_once_and_never_duplicates(self):
+        def refuse(cmd, **kwargs):
+            raise subprocess.CalledProcessError(1, cmd, stderr="refused")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=refuse):
+            path = Path(ember_runner.publish_result(self.SPEC, {"post": self.POST}, False, None)["post_file"])
+        posted = []
+
+        def board(cmd, **kwargs):
+            if "--paginate" in cmd:
+                self.assertIn("message_id: h3-TS-1-e1-abcd1234\\n", cmd[-1])
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            posted.append(json.loads(kwargs["input_text"])["body"])
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.SPEC.board_url + "#issuecomment-7\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=board):
+            code, message = ember_runner.repost(path)
+        self.assertEqual((code, posted), (0, [self.POST]))
+        self.assertIn("#issuecomment-7", message)
+        self.assertFalse(path.exists())
+        self.assertTrue(path.with_suffix(".posted.json").exists())
+
+    def test_repost_finds_an_already_delivered_post_and_does_not_post_again(self):
+        path = ember_runner.save_unposted(self.SPEC, self.POST)
+
+        def board(cmd, **kwargs):
+            self.assertIn("--paginate", cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=self.SPEC.board_url + "#issuecomment-5\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=board) as run:
+            code, message = ember_runner.repost(path)
+        self.assertEqual(code, 0)
+        self.assertIn("already posted", message)
+        run.assert_called_once()
+
+    def test_repost_refuses_an_unsigned_body(self):
+        path = ember_runner.save_unposted(self.SPEC, "READY-PROOF with no header\n")
+        with mock.patch.object(ember_runner, "_run") as run:
+            code, _ = ember_runner.repost(path)
+        self.assertEqual(code, 2)
+        run.assert_not_called()
+
+    def test_main_routes_the_repost_subcommand(self):
+        with mock.patch.object(ember_runner, "repost", return_value=(0, "posted: x")) as rp, \
+                mock.patch.object(sys, "stdout"):
+            self.assertEqual(ember_runner.main(["repost", "/tmp/x.json"]), 0)
+        rp.assert_called_once_with(Path("/tmp/x.json"))
 
     def test_post_failed_only_when_both_routes_fail_and_a_timeout_never_retries(self):
         def refuse(cmd, **kwargs):

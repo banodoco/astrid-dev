@@ -7,7 +7,7 @@ skill: true
 
 ## When to use
 
-Whenever you open a pull request against astrid-dev `main` for your own work: a plan, task or record update, evidence, a release brief, a docs fix, or a change to `agent/`, `scripts/` or `templates/`. Someone else's pull request goes through [Merge](merge.md). Product repositories land through their release branches ([Release](release.md#how-a-release-runs)).
+Whenever you open a pull request against astrid-dev `main` for your own work: a plan, task or record update, evidence, a release brief, a docs fix, or a change to `agent/`, `scripts/` or `templates/`. Someone else's pull request goes through [Merge](merge.md). Product repositories land through their release branches, continuously ([Release](release.md#land-continuously)).
 
 ## Outcome
 

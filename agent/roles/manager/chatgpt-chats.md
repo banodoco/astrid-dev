@@ -74,7 +74,7 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
    - how many ChatGPT sessions this account can run at once.
 5. **Find earlier sessions.** Find every earlier manager or chat on your plan. Stop any you can reach, and name for the owner any you cannot. List each one's task branch with its head.
 6. **First task alone.** Its early STATUS proves a chat can push a branch and comment. Each later chat's early STATUS proves its own repository.
-7. **One new chat per Ready task.** (In a lane with a [deployer](../deployer.md) there is no plan manager and the deployer does this.) For supported release-linked plans, choose the holder identity and reserve the card with `task claim <plan> <card> --session <manager> --holder <chat>` from the shell before sending it the [task start message](#task-start-message). Open the chat in its route mode and name it in your next STATUS. A reservation is not a launch; the chat's identity in its posts must match the holder. See [workflow commands](../../../docs/workflow-transitions.md).
+7. **One new chat per Ready task.** (In a lane with a [dispatcher](../dispatcher.md) there is no plan manager and the dispatcher does this.) For supported release-linked plans, choose the holder identity and reserve the card with `task claim <plan> <card> --session <manager> --holder <chat>` from the shell before sending it the [task start message](#task-start-message). Open the chat in its route mode and name it in your next STATUS. A reservation is not a launch; the chat's identity in its posts must match the holder. See [workflow commands](../../../docs/workflow-transitions.md).
 
 ## Manager launch message
 

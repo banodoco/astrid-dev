@@ -30,7 +30,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 **Option:** <hosted or chatgpt>
 
-<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For `hosted` with programmatic dispatch use the [dispatcher worker bindings](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) below. For `chatgpt` select managers or [one deployer](../../agent/shared/workstreams/switch-to-deployer.md). In either deployer lane follow [orchestrate a deployer lane](../../agent/roles/orchestrator/orchestrate-deployer-lane.md) and omit managers.>
+<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For `hosted` with programmatic dispatch use the [programmatic dispatcher worker bindings](../../agent/roles/dispatcher/native-astra.md) below. For `chatgpt` select managers or [one dispatcher](../../agent/shared/workstreams/switch-to-dispatcher.md). In either dispatcher lane follow [orchestrate a dispatcher lane](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and omit managers.>
 
 - **Start.** <After the [owner's launch](../../agent/shared/workstreams/start-session.md#procedure), verify current heads, holds, role assignments and first eligible cards. State the activation requirement.>
 - **Dispatch.** <Name one dispatcher per queue, the [worker routes](../../agent/shared/run-contract.md#routing-and-bindings), limits, escalation and what waits if a route is unavailable.>
@@ -53,14 +53,14 @@ Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
 - **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)). <Only this lane's additions to what it may do without asking.>
 - **Plan boards:** <one line per plan with its board link once opened.>
 - **Manager or chat sessions:** <Only for a [manager](../../agent/roles/manager.md) lane. Name each manager and plan.>
-- **Deployer:** unassigned. Plans: <PP, PP and PP>. <Omit for manager lanes. Before activation replace with the [deployer](../../agent/roles/deployer.md) session in backticks, plans, proof exceptions and approved limits as read by `task ready`.>
+- **Dispatcher:** unassigned. Plans: <PP, PP and PP>. <Omit for manager lanes. Before activation replace with the [dispatcher](../../agent/roles/dispatcher.md) session in backticks, plans, proof exceptions and approved limits as read by `task ready`.> Older briefs say `- **Deployer:**`; the tools read both.
 - **Ember:** on
 - **Programmatic dispatch:** off
 - **Reviewer:** one independent reviewer per [review](../../agent/roles/manager/review.md).
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
 
-<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a `chatgpt` deployer omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a deployer.>
+<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a dispatcher.>
 
 ## Standing rulings
 

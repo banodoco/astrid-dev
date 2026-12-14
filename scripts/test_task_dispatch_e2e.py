@@ -38,7 +38,7 @@ class DispatchIntegrationTests(unittest.TestCase):
         prs = []
 
         def local_command(*args, cwd=fixture.root):
-            if args[:3] == ("gh", "pr", "create"):
+            if args[:2] == ("gh", "api") and args[2].endswith("/pulls") and "POST" in args:
                 prs.append(args)
                 return "https://example.invalid/pull/42"
             return command(*args, cwd=cwd)
@@ -55,10 +55,11 @@ class DispatchIntegrationTests(unittest.TestCase):
             self.assertEqual(dispatch.queue(args)["candidates"], [(fixture.plan, "D-1", "EMBER")])
             spec = dispatch.runner.load_card_spec(fixture.root, fixture.plan, "D-1")
             job = dispatch.Job(spec, "dp-D-1-e1", "muse", dispatch.runner.DEFAULT_MODEL, None, ("demo.py",))
-            dispatch.claim([job], fixture.DEPLOYER, home / "state")
+            dispatch.claim([job], fixture.DISPATCHER, home / "state")
             pr, = prs
-            branch = pr[pr.index("--head") + 1]
-            self.assertEqual(pr[pr.index("--base") + 1], "main")
+            fields = dict(a.split("=", 1) for a in pr if a.split("=", 1)[0] in {"base", "head", "title"})
+            branch = fields["head"]
+            self.assertEqual(fields["base"], "main")
             path = fixture.tasks.relative_to(fixture.root).as_posix()
             self.assertEqual(fixture.git("-C", str(remote), "diff", "--name-only", "main", branch), path)
             self.assertIn(job.holder, fixture.git("-C", str(remote), "show", f"{branch}:{path}"))
