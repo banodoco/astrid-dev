@@ -527,7 +527,9 @@ def lane_dispatcher(text: str) -> dict | None:
     if len(lines) != 1:
         return None
     session = re.search(r"`([A-Za-z0-9][A-Za-z0-9_.:/-]*)`", lines[0])
-    plans = LANE_DISPATCHER_PLANS.search(lines[0])
+    # A parenthetical note after a plan number (e.g. "124 (QJ-1 only; 13 Dec 2026)") is not part of
+    # the list; dropping it keeps every number after it, and keeps dates out of the list.
+    plans = LANE_DISPATCHER_PLANS.search(re.sub(r"\s*\([^()]*\)", "", lines[0]))
     if not session or not plans:
         return None
     return {"session": session[1], "plans": {int(number) for number in re.findall(r"\d+", plans[1])}}
