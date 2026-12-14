@@ -20,6 +20,19 @@ while (( $# )); do
     *) break ;;
   esac
 done
+# The Cloud entrypoint already started the attempt before sourcing this file.
+if ! $preview; then
+  if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    source "$here/dev/install-history.sh"
+    case $profile in
+      codex) history_name=cloud ;;
+      linux|claude) history_name=$profile ;;
+      *) history_name=unknown ;;
+    esac
+    begin_install "$dev" "$history_name" configuration
+  fi
+  stage=configuration
+fi
 source "$here/dev/profiles.sh"
 astrid_profile
 if [[ $workspace != /* || $ASTRID_RELEASES != /* || $skills != /* || $workspace != "$(dirname "$dev")" ]]; then
@@ -35,15 +48,19 @@ if $preview; then
   exit 0
 fi
 
+stage=directory
 root="$HOME/.local/share/astrid-env"
 mkdir -p "$root"
+stage=lock
 exec 9>"$root/install.lock"
 flock -n 9 || { echo "Another Astrid installer is running." >&2; exit 1; }
 stage=bootstrap
 record() {
-  printf '%s uid=%s user=%s stage=%s time=%s profile=%s\n' "$1" "$(id -u)" "$(id -un)" "$stage" "$(date -u +%FT%TZ)" "$profile" | tee "$receipt"
+  printf '%s uid=%s user=%s stage=%s time=%s profile=%s attempt=%s exit=%s revision=%s\n' \
+    "$1" "$UID" "$(id -un)" "$stage" "$(date -u +%FT%TZ)" "$profile" "$attempt" "${2:--}" "$revision" | tee "$receipt"
+  if [[ $1 == running ]]; then install_event running -; fi
 }
-trap 'rc=$?; if [[ $rc != 0 ]]; then record failed; fi' EXIT
+receipt_owned=yes
 record running
 for checkout in "$dev" "$workspace/otto"; do
   if [[ -d $checkout && $(stat -c %u -- "$checkout") != "$(id -u)" ]]; then
@@ -112,4 +129,4 @@ printf '%s\n' "$workflow" > "$base/python"
 printf '%s\n' "$dev" > "$base/dev"
 for name in "${commands[@]}"; do ln -sfnT "$base/astrid-env" "$bin/$name"; done
 df -h "$workspace"
-record ready
+record ready 0
