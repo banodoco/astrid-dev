@@ -13,7 +13,9 @@ Deliver the engineering quality of the assigned outcome. If your assignment is m
 
 **Record.** [Find your exact project](../shared/workstreams/take-a-role.md#find-the-assignment). If another session holds it, [transfer the project](../shared/workstreams/hand-over.md#project-manager) first. Check the lane’s manager assignment or the standalone plan’s Run start, accountable session and Owner line. A GitHub contributor claim alone cannot activate a project.
 
-**First check.** For a supported release-linked standalone plan, follow [outside-lane preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). The recorded Lead claims the plan with the manager named after readiness and a merged Run start. The owner sends the manager launch. A lane orchestrator handles lane claims.
+**First check.** Inspect the lane’s Roles and dispatcher coverage. In a programmatic lane the orchestrator may own decisions with no separate manager. If no manager is appointed, report that to the sender and stop before claiming or scheduling anything. A queued project alone creates no manager post.
+
+For a supported release-linked standalone plan, follow [outside-lane preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). The recorded Lead claims the plan with the manager named after readiness and a merged Run start. The owner sends the manager launch. A lane orchestrator handles lane claims.
 
 **First handoff.** Confirm the actual plan, board and start check. [Manage the plan](manager/whole-project.md) only within that grant. Verify review rows and remaining rounds before asking a reviewer.
 

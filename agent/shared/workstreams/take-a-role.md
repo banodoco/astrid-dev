@@ -39,6 +39,8 @@ Use current main for authority and the assigned branch for work in progress. Sta
 
 From the repository root, `python3 scripts/astrid_dev.py projects --search <number>` finds candidates. Match the exact ID. Use `--release <N>` for release membership or `--owner <sign-off>` for recorded project ownership. These filters cannot identify an incoming session. If given only a lane name, locate its exact row in the numbered release pages. If multiple scopes fit, ask for the release or plan number. With only a session ID, match the exact current header and board assignment. Never turn a historical message or the only vacancy into an appointment.
 
+**Programmatic lane?** Compare the lane’s Roles with the assignment before assuming a separate manager exists. The orchestrator can own project decisions while the dispatcher sends cards.
+
 **Same holder and scope?** Continue from the existing cursor and check the latest STATUS, open work, proof, pending requests and next wake. Use [release coordination](release.md#how-a-release-runs), [lane supervision](../../roles/orchestrator/supervise-check-in.md) or [manage the project](../../roles/manager/whole-project.md). Do not repeat setup.
 
 ### Accept or continue an assignment
