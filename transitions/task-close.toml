@@ -1,0 +1,39 @@
+version = 1
+name = "task-close"
+description = "Record a task merge on the plan branch and the run on that merge"
+arguments = [
+  { name = "plan", type = "string", position = 1, required = true, help = "plan number or exact project folder" },
+  { name = "card", type = "string", position = 2, required = true },
+  { name = "merge", type = "string", flags = ["--merge"] },
+  { name = "landed", type = "string", flags = ["--landed"] },
+  { name = "receipt", type = "string", flags = ["--receipt"] },
+  { name = "run", type = "string", flags = ["--run"] },
+  { name = "ready_proof", type = "string", flags = ["--ready-proof"] },
+  { name = "claims_left", type = "string", flags = ["--claims-left"] },
+  { name = "task_sha", type = "string", flags = ["--task-sha"] },
+  { name = "session", type = "string", flags = ["--session"] },
+  { name = "as_role", type = "string", flags = ["--as"], choices = ["manager", "orchestrator"] },
+  { name = "checkout", type = "string", flags = ["--checkout"] },
+  { name = "review", type = "string", flags = ["--review"] },
+  { name = "branch_retained", type = "boolean", flags = ["--branch-retained"] },
+  { name = "branch_deleted", type = "boolean", flags = ["--branch-deleted"] },
+  { name = "worktree_removed", type = "boolean", flags = ["--worktree-removed"] },
+]
+
+[state]
+reader = "dev.task-state"
+
+[authority]
+actor = { state = "actor" }
+allowed = { state = "allowed" }
+roles = ["manager", "orchestrator", "deployer"]
+source = "agent/shared/workstreams/close-task.md#steps"
+
+[[guards]]
+id = "close-task"
+rule = "dev.task-close-checks"
+source = "agent/shared/workstreams/close-task.md#steps"
+
+[[effects]]
+id = "close"
+rule = "dev.task-close-effects"

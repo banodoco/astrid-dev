@@ -1,0 +1,32 @@
+version = 1
+name = "task-claim"
+description = "Reserve a task whose dependencies are merged"
+arguments = [
+  { name = "plan", type = "string", position = 1, required = true, help = "plan number or exact project folder" },
+  { name = "card", type = "string", position = 2, required = true },
+  { name = "session", type = "string", flags = ["--session"], required = true, help = "recorded session identity" },
+  { name = "holder", type = "string", flags = ["--holder"], required = true },
+]
+
+[state]
+reader = "dev.task-state"
+
+[authority]
+actor = { state = "actor" }
+allowed = { state = "allowed" }
+roles = ["manager", "deployer", "orchestrator"]
+source = "agent/roles/manager/chatgpt-chats.md#start"
+
+[[guards]]
+id = "recorded-role"
+rule = "dev.task-claim-role"
+source = "agent/roles/manager/chatgpt-chats.md#start"
+
+[[guards]]
+id = "dependencies-and-holder"
+rule = "dev.task-claim-checks"
+source = "agent/shared/workstreams/start-session.md#procedure"
+
+[[effects]]
+id = "claim"
+rule = "dev.task-claim-effects"

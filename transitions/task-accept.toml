@@ -1,0 +1,38 @@
+version = 1
+name = "task-accept"
+description = "Fast-forward the plan branch to a card's READY-PROOF SHA and close the card"
+arguments = [
+  { name = "plan", type = "string", position = 1, required = true, help = "plan number or exact project folder" },
+  { name = "card", type = "string", position = 2, required = true },
+  { name = "session", type = "string", flags = ["--session"], required = true, help = "recorded session identity" },
+  { name = "ready_proof", type = "string", flags = ["--ready-proof"], required = true, help = "the worker's READY-PROOF comment URL" },
+  { name = "also_ready_proof", type = "string", flags = ["--also-ready-proof"], repeat = true },
+  { name = "approved", type = "string", flags = ["--approved"] },
+  { name = "known_red", type = "string", flags = ["--known-red"] },
+  { name = "forward_merge", type = "string", flags = ["--forward-merge"] },
+  { name = "forward_run", type = "string", flags = ["--forward-run"] },
+  { name = "also_forward", type = "string", flags = ["--also-forward"], repeat = true },
+]
+
+[state]
+reader = "dev.task-state"
+
+[authority]
+actor = { state = "actor" }
+allowed = { state = "allowed" }
+roles = ["manager", "deployer", "orchestrator"]
+source = "agent/shared/workstreams/close-task.md#steps"
+
+[[guards]]
+id = "recorded-role"
+rule = "dev.task-accept-role"
+source = "agent/shared/workstreams/close-task.md#steps"
+
+[[guards]]
+id = "accept-checks"
+rule = "dev.task-accept-checks"
+source = "agent/shared/workstreams/close-task.md#steps"
+
+[[effects]]
+id = "accept"
+rule = "dev.task-accept-effects"

@@ -1085,6 +1085,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         executable = home / "gh"
         executable.write_text(_FAKE_GH, encoding="utf-8")
         executable.chmod(0o755)
+        # The current Otto board interface is explicit: a configured shared
+        # send store, a permitted poster login, and destination credentials
+        # verified through `_api`. The fixture supplies all three locally:
+        # a throwaway SQLite store in the temp home, a fictional poster, and
+        # a fake token that the fake transport below verifies. No real
+        # credential or network authority is involved.
+        self.BOARD_POSTER = "wf3-board-poster"
         env = patch.dict(os.environ, {
             "PATH": str(home) + os.pathsep + os.environ.get("PATH", ""),
             "WF3_FAKE_GH_STATE": str(self.state_file),
@@ -1093,9 +1100,78 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             "ASTRID_DEV_REPOSITORY": self.REPOSITORY,
             "PYTHONDONTWRITEBYTECODE": "1",
             "GIT_CONFIG_NOSYSTEM": "1",
+            "OTTO_BOARD_SEND_STORE": str(home / "board-send.sqlite3"),
+            "OTTO_BOARD_POSTER": self.BOARD_POSTER,
+            "GH_TOKEN": "wf3-fake-token",
         })
         env.start()
         self.addCleanup(env.stop)
+        # Replace Otto's `_api` transport with the same fake REST state the
+        # fake `gh` executable serves, in the current credentials form. The
+        # executable remains the state engine; this shim only adds the
+        # `/user` identity answer and the provider identity fields (poster,
+        # repository URL, label objects, comment issue URL) that Otto's
+        # board transport verifies on readback.
+        import subprocess as _subprocess
+
+        poster = self.BOARD_POSTER
+        repository = self.REPOSITORY
+
+        def fake_api(method, endpoint, payload=None, *, credentials=None):
+            if method == "GET" and endpoint == "/user":
+                return {"login": poster}
+            command = [str(executable), "api", "--hostname", "github.com",
+                       "--method", method, endpoint]
+            data = None
+            if method != "GET":
+                command += ["--input", "-"]
+                # Otto's board transport sends the safe-send JSON bytes; Dev
+                # reads send a payload mapping. Both are the same JSON body.
+                data = (payload.decode("utf-8") if isinstance(payload, bytes)
+                        else json.dumps(payload))
+            run = _subprocess.run(command, input=data, text=True,
+                                  capture_output=True)
+            if run.returncode:
+                raise ValueError((run.stderr or run.stdout).strip()
+                                 or "fake GitHub transport failed")
+            result = json.loads(run.stdout) if run.stdout.strip() else None
+            found = re.match(r"/repos/([^/]+/[^/]+)/", endpoint)
+            repo = found.group(1).lower() if found else repository
+            issue = re.search(r"/issues/(\d+)(?:/comments)?(?:\?|$)", endpoint)
+
+            def enrich(value):
+                if isinstance(value, list):
+                    return [enrich(item) for item in value]
+                if not isinstance(value, dict):
+                    return value
+                value = dict(value)
+                if "number" in value and "title" in value:
+                    value.setdefault(
+                        "repository_url",
+                        f"https://api.github.com/repos/{repo}")
+                    value.setdefault("user", {"login": poster})
+                    if isinstance(value.get("labels"), list):
+                        value["labels"] = [
+                            {"name": label} if isinstance(label, str) else label
+                            for label in value["labels"]]
+                if ("id" in value and "body" in value
+                        and "#issuecomment-" in str(value.get("html_url", ""))):
+                    value.setdefault("user", {"login": poster})
+                    if "issue_url" not in value and issue:
+                        value["issue_url"] = (
+                            f"https://api.github.com/repos/{repo}"
+                            f"/issues/{issue.group(1)}")
+                return value
+
+            return enrich(result)
+
+        import otto.effects
+        import otto_dev
+
+        otto_dev._DEV_API_CREDENTIALS = None
+        transport = patch.object(otto.effects, "_api", fake_api)
+        transport.start()
+        self.addCleanup(transport.stop)
         bytecode = patch.object(sys, "dont_write_bytecode", True)
         bytecode.start()
         self.addCleanup(bytecode.stop)
@@ -2807,7 +2883,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
         other = self.projects / "99-other"
         other.mkdir()
-        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        (other / "plan.md").write_text(
+            "# Plan 99\n\n**Vision role:** Foundational enabler — scratch fixture.\n",
+            encoding="utf-8")
         other_tasks = other / "tasks.md"
         both = TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
                              "| CC-5 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |\n"
@@ -2839,7 +2917,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
         other = self.projects / "995-other"
         other.mkdir()
-        (other / "plan.md").write_text("# Plan 995\n", encoding="utf-8")
+        (other / "plan.md").write_text(
+            "# Plan 995\n\n**Vision role:** Foundational enabler — scratch fixture.\n",
+            encoding="utf-8")
         closed = TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
                                "| ZQ-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |")
         (other / "tasks.md").write_text(closed, encoding="utf-8")
@@ -2857,7 +2937,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         (other / "tasks.md").write_text(closed, encoding="utf-8")
         twin = self.projects / "994-twin"
         twin.mkdir()
-        (twin / "plan.md").write_text("# Plan 994\n", encoding="utf-8")
+        (twin / "plan.md").write_text(
+            "# Plan 994\n\n**Vision role:** Foundational enabler — scratch fixture.\n",
+            encoding="utf-8")
         (twin / "tasks.md").write_text(closed, encoding="utf-8")
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertIn("expected exactly one card 'ZQ-1'", result.render())
@@ -2908,7 +2990,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         for number, status in (("997", "done"), ("998", "done"), ("996", "active")):
             folder = self.projects / f"{number}-other"
             folder.mkdir()
-            (folder / "plan.md").write_text(f"# Plan {number}\n\n**Status:** {status}\n", encoding="utf-8")
+            (folder / "plan.md").write_text(
+                f"# Plan {number}\n\n**Status:** {status}\n\n"
+                "**Vision role:** Foundational enabler — scratch fixture.\n",
+                encoding="utf-8")
             (folder / "tasks.md").write_text(TASKS, encoding="utf-8")
         original = self.tasks.read_text(encoding="utf-8")
         for depends in ("Plans 997, 998", "Plans 997 and 998"):
@@ -3222,10 +3307,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         def run(args, scope=otto_dev._dev_reads_once):
             reads = Counter()
 
-            def api(method, endpoint, payload=None):
+            def api(method, endpoint, payload=None, *, credentials=None):
                 with lock:
                     reads[method, endpoint] += 1
-                return send(method, endpoint, payload)
+                return send(method, endpoint, payload, credentials=credentials)
 
             with mock.patch.object(otto.effects, "_api", api), \
                     mock.patch.object(otto_dev, "_dev_reads_once", scope):
@@ -5856,7 +5941,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
         other = self.projects / "99-other"
         other.mkdir()
-        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        (other / "plan.md").write_text(
+            "# Plan 99\n\n**Vision role:** Foundational enabler — scratch fixture.\n",
+            encoding="utf-8")
         other_tasks = other / "tasks.md"
         other_tasks.write_text(TASKS.replace("| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |",
                                             "| CC-5 Build demo | N | — | demo.py | python3 -m unittest test_demo | [x] |"),

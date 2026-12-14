@@ -170,6 +170,8 @@ register = "register_dev_checks"
 
 [transitions]
 register = "register_dev_transitions"
+directory = "transitions"
+rules = "register_dev_transition_rules"
 
 # Dev's authored Markdown sources are checked; frozen history and generated
 # skill output are not live documentation. Otto excludes the declared skill
