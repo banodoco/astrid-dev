@@ -1,6 +1,7 @@
 """Offline coverage for the development release selector and setup profiles."""
 
 import contextlib
+import fcntl
 import importlib.util
 import io
 import json
@@ -414,6 +415,105 @@ class AstridCloudTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(Path(result.stdout.strip()), selected.resolve())
+
+    def _hook_fixture(self):
+        checkout = self.root / "astrid-dev"
+        shutil.copytree(ENV, checkout / "env")
+        self.hook = checkout / "env/codex/install.sh"
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.history = self.root / ".astrid-cloud-hook.history"
+        self.receipt = self.root / ".astrid-cloud-setup"
+        self.hook_env = {"PATH": os.environ["PATH"], "HOME": str(self.home)}
+        subprocess.run(["git", "init", "-q", checkout], check=True)
+        subprocess.run(
+            ["git", "-C", checkout, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+             "commit", "-qm", "fixture", "--allow-empty"], check=True,
+        )
+        self.revision = subprocess.check_output(
+            ["git", "-C", checkout, "rev-parse", "HEAD"], text=True
+        ).strip()
+
+    def _hook_run(self, *args):
+        return subprocess.run(
+            ["bash", self.hook, *args], env=self.hook_env, capture_output=True, text=True,
+        )
+
+    def test_cloud_hook_records_missing_installer_but_skips_previews(self):
+        self._hook_fixture()
+        for arg in ("--help", "--dry-run"):
+            self.assertEqual(self._hook_run(arg).returncode, 0)
+        self.assertFalse(self.history.exists())
+        self.hook.parents[1].joinpath("install.sh").unlink()
+        result = self._hook_run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("event=entered", result.stderr)
+        self.assertIn(f"event=finished exit={result.returncode} stage=hook", self.history.read_text())
+        self.assertIn(f"revision={self.revision}", self.history.read_text())
+        self.assertFalse(self.receipt.exists())
+
+    def test_early_failure_does_not_replace_another_attempts_receipt(self):
+        self._hook_fixture()
+        self.receipt.write_text("running uid=123 stage=skills\n")
+        self.hook_env["META_API_KEY"] = "private-value"
+        # Block one history destination. The other should still record both runs.
+        (self.home / self.history.name).mkdir()
+        result = self._hook_run("invalid-private-argument")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("exit=2 stage=configuration", self.history.read_text())
+        (self.home / ".local").touch()
+        result = self._hook_run()
+        self.assertNotEqual(result.returncode, 0)
+        history = self.history.read_text()
+        self.assertIn(f"exit={result.returncode} stage=directory", history)
+        self.assertEqual(history.count("event=entered"), 2)
+        self.assertNotIn("private", history)
+        self.assertEqual(self.receipt.read_text(), "running uid=123 stage=skills\n")
+
+    def test_lock_contention_leaves_live_receipt_untouched(self):
+        self._hook_fixture()
+        self.receipt.write_text("running uid=123 stage=product\n")
+        lock = self.home / ".local/share/astrid-env/install.lock"
+        lock.parent.mkdir(parents=True)
+        with lock.open("w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            result = self._hook_run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stage=lock", self.history.read_text())
+        self.assertEqual(self.receipt.read_text(), "running uid=123 stage=product\n")
+
+    def test_failed_install_then_recovery_preserves_attempts_and_forwards_selection(self):
+        self._hook_fixture()
+        install = self.hook.parents[1]
+        # Exercise the real entrypoint, lock, receipt and command publication offline.
+        for tool in ("python3", "uv", "ffmpeg", "chromium", "node", "npm"):
+            (self.home / tool).symlink_to("/bin/true")
+        self.hook_env["PATH"] = f"{self.home}:{os.environ['PATH']}"
+        for script in ("dev/install-tools.sh", "dev/install-skills.sh", "dev/doctor.sh"):
+            (install / script).write_text("exit 0\n")
+        product = install / "dev-setup.sh"
+        product.write_text("exit 42\n")
+        selection = ("17", "--plan", "63")
+        failed = self._hook_run(*selection)
+        self.assertEqual(failed.returncode, 42, failed.stderr)
+        self.assertIn("stage=product", self.receipt.read_text())
+        self.assertIn("exit=42", self.receipt.read_text())
+        before = self.history.read_text()
+        self.assertIn("event=finished exit=42 stage=product", before)
+        product.write_text('[[ "$*" == "17 --plan 63" ]]\n')
+        success = self._hook_run(*selection)
+        self.assertEqual(success.returncode, 0, success.stderr)
+        history = self.history.read_text()
+        self.assertEqual(history, (self.home / self.history.name).read_text())
+        self.assertTrue(history.startswith(before))
+        self.assertEqual(history.count("event=entered"), 2)
+        self.assertEqual(history.count("event=finished"), 2)
+        self.assertIn("event=finished exit=0 stage=verification", history)
+        self.assertIn(f"ready uid={os.getuid()} ", self.receipt.read_text())
+        self.assertIn("exit=0", self.receipt.read_text())
+        self.assertIn(f"revision={self.revision}", self.receipt.read_text())
+        self.assertEqual(len({line.split()[1] for line in history.splitlines()}), 2)
+        self.assertTrue((self.home / ".local/bin/astrid-cloud").is_file())
 
     def test_bootstrap_preserves_existing_command_and_records_failure(self):
         home = self.root / "home"

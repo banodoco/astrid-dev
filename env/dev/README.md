@@ -16,7 +16,7 @@ Every profile installs `astrid-env`, prepares editable product sources, builds A
 
 **On an existing AWS EC2 instance**, use the same commands from a persistent directory as the development user. Choose an x86_64 image with the prerequisites above. An image or provisioning script can run `bash env/install.sh --profile claude 17` as that user. The installer does not create resources, grant access or start services. [Codex Cloud](../codex/README.md) keeps its existing install hook and `astrid-cloud` alias.
 
-Run `astrid-env doctor` for local checks. The command uses the most recently installed profile. Inspect the receipt beside `astrid-dev` for the last stage (`.astrid-linux-setup`, `.astrid-claude-setup` or `.astrid-cloud-setup`). Confirm skill discovery separately in a new session.
+Run `astrid-env doctor` for local checks. The command uses the most recently installed profile. Inspect the receipt beside `astrid-dev` for the last stage (`.astrid-linux-setup`, `.astrid-claude-setup` or `.astrid-cloud-setup`). The installer appends attempt IDs, UTC times, UID, source revision, stages and exit status to `.astrid-<name>-hook.history` beside the checkout and in the user’s home directory. Use `linux`, `claude` or `cloud` for the name. History writes are best effort. A failure before lock acquisition leaves the previous receipt intact. Confirm skill discovery separately in a new session.
 
 ## Inspect without switching
 
