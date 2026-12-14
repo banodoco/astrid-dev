@@ -20,7 +20,7 @@ Verify the named assignment, scope, brief, authority and reporting destination. 
 
 **Standby exit.** Check the release ruling before the lane state and latest authority. A running brief alone cannot override a pause. You may prepare an idle placeholder and record an authorized appointment. Stop before schedules, claims and launch.
 
-**Pending lane go.** Withhold the launch line even if validation passes. Report the actual State and Go to the requester. Include this sentence verbatim so they know whose approval counts and where to put it.
+**Pending lane go.** As creator, withhold the launch line even if validation passes. Report the actual State and Go to the requester. Include this sentence verbatim so they know whose approval counts and where to put it.
 
 > Please record the owner’s own words in the lane brief’s **Go** field and confirm that **State** is running.
 
