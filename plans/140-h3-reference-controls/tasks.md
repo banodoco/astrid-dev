@@ -4,7 +4,7 @@
 
 **R18-0 first.** After [lane activation](../../releases/18/briefs/steerable-motion.md), reconcile these cards, tests and source pins with the agreed scope before dispatch.
 
-**Task ids:** SM. **Critical path:** R18-0 → SM-2 and SM-3 → RS1 → SM-5 → SM-6 (joins SM-4) → SM-8 → SM-10 (joins SM-7 and SM-9 on the installed 141 host) → SM-11 → R → SM-12. **Test inventory:** Agent donor `tests/packs/h3_av/test_{provider_contributions,provider_conflicts,provider_identity_drift,provider_snapshot_integration,socket_assembly,pack_testkit}.py`, `tests/sdk/test_shot_plan.py`, `tests/core/pack/test_release_manifest.py`, `tests/test_installer_default_packs.py`, App ShotPlanCard and SchemaForm tests. New focused files below are deliverables.
+**Task ids:** SM. **Critical path:** R18-0 → SM-2 and SM-3 → RS1 (joins 142 PK-5) → SM-5 → SM-6 (joins SM-4) → SM-8 → SM-10 (joins SM-7 and SM-9 on the installed 141 host) → SM-11 → R → SM-12. **Test inventory:** Agent donor `tests/packs/h3_av/test_{provider_contributions,provider_conflicts,provider_identity_drift,provider_snapshot_integration,socket_assembly,pack_testkit}.py`, `tests/sdk/test_shot_plan.py`, `tests/core/pack/test_release_manifest.py`, `tests/test_installer_default_packs.py`, App ShotPlanCard and SchemaForm tests. New focused files below are deliverables.
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |

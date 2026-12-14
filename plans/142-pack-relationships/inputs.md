@@ -20,7 +20,7 @@
 
 ## Owner decisions
 
-- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Scope estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise, plus an estimated 2–3 for persisting choices through the existing production installer. Re-estimate a missing App bridge separately.
+- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Planning estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise, plus an estimated 2–3 for persisting choices through the existing production installer. Re-estimate a missing App bridge separately.
 
 ## Source identities
 
