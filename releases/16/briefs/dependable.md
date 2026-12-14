@@ -70,9 +70,9 @@ Follow the [check-in workstream](../../../agent/shared/workstreams/check-in.md#h
 
 | Role | Cadence | End condition |
 | --- | --- | --- |
-| Dependable orchestrator | Every 30 min at :05 and :35 ([lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence); owner, 7 Dec 2026) | Lane complete or owner stops it |
+| Dependable orchestrator | Hourly at :05 (owner, 14 Dec 2026: hourly-only, see [Release 17 rulings](../../17.md#rulings)); between wakes only minimal turns for S handoffs, relays, pass restarts, Lead messages and Plan 90 blocks | Lane complete or owner stops it |
 | Deployer | Every 30 min at :10 and :40 ([lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence); owner, 7 Dec 2026); STATUS on the confirmed successor or reopened #3192 when something changed, at least hourly | Lane complete or owner stops it |
-| Programmatic dispatch | At each orchestrator wake (:05 and :35) and whenever a pass the orchestrator started exits, one ordinary pass and one `--native-parent` pass, each `--limit 1` until the Lead widens it, and every `waiting_native` handoff taken at once ([cloud commands](../../../docs/task-dispatch.md)) | Lane complete, owner stops it or the permit expires |
+| Programmatic dispatch | At each orchestrator wake (:05) and whenever a pass the orchestrator started exits, one ordinary pass and one `--native-parent` pass, each `--limit 1` until the Lead widens it, and every `waiting_native` handoff taken at once ([cloud commands](../../../docs/task-dispatch.md)) | Lane complete, owner stops it or the permit expires |
 
 The orchestrator records Plan 93 evidence. Route cross-lane decisions and owner requests through the [Release 17 Lead](https://github.com/banodoco/astrid-dev/issues/2696).
 
