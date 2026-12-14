@@ -38,6 +38,8 @@ Steerable-Motion/
   tests/                    Parity, contract and installed-pack fixtures
 ```
 
+Install the source root at a reviewed commit with `--pack-id steerable_motion --subpath .`. The installer stages it under its pack ID. For direct local discovery, check out the repo into a directory named `steerable_motion`. This is the checkout name, with no second directory inside it.
+
 Organize by responsibility. A request enters through the workflow hook. Generation resolves media and the provider contract resolves contributions. Only H3 code translates these into a model graph. Verify output before returning it to Astrid. Keep a single implementation of each step. Move donor modules with parity tests and keep their behavior. Avoid a general backend interface with only one model. Keep generic jobs, project state and the installer in Astrid.
 
 **External packs.** Publish `steerable_motion.provider`. A third party can implement it from the documented schema, example and test kit without importing generator code. Keep the existing provider sources in poms_packs. Stage Retake and RAMP as independent ordinary packs there too. Retake calls the public generation entry. RAMP implements the point. Keep old Retake access during transition until [143](../143-retake-workflow/plan.md) takes ownership. The final generator checkout contains neither companion.
