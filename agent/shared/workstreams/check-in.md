@@ -33,6 +33,12 @@ Set cadence, end condition and additions in the master document's Check-ins tabl
 
 Use the actual host's session-scoped scheduler, one pointer per depth. The versions below are the tested reference setup; upgrade them deliberately, not by copying another machine's state.
 
+#### Codex app
+
+At authorized launch, check this thread for an existing [heartbeat](codex-app.md#hourly-automation). Reuse it or create one with the pointer above at the brief’s cadence. Record its identifier, next wake and stop condition in the first STATUS. Verify an actual firing, then cancel at the end condition. If unavailable, follow [waking and urgency](../run-contract.md#coordination-boards-and-check-ins). Never arm a paused lane.
+
+This wakes the orchestrator. A [dispatcher pass](../../../docs/task-dispatch.md#parent-check-every-30-minutes) exits after one batch. Separately verify the authorized worker host's schedule, last run and receipts. Neither a heartbeat nor a successful manual preview proves batch scheduling.
+
 #### Oh My Pi
 
 On macOS or Linux with [Bun](https://bun.sh/), install OMP and the scheduler, then check the plugin:
@@ -88,10 +94,12 @@ In a lane run by a chat dispatcher, its orchestrator and dispatcher each check i
 
 ### Hourly
 
+For a dispatcher lane, [supervise at every wake](../../roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane). Run the hourly steps once when due, including just one lane STATUS. Use the same wake path even at a faster cadence.
+
 Pull main, re-read your master document, read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
 
 - [Lead](../../roles/leader/lane-orchestrators.md#at-each-lead-check-in)
-- [Orchestrator](../../roles/orchestrator/supervise-check-in.md)
+- Orchestrator with a [dispatcher](../../roles/orchestrator/orchestrate-dispatcher-lane.md) or [plan managers](../../roles/orchestrator/supervise-check-in.md)
 - [Manager](../../roles/manager.md#the-answer), including its [ChatGPT loop](../../roles/manager/chatgpt-chats.md#every-hour)
 - [Qualifier](release-qualification.md)
 

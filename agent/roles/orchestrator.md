@@ -77,7 +77,7 @@ Dispatch, advise and unblock according to the run.
 
 ## Lanes with a dispatcher
 
-When a lane names a [dispatcher](dispatcher.md), you take the plan managers’ decisions. Follow [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) every 30 minutes. Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
+When a lane names a [dispatcher](dispatcher.md), you take the plan managers’ decisions. Follow [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) at the brief’s cadence. Clear routine waits, send dispatcher faults and repeated or major blockers to the Lead immediately, verify recovery and post one hourly lane STATUS. Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
 
 ## Handoff
 

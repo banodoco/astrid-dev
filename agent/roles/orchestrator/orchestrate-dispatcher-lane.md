@@ -24,16 +24,43 @@ Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md
 
 Check the brief and the latest stop, go and activation messages first. On standby or pause, prevent new admissions. Preserve current work and report anything requiring handoff. A timer or a permit alone cannot start a lane.
 
+### Supervise the lane
+
+You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
+
+**Get the Lead involved immediately.** Address the recorded Release Lead on the Lead board as soon as you see any of these. Do not wait for the hourly report or for the owner to ask.
+
+- **TOOL-FAULT** for a dispatcher defect, wrong refusal, lost delivery or broken scheduler. Include the exact command and output with secrets removed, expected result and last good receipt. Stop the affected route if unsafe. A normal hold, one busy lock or a failing card test alone does not establish a dispatcher defect.
+- **REQUEST** for a major dependency, a decision outside your authority or a recurring blocker. Escalate when the same cause returns after a fix, blocks multiple cards or is still stuck at the next check despite intervention. Respect a documented wait with a named owner and future deadline. Never spend another retry proving the same failure.
+
+Send [one flag](../../shared/workstreams/flags.md#raising-a-flag) per cause. Give affected cards, evidence, attempted fix, what continues, recommended action, who must act and by when. Link existing asks, including a dispatcher's report. Follow up on the same post for new evidence or a missed deadline. Carry unresolved links forward if another ask could supersede them in board health. For a blocked critical path use the [15-minute follow-up](lane-orchestrator.md) and [urgent wake rules](../../shared/run-contract.md#coordination-boards-and-check-ins). Verify a fresh receipt or actual progress before declaring recovery. Silence never lifts a hold.
+
+### Hourly lane report
+
+After the first launch STATUS, post **one STATUS per hour on your own lane board**, addressed to the Lead, even on a quiet hour. Faster checks and urgent messages do not reset the hour. Check the last post before sending after a restart. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins). Keep the body within ten lines. For example:
+
+```text
+12:00–13:00 UTC · at risk — dispatcher stopped on one route, independent work advancing
+Started 2 (201/A, 202/C) · accepted 1 (202/C) · one retry of 201/A
+Running 1/2 (201/A, holder and model) · ready not dispatched: 201/B, affected route
+Blocked 201/B — scheduler failed again after restart, Lead repairing, TOOL-FAULT <link>, recheck 13:10 UTC
+acted on: <ids> · verified C, preserved B's reservation · next: verify a fresh pass before admitting B
+flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
+cursor: <board and actual last comment id for each board read>
+```
+
+Say healthy, at risk or blocked and why. Use the last hour's pulse and receipts. Count distinct plan/card starts and acceptances, separating retries. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Report zero explicitly or mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Include `slot:` for chat lanes.
+
 ### Programmatic check-in
 
-Check each lane at its brief’s cadence (default 30 minutes). For a 15-minute parent use [Deploy native Astra subagents](../dispatcher/native-astra.md). Delegate mechanical steps with explicit authority, a testable result and a safe stop. Own decisions, recovery, independent reviews and progress PRs the [programmatic dispatcher](../../../docs/task-dispatch.md) does not open.
+At each wake apply [Supervise the lane](#supervise-the-lane) and the steps below. For a 15-minute parent use [Deploy native Astra subagents](../dispatcher/native-astra.md). Delegate mechanical steps with explicit authority, a testable result and a safe stop. Own decisions, recovery, independent reviews and progress PRs the [programmatic dispatcher](../../../docs/task-dispatch.md) does not open.
 
 1. **Reconcile the last pass.** On the worker host run `python3 scripts/task_dispatch.py --status`, the pulse and held commands above, then `python3 scripts/task_dispatch.py --lane <lane>`. Use the scheduler’s `--state-dir` for every programmatic dispatcher command. Read the lane, dispatcher and plan boards from their last cursors. Compare the scheduler’s last start and finish, receipts, replies, progress PRs, branch tips and capacity across both providers. Check sibling plans even for a single-plan pass. Investigate missed passes and repeated lock deferrals.
 2. **Recover before replacing.** After a restart or partial batch, [reconcile each receipt and reservation](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). For BLOCKED, RECONCILE or an unanswered claim, check the process, worktree, remote head, board and CI run. Preserve unpushed work and verify a post is missing before restoring it. Confirm the old writer stopped before release. Supervise retries from the recovered head. A one-shot worker cannot receive a chat RESUME.
 3. **Verify and land.** Inspect the diff, outcome, exact proof and claims. Use [clean integration](../../../docs/task-dispatch.md#integrate-clean-changes) for permitted refreshes and inspected product heads. Check pending runs, escalations and closure PRs before repeating any action. Take conflicts, changed review trees and outstanding claims through the authorized [accept or close transition](../../../docs/workflow-transitions.md). For records on main retain PR head, proof link, run, ruling and landing commit. Before opening or merging a PR that lands a card, run `python3 scripts/astrid_dev.py task landing-scope <plan> <card> --repo <owner/repo> --pr <n>`: on FLAG, re-cut the branch from its base with only the card's commits, or have the Lead accept each carried file and rerun with `--allow <path>`.
 4. **Read each review stop now.** Use `task ready <plan>` and the review rows. Resolve due or open reviews with `review start`, a fresh independent reviewer over exact ranges, and `review verdict` within budget. A HOLD creates numbered findings. Permit eligible fixes and rerun the original failing gate. Keep unrelated plans moving. Never issue an author permit for a review.
 5. **Unblock the next pass.** For a new in-scope repair, record a bounded row in the plan’s tasks.md by progress PR. Include the triggering evidence, dependencies, owner of the wait, route, repository, paths and focused proof. Link the blocked card to the repair without a dependency cycle. After it lands, add the repair to the permit and set `"first": "<plan>/<card>"` for the next eligible slot. Remove the hint after admission. Preflight against fresh main. A merge decision belongs to the authorized integrator. A new task cannot grant merge authority, interrupt a writer, outrank a waiting resume or bypass scope, capacity, proof or review.
-6. **Post one lane STATUS.** Give the hour’s starts and closures, running holders and actual models, open slots and why, action taken and proof still owed. For each blocker give the cause or `unknown` with the next diagnostic, then the next owner and check time. Include the actual last comment ID read on each board in `cursor:` per the [board rules](../../shared/run-contract.md#coordination-boards-and-check-ins). If the scheduler or model is unavailable, stop that route and escalate only the decision you cannot make. Follow the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence) for the next check.
+6. **Confirm the next check.** Verify the next scheduled pass and parent wake separately. Post the [hourly lane report](#hourly-lane-report) when due. Keep a live watch for native handoffs as [the dispatcher requires](../../../docs/task-dispatch.md).
 
 ### Chat check-in
 
@@ -70,14 +97,8 @@ Check in every 30 minutes at your slot, 5 minutes before your dispatcher's ([lan
    Fix the rows by progress PR. Split, unblock or record the wait. Cards are ready by default.
 5. **Land the ticks.** `task ready` prints `CHECK <card>: closed on the board …; land the progress PR` for a card that is closed but not yet ticked on main. Merge or open that progress PR, so its dependents unblock.
 6. **Deal with silent chats.** For a `SILENT CHATS` card, have the dispatcher nudge it. On the evidence of a dead chat, release it with `task release`. The dispatcher restarts the card once on its branch head. A second death of the same card is yours to decide: a smaller card, another route, Release 18, or the owner.
-7. **Report tool faults; don't work around them.** A refusal or a state you believe is wrong goes to the Lead as a TOOL-FAULT, with the exact command and its output. Never edit a record by hand to get past a tool.
-8. **Post one STATUS** on your lane board:
-   - the pulse counts for the hour, open against the cap, and for each free slot why it was empty and what you did;
-   - each flag and what you did about it;
-   - `ready not dispatched:`;
-   - the decisions pending.
-
-   A quiet tick is one line.
+7. **Escalate** under [Supervise the lane](#supervise-the-lane). Never edit a record by hand to get past a tool.
+8. **Report** using the [hourly lane report](#hourly-lane-report) when due.
 
 **Every other tick (hourly):**
 - read the diffs of accepted cards at the plan's review rows, and start reviews when due (`review start` passes for you with no manager in the lane);
@@ -94,7 +115,7 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 - **Carry the rest of a card to the next release.** When the remaining work needs something that has already moved there, land what's done with `claims left:`, record "carried to R<N+1>" on the row, and rule it on the plan board. Tell the Lead in your STATUS. The Lead rules only on dropping a release outcome, a change to another lane's plan, or what the owner reserved.
 - **A proof that misses a mechanical check.** Send the author a RESUME naming the check, so the next READY-PROOF passes plain `task accept` and the dispatcher lands it. Keep `--approved` for claims left that need your judgement.
 - **The account is full.** `--free` prints `account open` at the account cap while your lane is under its own cap. Run `task ready --lane <brief> --held` on the other lanes' briefs. For each holder there in state `unstarted` or `stale`, post to that lane's orchestrator on its lane board, naming the card and asking them to release it this tick. Ask the Lead only if the account is still full an hour later.
-- **A default you've stated.** When you ask the Lead, give your default and an hour. If nobody overrules it by then, it applies: act on it. Don't wait for a yes.
+- **A default you've stated.** Use a timed default only within delegated authority. A hold, gate or reserved decision still needs explicit clearance. Don't wait for a yes.
 - **Land the green part.** When part of a card is green and part is red, land the green part with `claims left:` and keep the red tests on their task branch for a follow-up card. Never land a new failing test id.
 - **A green proof from an earlier holder, or behind a moved plan head.** A READY-PROOF from an earlier holder of the same card, released or re-pointed on the plan board, still counts when the current holder or you accept it: run `task accept` yourself, or post a RULING replying to it for the dispatcher's `--approved`. When the plan branch moved after the proof, forward-merge the proven tip onto the current plan head yourself (first parent the plan head, second the proven tip) and push it; a green hosted run on that merge counts as the proof, so the dispatcher accepts with `--forward-merge <merge> --forward-run <run>`. Don't send either back to the chat. (Lead, 8 Dec 2026)
 - **A card with no code to write:** a forward-merge, a generate, a repost or a trailer-only commit. Do it yourself, or have the tool do it. Never give it to a chat: a chat has no checkout and costs an account slot.
@@ -116,4 +137,4 @@ Before you ask the Lead, check this list. Each is a decision the Lead has alread
 
 ## Completion
 
-The tick is complete after STATUS and a next action for every flag. Confirm the effect on the next pulse. The Lead reads the release-level pulse at :07 and :37 and takes up any flag still standing.
+Finish each check with an action and next check for every flag, immediate escalations sent and the hourly STATUS posted if due. Confirm the effect on the next pulse.

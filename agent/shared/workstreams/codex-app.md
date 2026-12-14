@@ -6,7 +6,7 @@ description: Steps for the Codex app toolkit rows: creating a thread, the hourly
 
 ## When to use
 
-When a Lead or manager session drives the Codex app and ChatGPT on the web, for the toolkit rows recorded on the Lead board.
+When a Lead, orchestrator or manager session drives the Codex app and ChatGPT on the web, for the toolkit rows recorded on the Lead board.
 
 ## Outcome
 
@@ -42,7 +42,7 @@ Record the session ID the call returns on your own board.
 Schedule the hourly check:
 
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
-2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
+2. For an orchestrator use the [one-line pointer](check-in.md#schedule-and-resume) naming the brief’s Check-ins section, with the stop condition there. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
 `destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`. Managers on one computer pick different minutes (15 apart is enough) to spread their load.
 
