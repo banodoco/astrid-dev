@@ -79,6 +79,29 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["candidates"], [])
         self.assertIn("independent review", report["holds"][0])
 
+    def test_landing_cards_stay_with_the_orchestrator(self):
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={66, 90}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([66, 90], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([66, 90], []))
+        self.stub(d, "load_workspace")
+        self.args.plan = None
+
+        def ready(ws, args):
+            for card in ("LAND-1", "LAND-0b", "90-LAND", "38-LAND"):
+                self.assertFalse(args.dispatch_filter(66, card, "X"), card)
+            for card in ("WS-3d", "LANDMARK-1", "ISLAND-2", "R1.1"):
+                self.assertTrue(args.dispatch_filter(90, card, "X"), card)
+            return ["ADMIT START [66] LAND-1"] if args.dispatch_filter(66, "LAND-1", "X") else []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("LANDING [66] LAND-1 stays with the orchestrator; the dispatcher never starts a landing card",
+                      report["attention"])
+        self.assertEqual(sum(a.startswith("LANDING [66] LAND-1 ") for a in report["attention"]), 1)
+
     def test_lane_dispatcher_accepts_both_role_labels(self):
         # New briefs say Dispatcher; briefs written before the rename say Deployer.
         for label in ("Dispatcher", "Deployer"):
@@ -404,6 +427,465 @@ class TaskDispatchTests(unittest.TestCase):
         result = d.runner.publish_result(self.spec, {"post": "ready"}, False, None)
         self.assertTrue(result["post_failed"])
         send.assert_called_once()
+
+    # Gap: a moved main between the lane's pull and its pass. Refresh only a clean dedicated main.
+
+    def controller(self):
+        """A dedicated controller clone of a bare origin, as the dispatcher reads it."""
+        home = self.args.base_dir
+        origin, ctl, other = home / "origin.git", home / "controller", home / "other"
+        run = lambda *a, cwd=home: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True,
+                                                  text=True).stdout.strip()
+        run("init", "-q", "--bare", "-b", "main", str(origin))
+        run("clone", "-q", str(origin), str(other))
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+            run("config", key, value, cwd=other)
+        run("commit", "-q", "--allow-empty", "-m", "start", cwd=other)
+        run("push", "-q", "origin", "HEAD:main", cwd=other)
+        run("clone", "-q", str(origin), str(ctl))
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+            run("config", key, value, cwd=ctl)
+        root = patch.object(d, "ROOT", ctl)
+        root.start()
+        self.addCleanup(root.stop)
+        self.stub(d, "repository_identity", d.runner.RECORDS_PROOF_REPO)
+        self.stub(d.dev, "_dev_remote_tip", side_effect=lambda repo, branch: run("rev-parse", branch, cwd=origin))
+        environ = patch.dict(d.os.environ)
+        environ.start()
+        self.addCleanup(environ.stop)
+        d.os.environ.pop(d.REPOSITORY_ENV, None)
+        d.os.environ.pop(d.REFRESH_ENV, None)
+        d.os.environ.pop(d.REFRESH_PERMIT_ENV, None)
+        execs = self.stub(d.os, "execve", side_effect=SystemExit("re-executed"))
+
+        def land(message="landing"):
+            run("commit", "-q", "--allow-empty", "-m", message, cwd=other)
+            run("push", "-q", "origin", "HEAD:main", cwd=other)
+            return run("rev-parse", "HEAD", cwd=other)
+
+        return SimpleNamespace(ctl=ctl, run=run, land=land, execs=execs,
+                               head=lambda: run("rev-parse", "HEAD", cwd=ctl))
+
+    def test_clean_controller_behind_main_fast_forwards_and_reruns_the_same_command(self):
+        c = self.controller()
+        c.land("sibling landing")
+        tip = c.land("progress PR")
+        with self.assertRaisesRegex(SystemExit, "re-executed"):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.head(), tip)
+        (path, argv, env), _ = c.execs.call_args
+        self.assertEqual((path, argv[0]), (sys.executable, sys.executable))
+        self.assertEqual(argv[1:], sys.orig_argv[1:])
+        self.assertEqual(env[d.REFRESH_ENV], "1")
+        # The rerun refuses a permit that changed in between.
+        self.assertEqual(env[d.REFRESH_PERMIT_ENV], d.hashlib.sha256(b"{}").hexdigest())
+        d.current()  # The rerun finds the checkout at main.
+        c.execs.reset_mock()
+        d.current_or_refresh(b"{}")
+        c.execs.assert_not_called()
+
+    def test_refresh_is_bounded_across_reruns(self):
+        c = self.controller()
+        before = c.head()
+        c.land()
+        d.os.environ[d.REFRESH_ENV] = "2"
+        with self.assertRaises(SystemExit):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "3")
+        c.run("reset", "-q", "--hard", before, cwd=c.ctl)
+        c.execs.reset_mock()
+        for count in ("3", "x"):
+            d.os.environ[d.REFRESH_ENV] = count
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "kept moving"):
+                d.current_or_refresh(b"{}")
+        self.assertEqual(c.head(), before)
+        c.execs.assert_not_called()
+
+    def test_dirty_diverged_ahead_detached_or_operator_checkouts_still_refuse(self):
+        c = self.controller()
+        start = c.head()
+        c.land()
+
+        def refused(label):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "current main SHA"):
+                d.current_or_refresh(b"{}")
+            c.execs.assert_not_called()
+
+        (c.ctl / "scratch.txt").write_text("operator edit")
+        refused("untracked file")
+        c.run("add", "scratch.txt", cwd=c.ctl)
+        refused("staged change")
+        c.run("commit", "-qm", "local work", cwd=c.ctl)
+        local = c.head()
+        refused("diverged history")
+        self.assertEqual(c.head(), local)
+        c.run("reset", "-q", "--hard", start, cwd=c.ctl)
+        c.run("checkout", "-q", "--detach", cwd=c.ctl)
+        refused("detached head")
+        c.run("checkout", "-q", "main", cwd=c.ctl)
+        d.os.environ[d.REPOSITORY_ENV] = d.runner.RECORDS_PROOF_REPO
+        refused("operator working directory")
+        del d.os.environ[d.REPOSITORY_ENV]
+        self.assertEqual(c.head(), start)
+        c.run("fetch", "-q", "origin", cwd=c.ctl)
+        c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
+        c.run("commit", "-q", "--allow-empty", "-m", "ahead", cwd=c.ctl)
+        refused("ahead of main")
+
+    def test_refresh_only_before_side_effects(self):
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        refresh = self.stub(d, "current_or_refresh")
+        strict = self.stub(d, "current")
+        d.tick(self.args)
+        self.assertEqual((refresh.call_count, strict.call_count), (2, 0))
+        # A resumed proof may already have dispatched or posted: a moved main then refuses.
+        refresh.reset_mock()
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.stub(d, "resume_proof", {"holder": pending.holder, "status": "PROOF_PENDING"})
+        self.report.update(mode="programmatic", candidates=[("125", "RS1.18", "EMBER")], holds=[])
+        self.stub(d, "prepare", replace(self.job, holder="dependable-125-RS1.18-e9", paths=("docs/b",)))
+        d.tick(self.args)
+        self.assertEqual((refresh.call_count, strict.call_count), (1, 1))
+
+    # Gap: a supervised retry named by the permit, one attempt after a released holder.
+
+    def retry_setup(self, route="N", chain=("dependable-125-RS1.18-e1",), open_holder=None, **grant):
+        remote, base_dir = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir / "repos")
+        self.args.base_dir = base_dir
+        self.remote = remote
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.chain = self.stub(d.dev, "_dev_holder_chain", [(h, i) for i, h in enumerate(chain, 1)])
+        self.held = self.stub(d.dev, "_dev_open_reservation", open_holder)
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "_origin_identity", self.spec.repo)
+        self.stub(d, "free_window")
+        self.stub(d.shutil, "which", "/bin/test")
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route=route))
+        self.permit["cards"]["125/RS1.18"].update(grant)
+        return self.git
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", str(cwd or self.remote), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def preserve(self, start="origin/main", content="prior attempt"):
+        seed = self.args.base_dir.parent / "seed"
+        self.git("fetch", "-q", "origin", cwd=seed)
+        self.git("checkout", "-q", "-B", "prior", start, cwd=seed)
+        (seed / "inputs.md").write_text(content)
+        self.git("commit", "-qam", content, cwd=seed)
+        self.git("push", "-qf", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=seed)
+        return self.git("rev-parse", "HEAD", cwd=seed)
+
+    def advance_main(self):
+        seed = self.args.base_dir.parent / "seed"
+        self.git("fetch", "-q", "origin", cwd=seed)
+        self.git("checkout", "-q", "-B", "landing", "origin/main", cwd=seed)
+        self.git("commit", "-q", "--allow-empty", "-m", "sibling landing", cwd=seed)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=seed)
+        return self.git("rev-parse", "main")
+
+    def test_without_retry_grant_a_previous_attempt_still_refuses(self):
+        self.retry_setup()
+        with self.assertRaisesRegex(ValueError, "previous attempt exists, parent must reconcile retry"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.preserve()
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_continues_the_preserved_tip_with_the_next_holder(self):
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        main = self.git("rev-parse", "main")
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, tip, main))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        # A released attempt that never pushed starts fresh from the destination.
+        self.git("update-ref", "-d", "refs/heads/task/125/RS1.18")
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, "", ""))
+        # A finished, terminal receipt of the earlier holder does not block its retry.
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.18-e1"), "BLOCKED")
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e2")
+
+    def test_retry_refuses_unless_the_named_holder_is_last_released_and_reconciled(self):
+        self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
+                         retry_after="dependable-125-RS1.18-e1")
+        self.preserve()
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
+        self.held.return_value = "dependable-125-RS1.18-e2"
+        with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e2"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = None
+        prior = replace(self.job, holder="dependable-125-RS1.18-e2")
+        for status in ("CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "PROOF_PENDING"):
+            d.record(self.args.state_dir, prior, status)
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "archive it before a retry"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (self.args.state_dir / (prior.holder + ".json")).unlink()  # Archived after reconciliation.
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e3")
+        self.chain.return_value = []
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_refuses_a_retained_local_branch_or_a_stale_preserved_base(self):
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        old = self.git("rev-parse", "main")
+        tip = self.preserve()
+        clone = self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        self.git("branch", "task/125/RS1.18", "origin/task/125/RS1.18", cwd=clone)
+        with self.assertRaisesRegex(ValueError, "local task branch is retained"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("branch", "-D", "task/125/RS1.18", cwd=clone)
+        main = self.advance_main()
+        with self.assertRaisesRegex(ValueError, "predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["base_sha"] = main
+        with self.assertRaisesRegex(ValueError, "predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del self.permit["cards"]["125/RS1.18"]["base_sha"]
+        self.permit["cards"]["125/RS1.18"]["integration"] = "clean"
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.expected_base, job.retry_tip, job.fork_base, job.integrate), (main, tip, old, True))
+
+    def test_native_parent_retry_admits_the_same_way(self):
+        binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
+        self.retry_setup(route="S", chain=("dependable-125-RS1.18-1",), retry_after="dependable-125-RS1.18-1")
+        permit = dict(self.permit, routes={"S": binding})
+        self.args.native_parent = True
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "START", permit, self.args)
+        self.assertEqual((job.holder, job.provider, job.native, job.retry_tip),
+                         ("dependable-125-RS1.18-2", d.PARENT, True, tip))
+        d.record(self.args.state_dir, replace(job, holder="dependable-125-RS1.18-1"), "RUNNING")
+        with self.assertRaisesRegex(ValueError, "archive it before a retry"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+
+    def test_a_rerun_refuses_a_changed_permit_or_brief(self):
+        environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
+        environ.start()
+        self.addCleanup(environ.stop)
+        self.stub(d, "current")
+        queue = self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        claim = self.stub(d, "claim", "progress-url")
+        raw = self.args.execute.read_bytes()
+        # The first process saw another permit: the rerun refuses before it reads the lane.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw + b" ").hexdigest()
+        with self.assertRaisesRegex(ValueError, "permission changed"):
+            d.tick(self.args)
+        queue.assert_not_called()
+        # The new main changed the brief: the permit's hash no longer matches.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw).hexdigest()
+        self.report["brief_sha256"] = "changed on the new main"
+        with self.assertRaisesRegex(ValueError, "brief"):
+            d.tick(self.args)
+        claim.assert_not_called()
+        self.report["brief_sha256"] = "hash"
+        d.tick(self.args)
+        claim.assert_called_once()
+
+    def test_a_main_move_after_proof_steps_defers_new_admissions(self):
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], attention=[],
+                                                                         mode="programmatic"))
+        self.stub(d, "prepare", replace(self.job, holder="dependable-125-RS1.18-e9", paths=("docs/b",)))
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one")
+        self.stub(d, "current_or_refresh")
+        self.stub(d, "current", side_effect=ValueError("run in a clean astrid-dev checkout at the current main SHA"))
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.stub(d, "resume_proof", {"holder": pending.holder, "status": "PROOF_PENDING"})
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [{"holder": pending.holder, "status": "PROOF_PENDING"}])
+        self.assertIn("new admissions wait for the next pass: run in a clean", report["holds"][-1])
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_retry_after_must_name_a_holder(self):
+        self.retry_setup(retry_after=1)
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    # Gap: a plan with no lane of its own, listed on one lane brief's Dispatcher line (Plan 124).
+
+    def outside(self, *listings):
+        """A lane-less plan 124 and lane briefs whose Dispatcher lines list `listings`."""
+        from test_lane_briefs import brief
+
+        root = self.args.base_dir / "records"
+        for lane, release, session, plans in listings:
+            text = brief(lane=lane, releases=str(release), state="running", go="granted").replace(
+                "## Standing rulings", f"- **Dispatcher:** `{session}`. Plans: {plans}.\n"
+                "- **Programmatic dispatch:** on\n\n## Standing rulings", 1)
+            path = root / "releases" / str(release) / "briefs" / f"{lane}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        ctx = SimpleNamespace(workspace=SimpleNamespace(root=root), lane=None, lane_text="", lane_path=None,
+                              number=124, release=17, fields={"Status": "active"},
+                              rows=[SimpleNamespace(task_id="QJ-2", depends_on="—")])
+        self.stub(d, "context", ctx)
+        spec = replace(self.spec, plan="124", card="QJ-2", brief_path="", lane="", orchestrator="all")
+        self.stub(d.runner, "load_card_spec", spec)
+        self.stub(d.dev, "_dev_board", dict(number=spec.board_number))
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a" * 40)
+        self.stub(d, "check_upstream")
+        self.stub(d, "free_window")
+        self.stub(d.shutil, "which", "/bin/test")
+        self.permit["cards"] = {"124/QJ-2": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback")}
+        return root, ctx
+
+    def test_lane_less_plan_takes_the_one_lane_brief_that_lists_it(self):
+        root, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("h3", 17, "h3-orchestrator", "66"))
+        self.assertEqual(d.plan_dispatcher(ctx), {"session": "deploy", "plans": {124, 125}})
+        self.assertTrue(d.plan_dispatched(ctx))
+        self.assertEqual(d.dispatch_brief(ctx)[0], "releases/16/briefs/dependable.md")
+        job = d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.spec.lane, job.spec.brief_path, job.spec.orchestrator),
+                         ("dependable-124-QJ-2-e1", "dependable", "releases/16/briefs/dependable.md",
+                          "dependable-orchestrator"))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        # The reservation reads that lane's state, and the board counts the plan's manager.
+        self.stub(d.dev, "_dev_open_reservation", job.holder)
+        self.assertIs(d.reservation(job)[0], ctx)
+        roles = self.stub(d.dev, "_dev_role_ids", side_effect=lambda ws, ctx, role: {f"{role}-session"})
+        self.assertEqual(d.board_orchestrators(ctx), {"orchestrator-session", "manager-session"})
+        roles.assert_any_call(ctx.workspace, ctx, "manager")
+        # --plan 124 reads the same brief.
+        with patch.object(d, "ROOT", root):
+            path, _, found = d.scope(SimpleNamespace(plan=124, lane=None))
+        self.assertEqual((path.as_posix(), found["lane"]), ("releases/16/briefs/dependable.md", "dependable"))
+        # Another session is still a different dispatcher.
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", dict(self.permit, session="other"), self.args)
+
+    def test_lane_less_plan_listed_twice_or_nowhere_still_refuses(self):
+        _, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("core", 17, "core-orchestrator", "9, 124"))
+        for call in (lambda: d.prepare("124/QJ-2", "EMBER", self.permit, self.args), lambda: d.plan_dispatched(ctx),
+                     lambda: d.reservation(replace(self.job, spec=replace(self.spec, plan="124", card="QJ-2")))):
+            with self.assertRaisesRegex(ValueError, "ambiguous dispatcher for plan 124"):
+                call()
+        _, ctx = self.outside()
+        for path in (ctx.workspace.root / "releases").glob("*/briefs/*.md"):
+            path.unlink()
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        with self.assertRaisesRegex(ValueError, "no lane dispatcher"):
+            d.scope(SimpleNamespace(plan=124, lane=None))
+        # A plan whose own lane does not list it gains nothing from another brief.
+        ctx.lane = dict(lane="own", state="running")
+        self.stub(d.dev, "_dev_dispatcher_plan", False)
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        self.assertFalse(d.plan_dispatched(ctx))
+
+    # Gap: a waiting native handoff names its age, so a Lead can see one left over 15 minutes.
+
+    def test_waiting_native_handoffs_show_their_age(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        state = self.args.state_dir
+        now = datetime.now(timezone.utc)
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1,
+                 waiting_since=(now - d.timedelta(minutes=20)).isoformat())
+        other = replace(job, holder="dependable-125-RS1.19-1")
+        d.record(state, other, "RUNNING", prompt=str(state / "other.txt"), dispatcher_pid=1,
+                 waiting_since=now.isoformat())
+        late, fresh = d.waiting_native(d.receipts(state))
+        self.assertEqual((late["holder"], late["age_minutes"], late["overdue"]), (job.holder, 20, True))
+        self.assertEqual((fresh["holder"], fresh["age_minutes"], fresh["overdue"]), (other.holder, 0, False))
+        # A receipt from before `waiting_since` dates the handoff by its last update.
+        row = json.loads((state / (other.holder + ".json")).read_text())
+        del row["waiting_since"]
+        row["updated"] = (now - d.timedelta(minutes=16)).isoformat()
+        d.save(state / (other.holder + ".json"), row)
+        self.assertEqual([w["overdue"] for w in d.waiting_native(d.receipts(state))], [True, True])
+
+    def test_native_reply_dates_its_waiting_handoff(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        prompt = self.args.state_dir / "prompts" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "native handoff expired"):
+            d.native_reply(job, self.args.state_dir, prompt, self.args.base_dir, 0)
+        waiting, = d.waiting_native(d.receipts(self.args.state_dir))
+        self.assertEqual((waiting["age_minutes"], waiting["overdue"]), (0, False))
+        self.assertIsNotNone(waiting["waiting_since"])
+
+    # A plan whose cards land by their own PR directly on release/<N>/main (Plan 124, #4696).
+
+    def direct_ctx(self, landing, record="** Qualification records by astrid-dev PR to `main`"):
+        inputs = (f"**Run start:** **Go:** Owner. **Release and landing:** {landing} **May do alone:** "
+                  "evidence. **Advisor:** None.\n")
+        row = SimpleNamespace(task_id="QG-8", outcome="Stabilise an astrid-agent test", scope="a fix PR",
+                              depends_on="—", progress="[ ]")
+        return SimpleNamespace(release=17, number=124, repository="banodoco/astrid-dev", branch_record=record,
+                               inputs=inputs, rows=[row], path=Path("plans/124-x"),
+                               workspace=SimpleNamespace(root=self.args.base_dir))
+
+    def test_direct_landing_needs_no_plan_branch_and_the_releases_own_main(self):
+        plan124 = ("Qualification records by astrid-dev PR to `main`; product release branches "
+                   "`release/17/main`, Lead controls landing.")
+        self.assertEqual(d.direct_landing(self.direct_ctx(plan124)), "release/17/main")
+        for landing in ("astrid-dev PR to `main`.", "product release branch `release/18/main`.",
+                        "product branch `release/17/main-next`.", "Lead controls landing."):
+            with self.subTest(landing=landing):
+                self.assertIsNone(d.direct_landing(self.direct_ctx(landing)))
+        # A recorded plan branch keeps its plan-branch route; a faulty record still refuses.
+        self.assertIsNone(d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-124`")))
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-99`"))
+
+    def test_direct_landing_card_spec_targets_release_main(self):
+        landing = "product release branches `release/17/main`, Lead controls landing."
+        ctx = self.direct_ctx(landing)
+        self.stub(d, "context", ctx)
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if pairs is None:
+                raise ValueError("plan branch is not explicitly recorded in Plans and order / Run start")
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(ctx.rows[0]), repo_override)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo])
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        spec = d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        self.assertEqual((spec.repo, spec.plan_branch), ("banodoco/astrid-agent", "release/17/main"))
+        self.assertTrue(d.direct_main(spec))
+        self.assertFalse(d.direct_main(self.spec))
+        # Every other refusal stays: another repository, a records card, two repositories.
+        for repo in ("banodoco/astrid-app", "banodoco/astrid-dev"):
+            with self.subTest(repo=repo), self.assertRaisesRegex(ValueError, "target disagrees"):
+                d.card_spec("124", "QG-8", repo)
+        ctx.rows[0].scope = "astrid-agent and astrid-app"
+        with self.assertRaisesRegex(ValueError, "multi-repository"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        ctx.inputs = ctx.inputs.replace("release/17/main", "release/18/main")
+        with self.assertRaisesRegex(ValueError, "not explicitly recorded"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+
+    def test_direct_landing_is_closed_by_pr_never_accepted(self):
+        self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
+        reservation = self.stub(d, "reservation")
+        row = dict(plan="124", card="QG-8", head_sha="b" * 40)
+        with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
+            d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
+        reservation.assert_not_called()
 
 
 if __name__ == "__main__":

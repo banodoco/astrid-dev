@@ -453,7 +453,10 @@ def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
 
 
 def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
-                   repo_override: str | None = None, branch_override: str | None = None) -> CardSpec:
+                   repo_override: str | None = None, branch_override: str | None = None,
+                   pairs: dict[str, str] | None = None) -> CardSpec:
+    """`pairs` replaces the plan's recorded repository/plan-branch pairs, for a caller that has
+    checked another recorded landing (the dispatcher's direct release-main landing)."""
     import otto_dev
     from types import SimpleNamespace
     from records import source_repository
@@ -470,7 +473,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
 
     brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
-    pairs = otto_dev._dev_branch_pairs(ctx)
+    pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
     repo = resolve_target(pairs, otto_dev._dev_card_repositories(row), repo_override)
     plan_branch = pairs[repo]
     orchestrator = _extract_orchestrator(brief_text)
@@ -854,6 +857,7 @@ def run_card(
     focused_handoff: Callable | None = None,
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
+    task_tip: str = "",
     create_records_pr: bool = False,
     lane: str | None = None,
     branch: str | None = None,
@@ -918,10 +922,17 @@ def run_card(
     steps = 0
     try:
         _fetch_origin(base_git, start_time + timeout_seconds, spec.plan_branch)
+        if task_tip:
+            # A supervised retry continues the preserved task branch from its exact tip.
+            _run([*base_git, "fetch", "origin", f"+refs/heads/{task_branch}:refs/remotes/origin/{task_branch}"],
+                 timeout=max(start_time + timeout_seconds - time.monotonic(), 1.0))
         has_remote = _run(
             [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,
         ).returncode == 0
+        if task_tip and (base_ref or not has_remote or _run(
+                [*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"]).stdout.strip() != task_tip):
+            raise _WorkerBlocked("preserved task branch moved before the retry started")
         start_ref = base_ref or (
             f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
         stage = "worktree creation (check for an existing local task branch)"
@@ -1043,7 +1054,8 @@ def run_card(
         stage = "push"
         # An empty expected value makes creation atomic. Even a competing
         # branch that points at our own base must not be fast-forwarded.
-        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
+        # A retry replaces only the exact preserved tip it started from.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:{task_tip}"] if before_push else []
         _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
         pushed = True
         stage = "proof or reporting"
