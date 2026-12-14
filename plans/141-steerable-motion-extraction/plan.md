@@ -59,6 +59,8 @@ Steerable Motion is an ordinary contributor to `vibecomfy.workflows`. Astrid's V
 
 Follow the [declaration and isolation tests](evidence/vibecomfy.md). Distinguish the Astrid pack dependency from the Python distribution actually imported. Keep exact source selection in the supported engine recipe. Reuse the existing point and injected helpers. Add only facts that cannot be conveyed today. An independent author should be able to start with a single ready template and add hooks progressively.
 
+Make [one recipe work standalone and installed](evidence/workflow-authoring.md). VibeComfy owns reusable graph operations. The Astrid integration handles job files and binding verification for any generator. Steerable Motion owns H3 recipes and provider policy. Require the documented minimal dynamic result to work through execution.
+
 ### Identity cutover
 
 Follow the [migration cases](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#upgrades). Replace the host, provider dependencies, contribution targets and release inventory together. Read legacy IDs only at the upgrade boundary. Translate known references into a new revision, preserve original receipts and pinned history, and refuse ambiguous replays with recovery instructions. No compatibility pack, dual registration or permanent forwarding import. Make the migration idempotent and rollback restore the complete previous set. Never rewrite a third party's files behind their back.
