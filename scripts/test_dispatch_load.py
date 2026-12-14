@@ -25,6 +25,8 @@ class DispatchLoadTests(unittest.TestCase):
         self.state = self.root / "state"
         self.stub(d, "ROOT", self.root)
         self.stub(d, "load_workspace", lambda *a, **kw: SimpleNamespace(root=self.root))
+        # These fixtures have no plan folders; landing rows are covered in test_task_dispatch.
+        self.stub(d, "landing_card", lambda *a: False)
         self.stub(d, "current", lambda: None)
         self.stub(d, "free_window", lambda: None)
         self.stub(d, "remote_base", lambda *a: "a" * 40)

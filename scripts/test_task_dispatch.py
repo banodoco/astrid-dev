@@ -66,6 +66,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
 
         def ready(ws, args):
             self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
@@ -88,11 +89,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "load_workspace")
         self.args.plan = None
 
+        landings = {(66, "LAND-1"), (66, "90-LAND"), (66, "38-LAND"), (66, "LAND-09P")}
+        self.stub(d, "landing_card", side_effect=lambda ws, number, card: (number, card) in landings)
+
         def ready(ws, args):
-            for card in ("LAND-1", "LAND-0b", "90-LAND", "38-LAND"):
+            for card in ("LAND-1", "90-LAND", "38-LAND", "LAND-09P"):
                 self.assertFalse(args.dispatch_filter(66, card, "X"), card)
-            for card in ("WS-3d", "LANDMARK-1", "ISLAND-2", "R1.1"):
-                self.assertTrue(args.dispatch_filter(90, card, "X"), card)
+            for card in ("LAND-0b", "LAND-0", "WS-3d", "R1.1"):
+                self.assertTrue(args.dispatch_filter(66, card, "X"), card)
             return ["ADMIT START [66] LAND-1"] if args.dispatch_filter(66, "LAND-1", "X") else []
 
         self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
@@ -101,6 +105,18 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertIn("LANDING [66] LAND-1 stays with the orchestrator; the dispatcher never starts a landing card",
                       report["attention"])
         self.assertEqual(sum(a.startswith("LANDING [66] LAND-1 ") for a in report["attention"]), 1)
+
+    def test_landing_card_reads_the_row_title_not_the_id(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        table = head + "".join(f"| {c} | X | none | s | p | [ ] open |\n" for c in (
+            "LAND-09P Partially land Plan 09's rows", "LAND-0b Fix Plan 116's own failing test before LAND",
+            "LAND Land Plan 116", "90-LAND Land Plan 90's accepted rows", "WS-3T Testers run the apply beta"))
+        self.assertTrue(d.landing_title(table, "LAND-09P"))
+        self.assertFalse(d.landing_title(table, "LAND-0b"))
+        self.assertTrue(d.landing_title(table, "LAND"))
+        self.assertTrue(d.landing_title(table, "90-LAND"))
+        self.assertFalse(d.landing_title(table, "WS-3T"))
+        self.assertFalse(d.landing_title(table, "MISSING"))
 
     def test_card_timeout_is_bounded_and_optional(self):
         self.assertIsNone(d.card_timeout({}))
