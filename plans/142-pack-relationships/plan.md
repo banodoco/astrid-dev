@@ -2,13 +2,13 @@
 
 **Project:** Pack relationships
 
-**Goal:** Creators and agents can see which packs use or extend another pack, choose its add-ons and understand removal effects before committing a change.
+**Goal:** Creators can manage related packs, and authors can discover public operations and build an extension using only installed documentation and tools.
 
 **Status:** queued
 
 **Owner:** Unassigned
 
-**Estimate:** 2–4 engineering days assuming reuse of the approved pack transaction and App transport
+**Estimate:** 5–9 engineering days assuming reuse of the approved pack transaction and App transport
 
 **Waiting on:** Release 18 resumption and lane go, review budget and confirmed App transport for installation. Only the installed H3 check needs Plan 141's release pin.
 
@@ -21,6 +21,21 @@
 Open Steerable Motion in the App or inspect it through the CLI. See **Extensions** such as NKD and **Used by** workflows such as Retake when present. Follow each relationship in either direction. A toolkit with its own entry can contribute to two hosts and still have one installed identity. Standalone entries keep their existing destinations. An extension without one needs only its host surface and the management view.
 
 Preview required dependencies separately from recommended add-ons and available alternatives. Support host only, individual selection, removal and restoration. Preserve explicit opt-outs through upgrades. Distinguish available, incompatible, disabled and installed states. Show actual use only with execution evidence. Explain affected dependents before removal and refuse changes that would break a required dependency.
+
+### One pack, two ways to work together
+
+| Question | Authority | Example |
+| --- | --- | --- |
+| What must be present for installation? | Existing `dependencies.packs`, checked for missing packs and cycles | RAMP requires Steerable Motion. A specialist workflow can require RAMP directly. |
+| What should be offered together? | Existing `default_addons` plus approved inventory and explicit user selection | Steerable Motion recommends RAMP after qualification. This creates no reverse requirement. |
+| What can I call? | Host's public entry and capability description | Retake can invoke the public generation entry. A picture operation requires that entry. Other Retake operations can run without it. |
+| What can I contribute? | Host's versioned point contract and contribution in the author's own pack | RAMP contributes `ramp.strength` under `extensions/steerable_motion.provider/`. No files are installed in the host. |
+
+Expose a single read-only view over those records. A standalone tool can also contribute to multiple hosts. Derive extension ownership from the point. Keep dependency, recommendation, declared use and actual execution separate. The host owns the meaning and execution of each point. Astrid owns discovery, consent, version checks and diagnostics.
+
+**Optional use.** Scope a query to the public host entry, an operation and a compatible contract version. A fresh request for `reference.strength` may use a compatible provider selected through the host. Return applicability to this shot, available choices, limitations and a reason and remedy for refusal. Zero choices leave stock generation usable without the effect. Ask when several providers qualify. Revalidate on submit. A saved choice pins the implementation and revision. Never silently change, drop or substitute an active effect. Require restore, explicit compatible re-selection with a new preview, or reset.
+
+**Author experience.** An installed point description exposes owner, purpose, API versions, inputs, outputs, allowed effects, limits, conflicts, an example, a starter template and a focused validation command. Show how to ask for a capability separately from implementing it. Reuse existing descriptors and host help. Inspect without executing provider code. No new plugin type, global provider resolver, free-form graph API or second manifest catalog.
 
 ## Existing work and decision
 
@@ -38,4 +53,4 @@ Pin Agent and App revisions, the installed inventory generation and the approved
 
 ## Completion
 
-On a clean installed H3 build, compare CLI output and the App for core only, NKD selected, an added third-party fixture, removal, upgrade and restoration. Show one toolkit under two hosts, a caller distinct from an extension and no phantom entry after rejection. Record tested pins, before and after inventories, App evidence and the exact transaction result in the [completion PR](../../docs/contribution-workflow.md#submit-a-completed-project). This proves management behavior only. Model delivery and live quality belong to the providers.
+On a clean installed H3 build, compare CLI output and the App for core only, NKD selected, an added third-party fixture, removal, upgrade and restoration. Show one toolkit under two hosts, a caller distinct from an extension and no phantom entry after rejection. Record tested pins, before and after inventories, App evidence and the exact transaction result in the [completion PR](../../docs/contribution-workflow.md#submit-a-completed-project). Give a fresh agent only the installed product, public author materials and an empty workspace. Require it to discover a point, author a new contribution with a different name and value, catch a deliberate version error, install, exercise and remove it without host source edits or private imports. Capture the prompt, commands, patch, before/after inventories and observed host result. Use a non-video fixture here. [Release qualification](../../releases/18/qualification.md#steerable-motion) repeats the exercise on the real host. Live quality remains with the provider.

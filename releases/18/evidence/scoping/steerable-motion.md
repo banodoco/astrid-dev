@@ -17,7 +17,7 @@ These are observed remote heads on the planning date. Refresh on resume. The Age
 
 The owner selected one Release 18 lane over two release windows. Splitting the work across existing H3, portable generation and timeline lanes would divide ownership of one installed bundle and its rollback. The current H3 lane continues to own its existing plans. This lane consumes its handoff. No change to prior holds or running assignments.
 
-Estimate 20–36 engineering days plus authorized live work. Extraction 7–12 (includes 2–4 for retiring the old namespace, reorganizing the source and coordinating add-on migration), relationship management 2–4, Retake 3–6 and reference controls 8–14 including 3–5 for the provider. This assumes a reusable App transport and a worker that can deliver the adapter and report actual application. Revisit affected estimates if either fails. No GPU or publication authority follows.
+Estimate 23–41 engineering days plus authorized live work. Extraction 7–12 (includes 2–4 for retiring the old namespace, reorganizing the source and coordinating add-on migration), relationships and independent authoring 5–9, Retake 3–6 and reference controls 8–14 including 3–5 for the provider. This assumes a reusable App transport and a worker that can deliver the adapter and report actual application. Revisit affected estimates if either fails. No GPU or publication authority follows.
 
 ## Independent review and rehearsal
 

@@ -43,3 +43,9 @@ The [lane orchestrator](briefs/steerable-motion.md) supplies the Lead with the e
 5. Remove RAMP. Preserve the active edit and offer restore or reset. Reset, run stock, explicitly approve a take, remove Retake and reopen the same timeline and media. Verify no duplicate jobs, lost approvals or silent substitutions. Keep and voice-only paths require no picture weights.
 
 If a pin changes, repeat affected checks on the final candidate. Record failures against the owning plan and refer any scope change to the owner before cut.
+
+### Independent author and caller proof
+
+On the frozen candidate give a fresh agent the installed help and an empty project. Ask it to add an image-only control with an original name and a verifiable effect on the resolved request. Withhold internal sources and the reference solution. The agent must find the point and limits, build, validate, correct an invalid version, install, demonstrate the change through public inspection and remove the extension. Compare host and client digests before and after. Fail on any private import, hand-edited host menu, host-specific core patch, undocumented instruction or inert control. Keep the fixture and transcript.
+
+With Retake installed, run a stock edit without RAMP. Add two compatible strength providers, choose one explicitly, save, then remove or change that provider between preview and submit. Refuse silent substitution and preserve the request. Re-select a compatible provider with fresh consent on a new revision. Repeat against the selected worker when making a live claim. A schema-only check cannot establish application. The orchestrator attaches these results to the same candidate as the five checks above.

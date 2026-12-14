@@ -17,7 +17,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [141 Steerable Motion extraction](../../../plans/141-steerable-motion-extraction/plan.md) | 18 | R18-0 after launch. EX-2 can start without the H3 donor. EX-1 needs the agreed donor. | Agent and Dev `release/18/plan-141`, Steerable-Motion and poms_packs by pack PR |
-| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-1 uses fixtures, PK-3 needs verified App transport, PK-4 needs installed 141. | Agent, App and Dev `release/18/plan-142` |
+| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-1 uses fixtures, PK-3 needs verified App transport, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | Agent, App and Dev `release/18/plan-142` |
 | [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-1 use contract. | Agent and Dev `release/18/plan-143`, Steerable-Motion and poms_packs by pack PR |
 | [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3 and SM-4 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs the installed 141 host. | Agent, App and Dev `release/18/plan-140`, Steerable-Motion and poms_packs by pack PR |
 
@@ -30,6 +30,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 - EX-1 establishes the root pack and `steerable_motion.provider`. EX-7 migrates add-ons and prior selections in parallel with EX-3 hook work. EX-4 switches only after both pass. Pin the generator root separately from the independently authored add-ons and Retake in poms_packs. Only the generated distribution copy of Steerable Motion belongs there.
 - EX-1 stock fixture → SM-2 discovery. EX-3 hook contract → SM-5 binding. EX-5 installed stock and rollback pair → PK-4 inventory, RT-3 upgrade and SM-10 defaults. Consume the integrated stock revision before accepting these joins.
 - PK-1 usage example → RT-3 caller metadata. Use PK-1's caller fixture in PK-4. Replay with real Retake at the lane join. RT-4 uses stock H3 and can close independently of RAMP.
+- PK-5 and PK-6 consume PK-1 in parallel with management. PK-7 tests both on a non-video host. The orchestrator joins PK-5 query results with RT-3 and SM-2 and replays the PK-7 exercise against the installed Steerable Motion contract. Require declarations, effective selection and observed output to agree.
 - SM-5 generic binding → SM-6 strict adapter. SM-8 worker receipt and SM-7/9 clients → SM-10. SM-11 live result gates the RAMP default. A fixture cannot replace it.
 - Reconcile the integrated host manifest once after the Retake ownership switch and RAMP defaults. Replay the combined journey even if every plan passed individually. Watch for a later snapshot restoring embedded Retake or overwriting the user's opt-out.
 

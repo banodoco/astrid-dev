@@ -20,12 +20,15 @@
 
 ## Owner decisions
 
-None
+- 14 December 2026 · [Owner, Release 18](../../releases/18.md#rulings) · Include public discovery, optional feature requirements, point documentation, install and removal semantics and independent author proof. Scope estimate includes 2–4 days for management, 2–3 for describing and querying supported operations and 1–2 for author materials and the independent exercise. Re-estimate if transaction or transport is missing.
 
 ## Source identities
 
 Agent `cc6087efb49bfa600beeaaff7907ee87570df1bf` and App `376b69d175e9d609934237f5e747a1fed4a0a9e0` above are inspection snapshots. Record actual `release/18/main` bases, retained changes, transaction operation and client transport in R18-0. Target `release/18/plan-142` in astrid-agent and astrid-app for Lead integration into each release line. Pin Plan 141's landed host and NKD release manifest at the installed check. No product branch or source replacement is authorized here.
 
 ## References
+
+[Point metadata](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/extensions/model.py#L79-L98) includes schema, optional documentation, harness and template. [H3 capabilities and intent](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/generation.py#L329-L389) already distinguish executable operations from human guidance. Reuse those surfaces. A compatibility probe accepted a Retake fixture requiring both host and provider, rejected a missing provider and caught a cycle. These checks cover installation metadata only.
+
 
 [Plan 47 installer fixtures](../47-pack-stress-tests/tasks.md) · [Plan 116 provider scope](../116-h3-optional-steering-extras/plan.md) · [H3 default and dependency](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/pack.yaml#L27-L31) · [Extension use case #4790](https://github.com/banodoco/astrid-dev/issues/4790)
