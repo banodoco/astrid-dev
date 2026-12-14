@@ -8,6 +8,8 @@ skill: true
 
 ## When to use
 
+**No assignment and no specific setup request?** [Ask whether to work in Astrid Dev and which role to take](take-a-role.md#no-assignment-yet). Stop before setup.
+
 **Creating a session for someone else?** You own setup and confirmation. Check who is authorized to deliver the launch before creating anything. You keep your own role.
 
 **Already in the session being started?** Open **Taking this role** in the named role with your brief. For an unclear or changing assignment, [accept or continue an assignment](take-a-role.md#accept-or-continue-an-assignment). Skip the setup steps below.

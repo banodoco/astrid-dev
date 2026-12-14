@@ -5,6 +5,8 @@ skill: true
 
 # Contribute to Astrid
 
+**No assignment?** [Ask which role and scope to take](shared/workstreams/take-a-role.md#no-assignment-yet) and wait before changing anything. If your task is elsewhere, leave Astrid Dev untouched. A specific request already defines its limited job.
+
 **Start here for any Astrid contribution.** For creating art *with* Astrid, use its creative tools instead. See Otto's [goal-first orientation to existing work](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
 
 **Which work is this?** Use a named release, lane, plan or a verified current assignment. If the target is missing or ambiguous, explain the general procedure and ask for the smallest missing identifier. Never pick a record because its words, timing or status resemble the request.

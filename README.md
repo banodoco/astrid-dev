@@ -22,6 +22,8 @@ Looking to create with Astrid? Visit [astrid.haus](https://astrid.haus).
 - [Releases](releases/) — How that work reaches creators.
 <!-- vision-summary:end -->
 
+**Agents without an assignment** should [ask whether to work here and which role to take](agent/shared/workstreams/take-a-role.md#no-assignment-yet). If the task is elsewhere, leave Astrid Dev untouched.
+
 **Which work is this?** Use a named release, lane, plan or a verified current assignment. If the target is missing or ambiguous, explain the general procedure and ask for the smallest missing identifier. Never pick a record because its words, timing or status resemble the request.
 
 Taking responsibility for a release or lane? [Take a role](agent/shared/workstreams/take-a-role.md) covers appointments, returning to a session and replacements. Check the release page for a pause before using a lane brief.

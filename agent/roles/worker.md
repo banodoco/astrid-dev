@@ -7,7 +7,7 @@ skill: true
 
 ## Responsibility
 
-Complete one authorized bounded assignment. If your assignment is missing, disputed or changing hands, [resolve it in Take a role](../shared/workstreams/take-a-role.md#choose-the-change) before acting. A release pause overrides a lane’s earlier start instructions.
+Complete one authorized bounded assignment. If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
 
 ## Taking this role
 

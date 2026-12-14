@@ -9,6 +9,8 @@ applies_to: leader, orchestrator, manager, worker, dispatcher
 
 ## When to use
 
+**No assignment yet?** [Ask the requester](#no-assignment-yet) before taking work. If the task is outside Astrid Dev, follow that task in its own workspace.
+
 **Find your assignment, check what you may do, then follow one action in your role.**
 
 - **Named role and exact brief in hand?** Go straight to [your role](#find-your-role) and follow **Taking this role**. Have only a number, lane name or sign-off? [Find the assignment](#find-the-assignment) first.
@@ -25,6 +27,16 @@ One recognized holder for the duty, or a request to the right decision maker. As
 **Identify the work first.** Name the release, lane, plan or task using the request or a verified current assignment. If it is ambiguous, ask for the missing identifier before opening candidate records. Never select by resemblance, cadence or recent activity.
 
 ## Procedure
+
+### No assignment yet
+
+Opening a checkout, passing setup or seeing a vacancy gives a session no duty. Check the request and any verified current assignment first.
+
+- **No Astrid Dev task.** If the request is unrelated, leave Astrid Dev untouched and continue the requested work elsewhere. If it is unclear whether you should work here, ask once in this conversation and wait.
+- **Astrid Dev work without a role or scope.** Ask the requester for the missing part only. Use the reply below when neither is clear. While waiting, stay read-only. Do not select work, edit, post, claim, schedule or dispatch.
+- **A specific request already defines the job.** An explicit one-off contribution, review, setup check or question supplies its own limited scope. Follow the relevant [contribution procedure](../../start.md) within that scope. It grants no standing release or lane authority. Never ask again for a verified assignment.
+
+> Should I work in Astrid Dev? If so, which role and release, lane, project or task should I take? Otherwise I’ll leave it untouched.
 
 ### Find the assignment
 

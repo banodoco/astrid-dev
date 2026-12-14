@@ -6,7 +6,7 @@ description: Keep a lane's worker chats busy without judgement. Start Ready card
 
 ## Responsibility
 
-Send authorized work within capacity, reconcile attempts and refer decisions to the orchestrator. If your assignment is missing, disputed or changing hands, [resolve it in Take a role](../shared/workstreams/take-a-role.md#choose-the-change) before acting. A release pause overrides a lane’s earlier start instructions.
+Send authorized work within capacity, reconcile attempts and refer decisions to the orchestrator. If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
 
 ## Taking this role
 
