@@ -2,10 +2,17 @@
 # Local preflight. No inference, remote checks, workspace changes or service starts.
 set -euo pipefail
 unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL
-workspace="${ASTRID_WORKSPACE:-/workspace}"
+here="$(dirname -- "$(readlink -f -- "$0")")"
+workspace="${ASTRID_WORKSPACE:?missing workspace}"
+profile="${2:-${here##*/}}"
+source "$here/profiles.sh"
+astrid_profile
 current="${ASTRID_RELEASES:-$workspace/astrid-releases}/current"
-skills="$HOME/.agents/skills"
-receipt="$workspace/.astrid-cloud-setup"
+skills="${3:-$(cat "$here/skills")}"
+workflow="${4:-$(cat "$here/python")}"
+dev="${5:-$(cat "$here/dev")}"
+export PATH="$(dirname "$workflow"):$PATH"
+echo "Checking $profile in $workspace"
 failed=0
 check() {
   local label="$1"
@@ -14,18 +21,19 @@ check() {
 }
 if [[ "${1:-}" != --installing ]]; then
   if [[ -r "$receipt" ]]; then head -1 "$receipt"; fi
-  check 'Cloud setup finished for this user' grep -q "^ready uid=$(id -u) " "$receipt"
+  check 'Setup finished for this user' grep -q "^ready uid=$(id -u) " "$receipt"
 fi
-for cmd in codex omp muse otto uv ffmpeg chromium; do
+for cmd in "${tools[@]}" otto uv ffmpeg chromium; do
   check "$cmd on PATH" command -v "$cmd"
 done
-for name in astrid-dev-{start,leader,orchestrator,manager,worker,release} otto-dev-start; do
+for name in astrid-dev-{start,leader,orchestrator,manager,worker,release,prepare-a-development-environment} otto-dev-start; do
   check "$name on disk" test -s "$skills/$name/SKILL.md"
 done
-dev=$(readlink -f "$skills/astrid-dev-start/repo" || true)
-otto=$(readlink -f "$skills/otto-dev-start/repo" || true)
+otto="$workspace/otto/dev"
+check 'Astrid skill source' test "$skills/astrid-dev-start/repo" -ef "$dev"
+check 'Otto skill source' test "$skills/otto-dev-start/repo" -ef "$otto"
 check 'Contribution guidance' test -s "$dev/agent/shared/workstreams/release-contribution.md"
-check 'Astrid Otto pin' python3 -c '
+check 'Astrid Otto pin' "$workflow" -c '
 import json,sys,tomllib
 from importlib.metadata import distribution
 pin=tomllib.load(open(sys.argv[1],"rb"))["otto"]["commit"]
@@ -37,9 +45,9 @@ import json,otto,sys
 from importlib.metadata import distribution
 sys.exit(not json.loads(distribution("banodoco-otto").read_text("direct_url.json"))["dir_info"]["editable"])'
 done
-check 'Astrid skills match sources' python3 "$dev/scripts/astrid_dev.py" skills check
+check 'Astrid skills match sources' "$workflow" "$dev/scripts/astrid_dev.py" skills check
 check 'Otto skills match sources' "$workspace/astrid-dev.env/otto-upstream/bin/otto" --root "$otto" skills check
-check 'Selected branches, origins and commits' python3 "$(dirname "$0")/releases.py" status
+check 'Selected branches, origins and commits' python3 "$here/releases.py" status
 check 'Activation script' test -s "$current/activate.sh"
 check 'Editable product packages' "$current/.venv/bin/python" -Ic '
 import astrid,astrid_runtime,astrid_runtime_client,vibecomfy,json,sys

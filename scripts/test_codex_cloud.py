@@ -1,4 +1,4 @@
-"""Offline coverage for the development release selector and Codex bootstrap."""
+"""Offline coverage for the development release selector and setup profiles."""
 
 import contextlib
 import importlib.util
@@ -364,14 +364,64 @@ class AstridCloudTest(unittest.TestCase):
         self.assertEqual(foreign.read_text(), "mine\n")
         self.assertEqual(self.checkouts, [])
 
+    def test_profile_previews_have_no_side_effects(self):
+        for profile, tools, skill_root, receipt in (
+            ("linux", "none", ".agents", "linux"),
+            ("claude", "claude omp muse", ".claude", "claude"),
+            ("codex", "codex omp muse", ".agents", "cloud"),
+        ):
+            with self.subTest(profile=profile):
+                workspace = self.root / profile
+                installer = workspace / "astrid-dev/env/install.sh"
+                shutil.copytree(ENV, installer.parent)
+                home = workspace / "home"
+                result = subprocess.run(
+                    ["bash", installer, "--profile", profile, "--dry-run", "17", "--plan", "63"],
+                    env={"PATH": os.environ["PATH"], "HOME": str(home)},
+                    capture_output=True,
+                    check=True,
+                    text=True,
+                )
+                self.assertIn(f"Tools {tools}\n", result.stdout)
+                self.assertIn(f"Skills {home}/{skill_root}/skills", result.stdout)
+                self.assertIn(f"Receipt {workspace}/.astrid-{receipt}-setup", result.stdout)
+                self.assertIn("env/dev-setup.sh 17 --plan 63", result.stdout)
+                self.assertEqual(list(workspace.iterdir()), [workspace / "astrid-dev"])
+
+    def test_profile_rejects_unknown_host_before_installation(self):
+        result = subprocess.run(
+            ["bash", ENV / "install.sh", "--profile", "unknown", "--dry-run"],
+            env={"PATH": os.environ["PATH"], "HOME": str(self.root)},
+            capture_output=True,
+            check=False,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Unknown profile", result.stderr)
+
+    def test_installed_cli_uses_saved_physical_path(self):
+        selected = self._make_current()
+        base = self.root / "installed"
+        base.mkdir()
+        (base / "workspace").write_text(str(self.root.parent))
+        (base / "releases").write_text(str(self.root))
+        shutil.copyfile(ENV / "dev/astrid-env", base / "astrid-env")
+        result = subprocess.run(
+            ["bash", base / "astrid-env", "path"],
+            env={"PATH": os.environ["PATH"]},
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        self.assertEqual(Path(result.stdout.strip()), selected.resolve())
+
     def test_bootstrap_preserves_existing_command_and_records_failure(self):
         home = self.root / "home"
         command = home / ".local/bin/astrid-cloud"
         command.parent.mkdir(parents=True)
         command.write_text("custom")
         installer = self.root / "astrid-dev/env/codex/install.sh"
-        installer.parent.mkdir(parents=True)
-        shutil.copyfile(ENV / "codex/install.sh", installer)
+        shutil.copytree(ENV, installer.parents[1])
         result = subprocess.run(
             ["bash", installer],
             env={"PATH": os.environ["PATH"], "HOME": str(home), "ASTRID_WORKSPACE": str(self.root)},

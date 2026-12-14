@@ -2,15 +2,7 @@
 
 ## Multi-repository development
 
-Use the [Codex Cloud setup](codex/README.md) for a full development machine with agent tools, editable Otto and generated skills. For just the product on Linux x86_64, run the shared installer from `astrid-dev` with Git, Python 3.11+, uv, Node 22+ with npm, FFmpeg and Chromium available.
-
-```bash
-bash env/dev-setup.sh                 # latest opened, unpaused release
-bash env/dev-setup.sh 18              # alternatively, select release 18
-source ../astrid-releases/current/activate.sh
-```
-
-The installer fetches `release/<number>/main` for App, Agent, Runtime and VibeComfy into a separate snapshot beside `astrid-dev`. It prepares editable Python packages, frontend dependencies and the Remotion registry before switching `current`. Run `python3 env/dev/releases.py list` to see release states. Override the snapshot directory with `ASTRID_RELEASES`. These integration heads can differ from the Agent pins recorded in `snapshot.json`. To [choose the correct base](codex/README.md#choose-the-correct-base), add `--plan P` or explicit `--branch REPO=REF` options after the release number. Add `--expect REPO=SHA` for assigned commits.
+[Prepare a development environment](../agent/shared/workstreams/prepare-a-development-environment.md) on a workstation or a cloud host. The [shared installer](dev/README.md) supports Linux, Claude Code and Codex. Use the [Codex Cloud settings](codex/README.md) for the managed install hook and startup instructions.
 
 ## Single-repository workers
 

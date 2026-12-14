@@ -83,7 +83,7 @@ Whole-project decision log and escalation details: [whole-project workstream](ma
 
 ## Steps
 
-Whole-project execution, proof, task integration and progress steps: [whole-project workstream](manager/whole-project.md#steps). For a ChatGPT chat, use [its bounded handoff](worker/chatgpt-task.md#receive--implement--submit).
+Before handing off a base, [verify the development environment](../shared/workstreams/prepare-a-development-environment.md). Follow the [whole-project steps](manager/whole-project.md#steps) for execution, proof, integration and progress. For a ChatGPT chat, use [its bounded handoff](worker/chatgpt-task.md#receive--implement--submit).
 
 ## Report
 

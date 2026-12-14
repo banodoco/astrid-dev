@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-skills="$HOME/.agents/skills"
-workspace="${ASTRID_WORKSPACE:-/workspace}"
+skills="${2:?expected skills directory}"
+workflow="${3:?expected workflow Python}"
+workspace="${ASTRID_WORKSPACE:?missing workspace}"
 mkdir -p "$skills"
 dev="${1:?expected astrid-dev checkout}"
 otto="$workspace/otto"
@@ -10,8 +11,12 @@ if [[ ! -d "$otto" ]]; then
 fi
 (
   cd "$dev"
-  PIP_USER=1 bash env/otto-setup.sh
-  python3 scripts/astrid_dev.py skills build
+  export PATH="$(dirname "$workflow"):$PATH"
+  if "$workflow" -c 'import sys; sys.exit(sys.prefix != sys.base_prefix)'; then
+    export PIP_USER=1
+  fi
+  bash env/otto-setup.sh
+  "$workflow" scripts/astrid_dev.py skills build
 )
 # Develop against Astrid's pin and against Otto upstream independently.
 # A pin change gets a new checkout. Never reset a contributor's branch.
