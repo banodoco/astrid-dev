@@ -19,12 +19,13 @@ Steerable-Motion/                       Installed collection
     context_smashing/pack.yaml            context_smashing/pack.yaml
 ```
 
-The root manifest keeps the normal declarations. The four companions are preselected on an approved fresh install. Show the individual choices before confirmation. None is required for stock H3.
+This illustrative root manifest excerpt shows the two separate VibeComfy dependencies. The Python requirement shown is unbounded. EX-1 must specify tested version bounds before EX-5 checks incompatibility. Confirm the [tested Python distribution range and all direct imports](../../../../plans/141-steerable-motion-extraction/evidence/vibecomfy.md#what-authors-declare) against the release interpreter. The engine recipe owns the exact revision. The four companions are preselected on an approved fresh install. Show the individual choices before confirmation. None is required for stock H3.
 
 ```yaml
 id: steerable_motion
 dependencies:
   packs: [vibecomfy]
+  python_requirements: [vibecomfy]
 default_addons: [nkd, ramp, dials, context_smashing]
 ```
 

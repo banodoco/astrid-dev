@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 8–14 engineering days including the host and NKD migrations and Dials packaging
+**Estimate:** 10–18 engineering days including 2–4 for workflow isolation, preflight and installed author proof
 
 **Waiting on:** Release 18 resume and lane go, integrated H3 donor for parity, approved migration pins for the installed proof
 
@@ -53,6 +53,12 @@ Organize by responsibility. A request enters through the workflow hook. Generati
 
 **Ownership.** Steerable-Motion owns the four source packs. Plan 141 moves NKD and Dials and supplies a stock fixture. Plan 140 implements RAMP and Context Smashing and joins all four. Keep generated snapshots in poms_packs. Third parties may publish in independent repositories and implement `steerable_motion.provider` through the public schema and test kit. Retake calls the public entry and remains separately authored in poms_packs. Keep existing access through [143](../143-retake-workflow/plan.md).
 
+### VibeComfy boundary
+
+Steerable Motion is an ordinary contributor to `vibecomfy.workflows`. Astrid's VibeComfy pack must run an unrelated generator without knowing either generator's name. Keep the public `h3` entry. Steerable Motion owns H3 timing, input interpretation, graph construction, provider composition and result policy. The host owns generic discovery, job context, source verification, execution and evidence. Derive each call from the admitted contribution. No production dispatch by generator name, graph node substring, donor import, hard-coded job folder or private receipt label.
+
+Follow the [declaration and isolation tests](evidence/vibecomfy.md). Distinguish the Astrid pack dependency from the Python distribution actually imported. Keep exact source selection in the supported engine recipe. Reuse the existing point and injected helpers. Add only facts that cannot be conveyed today. An independent author should be able to start with a single ready template and add hooks progressively.
+
 ### Identity cutover
 
 Follow the [migration cases](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#upgrades). Replace the host, provider dependencies, contribution targets and release inventory together. Read legacy IDs only at the upgrade boundary. Translate known references into a new revision, preserve original receipts and pinned history, and refuse ambiguous replays with recovery instructions. No compatibility pack, dual registration or permanent forwarding import. Make the migration idempotent and rollback restore the complete previous set. Never rewrite a third party's files behind their back.
@@ -73,4 +79,4 @@ The H3 lane supplies the integrated donor tree and the disposition of later chan
 
 ## Completion
 
-At EX-3 install the isolated host-only root fixture. At EX-5 install the projected flat stock fixture. Each exposes exactly one host, `steerable_motion`. PK-4 owns the later direct bundled-source check and SM-10 the complete four-default check. An Agent wheel without the donor succeeds. Prove that the legacy ID, point and Python module cannot resolve. Reopen an existing project, compare stock requests and results against the donor, preserve opt-outs, then exercise interrupted activation and restore the old working pair. A missing host must leave unrelated commands usable and give H3 callers a repair action. Link integrated PRs, installed results and the legacy recovery rehearsal in the completion PR. Stock parity proves neither RAMP quality nor publication readiness for other packs.
+EX-11 must show a second independently installed workflow can build and finish without source edits to the host. A failing unrelated contributor must not break discovery or a selected job. At EX-3 install the isolated host-only root fixture. At EX-5 install the projected flat stock fixture. Each exposes exactly one host, `steerable_motion`. PK-4 owns the later direct bundled-source check and SM-10 the complete four-default check. An Agent wheel without the donor succeeds. Prove that the legacy ID, point and Python module cannot resolve. Reopen an existing project, compare stock requests and results against the donor, preserve opt-outs, then exercise interrupted activation and restore the old working pair. A missing host must leave unrelated commands usable and give H3 callers a repair action. Link integrated PRs, installed results and the legacy recovery rehearsal in the completion PR. Stock parity proves neither RAMP quality nor publication readiness for other packs.

@@ -42,6 +42,8 @@ The [lane orchestrator](briefs/steerable-motion.md) supplies the Lead with the e
 4. Follow the [four-provider proof](evidence/scoping/steerable-motion-subpacks.md#release-proof). On explicitly approved hardware compare the same trained job at stock, neutral and reduced strength. Capture influence, actual path, coverage and cost. A missing target, unproved fallback or conflicting writer must refuse the affected request. Retry on the same worker. A missing or skipped live check leaves the default unqualified.
 5. Remove RAMP. Preserve the active edit and offer restore or reset. Reset, run stock, explicitly approve a take, remove Retake and reopen the same timeline and media. Verify no duplicate jobs, lost approvals or silent substitutions. Keep and voice-only paths require no picture weights.
 
+Replay the [independent generator proof](../../plans/141-steerable-motion-extraction/evidence/vibecomfy.md#proof-before-switching) on the installed candidate. Check static discovery with an unrelated failing hook, collision with a saved h3 entry, owner change between build and finish and unchanged host digests. Verify a missing or incompatible SDK separately from a missing pack. Preserve H3 timing and prepared-source checks on both routes.
+
 If a pin changes, repeat affected checks on the final candidate. Record failures against the owning plan and refer any scope change to the owner before cut.
 
 ### Independent author and caller proof

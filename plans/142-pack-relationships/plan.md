@@ -39,7 +39,7 @@ Expose a single read-only view over those records. A standalone tool can also co
 
 ## Existing work and decision
 
-Build one read model over admitted declarations and the approved selection preview. The [source checks](inputs.md#planning-evidence) show that point ownership already answers where a feature belongs. Only a declared public capability call establishes use. If existing metadata cannot express that call, add only a validated descriptive reference to the published entry. It grants no permissions and creates no hard install edge.
+Build one read model over admitted declarations and the approved selection preview. The [source checks](inputs.md#planning-evidence) show that point ownership already answers where a feature belongs. Only a declared public capability call establishes use. Use [the existing workflow point](../141-steerable-motion-extraction/evidence/vibecomfy.md) for generator entry metadata and keep the selected owner through completion. If existing metadata cannot express that call, add only a validated descriptive reference to the published entry. It grants no permissions and creates no hard install edge.
 
 Reuse [Plan 47](../47-pack-stress-tests/plan.md) lifecycle fixtures and [Plan 116](../116-h3-optional-steering-extras/plan.md) provider examples. Keep one pack format. Support independent sources and co-authored packs with the same installed layout. Defer recursive discovery, an external marketplace and optional activation of arbitrary parts of a single manifest.
 
