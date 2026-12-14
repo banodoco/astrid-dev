@@ -371,6 +371,18 @@ class EmberRunnerTests(unittest.TestCase):
         short = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
         self.assertNotIn("--collect-only", short)
 
+    def test_native_start_message_farms_work_out_to_the_helper(self):
+        spec = self._cc_spec()
+        native = ember_runner.build_task_start_message(spec, "h-e1", "abc", "task/32/R1.11", "32-x", native=True)
+        self.assertIn("judge, not the typist", native)
+        self.assertIn("`scripts/unit_helper.py`", native)
+        self.assertIn("review each returned diff, apply what is right", native)
+        self.assertIn("name each helper call in your reply", native)
+        self.assertEqual(native.count("judge, not the typist"), 1)
+        chat = ember_runner.build_task_start_message(spec, "h-e1", "abc", "task/32/R1.11", "32-x")
+        self.assertNotIn("unit_helper", chat)
+        self.assertNotIn("judge, not the typist", chat)
+
     def test_load_card_spec_board_number_is_int_not_issue_dict(self):
         import otto_dev
         import otto.config

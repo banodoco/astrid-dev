@@ -504,6 +504,15 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
                           "command run just `--collect-only -q` on its files. Hosted proof runs the full "
                           "integration suites on your pushed commit. Commit before you finish. ")
 
+# The native author judges; Muse Ember and GLM type (owner, 14 Dec 2026).
+FARM_OUT_NOTE = (
+    "You are the judge, not the typist: Opus provides the judgment and Muse or GLM do the work. "
+    "Send implementation, search, test runs and mechanical edits to `scripts/unit_helper.py` "
+    "(`run --route N` for routine work on Muse Ember, `X` for hard work on GLM, with `--permit` naming "
+    "the permit that binds it), review each returned diff, apply what is right, write only what needs "
+    "your judgment, and name each helper call in your reply.\n"
+)
+
 
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
@@ -537,6 +546,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
         f"Then stop. Do not merge, tick tasks.md or start another task.\n"
+        + (FARM_OUT_NOTE if native else "")
     )
 
 
@@ -809,6 +819,50 @@ def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False)
     return env
 
 
+def muse_command(model: str, prompt_file: Path, worktree: Path, max_steps: int,
+                 *, cli_login: bool = False) -> tuple[list[str], str]:
+    """One Muse Ember exec and its stdin: the key goes in by stdin only, never in argv."""
+    cmd = ["muse", "exec", "--provider", "meta", "--model", model,
+           "--contributor-mode", "off", "--prompt-file", str(prompt_file),
+           "--max-model-steps", str(max_steps), "--workspace", str(worktree),
+           "--json", "--yolo"]
+    stdin = ""
+    if not cli_login:
+        if not os.environ.get("META_API_KEY"):
+            raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
+        cmd.append("--api-key-stdin")
+        stdin = os.environ["META_API_KEY"] + "\n"
+    return cmd, stdin
+
+
+def codex_command(model: str, effort: str | None, response: Path, *,
+                  codex_binding: dict | None = None) -> list[str]:
+    """One Codex exec. A bound provider's shell commands see the include-only environment, without its key."""
+    cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
+           "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+    if codex_binding:
+        names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+        cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                      "-c", "shell_environment_policy.ignore_default_excludes=true"]
+    return cmd
+
+
+def codex_home(worker_env: dict[str, str], codex_binding: dict) -> dict[str, str]:
+    """A private CODEX_HOME inside the fresh HOME with a copy of the config; the key by environment name only."""
+    # The key goes by environment only, by name from the permit, never in argv, files or logs.
+    home = Path(worker_env["HOME"]) / ".codex"
+    home.mkdir(mode=0o700)
+    shutil.copyfile(codex_binding["config"], home / "config.toml")
+    (home / "config.toml").chmod(0o600)
+    worker_env["CODEX_HOME"] = str(home)
+    key_env = codex_binding.get("key_env")
+    if key_env:
+        if not os.environ.get(key_env):
+            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+        worker_env[key_env] = os.environ[key_env]
+    return worker_env
+
+
 def run_ember_card(**kwargs) -> dict:
     """Compatibility entry point for the existing Ember CLI and callers."""
     if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
@@ -955,23 +1009,9 @@ def run_card(
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
         if provider == "muse":
-            cmd = ["muse", "exec", "--provider", "meta", "--model", model,
-                   "--contributor-mode", "off", "--prompt-file", str(prompt_file),
-                   "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
-                   "--json", "--yolo"]
-            stdin = ""
-            if not muse_cli_login:
-                if not os.environ.get("META_API_KEY"):
-                    raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
-                cmd.append("--api-key-stdin")
-                stdin = os.environ["META_API_KEY"] + "\n"
+            cmd, stdin = muse_command(model, prompt_file, worktree_path, max_steps, cli_login=muse_cli_login)
         elif not native_handoff:
-            cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
-                   "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
-            if codex_binding:
-                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
-                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
-                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
+            cmd = codex_command(model, effort, response, codex_binding=codex_binding)
             stdin = prompt_file.read_text(encoding="utf-8")
         if on_start:
             stage = "start acknowledgement"
@@ -993,18 +1033,8 @@ def run_card(
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
             try:
                 if codex_binding:
-                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
-                    # environment only, by name from the permit, never in argv, files or logs.
-                    home = Path(worker_env["HOME"]) / ".codex"
-                    home.mkdir(mode=0o700)
-                    shutil.copyfile(codex_binding["config"], home / "config.toml")
-                    (home / "config.toml").chmod(0o600)
-                    worker_env["CODEX_HOME"] = str(home)
-                    key_env = codex_binding.get("key_env")
-                    if key_env:
-                        if not os.environ.get(key_env):
-                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
-                        worker_env[key_env] = os.environ[key_env]
+                    # Removed with the fresh HOME after the worker exits.
+                    codex_home(worker_env, codex_binding)
                 proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                       input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
             finally:

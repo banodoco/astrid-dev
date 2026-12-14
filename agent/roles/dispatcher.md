@@ -47,6 +47,14 @@ Follow the workstream for how the lane starts its chats:
 - [Switch a lane to a dispatcher](../shared/workstreams/switch-to-dispatcher.md): how a lane moves from per-plan managers to one dispatcher.
 - [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md): the orchestrator's tick, 5 minutes before yours, which clears what you route to it.
 
+## Farm out to a helper
+
+An Opus unit (an S author, or the orchestrator) is the judge, not the typist (owner, 14 Dec 2026). It sends implementation, search, test runs and mechanical edits to `scripts/unit_helper.py`, reviews each returned diff, applies what is right, writes only what needs its judgment, and names each helper call in its reply.
+
+- `python3 scripts/unit_helper.py run --route N --worktree <caller> --prompt-file <prompt> --output <file> [--paths p1,p2] [--timeout-minutes 10-120]` runs one bounded sub-task on Muse Ember 1.1, for routine work. `--route X --permit <permit.json>` runs it on GLM-5.4 on Modal, for hard work, with the permit's `routes.X` binding: the key goes by environment name only, into a private `CODEX_HOME`.
+- The worker runs in a detached scratch worktree at the caller's HEAD plus its uncommitted changes, removed afterwards. The caller's worktree is only read; nothing is committed, pushed, posted or retried.
+- The output file holds the worker's final message, then the unified diff against the caller's HEAD, limited to `--paths` when given. Exit 0 is done, 2 refused (bad arguments or paths), 3 worker failed or timed out; a 3 loses the scratch, so judge why before sending the work again.
+
 ## Handoff
 
 The dispatcher keeps no state of its own: each tick it reads the plan rows and, through `task ready --lane <brief> --held`, the plan boards, where every chat's link, base SHA and last delivered reply are recorded. A replacement carries on from those; its [restart steps](dispatcher/chatgpt.md#dispatcher-restart) say how. The owner pauses the old thread's automation before launching the new one, so no two dispatchers tick at once.
