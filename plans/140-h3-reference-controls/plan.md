@@ -10,7 +10,7 @@
 
 **Estimate:** 8–14 engineering days plus separately authorized GPU time
 
-**Waiting on:** Release 18 resume and lane launch, integrated H3 and shot-input revisions for the joined proof, review and GPU limits
+**Waiting on:** Release 18 resume and lane launch, integrated H3 and shot-input revisions for the joined proof, approved GPU limits for live work
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Issue #4790](https://github.com/banodoco/astrid-dev/issues/4790)
 
@@ -37,7 +37,7 @@ Extend [Plan 66](../66-h3-composable-core/plan.md) for per-occurrence data, reus
 3. **RAMP, 3–5 days.** Use the reviewed contract and compiler binding. Include a pinned deterministic CPU replay and refusal cases. If delivery or attention coverage is unobservable, stop the affected work and re-estimate the missing prerequisite.
 4. **Joined candidate, 1–2 days plus live qualification.** Test the removable default in one installed bundle and capture evidence on one supported worker configuration. A live result is required before shipping the default.
 
-[Tasks](tasks.md) propose one contract review and one final review. Follow the [Release 18 lane](../../releases/18/briefs/steerable-motion.md) for holds and source coordination.
+[Tasks](tasks.md) include one agreed contract review and one final review. Follow the [Release 18 lane](../../releases/18/briefs/steerable-motion.md) for holds and source coordination.
 
 ## Interfaces and handoff
 

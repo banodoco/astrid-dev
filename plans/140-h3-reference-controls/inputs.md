@@ -18,7 +18,7 @@
 
 [Upstream issue #1](https://github.com/WASasquatch/ramp-comfyui/issues/1) gives the exact unmodified dispatch repro. Two equal keys, strength 0.30, CPU → MPS → identical CPU in one process produced 0.15 → 0.2307692 → 0.2307692 on macOS arm64. CPU forward-mode autodiff also triggered persistence after an unsupported kernel. A fresh CPU process restored 0.15. Widened fallback is a [documented multiplier-only limitation](https://github.com/WASasquatch/ramp-comfyui/blob/bdb2ecc7779f5d8cd84736ec48c122331fd02189/README.md#L129-L137). The potential defect is [session-wide failure caching](https://github.com/WASasquatch/ramp-comfyui/blob/bdb2ecc7779f5d8cd84736ec48c122331fd02189/anchors.py#L288-L355). **Unverified on CUDA.** Qualify or refuse each actual call regardless of upstream resolution.
 
-**Review rounds:** Pending — recommend RS1 at most one round on binding, delivery and runtime evidence before multiple consumers depend on them, then R at most one on the integrated result. Total two. Next: owner or delegated Lead confirms before readiness.
+**Review rounds:** Agreed by the owner on 14 Dec 2026 ([ruling](../../releases/18.md#rulings)). RS1 at most 1 round on selection, binding and worker evidence before implementing the clients and adapter. A late change would invalidate all three. R at most 1 round on installed evidence and qualified defaults.
 
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits.
 **Check-ins:** Hourly, 60 min, additions none, from activation until completion or pause.
@@ -60,7 +60,25 @@ Research baseline [Agent R17 cc6087ef](https://github.com/banodoco/astrid-agent/
 
 The response shows the changed row only. This example starts at r12 with no selected implementation and requires an explicit choice. For the pre-existing r12 variant below with a saved provider, offer the pinned implementation first and require an explicit action to change it. The shot owns one provider selection per operation, with independent values keyed by placement and component. Re-selecting a provider previews all affected rows. A partial replacement that cannot honor all active values is refused. The client can select an offered ID but cannot supply trusted pins, slot numbers or application evidence. The host obtains the resolved source, implementation and node digests from the admitted inventory, binds them to the shot revision and recomputes the target mapping at compilation. Recheck that exact selection at edit and submission. A stale revision yields a conflict before job creation. The worker must attest actual execution against the same job, request digest, provider pin and targets. A copied preview or boolean alone fails SM-8.
 
-**Worked starting shot.** Use the same operation and values throughout CLI, App and Retake. The data below represents the saved-provider variant of the shot before the example edit. Derive the model payload from this single representation.
+**Worked starting shot.** CLI, App and Retake share one authored shot. Extend the [Plan 126 validator](https://github.com/banodoco/astrid-agent/blob/0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64/astrid/sdk/shot_plan.py#L48-L55) with a versioned migration in SM-7. The proposed stored v2 excerpt uses illustrative media IDs and short server-issued pins. Old readers must refuse unsupported writes. Preserve the existing use vocabulary and note, step, clip and take semantics.
+
+```yaml
+version: 2
+inputs:
+  - {input_id: actor, media: m1, note: Actor portrait}
+  - {input_id: street, media: m2, note: Street reference}
+  - {input_id: motion, media: m3, note: Blockout with sound}
+  - {input_id: voice, media: m4, note: Voice reference}
+controls:
+  - binding: {operation: reference.strength, version: 1, provider: ramp.strength, digest: p7}
+    values:
+      - {input_id: street, component: image, value: 0.65}
+      - {input_id: motion, component: video, value: 0.30}
+      - {input_id: motion, component: soundtrack, value: 0.45}
+      - {input_id: voice, component: audio, value: 0.50}
+```
+
+**Resolved H3 projection.** The following is derived for the saved-provider variant at r12. Resolve media in the project and apply the chosen recipe. Never persist this second form or accept ports from clients. Reuse the compiler's [tag bindings](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/stages.py#L242-L261). Join input ID to compiled occurrence and component, then to the verified port. A label, array index or media ID cannot identify a placement. A source pointing at an approved take must be rechecked if the approved clip changes.
 
 ```yaml
 media:

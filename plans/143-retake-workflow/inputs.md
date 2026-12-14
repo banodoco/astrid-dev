@@ -16,7 +16,7 @@ At R18-0 compare the selected revisions against [#3573](https://github.com/banod
 
 **Proof and limits:** Compare direct and workflow requests against the same shot and worker. Retain cancellation, validation, permissions, spend limits and receipts. Check refusal with an unavailable recipe. Preserve old IDs and opt-outs across interrupted installation. Time assumes the existing public entry and shot operations suffice. Escalate a missing shared capability before expanding scope. GPU time is separate.
 
-**Review rounds:** Pending — recommend at most one final R on the installed upgrade and saved-project evidence. Next: confirm before readiness.
+**Review rounds:** Agreed by the owner on 14 Dec 2026 ([ruling](../../releases/18.md#rulings)). R at most 1 round on the installed ownership switch and saved-project recovery.
 
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits.
 

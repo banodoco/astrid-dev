@@ -8,9 +8,9 @@
 
 **Owner:** Unassigned
 
-**Estimate:** 7–12 engineering days including production selection, assuming reuse of the approved App transport
+**Estimate:** 10–17 engineering days including production selection and 3–5 for the Runtime connection to Settings
 
-**Waiting on:** Release 18 resumption and lane go, review budget and confirmed App transport for installation. Only the installed H3 check needs Plan 141's release pin.
+**Waiting on:** Release 18 resumption and lane go. Confirm Runtime ownership with the Lead for PK-9. Only the installed H3 check needs Plan 141's release pin.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
@@ -51,11 +51,11 @@ With both hosts mandatory, removal must explain the affected pack and refuse the
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). PK-8 owns the selection transaction. If the App lacks an approved connection, identify the missing method and cost at R18-0 before broadening that client. Continue independent inventory work. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
+[Tasks](tasks.md) start with a transport and source check. Prove the shared view with controlled packs, then exercise CLI and App against the same examples in parallel. Only the installed demonstration consumes [Plan 141](../141-steerable-motion-extraction/plan.md). PK-8 owns the selection transaction. The [inspected Runtime](../../releases/18/evidence/scoping/steerable-motion-readiness.md#settings) exposes editor assets only on its inventory route. PK-9 adds a versioned management capability to the authenticated connection and a typed App client. PK-3 mounts Settings using that client. Keep one Agent transaction and one source of selection state. Preserve editor inventory and update behavior. An older installation can show an upgrade remedy without offering an unsupported action. The [lane](../../releases/18/briefs/steerable-motion.md) remains prepared.
 
 ## Interfaces and handoff
 
-Pin Agent and App revisions, the installed inventory generation and the approved source revisions and digests. Both clients consume the same pack IDs, public entry or point IDs, owner IDs, relationship directions, selection reasons and removal impact. Recompute on install, disable, upgrade and removal. Revalidate the exact selection at consent. A stale preview must trigger a new review. [Retake](../143-retake-workflow/plan.md) consumes the public-use example. [Reference controls](../140-h3-reference-controls/plan.md) consumes the extension example and owns RAMP activation and qualification.
+Pin Agent, Runtime and App revisions, the installed inventory generation and the approved source revisions and digests. Both clients consume the same pack IDs, public entry or point IDs, owner IDs, relationship directions, selection reasons and removal impact. Recompute on install, disable, upgrade and removal. Revalidate the exact selection at consent. A stale preview must trigger a new review. [Retake](../143-retake-workflow/plan.md) consumes the public-use example. [Reference controls](../140-h3-reference-controls/plan.md) consumes the extension example and owns RAMP activation and qualification.
 
 ## Completion
 

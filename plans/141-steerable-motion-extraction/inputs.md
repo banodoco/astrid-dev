@@ -14,7 +14,7 @@
 
 **Proof and limits:** Require installed parity, crash recovery, exact pin and behavior checks and a simulated legacy restore. No production cutover or GPU quality claim follows.
 
-**Review rounds:** Propose R at most once to check the installed upgrade, rollback and legacy rehearsal together. Confirm the budget before dispatch.
+**Review rounds:** Agreed by the owner on 14 Dec 2026 ([ruling](../../releases/18.md#rulings)). R at most 1 round to check installed upgrade, rollback and legacy recovery together.
 
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after launch until handoff.
 

@@ -17,7 +17,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
 | [141 Steerable Motion extraction](../../../plans/141-steerable-motion-extraction/plan.md) | 18 | R18-0 after launch. EX-2 can start without the H3 donor. EX-1 needs the agreed donor. | Agent and Dev `release/18/plan-141`, Steerable-Motion and poms_packs by pack PR |
-| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-1 uses fixtures, PK-8 owns the transaction, PK-3 needs verified App transport, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | Agent, App and Dev `release/18/plan-142` |
+| [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-1 uses fixtures, PK-8 owns the transaction, PK-9 connects Runtime to Agent for PK-3, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | Agent, Runtime, App and Dev `release/18/plan-142` |
 | [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-5 preflight contract. | Agent and Dev `release/18/plan-143`, Steerable-Motion and poms_packs by pack PR |
 | [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3 and SM-4 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs the installed 141 host. | Agent, App and Dev `release/18/plan-140`, Steerable-Motion and poms_packs by pack PR |
 
@@ -30,7 +30,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 - EX-1 establishes the root pack and `steerable_motion.provider`. EX-7 migrates add-ons and prior selections in parallel with EX-3 hook work. EX-4 switches only after both pass. Pin the generator root separately from the independently authored add-ons and Retake in poms_packs. Only the generated distribution copy of Steerable Motion belongs there.
 - EX-1 stock fixture → SM-2 discovery. EX-3 hook contract → SM-5 binding. EX-5 installed stock and rollback pair → PK-4 inventory, RT-3 upgrade and SM-10 defaults. Consume the integrated stock revision before accepting these joins.
 - PK-1 freezes the [shared caller fixture](../../../plans/140-h3-reference-controls/inputs.md#references) for RS1 and PK-5. PK-5 passes the tested preflight to RT-3 and RS1. SM-2 can stage independently. Use PK-1's caller fixture in PK-4. Replay with real Retake at the lane join. RT-4 uses stock H3 and can close independently of RAMP.
-- PK-8 owns selection and durable decline on the production release path. PK-2 and PK-3 consume its confirmed subset and PK-1 inventory. Reconcile Plan 47 IP1 and IP3A before reusing them. Reserve the shared transaction writer with 47. Stage PK-8 against the existing transaction with fixtures. Land 141 stock migration first, then merge it forward into 142 and replay PK-8 before PK-4. EX-7 does not depend on 142. Serialize edits if the two need the same files. Do not wait on all of 47.
+- PK-8 owns selection and durable decline on the production release path. PK-2 and PK-9 share PK-1 inventory and PK-8 consent. PK-9 exposes the operation to PK-3 through Runtime. Confirm Runtime ownership with the Lead at reconciliation. Reconcile Plan 47 IP1 and IP3A before reusing them. Reserve the shared transaction writer with 47. Stage PK-8 against the existing transaction with fixtures. Land 141 stock migration first, then merge it forward into 142 and replay PK-8 before PK-4. EX-7 does not depend on 142. Serialize edits if the two need the same files. Do not wait on all of 47.
 - PK-5 and PK-6 consume PK-1 in parallel with management. PK-7 tests both on a non-video host. The orchestrator joins PK-5 query results with RT-3 and SM-2 and replays the PK-7 exercise against the installed Steerable Motion contract. Require declarations, effective selection and observed output to agree.
 - SM-5 generic binding → SM-6 strict adapter. SM-8 worker receipt and SM-7/9 clients → SM-10. SM-11 live result gates the RAMP default. A fixture cannot replace it.
 - Reconcile the integrated host manifest once after the Retake ownership switch and RAMP defaults. Replay the combined journey even if every plan passed individually. Watch for a later snapshot restoring embedded Retake or overwriting the user's opt-out.
@@ -46,10 +46,11 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 
 **Option:** chatgpt
 
-- **Start.** Wait for release resumption and the owner's launch. Confirm sessions, review limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
+- **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
+- **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
 - **Dispatch.** A named manager for each plan dispatches only its cards using the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings). Hold unavailable routes. Managers coordinate shared writers with the orchestrator before dispatch.
 - **Proof.** Managers verify task evidence and test the merged tree. The orchestrator verifies full plan results and the installed journey on the joined candidate. The Lead owns release qualification.
-- **Reviews.** Proposed maximum of one final R for each plan plus one binding review RS1 in 140. Managers request and record fresh independent verdicts. Confirm limits before readiness.
+- **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. Managers record independent verdicts and resolve findings before dependent work. Escalate any additional round.
 - **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) after activation. No scheduled work during the pause.
 - **Merges.** Managers own task acceptance. Escalate integration exceptions to the orchestrator and landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
@@ -75,6 +76,7 @@ Install Steerable Motion as Astrid's H3 generator. Manage its extensions, revise
 
 ## Context
 
+- [Release 17 reuse, migration reproduction and readiness](../evidence/scoping/steerable-motion-readiness.md)
 - [Cross-plan architecture review](../evidence/scoping/steerable-motion-architecture.md)
 - [Scope and rehearsal](../evidence/scoping/steerable-motion.md) and [original issue](https://github.com/banodoco/astrid-dev/issues/4790).
 - **Skills:** 141 retains the H3 generator instructions, 143 moves the Retake skill and workstreams, 142 documents author discovery, 140 owns the provider example. Preserve old entry resolution through upgrade.
