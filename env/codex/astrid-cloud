@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL
+here="$(dirname -- "$(readlink -f -- "$0")")"
+export ASTRID_WORKSPACE="$(cat "$here/workspace")"
+export ASTRID_RELEASES="${ASTRID_RELEASES:-$(cat "$here/releases")}"
+if [[ ${1:-} == doctor ]]; then
+  exec bash "$here/doctor.sh"
+fi
+exec python3 "$here/releases.py" "$@"
