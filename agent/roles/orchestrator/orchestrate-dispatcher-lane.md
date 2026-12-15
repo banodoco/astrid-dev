@@ -16,7 +16,7 @@ Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md
 ## Inputs
 
 - The lane brief, your master document: its plans, order, Dispatcher line limits and Standing rulings.
-- [Check-in tools](../../shared/workstreams/check-in.md#choose-the-evidence) for the hour’s pulse, current flow and full board posts. Use the release number and brief path together.
+- [Check-in tools](../../shared/workstreams/check-in.md#choose-the-evidence) for the hour’s pulse, current flow and full board posts. Use `task pulse --release <N> --lane <brief> --hours 1` for your own lane. Check the latest board even when the hour has no events. An open proof can be older than the window.
 - `python3 scripts/astrid_dev.py task ready --lane <brief> --held` gives each holder's state and the post to act on. For chat capacity only, `--free <spare-chats>` previews admission with waiting resumes first. Ember capacity is separate.
 - For programmatic dispatch use `python3 scripts/task_dispatch.py` with the lane **slug** and the worker host’s shared `--state-dir`. Use the modes below. No new worker command is part of an ordinary check-in.
 

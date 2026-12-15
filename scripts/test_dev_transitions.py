@@ -3643,8 +3643,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from task_flow import lane_flags, task_pulse_lines
 
         self.two_plan_lane(claim_other=False)
-        flag = (f"FLAG dp: PLAN NOT ACTIVE: {self.other} — orchestrator: run plan claim {self.other} "
-                "(or remove it from the lane)")
+        flag = (f"FLAG dp: PLAN NOT ACTIVE: {self.other} — orchestrator: verify release pause, lane go and assignment "
+                "before any claim. Stay on standby without authorization.")
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         self.assertEqual(lines[0], flag, lines)
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
@@ -3660,7 +3660,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             lane="dp", hours=1, release="17", now=datetime.now(timezone.utc)))
         flagged = [line for line in pulse if "PLAN NOT ACTIVE" in line]
         self.assertEqual(len(flagged), 1, pulse)
-        self.assertIn(f"PLAN NOT ACTIVE: {self.other} — orchestrator: run plan claim {self.other}", flagged[0])
+        self.assertEqual(flagged[0].strip(), flag)
         self.assertTrue(lane_flags({"open": 0, "cap": 3, "free": 0, "ready": 0, "started": 0, "states": [],
                                     "accepted": 0, "proof_waits": [], "inactive": [7]}, 1)[0]
                         .startswith("PLAN NOT ACTIVE: 7"))
@@ -7977,6 +7977,29 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                          {"A-1": "unstarted", "A-2": "active", "A-3": "stale", "A-4": "blocked",
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
+
+    def test_hourly_pulse_flags_only_proofs_still_waiting_even_across_the_window(self):
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats, lane_flags
+
+        self.reserve("A-1", "h-a1", minutes_ago=160)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=135)
+        self.post("RESUME", self.ORCH, to="h-a1", body="go", minutes_ago=60)
+        self.reserve("A-2", "h-a2", minutes_ago=100)
+        self.post("READY-PROOF", "h-a2", body="READY-PROOF", minutes_ago=90)
+        for hours in (1, 3):
+            stats = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=hours)
+            self.assertEqual(stats["open_proof_waits"], [90])
+            lane = dict(stats, plans={self.PLAN: stats}, open=1, cap=1, free=0, ready=0)
+            self.assertIn("PROOF WAITING: 1 READY-PROOF", " ".join(lane_flags(lane, hours)))
+
+    def test_inactive_queue_does_not_recommend_activation_or_filling_slots(self):
+        from task_flow import lane_flags
+
+        flags = lane_flags({"inactive": [140, 141], "plans": {}, "free": 4, "ready": 0}, 1)
+        self.assertEqual(len(flags), 1)
+        self.assertIn("standby", flags[0])
+        self.assertNotIn("run plan claim", flags[0])
 
     def test_pulse_counts_distinct_cards_by_plan_and_reports_incomplete_coverage(self):
         from task_flow import _pulse_cards

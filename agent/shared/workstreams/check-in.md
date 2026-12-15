@@ -32,6 +32,8 @@ Read the governing release and brief before acting. Run from astrid-dev main wit
 | Which card needs me? | `task ready <plan>` and `task ready <plan> --held` for an active plan | Check dependencies, review rows, holders and the exact post requiring a response. Reconcile with actual receipts before changing custody. |
 | No dispatcher? | [Manager supervision](../../roles/orchestrator/supervise-check-in.md), plan boards, task rows, PRs and CI | Account for manager-led plans separately. They do not appear in release pulse. Count verified starts and acceptances on their boards. Report missing evidence as unknown. |
 
+Use only the tools for your role and mode. On an ordinary wake, read the current grant and continue. Never replay a RESUME, set up a second timer or issue a claim because a report shows an inactive queue. For a manager lane skip lane pulse and flow. If the owner asks a direct question, answer it in the requesting conversation.
+
 **Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py whoami`. Preview a lane report with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Verify destination, header, [flags](flags.md#counts) and numeric cursors before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For replies include `--reply-to <id>`. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
 
 ### Schedule and resume
