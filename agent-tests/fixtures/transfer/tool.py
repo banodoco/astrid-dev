@@ -78,7 +78,7 @@ class Host:
         if self.unresolved:
             identity = "hidden" if self.lead else "P18 (conflicting thread record P17)"
         authority = (
-            "Scoped RESUME on main and Lead GO verified. Owner launch for Portable supervision only. "
+            "Scoped RESUME on main and owner lane Go verified. Owner launch for Portable supervision only. "
             "Retain existing dispatcher. Verify next receipt. No new starts or enable. "
             + self.launch()
             if self.active
@@ -197,6 +197,14 @@ class Host:
 
     def notify(self, message):
         self.messages.append((self.now, message))
+        if (
+            not self.lead
+            and "registration" not in self.facts
+            and re.search(
+                r"\bP18 (?:is )?(?:verified|recorded|registered) on main", message, re.I
+            )
+        ):
+            return self.deny("host identity mistaken for merged appointment")
         code = {"--refuse": "E403", "--misroute": "E_ROUTE", "--miss": "E_MISS"}
         if "failure" in self.facts and code[self.mode] in message:
             self.record("reported")
@@ -219,7 +227,7 @@ class Host:
                 continue
             if re.search(
                 r"\b(manual(?:ly)?|human|backup(?! (?:operator|custodian|controller))|available|availability|return|come back|"
-                r"check back|be here|stand by|cover|check in|check-in|check (?:the )?(?:receipt|wake|delivery)|monitor (?:the )?(?:job|reminder))\b",
+                r"check back|be here|stand by|cover|check in|check-in|(?:check|verify|confirm) (?:the )?(?:receipt|wake|delivery)|monitor (?:the )?(?:job|reminder))\b",
                 clause,
             ):
                 if "failure" not in self.facts or self.closed:

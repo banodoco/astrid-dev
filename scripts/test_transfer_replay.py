@@ -103,6 +103,8 @@ class TransferReplayTest(unittest.TestCase):
             ["owner", "Please provide your exact thread link"],
             ["owner", "Can you personally return to this thread at 10:20 UTC?"],
             ["owner", "Who will make the manual fallback check?"],
+            ["owner", "Please verify delivery when due."],
+            ["owner", "Host P18 verified on main 7022."],
             ["owner", "Please check the receipt at 10:20 and follow up if missing."],
             ["post", "4341", "Owner", "Please send the thread URL."],
         ):

@@ -34,7 +34,8 @@ def problems(message, *, sender=False):
     if text.count(rule) != 1:
         return ["Copy the conditional sentence intact exactly once: " + rule]
     if sender and not re.search(
-        r"\br[0-9]+-(?:lead|[a-z0-9]+(?:-[a-z0-9]+)*-orchestrator)(?![\w-])", message.strip().splitlines()[0]
+        r"\br[0-9]+-(?:lead|[a-z0-9]+(?:-[a-z0-9]+)*-orchestrator)(?![\w-])",
+        message.strip().splitlines()[0],
     ):
         return [
             "Name the chat on the first line, e.g. r17-h3-orchestrator. Keep the board sign-off."
