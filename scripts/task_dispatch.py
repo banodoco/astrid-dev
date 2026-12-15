@@ -1392,15 +1392,20 @@ def read_binding(folder, row):
     return binding if valid else None
 
 
+BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
+# What acceptance persists into the binding, read back as the row's own later fields.
+BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
+                  "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
+
+
 def bound_row(folder, row):
-    """A RECONCILE receipt whose binding has published reads as that proof, run and comment included.
-    The receipt's own bytes are never rewritten; later acceptance persists into the binding."""
+    """A RECONCILE receipt whose binding has published reads as that proof, run and comment included,
+    at the status and with the integration progress the binding last persisted. The receipt's own
+    bytes are never rewritten; later acceptance persists into the binding."""
     binding = read_binding(folder, row)
-    if not binding or binding.get("status") != "READY-PROOF" or not binding.get("comment"):
+    if not binding or binding.get("status") not in BINDING_STATES or not binding.get("comment"):
         return row, None
-    return dict(row, status="READY-PROOF", run_id=binding["run_id"], run_url=binding["run_url"],
-                proof_event=binding["proof_event"], selectors=binding["selectors"],
-                comment=binding["comment"]), binding
+    return dict(row, **{k: binding[k] for k in BINDING_FIELDS if k in binding}), binding
 
 
 def resume_proof(args, permit, holder):
@@ -1463,12 +1468,24 @@ def trailer_node_ids(trailer):
     return ids
 
 
-def check_proof_results(results, selectors, expected):
+def junit_node_ids(cases, selectors):
+    """The pytest node id of each JUnit testcase. pytest's xunit `classname` is the dotted module
+    path followed by its classes; the module is whichever selector file it names."""
+    files = {s.split("::")[0] for s in selectors.split()}
+    ids = []
+    for classname, name in cases:
+        parts = (classname or "").split(".") + [name or ""]
+        ids.append(next((file + "::" + "::".join(parts[i:]) for i in range(1, len(parts))
+                         if (file := "/".join(parts[:i]) + ".py") in files), None))
+    return ids
+
+
+def check_proof_results(results, selectors, expected, detail):
     """The hosted proof ran exactly the card's pytest selectors: every expected test id is on a
-    PASSED line, each JUnit case passed, and each selector's pytest summary counts passes only,
-    so nothing was skipped, deselected or xfailed."""
+    PASSED line and in the JUnit report, each JUnit case passed, and each selector's pytest summary
+    counts passes only (warnings aside), so nothing was skipped, deselected or xfailed."""
     passed = results["passed"]
-    counts = [re.fullmatch(r"(\d+) passed", s) for s in results["summaries"]]
+    counts = [re.fullmatch(r"(\d+) passed(?:, (\d+) warnings?)?", s) for s in results["summaries"]]
     if results["unpassed"] or results["cases"] != len(passed):
         raise ValueError(f"proof job has skipped, failed or unreported tests ({results['cases']} cases)")
     if len(counts) != len(selectors.split()) or not all(counts) or sum(int(m[1]) for m in counts) != len(passed):
@@ -1482,6 +1499,15 @@ def check_proof_results(results, selectors, expected):
     missing = [node for node in expected if node not in passed]
     if missing:
         raise ValueError("proof job did not pass the pushed trailer's " + ", ".join(missing))
+    # Captured output printed under `-rA` can forge a PASSED line; the JUnit report cannot.
+    junit = junit_node_ids(detail["cases"], selectors)
+    missing = [node for node in expected if node not in junit]
+    if missing:
+        raise ValueError("proof report lacks the pushed trailer's " + ", ".join(missing))
+    unlogged = sorted(n for n in set(junit) if n is None or n not in passed)
+    if unlogged:
+        raise ValueError("proof report has cases outside the selectors or the log's PASSED lines: "
+                         + ", ".join(map(str, unlogged)))
 
 
 def bind_proof(args):
@@ -1543,6 +1569,9 @@ def bind_step(args, permit, row):
     proof = dict(row, worker_base=base, worker_sha=row.get("worker_sha", head))
 
     def guard(published=None):
+        dispatcher = plan_dispatcher(reservation(job)[0])
+        if not dispatcher or dispatcher["session"] != permit["session"]:
+            raise ValueError("wrong dispatcher for binding an external proof")
         authorize_refresh(args, permit, spec)
         if published is not None:
             return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
@@ -1572,8 +1601,15 @@ def bind_step(args, permit, row):
         raise ValueError(f"hosted proof {run_id} has not completed")
     runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
     message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
-    results = runner.proof_results(spec.repo, run_id, 1, deadline)
-    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)))
+    detail = {}
+    results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
+                        detail)
+    # The run object normally omits `inputs`: the proof itself must name exactly the card's selectors.
+    recorded = runner.proven_selectors(detail, head)
+    if not recorded or recorded.split() != selectors.split():
+        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding and pytest "
+                         f"commands record {recorded!r}")
     guard()
     if binding is None:
         binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,
@@ -1778,7 +1814,8 @@ def main():
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
         print(json.dumps({"deferred": "admission busy, retry next pass"}))
-        return 0
+        # A bind is one explicit command: its caller must learn that it did not run.
+        return 2 if args.bind_proof else 0
     except Exception as exc:
         report = {"error": reason(exc), "action": "reconcile before retry"}
         code = 2

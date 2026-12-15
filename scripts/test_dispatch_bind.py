@@ -1,4 +1,6 @@
 """Binding a RECONCILE receipt to a separately dispatched, exact-head hosted proof."""
+import contextlib
+import fcntl
 import hashlib
 import io
 import json
@@ -21,7 +23,9 @@ SKIPPED = ('<testcase classname="tests.test_inputs" name="test_two">'
            '<skipped type="pytest.skip"/></testcase>')
 XML = f'<testsuites><testsuite name="tests/test_inputs.py" tests="2">{CASE_ONE}{CASE_TWO}</testsuite></testsuites>'
 STAMP = "2026-12-15T10:00:00.1234567Z "
+INVOCATION = f"{STAMP}##[group]Run python -m pytest {SELECTORS} --junitxml=proof.xml\n"
 LOG = (f"{STAMP}Running {SELECTORS}\n"
+       f"{INVOCATION}"
        f"{STAMP}PASSED tests/test_inputs.py::test_one\n"
        f"{STAMP}PASSED tests/test_inputs.py::test_two\n"
        f"{STAMP}========== 2 passed in 0.10s ==========\n")
@@ -88,6 +92,7 @@ class BindProofTests(unittest.TestCase):
         self.stub(d.dev, "_dev_comments", self.comments)
         self.run, self.job = dict(RUN_INFO), dict(JOB)
         self.artifacts, self.xml, self.log = [dict(ARTIFACT)], XML, LOG
+        self.source_binding = None  # The artifact's `source-binding.json`, when the run records one.
         self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
         self.stub(d.runner, "_proof_download", side_effect=self.download)
         self.post = Mock(side_effect=self.comment)
@@ -109,6 +114,8 @@ class BindProofTests(unittest.TestCase):
             archive = io.BytesIO()
             with zipfile.ZipFile(archive, "w") as z:
                 z.writestr("proof-1.xml", self.xml)
+                if self.source_binding is not None:
+                    z.writestr("reports/source-binding.json", json.dumps(self.source_binding))
             return archive.getvalue()
         self.assertEqual(endpoint, "actions/jobs/5/logs")
         return self.log.encode()
@@ -121,6 +128,20 @@ class BindProofTests(unittest.TestCase):
 
     def record(self):
         return json.loads(self.binding.read_text())
+
+    def proof_of(self, node_ids, selectors):
+        """The log and JUnit report of a proof run of exactly these node ids, run as `selectors`."""
+        cases = []
+        for node in node_ids:
+            path, *names = node.split("::")
+            classname = ".".join([path[:-3].replace("/", ".")] + names[:-1])
+            cases.append(f'<testcase classname="{classname}" name="{names[-1]}" time="0.1"/>')
+        xml = f'<testsuites><testsuite name="pytest" tests="{len(node_ids)}">{"".join(cases)}</testsuite></testsuites>'
+        log = (f"{STAMP}##[group]Run python -m pytest {selectors} --junitxml=proof.xml\n"
+               + "".join(f"{STAMP}PASSED {node}\n" for node in node_ids)
+               + f"{STAMP}========== {len(node_ids)} passed in 135.66s (0:02:15) ==========\n")
+        self.xml, self.log = xml, log
+        self.source_binding = dict(head_sha=self.head, selectors=selectors.split())
 
     def refused(self, message):
         """A refusal names its reason and leaves the receipt, the binding and the board as they were."""
@@ -373,6 +394,156 @@ class BindProofTests(unittest.TestCase):
             self.assertEqual(d.main(), 0)
         run.assert_called_once()
 
+    def test_cli_bind_exits_nonzero_when_a_lock_is_busy(self):
+        complete = ["task_dispatch.py", "--bind-proof", self.key, "--run-id", str(RUN), "--holder", self.holder,
+                    "--permit", str(self.permit_file), "--state-dir", str(self.args.state_dir),
+                    "--base-dir", str(self.args.base_dir)]
+        deferred = {"deferred": "admission busy, retry next pass"}
+        for lock_name in ("admission.lock", self.holder + ".proof.lock"):
+            with self.subTest(lock=lock_name), (self.args.state_dir / lock_name).open("a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                out = io.StringIO()
+                with patch("sys.argv", complete), contextlib.redirect_stdout(out):
+                    self.assertEqual(d.main(), 2)
+                self.assertEqual(json.loads(out.getvalue()), deferred)
+                self.assertFalse(self.binding.exists())
+        with patch("sys.argv", complete), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(self.record()["status"], "READY-PROOF")
+
+    def test_bind_refuses_another_dispatcher_session(self):
+        dispatcher = d.dev._dev_dispatcher
+        for other in (dict(session="other"), None):
+            with self.subTest(dispatcher=other):
+                dispatcher.return_value = other
+                self.refused("wrong dispatcher")
+                self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
+        dispatcher.return_value = dict(session="deploy")
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+
+    def test_refuses_a_run_that_does_not_prove_the_cards_selector(self):
+        """The run object omits `inputs`: a proof of other node ids or of a class is refused."""
+        self.run.pop("inputs")
+        eleven = [f"tests/test_inputs.py::test_{n}" for n in range(11)]
+        grouped = ["tests/test_inputs.py::TestInputs::test_one", "tests/test_inputs.py::TestInputs::test_two"]
+        for node_ids, selectors in ((eleven, " ".join(eleven)), (grouped, "tests/test_inputs.py::TestInputs")):
+            with self.subTest(selectors=selectors):
+                self.proof_of(node_ids, selectors)
+                self.message = f"Update\n\nProof: {' '.join(node_ids)}\n"
+                self.refused("proof selector is not proven")
+                self.assertFalse(self.binding.exists())
+        # Nothing in the proof names its selectors: the run object alone cannot.
+        self.xml, self.log, self.source_binding = XML, LOG.replace(INVOCATION, ""), None
+        self.message = f"Update\n\nProof: {TRAILER}\n"
+        self.refused("proof selector is not proven")
+        # A record for another head proves nothing.
+        self.source_binding = dict(sha="c" * 40, selectors=SELECTORS)
+        self.refused("proof selector is not proven")
+        # Results that look right do not outweigh a record naming other selectors.
+        self.source_binding = dict(head_sha=self.head, selectors=TRAILER.split())
+        self.refused("proof selector is not proven")
+        self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
+
+    def test_artifact_source_binding_proves_the_whole_file_selector(self):
+        self.run.pop("inputs")
+        self.source_binding = dict(head_sha=self.head, selectors=SELECTORS)
+        self.log = LOG.replace(INVOCATION, "")  # No command line: only the artifact names the selectors.
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual(self.record()["selectors"], SELECTORS)
+
+    def test_command_line_proves_the_whole_file_selector(self):
+        self.run.pop("inputs")
+        # No source-binding: only the logged command names the selectors.
+        self.log = LOG.replace(INVOCATION, f"{STAMP}python3 -m pytest -q {SELECTORS} --junitxml=proof.xml\n")
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+
+    def test_summaries_may_count_warnings_and_a_clock_but_nothing_else(self):
+        self.log = LOG.replace("2 passed in 0.10s", "2 passed, 2 warnings in 135.66s (0:02:15)")
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        results = dict(cases=2, unpassed=0, passed=TRAILER.split())
+        detail = dict(cases=[("tests.test_inputs", "test_one"), ("tests.test_inputs", "test_two")])
+        for summary in ("2 passed, 1 warning", "2 passed"):
+            with self.subTest(summary=summary):
+                d.check_proof_results(dict(results, summaries=[summary]), SELECTORS, TRAILER.split(), detail)
+        for summary in ("2 passed, 1 skipped", "1 passed, 1 xfailed", "2 passed, 3 deselected",
+                        "1 passed, 1 error", "2 warnings", "2 passed, 1 failed", "0 passed, 2 warnings"):
+            with self.subTest(summary=summary), self.assertRaisesRegex(ValueError, "not passes only"):
+                d.check_proof_results(dict(results, summaries=[summary]), SELECTORS, TRAILER.split(), detail)
+
+    def test_junit_report_not_printed_output_decides_what_passed(self):
+        """Under `-rA`, output a test prints is logged like pytest's own PASSED lines."""
+        other = '<testcase classname="tests.test_inputs" name="test_other" time="0.1"/>'
+        forged = (f"{STAMP}PASSED tests/test_inputs.py::test_one\n"
+                  f"{STAMP}PASSED tests/test_inputs.py::test_two\n"  # Printed by test_one's captured output.
+                  f"{STAMP}========== 2 passed in 0.10s ==========\n")
+        self.xml, self.log = XML.replace(CASE_TWO, other), forged
+        self.refused("proof report lacks the pushed trailer's tests/test_inputs.py::test_two")
+        self.message = f"Update\n\nProof: tests/test_inputs.py::test_one\n"
+        self.refused("cases outside the selectors or the log's PASSED lines: tests/test_inputs.py::test_other")
+        self.assertFalse(self.binding.exists())
+        ids = d.junit_node_ids([("tests.test_inputs", "test_one"), ("tests.test_inputs.TestInputs", "test_two"),
+                                ("tests.other", "test_x")], "tests/test_inputs.py tests/test_inputs.py::TestInputs")
+        self.assertEqual(ids, ["tests/test_inputs.py::test_one", "tests/test_inputs.py::TestInputs::test_two", None])
+        detail = dict(cases=[("tests.test_inputs", "test_one"), ("tests.test_inputs", "test_two")])
+        d.check_proof_results(dict(cases=2, unpassed=0, passed=TRAILER.split(), summaries=["2 passed"]), SELECTORS,
+                              TRAILER.split(), detail)
+
+    def test_bound_proof_finishes_integration_after_the_base_moves(self):
+        d.bind_proof(self.args)
+        self.grant.update(integration="clean", accept_sha=self.head)
+        self.permit_file.write_text(json.dumps(self.permit))
+        report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
+                      brief_sha256=self.permit["brief_sha256"], candidates=[], attention=[], holds=[])
+        args = SimpleNamespace(state_dir=self.args.state_dir, execute=self.permit_file, plan=int(self.spec.plan),
+                               lane=None, base_dir=self.args.base_dir, limit=3, muse_cli_login=True)
+        self.stub(d, "current")
+        self.stub(d, "queue", report)
+        self.stub(d, "check_upstream")
+        self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session=self.holder),
+                  (None, self.spec.repo, self.branch, self.head, f"{SELECTORS} ({self.run_url})", "none")))
+        self.stub(d, "clean_forward", ("d" * 40, None))
+        self.stub(d.runner, "push_focus", 11)
+        green = self.stub(d.runner, "focus_green", True)
+        self.stub(d.runner, "dispatch_focus")
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
+        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+        self.remote.return_value = "c" * 40
+        d.tick(args)
+        binding = self.record()
+        self.assertEqual({k: binding[k] for k in ("status", "forward_sha", "forward_base", "forward_event")},
+                         dict(status="PROVING", forward_sha="d" * 40, forward_base="c" * 40, forward_event="push"))
+        self.assertIsNone(binding["forward_run"])
+        self.assertEqual(d.receipts(self.args.state_dir), [self.row])
+        # The next pass reads PROVING and its merge back from the binding and finishes.
+        d.tick(args)
+        self.assertEqual((self.record()["status"], self.record()["forward_run"], self.record()["closure_pr"]),
+                         ("ACCEPTED", 11, "pr"), self.record().get("reason"))
+        invoke.assert_called_once()
+        self.assertEqual(invoke.call_args.args[2][-4:], ["--forward-merge", "d" * 40, "--forward-run", "11"])
+        self.assertEqual(green.call_args.kwargs["event"], "push")
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.assertEqual(d.bound_row(self.args.state_dir, self.row), (self.row, None))  # ACCEPTED binds no more
+
+    def test_bound_row_reads_back_the_binding_integration_fields(self):
+        updated = "2099-01-01T00:00:00+00:00"
+        for status in ("READY-PROOF", "INTEGRATING", "PROVING"):
+            binding = dict(status=status, comment="x", run_id=RUN, run_url=self.run_url, holder=self.holder,
+                           proof_event="workflow_dispatch", selectors=SELECTORS, plan=self.spec.plan,
+                           card=self.spec.card, repo=self.spec.repo, head_sha=self.head, base_sha=self.base,
+                           receipt_sha256=hashlib.sha256(self.original).hexdigest(), forward_sha="d" * 40,
+                           updated=updated)
+            with self.subTest(status=status):
+                d.save(self.binding, binding)
+                row, found = d.bound_row(self.args.state_dir, self.row)
+                self.assertEqual((row["status"], row["forward_sha"], row["updated"], row["comment"]),
+                                 (status, "d" * 40, updated, "x"))
+                self.assertEqual(found["status"], status)
+                self.assertEqual(self.row["status"], "RECONCILE")  # The receipt itself is untouched.
+        d.save(self.binding, dict(binding, status="ACCEPTED"))
+        self.assertEqual(d.bound_row(self.args.state_dir, self.row), (self.row, None))
+
 
 class TrailerNodeIdTests(unittest.TestCase):
     def test_node_ids_follow_the_workflow_rule(self):
@@ -408,3 +579,22 @@ class ProofResultsTests(unittest.TestCase):
                 patch.object(ember_runner, "_proof_download"):
             with self.assertRaisesRegex(ember_runner.ProofUnavailable, "no unique focused-proof-99901-1"):
                 ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+
+    def test_command_lines_and_source_binding_record_the_selectors(self):
+        import ember_runner
+        log = (f"{STAMP}##[group]Run python -m pytest tests/a.py::test_x --junitxml=r.xml\n"
+               f"{STAMP}shell: bash --noprofile --norc -e -o pipefail tests/a.py\n"
+               f"{STAMP}/usr/bin/env python3 -m pytest -q tests/a.py tests/b.py -p no:cacheprovider\n"
+               f"{STAMP}Running tests/a.py\n"
+               f"{STAMP}PASSED tests/a.py\n")
+        self.assertEqual(ember_runner.pytest_selectors(log),
+                         [["tests/a.py::test_x"], ["tests/a.py", "tests/b.py"]])
+        self.assertEqual(ember_runner.pytest_selectors(""), [])
+        head = "b" * 40
+        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=dict(sha=head, selectors=["tests/a.py"]),
+                                                           commands=[["tests/b.py"]]), head), "tests/a.py")
+        # A record for another head, or not an object, falls back to the commands.
+        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=dict(head_sha="c" * 40, selectors="x"),
+                                                           commands=[["tests/b.py"]]), head), "tests/b.py")
+        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=[head], commands=[]), head), None)
+        self.assertIsNone(ember_runner.proven_selectors(dict(source_binding=None, commands=[]), head))

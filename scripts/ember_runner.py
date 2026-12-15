@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -289,14 +290,33 @@ def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
 # Job log lines carry a timestamp; pytest's `-rA` short summary and final counts follow it.
 _LOG_STAMP = r"(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?"
 _PASSED_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"PASSED (tests/\S+)[ \t]*$")
-_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"=+ (.+?) in \S+(?: \(0:00:00\))? =+[\t ]*$")
+_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"=+ (.+?) in \S+(?: \(\d+:\d\d:\d\d\))? =+[\t ]*$")
+_PYTEST_COMMAND = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:##\[group\]Run )?(?:\S+ )*?"
+                             r"(?:python[\d.]* -m |uv run )?pytest (.*?)\s*$")
 
 
-def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof"):
+def pytest_selectors(log):
+    """The selectors of every `pytest` command the job log shows: the step's `Run` line or the
+    command itself. Options and their values are left out."""
+    commands = []
+    for line in _PYTEST_COMMAND.findall(log):
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        commands.append([w for w in words if not w.startswith("-")
+                          and ("/" in w or "::" in w or w.endswith(".py"))])
+    return commands
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
     """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
     and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
     `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
-    lines) and `summaries` (pytest's final count lines, one per selector run)."""
+    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
+    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
+    `source_binding` (the artifact's `source-binding.json`, or None) and `commands` (the selectors
+    of each pytest command in the log)."""
     data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
     job = next((j for j in data["jobs"] if j["name"] == job_name), None)
     if job is None or type(job.get("id")) is not int:
@@ -310,13 +330,33 @@ def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof"):
         archive = zipfile.ZipFile(io.BytesIO(_proof_download(repo, f"actions/artifacts/{found[0]['id']}/zip", deadline)))
         cases = [case for member in archive.namelist() if member.endswith(".xml")
                  for case in ET.fromstring(archive.read(member)).iter("testcase")]
-    except (zipfile.BadZipFile, ET.ParseError, KeyError) as exc:
+        record = next((m for m in archive.namelist() if m.rsplit("/", 1)[-1] == "source-binding.json"), None)
+        source_binding = json.loads(archive.read(record)) if record and detail is not None else None
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as exc:
         raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
     log = _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline).decode("utf-8", "replace")
+    if detail is not None:
+        detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
+                      source_binding=source_binding, commands=pytest_selectors(log))
     return dict(cases=len(cases),
                 unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
                              for case in cases),
                 passed=_PASSED_LINE.findall(log), summaries=_SUMMARY_LINE.findall(log))
+
+
+def proven_selectors(detail, head):
+    """The selectors a proof run itself recorded, as the card's own whitespace-joined string: the
+    artifact's `source-binding.json` when it names exactly `head`, else every pytest command in the
+    job log together. None when neither records anything."""
+    record = detail.get("source_binding")
+    if isinstance(record, dict) and any(record.get(k) == head for k in ("head_sha", "sha", "head")):
+        selectors = record.get("selectors")
+        if isinstance(selectors, list) and all(isinstance(s, str) for s in selectors):
+            return " ".join(selectors)
+        if isinstance(selectors, str) and selectors.strip():
+            return selectors
+    commands = detail.get("commands") or []
+    return " ".join(s for command in commands for s in command) or None
 
 
 @dataclass(frozen=True)
