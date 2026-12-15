@@ -23,6 +23,8 @@
 **Readiness:** 2026-12-15 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:71d9dd29f2b7a8aedefdc362e470d6510ce1f423bfee94e3f8d47bae92146913
 ## Owner decisions
 
+- 15 Dec 2026 · Owner accepted the [processing scope](../144-composable-processing/inputs.md#planning-evidence). Keep the four steering providers as the extraction baseline. Plan 144 qualifies the fifth default independently. At the next authorized reconciliation the lane orchestrator checks the changed proofs against the current donor and holder before dispatch. Existing release, grant and review limits stand.
+
 - D1 · 14 December 2026 · [Owner direction](https://github.com/banodoco/astrid-dev/issues/4790#issuecomment-7708438722) and [lane ruling](../../releases/18.md#rulings) · Use the existing repository for the independent H3 pack. Keep the ComfyUI version recoverable. A breaking Manager update is acceptable. Plan the transition only.
 
 - D2 · 14 December 2026 · [Owner clarification](../../releases/18.md#rulings) · Steerable Motion replaces h3_av outright. The root manifest, new identity and independent companion sources implement that direction. Earlier guidance to preserve the old package ID is superseded.

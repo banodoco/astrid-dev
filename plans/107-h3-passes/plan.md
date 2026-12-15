@@ -37,6 +37,14 @@ Plan 66 gives every H3 job a `passes[]` list and executes one pass. This plan ex
 - **Proof pack: MAINodes de-rope.** Jerk Oracle runs as an action after the base pass; Time Smear is a media transform that emits the time map; Exact Recover inverts it exactly, and Audio Recover softly; the second pass declares `denoise.start`.
 - **Recipes** for de-rope, edit-then-extend, refine, and Dials time curves carried correctly across passes.
 
+### Pass boundaries and reusable output
+
+Select admitted contributions separately for each pass. Resolve shared settings first and explicit pass overrides second. Inherit no provider implicitly. Validate references, clocks and conflicting writes per pass before execution. Preserve the existing single-pass result when no overrides are present.
+
+Describe input and output width, height, frame count, frame rate, audio presence, sample rate and selected time range. Check a transform’s declared changes before execution and measure the result. Initially reject spatial changes that lack a supported canvas and preservation policy. Keep exact picture and sample claims tied to the source. Accept bounded workload declarations from providers and show the total before consent.
+
+Publish the verified final media identity, selected range, measured properties and receipt through existing Astrid media operations. An independent workflow must be able to read it without graph internals. [Plan 144](../144-composable-processing/plan.md) also accepts existing takes and imports. Neither plan waits for the other. De-rope remains this plan’s proof. No new pass registry or arbitrary graph callbacks.
+
 **Not in this plan:**
 - a separate SIGMAS or NOISE socket (passes declare `denoise.start`);
 - a VAE or decode socket;
@@ -69,6 +77,7 @@ Start after Plan 66 CC-13 and CC-14, Plan 70's arrangements and Plan 67 CS-13 ha
 ## Completion
 
 CPU tests prove each of these:
+- Two distinct provider selections stay isolated. A fresh reader can use the verified output and its selected range without the generation graph. An unsupported canvas change fails before claim.
 - A two-pass job (generate, then re-denoise from `denoise.start` 0.55) runs from one request, with per-pass seeds and inputs in the receipt.
 - A de-rope job stretches, re-denoises and recovers with the pinned MAINodes nodes. The recovered video has the real delivered length, kept frames are byte-exact against the source, and recovered audio is labelled soft.
 - A wrong inverse length, a media transform without a time-map declaration, and a pass over its consented budget are each refused before claim.

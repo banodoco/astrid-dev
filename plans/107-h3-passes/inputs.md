@@ -28,6 +28,8 @@
 **Readiness:** 2026-12-09 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:703e6d85ba46067f8bdf9da192ce9fd2cd0adfc25caa4512bff669de53aeca03
 ## Owner decisions
 
+- 15 Dec 2026 · Owner accepted the [processing scope](../144-composable-processing/inputs.md#planning-evidence). Keep de-rope as the integration proof and expose verified output for independent processing. At the next authorized reconciliation the lane orchestrator checks the changed proofs against the current donor and holder before dispatch. Existing release, grant and review limits stand.
+
 None open. Recorded: 28 Nov 2026, the owner placed this project in Release 17 and confirmed that licensing is settled (all components used are open source).
 
 **Open question carried from Plan 66 (U4-R17.1 to U4-R17.3):** Release 16 does not carry three v1 behaviours: per-edit dialogue appended to the prompt, audio stem delivery and separate audio output. Does Plan 107 restore any of them? Default: no.
