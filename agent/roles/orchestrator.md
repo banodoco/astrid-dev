@@ -11,13 +11,15 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 ## Taking this role
 
+**What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.
+
 **Record.** You receive the launch. The creator prepares the message and checks for your first STATUS. Never rebuild or forward your own launch. The Lead or owner prepares the assignment in the lane brief’s **Orchestrator** header. Match the release Lanes row and reconcile active plan Owner lines naming the outgoing session. The owner gives the lane go and sends its launch.
 
 **First check.** If the message names only a release and there is no verified lane assignment, ask which lane and stop. Never guess from a session label or an open post. Open `releases/<N>.md` first. Read its pause, inventory, rulings and any linked handoff checklist. Follow the exact Lanes row to the brief, then check State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. In plan-manager mode an empty dispatcher list is expected, including when the orchestrator manages plans directly. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
-- **Vacant, paused or waiting.** A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
+- **Vacant, paused or waiting.** Finish any explicitly authorized handover work first. A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
 
   > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
 

@@ -89,6 +89,8 @@ This lane's decisions in force, current state only: when a ruling changes, rewri
 
 ## Launch
 
+For a restart, [assign the handover](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner) and [work the board history](../../agent/shared/workstreams/take-a-role.md#reconcile-the-board-history). Put executable changes in the owning task list. Pass the changed IDs, decision links and last checked post for each board.
+
 The creator [checks the handoff](../../agent/shared/workstreams/start-session.md#check-the-handoff). A replacement follows [Hand over a lane](../../agent/shared/workstreams/hand-over-a-lane.md). Identify which duties stay on their original host.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.

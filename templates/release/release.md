@@ -42,6 +42,8 @@ Verify [each scheduled depth](../../agent/shared/workstreams/check-in.md#depths)
 
 ## Lanes
 
+For a restart, [assign the handover](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner) and [work the board history](../../agent/shared/workstreams/take-a-role.md#reconcile-the-board-history). Put executable changes in the owning task list. Pass the changed IDs, decision links and last checked post for each board.
+
 | Lane | Plans | Brief | Board | Orchestrator |
 | --- | --- | --- | --- | --- |
 | <lane> | <plan numbers, in order> | `releases/NN/briefs/<lane>.md` | <board issue link> | <session id> |
