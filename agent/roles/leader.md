@@ -23,7 +23,7 @@ Own approved Astrid release and cross-project outcomes. Clear shared obstacles, 
 
 **Next action within your authority**
 
-[Run a Lead check-in](leader/run-a-lead-check-in.md) · [Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
+[Run a Lead check-in](leader/run-a-lead-check-in.md) · [Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md) · [Restart a lane](../shared/workstreams/restart-a-lane.md)
 
 ## Lane handover
 
@@ -170,6 +170,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
 - [Release and lane delivery](otto:workstreams/release-lane-delivery)
   - [Pause a release](../shared/workstreams/pause-a-release.md)
+  - [Restart a lane](../shared/workstreams/restart-a-lane.md)
   - [Resume a release](../shared/workstreams/resume-a-release.md)
   - [Prepare a new release](../shared/workstreams/scope-release.md)
 - [Review an exact candidate](otto:workstreams/review)

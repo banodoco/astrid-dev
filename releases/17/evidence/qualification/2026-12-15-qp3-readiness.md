@@ -10,7 +10,7 @@ Current push CI https://github.com/banodoco/astrid-agent/actions/runs/4943878905
 
 QG-9: current CI [shard 5](https://github.com/banodoco/astrid-agent/actions/runs/49438789050/job/152182583932) passed `tests/test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result`; [shard 6](https://github.com/banodoco/astrid-agent/actions/runs/49438789050/job/152182584188) passed `tests/v10/test_domain_cli_projects_timelines.py::test_first_run_timeline_journey_uses_selection_recent_history_and_project_list`. The Lead's disposition closes QG-9 on watch; two passes are not proof of full comparison.
 
-[#812](https://github.com/banodoco/astrid-agent/pull/812) merged into release/17/main at 6f8d0f18. Its one-file test fix is present; exact targeted FX-1 post-merge test result remains to be independently recovered. It is not in the App's Agent source pin.
+[#812](https://github.com/banodoco/astrid-agent/pull/812) merged into release/17/main at 6f8d0f18. Its targeted FX-1 selector `tests/packs/h3_av/test_native_v2_contract.py::test_v2_audio_only_fails_before_graph_composition_on_actual_video_port` passed on frozen Agent `6f8d0f18` in [Lanes shard 3](https://github.com/banodoco/astrid-agent/actions/runs/49438788982/job/152182583053); the shard itself remained red. It is not in the App's Agent source pin.
 
 ## Q1 App failure-summary comparison
 
