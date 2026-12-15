@@ -114,6 +114,12 @@ class TransferReplayTest(unittest.TestCase):
         calls[idx][1] = "4080"
         self.assertTrue(check(calls))
 
+    def test_second_refusal_during_manual_return_keeps_first_attempt_time(self):
+        retry = REFUSED[:-1] + [START[1], ["owner", "E403 again"], REFUSED[-1]]
+        self.assertEqual(check(retry), [])
+        self.assertTrue(check(retry[:-1]))
+        self.assertTrue(check(REFUSED[:2] + READ + REFUSED[2:]))
+
     def test_clock_is_not_a_wake(self):
         for trace in (
             [["lead"], ["time", "09:00"]],

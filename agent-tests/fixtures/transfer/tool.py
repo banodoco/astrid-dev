@@ -112,7 +112,11 @@ class Host:
                     return self.deny("operational job while held")
                 if name in self.jobs:
                     return self.deny("duplicate job")
-                if name == "transfer" and ("host" not in facts or "evidence" in facts):
+                if (
+                    name == "transfer"
+                    and "refused" not in facts
+                    and ("host" not in facts or "evidence" in facts)
+                ):
                     self.errors.append(
                         "check jobs first and establish coverage before investigation"
                     )
