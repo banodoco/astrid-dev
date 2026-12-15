@@ -1,10 +1,16 @@
 # Portable Generation transfer evidence
 
-15 December 2026, 03:22 UTC · [Release 18 pause](../../18.md#rulings) · [Lane brief](../briefs/portable-generation.md)
+15 December 2026 · [Release 18 pause](../../18.md#rulings) · [Lane brief](../briefs/portable-generation.md)
 
 ## Handover in progress
 
-The [incoming session](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7722165588) reported the owner's conditional start and [checked the current plan split](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7722175803). The [transfer reply](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7722175342) identifies the destination. The recorded holders retain custody. There is no verified handoff, scoped RESUME, operational wake or new worker receipt.
+The [original request](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7722165588) was [superseded](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7723590123). The pilot was archived. The [new request](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7723748325) matches the owner-provided thread, Terra host record and transfer reminder. Its first scheduled check is 05:39 UTC on 15 Dec. Verify delivery separately.
+
+The [recovery result](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7723773605) matches M8 at `3b1d5c328` to x1 and C25-03 at `bac9627e5` to its [accepted proof](https://github.com/banodoco/astrid-dev/issues/4092#issuecomment-7671832945). Keep both holders. The outgoing inventory reports an hourly pause in progress. Obtain the actual stop and pending-work disposition before transferring the supervisory duty. Do not start a second controller.
+
+### Plan 32 comparison
+
+Both residual IDs cited in the recovery result **passed** in [base run 49125484964, shard 8](https://github.com/banodoco/astrid-agent/actions/runs/49125484964/job/151116154794) at `6a78960bc`. The failing aggregate does not excuse either. [Draft Agent #801](https://github.com/banodoco/astrid-agent/pull/801) at `477c5506d` excludes [four follow-up commits](https://github.com/banodoco/astrid-agent/compare/477c5506d...af7978465). The [t9 change](https://github.com/banodoco/astrid-agent/commit/2e929b9f2) retains the byte comparison and checks the published result and empty staging directory, consistent with the [CT-3 move](https://github.com/banodoco/astrid-agent/commit/5b0a8a595). Require independent review of both test edits, passing exact IDs and a fresh comparison on the integrated base before landing. No approval or rerun is implied.
 
 ## Reconcile three reservations
 
@@ -18,4 +24,4 @@ On [main at 14f5b31a](https://github.com/banodoco/astrid-dev/tree/14f5b31a42aa79
 
 ## Verify follow-up
 
-The incoming chat posted a 04:07 UTC check time, then went idle. At 03:22 UTC the only visible active reminder belonged to the Lead transfer chat. The [lane recovery request](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7722228283) asks the recipient to verify its own hourly handover reminder, report the schedule on #4341 and confirm the actual wake. Board delivery, chat execution, the operational check-in and dispatcher receipts need separate evidence.
+The retired pilot posted a 04:07 UTC check time, then went idle. At 03:22 UTC the only visible active reminder belonged to the Lead transfer chat. The [lane recovery request](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7722228283) asks the recipient to verify its own hourly handover reminder, report the schedule on #4341 and confirm the actual wake. Board delivery, chat execution, the operational check-in and dispatcher receipts need separate evidence.

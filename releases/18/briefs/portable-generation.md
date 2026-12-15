@@ -38,6 +38,8 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 ## Recovery
 
+**Incoming transfer holder, 15 Dec 2026.** [Terra on Codex Cloud](codex://threads/6b20c475-3228-83eb-a4b9-ba0ff03c2072) (`6b20c475-3228-83eb-a4b9-ba0ff03c2072`) owns evidence recovery for 25, 32, 34, 47 and 133 under the [owner assignment and registration request](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7723748325). [First result](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7723773605) · [custody checks](../evidence/portable-custody.md). The Lead verifies release of the outgoing orchestration duty before switching the signing role. Keep all five role-based plan owners, the single paused Claude dispatcher, its ledger, holders, rollback owner and independent reviewers unchanged. The transfer reminder grants no operational authority.
+
 The [release ruling](../../18.md#rulings) controls [resume](../../../agent/shared/workstreams/resume-a-release.md). Confirm the owner's scope, Lead RESUME on #4341 and #4080, verified handover and owner launch before restoring this lane. Preserve Release 17 priority, freezes and carve-outs.
 
 1. Reconcile the [pause inventory](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7678130826), #4081 and plan boards with [dispatcher state](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts), schedules, branches, proofs and spend. With the Lead and timeline-format check both hosts, permits and holders for 12 and 17. Hold both until any old writer has stopped, outstanding receipts agree and only timeline-format covers them. Refresh the scoped permit against the current brief.
