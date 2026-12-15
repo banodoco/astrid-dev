@@ -2,11 +2,13 @@
 
 15 December 2026 · [Release 18 pause](../../18.md#rulings) · [Lane brief](../briefs/portable-generation.md)
 
-## Handover in progress
+## Standby appointment
 
 The [original request](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7722165588) was [superseded](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7723590123). The pilot was archived. The [new request](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7723748325) matches the owner-provided thread, Terra host record and transfer reminder. Its first scheduled check is 05:39 UTC on 15 Dec. Verify delivery separately.
 
-The [recovery result](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7723773605) matches M8 at `3b1d5c328` to x1 and C25-03 at `bac9627e5` to its [accepted proof](https://github.com/banodoco/astrid-dev/issues/4092#issuecomment-7671832945). Keep both holders. The outgoing inventory reports an hourly pause in progress. Obtain the actual stop and pending-work disposition before transferring the supervisory duty. Do not start a second controller.
+The [recovery result](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7723773605) matches M8 at `3b1d5c328` to x1 and C25-03 at `bac9627e5` to its [accepted proof](https://github.com/banodoco/astrid-dev/issues/4092#issuecomment-7671832945). Keep both holders. The Lead accepts this recovery result. The next independent check is to map the four Plan 32 follow-ups to the remaining failures and the exact tests needing review.
+
+On 15 Dec the owner confirmed the former supervisor had fallen off and directed recovery to proceed. The new standby appointment supersedes the [previous supervisory assignment](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7662659198). The [outgoing inventory](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7678130826) reports the :56 UTC hourly trigger `trig_01LF1kF9tD1i96SPZmQ1obiF` being paused. Its final host state and pending runs remain unverified. Silence cannot establish a stop. Treat any later output from that duty as evidence for the Lead to reconcile. It cannot authorize action. Keep overlapping operational schedules and admissions held pending verified stop or exclusion. Do not start a second controller. The retained dispatcher, worker bindings, ledger, rollback owner and independent reviews stay separate.
 
 ### Plan 32 comparison
 
