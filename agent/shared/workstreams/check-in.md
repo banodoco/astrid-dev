@@ -111,6 +111,8 @@ In a lane run by a chat dispatcher, its orchestrator and dispatcher each check i
 
 ### Hourly
 
+For a Release Lead, [check each original ask](../../roles/leader/lane-orchestrators.md#reply-check) before handing off any repair. Confirm every active lane reported, even when its workers look healthy.
+
 For a dispatcher lane, [supervise at every wake](../../roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane). Run the hourly steps once when due, including just one lane STATUS. Use the same wake path even at a faster cadence.
 
 Pull main, re-read your master document, [choose the evidence](#choose-the-evidence), read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.

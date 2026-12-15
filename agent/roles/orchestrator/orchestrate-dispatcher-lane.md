@@ -36,8 +36,8 @@ Check the brief and the latest stop, go and activation messages first. On standb
 
 On the first authorized programmatic launch, establish two independent schedules. An approved interval alone proves neither is running. On takeover, [reconcile the existing host](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts) first. On an ordinary wake go straight to [supervision](#supervise-the-lane).
 
-1. **Your session** wakes at the brief’s parent or Hourly interval. Check for an existing wake, then [set and prove it on this host](../../shared/workstreams/check-in.md#host-setup-and-proof). In the first STATUS to the Lead on the lane board give the wake ID, next fire and stop condition. Mark each schedule **pending first fire** until you observe its own scheduled event. A manual pass cannot prove either timer.
-2. **The worker host** runs authorized batches. Check the existing timer, host state and receipts. Follow [the supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass) with the same state directory throughout. Preview, preflight the expiring permit, execute with limit one and confirm a real start or explain the hold. After reconciling the first pass, enable the approved repeat schedule if absent and verify its first automatic receipt. If no interval or host is authorized, report that gap. Never assume a timer was installed.
+1. **Your session** wakes at the brief’s parent or Hourly interval. Check for an existing wake, then [set and prove it on this host](../../shared/workstreams/check-in.md#host-setup-and-proof). Post the first STATUS to the Lead on the lane board now, before the first batch. Give the wake ID, next fire and stop condition, flags and numeric cursors. The first hourly report comes an hour later. Mark each schedule **pending first fire** until you observe its own scheduled event. A manual pass cannot prove either timer.
+2. **The worker host** runs authorized batches. Check the existing timer, host state and receipts. Follow [the supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass) with the same state directory throughout. Preview, preflight the expiring permit, execute with limit one and confirm a real start or explain the hold. Keep a new worker timer off until the first supervised pass is reconciled. Then enable the approved repeat schedule if absent and verify its first automatic receipt. If no interval or host is authorized, report that gap. Never assume a timer was installed.
 3. **Let the dispatcher work.** It handles eligible admissions between your wakes. Do not wake yourself for every batch, race it with manual launches or start a parallel queue. Stay available for [native handoffs](../../../docs/task-dispatch.md#bind-x-and-s-per-route) while supervising a native pass. You handle exceptions, proof, decisions and [the hourly lane report](#hourly-lane-report).
 
 ### Supervise the lane
@@ -53,16 +53,16 @@ Send [one flag](../../shared/workstreams/flags.md#raising-a-flag) per cause. Giv
 
 ### Hourly lane report
 
-After the first launch STATUS, post **one STATUS per hour on your own lane board**, addressed to the Lead, even on a quiet hour. Faster checks and urgent messages do not reset the hour. Check the last post before sending after a restart. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins). Write the actual counts and card IDs in the post, including zeroes. A list of checks performed cannot tell the Lead whether the lane moved. Keep the body within ten lines. For example:
+After the first launch STATUS, post **one STATUS per hour on your own lane board**, addressed to the Lead, even on a quiet hour. Faster checks and urgent messages do not reset the hour. Check the last post before sending after a restart. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins). Write the actual counts and card IDs in the post, including zeroes. A list of checks performed cannot tell the Lead whether the lane moved. Keep the body within ten lines. Fill in the window from the pulse header. The interval ends at the check-in, never at the next wake. Use this body structure:
 
 ```text
-12:00–13:00 UTC · at risk — dispatcher stopped on one route, independent work advancing
-Started 2 (201/A, 202/C) · accepted 1 (202/C) · one retry of 201/A
-Running 1/2 (201/A, holder and model) · ready not dispatched: 201/B, affected route
-Blocked 201/B — scheduler failed again after restart, Lead repairing, TOOL-FAULT <link>, recheck 13:10 UTC
-acted on: <ids> · verified C, preserved B's reservation · next: verify a fresh pass before admitting B
-flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gaps fixed 0
-cursor: <board and actual last comment id for each board read>
+<pulse window ending now> · <health and reason>
+<distinct cards line from pulse>
+Running <used/cap, holders and models> · ready not dispatched: <cards, free slots and reasons>
+Blocked <cards or none> · <cause, attempted fix, owner, escalation link and recheck time>
+acted on: <ids and actions> · next: <actor, next step and time>
+flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n>, doc gaps fixed <n>
+cursor: <each board number and actual last comment id read>
 ```
 
 Say healthy, at risk or blocked and why. Copy the last hour’s `distinct cards` line from `task pulse` and reconcile it with receipts. It counts each plan/card once per window and shows additional starts separately. The lane totals count events. Use the actual model and cap for each route. Mark partial coverage explicitly. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Use the [board preview and numeric cursors](../../shared/workstreams/check-in.md#choose-the-evidence) even in the first report. “Latest” cannot resume a cursor. Include `slot:` for chat lanes.

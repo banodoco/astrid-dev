@@ -109,6 +109,14 @@ Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose
 | Do records agree? | `python3 scripts/astrid_dev.py release status <N>` reconciles included plans. `--check` compares the Draft snapshot. `--refresh` writes it. Follow [reconciliation](../../shared/workstreams/release.md#reconcile-plan-status). |
 | Who owns incoming work? | `python3 scripts/astrid_dev.py release contributions <N>` lists outside requests, owners and next steps. It defaults to 21 days. |
 
+### Reply check
+
+Take urgent messages on arrival. Read `python3 scripts/boards.py health <N> --only unanswered` and the full inbox by cursor. Reconcile open links from lane reports. A newer ask can hide an older one.
+
+- **Each original ask gets a direct reply.** Before delegating a repair, answer its reporter on the original post with `reply_to` set to that post's ID. Give the repair owner, action, safe work to continue, next check time and the evidence to send back. A message to the repairer or a general STATUS leaves the reporter waiting.
+- Own [dispatcher faults and repeated blockers](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through verified lane progress. Decide authorized cross-plan pins and dependencies here. Route reserved decisions to the owner.
+- **Missing hourly STATUS?** Check the parent wake separately from the worker host, even if workers advanced. A healthy batch cannot prove that the orchestrator woke. Use [liveness](../../shared/run-contract.md#coordination-boards-and-check-ins) before replacing anyone.
+
 ## At each Lead check-in
 
 **Check in hourly, and decide on your own judgement.** Lanes come to you only for gates and load-bearing calls; the owner only for something extremely load-bearing or out of left field. Each morning, give the owner the links to your DECISION posts on the Lead board since the last morning. Send `N` subagents (Haiku, or Sonnet for a hard diagnosis) to find facts, and keep their conclusions, not their file dumps. When a lane asks something it could have decided, answer once and send every lane the ruling.
@@ -119,7 +127,7 @@ Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose
    python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
    ```
    Use `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Add manager-led results. Verify each lane’s distinct starts and acceptances against its board and account for every blocker.
-2. **Asks:** `boards.py health <N> --only unanswered`; answer or route each, by rule 8 of [Lead](../leader.md). Check the Lead inbox and open links in lane reports too. Decide cross-plan pins and dependencies here within the release grant. A newer ask can hide an older one. Take urgent messages on arrival. Own each [dispatcher fault or repeated blocker](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through resolution. Reply directly to the original ask before delegating. Give the repair owner, action, work that can continue, next check time and evidence the orchestrator should return. Confirm the lane actually moved after the fix. Keep unaffected work running. Route reserved decisions to the owner. If an active lane misses its hourly report, check its wake and worker host independently before assuming a quiet hour.
+2. **Close the loop on each ask** using the [reply check](#reply-check), including asks missing from the health filter. Apply [Lead rule 8](../leader.md) so the asker can resolve the next occurrence.
 3. **Gates and landings,** as below. Pull-request CI on a product repository may run only part of the suite: after each landing, compare the full post-merge run on `release/<N>/main` with the one before it.
 4. **Tools:** fix each tool fault found this hour by Dev PR with a test; file what you can't fix this hour as an astrid-dev issue.
 5. **Contributions:** `release contributions <N>`, acting on its flags.
