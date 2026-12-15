@@ -75,11 +75,13 @@ Report which result you delivered. Distinguish a draft, standby, a transfer in p
 
 ### Give the handover an owner
 
+Start every new Lead or lane message with a searchable thread name. Use `r<N>-lead` or `r<N>-<lane>-lane-lead` from the controlling release and lane key. Keep the existing board sign-off and verify the host ID separately. For example, “Name this chat `r17-h3-lane-lead`. I appoint you as Release 17 `h3-orchestrator`.” The brief still lives under Release 16. Use the same name when resuming the same chat.
+
 Draft one short message per receiving thread. For a lane aim for 100–150 words. Include only the current assignment, explicit powers and limits, where to start, and the first result due. Use the role, brief and [prepared board](#prepare-the-recipients-board) for everything the recipient can retrieve. Keep your checklist, inventory, commands and future launch instructions out of the paste. Use the owner’s voice and name the receiving thread as the actor.
 
 For a continuing transfer put the grant immediately after the appointment. Take the interval, expiry and cancellation terms from the user or release. Preserve narrower grants. A preparation request alone gives no timer authority.
 
-> I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through records checks and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Save this rule intact in the reminder. Only if scheduling fails, targets the wrong chat or misses a due wake, report the failure and renew a named manual UTC check until restored or expired.
+> Name this chat `<thread-name>`. I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through records checks and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Save this rule intact in the reminder. Only if scheduling fails, targets the wrong chat or misses a due wake, report the failure and renew a named manual UTC check until restored or expired.
 >
 > Open <role skill> at “Taking this role” with <brief on main>. Follow [Own the handover](take-a-role.md#own-the-handover). Start at <verified board link>. You own clearing transfer blockers within <authority>. Resolve <first outcome> and report evidence or the precise gap. <Who records the appointment and where.> Keep <holds>. I send the operational launch separately.
 

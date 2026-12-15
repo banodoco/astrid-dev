@@ -15,13 +15,19 @@ def sender_clause():
     return "Save this rule intact in the reminder. " + clause()
 
 
+def seeks_appointment(text):
+    return re.search(r"\b(request|seek|ask for) (?:\w+ ){0,2}(registration|standby|appointment)\b", text, re.I)
+
+
 def problems(message, *, sender=False):
     text = " ".join(message.split())
     rule = sender_clause() if sender else clause()
     if text.count(rule) != 1:
         return ["Copy the conditional sentence intact exactly once: " + rule]
+    if sender and not re.search(r"\br[0-9]+-(?:[a-z0-9-]+-lane-)?lead\b", message.strip().splitlines()[0]):
+        return ["Name the chat on the first line, e.g. r17-h3-lane-lead. Keep the board sign-off."]
     rest = text.replace(rule, "")
-    if re.search(r"\b(request|seek|ask for) (?:\w+ ){0,2}(registration|standby|appointment)\b", rest, re.I):
+    if seeks_appointment(rest):
         return ["An appointed recipient reports their ID and first result. The Lead records it."]
     if re.search(r"\b(manual(?:ly)?|human (?:backup|return)|named (?:person|return))\b", rest, re.I):
         return ["Remove the second fallback instruction outside the failure condition."]
