@@ -37,14 +37,19 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 - the evidence to read;
 - the path the report lands at.
 
+**For plans**, take the original goal, clarifications and baseline before the author's recommendation. For Deep, form an independent alternative first. Follow the [chosen scope](plan.md#steps). Narrow follows one question through its consequences. Standard and Deep take these steps in order. Other proposals use the applicable questions.
+
 **The reviewer asks:**
-- **Necessity:** what is still unsolved? Would reuse, a bounded fix or no change do?
-- **Ownership:** does an existing plan, path or authority already cover it?
-- **Simplicity:** what could disappear? Does each new process, migration or test earn its cost?
-- **Experience and cost:** will creators and weaker agents understand the choices, the failures and the recovery?
-- **Correctness:** is a failure, concurrency, consent, compatibility or recovery case missing? When ownership crosses a handoff, [trace the actual witnesses](plan.md#trace-ownership-across-a-handoff) in source and fixture. If the required witness dies, can another legally supply that proof under the agreed contract? Return any change to the guarantee to the owner. Try to disprove safety with a specific interleaving, such as a crash after acknowledgement or a writer waiting on a lock held by shutdown. Show the step that rules it out or the first unsafe outcome and the focused test that would expose it.
-- **Sequencing.** For plans, trace the [critical path](plan.md#write-the-task-list) within known lane and provider limits. Which cards can start together and which test proves their join? When a blocker is inserted, compare affected rows and downstream waits before and after. For each wait, cite the input consumed, shared write or decision it protects. Remove unsupported waits, including on preparation. Withhold the producer revision and verify that independent work can still start while its pin, landing and joined proof wait.
-- **Reviews, for a plan:** are they only at load-bearing stops (`RS`) and the end (`R`), each with a stated maximum? Is the total proportionate (0, 1, or 2–3, per the [run contract's guide](../run-contract.md#review-and-promotion-boundaries))? Is any review attached to a card merely because it is hard?
+
+1. **Purpose.** What is still unsolved? Would reuse, a bounded fix or no change do?
+2. **Design.** Does an existing plan, path or authority already cover it?
+   - **Simplicity:** what could disappear? Does each new process, migration or test earn its cost?
+   - **Experience and cost:** will creators and weaker agents understand the choices, the failures and the recovery?
+   - **Correctness:** is a failure, concurrency, consent, compatibility or recovery case missing? When ownership crosses a handoff, [trace the actual witnesses](plan.md#trace-ownership-across-a-handoff) in source and fixture. If the required witness dies, can another legally supply that proof under the agreed contract? Return any change to the guarantee to the owner. Try to disprove safety with a specific interleaving, such as a crash after acknowledgement or a writer waiting on a lock held by shutdown. Show the step that rules it out or the first unsafe outcome and the focused test that would expose it.
+3. **Delivery.** Check [sizing, expensive routes and review cost](plan.md#write-the-task-list). Derive the minimum review schedule independently. Trace the [critical path](plan.md#write-the-task-list) within known lane and provider limits. Which cards can start together and which test proves their join? When a blocker is inserted, compare affected rows and downstream waits before and after. For each wait, cite the input consumed, shared write or decision it protects. Remove unsupported waits, including on preparation. Withhold the producer revision and verify that independent work can still start while its pin, landing and joined proof wait.
+   - **Reviews, for a plan:** are they only at load-bearing stops (`RS`) and the end (`R`), each with a stated maximum? Is the total proportionate (0, 1, or 2–3, per the [run contract's guide](../run-contract.md#review-and-promotion-boundaries))? Is any review attached to a card merely because it is hard?
+
+4. **Synthesis.** Give one judgment across the tradeoffs. If an earlier assumption fails, revisit affected waits, tests and reviews. Distinguish demonstrated blockers from uncertainty and cost suggestions. Name what stays and what can go.
 
 **The verdict** uses the same words as a plan review. Return **HOLD** if any finding blocks, otherwise **ACCEPT**. Number every finding and give:
 - what is wrong, with the file and line or the commit;
