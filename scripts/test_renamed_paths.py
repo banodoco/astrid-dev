@@ -38,6 +38,7 @@ ALLOW = {
     ("checks.py", "_workspace_roots", "vision"): "declared path key iterated with relative_path",
     ("check_docs.py", "release_errors", "agent"): "product publication manifest field, not a folder",
     ("check_gap_boundaries.py", "affected_gaps", "vision/gaps"): "historical Git tree path before relocation",
+    ("ember_runner.py", "_source_binding_heads", "agent"): "source-binding.json checkouts field, not a folder",
 }
 
 

@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+import zipfile
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -269,6 +273,221 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, 
     if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
         raise ProofUnavailable(f"run {run_id} has unknown status")
     return False
+
+
+def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
+    """Bytes of one GitHub API download: an artifact archive or a job log."""
+    try:
+        result = subprocess.run(["gh", "api", f"repos/{repo}/{endpoint}"], capture_output=True,
+                                timeout=_remaining(deadline))
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    if result.returncode:
+        raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+    return result.stdout
+
+
+# Job log lines carry a timestamp; pytest's `-rA` short summary and final counts follow it.
+_LOG_STAMP = r"(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?"
+_STAMPED_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z (.*)")
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_PASSED_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"PASSED (tests/\S+)[ \t]*$")
+# The final counts, with or without pytest's `=` borders: `11 passed, 1 warning in 86.11s (0:01:26)`.
+_COUNT = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
+_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:=+ )?(" + _COUNT + r"(?:, " + _COUNT + r")*)"
+                           r" in [\d.]+s(?: \(\d+:\d\d:\d\d\))?(?: =+)?[\t ]*$")
+_PYTEST_COMMAND = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:##\[group\]Run )?(?:\S+ )*?"
+                             r"(?:python[\d.]* -m |uv run )?pytest (.*?)\s*$")
+_ENV_ENTRY = re.compile(r"  ([A-Za-z_][A-Za-z0-9_]*): ?(.*)")
+
+
+def pytest_selectors(log):
+    """The selectors of every `pytest` command the job log shows: the step's `Run` line or the
+    command itself. Options and their values are left out."""
+    commands = []
+    for line in _PYTEST_COMMAND.findall(log):
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        commands.append([w for w in words if not w.startswith("-")
+                          and ("/" in w or "::" in w or w.endswith(".py"))])
+    return commands
+
+
+def _log_lines(log):
+    """The job log as lines without ANSI escapes or the timestamp each line carries."""
+    return [_STAMPED_LINE.sub(r"\1", line) for line in _ANSI.sub("", log).splitlines()]
+
+
+def focused_selectors(log):
+    """The `PROOF_SELECTORS` of each `focused-proof.py` step the job log shows, proven by that step
+    alone: its `env:` block names them exactly once, its `PROOF_DESELECT` is empty, and the first
+    line after the step's `##[endgroup]` is `Running <the same selectors>`. A step that breaks one
+    of these is refused here. Returns `(proven, agent_shas)`: `proven` is those selectors per step,
+    or None when no step records selectors, and `agent_shas` holds the step's `FOCUSED_AGENT_SHA`
+    per proven step, or None for a step that records none."""
+    proven = []
+    agent_shas = []
+    lines = _log_lines(log)
+    for n, line in enumerate(lines):
+        if not line.startswith("##[group]Run ") or "focused-proof.py" not in line:
+            continue
+        end = next((i for i in range(n + 1, len(lines)) if lines[i] == "##[endgroup]"), None)
+        if end is None:
+            raise ProofError("the focused-proof step's ##[group] never closes")
+        env = lines[n + 1:end]
+        env = env[env.index("env:") + 1:] if "env:" in env else []
+        entries = [m.groups() for entry in env if (m := _ENV_ENTRY.match(entry))]
+        recorded = [value.split() for name, value in entries if name == "PROOF_SELECTORS"]
+        if not recorded:
+            continue
+        if len(recorded) != 1:
+            raise ProofError("the focused-proof step's env names PROOF_SELECTORS more than once")
+        wanted, = recorded
+        deselect = [value.strip() for name, value in entries if name == "PROOF_DESELECT"]
+        if len(deselect) != 1:
+            raise ProofError("the focused-proof step's env does not record one PROOF_DESELECT")
+        if deselect[0]:
+            raise ProofError(f"the focused-proof step deselected {deselect[0]}: "
+                             f"{' '.join(wanted)} was not proven as a whole")
+        if end + 1 >= len(lines) or lines[end + 1] != "Running " + " ".join(wanted):
+            shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
+            raise ProofError(f"the line after the focused-proof step is {shown!r}, not 'Running {' '.join(wanted)}'")
+        proven.append(wanted)
+        recorded_sha = {value.strip() for name, value in entries
+                        if name == "FOCUSED_AGENT_SHA" and value.strip()}
+        if len(recorded_sha) > 1:
+            raise ProofError("the focused-proof step's env names conflicting FOCUSED_AGENT_SHA values")
+        agent_shas.append(recorded_sha.pop() if recorded_sha else None)
+    return (proven or None), agent_shas
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
+    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
+    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
+    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
+    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
+    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
+    `source_binding` (the artifact's `source-binding.json`, or None), `commands` (the selectors of
+    each pytest command in the log), `focused` (the selectors of each proven `focused-proof.py`
+    step, or None) and `focused_agent_shas` (that step's `FOCUSED_AGENT_SHA` per proven step)."""
+    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+    job = next((j for j in data["jobs"] if j["name"] == job_name), None)
+    if job is None or type(job.get("id")) is not int:
+        raise ProofError(f"run {run_id} is missing the proof job")
+    name = f"focused-proof-{run_id}-{run_attempt}"
+    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+    found = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
+    if len(found) != 1:
+        raise ProofUnavailable(f"run {run_id} has no unique {name} artifact")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(_proof_download(repo, f"actions/artifacts/{found[0]['id']}/zip", deadline)))
+        cases = [case for member in archive.namelist() if member.endswith(".xml")
+                 for case in ET.fromstring(archive.read(member)).iter("testcase")]
+        record = next((m for m in archive.namelist() if m.rsplit("/", 1)[-1] == "source-binding.json"), None)
+        source_binding = json.loads(archive.read(record)) if record and detail is not None else None
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as exc:
+        raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
+    log = _ANSI.sub("", _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline)
+                    .decode("utf-8", "replace"))
+    if detail is not None:
+        focused, focused_agent_shas = focused_selectors(log)
+        detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
+                      source_binding=source_binding, commands=pytest_selectors(log),
+                      focused=focused, focused_agent_shas=focused_agent_shas)
+    return dict(cases=len(cases),
+                unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
+                             for case in cases),
+                passed=_PASSED_LINE.findall(log), summaries=_SUMMARY_LINE.findall(log))
+
+
+def _source_binding_heads(record):
+    """The agent heads a `source-binding.json` record names, in its top-level keys or under
+    `checkouts.agent`; empty when it is not an object or names none."""
+    if not isinstance(record, dict):
+        return set()
+    checkouts = record.get("checkouts")
+    agent = checkouts.get("agent") if isinstance(checkouts, dict) else None
+    agent = agent if isinstance(agent, dict) else {}
+    named = {record[k] for k in ("head_sha", "sha", "head") if isinstance(record.get(k), str)}
+    named |= {agent[k] for k in ("head", "expected") if isinstance(agent.get(k), str)}
+    return named
+
+
+def _recorded_selectors(record, head):
+    """The selectors the artifact's `source-binding.json` records for exactly `head`, else None.
+    A record naming any other agent head, in its top-level keys or under `checkouts.agent`, is
+    refused: whatever it proves, it is not this head."""
+    named = _source_binding_heads(record)
+    if any(sha != head for sha in named):
+        raise ProofError(f"the proof's source-binding.json names agent head {' '.join(sorted(named))}, "
+                         f"not {head}")
+    if not named:
+        return None
+    selectors = record.get("selectors")
+    if isinstance(selectors, list) and all(isinstance(s, str) for s in selectors):
+        return " ".join(selectors) or None
+    if isinstance(selectors, str) and selectors.strip():
+        return selectors
+    return None
+
+
+def _focused_steps(detail):
+    """(selector lists, agent shas) of the focused-proof steps a detail dict records: the selectors
+    per step, and that step's `FOCUSED_AGENT_SHA` per step (None when it records none)."""
+    steps = detail.get("focused") or []
+    selector_lists, step_shas = [], []
+    for step in steps:
+        sha = None
+        if isinstance(step, dict):
+            selectors = step.get("selectors") or step.get("selector") or []
+            sha = step.get("focused_agent_sha") or step.get("agent_sha") or step.get("sha")
+        elif isinstance(step, tuple) and len(step) == 2 and isinstance(step[0], (list, tuple)):
+            selectors, sha = step
+        else:
+            selectors = step
+        if isinstance(selectors, str):
+            selectors = selectors.split()
+        selector_lists.append(list(selectors or []))
+        step_shas.append(sha.strip() if isinstance(sha, str) and sha.strip() else None)
+    for key in ("focused_agent_shas", "focused_agent_sha", "agent_shas", "focused_shas"):
+        if detail.get(key) is not None:
+            raw = detail[key]
+            values = [raw] if isinstance(raw, str) else list(raw)
+            return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in values]
+    recorded = getattr(steps, "agent_shas", None) or getattr(steps, "focused_agent_shas", None)
+    if recorded is not None:
+        return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in recorded]
+    return selector_lists, step_shas
+
+
+def proven_selectors(detail, head):
+    """The selectors a proof run itself recorded, as the card's own whitespace-joined string. Each
+    source records them on its own: the artifact's `source-binding.json` when it names exactly
+    `head`, the job log's proven `focused-proof.py` steps and every pytest command in the log.
+    None when no source records anything; sources that disagree are refused. The proof must also
+    record the agent head it tested: either its `source-binding.json` names exactly `head`, or
+    every proven focused-proof step's `FOCUSED_AGENT_SHA` is `head`. A step recording any other
+    head, or a proof recording no head at all (pytest commands alone prove no head), is refused."""
+    commands = detail.get("commands") or []
+    focused_lists, focused_shas = _focused_steps(detail)
+    named = _source_binding_heads(detail.get("source_binding"))
+    sources = [_recorded_selectors(detail.get("source_binding"), head),
+               " ".join(s for command in commands for s in command) or None,
+               " ".join(s for step in focused_lists for s in step) or None]
+    wrong = sorted({sha for sha in focused_shas if sha and sha != head})
+    if wrong:
+        raise ProofError(f"the proof records no agent head {head}: its focused-proof step records "
+                         f"agent head {' '.join(wrong)}")
+    recorded = {tuple(s.split()) for s in sources if s}
+    if len(recorded) > 1:
+        raise ProofError(f"the proof's source-binding, focused-proof step and pytest commands disagree: "
+                         f"{sorted(' '.join(s) for s in recorded)}")
+    if named != {head} and not (focused_shas and all(sha == head for sha in focused_shas)):
+        raise ProofError(f"the proof records no agent head {head}: neither its source-binding.json "
+                         f"nor a focused-proof step's FOCUSED_AGENT_SHA names it")
+    return " ".join(recorded.pop()) if recorded else None
 
 
 @dataclass(frozen=True)
