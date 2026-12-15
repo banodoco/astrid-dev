@@ -8,6 +8,8 @@
 
 **Prior art:** [H3 manifest](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/pack.yaml#L27-L31) already owns the generation entry and recommends NKD. Isolated checks found missing external pack API compatibility, refused missing VibeComfy and rejected duplicate host IDs. A trial API declaration only passed the narrow compatibility check. [Plan 47](../47-pack-stress-tests/tasks.md) supplies the installer fixture pattern.
 
+**Guide-frame report (15 December 2026).** The owner asked how to use Ablejones’ node for degradation around a guide. [Hivemind and source trace](evidence/latent-masks.md) distinguish guide conditioning, native editing and provider masks. Capture the baseline during extraction. Any change to mask semantics or worker dependencies remains a separate proposal.
+
 **Approach:** Move the verified implementation to one root pack. Retire the donor name and organize modules by responsibility. Reuse the existing atomic installer with reviewed release snapshots. A second wrapper pack would duplicate identity. A Git submodule alone would leave the built-in imports and worker cache unchanged.
 
 **Challenge:** Reviewed — [prior host review](../140-h3-reference-controls/evidence/sense-check.md) called for observable worker switching. Track the split and its cross-plan dependencies in the [lane review](../../releases/18/evidence/scoping/steerable-motion.md).
