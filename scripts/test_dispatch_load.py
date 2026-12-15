@@ -28,7 +28,7 @@ class DispatchLoadTests(unittest.TestCase):
         # These fixtures have no plan folders; landing rows are covered in test_task_dispatch.
         self.stub(d, "landing_card", lambda *a: False)
         self.stub(d, "current", lambda: None)
-        self.stub(d, "free_window", lambda: None)
+        self.stub(d, "free_window", lambda timeout: None)
         self.stub(d, "remote_base", lambda *a: "a" * 40)
         self.stub(d, "acknowledge", lambda *a: None)
         self.stub(d, "claim", self.claim)
@@ -74,6 +74,7 @@ class DispatchLoadTests(unittest.TestCase):
             f"At most {cap} open writers and {starts} new starts.\n- **Ember:** on\n"
             "- **Programmatic dispatch:** on")
         (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / "releases/16.md").touch()
         (self.root / path).write_text(text)
         cards = {}
         template = test_ember_runner.EmberRunnerTests()._spec()
@@ -298,6 +299,20 @@ class DispatchLoadTests(unittest.TestCase):
         self.assertEqual(d.dispatch_mode("## Roles\n", None), "plan managers")
         stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
         self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat dispatcher")
+
+    def test_release_pause_overrides_running_go_for_lane_and_plan(self):
+        args = self.lane("demo", {10: "N"})
+        release = self.root / "releases/16.md"
+        release.write_text("# Release 16\n\n**Paused:** by owner\n## Rulings\n")
+        with patch.object(d.dev, "_dev_task_ready_run", side_effect=AssertionError):
+            for args.lane, args.plan in (("demo", None), (None, 10)):
+                self.assertIn("Release 16 paused", d.inspect_scope(args)["next_action"])
+                for report in (d.queue(args), d.tick(args)):
+                    self.assertIn("Release 16 paused", report["holds"][0])
+                    self.assertEqual(report["candidates"], [])
+                    self.assertNotIn("session", report)
+        release.write_text("## Rulings\n**Paused:** historical note\n")
+        self.assertTrue(d.queue(args)["candidates"])
 
     def test_old_deployer_line_still_dispatches(self):
         # A brief written before the rename keeps the Deployer label; it still reads.

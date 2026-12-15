@@ -2,8 +2,8 @@
 
 **Lane:** timeline-format
 **Releases:** 18
-**State:** running — standalone R18 build, bounded edits
-**Go:** Owner, 12 Dec 2026. Complete the independent Plan 129 build through OCD-12. The contract, corpus, identity and clocks are verified. Use the owner-approved public repository `banodoco/teimlein` and free hosted CI for development. Hold new starts through the handover checkpoint. After the assignment is confirmed, the wait is cleared on main and preflight passes, admit only OCD-9b. No Astrid release landing, product changes, migration or publication. Paid use is limited to the [Claude Code handover ruling](#standing-rulings) for X cards.
+**State:** running — suspended by the [Release 18 pause](../../18.md#rulings). No claims, starts, timers or spending while paused.
+**Go:** Owner, 12 Dec 2026, independent Plan 129 through OCD-12 with public `banodoco/teimlein` and free hosted CI. The Lead moved the scoped Agent work for 12 and 17 here on 13 December under owner delegation. Follow the [separate rulings](#standing-rulings) on writes, merges and X spending. Recover from the [pause inventory](#recovery) only after authorized resume. No migration or publication.
 **Orchestrator:** Claude Code Opus session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-format-orchestrator`, and `timeline-format-deployer-manager` for dispatch. Planning moved at the [23:34 UTC HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662081279) on 12 Dec 2026 (Lead [decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7661943453)). Execution moved at the [dispatch HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662517383) at 00:05:42 UTC on 13 Dec, under the owner's go and the Lead's [execution decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662404484), acknowledged with a matching preview in [STATUS](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662575720). That covers dispatch and reservations on [#4075](https://github.com/banodoco/astrid-dev/issues/4075), proof acceptance, verified merges into Teimlein `release/18/plan-129` only, and Plan 129's X ledger (USD 1,000, separate from Release 18's). Check-ins every 15 minutes. The same Claude session takes read-only preparation under the [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304). The Codex reminder is off. No automatic rollback or restart.
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, reading exact ranges under the [review workstream](../../../agent/roles/manager/review.md); it replaces native Astra from the execution move (owner, 13 Dec 2026). RS1 and R limits are unchanged.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
@@ -18,52 +18,61 @@ The whole build is here, including complex composition, alternatives and indepen
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | Text, inspection and portable render verified. OCD-9b waits for the handover assignment. | `banodoco/astrid-dev: release/18/plan-129`; `banodoco/teimlein: release/18/plan-129` |
+| [129 Open timeline format](../../../plans/129-open-creative-documents/plan.md) | 18 | OCD-12 accepted. Reconcile the final receipt only. | `banodoco/astrid-dev: release/18/plan-129`; `banodoco/teimlein: release/18/plan-129` |
 | [12 · Second engine](../../../plans/12-multiple-inference-routes/plan.md) | 18 | E1 after reviewed F3 lands, prior evidence is checked, CT-3 custody is resolved and the consumer replays the contract. W4 hands off the native entry | astrid-agent: `release/18/plan-12`; astrid-dev: `release/18/plan-12` |
 | [17 · Author a tool](../../../plans/17-vibecomfy-extensibility/plan.md) | 18 | The owner lifted the pause for this slice. Start after F3, E1 and W4 land and replay. PG17-4 freezes the example | astrid-agent: `release/18/plan-17`; astrid-dev: `release/18/plan-17` |
 
-Use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Keep planning and progress PRs on astrid-dev main. Use the upstream plan branch for implementation and [D13 and D14](../../../plans/129-open-creative-documents/inputs.md#owner-decisions) for the verified base and CI evidence. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
+For 129 only, use the [independent delivery precedent](../../17/briefs/workspaces.md#plans-and-order). Keep planning and progress PRs on astrid-dev main. Use the upstream plan branch for implementation and [D13 and D14](../../../plans/129-open-creative-documents/inputs.md#owner-decisions) for the verified base and CI evidence. Keep its artifacts independently installable. Do not cut Astrid product branches here. The product patch need not wait for package publication.
 
 ## Queue
 
-[Plan 129 execution units](../../../plans/129-open-creative-documents/tasks.md) own the work. The RS1 estimate is 52–75 engineering days, central 62, including investigation, comparison, demonstration and full handoff. Re-estimate after the design decision and demo. The five-day exercise may identify more design work.
+[129 · independent timeline](../../../plans/129-open-creative-documents/tasks.md) · [12 · second engine](../../../plans/12-multiple-inference-routes/tasks.md) · [17 · tool authoring](../../../plans/17-vibecomfy-extensibility/tasks.md)
+
+## Recovery
+
+Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../../agent/shared/workstreams/resume-a-release.md). Confirm the owner's scope, Lead RESUME on #4341 and #4074, verified handover and owner launch before restoring this lane. Preserve Release 17 priority, freezes and carve-outs.
+
+1. Reconcile the [pause inventory](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7678115533) with #4075, each plan board and [dispatcher state](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). With the Lead and portable-generation check both hosts, schedules, holders, permits and outstanding receipts for 12 and 17. Hold both until any old writer has stopped, retained work is accounted for and only timeline-format covers them. Refresh the scoped permit against the current brief.
+2. Recover the Lead’s parked [E1 head](https://github.com/banodoco/astrid-agent/commit/7488101504f317d35bb6d35169e17a67bc75959e) on `task/12/E1`. Verify [Plan 32 landing](https://github.com/banodoco/astrid-agent/pull/801), the prior GPU report review and the Lead’s merge of Agent `release/18/main` into `release/18/plan-12`. Merge the updated base into parked work, never rebase. First priority is the full [E1 proof rerun](../../../plans/12-multiple-inference-routes/tasks.md), including F3 replay, CT-3 custody and shipped-job integration. Reconcile cancelled checks. Keep explicit waits until evidence is recorded.
+3. After reviewed W4 lands and replays, hand it to portable-generation for IP2. Only then is 17/R18-0 eligible under [D1](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions). Return PG17-4 for IP4 and managed selection. Preserve the wider Plan 17 pause.
+4. Reconcile [129’s final report](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7678783583) with [OCD-12 acceptance](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7667473469). No repeat of OCD-9b, new review or publication. Keep the Release 19 watch read-only.
 
 ## Bounded edits
 
-Confirm the [dispatch assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7661689013) with the Lead and record the sole deployer before clearing the wait. This preparation transfers no duties.
-
-Build OCD-9b alone from the [verified plan tip](https://github.com/banodoco/teimlein/tree/5d4e344d8c2c9d7ab2a53cf40507798dbea41048) at `5d4e344d8c2c9d7ab2a53cf40507798dbea41048`. Verify the active role and routing records before admission. Preserve the current contract, examples, shared modules and test environment. Use §12 for atomic batch behavior. Its v0 catalogue omits a placement move, so test a guarded same-track move through the shared edit API and report it separately from wire compatibility. A move changes placement time without slipping the source or displacing a neighbour. Use §6.3 gap semantics. Preserve authored gap identity and optional data or refuse the edit. Never target a derived gap. Hold the demo until local and hosted verification on the merged plan tip.
+[OCD-9b](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7662869044) is complete. Retain the §12 atomic batch and §6.3 gap behavior as evidence. The guarded same-track move is callable through the shared edit API only. Preserve authored gap identity, placement and source semantics and distinguish that evidence from wire compatibility.
 
 ## How it runs
 
-**Option:** hosted with one [deployer](../../../agent/roles/dispatcher.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
+**Option:** hosted with one [programmatic dispatcher](../../../docs/task-dispatch.md) for this lane. The [dispatch instructions](../timeline-dispatch.md) govern each worker gate and the separate Release 19 watch.
 
-- **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability. Open the board and post the checks including evidence locations, independent repository decision status and which design tasks are permitted.
-- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Run only the admitted bounded edit card. Reconcile interfaces before parallel client and producer work. The owner authorized the full independent build. A local repository alone cannot satisfy hosted proof.
-- **Proof.** The orchestrator verifies each focused case on the merged task tree. The orchestrator reruns the published examples on a fresh CPU environment with pinned dependencies, no Astrid checkout or credentials. Verify decoded frames and audio, command results, hostile or missing input diagnostics and independent interpretation. Record any hardware-dependent claim left open.
-- **Reviews.** RS1 protects the grammar, extension boundary and implementation choice. R covers the combined standalone result before OCD-12. Record the agreed maxima in inputs before claiming work. Planning checks do not replace these reviews.
-- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). After delegation the orchestrator merges task branches. The orchestrator accepts one immutable candidate. Land independent code by the agreed upstream PR route. The Lead handles any release branch and the owner controls publication. Send the exact accepted package to both consumers.
+- **Start.** Verify preflight, one controller, board receipts, exact repository and base, free provider window and remaining review limits. Restore authorized check-ins and post STATUS. Paid work requires confirmed authority and limits in the Lead’s RESUME and a resumed lane STATUS.
+- **Dispatch.** Follow the [programmatic check-in](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) and [route bindings](../timeline-dispatch.md#model-binding-and-capacity). Preserve the distinct X ledgers and hold unsupported routes. Do not start a parallel queue or substitute another model.
+- **Proof.** For 12 and 17 follow the [Lead’s Agent ruling](#standing-rulings), including the hosted comparison. For 129 retain the verified independent CPU examples, decoded frames and audio, diagnostics, conformance evidence and hardware limits.
+- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The upstream task merge grant is confined to the Teimlein plan branch. Preserve the accepted package for both consumers. The Lead handles release landings and the owner controls publication.
+- **Reviews.** Keep independent reviews outside author permits. Plans 12 and 17 each allow one final R within the approved slice. Plan 129 used its one RS1 and both R rounds.
 - **Check-ins.** Follow [check-ins](../../../agent/shared/workstreams/check-in.md) and the schedule below once running.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 15 min, shared parent | Apply [D15](#editing-and-otio), report unresolved design choices and the first failing case | Lane closes or pauses |
+| Parent check-in | 15 min | Reconcile E1, handoffs, waits and proofs. Apply [D15](#editing-and-otio) to Plan 129 only | Lane closes or pauses |
 | Programmatic dispatch | When authorized, every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles
 
-- **Orchestrator:** accountable for 129, signs as above. One shared session handles both lanes using the separate lane identities. After activation it owns decisions, independent reviews and the final evidence package. It owns technical decisions. Under [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) the orchestrator may merge tasks only after verifying the R18 changes and only into the Teimlein plan branch `release/18/plan-129`.
-- **Deployer:** `timeline-format-deployer-manager`. Plans: 129. At most 3 open writers and 3 new starts per tick. Count all worker routes together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
+- **Orchestrator:** accountable for 129, 12 and 17. Follow [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) for Teimlein only. Preserve the Lead's Agent merge authority.
+- **Dispatcher:** `timeline-format-deployer-manager`. Plans: 129, 12, 17. At most 3 open writers and 3 new starts per tick. Count all plans and worker routes together. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [dispatcher #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
-- **Owner:** retains the decisions under Owner only. Owner approved at most one RS1 and two R rounds per plan on 12 Dec 2026. Only reviews within the current scope may start.
+- **Owner:** retains the decisions under Owner only. Keep the plan-specific review limits and consumed counts above.
 
-- **Manager board, Plan 129:** https://github.com/banodoco/astrid-dev/issues/4084
+- **Plan board, Plan 129:** https://github.com/banodoco/astrid-dev/issues/4084
+- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088
+- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090
 
 ## Editing and OTIO
 
@@ -105,11 +114,11 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
 ## Owner only
 
-- Go and work limits, v0 scope, independent repository and licensing, ongoing stewardship, review budget, costs, publication and any reduction in acceptance criteria. No user media, product writes or migration in this lane.
+- Go and work limits, v0 scope, independent repository and licensing, ongoing stewardship, review budget, costs, publication and any reduction in acceptance criteria. No user media or migration. Plan 129 authorizes no Astrid product writes. Plans 12 and 17 stay within their scoped Agent and records permissions.
 
 ## Launch
 
-The owner launched the shared parent on 12 December. Confirm the current scope and existing holder before resuming. Carry [D15](#editing-and-otio) into the next dispatch and acceptance check. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
+Prepare a Codex Terra successor for the owner’s personal launch as `timeline-format-orchestrator`. Follow [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing R18 duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve its separate Release 19 watch, worker bindings and review limits. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
@@ -119,8 +128,4 @@ You are the proposed orchestrator for timeline-format in Release 18. Open astrid
 
 ## Status
 
-[Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covers the full standalone scope. The owner retains ownership and publication control. The orchestrator manages development and verification until a permanent maintainer is appointed. Preserve the existing review budget and independent final review.
-
-The [single RS1 round](https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7646856482) closed. Both corrections and the representation comparison are in the [accepted evidence](https://github.com/banodoco/astrid-dev/tree/232950d85325708da30928fe3ff0ba5584982691/plans/129-open-creative-documents/evidence). Do not start another RS1. See [the approved terms](../../../plans/129-open-creative-documents/inputs.md#owner-decisions).
-
-The contract, corpus, identity, clocks, editable JSON, inspection and portable render passed 348 local tests and the [combined checks](https://github.com/banodoco/teimlein/actions/runs/49038706724/job/150839663742). Independent decoding verified both 144-frame cuts and all 288,000 stereo sample pairs per cut. Confirm the public repository ID, exact plan base, free runner and permitted paths at preflight. Hold later cards until their evidence lands. Leave the shared release branch untouched.
+[Owner approval](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7651951585) covered the standalone build. The [task record](../../../plans/129-open-creative-documents/tasks.md) records RS1, both final review rounds and the proof-only OCD-12 handoff. Preserve the accepted commit, known limits and owner control of distribution and stewardship. Check [recovery](#recovery) before acting on older instructions.

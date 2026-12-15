@@ -3,7 +3,7 @@
 **Lane:** steerable-motion
 **Releases:** 18
 **State:** prepared — Release 18 paused. No early start.
-**Go:** Pending
+**Go:** Conditional, [owner, 15 Dec 2026](../../18.md#rulings). “Resume eligible work across all six after handoff and checks, keeping Release 17 gates and spending limits”. Remain prepared until Release 17 Final, verified appointment, Release 18 resume, running state and personal launch. No worker, timer or spend from this record.
 **Orchestrator:** route S, session unassigned, signing `steerable-motion-orchestrator`. Owns cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
 **Board:** `board: lane steerable-motion`, open and link at launch.
@@ -105,7 +105,7 @@ Give X and S authors and reviewers fresh Ember helpers for fact finding, mechani
 
 1. Check the current go, brief hash, expiry and card grants. Preflight the ordinary pass for N and eligible S authors and the supervised `--native-parent` pass for X with the same permit and state. Omit the shared Astra fallback and `--native-astra`. Keep reviews, landings and multi-repository changes out of automated author grants. For cross-repository cards, split into single-repository grants at reconciliation or supervise the same route directly with one recorded holder.
 2. Take each waiting handoff immediately. For X, pass its worktree, prompt file and holder label to `scripts/glm_runner.py run` with one shared ledger, approved ceiling and output file. Verify the returned model and settled charge. Relay the result to the original holder. Hold mismatches or uncertain charges for reconciliation.
-3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) blocks starts from 16 December 2026 at 07:14 UTC, including helpers. Verify that the entire granted duration fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. The current dispatcher checks a fixed 45 minutes even for longer grants. Keep Ember grants at 45 minutes or less until the running host enforces the full budget. Hold affected work pending renewed terms or an explicit route decision. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
+3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) blocks starts from 16 December 2026 at 07:14 UTC, including helpers. Verify that the entire granted duration fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. Verify the worker host enforces the longer of 45 minutes and the granted runtime before each start. Hold affected work pending renewed terms or an explicit route decision. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
 
 **Astra execution.** Check the host model and effort before launch. The shared Astra route hardcodes xhigh for S. The explicit CLI binding above preserves medium for eligible authors. A normal interactive login alone does not configure this private provider route.
 
@@ -138,6 +138,8 @@ Give X and S authors and reviewers fresh Ember helpers for fact finding, mechani
 Release resume, go, scope changes, review and spend limits, real hardware, publication, legacy cutover and Manager retirement. Keep the prior host and bundle restorable until the switch is verified.
 
 ## Launch
+
+First appointment on Codex Terra. Follow the [handoff record](../evidence/role-handoffs.md) and verify the Lead’s registration. Keep the Release 17 H3 duty separate.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 

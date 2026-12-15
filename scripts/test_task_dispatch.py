@@ -434,6 +434,10 @@ class TaskDispatchTests(unittest.TestCase):
         clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, "free window"):
             d.free_window()
+        clock.now.return_value = datetime(2026, 12, 16, 6, 30, tzinfo=timezone.utc)
+        d.free_window(3600)
+        with self.assertRaisesRegex(ValueError, "free window"):
+            d.free_window(7200)
 
     def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
         self.stub(d, "current")
@@ -829,6 +833,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.board_orchestrators(ctx), {"orchestrator-session", "manager-session"})
         roles.assert_any_call(ctx.workspace, ctx, "manager")
         # --plan 124 reads the same brief.
+        (root / "releases/16.md").touch()
         with patch.object(d, "ROOT", root):
             path, _, found = d.scope(SimpleNamespace(plan=124, lane=None))
         self.assertEqual((path.as_posix(), found["lane"]), ("releases/16/briefs/dependable.md", "dependable"))
