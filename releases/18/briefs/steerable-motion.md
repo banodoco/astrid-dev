@@ -2,11 +2,11 @@
 
 **Lane:** steerable-motion
 **Releases:** 18
-**State:** prepared — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
-**Go:** Conditional [owner direction](../../18.md#rulings). Personal appointment received. Activation needs Release 17 Final or a specific owner exception, verified custody and exclusions, scoped RESUME, a running brief and lane go. No early activation.
+**State:** running — owner-directed restart for one supervised 141/R18-0 inventory only. All other admissions remain held until their dependencies and shared-writer reservations are verified.
+**Go:** owner exception and personal launch, 15 Dec 2026: “I GIVE YOU PERMISSION” and “OVERRIDE IT, GET IT MOVING” ([record](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743333776)). The scoped restart permits one supervised 141/R18-0 inventory; no product writer, paid work or wider admission follows.
 **Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d425-6f58-83eb-9c72-97f5a6d34047) (`6b20d425-6f58-83eb-9c72-97f5a6d34047`), signing `steerable-motion-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259) on 15 Dec 2026. First appointment for cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
-**Board:** `board: lane steerable-motion`, open and link at launch.
+**Board:** [lane #4869](https://github.com/banodoco/astrid-dev/issues/4869) · plan boards [141 #4870](https://github.com/banodoco/astrid-dev/issues/4870), [142 #4871](https://github.com/banodoco/astrid-dev/issues/4871), [143 #4872](https://github.com/banodoco/astrid-dev/issues/4872), [140 #4873](https://github.com/banodoco/astrid-dev/issues/4873).
 
 ## Outcome
 
@@ -68,7 +68,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 ## Roles
 
 - **Orchestrator:** accountable for all four plans and the shared candidate.
-- **Plan boards:** open and link 141, 142, 143 and 140 at launch.
+- **Plan boards:** 141 #4870, 142 #4871, 143 #4872 and 140 #4873.
 - **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. At most 4 open writers and 4 new starts per tick across all routes, subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 4 workers within the shared limits.

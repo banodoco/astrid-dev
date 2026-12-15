@@ -4,13 +4,13 @@
 
 **Goal:** Creators get the same H3 generator by default from a separately maintained Astrid pack and can upgrade or recover it without breaking existing projects.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** steerable-motion-orchestrator
 
 **Estimate:** 11–20 engineering days including 1–2 for cleanup and 2–4 for workflow isolation, preflight and installed author proof
 
-**Waiting on:** Release 18 resume and lane go, integrated H3 donor for parity, approved migration pins for the installed proof
+**Waiting on:** integrated H3 donor for parity and approved migration pins for the installed proof; only the initial source inventory is authorized.
 
 **Start:** [Astrid agent start document](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Steerable Motion lane](../../releases/18/briefs/steerable-motion.md)
 
