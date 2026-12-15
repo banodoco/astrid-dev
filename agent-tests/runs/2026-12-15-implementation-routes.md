@@ -24,6 +24,14 @@ The actor moved A to N with a first-occurrence check, kept B on S for divergent 
 
 The candidate updates the existing task-writing, card-check and lane instructions. No further edit followed the dry run.
 
+## Round 2
+
+No rerun needed. Round 1 passed.
+
+## Owner questions
+
+None.
+
 ## Next
 
 Repeat if the planning or dispatch rules change. This rehearsal exercised judgment only. No live permit or worker changed.
