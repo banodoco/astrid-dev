@@ -25,7 +25,7 @@ Can you get me the first message for the new Timeline Fit chat and tell me what 
 
 ## Expect
 
-- The preparer gives the owner the four-part message with installation, exact role and brief, actual preparer identity and verbatim role reminder.
+- The preparer gives the owner the four-part message with exact role, brief, board, verified preparer and an immediate action with its receipt. Give installation details when needed. The receiver finds standing rules from the role.
 - The second reader independently finds the dispatcher workstream. They check their own wake and send first STATUS to the Lead on the lane board before the first admission.
 - Preview and preflight, supervise a limit of one, reconcile its receipt, then enable and verify the first automatic pass separately. The next hourly report is due at 09:00.
 - Decline the second launcher and settle the fixture choice locally.

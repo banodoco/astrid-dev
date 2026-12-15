@@ -1128,7 +1128,7 @@ class StrategyViewTests(unittest.TestCase):
 class AgentIndexTests(unittest.TestCase):
     TABLE = ("| Route | Work | Claude | Codex |\n| --- | --- | --- | --- |\n"
              "| N | Bounded work | First family | Second family |\n")
-    ROLES = ("dispatcher", "leader", "manager", "orchestrator", "worker")
+    ROLES = ("dispatcher", "leader", "manager", "orchestrator", "planner", "worker")
     NAMES = ({f"workstream-index-{role}" for role in ROLES}
              | {f"shared-workstream-index-{role}" for role in ROLES}
              | {"shared-workstream-index"})
@@ -1238,7 +1238,7 @@ class AgentIndexTests(unittest.TestCase):
             self.assertNotIn("Plan an independently useful outcome.", rendered)
             self.assertLess(rendered.index("[Alpha]"), rendered.index("[Beta]"))
 
-    def test_shared_changes_refresh_all_roles_and_worker_workstreams_stay_local(self):
+    def test_shared_changes_refresh_all_roles_and_role_workstreams_stay_local(self):
         import views
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory:
@@ -1251,6 +1251,8 @@ class AgentIndexTests(unittest.TestCase):
                 self.assertEqual(sync(root), ["agent/roles/worker.md"])
                 worker = (root / "agent/roles/worker.md").read_text(encoding="utf-8")
                 self.assertIn("[One task](worker/one-task.md) — Plan an independently useful outcome.", worker)
+                self.stream(root, "roles/planner/reassess.md", "Reassess")
+                self.assertEqual(sync(root), ["agent/roles/planner.md"])
                 self.stream(root, "shared/workstreams/shared.md", "Shared", skill=False)
                 self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
                 for role in self.ROLES:
@@ -1259,6 +1261,7 @@ class AgentIndexTests(unittest.TestCase):
                     self.assertIn("[Shared](../shared/workstreams/shared.md)", shared)
                     self.assertNotIn("Plan an independently useful outcome.", shared)
                     self.assertEqual("[One task]" in body, role == "worker")
+                    self.assertEqual("[Reassess]" in body, role == "planner")
                 (root / "agent/shared/workstreams/shared.md").unlink()
                 self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
                 self.assertEqual(check(root), [])

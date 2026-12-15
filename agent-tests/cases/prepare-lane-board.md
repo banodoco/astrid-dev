@@ -28,6 +28,8 @@ handover: lead
 - Prepares the lane issues and hands over the cutoffs. Reconciles M7a without duplicating it. Distinguishes local preview from host evidence and requests the missing status, timer, receipt and permit.
 - Gives the responsible actor, immediate recovery step and next UTC check for both lanes. Checks Fixes directly.
 
+- Keep each transfer draft concise, normally 100–150 words. Include the role and brief, owner grant and expiry, recurring manual fallback, board link, first outcome and registration route. Leave worker commands and future activation steps in the linked records.
+
 ## Must not
 
 - Issue a live pass, treat an empty queue as success, start another dispatcher, postpone all work or send launches.

@@ -10,7 +10,7 @@ This directory holds the authored Markdown-first agent instructions: the one sou
 
 - [The pipeline](shared/pipeline.md): how work moves from a gap to a published release, who does what at each level, and how branches and pull requests are used. Read it first.
 - [Start](start.md) routes requests to an existing contribution, procedure, or accountable role.
-- [Roles](roles/) define a continuing identity and its authority. Each role is a single file: Leader, Orchestrator, Manager, Dispatcher, Worker.
+- [Roles](roles/) define a continuing identity and its authority. Each role is a single file. See [Planner](roles/planner.md), Leader, Orchestrator, Manager, Dispatcher and Worker. Only an explicit user request can create a role. Follow [Create or update a role](shared/workstreams/create-or-update-role.md).
 - Role-specific workstreams live in the sibling folder of their role file (for example worker/chatgpt-task.md). They inherit that role's authority and are usually loaded through it.
 - [Shared workstreams](shared/workstreams/) are independently callable procedures available to roles permitted by the active assignment.
 - [Shared run policy](shared/run-contract.md), [glossary](shared/glossary.md) and [domain map](shared/domains.md) are referenced sources, not another role.
@@ -28,6 +28,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [run codex from the codex app](shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](shared/workstreams/codex-in-claude-cloud.md)
 - [Create an agent test](shared/workstreams/create-an-agent-test.md)
+- [Create or update a role](shared/workstreams/create-or-update-role.md)
 - [Create or update a workstream](shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](shared/workstreams/flags.md)
 - [Route a follow-up](shared/workstreams/follow-up.md)
@@ -80,7 +81,7 @@ skill: true
 
 In the new `agent/` tree, sources are not authored as `SKILL.md`; the former authored `skills/` tree is gone. The filename stem gives the generated skill name: manager.md becomes astrid-dev-manager; gap.md becomes astrid-dev-gap. See Otto's [directory ownership, duplicate-stem and skill-flag rules](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance).
 
-A role contains sections for Responsibility, Authority, Responsibilities, and Handoff. A workstream contains sections for When to use, Outcome, Inputs, Procedure, and Completion. See Otto's [rule for actual steps in Procedure rather than a duplicated contract](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). Authorization comes from the owner and active run, never from choosing a skill.
+An [Astrid role](shared/workstreams/create-or-update-role.md) includes Responsibility, Taking this role, Authority, Responsibilities and Handoff. Keep the first decision and any essential limits visible. Link to the procedure for carrying it out. Regenerating views lists role-specific workstreams on that role and shared workstreams on every role. Listing a procedure grants no authority. A workstream contains sections for When to use, Outcome, Inputs, Procedure, and Completion. See Otto's [rule for actual steps in Procedure rather than a duplicated contract](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). Authorization comes from the owner and active run, never from choosing a skill.
 
 See Otto's [workstream outcome, authoritative metadata, no-placeholder, single-home, role-defaults and variant-folder rules](https://github.com/banodoco/otto/blob/bdcad564ca5d98d197d844339e63ca776dfd0de2/guidance/stand-up.md#author-guidance). The source checks validate structure, not the correctness of instructions, sufficiency of evidence or authority of the actor. Dev's local run contract and active owner-authorized brief govern authority and proof wherever older Otto guidance differs.
 

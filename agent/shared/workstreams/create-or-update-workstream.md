@@ -22,7 +22,7 @@ One page per procedure, in the right folder, under a name a reader recognises wi
 
 ## Procedure
 
-1. **Is it a workstream?** A workstream is a procedure with a trigger and an outcome someone can check. A duty that continues belongs in a role page, a universal rule in the [run contract](../run-contract.md), and a fact, format or tool mechanic in a reference. A check or a command beats a paragraph whenever the tool can enforce it. Search `agent/` first: if a page already covers it, update that page (step 6).
+1. **Is it a workstream?** A workstream is a procedure with a trigger and an outcome someone can check. A continuing duty belongs in an [existing role](create-or-update-role.md) wherever possible, a universal rule in the [run contract](../run-contract.md), and a fact, format or tool mechanic in a reference. A check or a command beats a paragraph whenever the tool can enforce it. Search `agent/` first: if a page already covers it, update that page (step 6).
 2. **Whose is it?** Put it beside the role that **performs** it, not the role that dispatches it:
    - **only one role does it:** `agent/roles/<role>/<name>.md`. Example: only an orchestrator runs a dispatcher lane's tick;
    - **more than one role, or any contributor, does it:** `agent/shared/workstreams/<name>.md`. Examples: closing a task, contributing work to a release.

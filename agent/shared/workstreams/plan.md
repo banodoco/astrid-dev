@@ -31,7 +31,7 @@ Terms follow the [glossary](../glossary.md).
 
 ## The answer
 
-You, the **planner** (an administrator: gather evidence, write the task cards, and send consequential judgment to the advisor), produce an agreed, testable end state and tasks another agent can run. An orchestrator may also plan a project itself before farming it out.
+Use this procedure to produce an agreed, testable end state and tasks another agent can run. The [Planner](../../roles/planner.md#taking-this-role) can own planning across projects and revisit the result when facts change. An orchestrator may also plan a project itself before farming it out.
 
 1. **Projects are for new, separately useful outcomes** with their own priority, owner and completion proof. Bugs, small fixes and maintenance normally go in issues; existing project tasks use their accepted plan. Read the [aspirations of its gaps](../../../docs/contribution-workflow.md#define-or-reassess-a-vision-gap). Write a [loop plan](../glossary.md) only when the end state is clear but the tasks can't be known until a live round measures them; [how it runs](../../roles/manager/live-loop.md). Write a [sweep plan](../glossary.md) when the work is many known fixes, each with its own failing check.
 2. **Planning authorizes no execution or release** ([run contract](../run-contract.md#scope-source-identity-and-state)), and performs no product testing unless specifically requested; planning-document PRs still run relevant doc validators and focused unit tests ([checks](../run-contract.md#checks-and-failure-repair)).
