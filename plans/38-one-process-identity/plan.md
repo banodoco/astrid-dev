@@ -1,5 +1,7 @@
 # One process identity for Agent and Runtime
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-38 1dd5466f44ef3415a62fbbe00742dedb9e7e8bfb. Agent only. Runtime shipped in 17. Preserve the direct-launch hold, LR2 upgrade note, LR5 review limit and 38-11 at 3/4.
+
 **Project:** One process identity for Agent and Runtime
 
 **Goal:** A Runtime-managed host-only pack host starts and runs a task on macOS, Linux and Windows: process identity, peer custody and signalling live once in `runtime_protocol`, the source closure has one definition with golden vectors, every duplicate is deleted, a one-implementation test in each repository stops new copies, and every test in the area is green on all three OSes.

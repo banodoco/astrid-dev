@@ -1,5 +1,7 @@
 # Local media of any size
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue task/79/LM-6 at 2d71dc7785cad1755dc7167abbe8a4b40c444384. Continue LM-6 on its existing task ref and retain final review. Require the frozen installation and approved Linux venue.
+
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
 
 **Project:** Local media of any size

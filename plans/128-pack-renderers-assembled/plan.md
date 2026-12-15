@@ -1,5 +1,7 @@
 # Pack renderers, assembled by FFmpeg
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-128 d7fce4e35ece5bbc618c51fbf279a8f984b1157a. Land shared changes first under 128. Keep RS1.3a at 5/5 and retain CR-9 before CR-10.
+
 **Project:** Pack renderers, assembled by FFmpeg
 
 **Goal:** Anyone can add a renderer to Astrid in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg with a proper audio mix; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.

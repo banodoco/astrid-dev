@@ -1,5 +1,7 @@
 # Timeline statuses
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-126 0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64. Keep all three landings together. RS1 remains held at 2/2 and manual R at 1/1.
+
 **Project:** Timeline statuses
 
 **Goal:** A creator keeps everything a shot is made from (previs, guides, drafts, approved takes) in the timeline, sees each piece's status as a coloured tag, watches it all in the editor, and exports only what is meant to ship. They can also open any shot's plan read-only to see what it is made from and how each piece will be used.
