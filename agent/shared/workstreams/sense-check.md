@@ -91,14 +91,12 @@ Every plan gets one before `plan ready`, whatever its size, and its orchestrator
    - The scope names everything the change must touch, including consumers in other repositories it will break and the tests it makes untrue ([a contract card](plan.md#write-the-task-list)).
    - Check other active plans too. Flag conflicting writers, unnecessarily broad permits and waits based only on row order. Record who writes each shared surface first.
    - Each open choice has a default written down.
-4. **They can do it where it runs.** A ChatGPT or Codex task chat has the access, repositories, tools and venue the work and its test need, or the card names where that part runs, within what the release lets it spend.
-5. **Its route is no higher than the work needs.** A card above `N` names its reason in the row, one the [plan's route rule](plan.md#write-the-task-list) accepts; importance, risk or size is not one. If more than about a third of a plan's build cards are `X` or `S`, re-read each against that rule. A card rated too high is a `FIX`.
+4. **Can they execute?** Confirm access, repositories, tools, venue and permitted spend. Name the wait and who clears it otherwise.
+5. **Can a better specification lower the [route](plan.md#write-the-task-list)?** Check every S implementation even if it is the only one. What two choices pass locally but differ for a consumer? Try to distinguish them with a fixture. Check substantial X work too. Revisit all X/S reasons if they exceed about a third of build cards. No quota. Exclude independent review rows from rerouting.
 
-Write one line per card in the plan's `evidence/card-check.md`:
+Write one line per card in `evidence/card-check.md`. Keep `<card> | RUNNABLE`, `FIX <edit>`, `WAITING on <what>` or `RULING <question and default>`. For S implementation, append KEEP (why inseparable), SPLIT (decision and handoff), RESOLVE (evidence and expected result) or DOWNGRADE (cheaper route). Use FIX for required edits. Preserve waits.
 
-`<card> | RUNNABLE`, `FIX <the row edit>`, `WAITING on <what>`, or `RULING <the question, and the recommended default>`
-
-Fix the rows before `plan ready`. A card left waiting records its wait in its row. A subagent can do the reading. The planner checks each fact it asserts before it becomes card text, as for any finding above.
+The planner verifies findings, including delegated reading, fixes rows before `plan ready` and records outstanding waits in the rows.
 
 ## Completion
 
