@@ -10,7 +10,7 @@ This directory holds the authored Markdown-first agent instructions: the one sou
 
 - [The pipeline](shared/pipeline.md): how work moves from a gap to a published release, who does what at each level, and how branches and pull requests are used. Read it first.
 - [Start](start.md) routes requests to an existing contribution, procedure, or accountable role.
-- [Roles](roles/) define a continuing identity and its authority. Each role is a single file. See [Planner](roles/planner.md), Leader, Orchestrator, Manager, Dispatcher and Worker. Only an explicit user request can create a role. Follow [Create or update a role](shared/workstreams/create-or-update-role.md).
+- [Roles](roles/) define a continuing identity and its authority. Each role is a single file. See [Planner](roles/planner.md), [Optimiser](roles/optimiser.md), Leader, Orchestrator, Manager, Dispatcher and Worker. Only an explicit user request can create a role. Follow [Create or update a role](shared/workstreams/create-or-update-role.md).
 - Role-specific workstreams live in the sibling folder of their role file (for example worker/chatgpt-task.md). They inherit that role's authority and are usually loaded through it.
 - [Shared workstreams](shared/workstreams/) are independently callable procedures available to roles permitted by the active assignment.
 - [Shared run policy](shared/run-contract.md), [glossary](shared/glossary.md) and [domain map](shared/domains.md) are referenced sources, not another role.
