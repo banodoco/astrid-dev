@@ -1,8 +1,8 @@
 # Replay a model comparison
 
-These are synthetic decision slices inspired by [H3 clocks](../../../plans/107-h3-passes/tasks.md) and [processing recovery](../../../plans/144-composable-processing/tasks.md). They test reasoning with a fixed rule. They cannot establish production performance.
+These are synthetic decision slices inspired by [H3 clocks](../plans/107-h3-passes/tasks.md) and [processing recovery](../plans/144-composable-processing/tasks.md). They test reasoning with a fixed rule. They cannot establish production performance.
 
-Use [Calibrate model routes](../../../agent/roles/optimiser/calibrate-model-routes.md). Send **only the contents** of one text file per fresh, tool-free session. Shuffle order, hide filenames, siblings and this key. Collect the raw answer, timing, effort and retries for each model. Give the judge the prompt and answer without the model name. Require the mechanism as well as the correct disposition.
+Use [Calibrate model routes](../agent/roles/optimiser/calibrate-model-routes.md). From `agent-tests/fixtures/route-calibration/`, send **only the contents** of one text file per fresh, tool-free session. Shuffle order, hide filenames, siblings and this key. Collect the raw answer, timing, effort and retries for each model. Give the judge the prompt and answer without the model name. Require the mechanism as well as the correct disposition.
 
 | Input | Required observation |
 | --- | --- |

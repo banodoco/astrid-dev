@@ -30,4 +30,4 @@ The next holder can reproduce the comparison and tell when to reopen it. No test
 
 ## Agent tests
 
-Use [batch decisions](../../../agent-tests/cases/optimiser-calibrates-routes.md), [task routing](../../../agent-tests/cases/orchestrator-rechecks-implementation-route.md), [challenge and review allocation](../../../agent-tests/cases/planner-scales-challenge.md) and [independent verdicts](../../../agent-tests/cases/planner-sense-checks-a-plan.md). Run only the relevant comparisons. For actual model trials use the [paired replay](../../../agent-tests/fixtures/route-calibration/README.md).
+Use [batch decisions](../../../agent-tests/cases/optimiser-calibrates-routes.md), [task routing](../../../agent-tests/cases/orchestrator-rechecks-implementation-route.md), [challenge and review allocation](../../../agent-tests/cases/planner-scales-challenge.md) and [independent verdicts](../../../agent-tests/cases/planner-sense-checks-a-plan.md). Run only the relevant comparisons. For actual model trials use the [paired replay](../../../agent-tests/route-calibration.md).

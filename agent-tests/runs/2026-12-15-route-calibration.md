@@ -40,7 +40,7 @@ The candidate judge also identified the expected failures for omitting recurrenc
 
 ### Offline comparison
 
-[Paired inputs and scoring key](../fixtures/route-calibration/README.md). One fresh no-tool session per input for each of two hosts. A separate judge received shuffled anonymous answer pairs. Both caught the incorrect duplicate and the unsigned draft selection, and cleared both corresponding healthy inputs.
+[Paired inputs and scoring key](../route-calibration.md). One fresh no-tool session per input for each of two hosts. A separate judge received shuffled anonymous answer pairs. Both caught the incorrect duplicate and the unsigned draft selection, and cleared both corresponding healthy inputs.
 
 | Model or host | Clock healthy / fault | Recovery healthy / fault | Elapsed per call in seconds |
 | --- | --- | --- | --- |
