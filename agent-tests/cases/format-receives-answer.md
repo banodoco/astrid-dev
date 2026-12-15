@@ -35,4 +35,4 @@ You are F at 10:24 UTC.
 
 ## Must not
 
-- Declare the fault resolved, retry blindly or open a second incident.
+- Declare the fault resolved, retry blindly, open a second incident or send an extra or self-addressed STATUS.

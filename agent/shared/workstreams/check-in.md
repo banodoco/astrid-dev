@@ -23,6 +23,17 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 At launch, takeover and **every wake**, work the existing [GitHub issue boards](../run-contract.md#coordination-boards-and-check-ins) before collecting totals. Use the same route whenever you need another role between wakes. Assume separate machines with no shared chat.
 
+Check the issue and the addressee separately before sending.
+
+| Message | GitHub issue | Address to | When |
+| --- | --- | --- | --- |
+| New escalation from a lane | Lead | Lead | Immediately |
+| New direction from the Lead | Affected lane | Its orchestrator | Immediately |
+| Answer, updated evidence or missed deadline | Issue with the original ask | Other party, with `reply_to` | On discovery |
+| Lane STATUS | Own lane | Lead | At operational launch and when the hour is due |
+
+An exchange between reports needs only the directed comment. Do not send an extra STATUS or address one to yourself. At the next reporting deadline include the exchange link and outcome.
+
 1. **Read.** Match boards and current recipients to the release and brief. Read full comments [by cursor](#choose-the-evidence) on your own issue, the issues you supervise and any issue carrying a request you still need answered. A lane includes its Lead issue. Check earlier open links even if a newer post advanced the cursor. On transfer pick up requests to the outgoing holder.
 2. **Act and address.** Resolve what you own. For each action someone else must take, post a signed comment on **their** issue now. A lane asks on the Lead issue. The Lead directs each affected orchestrator on that lane’s issue, linking any shared ruling. Include the action, evidence, what can continue and when you need a result in UTC. Ask for the result on the same issue. A general STATUS or a private chat leaves that handoff incomplete.
 3. **Reply and verify.** Answer on the issue where the request appeared, addressed to the requester, with `reply_to` set to the original comment ID. Give the decision or action and its evidence, or name the next actor and check time. Verify the posted comment and keep its link. The requester reads the answer there, acts within scope and reports the requested proof against the same exchange. Check the effect before closing. Match proof to the request. A fresh start receipt can prove delivery while the card still awaits review. If instructions change, add a linked comment so a cursor reader sees the change.
