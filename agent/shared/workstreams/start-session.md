@@ -18,7 +18,14 @@ skill: true
 
 **Writing a message for someone else?** Draft it and stop before acting as the recipient. Even when the draft says “set a reminder now”, the destination chat must do that after delivery. A reminder on your thread cannot wake another chat. Reconcile records you were asked to update in your own role.
 
-**For a restart, assign the transfer first.** Put the assignment, immediate authority and next contact in the first paragraph. If the owner asked for active coverage during transfer, include the bounded reminder below. If execution is authorized, include the operational reminder and first STATUS instructions. Verify delivery by the result, including the first actual wake. A reply that merely describes the procedure leaves the handoff open.
+**Before handing over, assume the first gate stays closed for an hour.** Read only the text the recipient will get. Can they answer both questions?
+
+1. **What can I move now?** Check the first real task against main, ownership, holds and the serving controller. Resolve what you own first. If dispatch cannot run, assign the [handover](#give-the-handover-an-owner) now. Give the recipient one useful action within their authority, who owns the remaining decision and the evidence that will clear it. Keep unrelated work moving.
+2. **What wakes me to follow through?** For continuing coverage, include the receiving thread’s transfer reminder before any “once cleared” instructions. For a staged restart, explicitly cover the time after registration while work is still blocked. Give a deadline and fallback. Only after clearance switch to operational check-ins and verify the dispatcher separately. An explicit one-time assessment ends in a reply.
+
+**Who can record this appointment?** For an owner-selected successor, [name the record writer](take-a-role.md#own-the-handover) and grant the necessary records work in the draft. The incoming Lead can carry the owner’s appointment through a checked PR. The Lead records each lane. Verify the destination ID from the host or a confirmed thread link. A role title alone cannot identify the session.
+
+After delivery require the first action and scheduler receipt or a named fallback. Check the first actual wake when due. If the recipient went idle without a reminder, post the recovery instruction on its issue and have the authorized sender wake that thread to read it. Keep responsibility until someone reachable has accepted it.
 
 For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the requested outcome. An assessment ends in a reply. A takeover needs someone to finish the transfer. An operational launch needs a working check-in. The owner personally sends the selected message.
 
@@ -68,11 +75,11 @@ Report which result you delivered. Distinguish a draft, standby, a transfer in p
 
 Use this **draft for the owner to send** when they want a transition. Include the exact destination, role skill, release, brief on main and scope in the message itself. A reader with an empty chat must find the procedure without your notes. Include only powers the owner grants by sending it. Keep any requested setup or follow-up explicit. This is separate from the four-part operational launch.
 
-> Take responsibility for completing the <role and scope> handover now. Open <role skill> at “Taking this role” with <brief on main>. Follow “Own the handover” in Take a role. You may <specific checks, repairs, records and communication allowed>. Work through the outstanding board items and resolve what you can. For anything you cannot resolve, give the responsible person the exact evidence or decision needed, a next check and what continues. Return the next authorized action. Preserve existing holds, spend limits and launch authority.
+> I appoint this receiving thread as <role and scope>, subject to verified custody. Complete the handover now. <Name who opens, follows through and verifies the appointment PR, and how to get a missing session ID.> Open <role skill> at “Taking this role” with <brief on main>. Follow “Own the handover” in Take a role. You may <specific checks, repairs, records and communication allowed>. Work through the outstanding board items and resolve what you can. For anything you cannot resolve, give the responsible person the exact evidence or decision needed, a next check and what continues. Return the next authorized action. Preserve existing holds, spend limits and launch authority.
 
-For continued coverage during transfer put this in the owner’s message immediately after the assignment.
+For a transfer that must keep moving, include this grant in the owner’s draft immediately after the assignment. A release pause still applies to execution. Check any explicit limits on reminders.
 
-> First check this receiving thread for a handover reminder. Set or reuse one now, every <interval> until transfer, <expiry> or cancellation. Return the ID, next fire and stop condition now and verify the first wake when due. If refused, report the failure immediately with a named fallback and time. Keep making progress on independent checks.
+> First check this receiving thread for a handover reminder. Set or reuse one now, every <interval> through registration and any remaining hold until the operational schedule takes over, <expiry> or cancellation, whichever comes first. Return the ID, next fire and stop condition now and verify the first wake when due. If refused, report the failure immediately with a named fallback and time. Keep making progress on independent checks.
 
 Keep the reminder limited to the authorized transfer. Never infer a timer from “prepare”. An ordinary launch still follows [authorized setup](#set-up-an-authorized-session).
 
@@ -101,7 +108,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 ### Check each message before delivery
 
 - Match one destination, current main revision, role, brief, board, sender and duty. Check each enabled depth, interval and stop condition against the authoritative Check-ins table. Point the recipient there without copying its values. Include the verified controller state or direct mode. Check returned schedules against the table again after delivery. Refresh stale installed skills from that checkout. A cleared chat can retain a running job.
-- Separate a transfer during a pause from an authorized shift. Give the transfer an owner and a next contact. For an authorized shift copy the complete four-part launch below. Never send an assessment as either.
+- [Assume the first gate stays closed](#choose-the-first-message). Verify that the recipient can act and has a wake path before the gate opens. For an authorized shift copy the complete four-part launch below. Never send an assessment as either.
 - Read the launch as a new recipient. Can they identify their first action, where to report and which process admits work? Trace [both directions on GitHub](check-in.md#coordinate-on-github). Check that each side can find the other’s board, read replies by cursor and recover pending asks without chat history. Require their own schedule receipt and immediate STATUS. For automated lanes require setup or verification of the **dispatcher** on the first turn and evidence of its first eligible delivery or the specific hold. For direct lanes require the first eligible action on the existing list. The Lead verifies coverage across both modes.
 - For a group, compare the outgoing texts to the roster. After delivery verify results against the same roster. A timer ID alone leaves dispatch unverified. A quiet lane reports its reason and next check. Follow up on missing receipts now and verify future wakes when due.
 

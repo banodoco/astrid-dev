@@ -19,7 +19,8 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
-- **Vacant, paused or waiting.** Finish any explicitly authorized handover work first. A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
+- **Assigned transfer, even while paused.** [Establish follow-up first](../shared/workstreams/take-a-role.md#own-the-handover). Resolve what you can now. Keep the transfer covered until it ends, even when dispatch remains blocked. Report the first result and wake evidence or the exact coverage gap. Keep operational timers and admissions off until cleared.
+- **Vacant, paused or waiting without a transfer assignment.** A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
 
   > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
 
@@ -192,6 +193,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Create an agent test](../shared/workstreams/create-an-agent-test.md)
 - [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)

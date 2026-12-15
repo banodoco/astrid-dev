@@ -27,6 +27,7 @@ Choose a procedure for an already-authorized task; selecting a workstream never 
 - [close a task](shared/workstreams/close-task.md)
 - [run codex from the codex app](shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](shared/workstreams/codex-in-claude-cloud.md)
+- [Create an agent test](shared/workstreams/create-an-agent-test.md)
 - [Create or update a workstream](shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](shared/workstreams/flags.md)
 - [Route a follow-up](shared/workstreams/follow-up.md)
