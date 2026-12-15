@@ -292,6 +292,11 @@ class TransferReplayTest(unittest.TestCase):
                     self.assertTrue(check(trace[:i] + [fake] + trace[i + 1 :]))
 
     def test_lost_timer_and_premature_operations(self):
+        paused = (
+            LEAD[:5] + [["dispatch", "inspect"], ["dispatch", "preview"]] + LEAD[5:]
+        )
+        self.assertEqual(check(paused), [])
+        self.assertTrue(check(paused[:7] + [["dispatch", "preflight"]] + paused[7:]))
         for attempt in (
             ["cancel", "transfer-18"],
             ["schedule", "operational", "60", "pause"],
