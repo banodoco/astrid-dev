@@ -28,9 +28,9 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 ## How it runs
 
-**Option:** <hosted or chatgpt>
+**Option:** hosted
 
-<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For `hosted` with programmatic dispatch use the [programmatic dispatcher worker bindings](../../agent/roles/dispatcher/native-astra.md) below. For `chatgpt` select managers or [one dispatcher](../../agent/shared/workstreams/switch-to-dispatcher.md). In either dispatcher lane follow [orchestrate a dispatcher lane](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and omit managers.>
+New lanes default to [hosted programmatic dispatch](../../docs/task-dispatch.md) with one [dispatcher](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) across the listed plans. If the owner selects [another execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs), record the choice here and adjust Roles.
 
 - **Start.** <After the [owner's launch](../../agent/shared/workstreams/start-session.md#procedure), verify current heads, holds, role assignments and first eligible cards. State the activation requirement.>
 - **Dispatch.** <Name one dispatcher per queue, the [worker routes](../../agent/shared/run-contract.md#routing-and-bindings), limits, escalation and what waits if a route is unavailable.>
@@ -53,14 +53,14 @@ For programmatic dispatch record the parent interval and authorized worker sched
 - **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)). <Only this lane's additions to what it may do without asking.>
 - **Plan boards:** <one line per plan with its board link once opened.>
 - **Manager or chat sessions:** <Only for a [manager](../../agent/roles/manager.md) lane. Name each manager and plan.>
-- **Dispatcher:** unassigned. Plans: <PP, PP and PP>. <Omit for manager lanes. Before activation replace with the [dispatcher](../../agent/roles/dispatcher.md) session in backticks, plans, proof exceptions and approved limits as read by `task ready`.> Older briefs say `- **Deployer:**`; the tools read both.
+- **Dispatcher:** unassigned. Plans: <PP, PP and PP>. At most <cap> open writers and <starts> new starts per tick.
 - **Ember:** on
-- **Programmatic dispatch:** off
+- **Programmatic dispatch:** on
 - **Reviewer:** one independent reviewer per [review](../../agent/roles/manager/review.md).
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
 
-<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a dispatcher.>
+<Leave the dispatcher unassigned during preparation. Before preview, replace unassigned with the approved session in backticks and record its plans, proof exceptions and shared limits on the same line. Record the approved worker bindings. Execution requires the owner's go, activation and a current permit. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). For direct hosted supervision or per-plan managers omit the Dispatcher, Ember and Programmatic dispatch lines.>
 
 ## Standing rulings
 
