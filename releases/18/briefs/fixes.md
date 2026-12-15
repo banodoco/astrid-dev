@@ -2,9 +2,9 @@
 
 **Lane:** fixes
 **Releases:** 18
-**State:** running — suspended by the [release pause](../../18.md#rulings). No workers or timers during transfer.
+**State:** paused — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
 **Go:** owner, 13 Dec 2026: standing permission to the Release 18 Lead to do whatever the release needs ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), recorded by `release-18-lead`. The go covers this brief as written: its routes, limits, Muse window, GLM ceiling and the Early start and Harm fixes rulings. Bring-ins of Release 17 fixes follow the Release 17 bring-ins ruling; anything beyond it comes to the Lead. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
-**Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, signing `fixes-orchestrator`; session `session_011EzfW16ibb8RYtBH7rbQCN` (created 12 Dec 2026, specifying the lane with the owner).
+**Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d3fd-e3a8-83eb-abd2-cb32e809207d) (`6b20d3fd-e3a8-83eb-abd2-cb32e809207d`), signing `fixes-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725014835) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725104579) on 15 Dec 2026. Preserve the previous host `session_011EzfW16ibb8RYtBH7rbQCN`, its records and any unresolved work. No new grants to the former holder.
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane fixes` #4423](https://github.com/banodoco/astrid-dev/issues/4423), opened at launch (13 Dec 2026). Plan 135 and Plan 30 post on it; no separate plan boards.
 
@@ -99,9 +99,9 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 
 ## Launch
 
-The successor runs on Codex Terra. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist) before the owner’s personal launch. Verify old duty and schedules stopped. The Lead records the transfer on main. Keep worker routes and review limits. An unavailable Claude or paid route waits for a verified host and authority.
+The owner personally appointed this thread for recovery and directed eligible work once custody, exclusions and scoped RESUME are verified. No repeat request for appointment. Reconcile the 16 heads, three bundles and unpushed work. Verify B/C proof against the retained App base. Run directly without a dispatcher.
 
-**Restart.** The creator uses [the message checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all worker, review and spending limits.
 
 **First turn after launch.** Set or reuse your check-in and post STATUS immediately. Supervise the existing sweep directly and take its first eligible action. Keep the generic worker timer off. Report a specific hold and next action for any blocked work. Continue eligible work now.
 

@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** steerable-motion-orchestrator
 
 **Estimate:** 12–20 engineering days including 2–3 for bundled sources and 3–5 for the Runtime connection to Settings
 
