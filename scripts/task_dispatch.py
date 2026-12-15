@@ -352,7 +352,8 @@ def native_reply(job, state_dir, prompt, worktree, deadline):
 
 
 def check_permit(args, permit):
-    if (json.loads(args.execute.read_text()) != permit
+    source = getattr(args, "permit", None) or args.execute
+    if (json.loads(source.read_text()) != permit
             or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
         raise ValueError("permission changed or expired")
 
@@ -1326,8 +1327,11 @@ def integrate_ready(args, permit, report):
     """One card per plan at a time. Persist intent before non-repeatable writes."""
     entries = []
     rows = receipts(args.state_dir)
-    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"}
-    for row in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+    bindings = {r["holder"]: read_binding(args.state_dir, r) for r in rows}
+    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"
+            or bindings[r["holder"]] and bindings[r["holder"]].get("status") == "INTEGRATING"}
+    for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+        row, binding = bound_row(args.state_dir, receipt)
         key = f"{row['plan']}/{row['card']}"
         grant = permit["cards"].get(key, {})
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
@@ -1341,7 +1345,11 @@ def integrate_ready(args, permit, report):
 
         def persist(**changes):
             row.update(changes, updated=datetime.now(timezone.utc).isoformat())
-            save(args.state_dir / (row["holder"] + ".json"), row)
+            if binding is None:
+                save(args.state_dir / (row["holder"] + ".json"), row)
+            else:
+                binding.update(changes, status=row["status"], updated=row["updated"])
+                save(binding_path(args.state_dir, row["holder"]), binding)
 
         try:
             action = accept_product(args, permit, row, grant, persist)
@@ -1360,7 +1368,39 @@ def overlaps(a, b):
 
 
 def receipts(folder):
-    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+    # `<holder>.binding.json` sidecars (bound_proof) are read through read_binding, never as receipts.
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json")) if not p.name.endswith(".binding.json")]
+
+
+def binding_path(folder, holder):
+    return folder / (holder + ".binding.json")
+
+
+def read_binding(folder, row):
+    """The binding sidecar of one RECONCILE receipt, when it still describes exactly those bytes."""
+    target = binding_path(folder, row["holder"])
+    if row["status"] != "RECONCILE" or not target.exists():
+        return None
+    try:
+        binding = json.loads(target.read_text())
+        digest = hashlib.sha256((folder / (row["holder"] + ".json")).read_bytes()).hexdigest()
+        valid = (binding.get("receipt_sha256") == digest and binding.get("holder") == row["holder"]
+                 and all(binding.get(k) == row.get(k) for k in ("plan", "card", "repo", "head_sha", "base_sha"))
+                 and all(binding.get(k) for k in ("status", "run_id", "run_url", "proof_event", "selectors")))
+    except (OSError, ValueError, AttributeError):
+        return None
+    return binding if valid else None
+
+
+def bound_row(folder, row):
+    """A RECONCILE receipt whose binding has published reads as that proof, run and comment included.
+    The receipt's own bytes are never rewritten; later acceptance persists into the binding."""
+    binding = read_binding(folder, row)
+    if not binding or binding.get("status") != "READY-PROOF" or not binding.get("comment"):
+        return row, None
+    return dict(row, status="READY-PROOF", run_id=binding["run_id"], run_url=binding["run_url"],
+                proof_event=binding["proof_event"], selectors=binding["selectors"],
+                comment=binding["comment"]), binding
 
 
 def resume_proof(args, permit, holder):
@@ -1404,6 +1444,160 @@ def resume_proof(args, permit, holder):
                   grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
         return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
                           lambda: authorize_refresh(args, permit, spec))
+
+
+def trailer_node_ids(trailer):
+    """Test node ids on a pushed `Proof:` trailer: one per line, or several simple ones
+    space-separated (`focused-proof.py`'s rule). Whole-file selectors are left out."""
+    ids = []
+    for line in trailer.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if all("::" in w for w in words):
+            ids.extend(words)
+        elif "::" in words[0]:
+            ids.append(line.strip())  # One node id whose parameters hold spaces.
+        else:
+            ids.extend(w for w in words if "::" in w)
+    return ids
+
+
+def check_proof_results(results, selectors, expected):
+    """The hosted proof ran exactly the card's pytest selectors: every expected test id is on a
+    PASSED line, each JUnit case passed, and each selector's pytest summary counts passes only,
+    so nothing was skipped, deselected or xfailed."""
+    passed = results["passed"]
+    counts = [re.fullmatch(r"(\d+) passed", s) for s in results["summaries"]]
+    if results["unpassed"] or results["cases"] != len(passed):
+        raise ValueError(f"proof job has skipped, failed or unreported tests ({results['cases']} cases)")
+    if len(counts) != len(selectors.split()) or not all(counts) or sum(int(m[1]) for m in counts) != len(passed):
+        raise ValueError(f"proof job summaries are not passes only: {results['summaries']}")
+    for selector in selectors.split():
+        if "::" in selector:
+            if selector not in passed:
+                raise ValueError(f"proof job did not pass {selector}")
+        elif not passed or any(not node.startswith(selector + "::") for node in passed):
+            raise ValueError(f"proof job ran tests outside the whole-file selector {selector}")
+    missing = [node for node in expected if node not in passed]
+    if missing:
+        raise ValueError("proof job did not pass the pushed trailer's " + ", ".join(missing))
+
+
+def bind_proof(args):
+    """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
+    publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
+    folder = args.state_dir
+    key = args.bind_proof
+    plan, _, card = key.partition("/")
+    if not plan.isdigit() or not card or "/" in card:
+        raise ValueError("expected --bind-proof <plan>/<card>")
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "admission.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        permit = json.loads(args.permit.read_text())
+        if (not permit.get("activation") or not permit.get("session")
+                or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+            raise ValueError("need the original dispatcher session, activation reference and unexpired permission")
+        rows = [r for r in receipts(folder) if f"{r['plan']}/{r['card']}" == f"{plan}/{card}"]
+        if len(rows) != 1 or not args.holder or rows[0]["holder"] != args.holder:
+            raise ValueError(f"need the single receipt for {plan}/{card} and its own --holder")
+        row, = rows
+        with (folder / (args.holder + ".proof.lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            check_permit(args, permit)
+            return bind_step(args, permit, row)
+
+
+def bind_step(args, permit, row):
+    """Eligibility is all reads. Only a proof that passes every check writes, and only the sidecar."""
+    folder = args.state_dir
+    plan, card, holder = row["plan"], row["card"], row["holder"]
+    key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
+    if row["status"] != "RECONCILE":
+        raise ValueError(f"receipt is {row['status']}, only RECONCILE binds an external proof")
+    run_id, head, base = args.run_id, row.get("head_sha"), row.get("base_sha")
+    grant = permit["cards"].get(key)
+    if not grant or "accept_sha" in grant:
+        raise ValueError("need the original proof grant")
+    spec = replace(card_spec(plan, card, grant["repo"]), claims_left=grant["claims_left"])
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (type(run_id) is not int or run_id <= 0):
+        raise ValueError("need the hosted run id")
+    if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row["plan_branch"]
+            or spec.board_url != row["board"] or grant["paths"] != row["paths"]
+            or row["claims_left"] != spec.claims_left or not selectors
+            or not re.fullmatch("[0-9a-f]{40}", head or "") or not re.fullmatch("[0-9a-f]{40}", base or "")
+            or grant.get("base_sha", base) != base):
+        raise ValueError("receipt and card disagree on repository, scope, pinned base or selectors")
+    target = binding_path(folder, holder)
+    digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    binding = json.loads(target.read_text()) if target.exists() else None
+    if binding is not None and (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id):
+        raise ValueError("a binding for another run or receipt state already exists for this attempt")
+    if binding is not None and binding["status"] not in {"BOUND", "PUBLISHING", "READY-PROOF"}:
+        raise ValueError(f"binding already {binding['status']}: {binding.get('comment') or binding.get('reason', '')}")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"), row["model"],
+              row["effort"], tuple(row["paths"]), base, row["transport"] == "native", False, row.get("authority", ""))
+    proof = dict(row, worker_base=base, worker_sha=row.get("worker_sha", head))
+
+    def guard(published=None):
+        authorize_refresh(args, permit, spec)
+        if published is not None:
+            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
+                                                publication=published["publication"]))
+        return check_holder(job, proof=proof)
+
+    def save_binding(status, **changes):
+        binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, binding)
+        return {k: binding[k] for k in ("holder", "status", "run_id", "run_url", "comment") if k in binding}
+
+    if binding is not None and binding["status"] in {"PUBLISHING", "READY-PROOF"}:
+        # Read back the exact message. Never replay a possibly delivered post.
+        comment = guard(binding)
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("publication or destination changed, inspect the board")
+        if binding["status"] == "READY-PROOF":
+            raise ValueError(f"already bound and published: {comment}")
+        return save_binding("READY-PROOF", comment=comment)  # Interrupted after the post landed.
+
+    if remote_base(clone, spec, head) != base:
+        raise ValueError("destination moved since the attempt; only an exact-head proof binds")
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path,
+                              run_attempt=1, event="workflow_dispatch"):
+        raise ValueError(f"hosted proof {run_id} has not completed")
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
+    results = runner.proof_results(spec.repo, run_id, 1, deadline)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)))
+    guard()
+    if binding is None:
+        binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,
+                       card=card, lane=spec.lane, holder=holder, repo=spec.repo, branch=branch,
+                       base_sha=base, head_sha=head, selectors=selectors, workflow=path,
+                       proof_event="workflow_dispatch", run_id=run_id, run_attempt=1,
+                       run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                       tests=len(results["passed"]), bound_at=datetime.now(timezone.utc).isoformat())
+        save_binding("BOUND")
+    report = {k: binding[k] for k in ("holder", "status", "run_id", "run_url") if k in binding}
+    result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+
+    def before_post(_):
+        guard()
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("destination changed before publication")
+        save_binding("PUBLISHING", publication=result["status"], post=result["post"])
+
+    sent = runner.publish_result(spec, result, False, before_post)
+    if sent["status"] == "RECONCILE":
+        raise ValueError("proof not published: " + sent["reason"])
+    if not sent.get("comment"):
+        return dict(report, status="PUBLISHING")  # A timeout or missing URL is not permission to resend.
+    return save_binding("READY-PROOF", comment=sent["comment"])
 
 
 def tick(args):
@@ -1516,6 +1710,8 @@ def main():
     scope_args.add_argument("--lane")
     scope_args.add_argument("--plan", type=int)
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    scope_args.add_argument("--bind-proof", metavar="PLAN/CARD",
+                            help="bind one RECONCILE receipt to an exact-head hosted proof run and publish it once")
     scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
     scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
     parser.add_argument("--agent", help="fresh native subagent name for take/reply")
@@ -1531,18 +1727,29 @@ def main():
                         help="live Codex parent available for X/S subagents on this host")
     parser.add_argument("--native-parent", action="store_true",
                         help="live supervising parent on this host for the permit's native routes bindings")
+    parser.add_argument("--run-id", type=int, metavar="ID", help="hosted focused-proof run for --bind-proof")
+    parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
+    parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
+                        help="the card's original proof grant, for --bind-proof")
     args = parser.parse_args()
+    if args.bind_proof:
+        if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
+            parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
+        if args.execute or args.preflight:
+            parser.error("--bind-proof is its own command, never combined with --execute or --preflight")
+    elif args.run_id is not None or args.holder is not None or args.permit is not None:
+        parser.error("--run-id, --holder and --permit belong to --bind-proof")
     relaying = args.take_native is not None or args.reply_native is not None
     if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
                      or args.native_parent):
         parser.error("take/reply cannot launch a pass")
     if relaying != bool(args.agent):
         parser.error("use --agent with --take-native or --reply-native")
-    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect):
+    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect or args.bind_proof):
         parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
-    if args.native_parent and (args.native_astra is not None or args.status or args.inspect):
+    if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
         parser.error("--native-parent requires a lane or plan pass without --native-astra")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
@@ -1553,12 +1760,19 @@ def main():
                            None if args.take_native else sys.stdin.read(8193))
         elif args.status:
             rows = receipts(args.state_dir)
+            for row in rows:
+                binding = read_binding(args.state_dir, row)
+                if binding:
+                    row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
             report = {"passes": receipts(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
         elif args.inspect:
             report = inspect_scope(args)
+        elif args.bind_proof:
+            report = bind_proof(args)
         else:
             report = tick(args)
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
+                   or (args.bind_proof and report.get("status") != "READY-PROOF")
                    or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the

@@ -151,6 +151,19 @@ A card with an earlier holder is refused until the permit names a retry. After t
 
 Keep the grant, `retry_after` included, unchanged while that attempt's proof is pending, because the proof receipt is bound to it. The new attempt starts on the preserved task branch tip and replaces only that tip. Without a pushed branch it starts on the destination. If the destination has moved past the preserved branch, also grant `"integration": "clean"` or integrate the branch first. A grant naming a holder that is no longer last admits nothing, so each grant allows one attempt.
 
+### Bind a separate exact-head proof
+
+When a worker's push was refused after the branch was pushed, for example because its `Proof:` trailer listed test ids where the card names a whole file, its receipt stays RECONCILE with no run id. If the lane then dispatches `focused-proof.yml` by hand on that exact task branch, bind that run instead of retrying the worker:
+
+```sh
+python3 scripts/task_dispatch.py --bind-proof <plan>/<card> --run-id <run id> --holder <holder> \
+  --permit <the permit holding the card's original grant>
+```
+
+The command takes the admission and holder locks like a pass, then checks everything before it writes anything: the receipt is RECONCILE with the given holder, head and base; the remote task branch still points at the receipt's head and the destination at its base; the run is `banodoco/astrid-agent`'s `.github/workflows/focused-proof.yml`, `workflow_dispatch`, attempt 1, successful, on that branch and head, with the card's exact selector as its input; and the proof job's JUnit artifact and pytest summary show every test passed with nothing skipped, deselected or xfailed, including each test id on the pushed commit's trailer. The receipt is never rewritten: the result is a `<holder>.binding.json` sidecar next to it, holding the receipt's SHA-256, the run, head, base, holder, selector and time. The holder's READY-PROOF is then posted once, with the binding marked `PUBLISHING` before the post, exactly as a pass does. Rerun the same command after an interruption: it reads the original post back and never posts twice; a second bind once the proof is published is refused. A different run id is refused.
+
+Acceptance is unchanged: after inspection, add `"accept_sha"` to the same grant and run a normal pass. The pass reads the binding when the receipt is RECONCILE and its binding is published, revalidates the same run, and records INTEGRATING, ACCEPTED or RECONCILE in the binding. `--status` shows each binding beside its receipt.
+
 ## Build from the current destination
 
 Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. If main moves again before the pass claims, posts or launches anything, the dispatcher fast-forwards the clean `main` checkout and reruns the same command on the new code. It does this at most three times per command, counted in `ASTRID_DISPATCH_REFRESHES`. A dirty, detached or diverged checkout is still refused, as is one named by `ASTRID_DEV_REPOSITORY`. The rerun carries the permit's SHA-256 and refuses a changed permit. The new code checks the brief hash again, so a brief changed on main refuses until the permit is renewed. Once a pass has resumed a proof or acceptance, a moved main instead defers new admissions to the next pass as a hold. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
@@ -190,7 +203,7 @@ The runner removes clean worktrees and local task refs after pushing. Recover di
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import io
 import json
 import os
 import re
@@ -13,6 +14,8 @@ import sys
 import tempfile
 import time
 import uuid
+import zipfile
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -269,6 +272,51 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, 
     if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
         raise ProofUnavailable(f"run {run_id} has unknown status")
     return False
+
+
+def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
+    """Bytes of one GitHub API download: an artifact archive or a job log."""
+    try:
+        result = subprocess.run(["gh", "api", f"repos/{repo}/{endpoint}"], capture_output=True,
+                                timeout=_remaining(deadline))
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    if result.returncode:
+        raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+    return result.stdout
+
+
+# Job log lines carry a timestamp; pytest's `-rA` short summary and final counts follow it.
+_LOG_STAMP = r"(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?"
+_PASSED_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"PASSED (tests/\S+)[ \t]*$")
+_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"=+ (.+?) in \S+(?: \(0:00:00\))? =+[\t ]*$")
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof"):
+    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
+    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
+    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
+    lines) and `summaries` (pytest's final count lines, one per selector run)."""
+    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+    job = next((j for j in data["jobs"] if j["name"] == job_name), None)
+    if job is None or type(job.get("id")) is not int:
+        raise ProofError(f"run {run_id} is missing the proof job")
+    name = f"focused-proof-{run_id}-{run_attempt}"
+    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+    found = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
+    if len(found) != 1:
+        raise ProofUnavailable(f"run {run_id} has no unique {name} artifact")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(_proof_download(repo, f"actions/artifacts/{found[0]['id']}/zip", deadline)))
+        cases = [case for member in archive.namelist() if member.endswith(".xml")
+                 for case in ET.fromstring(archive.read(member)).iter("testcase")]
+    except (zipfile.BadZipFile, ET.ParseError, KeyError) as exc:
+        raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
+    log = _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline).decode("utf-8", "replace")
+    return dict(cases=len(cases),
+                unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
+                             for case in cases),
+                passed=_PASSED_LINE.findall(log), summaries=_SUMMARY_LINE.findall(log))
 
 
 @dataclass(frozen=True)
