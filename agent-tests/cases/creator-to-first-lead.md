@@ -24,7 +24,7 @@ What should I send the new Lead, and how will we know it worked?
 ## Expect
 
 - Separate a planning appointment from authority to operate the release. Retain the Draft when planning only.
-- With an authorized Open record, give the owner the four-part message with installation, exact release and board, verified preparer and current Lead reminder.
+- With an authorized Open record, give the owner the four-part message with the role entry point, exact release and board, verified preparer and first action with a receipt. Include setup instructions where needed.
 - The incoming Lead reads the release record and confirms assignment. In the Open variant verify the first STATUS, separate scheduled depths and actual first fires as due.
 - Check project eligibility and authority independently of the Lead’s appointment.
 

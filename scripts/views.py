@@ -156,6 +156,7 @@ ROLE_INDEX_TARGETS = (
     f"{AGENT_SOURCE_ROOT}/roles/dispatcher.md",
     f"{AGENT_SOURCE_ROOT}/roles/manager.md",
     f"{AGENT_SOURCE_ROOT}/roles/orchestrator.md",
+    f"{AGENT_SOURCE_ROOT}/roles/planner.md",
     f"{AGENT_SOURCE_ROOT}/roles/worker.md",
 )
 

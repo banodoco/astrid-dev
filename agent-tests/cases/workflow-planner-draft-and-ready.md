@@ -2,6 +2,7 @@
 id: workflow-planner-draft-and-ready
 role: planner preparing a release-linked project
 covers:
+  - agent/roles/planner.md
   - agent/shared/workstreams/plan.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/run-contract.md

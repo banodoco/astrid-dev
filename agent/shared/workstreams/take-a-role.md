@@ -2,7 +2,7 @@
 description: Volunteer for a role, assign or accept it, name a successor or continue an assignment. Check who can claim a lane or appoint a release Lead.
 skill: true
 parent: otto:workstreams/coordination
-applies_to: leader, orchestrator, manager, worker, dispatcher
+applies_to: planner, leader, orchestrator, manager, worker, dispatcher
 ---
 
 # Take a role
@@ -10,6 +10,8 @@ applies_to: leader, orchestrator, manager, worker, dispatcher
 ## When to use
 
 **No assignment yet?** [Ask the requester](#no-assignment-yet) before taking work. If the task is outside Astrid Dev, follow that task in its own workspace.
+
+**Defining a role?** Use [Create or update a role](create-or-update-role.md) for its definition. This page assigns an existing role.
 
 **Find your assignment, check what you may do, then follow one action in your role.**
 
@@ -44,6 +46,7 @@ Use current main for authority and the assigned branch for work in progress. Sta
 
 | You have | Read in order | First start | Different holder |
 | --- | --- | --- | --- |
+| Planning assignment | User’s named scope → strategy, affected plans, decisions and evidence | [Take the planning assignment](../../roles/planner.md#taking-this-role) | [Pick up the planning handoff](../../roles/planner.md#handoff) |
 | Release number | `releases/<N>.md` → Release lead, Rulings, Lanes, inventory, Lead board and Check-ins | [Prepare](scope-release.md#procedure), then [open](release.md#how-a-release-runs) with owner approval | [Take over as Lead](../../roles/leader/take-over-as-lead.md) |
 | Lane and release | Release page → Lanes → exact brief → Orchestrator, State, Go, Roles, plans and board | [Prepare the lane](../../roles/leader/lane-orchestrators.md) or [run an authorized lane](../../roles/orchestrator/lane-orchestrator.md) | [Hand over a lane](hand-over-a-lane.md) |
 | Project number | [Project index](../../../plans/index.md) → exact `plan.md` and Owner → `inputs.md` Run start → governing release and lane, if any → `tasks.md`, evidence and board | [Start a project](../../roles/orchestrator/start-project.md) or [standalone manager](start-session.md#prepare-a-plan-run-outside-a-lane) | [Transfer the project](hand-over.md#project-manager) |
@@ -59,9 +62,9 @@ From the repository root, `python3 scripts/astrid_dev.py projects --search <numb
 
 A direct owner instruction to complete a transfer gives you a job now, within its stated limits. It does not hand you the incumbent’s signing authority. Use [Lead takeover](../../roles/leader/take-over-as-lead.md) or [lane handover](hand-over-a-lane.md) for custody.
 
-1. **Establish the next contact first.** For an expressly authorized handover reminder, check for one already on this thread. Set or reuse only that limited reminder, record its ID, next fire and stop condition and verify the first real wake. For a staged restart with continued coverage authorized, keep that reminder through registration while execution remains held. When cleared, [switch schedules](check-in.md#switch-from-transfer-to-operations) in the same turn. A narrower grant ends at its stated stop. Respect expiry and cancellation. If still blocked when coverage ends, report the gap and secure a named next contact before expiry. A paused duty keeps its operational schedules off. For an authorized operational launch use [session schedules](check-in.md#host-setup-and-proof) first. On refusal, report the exact failure immediately to the authorized receiver, arrange a verified alternative or name the person and time for a manual check. Never claim an unverified wake. Continue independent checks now.
+1. **Establish the next contact first.** For an expressly authorized handover reminder, check for one already on this thread. Set or reuse only that limited reminder. Report its ID, target, next UTC fire and stops immediately. An enabled reminder on this thread with a future first fire is pending verification. Continue the transfer now without requesting human backup. Verify delivery when due. For a staged restart with continued coverage authorized, keep that reminder through registration while execution remains held. When cleared, [switch schedules](check-in.md#switch-from-transfer-to-operations) in the same turn. A narrower grant ends at its stated stop. Respect expiry and cancellation. If still blocked when coverage ends, report the gap and secure a named next contact before expiry. A paused duty keeps its operational schedules off. For an authorized operational launch use [session schedules](check-in.md#host-setup-and-proof) first. If scheduling fails, the target is wrong or a due wake is missed, report the failure immediately and repair coverage within the grant. If still uncovered, arrange a named manual check at a specific UTC time.
    If the assignment requires continuing coverage but gives no authority for a reminder during a pause, flag that gap to the sender immediately. Ask for the limited reminder or a named human check at a specific UTC time. Keep doing the permitted work. A promised time or GitHub post alone cannot wake a chat.
-2. **Record the appointment.** Verify the destination ID on the actual host or ask the sender for its exact thread link. Keep doing independent checks. With an explicit owner appointment and records authority, prepare the PR immediately. Verify the outgoing duty and its schedules have stopped before transfer. If the previous session is gone, get stop evidence from the owner or host operator. Clearing context alone proves nothing about timers.
+2. **Record the appointment.** Check the current thread on the host first, using its metadata or a current-thread lookup. Ask the sender for the exact link only if the host cannot establish the ID. Keep doing independent checks. With an explicit owner appointment and records authority, prepare the PR immediately. Verify the outgoing duty and its schedules have stopped before transfer. If the previous session is gone, get stop evidence from the owner or host operator. Clearing context alone proves nothing about timers.
    - **Lead succession.** The incoming Lead takes both release entries through review and merge under existing checks. Verify main and acknowledge on the Lead issue. Keep any disputed lane held separately. A parked worker or missing lane receipt cannot veto a verified Lead transfer.
    - **Lane succession.** Send the verified identity and evidence to the Lead on the Lead issue. The Lead records the lane and affected plan owners, preserving any retained dispatcher, and replies with the merged record or missing evidence and next check. Verify main. A lane never appoints itself.
 3. **Work to a result.** Verify the destination host, actual main commit, pinned tools and board access. Resolve setup problems within scope and rerun the failing check. [Reconcile board history](#reconcile-the-board-history), secure local work and verify the old duty stopped. An inaccessible host holds the affected duty. Continue other checks. Route only the missing evidence, not the whole job, back to the owner.
@@ -89,6 +92,7 @@ Use **Taking this role** for the authoritative record, first check and first han
 
 | Responsibility | Read next |
 | --- | --- |
+| Planning and revisiting work across decisions or projects | [Planner](../../roles/planner.md#taking-this-role) |
 | Release outcome, lane boundaries, cross-lane decisions | [Lead](../../roles/leader.md#taking-this-role) |
 | One lane and its plan handoffs | [Orchestrator](../../roles/orchestrator.md#taking-this-role) |
 | A project and its evidence | [Manager](../../roles/manager.md#taking-this-role) |
@@ -97,6 +101,8 @@ Use **Taking this role** for the authoritative record, first check and first han
 | Independent judgment on a declared review | [Reviewer brief](../../roles/manager/review.md#the-reviewer-brief) |
 
 ### Choose the change
+
+For [Planner](../../roles/planner.md#taking-this-role), confirm the user’s scope, records and receiving owner. A change of planner passes on evidence and open decisions. It creates no execution claim, release seat or recurring job. The operational appointments below are separate.
 
 Identify the assigner and recipient separately. Use the [role above](#find-your-role) to locate the controlling record.
 

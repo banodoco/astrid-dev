@@ -115,6 +115,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
 - [Create an agent test](../shared/workstreams/create-an-agent-test.md)
+- [Create or update a role](../shared/workstreams/create-or-update-role.md)
 - [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)

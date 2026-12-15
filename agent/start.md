@@ -46,7 +46,9 @@ skill: true
 | New independent outcome | Check [catalog](../plans/index.md) and [gaps](../vision/README.md), then use [Plan](shared/workstreams/plan.md). A difficult bug still needn't become a project |
 | What we're doing now, next and later | [Strategy](../strategy.md): read it first for release and version direction; see [the hierarchy](../docs/contribution-workflow.md#review-the-strategy) |
 | A gap, or the strategy across several plans | [Gap](shared/workstreams/gap.md): define or reassess the outcome, write its closure approach and route to closure |
-| Planning a new project | [Planner](shared/workstreams/plan.md): define the accepted scope and tasks |
+| Responsible for planning or revisiting a named body of work | [Planner](roles/planner.md#taking-this-role). Reconcile accepted goals with evidence and prepare a delivery recommendation. |
+| Planning a single new project | [Plan](shared/workstreams/plan.md) under your current assignment |
+| Creating or revising a role definition | [Create or update a role](shared/workstreams/create-or-update-role.md). Only create one at the user’s explicit request. For an appointment use [Take a role](shared/workstreams/take-a-role.md). |
 | Leading release delivery, including setting up a Codex orchestrator to farm tasks out to ChatGPT managers | [Lead](roles/leader.md): select the [lane workstream](roles/leader/lane-orchestrators.md) when applicable |
 | Supervising managers or dispatching work sessions | [Orchestrate](roles/orchestrator.md): keep manager runs and handoffs moving, advise and check in |
 | Creating an orchestrator, manager or worker session | [Start a session](shared/workstreams/start-session.md): its brief, its own board and its launch |

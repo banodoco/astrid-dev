@@ -191,8 +191,10 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/leader.md": "astrid-dev-leader",
             "roles/orchestrator.md": "astrid-dev-orchestrator",
             "roles/manager.md": "astrid-dev-manager",
+            "roles/planner.md": "astrid-dev-planner",
             "roles/worker.md": "astrid-dev-worker",
             "shared/workstreams/bugfix.md": "astrid-dev-bugfix",
+            "shared/workstreams/create-or-update-role.md": "astrid-dev-create-or-update-role",
             "shared/workstreams/gap.md": "astrid-dev-gap",
             "shared/workstreams/gpu-validate.md": "astrid-dev-gpu-validate",
             "shared/workstreams/green.md": "astrid-dev-green",
@@ -206,6 +208,8 @@ class AgentDocumentTests(unittest.TestCase):
             "README.md",
             "roles/leader/lane-orchestrators.md",
             "roles/manager/chatgpt-chats.md",
+            "roles/planner/prepare-work-for-delivery.md",
+            "roles/planner/reassess-a-body-of-work.md",
             "roles/worker/chatgpt-task.md",
             "roles/orchestrator/start-project.md",
             "roles/orchestrator/advise.md",
@@ -266,7 +270,7 @@ class AgentDocumentTests(unittest.TestCase):
                      "iterate", "merge", "plan", "release"):
             with self.subTest(workstream=name):
                 self.assertIn(f"(shared/workstreams/{name}.md)", catalog)
-        for role in ("leader", "orchestrator", "manager", "worker"):
+        for role in ("leader", "orchestrator", "manager", "planner", "worker"):
             with self.subTest(role=role):
                 text = (root / "agent/roles" / f"{role}.md").read_text(encoding="utf-8")
                 self.assertIn("[shared workstream index](../README.md#shared-workstreams)", text)
