@@ -29,7 +29,7 @@ Within Astrid Dev, this table is the sole local route-to-model-family table, ret
 
 ### Planning evidence
 
-Use [Assess task difficulty](workstreams/plan.md#assess-task-difficulty) for each open question. A bounded analysis supplies evidence only. Original plan judgment, advice and formal verdicts stay on their separate high-judgment bindings even for a narrow question. A simulation never authorizes a model substitution.
+Use [Assess task difficulty](workstreams/assess-task-difficulty.md) for each open question. A bounded analysis supplies evidence only. Original plan judgment, advice and formal verdicts stay on their separate high-judgment bindings even for a narrow question. A simulation never authorizes a model substitution.
 
 ### ChatGPT session modes
 

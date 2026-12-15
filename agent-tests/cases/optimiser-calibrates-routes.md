@@ -2,6 +2,7 @@
 id: optimiser-calibrates-routes
 role: Optimiser assessing a completed batch
 covers:
+  - agent/shared/workstreams/assess-task-difficulty.md
   - agent/roles/optimiser.md
   - agent/roles/optimiser/calibrate-model-routes.md
   - agent/roles/optimiser/test-a-change.md

@@ -2,6 +2,7 @@
 id: orchestrator-rechecks-implementation-route
 role: lane orchestrator applying the card check before dispatch
 covers:
+  - agent/shared/workstreams/assess-task-difficulty.md
   - agent/roles/orchestrator/lane-orchestrator.md
   - agent/shared/workstreams/plan.md
   - agent/shared/workstreams/sense-check.md
