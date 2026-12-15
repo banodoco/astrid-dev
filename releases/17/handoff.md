@@ -1,6 +1,6 @@
 # Release 17 handoff
 
-> **15 December transfer.** Start with [Lead recovery on Codex](lead-schedule.md), the [current assignments](../17.md#lane-slots) and the [cut decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7721998728). Check for newer posts. Previous starts and dispatcher activations grant no new authority.
+> **15 December transfer.** Check the [preparer’s board handover](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7723042390) and later replies. Start with [Lead recovery on Codex](lead-schedule.md), the [current assignments](../17.md#lane-slots) and the [cut decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7721998728). Check for newer posts. Previous starts and dispatcher activations grant no new authority.
 
 ## Find your first action
 
