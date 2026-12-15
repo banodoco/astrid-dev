@@ -456,6 +456,29 @@ def lane_flags(lane, hours):
     return flags
 
 
+def _pulse_cards(plans):
+    """Summarize distinct plan/card IDs before truncating the event log for display."""
+    starts, accepted, missing = [], [], []
+    for plan, stats in plans.items():
+        if stats.get("board_error"):
+            missing.append(str(plan))
+            continue
+        for event in stats["events"]:
+            card = f"{plan}/{event['card']}"
+            if event["what"] == "started":
+                starts.append(card)
+            elif event["what"] == "merged":
+                accepted.append(card)
+
+    def label(cards):
+        return f"{len(cards)} ({', '.join(cards)})" if cards else "0"
+
+    unique = dict.fromkeys(starts)
+    coverage = f"partial, unknown plans {', '.join(missing)}" if missing else "active plans"
+    return (f"  distinct cards ({coverage}): started {label(unique)}, "
+            f"repeat starts {len(starts) - len(unique)}, accepted {label(dict.fromkeys(accepted))}")
+
+
 def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     """Release, then each lane, then each plan: counts for the window, flags, and the plan's events."""
     def at(value):
@@ -475,6 +498,7 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     for lane in lanes:
         lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        lines.append(_pulse_cards(lane["plans"]))
         if lane.get("ember"):
             lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():

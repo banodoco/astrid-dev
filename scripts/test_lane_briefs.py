@@ -136,6 +136,19 @@ class LaneBriefCheckTests(unittest.TestCase):
             make_root(root, {"releases/16/briefs/alpha.md": brief()})
             self.assertEqual(lane_errors(root), [])
 
+    def test_launch_message_survives_copying_without_the_surrounding_page(self):
+        path = "releases/16/briefs/alpha.md"
+        for wrong in ("releases/17/briefs/alpha.md", "releases/16/briefs/other.md", path + ".bak", "this lane"):
+            with self.subTest(wrong=wrong):
+                text = brief().replace(path, wrong).replace("## Launch", f"## Launch\n\nRead {path}.")
+                assert_reports(self, lane_brief(text, path)["errors"], ("Launch", path))
+        for old, new, error in (
+            ("astrid-dev-orchestrator", "astrid-dev-manager", "astrid-dev-orchestrator"),
+            ("signing lead.", "signing lead.\nRemember:\n- Two chats per tick.", "role reminder"),
+        ):
+            with self.subTest(change=new):
+                assert_reports(self, lane_brief(brief().replace(old, new), path)["errors"], ("Launch", error))
+
     def test_failure_1_missing_field_or_placeholder(self):
         good = brief()
         cases = {

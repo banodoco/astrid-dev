@@ -46,7 +46,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 | Hourly | 60 min | none | <end condition> |
 | Zoom-out | off | none | — |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
+For programmatic dispatch record the parent interval and authorized worker schedule separately, with the host, state directory owner and stop condition. If the worker schedule is pending, say so. Use [Launch the queue](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) for first admission and [supervision](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) for subsequent checks. For other modes follow [check-in](../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 

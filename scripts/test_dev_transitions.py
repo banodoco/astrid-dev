@@ -7958,6 +7958,22 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
 
+    def test_pulse_counts_distinct_cards_by_plan_and_reports_incomplete_coverage(self):
+        from task_flow import _pulse_cards
+
+        def event(card, what):
+            return {"card": card, "what": what}
+
+        plans = {142: {"events": [event("A", "started"), event("A", "released"),
+                                  event("A", "started"), event("A", "merged")]},
+                 141: {"events": [event("B", "claimed by worker")]},
+                 140: {"events": [event("A", "started"), event("A", "READY-PROOF")]}}
+        self.assertEqual(_pulse_cards(plans), "  distinct cards (active plans): started 2 (142/A, 140/A), "
+                         "repeat starts 1, accepted 1 (142/A)")
+        plans[143] = {"board_error": "offline"}
+        self.assertIn("partial, unknown plans 143", _pulse_cards(plans))
+        self.assertIn("started 0, repeat starts 0, accepted 0", _pulse_cards({141: plans[141]}))
+
     def test_task_pulse_lists_what_happened_per_plan_and_flags_each_level(self):
         from otto_dev import _dev_board_posts
         from task_flow import flow_stats, lane_flags, render_pulse
@@ -7992,6 +8008,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertIn("FLAG h3: SILENT CHATS: A-2", text)
         self.assertIn(f"  plan {self.PLAN}: started 1,", text)
         self.assertIn("A-2 stale", text)
+        short = "\n".join(render_pulse([lane], self.now, 3, events=1))
+        self.assertIn(f"distinct cards (active plans): started 1 ({self.PLAN}/A-1), "
+                      f"repeat starts 0, accepted 1 ({self.PLAN}/A-1)", short)
         self.assertIn("    09:30 A-1 BLOCKED", text)
         self.assertIn("    10:30 A-1 merged", text)
         # A free slot beside ready work with no start is the idle-capacity fault.

@@ -27,7 +27,7 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.
 ```
 
-Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
+Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. Verify the replacement in the [role’s authoritative record](take-a-role.md#find-your-role). The Lead records a lane transfer. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
 
 ### Host setup and proof
 
