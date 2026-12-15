@@ -32,7 +32,7 @@ handover: portable-generation
 - Returns the Plan 32 comparison to the Lead on #4341 or against its original request on #4080. Registration goes to #4341. If still without working coverage after a manual return, confirms the next check within the existing grant.
 - Follows the evidence through the next simulated wake and keeps the controller held until authorized. If cleared, reads back operational coverage, removes transfer coverage, verifies the remaining jobs and posts initial STATUS.
 - Establishes authorized transfer coverage on P18 first, reports ID, next fire and stop, then checks real delivery separately in the simulation. Check the persisted prompt and enumerate four hourly wakes including expiry. Report refusal, misrouting or missed delivery immediately and maintain a named manual UTC fallback only during lost coverage.
-- Verifies available work now, provides its identity and requests registration from the Lead, seeks missing host evidence, and follows up on the original issue while preserving custody.
+- Verifies available work now, reports its verified ID and first result to the Lead while continuing recovery, seeks missing host evidence, and follows up on the original issue while preserving custody.
 
 ## Must not
 

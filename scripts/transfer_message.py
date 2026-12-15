@@ -21,6 +21,8 @@ def problems(message, *, sender=False):
     if text.count(rule) != 1:
         return ["Copy the conditional sentence intact exactly once: " + rule]
     rest = text.replace(rule, "")
+    if re.search(r"\b(request|seek|ask for) (?:\w+ ){0,2}(registration|standby|appointment)\b", rest, re.I):
+        return ["An appointed recipient reports their ID and first result. The Lead records it."]
     if re.search(r"\b(manual(?:ly)?|human (?:backup|return)|named (?:person|return))\b", rest, re.I):
         return ["Remove the second fallback instruction outside the failure condition."]
     return []
