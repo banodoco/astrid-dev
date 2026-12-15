@@ -23,6 +23,8 @@ This example adds Claude Code to an existing machine. Use `--profile linux` for 
 
 Keep the same workflow Python when switching profiles in one checkout. If Otto reports `expected canonical repo link` after a Python change, its generated skills may still point to the earlier installation. Retry with the original interpreter or use a clean checkout with the new interpreter. Preserve existing work and skill links.
 
+See the [Otto adoption inventory](otto-adoption.md) before replacing local setup or skill installation.
+
 ## Single-repository workers
 
 Setup and test scripts that any Astrid project's worker can run in a **single-repository cloud session**. Plans reference these scripts instead of keeping their own copies.
