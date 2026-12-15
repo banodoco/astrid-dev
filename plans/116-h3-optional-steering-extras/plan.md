@@ -1,5 +1,7 @@
 # H3 optional steering extras
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). VibeComfy continues at release/18/plan-116 dcedfdeb39038f924d10884564142de1cc62344c. Keep the VibeComfy receipts and three follow-ups. Agent shipped in #797.
+
 **Project:** H3 optional steering extras
 
 **Goal:** An agent steers H3 shots with timed prompts and binding reports, ControlNet and LoRA phase, and can install H3 Experiments as an optional second provider (and Dials as a third), on the admission and activation seam that default NKD also uses.

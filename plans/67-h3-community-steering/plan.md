@@ -1,5 +1,7 @@
 # H3 community steering
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-67 03cf5ea11f8a77275690855c58bc807bce404bd4. Carry steering, integration proof and review. The schema gate and CS-T1 holder remain.
+
 **Project:** H3 community steering
 
 **Goal:** An agent steers H3 shots with timed prompts, guides, curves, LoRAs and ControlNet, and a standard H3 installation includes a separately pinned, removable NKD steering pack. Prove independent, shared and chained pack composition through the same compiler and existing pack lifecycle, with three real providers that stack: NKD by default, and the optional H3 Experiments and Dials packs.

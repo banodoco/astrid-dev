@@ -1,5 +1,7 @@
 # Workflow set-up: one exact plan and one approval
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-90 ef7393acd44973984ac5375b26a234049a96b2f7. Preserve both holders, all seven findings, spent extension and beta limits. 90-LAND and LAND-FX-1 shipped.
+
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
 
 **Project:** Workflow set-up: one exact plan and one approval
