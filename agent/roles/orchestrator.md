@@ -32,6 +32,8 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
 
+**At each wake** use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane stays stopped regardless of its configured mode.
 
 | Mode in the brief | Who starts work | Your next step |

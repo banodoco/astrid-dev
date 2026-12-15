@@ -16,9 +16,17 @@ Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md
 ## Inputs
 
 - The lane brief, your master document: its plans, order, Dispatcher line limits and Standing rulings.
-- `python3 scripts/astrid_dev.py task pulse --lane <brief> --hours 1`: what happened in the last hour, per plan, with the flags.
-- `python3 scripts/astrid_dev.py task ready --lane <brief> --held`: each holder's state and the post to act on.
-- The plan boards and your lane board.
+- [Check-in tools](../../shared/workstreams/check-in.md#choose-the-evidence) for the hour’s pulse, current flow and full board posts. Use the release number and brief path together.
+- `python3 scripts/astrid_dev.py task ready --lane <brief> --held` gives each holder's state and the post to act on. For chat capacity only, `--free <spare-chats>` previews admission with waiting resumes first. Ember capacity is separate.
+- For programmatic dispatch use `python3 scripts/task_dispatch.py` with the lane **slug** and the worker host’s shared `--state-dir`. Use the modes below. No new worker command is part of an ordinary check-in.
+
+| Need | Mode | Boundary |
+| --- | --- | --- |
+| Confirm the configured lane and plans | `--inspect --lane <lane>` | Local configuration and receipts only. Check the actual host timer separately. |
+| Recover a reservation or native handoff | `--status` | All local receipts and waiting handoffs. Verify the actual process, branch, board and CI. |
+| Explain the next admission or hold | `--lane <lane>` | Live queue preview. Does not verify a permit or start work. |
+| Verify a proposed pass | `--lane <lane> --preflight <permit>` | Authorized host only. May lock and refresh the checkout. An empty queue can return before authorization checks. |
+| First authorized batch | `--lane <lane> --execute <permit> --limit 1` | Can change records and launch or integrate work. Check receipts even on exit zero. Follow [Launch the queue](#launch-the-queue). |
 
 ## Procedure
 
@@ -34,7 +42,7 @@ On the first authorized programmatic launch, establish two independent schedules
 
 ### Supervise the lane
 
-You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
+You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --release <N> --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
 
 **Get the Lead involved immediately.** Address the recorded Release Lead on the Lead board as soon as you see any of these. Do not wait for the hourly report or for the owner to ask.
 
@@ -57,7 +65,7 @@ flags: raised 1 (1 up a level, 0 to the owner), answered 0, sent back 0, doc gap
 cursor: <board and actual last comment id for each board read>
 ```
 
-Say healthy, at risk or blocked and why. Copy the last hour’s `distinct cards` line from `task pulse` and reconcile it with receipts. It counts each plan/card once per window and shows additional starts separately. The lane totals count events. Use the actual model and cap for each route. Mark partial coverage explicitly. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Use numeric last-read comment IDs even in the first report. “Latest” cannot resume a cursor. Include `slot:` for chat lanes.
+Say healthy, at risk or blocked and why. Copy the last hour’s `distinct cards` line from `task pulse` and reconcile it with receipts. It counts each plan/card once per window and shows additional starts separately. The lane totals count events. Use the actual model and cap for each route. Mark partial coverage explicitly. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Use the [board preview and numeric cursors](../../shared/workstreams/check-in.md#choose-the-evidence) even in the first report. “Latest” cannot resume a cursor. Include `slot:` for chat lanes.
 
 ### Programmatic check-in
 

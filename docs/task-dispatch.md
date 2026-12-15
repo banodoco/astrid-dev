@@ -48,7 +48,7 @@ python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight
 python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --execute "$PERMIT" --limit 1
 ```
 
-Preflight performs reads and takes the local lock. It never claims, posts or runs a model. Execution reserves through Otto, pushes a progress branch with the changed task records, opens its PR, verifies the holder and acknowledges the base before launch. The runner gives each author a new worktree and checks every outgoing commit against the permitted paths. Worktrees isolate edits. They do not sandbox a process with host access. Use a dedicated host for unattended Muse execution.
+Preflight creates local state as needed, takes the admission lock and may fast-forward a clean dedicated main. It never claims, posts or runs a model. An empty queue can return before the permit checks. Verify the intended candidate and target. Execution reserves through Otto, pushes a progress branch with the changed task records, opens its PR, verifies the holder and acknowledges the base before launch. The runner gives each author a new worktree and checks every outgoing commit against the permitted paths. Worktrees isolate edits. They do not sandbox a process with host access. Use a dedicated host for unattended Muse execution.
 
 A product card needs explicit focused test selectors on the row and a supported hosted workflow. A records card needs a draft PR against main and the documentation checks on that PR. The runner reports the exact tested head and preserves the outstanding claims. Joined builds, visual acceptance, installed behavior, live data and independent review need their own evidence. The parent must check the actual evidence before accepting anything.
 

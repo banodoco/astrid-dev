@@ -7789,6 +7789,26 @@ class DevTaskPulseLaneTests(unittest.TestCase):
         self.assertIn("[--release N]", err.getvalue())
 
 
+class DevReportHelpTests(unittest.TestCase):
+    def test_group_and_action_help_discover_reports_without_a_workspace(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import astrid_dev
+
+        for group, actions in (("task", ("pulse", "flow", "ready", "landing-scope")),
+                               ("release", ("contributions", "contribution-request"))):
+            for action in (None, *actions):
+                args = [group] + ([action] if action else []) + ["--help"]
+                with self.subTest(args=args), redirect_stdout(StringIO()) as output:
+                    try:
+                        code = astrid_dev.main(args, root=Path("no-such-workspace"))
+                    except SystemExit as exc:
+                        code = exc.code
+                    self.assertEqual(code, 0)
+                    for name in (actions if action is None else [action]):
+                        self.assertIn(name, output.getvalue())
+
+
 class DevTaskFlowReadTests(unittest.TestCase):
     """Flow and pulse share the read-once scope used by task ready, across the whole command."""
 

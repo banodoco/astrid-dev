@@ -183,6 +183,9 @@ def parse(arguments):
 def main(root, arguments, get=None):
     import sys
 
+    if arguments in (["-h"], ["--help"]):
+        print(USAGE)
+        return 0
     try:
         plan, card, repository, number, allow = parse(arguments)
     except ValueError:
