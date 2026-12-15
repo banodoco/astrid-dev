@@ -30,6 +30,89 @@ left; see [inputs](../inputs.md)). The revised mapping goes to review R, not to
 a second RS1 (decision (e)). Every changed citation was re-read with
 `git show` at the pins above.
 
+## State at the plan heads (R1.3, 13 Dec 2026)
+
+Sections 1 to 8 below trace the pinned bases, which predate this plan's
+implementation cards. They are the pre-plan behaviour, not the shipped state.
+Do not take them for what a current build does. The shipped state for this
+plan is the heads of `release/18/plan-136`:
+
+| Repository | Plan head |
+| --- | --- |
+| Agent | `e488ed20486ec9809e8c90f3730b3681dddc3da9` |
+| App | `0c4d4703071260288cb4bb547104dcba7e043555` |
+| Runtime | `eb3da161bde950cc273906934e4eca7f77ca453f` |
+| Dev | `3ae9ba471ce87e7a7782beffb805a838a78c809e` (SWN-10a) |
+
+The Dev head is historical: it was the head at the time of this refresh;
+it moves to this card's own commit when R1.3 is accepted. Review round R reviewed Agent `424ce871`
+(SWN-9); SWN-10 (`e488ed20`, the ffmpeg real route and the render-length
+rule) was accepted after it and was not reviewed in R.
+
+At those heads the pinned statements below no longer hold:
+
+- **The cut is admitted and kept.** Section 2.3's refusal is pin behaviour.
+  SWN-3 (`0860179b5`) admits a pure window shrink under the RS1 Finding 5
+  rule, and SWN-3a (`7f0e4a500`) keeps a window opened shorter than its last
+  picture through Agent save, publish and `timeline.restructure`. Claims
+  left: `AttachedCheckout` keeps the old behaviour, a fresh `Checkout` built
+  from an edited candidate treats a grown picture as a cut, older Agent
+  writers revert a cut last use, and a cut on a stored chapter film is not
+  covered.
+- **The gesture is bound.** Section 1's "no production gesture" is superseded
+  by SWN-4 (`09551643a`) and SWN-4a (`19bdcce70`): one outer end-edge handle
+  per occurrence group sends an `occurrence-window` basis on the mounted
+  local-save chain, and the mounted handoff `undo()` of section 3 is the
+  inverse. Section 1's chain, selection rule and refusal rows remain the
+  pin trace.
+- **The App reader reads the authored window.** Section 4's "The authored
+  `duration_ms` is not an input" is false after SWN-6a (`66249651f`): the
+  effective window is the minimum of the authored `duration_ms`, the content
+  extent and the next same-lane occurrence. App clients at or before
+  `ddea1744` still ignore it (Lead decision (b), section 8.2: a claim left,
+  not a fence). SWN-4b (`1cb5f839b`) also keeps the authored window on the
+  App shot publish, where section 4's writer row wrote the content extent
+  back. R1.1 (`ed69d1fc5e366ae108e29345807cb94a2247d78c`) fixes review R
+  Finding 1: a popup clip edit on a cut use keeps the authored row in draft
+  and publish. SWN-11 (`0c4d4703071260288cb4bb547104dcba7e043555`) moves a
+  matching stale pause from the old content end to the cut before publish;
+  popup saves that change overrun content length remain refused. Installed
+  publish remains TF-1; shot settings save, rename and the A2 local-save path
+  remain unproved. See the [R1.1 ruling](https://github.com/banodoco/astrid-dev/issues/4450#issuecomment-7677243317)
+  and [SWN-11 ruling](https://github.com/banodoco/astrid-dev/issues/4450#issuecomment-7677817614)
+  for further undo and edge-case claims.
+- **Sound is per use, and the audio source offset applies.** Section 5's
+  "merged under its raw track id, once" is false after SWN-5 (`71bfbb11d`)
+  and SWN-6 (`ea44596e2`): each occurrence gets its own child-audio
+  instance, on a lane whose lane (track) id is `<occurrence>~<id>` only when
+  more than one occurrence declares the same child audio id; the clip
+  instance key stays `<occurrence>:<clip id>` as section 7 says. Both readers
+  take child `volume` and clip `muted`. Section 5's "Source offset on audio: Not applied" and section 7's
+  agreement on ignoring it are false after the V5 ruling in SWN-5a
+  (`eb3da161b`): for audio only, the occurrence `source_offset` enters the
+  child window on both readers, and occurrence `speed` stays metadata-only.
+  Authoring a non-zero audio `source_offset` is still refused on both
+  clients in R18. R1.2 records V5 as a read-side rule for stored documents.
+  No R18 projection writes a bus field; V7 stays carried
+  to R19 (section 8.5).
+- **Two more pin statements are superseded.** Section 6's Copy/Sound cell
+  "merged into one audio lane on both pinned projections" and section 7's
+  "disagree on where the window comes from" are accurate at the pins and
+  superseded at the heads: a copy now gets `<occurrence>~<id>` lanes when
+  more than one occurrence declares the id, and after SWN-6a the App reads
+  the authored row, min(authored, extent, next).
+- **Windows have registry writers.** Section 8.6's opening sentence is
+  corrected there: `timeline.restructure` writes existing windows through
+  the SDK film-length sync, and SWN-3a reconciles that sync with a cut.
+- **Rendering.** At the Agent head the managed render mixes clips at their
+  timeline positions and runs to the end of the last clip on any track, so
+  the V4 score past the picture renders over black (SWN-7, SWN-9, SWN-10).
+
+Anything the pins settle and the cards above did not change still holds as
+written, including the request shape and guards in section 2, the inverse in
+section 3 and the open questions in section 8 that the cards listed here did
+not close.
+
 ## Outcome in one paragraph
 
 The edit is one `doc.patch` `set` on the parent payload:
@@ -366,14 +449,14 @@ would own a change; none is proposed as decided.
    under Lead decision (c): no R18 projection card writes a bus field. Any
    spelling is written first in Runtime, then in the Agent (below). The
    remaining spellings have no spelling on either client at the pin.
-6. **Prior art that writes a window (Agent SDK, not a registry verb).** No
-   registry verb writes an existing occurrence's `duration_ms` (the registry
-   is `commands.py:75-115`), but the SDK checkout code does, on the bundle row:
+6. **Prior art that writes a window (Agent SDK and one registry verb).** One
+   registry verb writes an existing occurrence's `duration_ms`:
+   `timeline.restructure` (registered at `commands.py:79`; the registry is
+   `commands.py:75-115`) calls `_sync_film_length` (`native_restructure.py:34`),
+   and the SDK checkout code does the same on the bundle row:
    `_sync_film_length` sets the last shot's `duration_ms` to the end of its
-   last picture (`reflow.py:526-547`, write at `:545`). The registry verb
-   `timeline.restructure` writes windows the same way: it calls
-   `_sync_film_length` (`native_restructure.py:34`; registered at
-   `commands.py:79`). The ripple in `_shift_now` (`reflow.py:1033`, reached
+   last picture (`reflow.py:526-547`, write at `:545`). The ripple in
+   `_shift_now` (`reflow.py:1033`, reached
    through `_shift_after` at `reflow.py:1027` from the SDK entry points
    `insert_time` and `ripple_delete` in `edits.py:519-531` and
    `edits.py:473`) lengthens an occurrence that inserted time opens
@@ -384,9 +467,9 @@ would own a change; none is proposed as decided.
    deliberate difference and it stays: ripple is out of scope for this plan,
    and its shared-shot refusal is the opposite policy to SWN-3's window cut,
    which shortens one use of a shared shot without touching the others.
-   SWN-3a reconciles `_sync_film_length` with a cut — it must stop growing or
-   shrinking a window authored shorter than its content — and SWN-3
-   reconciles validation; neither adds a second window rule.
+   SWN-3a has reconciled `_sync_film_length` with a cut at the plan head (see
+   the plan-heads section above), and SWN-3 has reconciled validation;
+   neither adds a second window rule.
 7. **Moving a use (V6, step 2).** No registry verb moves an occurrence:
    `placement.move` moves a child clip and refuses a move past the occurrence
    duration (`native_placement_commands.py:46-50`). An occurrence `start_ms`
