@@ -40,7 +40,7 @@ plan is the heads of `release/18/plan-136`:
 | Repository | Plan head |
 | --- | --- |
 | Agent | `e488ed20486ec9809e8c90f3730b3681dddc3da9` |
-| App | `1cb5f839b0085ba64e5e94bd4d5a24c4d0bd5bca` |
+| App | `0c4d4703071260288cb4bb547104dcba7e043555` |
 | Runtime | `eb3da161bde950cc273906934e4eca7f77ca453f` |
 | Dev | `3ae9ba471ce87e7a7782beffb805a838a78c809e` (SWN-10a) |
 
@@ -72,9 +72,15 @@ At those heads the pinned statements below no longer hold:
   `ddea1744` still ignore it (Lead decision (b), section 8.2: a claim left,
   not a fence). SWN-4b (`1cb5f839b`) also keeps the authored window on the
   App shot publish, where section 4's writer row wrote the content extent
-  back. Known at the App head: a shot-popup edit on a document whose use row
-  is shorter than its content is refused by visual-seam admission (review R
-  Finding 1, card R1.1).
+  back. R1.1 (`ed69d1fc5e366ae108e29345807cb94a2247d78c`) fixes review R
+  Finding 1: a popup clip edit on a cut use keeps the authored row in draft
+  and publish. SWN-11 (`0c4d4703071260288cb4bb547104dcba7e043555`) moves a
+  matching stale pause from the old content end to the cut before publish;
+  popup saves that change overrun content length remain refused. Installed
+  publish remains TF-1; shot settings save, rename and the A2 local-save path
+  remain unproved. See the [R1.1 ruling](https://github.com/banodoco/astrid-dev/issues/4450#issuecomment-7677243317)
+  and [SWN-11 ruling](https://github.com/banodoco/astrid-dev/issues/4450#issuecomment-7677817614)
+  for further undo and edge-case claims.
 - **Sound is per use, and the audio source offset applies.** Section 5's
   "merged under its raw track id, once" is false after SWN-5 (`71bfbb11d`)
   and SWN-6 (`ea44596e2`): each occurrence gets its own child-audio
