@@ -89,6 +89,8 @@ This lane's decisions in force, current state only: when a ruling changes, rewri
 
 ## Launch
 
+The creator [checks the handoff](../../agent/shared/workstreams/start-session.md#check-the-handoff). A replacement follows [Hand over a lane](../../agent/shared/workstreams/hand-over-a-lane.md). Identify which duties stay on their original host.
+
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text

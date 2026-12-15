@@ -66,7 +66,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 
 ## Roles
 
-- **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
+- **Orchestrator:** follows [Orchestrate a dispatcher lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) and the [hourly reporting rules](../evidence/role-handoffs.md#dispatch-and-reporting). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
 - **Dispatcher:** `portable-generation-deployer-manager`. Plans: 32, 133, 47, 25, 34. At most 4 open writers and 4 new starts per tick across all routes. First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
@@ -112,12 +112,12 @@ The original seven-plan scope below predates the [lane move and pause](../../18.
 
 ## Launch
 
-Prepare a Codex Terra successor for the owner’s personal launch as `portable-generation-orchestrator`. Follow [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve Codex review and recovery duties and the existing worker bindings.
+Prepare a Codex Terra successor for the owner’s personal launch as `portable-generation-orchestrator`. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist), [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve Codex review and recovery duties and the existing worker bindings.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-You are the proposed orchestrator for portable-generation in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+You are the proposed orchestrator for portable-generation in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

@@ -126,7 +126,7 @@ Take urgent messages on arrival. Read `python3 scripts/boards.py health <N> --on
    ```bash
    python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
    ```
-   Use `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Add manager-led results. Verify each lane’s distinct starts and acceptances against its board and account for every blocker.
+   Use `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Count only the release’s own lanes. Add direct and manager-led results once from their boards. Verify distinct starts and acceptances against receipts. For a slowdown compare flow and held work with the expected passes. Separate a known future dependency from a missed delivery, a review wait or an unanswered decision. Fix shared causes once and verify new progress in each affected lane.
 2. **Close the loop on each ask** using the [reply check](#reply-check), including asks missing from the health filter. Apply [Lead rule 8](../leader.md) so the asker can resolve the next occurrence.
 3. **Gates and landings,** as below. Pull-request CI on a product repository may run only part of the suite: after each landing, compare the full post-merge run on `release/<N>/main` with the one before it.
 4. **Tools:** fix each tool fault found this hour by Dev PR with a test; file what you can't fix this hour as an astrid-dev issue.
