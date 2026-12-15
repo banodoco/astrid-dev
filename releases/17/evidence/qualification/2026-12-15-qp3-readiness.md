@@ -161,3 +161,13 @@ Current E2E [49448469179](https://github.com/banodoco/astrid-app/actions/runs/49
 - [chromium-mobile] › tests/e2e/public-astrid-vision-roadmap.spec.ts:241:3 › capture real Vision roadmap: future-milestone
 
 
+
+## Follow-up after complete archive recovery
+
+Agent CI 49438789050 vs served 47052288252: 1 new, 982 inherited, 119 fixed, 66 missing; Lanes 49438788982 vs cut 47111121695: 0 new, 843 inherited, 12 fixed, 1 missing. Exact bucket IDs and source links are in [the independent comparison](2026-12-15-q1-independent-ids.md). All eight historic Q7 witnesses remain red and are inherited by the complete CI comparator. FX-1 `test_v2_audio_only_fails_before_graph_composition_on_actual_video_port` passed in [Lanes shard 3](https://github.com/banodoco/astrid-agent/actions/runs/49438788982/job/152182583053). This does not prove the older App pin includes it.
+
+Of the 66 CI missing IDs, 43 exactly match the retained historical absences. Of the 23 additional IDs, the `test_preview_parser_repeated_inputs_and_no_apply` retirement was approved in [Lead ruling 7683642196](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7683642196); its replacement `test_preview_parser_repeated_inputs_and_apply_help` and Linux, Darwin and Windows `test_actual_apply_refuses_without_custody_digest_or_code_consent` parameters passed on current CI. Ten old cardinality IDs plus the placement-client refusal ID are documented as replaced for multi-sink admission in [Agent #808](https://github.com/banodoco/astrid-agent/pull/808); its two-sink admission replacement passes on current CI. This identifies the change and a witness, not a complete proof that each removed assertion has an adequate replacement. Eleven H3 reference/fixture IDs remain to reconcile individually.
+
+The one Lanes missing ID `test_multiple_outputs_without_filename_prefix_fail_closed` has [Lead-approved retirement and two specified replacement conditions](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7704336295). In current Lanes both `test_multiple_outputs_without_filename_prefix_attribute_each_node` and `test_ambiguous_output_producer_fails_closed` passed; the source still needs independent assertion inspection against both conditions before closing that mapping.
+
+[App error clusters](https://github.com/banodoco/astrid-dev/issues/2686#issuecomment-7724911713) were routed to Core/Lead for diagnosis. Local `astrid_dev.py check --base origin/main --body-file` passed on the first records head; hosted checks are tracked on [PR #4832](https://github.com/banodoco/astrid-dev/pull/4832).
