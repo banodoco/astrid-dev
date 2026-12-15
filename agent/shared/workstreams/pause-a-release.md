@@ -40,7 +40,7 @@ The owner asks to pause a running release, or part of one (some lanes, some plan
 ## Procedure
 
 1. **Record the scope (Lead).** Quote the owner's words. List the lanes and plans that pause, and the carve-outs you know of, such as other releases' rows, cut steps and harm fixes.
-2. **Post PAUSE (Lead).** Post a RULING on the Lead board and on every affected lane board, and send it to each lane orchestrator by `send_message`. It gives:
+2. **Post PAUSE (Lead).** Post a RULING on the Lead board and on every affected lane board, addressing each current holder [on GitHub](check-in.md#coordinate-on-github). It gives:
    - the effective time;
    - the scope and the known carve-outs;
    - the rule for work in flight (finish within 30 minutes, otherwise park);
@@ -52,7 +52,7 @@ The owner asks to pause a running release, or part of one (some lanes, some plan
    - Push nothing anywhere else, and never suppress CI on a WIP push (no `[skip ci]`): let its runs finish. Work that exists only on one machine is lost when that session ends, so if a push is refused, stop and name the branch and SHA in the inventory, and the Lead takes it to the owner.
    - Then stop the worker.
    - Stop paid and live rows at once and tear them down, checking with the provider's own listing (`modal app list`, `modal container list`, the RunPod pod list).
-5. **Report the inventory (orchestrator).** Post on the lane board and send to the Lead:
+5. **Report the inventory (orchestrator).** Post on the lane board and link the inventory in a reply to the Lead’s PAUSE there. Include the following.
    - each card's id, state (done, parked or not started), branch, SHA and claim;
    - open PRs;
    - spend so far;

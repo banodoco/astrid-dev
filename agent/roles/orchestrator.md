@@ -11,13 +11,15 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 ## Taking this role
 
+**What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.
+
 **Record.** You receive the launch. The creator prepares the message and checks for your first STATUS. Never rebuild or forward your own launch. The Lead or owner prepares the assignment in the lane brief’s **Orchestrator** header. Match the release Lanes row and reconcile active plan Owner lines naming the outgoing session. The owner gives the lane go and sends its launch.
 
 **First check.** If the message names only a release and there is no verified lane assignment, ask which lane and stop. Never guess from a session label or an open post. Open `releases/<N>.md` first. Read its pause, inventory, rulings and any linked handoff checklist. Follow the exact Lanes row to the brief, then check State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. In plan-manager mode an empty dispatcher list is expected, including when the orchestrator manages plans directly. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
-- **Vacant, paused or waiting.** A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
+- **Vacant, paused or waiting.** Finish any explicitly authorized handover work first. A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
 
   > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
 
@@ -32,7 +34,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
 
-**At each wake** use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+**At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
 
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane stays stopped regardless of its configured mode.
 
@@ -74,7 +76,7 @@ Dispatch, advise and unblock according to the run.
 - **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
 - **Land the card.** For each unmoved card, take or route the smallest authorized step toward landing this hour. When [focused proof with no new failures](../shared/pipeline.md#who-proves-what) exists, never add a workflow, wrapper, diagnostic or review in place of landing.
 - **Challenge a blocking dependency.** When a stop gates other cards or repeats without progress, name the first consumer and the exact result it needs. Withhold that result. Route independent preparation or a focused counterexample now. Verify the start from a receipt, act on each result and preserve holds, independence and shared reservations.
-- **Flag the decision early.** For impossible evidence, conflicting instructions or a change only the Lead can make, send one linked REQUEST immediately. Use both lines below in your check-in, filling the decision time with the next check if no earlier deadline applies.
+- **Flag the decision early.** For impossible evidence, conflicting instructions or a change only the Lead can make, send one linked REQUEST immediately. Send the first message on the Lead issue. Link it in the second when your lane report is due. Use the next check as decision time if no earlier deadline applies.
   - REQUEST to Lead — trace, affected work, recommended resolution preserving the contract, work continuing, decision due by ___.
   - Lane STATUS — change or no progress, verified start receipt or still waiting, next actor and trigger. At the next check verify starts and follow up on the same request for new evidence or a missed decision time.
 
@@ -113,7 +115,7 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 | The owner wants regular updates on a run | [Check in](orchestrator/supervise-check-in.md) |
 | The project's completion PR merged, or the owner says stop | [Close the run](orchestrator/supervise-check-in.md#close-the-run) |
 
-**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
+**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** Between check-ins act on messages and due commitments within the authorized schedule. Let healthy work run. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
 
 Prepare the next item and keep dependencies moving by [the project workstream](orchestrator/start-project.md#keep-a-queue-moving).
 

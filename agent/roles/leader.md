@@ -11,15 +11,19 @@ Own approved Astrid release and cross-project outcomes. If unassigned, [ask the 
 
 ## Taking this role
 
+**What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.
+
 **Record.** The owner names the Lead in the release page’s **Release lead** header. Keep the Lead row in Lanes consistent. An outgoing Lead remains responsible until transfer.
 
 **First check.** Open the release on main. Check the release number, current assignment, pause, rulings, Lead board and any linked handoff checklist. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure). Reuse an existing Draft. Record the owner’s appointment in the header and add the Lead row and board if missing. Verify both on main. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
 
-**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. Read from the last cursors. On authorized launch, check for surviving schedules and set each [scheduled depth](../shared/workstreams/check-in.md#depths) separately from the release Check-ins. Post the first STATUS now on the Lead board with the schedule IDs, next fires, stop conditions, flags and cursors. Confirm each actual wake when due. A continuing holder verifies existing schedules and resumes the reporting window without replaying launch. Reconcile each lane’s admission mode, including directly supervised plans, before totaling progress. [Resolve lane escalations](leader/lane-orchestrators.md#at-each-lead-check-in) and verify recovery.
+**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep operational timers off. A separately authorized handover reminder ends with the transfer or its stated limit. Read from the last cursors. On authorized launch, check for surviving schedules and set each [scheduled depth](../shared/workstreams/check-in.md#depths) separately from the release Check-ins. Post the first STATUS now on the Lead board with the schedule IDs, next fires, stop conditions, flags and cursors. Confirm each actual wake when due. A continuing holder verifies existing schedules and resumes the reporting window without replaying launch. Reconcile each lane’s admission mode, including directly supervised plans, before totaling progress. [Resolve lane escalations](leader/run-a-lead-check-in.md) and verify recovery.
+
+**At every check-in** [coordinate on GitHub](../shared/workstreams/check-in.md#coordinate-on-github). Read your issue and every lane’s. Answer original requests there. Give each orchestrator their next action on their lane issue and verify the outcome.
 
 **Next action within your authority**
 
-[Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
+[Run a Lead check-in](leader/run-a-lead-check-in.md) · [Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
 
 ## Lane handover
 
@@ -57,7 +61,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Use the [Lead tool guide](leader/lane-orchestrators.md#lead-tools) and [board readers](../shared/workstreams/check-in.md#choose-the-evidence). Each active check-in reads `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` for dispatcher lanes, manager reports separately and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
+**Own forward progress.** [Run a Lead check-in](leader/run-a-lead-check-in.md) at launch and each hour. Act on urgent blockers as they arise. Make the decisions the lanes need, remove shared obstacles and verify the result. Use [the release Check-ins table and shared scheduler](../shared/workstreams/check-in.md#schedule-and-resume) for cadence and [the six-hour review](leader/zoom-out.md) for recurring patterns.
 
 To take over a running release, follow [take over as Lead](leader/take-over-as-lead.md).
 
@@ -105,6 +109,7 @@ A [workstream](../README.md) adds situation-specific steps **under this role**, 
 - [retrospective: after a release is published](leader/retrospective.md) — After a release is published, find where its process lost time or safety, file each systemic friction where it gets fixed, and hand every unshipped item to a live owner in the next release.
 - [zoom-out: the release seen from above](leader/zoom-out.md) — Every six hours on a complex release, count the cards that finished, trace the rest through the logs to what blocked them, have a fresh session name the structural causes, and route one change per cause.
 - [Coordinate a run](otto:workstreams/coordination) (parent)
+  - [Run a Lead check-in](leader/run-a-lead-check-in.md) — On a release Lead wake, find work that should have moved, remove the obstacle, verify the result and report the change.
   - [Take over as Lead](leader/take-over-as-lead.md) — Replace a release Lead without losing decisions, work or board access. Verify the successor and retire the outgoing duty.
 - [Release and lane delivery](otto:workstreams/release-lane-delivery) (parent)
   - [Lanes, divided with the owner](leader/lane-orchestrators.md) — Divide a release into lanes with the owner, record the agreed split, then write briefs and select the execution model for each lane, with the Lead as strategist and gatekeeper.

@@ -1,8 +1,6 @@
 # Release 17 handoff
 
-> **Lead in Claude cloud · 13 Dec 2026.** The current Lead, lanes, schedule and recovery steps are in [lead-schedule.md](lead-schedule.md). The landing push and cut are in the [release page Rulings](../17.md#rulings) and the [cut-and-carry runbook](cut-and-carry.md). The table below is the 11–12 Dec restart record.
-
-> **Restart · 11 Dec 2026.** The [owner restart recorded by the Lead](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7633519878) applies to the new Codex team only. Retired sessions, stale wakes and old waiters remain stopped. Each deployer waits for ACTIVATE addressed to its new session. Existing holds, proof gates and owner decisions stand.
+> **15 December transfer.** Start with [Lead recovery on Codex](lead-schedule.md), the [current assignments](../17.md#lane-slots) and the [cut decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7721998728). Check for newer posts. Previous starts and dispatcher activations grant no new authority.
 
 ## Find your first action
 
@@ -10,13 +8,10 @@ After explicit reactivation of your role, use the [release page](../17.md) for s
 
 | Role | First decision or action | Evidence the Lead checks |
 | --- | --- | --- |
-| [Lead](../../agent/roles/leader/take-over-as-lead.md) | Confirm the owner’s scope of restart, one live session per role and the takeover record. Verify 122 and 38 landings, H3 acceptance fixes and receipt of the Dependable digest ruling. | Current release commits or exact blockers. Verify every cross-lane handoff reached its consumer. |
-| [Core orchestrator](briefs/core.md#restart-handoff) | Complete 38-L on the landed 122 base. Preserve the single writer for the shared Agent pin. | Exact checks and ancestry. Notify 121, 35 and 87 of their distinct gates. |
-| [Core dispatcher](briefs/core.md#restart-handoff) | Align the slot, then check deliveries and admissions. The last read had no new start. | No duplicate 63 author or worker for a release merge. Name the next dependency even on an empty tick. |
-| [H3 orchestrator](../16/briefs/h3.md#restart-handoff) | Prepare the full Plan 70 comparison. Exercise the P1-S installed recovery path with 93. | Distinguish the focused run from the release gate. Keep one reservation per function. |
-| [H3 dispatcher](../16/briefs/h3.md#restart-handoff) | Preserve the CS-8 proof and the RS1.15 hold. Check any P1-S admission with the orchestrator. | Verify the holder and authorization before any send. Keep accepted rows closed. |
-| [Dependable orchestrator](../16/briefs/dependable.md#restart-handoff) | Check the actual 38 Agent merge for 87-05. S35-4a1 also requires integrated XC-2. | Record the source commits and matching generated client. Report scope disputes to the Lead. |
-| [Dependable dispatcher](../16/briefs/dependable.md#restart-handoff) | Report on [#3192](https://github.com/banodoco/astrid-dev/issues/3192). Keep Plan 125’s holders. | Verify delivery only where admitted. The orchestrator owns 125 acceptance and release. |
+| [Lead](lead-schedule.md) | Verify succession, both schedules and current coverage. Act on cut risks and unresolved landings now. | Current release heads, decisions, receipts and the next check for each hold. |
+| [Core](briefs/core.md) | Check coverage exception and the Plan 38 split against [handover](https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7721034116). | Preserve 09 and 63 and the 121 dependency. |
+| [H3](../16/briefs/h3.md) | Check Plan 126 Runtime before Agent and App against [handover](https://github.com/banodoco/astrid-dev/issues/3900#issuecomment-7721039938). | Exact tested heads or carry. Keep RS1.15 held. |
+| [Dependable](../16/briefs/dependable.md) | Reconcile [handover](https://github.com/banodoco/astrid-dev/issues/3168#issuecomment-7721036599), Plan 90 closure and WS-12/16 with the actual hosts. | Preserve work and check evidence before the cut. |
 | [Worker](../../agent/roles/worker.md) | Match the current reservation, precise scope, allowed files, base and evidence required by the task row. Continue the named branch. | READY-PROOF with exact tip, focused result, unproved claims and evidence per repository, or BLOCKED with the decision needed. |
 | [Reviewer](../../agent/roles/manager/review.md) | Check the declared stop, remaining budget, independence and exact range before reviewing. | A verdict tied to that range, concrete findings and the recipient of each repair. No extra round from a session change. |
 | [Qualifier](../../plans/124-release-17-qualification/tasks.md) | On authorized launch, reconcile QP-1 and QP-2 against the served baseline and agreed support matrix. QP-3 needs stable landings. QP-4 needs the frozen candidate and approved venues. | [Installed evidence](../../plans/124-release-17-qualification/checks.md) per supported journey, failures routed and unqualified claims visible. |
@@ -44,4 +39,4 @@ After reactivation, use the existing `python3 scripts/astrid_dev.py` commands. S
 | What actually moved? | `task pulse --lane BRIEF --hours 1` and `task flow` | Compare starts, acceptances, unresolved blocks and actual release commits. ChatGPT and Ember have separate capacity. |
 | What still needs integration? | Local owed report plus the [Branches table](../17.md#branches), open PRs and [branch verifier](../../scripts/release_branches.py) | Treat stale or unavailable data as unknown. Only a verified head and ancestry settle the question. |
 
-Follow the [hourly Lead procedure](../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in). Verify one-hour and three-hour starts and acceptances, then give the owner the progress report. After each product landing compare full post-merge CI with the release baseline even if PR checks passed. The hour’s update belongs in the existing STATUS. For each exception give the item, last verified evidence, next actor, condition for acting and expected receipt. Persist decisions in the release page, brief or task row that governs them. These checks do not add a review stop.
+Follow the [hourly Lead procedure](../../agent/roles/leader/run-a-lead-check-in.md). Verify one-hour and three-hour starts and acceptances, then give the owner the progress report. After each product landing compare full post-merge CI with the release baseline even if PR checks passed. The hour’s update belongs in the existing STATUS. For each exception give the item, last verified evidence, next actor, condition for acting and expected receipt. Persist decisions in the release page, brief or task row that governs them. These checks do not add a review stop.

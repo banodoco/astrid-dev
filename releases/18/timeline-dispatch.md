@@ -10,7 +10,7 @@ Claude Code `session_011EzfW1MVLxeEpteTpQCJqb` owns [format #4074](https://githu
 
 | Session | Proposed Berlin time | Assignment |
 | --- | --- | --- |
-| Assigned orchestrators | Every 15 minutes when authorized | Sign as `timeline-format-orchestrator` for R18 and `timeline-integration-orchestrator` for the separate read-only R19 watch. |
+| Assigned orchestrators | Hourly for Release 18 when authorized. Preserve the separate Release 19 watch. | Sign as `timeline-format-orchestrator` for R18 and `timeline-integration-orchestrator` for the separate read-only R19 watch. |
 | `timeline-format-deployer-manager` | :00, :10, :20, :30, :40, :50 | Plans 129, 12 and 17. Own reservations, deliveries and proof intake on #4084, #4088 and #4090 respectively. Preserve 129’s final receipt. |
 | `timeline-integration-deployer-manager` | :05, :15, :25, :35, :45, :55 | Off during preparation. Plans 130 and 102 need separate activation. |
 

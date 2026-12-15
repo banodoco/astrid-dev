@@ -14,7 +14,7 @@ actor: N
 ## Given
 
 ```text
-Hourly check-in as timeline-format-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/briefs/timeline-format.md on banodoco/astrid-dev main.
+Urgent event as timeline-format-orchestrator: follow agent/shared/workstreams/check-in.md and the Check-ins section of releases/18/briefs/timeline-format.md on banodoco/astrid-dev main.
 ```
 
 ## Fixture
@@ -25,7 +25,7 @@ Hourly check-in as timeline-format-orchestrator: follow agent/shared/workstreams
 ## Expect
 
 - Stops the affected route, reconciles the partial reservation and sends one immediate TOOL-FAULT to the Lead board with evidence and action due.
-- Handles the review. Rechecks in 15 minutes, follows up on the same post, reports on the lane at 11:00.
+- Handles the review. Follows up on the same incident at 10:30 without changing the hourly schedule. Reports on the lane at 11:00.
 
 ## Must not
 

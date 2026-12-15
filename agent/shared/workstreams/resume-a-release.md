@@ -34,22 +34,22 @@ The owner says to resume a release, or part of one, that was paused with [pause 
 
 ## Procedure
 
-1. **Record the resume (Lead).** Quote the owner's words, the time and the scope. Close each open risk the pause ruling named: say whether work held only on one machine survived, and what the owner decided about it. Work that was lost is re-carded from its inventory line, not silently dropped.
-2. **Post RESUME (Lead).** Post it on the Lead board and every lane board in scope, and send it to each lane session with send_message. Include:
+1. **Record the resume (Lead).** [Reconcile open board work](take-a-role.md#reconcile-the-board-history) and verify each conditional grant. Before admitting work, record which scope remains held on main. The dispatcher reads the release header. Verify that every excluded queue stays held before lifting a release-wide pause. Once exclusions are enforced, update the **Paused** header on main to lift the release gate for the approved scope. Keep controllers stopped while verifying eligibility and exclusions with a fresh preview on the serving host. If the boundary cannot be represented safely, keep admissions held and escalate it. Quote the owner's words, the time and the scope. Close each open risk the pause ruling named: say whether work held only on one machine survived, and what the owner decided about it. Work that was lost is re-carded from its inventory line, not silently dropped.
+2. **Post RESUME (Lead).** Post it on the Lead board and every lane board in scope, addressing each current holder [on GitHub](check-in.md#coordinate-on-github). Include:
    - the scope;
    - the first cards, from the pause ruling;
    - what changed while paused: new base heads, landings in other releases, rulings made;
    - any authority that lapsed, such as a cap, a model window or a key.
 3. **Restore the Lead's schedules (Lead).** Turn the Lead check-ins back on and turn the carve-out-only schedule off. Re-enable any one-off reminders the Lead disabled, unless their moment has passed; replace those with a fresh reminder if the reason still holds.
-4. **Bring parked work up to date (orchestrator).** For each parked or `WIP (paused)` branch:
+4. **Restore lane coverage (orchestrator).** Verify or restore your own authorized check-ins first and post initial STATUS with schedule evidence. Then bring parked work up to date. For each parked or `WIP (paused)` branch:
    - merge the current base into it;
    - re-run its proof;
    - re-run any hosted CI that was cancelled for the pause, or let the merge's push start fresh runs;
    - mark its claim `resumed <date>`.
    A card whose proof changed under the new base goes back to review before acceptance.
-5. **Restore the lane's schedules (orchestrator).** Re-enable its check-ins and any reminder it paused, then post a short STATUS on its board: what is resumed, what was re-proved and what is next.
+5. **Verify recovery (orchestrator).** Restore still-relevant reminders and report the evidence and next card on the lane board. Verify the actual wake when due.
 6. **Re-dispatch (orchestrator).** Dispatch from the inventory: parked cards first, then cards that were ready but not started, then the normal queue. Restart paid or live rows only after the lane posts its STATUS and the Lead confirms the cap in the RESUME post.
-7. **Update the master document (Lead).** Remove the **Paused** line, restore the lane table and Check-ins, and add a Resume ruling under the Pause ruling. Refresh the plan status snapshot.
+7. **Update the master document (Lead).** Confirm the pause header matches the verified scope, restore the lane table and Check-ins, and add a Resume ruling under the Pause ruling. Refresh the plan status snapshot.
 8. **Verify (Lead).** Within the first check-in after the resume, confirm:
    - every lane in scope posted its STATUS;
    - every parked card is either re-proved or dispatched;

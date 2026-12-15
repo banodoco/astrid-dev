@@ -97,72 +97,17 @@ A hosted orchestrator that also holds the manager role takes the **higher** of t
 
 **Re-laning** happens only with the owner, at a real change: a plan that outgrew its lane, a lane stalled for a reason its brief cannot fix, a release brought forward. Propose it as in step 1, record it on the board, and update the briefs concerned before anything moves. Replacing a session on the same brief is not re-laning.
 
+## At each Lead check-in
+
+[Run a Lead check-in](run-a-lead-check-in.md) for active lanes. Take a recurring blocker or a missed delivery straight to the affected decision or repair.
+
 ## Lead tools
 
-Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose-the-evidence) first. Check each release Lanes row against the reporting set. A dispatcher report omits manager-led lanes. For those, read the lane and plan boards and verify task progress separately.
-
-| Decision | Tool from the checkout root |
-| --- | --- |
-| Which asks need a reply? | `python3 scripts/boards.py health <N> --only unanswered` plus full inbox reads by cursor. The filter can miss questions or an earlier request from the same sender. |
-| Has progress reached main? | `python3 scripts/boards.py health <N> --only output,no-output --hours 6` checks git history for newly ticked cards. No-output looks back 24 h. Missing history can hide results. Use pulse and receipts for hour-of-start or acceptance. |
-| What is due to land? | `python3 scripts/release_owed.py <N> [--lane <name>]` checks local records. Confirm against live PRs. After cuts check `python3 scripts/release_branches.py check <N>`. Unverified ancestry is still unknown. |
-| Do records agree? | `python3 scripts/astrid_dev.py release status <N>` reconciles included plans. `--check` compares the Draft snapshot. `--refresh` writes it. Follow [reconciliation](../../shared/workstreams/release.md#reconcile-plan-status). |
-| Who owns incoming work? | `python3 scripts/astrid_dev.py release contributions <N>` lists outside requests, owners and next steps. It defaults to 21 days. |
+Use the [checks by question](run-a-lead-check-in.md#lead-tools) and the [reply check](run-a-lead-check-in.md#reply-check).
 
 ### Reply check
 
-Take urgent messages on arrival. Read `python3 scripts/boards.py health <N> --only unanswered` and the full inbox by cursor. Reconcile open links from lane reports. A newer ask can hide an older one.
-
-- **Each original ask gets a direct reply.** Before delegating a repair, answer its reporter on the original post with `reply_to` set to that post's ID. Give the repair owner, action, safe work to continue, next check time and the evidence to send back. A message to the repairer or a general STATUS leaves the reporter waiting.
-- Own [dispatcher faults and repeated blockers](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through verified lane progress. Decide authorized cross-plan pins and dependencies here. Route reserved decisions to the owner.
-- **Missing hourly STATUS?** Check the parent wake separately from the worker host, even if workers advanced. A healthy batch cannot prove that the orchestrator woke. Use [liveness](../../shared/run-contract.md#coordination-boards-and-check-ins) before replacing anyone.
-
-## At each Lead check-in
-
-**Check in hourly, and decide on your own judgement.** Lanes come to you only for gates and load-bearing calls; the owner only for something extremely load-bearing or out of left field. Each morning, give the owner the links to your DECISION posts on the Lead board since the last morning. Send `N` subagents (Haiku, or Sonnet for a hard diagnosis) to find facts, and keep their conclusions, not their file dumps. When a lane asks something it could have decided, answer once and send every lane the ruling.
-
-**Each hour, in order:**
-1. **Account for every lane** using the [Lead tools](#lead-tools); send actionable flags to the relevant lane and post one STATUS on yours with a row per lane: started, accepted, open of cap, READY, flags. Its **PROGRESS** report is the owner's hourly read: per lane, the card ids started and the card ids completed over the last 1 hour and the last 3 hours, then every current blocker with the one action that unblocks it. "Completed" is the task's own acceptance (`task accept`), never a READY-PROOF posted or a PR merged. **Delegate collection and drafting to DeepSeek Flash, then verify, post and act yourself:** one subagent gathers both windows and drafts the report; you check its card ids against the boards, post the report on the Lead board, and personally clear every blocker — the Lead always pushes unblocking and never leaves one as a follow-up.
-   ```bash
-   python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
-   ```
-   Use `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Count only the release’s own lanes. Add direct and manager-led results once from their boards. Verify distinct starts and acceptances against receipts. For a slowdown compare flow and held work with the expected passes. Separate a known future dependency from a missed delivery, a review wait or an unanswered decision. Fix shared causes once and verify new progress in each affected lane.
-2. **Close the loop on each ask** using the [reply check](#reply-check), including asks missing from the health filter. Apply [Lead rule 8](../leader.md) so the asker can resolve the next occurrence.
-3. **Gates and landings,** as below. Pull-request CI on a product repository may run only part of the suite: after each landing, compare the full post-merge run on `release/<N>/main` with the one before it.
-4. **Tools:** fix each tool fault found this hour by Dev PR with a test; file what you can't fix this hour as an astrid-dev issue.
-5. **Contributions:** `release contributions <N>`, acting on its flags.
-
-At each check-in, first run [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status), chase stale records with the responsible orchestrator and use its findings to choose the next gate. Then, per lane: is it on the biggest measured win; is anything still unexplained after two tries (send the one cheapest experiment that makes the cause visible); what will block it next (disk, fixture, Codex limit, CI slot, review) and arrange it ahead; is it asking things it could decide (write the rule once); do two lanes share code or a root cause (connect them directly). Pre-decide a lane's "least sure" item in your reply so it does not wait on you.
-
-**Cross-lane conflicts, hourly.** Send route `N` workers (Luna, or Haiku on Claude) to read each lane's board and name real file and function conflicts between lanes. The Lead rules on what they return and passes it to each orchestrator as a ruling. Conflicts between cards inside one lane are the orchestrator's own [parallelism pass](../orchestrator/lane-orchestrator.md).
-
-**Gates.** Confirm a landing only after your own by-id comparison of its hosted unit run against the release baseline (a subagent fetches each job's full log and extracts `FAILED`/`ERROR` ids; record the comparison under `releases/<N>/evidence/`), with each new id either in a recorded moving group or ruled with evidence (base and head run locally, or the source unchanged). Two Agent CI runs may run in parallel; after a landing whose tree equals the gated head, cancel the push-triggered runs on the release branch.
-
-Record rulings on the [brief ladder](../../shared/workstreams/release.md#keep-the-releases-records).
-
-**Speed findings** go in [docs/speed.md](../../../docs/speed.md) through the lanes' evidence PRs.
-
-**Inputs:** the release page `releases/<N>.md` (your master document, [Lead](../leader.md)), your board and every lane board since your cursor (lanes write to you on your board; you write to a lane on its lane board, never only on yours), open PRs, `python3 scripts/boards.py health <N> --flags-since <when the flags line began>` (quiet sessions, unanswered asks, question load, missing `flags:` lines, merges of a review-stop card without an ACCEPT post, and rows depending on moved rows; its counts go into your STATUS, and every liveness or "none open" claim there comes from it, never from memory), `python3 scripts/release_branches.py check <N>`, and [release reconciliation](../../shared/workstreams/release.md#reconcile-plan-status).
-
-**Verify before dispatch.** A reader's `READY`, `ADMIT`, quiet or idle finding is a lead, not dispatch authority. Before posting a start, resume or nudge, read the lane brief's active `**Board:**` mapping and the latest orchestrator and dispatcher STATUS on those boards. Name the current holder, dependency or standing decision that confirms the card is actionable; if current role evidence contradicts the reader, correct the reader or your own flag and dispatch nothing. Post only on the active board named by the brief.
-
-**Each plan PR into `release/<N>/main`:** compare its full CI by test id with the newest complete run on `release/<N>/main` and with the served release, using [`env/baseline-diff.py`](../../../env/README.md) on the jobs' `-rA` logs, never an ad hoc script. New red on a job the release supports blocks; inherited red never does. Merge on a clean delta and post MERGED with the counts and the `closed:` line.
-
-**Each review (release-gate and cross-lane PRs):** accept and merge, or list the rework on the PR. Accept a gate only after the reviewer injects the realistic failures in its brief and sees the gate reject them. Judge against that threat model and leave crafted bypasses out of the findings.
-
-**Fixes are task work, however small.** Claude sessions and their sub-agents diagnose, review, prove, merge, pin and run CI. They don't write the fix. Put the diagnosis in the rework or a new task: the failing ids, the cause, the suggested change and the May touch list. For a programmatic lane respect its worker bindings. In a `chatgpt` lane, if ChatGPT fails or shows a limit, retry it, or start a fresh session at the branch head. Otherwise wait, because taking the work over costs more than the wait.
-
-**Judge like a light gatekeeper.** Count failures as distinct test ids from complete logs, never as pytest's summary counters, which repeat entries. A plan's review findings become task rows or recorded declines by the [review workstream](../manager/review.md); for a pull request no plan owns, block only on wrong results accepted, data or install damage, a real security or custody hole, or a regression from base, and file its follow-ups as one issue in astrid-dev, marked `backlog` and linked from the PR. A `tasks.md` row is for work the release must do. A regression the candidate introduced is fixed in its packet. A defect that predates it gets an issue and a test that stays executed and visibly failing. Changing an existing assertion, including turning a gate's limit into an observation, is the owner's call unless they have delegated it.
-
-**Keep work moving. Every hop between sessions costs up to an hour.**
-- **Rule conditionally.** When a gate needs one more result, rule it with its condition and its next step attached, for example "merge when this run shows no new ids; if one is harm-class, cut a task". That way nobody comes back to you.
-- **Keep managers up in manager lanes.** A ChatGPT chat runs for a window of about two hours, and a board comment can't wake it. Never stand one down while its plan may still need chats. When one goes quiet with work waiting, give the owner the exact text to paste to resume it.
-
-When a task has waited more than two hours on hosted jobs, read its run list: pull-request CI may run only part of a suite, so dispatch the full run it is waiting for. Bring what exceeds your authority to the owner.
-
-**Before merging:** find every pin change: each needs its own commit and the owner's approval or delegation. A pin names what ships. The VibeComfy that ships is the one the candidate Agent pins, and the Agent is the one the candidate App pins, never a branch head. One lane owns the App repin. It repins when qualification starts, and again only if an upstream moves. After a dependency's PR is squash-merged, re-point its pin to the squash commit. Give a gate at most two review rounds; round two only verifies round one's fixes. Then merge.
-
-**Then:** triage the release's issues ([states](../../../docs/contribution-workflow.md#issues)): an issue a task row cites is `planned`, and one that a branch, pull request or running chat names is `claimed`. Give each uncited issue a row, or move it out. No orchestrator STATUS for 2 hours, or a message of yours missing from its `acted on:` line, is the owner's to hear.
+[Answer each original ask](run-a-lead-check-in.md#reply-check), including any missing from the health filter.
 
 ## Rolling queue
 

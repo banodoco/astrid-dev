@@ -55,9 +55,26 @@ From the repository root, `python3 scripts/astrid_dev.py projects --search <numb
 
 **Same holder and scope?** Continue from the existing cursor and check the latest STATUS, open work, proof, pending requests and next wake. Use [release coordination](release.md#how-a-release-runs), [lane supervision by dispatch mode](../../roles/orchestrator.md#dispatch-and-supervision) or [manage the project](../../roles/manager/whole-project.md). Do not repeat setup.
 
+### Own the handover
+
+A direct owner instruction to complete a transfer gives you a job now, within its stated limits. It does not hand you the incumbent’s signing authority. Use [Lead takeover](../../roles/leader/take-over-as-lead.md) or [lane handover](hand-over-a-lane.md) for custody.
+
+1. **Establish the next contact first.** For an expressly authorized handover reminder, check for one already on this thread. Set or reuse only that limited reminder, record its ID, next fire and stop condition and verify the first real wake. Stop it on transfer, expiry or cancellation. A paused duty keeps its operational schedules off. For an authorized operational launch use [session schedules](check-in.md#host-setup-and-proof) first. On refusal, report the exact failure immediately to the authorized receiver, arrange a verified alternative or name the person and time for a manual check. Never claim an unverified wake. Continue independent checks now.
+2. **Work to a result.** Verify the destination host, actual main commit, pinned tools and board access. Resolve setup problems within scope and rerun the failing check. [Reconcile board history](#reconcile-the-board-history), secure local work and verify the old duty stopped. An inaccessible host holds the affected duty. Continue other checks. Route only the missing evidence, not the whole job, back to the owner.
+3. **Close the transfer.** Report evidence, unresolved decisions and the next authorized step to the sender. A recorded Lead with conditional restart authority verifies its conditions and follows [Resume a release](resume-a-release.md) for eligible scope. The owner still sends required launches. Never turn a check-in into an implicit RESUME.
+
+### Reconcile the board history
+
+The preparer starts with the latest HANDOVER or inventory, unresolved requests, live task rows and [new replies by cursor](check-in.md#choose-the-evidence). With no reliable cursor, start at the latest STATUS and search for missing decisions, holds and proofs by card or thread. Include unstructured requests. Follow older links only to resolve a specific gap. Record what you could not verify. Keep the incumbent’s cursor intact.
+
+1. Match each actionable request to one owning plan and ID. Check later rulings, receipts and the landed result. Preserve accepted evidence, holders and review limits. Link superseded work without opening another card.
+2. Within your authority, fix the problem now or update the existing row in `tasks.md` or the sweep’s `items.md`. Add a row only for distinct approved work. Include the source, dependencies, scope, route and a test of the result. Use an explicit `[ ] waiting on …` for a real hold. Keep owner decisions in the brief or release with a recommendation, decision maker and next check. A board request cannot expand authority.
+3. Run `python3 scripts/astrid_dev.py task ready <plan>` and check the lane preview or direct list. A held card, a second writer or an administrative row offered as work needs correction. For draft-only assignments provide the exact edits instead.
+4. Hand over links to changed rows, outstanding exceptions, [open requests on other GitHub issues](check-in.md#coordinate-on-github) with next actor and deadline, and the last checked post per board. The recipient checks newer and edited replies at cutover and takes the next eligible action from the task list. No parallel backlog.
+
 ### Accept or continue an assignment
 
-1. **Verify the duty.** Name the assigning authority, your role, exact scope and reporting destination. Check the release page on main for a pause, rulings and inventory before trusting a lane brief. Open your role below and compare its record with the message. If vacant, conflicting or changing hands, [resolve the change](#choose-the-change) first. Until then, orient read-only.
+1. **Verify the duty.** Name the assigning authority, your role, exact scope and reporting destination. Check the release page on main for a pause, rulings and inventory before trusting a lane brief. Open your role below and compare its record with the message. If vacant, conflicting or changing hands, [resolve the change](#choose-the-change) first. Until then, orient read-only unless explicitly tasked to [complete the handover](#own-the-handover).
 2. **Check permission to act.** Appointment alone starts nothing. Acknowledge standby during a pause or while awaiting a go. Stop before timers, claims, workers or spending beyond explicit exceptions. Only the owner [resumes the release](resume-a-release.md). A prepared lane still needs its own go and owner launch.
 3. **Acknowledge and follow one action.** State the duty, scope, authority and next permitted action to the named receiver. For an authorized launch follow the role’s first handoff and [check-in rules](check-in.md) for the first STATUS. A worker session reports to its creator. A subagent returns its card’s final report. Continue an existing duty from its cursor without repeating setup. Receiving a launch never requires creating another session.
 

@@ -29,6 +29,8 @@ Routes: **N** = normal, **X** = very hard, **S** = super hard (see the [run cont
 ## Task details
 
 ### UR-15 systemd floor
+
+- **On resume** recover [S4608 at dd4e7785e](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-7678155992) from the original host. Confirm review and re-prove the service unit on Ubuntu 22.04 before lifting the floor. Keep the Release 17 cut and owner approval below. A LAND review leaves integration outstanding.
 - **Why the floor exists:** it is there only for `systemd-run --expand-environment=no` (`update_job_platform.py:222`).
 - **The fix:** use Windows' approach (`_worker_command`, `update_job.py:1341-1381`). The Linux argv becomes `python -B -X utf8 -I <owner-only job file>`.
 - **Effect on in-flight updates:** the worker digest changes, so an update that started before the change must still reconcile (`update_job.py:623, 693, 1279`).

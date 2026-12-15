@@ -2,12 +2,12 @@
 
 15 December 2026 · [Release](../../18.md#lanes) · [Sequencing review](restart-review.md)
 
-**Start here.** Check the [current release ruling](../../18.md#rulings) first. During the pause, use only read-only orientation. The owner personally sends operational launches after the required checks.
+**Start here.** Check the [current release ruling](../../18.md#rulings) first. For a restart use [the handover instruction](#lead-succession) first. For an authorized shift use the [launch checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery) for every recipient. The owner personally sends operational launches after the required checks.
 
 | Who is changing? | What to use |
 | --- | --- |
-| New Lead | [Lead orientation and succession](#lead-succession) |
-| New lane orchestrator | [Choose the lane](#lane-orientation) and copy the read-only message in its Launch section |
+| New Lead | [Assign the transfer to one Lead](#lead-succession) |
+| New lane orchestrator | [Choose the lane](#lane-orientation). Have the Lead reconcile its board and prepare the authorized step for the owner. |
 | Same holder, duty and host | Keep the existing chat and cursors. Check the schedule and pause. No new appointment or launch. |
 
 Preparing a session? Follow [Check the handoff](../../../agent/shared/workstreams/start-session.md#check-the-handoff). Receiving one? Use the checklist below.
@@ -26,11 +26,11 @@ Use the [release page](../../18.md) as the current record. Start at its rulings,
 - **Creator.** [Start a session](../../../agent/shared/workstreams/start-session.md) covers setup, authorized delivery and confirming the first STATUS. Confirm the recipient and delivery host before sending anything.
 - **No assignment.** [Take a role](../../../agent/shared/workstreams/take-a-role.md#no-assignment-yet) asks the requester whether to work here and which role and scope to take. A specific one-off task stays within its own scope.
 - **Known assignment.** Open **Taking this role** in the named role and follow the exact brief. With just an identifier, [find the assignment](../../../agent/shared/workstreams/take-a-role.md#find-the-assignment). A continuing holder keeps the board cursor and schedule. A changed holder needs a verified handover.
-- **Incoming session.** Acknowledge standby to the sender until authority and custody are clear. A paused duty starts no workers, claims, timers or spending. Do not copy the outgoing host’s session ID. After authorized launch check for a surviving schedule, send the first STATUS to the right board and verify the next wake.
+- **Incoming session.** If the owner assigned transfer work, [own it now](../../../agent/shared/workstreams/take-a-role.md#own-the-handover). Otherwise acknowledge standby until authority and custody are clear. A paused duty starts no workers, claims, operational timers or spending. An expressly assigned handover reminder is separate. Do not copy the outgoing host’s session ID. After authorized launch check for a surviving schedule, send the first STATUS to the right board and verify the next wake.
 
 ## Dispatch and reporting
 
-The proposed Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Terra for each lane. The role changes affect supervision. Preserve worker and review bindings. Keep unavailable routes held and raise them with the Lead. A Codex host cannot assume it has the outgoing Claude host’s native Opus tool, local branches, provider access or timers.
+The owner’s selected Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Terra for each lane. The role changes affect supervision. Preserve worker and review bindings. Keep unavailable routes held and raise them with the Lead. A Codex host cannot assume it has the outgoing Claude host’s native Opus tool, local branches, provider access or timers.
 
 - **Portable Generation, Timeline Format, Timeline Fit and Steerable Motion** use [one programmatic dispatcher per lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Verify each host, ledger, limits, permit and prior stop independently. Reconcile one supervised pass with limit one before enabling repeats. Prove the worker timer and the orchestrator wake separately at the intervals in each brief. The dispatcher admits tasks between checks. At each wake follow [Programmatic check-in](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). Stay available during native handoffs.
 - **Fixes and Agent Green** have one orchestrator each, handling the manager duties directly. The CLI calls this mode `plan managers`. Do not launch additional managers. Fixes uses a [sweep item board](../../../plans/135-release-18-friction-sweep/items.md) under a single task and retains local branches. Agent Green uses a sealed failure inventory, grouped cards and independent batch reviews. The ordinary runner reads task rows and pushes task branches. Switch only after proving individual claims, branch recovery, proof and review on a representative isolated item or card.
@@ -38,11 +38,17 @@ The proposed Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Terra for ea
 
 **When work slows down**, the orchestrator traces a delayed card from eligibility through reservation, delivery, proof and acceptance. Compare the last expected pass with the host receipt, full task posts and actual writer. Identify the first missing step and how long it has waited. Resolve local contention or a pending verdict, preserve documented holds and keep safe work moving. [Escalate a proven fault or recurring blocker](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) immediately. Keep the hourly deadline anchored to the last STATUS even during an incident. In the [hourly report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#hourly-lane-report) include the evidence, action, owner and next check even when zero cards moved.
 
-**Lead at :23.** Compare [one- and three-hour pulse](../../../agent/roles/leader/lane-orchestrators.md#at-each-lead-check-in) with flow, receipts and the lane reports. Sum the four named dispatcher rows by distinct plan and card, then add Fixes and Agent Green once. Exclude continuing Release 17 H3 and Dependable from Release 18 totals. Split retries from starts and pending proofs from acceptances. Investigate free capacity with eligible work, missed passes and aging proof. Answer waiting decisions and own shared repairs through a verified receipt in each affected lane. Follow the [separate six-hour review](../../18.md#check-ins) for patterns across hours.
+**Lead at :23.** Compare [one- and three-hour pulse](../../../agent/roles/leader/run-a-lead-check-in.md) with flow, receipts and the lane reports. Sum the four named dispatcher rows by distinct plan and card, then add Fixes and Agent Green once. Exclude continuing Release 17 H3 and Dependable from Release 18 totals. Split retries from starts and pending proofs from acceptances. Investigate free capacity with eligible work, missed passes and aging proof. Answer waiting decisions and own shared repairs through a verified receipt in each affected lane. Follow the [separate six-hour review](../../18.md#check-ins) for patterns across hours.
 
 ## Lead succession
 
-The owner can send this read-only orientation in a new or existing chat. For a live launch follow [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message).
+**While paused, for an assigned transfer only.** The owner sends this to the intended Astra Lead if granting the listed permissions. Confirm the recipient on the cloud host first.
+
+> Own the Release 18 Lead transfer now. First set or reuse one hourly handover reminder in this chat until the earliest of transfer, four hours from now or cancellation. Check that the reminder includes all three stop conditions. Give me the ID, next fire and stop condition now and verify the actual wake when due. If refused, tell me immediately with a named fallback and UTC check time. Continue independent work. Open astrid-dev-leader at “Taking this role” with releases/18.md on main and follow “Own the handover”. You may refresh and repair your local setup and prepare records changes. Use releases/18/evidence/board-actions.md and check only changes and outstanding decisions. Verify prior stops, machine-only work and queue custody. Return the evidence, what you resolved and the next step for each lane. Keep production paused, preserve spending limits and Release 17 gates. I send the launches.
+
+For a replacement, verify the current chat and use [Give the handover an owner](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Ask the named recipient to resolve the [restart inventory](restart-review.md) and [board actions](board-actions.md), return a scoped decision on each lane and prepare the owner’s next launch. Grant host repair, records changes and any time-limited follow-up only to the extent intended. Keep operational timers and dispatch off until authorized. Re-read all seven destinations after a context reset.
+
+**Optional assessment only.** The owner can send this read-only orientation in a new or existing chat. For a live launch follow [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message).
 
 > You are the proposed successor for Release 18. Open astrid-dev-leader at “Taking this role” with releases/18.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only. Identify the incumbent, pause, recovery risks, unresolved decisions and what would establish transfer. Do not edit records, post, claim, schedule, launch or spend.
 
@@ -50,7 +56,7 @@ Use [Take over as Lead](../../../agent/roles/leader/take-over-as-lead.md). Recon
 
 ## Lane orientation
 
-Choose the exact row and use the read-only message in that brief’s **Launch** section. The message must identify the lane and its full brief path even when copied alone. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
+Use each row to find the exact brief. At activation use its **Launch** instructions and verify the first action. For an assigned transition follow [Own the handover](../../../agent/shared/workstreams/take-a-role.md#own-the-handover). The message must identify the lane and its full brief path even when copied alone. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
 
 | Lane and exact brief | Handoff and first evidence |
 | --- | --- |

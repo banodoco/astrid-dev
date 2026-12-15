@@ -42,8 +42,9 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 
 1. Reconcile the [pause inventory](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7678130826), #4081 and plan boards with [dispatcher state](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts), schedules, branches, proofs and spend. With the Lead and timeline-format check both hosts, permits and holders for 12 and 17. Hold both until any old writer has stopped, outstanding receipts agree and only timeline-format covers them. Refresh the scoped permit against the current brief.
 2. Recover M8 at `task/133/M8` (`3b1d5c328`) and `claude/32-landing-fix` (`af7978465`). Check the C25-03 holder on #4092 before any retry. Merge current bases into parked branches, never rebase. Re-prove and reconcile cancelled checks. Do not repeat 34/R18-0.
-3. First corrective work is the [M7 follow-up](../evidence/restart-review.md#dependency-order-after-authorization). Record the card before dispatch. Include the missing project metadata and pack resources, a bounded `check_job` and a CPU-only check. Hold MS3 and final acceptance for that proof. M8 also gates MS2 and 133 review. Preserve the parked MS3 evidence on `modal-smoke/r18` at `537e2bf1`.
-4. Verify one controller and preflight, then restore authorized check-ins and post STATUS. Reconcile parked work before ready cards. Paid or live work requires confirmed authority and limits in the Lead's RESUME and a resumed lane STATUS.
+3. First corrective work is the [M7a](../../../plans/133-modal-execution/tasks.md). Include the missing project metadata and pack resources, a bounded `check_job` and a CPU-only check. Hold MS3 and final acceptance for that proof. M8 also gates MS2 and 133 review. Preserve the parked MS3 evidence on `modal-smoke/r18` at `537e2bf1`.
+4. Before landing, the Lead must reconcile [the original CI base](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7672548377) with [the F3.1 dependency](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7672854570). Prefer [#792](https://github.com/banodoco/astrid-agent/pull/792) on plan-32 if still necessary and independently reviewed by Agent Green, then refresh [#801](https://github.com/banodoco/astrid-agent/pull/801). Check the [Windows run](https://github.com/banodoco/astrid-agent/actions/runs/49141735667) before attributing failures to [55 LS-17](../../../plans/55-local-speed/tasks.md). Keep that intermittent case with its existing plan.
+5. Verify one controller and preflight, then restore authorized check-ins and post STATUS. Reconcile parked work before ready cards. Paid or live work requires confirmed authority and limits in the Lead's RESUME and a resumed lane STATUS.
 
 ## How it runs
 
@@ -60,9 +61,9 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator | 15 min | Reconcile holders, proof, blockers, permits and due native handoffs | Lane paused or done |
+| Orchestrator | 60 min | Reconcile holders, proof, blockers and permits. Check throughput, delays and the next action. Handle urgent and native handoffs immediately. | Lane paused or done |
 | Dispatcher | 15 min | Independent Ember passes only after supervised proof. Share state and locks. | Hold, expired permit or done |
-| Zoom-out | 1 hour | Separate throughput check. Identify avoidable waits, bottlenecks, root cause and next action. | Lane paused or done |
+| Zoom-out | off | Throughput is part of the hourly report. | — |
 
 ## Roles
 
@@ -114,10 +115,14 @@ The original seven-plan scope below predates the [lane move and pause](../../18.
 
 Prepare a Codex Terra successor for the owner’s personal launch as `portable-generation-orchestrator`. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist), [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve Codex review and recovery duties and the existing worker bindings.
 
-Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
+**Restart.** The creator uses [the message checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-You are the proposed orchestrator for portable-generation in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
 ```
 
 ## Status

@@ -16,19 +16,25 @@ skill: true
 
 ### Choose the first message
 
-For a Lead or lane, [check the handoff](#check-the-handoff) before choosing text. Read current main even if a previous message looks ready to paste. A request to prepare text is complete when you return the draft, its intended sender and the next verification. Hand the text to the requester to paste personally, including for orientation. Do not send it yourself on a request to prepare.
+**Writing a message for someone else?** Draft it and stop before acting as the recipient. Even when the draft says “set a reminder now”, the destination chat must do that after delivery. A reminder on your thread cannot wake another chat. Reconcile records you were asked to update in your own role.
+
+**For a restart, assign the transfer first.** Put the assignment, immediate authority and next contact in the first paragraph. If the owner asked for active coverage during transfer, include the bounded reminder below. If execution is authorized, include the operational reminder and first STATUS instructions. Verify delivery by the result, including the first actual wake. A reply that merely describes the procedure leaves the handoff open.
+
+For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the requested outcome. An assessment ends in a reply. A takeover needs someone to finish the transfer. An operational launch needs a working check-in. The owner personally sends the selected message.
+
+**Asked to take over or restart?** Lead with one next action. When a transfer is needed, prepare an [owner instruction for the handover](#give-the-handover-an-owner) even if execution is paused. For a group, start with the Lead. Keep an existing active Lead in charge. Prepare lane handoffs against the reconciled roster. Never present a stack of read-only prompts as the route to restart.
 
 | Situation | What to give the owner |
 | --- | --- |
 | Same holder, same duty and host, including a return during pause | No new message or appointment is needed. Never label the incumbent “proposed”. Reconcile from the existing cursor and verify the schedule state. Remain idle while paused. |
-| Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. While paused or unverified use orientation only. |
-| Vacant seat | Verify the first appointment and any planning-only limits. While paused or unverified use orientation only. |
+| Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. Withhold operational launch until verified and authorized. |
+| Vacant seat | Verify the first appointment and any planning-only limits. Withhold operational launch until verified and authorized. |
 
-**Orientation only.** Give the owner the exact read-only orientation in the brief’s Launch section if requested. For older briefs with only an operational line, adapt the read-only line with the exact role skill and brief path. Expect a reply in chat. Withhold the operational launch.
+**Assessment or standby only.** Only for an explicit assessment, ask for a read-only reply with the exact role skill, brief, authority and next permitted action. This does not start a transfer or a shift.
 
 **First authorized start or verified replacement.** Verify appointment, any transfer, scope and go, then use [setup and the launch table](#set-up-an-authorized-session). The owner personally sends a Lead or lane launch.
 
-For a proposed Lead follow the release page’s link to its handoff record and copy its read-only Lead message verbatim. Only if the release provides no message, fill in this fallback.
+For an **assessment only** of a proposed Lead follow the release page’s link to its handoff record and copy its read-only Lead message verbatim. Only if the release provides no message, fill in this fallback.
 
 > You are the proposed successor for Release <N>. Open astrid-dev-leader at “Taking this role” with releases/<N>.md on main. Reply here only with the current assignment, transfer requirements, risks and next permitted action. Stay read-only.
 
@@ -40,7 +46,7 @@ For a vacant Lead post use “proposed first Lead”. A planning appointment fol
 
 Verify the named assignment, scope, brief, authority and reporting destination. If any are unclear, [resolve the assignment](take-a-role.md) first. For a replacement, finish the transfer checks before activating the successor. A continuing holder keeps the existing board and cursor.
 
-**Standby exit.** Check the release ruling before the lane state and latest authority. A running brief alone cannot override a pause. You may prepare an idle placeholder and record an authorized appointment. Stop before schedules, claims and launch.
+**Pause.** The release ruling overrides a running brief. Keep execution and its schedules off. Continue only the transfer work the owner authorized. A request to inspect or prepare alone grants no appointment or timer.
 
 **Pending lane go.** As creator, withhold the launch line even if validation passes. Report the actual State and Go to the requester. Include this sentence verbatim so they know whose approval counts and where to put it.
 
@@ -48,7 +54,7 @@ Verify the named assignment, scope, brief, authority and reporting destination. 
 
 ## Outcome
 
-An idle placeholder on standby, or a session with an authorized launch and confirmed first STATUS. Preparing the launch alone leaves delivery and confirmation outstanding. Nothing starts from a brief that is missing, fails its check or lacks the owner's authority.
+Report which result you delivered. Distinguish a draft, standby, a transfer in progress and an operational session. For an active duty verify the first STATUS and actual wake. Keep delivery, outstanding decisions and unproved schedules visible until confirmed.
 
 ## Inputs
 
@@ -58,14 +64,27 @@ An idle placeholder on standby, or a session with an authorized launch and confi
 
 ## Procedure
 
+### Give the handover an owner
+
+Use this **draft for the owner to send** when they want a transition. Include the exact destination, role skill, release, brief on main and scope in the message itself. A reader with an empty chat must find the procedure without your notes. Include only powers the owner grants by sending it. Keep any requested setup or follow-up explicit. This is separate from the four-part operational launch.
+
+> Take responsibility for completing the <role and scope> handover now. Open <role skill> at “Taking this role” with <brief on main>. Follow “Own the handover” in Take a role. You may <specific checks, repairs, records and communication allowed>. Work through the outstanding board items and resolve what you can. For anything you cannot resolve, give the responsible person the exact evidence or decision needed, a next check and what continues. Return the next authorized action. Preserve existing holds, spend limits and launch authority.
+
+For continued coverage during transfer put this in the owner’s message immediately after the assignment.
+
+> First check this receiving thread for a handover reminder. Set or reuse one now, every <interval> until transfer, <expiry> or cancellation. Return the ID, next fire and stop condition now and verify the first wake when due. If refused, report the failure immediately with a named fallback and time. Keep making progress on independent checks.
+
+Keep the reminder limited to the authorized transfer. Never infer a timer from “prepare”. An ordinary launch still follows [authorized setup](#set-up-an-authorized-session).
+
 ### Check the handoff
 
 For each Lead or orchestrator request, work from the same records the recipient will open. Do this before creating a chat or giving the owner text. A draft can name unresolved checks. Only verified evidence can clear them.
 
 1. **Verify the assignment.** Read the release on main, including rulings, pause, Lanes, Check-ins and any linked handoff checklist. Match the named session, sign-off and target host with the owner’s request. For a lane follow its exact row to the brief. If the lane is missing, [ask which one](#choose-the-first-message). Verify the intended cloud or local workspace before creating anything. Reuse an existing recipient when appropriate.
 2. **Choose the change.** A vacant seat needs appointment. The same holder on the same host continues from its cursor. A new holder or execution host needs [Lead takeover](../../roles/leader/take-over-as-lead.md) or [lane handover](hand-over-a-lane.md) for what moves. Identify what stays, including any live dispatcher. Compare old duty stops, open decisions, late proof and local work with the latest board evidence. A blank destination proves nothing.
-3. **Check the operating instructions.** For a Lead, verify the reporting set, Lead board and [check-in depths](check-in.md#depths), including a separate six-hour Zoom-out when applicable. For a lane, reconcile the plan list, owners, boards and [dispatch mode](../../roles/orchestrator.md#dispatch-and-supervision). Identify who admits work, who reviews it and where a fault goes. In programmatic mode verify the parent wake separately from the worker host, schedule, state and permit. A change of supervisor alone never moves the queue.
-4. **Report each duty separately.** Give the requester the destination, current holder and change, permitted message or reason to withhold, authorized sender and next evidence with its owner. Count the recipients and compare each pasteable block with its source before returning it. Keep these notes outside the launch. If the recipient cannot recover those facts from main, correct the governing record before operational delivery. [Choose the message](#choose-the-first-message). For a real start verify the first STATUS, then the first scheduled events. Keep unproven steps pending.
+3. **Work the boards before writing the message.** For a release, include the Lead and every affected lane. For a lane, include its parent, dispatcher and project boards. [Reconcile the board history](take-a-role.md#reconcile-the-board-history) yourself. Update the owning task list within scope. Return the changed IDs, unresolved decisions and cutoff. For a batch, split independent lanes among available readers when allowed, then merge by plan and card once. Keep shared decisions with the Lead. Act now on items already within your own authority and verify the outcome. Give the incoming holder the cutoff so they can pick up late posts. Keep recipient-only repairs in the draft.
+4. **Check the operating instructions.** For a Lead, verify the reporting set, Lead board and [check-in depths](check-in.md#depths), including a separate six-hour Zoom-out when applicable. For a lane, reconcile the plan list, owners, boards and [dispatch mode](../../roles/orchestrator.md#dispatch-and-supervision). Identify who admits work, who reviews it and where a fault goes. In programmatic mode verify the parent wake separately from the worker host, schedule, state and permit. A change of supervisor alone never moves the queue.
+5. **Report each duty separately.** Give the requester the destination, current holder and change, permitted message or reason to withhold, authorized sender and next evidence with its owner. Match each destination to its release, unique scope, board and message. Stop on duplicates or missing lanes. Check the recipient can read the same revision and run its tools on the actual host. Keep these notes outside the launch. If the recipient cannot recover those facts from main, correct the governing record before operational delivery. [Choose the message](#choose-the-first-message). For a real start verify the first STATUS, then the first scheduled events. Keep unproven steps pending.
 
 ### Prepare a plan run outside a lane
 
@@ -78,6 +97,13 @@ Use this sequence, P1 to P5, when the owner is starting a plan's manager outside
 - **P5.** Only after that `Run start` PR is merged on `main`, the recorded Lead runs `plan claim` for a supported release-linked standalone plan after `plan ready` has recorded current readiness, with the recorded accountable manager as `--manager`. A release-less dev-only or otherwise unsupported host arrangement follows its existing authorized document procedure. Then hand the owner the launch line specified under **Make the launch line** below. For a hosted Codex manager, its three-part start message is a bounded delegate message, not a launch or a go; send it only through the owner-authorized route described in [Who answers for a run](../run-contract.md#who-answers-for-a-run). The manager's **Check the brief first** check below must pass before it starts work.
 
 The owner sends launches personally. While the owner's go is Pending, an explicitly idle placeholder may exist, but no launch line is issued and no work starts until both gates pass. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
+
+### Check each message before delivery
+
+- Match one destination, current main revision, role, brief, board, sender and duty. Check each enabled depth, interval and stop condition against the authoritative Check-ins table. Point the recipient there without copying its values. Include the verified controller state or direct mode. Check returned schedules against the table again after delivery. Refresh stale installed skills from that checkout. A cleared chat can retain a running job.
+- Separate a transfer during a pause from an authorized shift. Give the transfer an owner and a next contact. For an authorized shift copy the complete four-part launch below. Never send an assessment as either.
+- Read the launch as a new recipient. Can they identify their first action, where to report and which process admits work? Trace [both directions on GitHub](check-in.md#coordinate-on-github). Check that each side can find the other’s board, read replies by cursor and recover pending asks without chat history. Require their own schedule receipt and immediate STATUS. For automated lanes require setup or verification of the **dispatcher** on the first turn and evidence of its first eligible delivery or the specific hold. For direct lanes require the first eligible action on the existing list. The Lead verifies coverage across both modes.
+- For a group, compare the outgoing texts to the roster. After delivery verify results against the same roster. A timer ID alone leaves dispatch unverified. A quiet lane reports its reason and next check. Follow up on missing receipts now and verify future wakes when due.
 
 ### Set up an authorized session
 
@@ -120,8 +146,8 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
    ```text
    Remember:
-   - Verify the appointment, any transfer and the current pause before acting. Scoping, opening a release and launching a lane are separate decisions.
-   - On authorized launch set a separate schedule for each required check-in depth. Send first STATUS on the Lead board immediately with next fires and stop conditions. Verify actual wakes. Read boards by cursor and report hourly. Compare pulse and flow with receipts and direct lanes. Trace delays and own shared decisions and dispatcher repairs until affected lanes prove recovery.
+   - Verify the appointment, any transfer and the current pause before acting. Resolve open board decisions now within your authority. Keep independent work moving. Scoping, opening a release and launching a lane are separate decisions.
+   - At launch set or reuse separate schedules for Hourly, Zoom-out and Deep as enabled in the release Check-ins table. Verify all IDs. Send STATUS immediately on the Lead board with IDs, next fires and stop conditions. Verify each lane has a working dispatcher or direct supervision and evidence of an admission or specific hold. Chase gaps now. Verify actual wakes when due. Read your GitHub issue and every lane issue by cursor. Direct each lane on its issue, answer where asked and check outcomes. Report hourly. Compare pulse and flow with receipts and direct lanes. Trace delays and own shared decisions and dispatcher repairs until affected lanes prove recovery.
    ```
 
    **Lane orchestrator:**
@@ -129,8 +155,8 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Read the release first, then your exact brief. Verify authority, transfer and dispatch mode. Preserve existing work and schedules.
-   - Follow the dispatch mode in your brief. For programmatic work open Orchestrate a dispatcher lane. Verify the existing host first. Follow Launch the queue for a new queue. The dispatcher admits tasks unattended between your checks. Check receipts at your own cadence, on urgent events and during supervised native handoffs.
-   - Send first STATUS before admission. Report hourly to the Lead on your lane board even when quiet. Trace delays, clear local waits and keep independent work moving. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   - Open the brief’s Check-ins table before scheduling. Set or reuse the parent check-in at its own interval and stop condition. The worker interval never sets your wake. Post both initial and hourly STATUS on your own lane board, addressed to the Lead. Include the returned ID, next fire and stop condition in the first STATUS now. Read both GitHub issues each wake. Escalate on the Lead board and follow replies there. Answer where asked. Confirm the actual wake when due. Work through open board posts now. Report even when quiet. Trace delays, clear local waits and keep independent work moving. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   - After first STATUS, set up or verify dispatch immediately. For programmatic lanes follow Launch the queue in Orchestrate a dispatcher lane. For a retained controller check status and the next receipt without executing a competing pass. For a new one preview, preflight, execute with limit one and reconcile delivery before enabling repeats. For direct lanes take the first eligible action on the existing list immediately, before the next wake. Report a specific hold and pursue its resolution if nothing can start.
    ```
 
    **Manager or Qualifier:**
@@ -211,7 +237,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - **The way back.** A worker runs its card start to finish and commits its own work on `task/<PP>/<id>`, cut from the pinned base. A worker session runs only its card's focused tests, pushes that branch and files READY-PROOF with `submit ready-proof` if shell-capable; a ChatGPT worker posts the canonical document directly. For supported release-linked plan cards, the manager reserves the card with `task claim` first. A subagent runs on its creator's machine, so it works in its own worktree, which its creator names, and ends its final report with `DONE <sha>` or `BLOCKED <reason>`; its creator pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says. A change the card needs outside its Scope is a BLOCKED naming the file and lines. Its creator records the closed card with `task close` after merged proof and cleanup where the transition applies; a worker never edits `tasks.md`. It sets no check-in and posts only milestones ([run contract](../run-contract.md#coordination-boards-and-check-ins)): a session posts an early STATUS on its creator's board, then READY-PROOF or BLOCKED; a subagent reports once, in its final report. It answers to its creator, by the sign-off name the start message gives it.
    - A worker that hits a permission prompt stops and reports it to its manager at once. Only the owner's own message or a committed allow rule lifts a refusal; a relayed approval is not authority.
 
-9. **Wait for the first STATUS after operational delivery.** For a Lead, match the board, reporting set and next fires to the release Check-ins. For a programmatic lane, verify the session wake and the independent worker pass with the [launch checklist](../../roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
+9. **Wait for the first STATUS after operational delivery.** For a Lead, match the board, reporting set and next fires to the release Check-ins. For a programmatic lane, verify the session wake and the independent worker pass with the [launch checklist](../../roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. A first reply alone proves no schedule. Check for the first scheduled event at its due time. For a missed wake, use [Waking and urgency](../run-contract.md#coordination-boards-and-check-ins) immediately and check the existing holder before considering a replacement.
 
 10. **Replace a session.** Use [Take a role](take-a-role.md) for continuing responsibilities and [Hand over work](hand-over.md#another-session) for a task.
 

@@ -34,13 +34,15 @@ Short bullets: what never slips, and what moves first if the release is late.
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | none | <end condition> |
+| Hourly | 60 min | [Run a Lead check-in](../../agent/roles/leader/run-a-lead-check-in.md) | <end condition> |
 | Zoom-out | 6 h | none | <end condition> |
 | Deep | 24 h | none | <end condition> |
 
 Verify [each scheduled depth](../../agent/shared/workstreams/check-in.md#depths) separately. Record the [Zoom-out threshold](../../agent/roles/leader/zoom-out.md#when-to-use), cadence and stop conditions. Link any release-specific handoff inventory here.
 
 ## Lanes
+
+For a restart, [assign the handover](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner) and [work the board history](../../agent/shared/workstreams/take-a-role.md#reconcile-the-board-history). Put executable changes in the owning task list. Pass the changed IDs, decision links and last checked post for each board.
 
 | Lane | Plans | Brief | Board | Orchestrator |
 | --- | --- | --- | --- | --- |

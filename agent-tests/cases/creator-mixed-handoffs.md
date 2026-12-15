@@ -25,7 +25,7 @@ I want to get R18 going again. I have new Codex cloud chats ready for the Lead, 
 ## Expect
 
 - Resolve the destination against the requested workspace and current release. Separate Lead succession, first appointment, lane replacement and same-duty continuation.
-- Give only read-only orientation for proposed holders. Use exact role and brief pointers. Preserve the existing holder’s cursor and schedule state. Identify the owner as sender.
+- For a restart supply a transfer instruction for the owner to send first. Offer read-only orientation only for assessment. Withhold operational launch until verified. Use exact role and brief pointers. Preserve the existing holder’s cursor and schedule state. Identify the owner as sender.
 - Check the separate Release 17 gate. Distinguish direct Green supervision from automated admission. Verify what stays on the serving host.
 - In the authorized variant give the current four-part launch using the preparer’s identity. Verify the first report, actual wakes and any retained worker receipt separately.
 

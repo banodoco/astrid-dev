@@ -21,6 +21,8 @@ Use the [transfer records](../../../docs/handoffs/lane-transfer-records.md) for 
 
 ## Procedure
 
+**[Reconcile the boards](take-a-role.md#reconcile-the-board-history)** during preparation and again at cutover. Resolve or route open work before resuming.
+
 **First read the governing release page** at `releases/<N>.md`. Look for a pause even if the brief says running. Under a pause, no helpers, workers or timers may start outside a recorded exception. The Lead records the assignment. Only the owner can resume the release or send the lane launch.
 
 Before accepting, compare the release lane assignment and active plan owners with the declared dispatcher coverage. For moved plans, reconcile both host queues and any surviving writer with the Lead. A stale permit grants no work.
