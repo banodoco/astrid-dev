@@ -68,7 +68,10 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 ## Roles
 
 - **Orchestrator:** accountable for all four plans and the shared candidate.
-- **Plan boards:** 141 #4870, 142 #4871, 143 #4872 and 140 #4873.
+- **Plan board, Plan 141:** https://github.com/banodoco/astrid-dev/issues/4870
+- **Plan board, Plan 142:** https://github.com/banodoco/astrid-dev/issues/4871
+- **Plan board, Plan 143:** https://github.com/banodoco/astrid-dev/issues/4872
+- **Plan board, Plan 140:** https://github.com/banodoco/astrid-dev/issues/4873
 - **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. At most 4 open writers and 4 new starts per tick across all routes, subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 4 workers within the shared limits.
