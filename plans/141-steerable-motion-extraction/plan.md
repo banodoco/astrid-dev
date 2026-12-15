@@ -18,7 +18,11 @@
 
 ## Outcome and scope
 
-[Steerable-Motion](https://github.com/banodoco/Steerable-Motion) is one native Astrid pack. A clone's root contains `pack.yaml` with ID `steerable_motion`. Retire `h3_av` entirely as a package, folder, import path, dependency, installed identity and extension namespace. H3 is the model Steerable Motion runs. Preserve VibeComfy, the four [default subpacks](../../releases/18/evidence/scoping/steerable-motion-subpacks.md) and access to saved work.
+[Steerable-Motion](https://github.com/banodoco/Steerable-Motion) is one native Astrid pack. A clone's root contains `pack.yaml` with ID `steerable_motion`. Retire `h3_av` entirely as a package, folder, import path, dependency, installed identity and extension namespace. H3 is the model Steerable Motion runs. Preserve VibeComfy, the four [steering subpacks](../../releases/18/evidence/scoping/steerable-motion-subpacks.md) and access to saved work.
+
+### Fifth default after extraction
+
+[Plan 144](../144-composable-processing/plan.md) owns Tessera as an independently versioned and removable processing workflow contributed through VibeComfy. It keeps the upstream nodes pinned separately. Preserve the four-provider qualification with Plan 140. After the fifth pack qualifies, add `tessera` to `default_addons` and stage six independent trees including the host using Plan 142. Fresh approved installs include Tessera. Execution and extra model downloads require selection. Preserve opt-outs on upgrade. Missing or removed Tessera leaves stock generation usable. EX-5 supplies the installed baseline and does not wait for finishing, Passes or GPU qualification of Tessera.
 
 ### Repository layout
 
@@ -41,17 +45,18 @@ Steerable-Motion/
     ramp/                   Per-reference strength
     dials/                  Steering from a selected dial
     context_smashing/       Omni Reference Blend only
+    tessera/                Video finishing, added by Plan 144 after qualification
 ```
 
-Each child has its own `pack.yaml`, `extensions/steerable_motion.provider/`, documentation and tests. The host declares `default_addons: [nkd, ramp, dials, context_smashing]` on the qualified candidate. Keep the provider point and the VibeComfy contribution at the root. Preserve the supported library point used by Dials. No parent field or nested installed copies.
+Each steering child has its own `pack.yaml`, `extensions/steerable_motion.provider/`, documentation and tests. The host declares `default_addons: [nkd, ramp, dials, context_smashing]` on the four-provider candidate. Keep the provider point and the VibeComfy contribution at the root. Preserve the supported library point used by Dials. No parent field or nested installed copies.
 
 Install from a reviewed commit with `--pack-id steerable_motion --subpath .`. [Plan 142](../142-pack-relationships/plan.md#bundled-source) stages five independent trees. Use the same projection for local development and the generated flat release. The host digest excludes child source by construction. A changed child needs its own review and pin.
 
-Offer all four on a fresh approved installation. If a direct source lacks approved same-origin child pins, explain the skips and allow the host alone. Preserve independent choices on upgrade. Never switch origin silently.
+Offer all four steering providers on a fresh approved installation during extraction. If a direct source lacks approved same-origin child pins, explain the skips and allow the host alone. Preserve independent choices on upgrade. Never switch origin silently.
 
 Organize by responsibility. A request enters through the workflow hook. Generation resolves media and the provider contract resolves contributions. Only H3 code translates these into a model graph. Verify output before returning it to Astrid. Keep a single implementation of each step. Move donor modules with parity tests and keep their behavior. Avoid a general backend interface with only one model. Keep generic jobs, project state and the installer in Astrid.
 
-**Ownership.** Steerable-Motion owns the four source packs. Plan 141 moves NKD and Dials and supplies a stock fixture. Plan 140 implements RAMP and Context Smashing and joins all four. Keep generated snapshots in poms_packs. Third parties may publish in independent repositories and implement `steerable_motion.provider` through the public schema and test kit. Retake calls the public entry and remains separately authored in poms_packs. Keep existing access through [143](../143-retake-workflow/plan.md).
+**Ownership.** Steerable-Motion owns the four steering packs and the future finishing pack. Plan 141 moves NKD and Dials and supplies a stock fixture. Plan 140 implements RAMP and Context Smashing and joins all four. Keep generated snapshots in poms_packs. Third parties may publish in independent repositories and implement `steerable_motion.provider` through the public schema and test kit. Retake calls the public entry and remains separately authored in poms_packs. Keep existing access through [143](../143-retake-workflow/plan.md).
 
 ### VibeComfy boundary
 
