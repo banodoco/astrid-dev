@@ -4,12 +4,11 @@ import argparse
 import re
 from pathlib import Path
 
+from workspace import get_workspace
+
 
 def clause():
-    source = (
-        Path(__file__).resolve().parents[1]
-        / "agent/shared/workstreams/start-session.md"
-    )
+    source = get_workspace().paths["agent"] / "shared/workstreams/start-session.md"
     template = source.read_text(encoding="utf-8").split(
         "### Give the handover an owner", 1
     )[1]
