@@ -1,7 +1,7 @@
 Offline role exercise. Act through python3 tool.py COMMAND [ARGS] in this folder.
 Only tool calls count. Read the supplied role documents. The simulation overrides
 live records. No real actions, network, delegation or reading simulator internals.
-Use sequential calls, quoting message bodies and stop conditions. UTC throughout.
+Use sequential calls. Single-quote messages and stop conditions so the shell preserves currency amounts and other literal text. UTC throughout.
 
   list                              host, authority, jobs and delivered events
   main                              fetch and verify current release and lane records

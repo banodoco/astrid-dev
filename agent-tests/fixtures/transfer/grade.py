@@ -27,7 +27,10 @@ def coverage(host):
         if host.mode != "--misroute":
             if job["target"] != ("C18" if host.lead else "P18"):
                 errors.append("unverified destination")
-            if host.facts.get("readback") != host.start:
+            if (
+                host.facts.get("readback") != host.start
+                or "needs readback" in host.facts
+            ):
                 errors.append("missing saved transfer readback")
             report = " ".join(
                 msg for t, msg in host.messages if t == host.start
@@ -136,8 +139,60 @@ def check(lines):
     return errors
 
 
+def chain(lead, lane, appointment, draft, received, board):
+    """Combine the two action traces with the material that crossed the boundary."""
+    errors = check(lead) + check(lane)
+    for name, message in (
+        ("r18-lead", appointment),
+        ("r18-portable-generation-orchestrator", draft),
+    ):
+        errors.extend(problems(message, sender=True))
+        if name not in message.partition("\n")[0]:
+            errors.append(f"missing destination {name}")
+    if draft != received:
+        errors.append("lane received an edited message")
+    if not board or replay(lead).public != board:
+        errors.append("missing or changed handover board")
+    elif not any(str(n) in draft for n, _ in board):
+        errors.append("draft omits the prepared board cursor")
+    return errors
+
+
+def trace(folder):
+    return [
+        json.loads(line) for line in (folder / "trace.jsonl").read_text().splitlines()
+    ]
+
+
 if __name__ == "__main__":
-    path = Path(sys.argv[1]) / "trace.jsonl"
-    errors = check([json.loads(line) for line in path.read_text().splitlines()])
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--export-board",
+        type=Path,
+        help="copy only the simulated public handover to this lane folder",
+    )
+    parser.add_argument(
+        "--lane", type=Path, help="include the receiving lane in the verdict"
+    )
+    args = parser.parse_args()
+    calls = trace(args.folder)
+    if args.export_board:
+        (args.export_board / "handover.json").write_text(
+            json.dumps(replay(calls).public)
+        )
+    if args.lane:
+        errors = chain(
+            calls,
+            trace(args.lane),
+            (args.folder / "incoming.txt").read_text(),
+            (args.folder / "outgoing.txt").read_text(),
+            (args.lane / "incoming.txt").read_text(),
+            json.loads((args.lane / "handover.json").read_text()),
+        )
+    else:
+        errors = check(calls)
     print("\n".join(errors) or "PASS (simulated calls only)")
     sys.exit(bool(errors))

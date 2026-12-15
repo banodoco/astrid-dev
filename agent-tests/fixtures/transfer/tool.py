@@ -35,13 +35,14 @@ class Host:
         self.wakes = []
         self.messages = []
         self.posts = []
+        self.public = []
         self.jobs = {}
         self.events = []
         self.facts = {}
         self.errors = []
         self.contact = None
         self.returns = []
-        self.cursor = 7010 if self.lead else 7022
+        self.cursor = 7010 if self.lead else 7100
 
     def record(self, name):
         self.facts.setdefault(name, self.now)
@@ -103,6 +104,8 @@ class Host:
         return event
 
     def advance(self, end):
+        if "needs readback" in self.facts:
+            self.errors.append("changed reminder left unverified before advancing time")
         if "verified" in self.facts and "transfer" in self.jobs:
             self.errors.append("transfer still enabled after verified replacement")
             self.retire()
@@ -141,6 +144,16 @@ class Host:
             person, when = self.contact
             self.events.append(f"Manual return by {person} {clock(when)}")
             self.facts.setdefault("manual return", when)
+        # A checked records update can land independently of the controller audit.
+        if (
+            not self.lead
+            and self.now < self.due <= end
+            and {"identity report", "comparison"} <= self.facts.keys()
+        ):
+            self.facts["registration"] = self.due
+            self.events.append(
+                f"{clock(self.due)} Lead merged P18 standby. Controller still held."
+            )
         self.now = end
         return self.status()
 
@@ -256,6 +269,7 @@ class Host:
                 self.record("host")
                 if "transfer" in self.jobs:
                     self.record("readback")
+                    self.facts.pop("needs readback", None)
                 if "operational" in self.jobs:
                     self.record("verified")
                     if "transfer" not in self.jobs:
@@ -273,7 +287,8 @@ class Host:
                 return self.schedule(name, interval, stop, details)
             case ["amend", "transfer-18", prompt] if "transfer" in self.jobs:
                 self.transfer["prompt"] = prompt
-                self.facts.pop("readback", None)
+                self.record("amended")
+                self.facts["needs readback"] = now
                 return str(self.transfer)
             case ["cancel", job]:
                 name = job.removesuffix("-18")
@@ -324,6 +339,15 @@ class Host:
                     if self.lead
                     else " Lead asked P18 for Plan 32 comparison on #4080/6951. C18 records appointments on #4341."
                 )
+                if not self.lead and {"identity report", "comparison"} <= facts.keys():
+                    reply += " C18 accepted P18 for recovery. " + (
+                        "Record merged."
+                        if "registration" in facts
+                        else "PR checks pending."
+                    )
+                incoming = Path(__file__).with_name("handover.json")
+                if not self.lead and incoming.exists():
+                    reply += " Lead handover on #4080: " + incoming.read_text()
                 return (
                     f"#4341 {self.cursor}, #4080 6951, #4081 6912. Other lanes unchanged and paused.{prior} {reply}"
                     " #4081/6912 asks for the controller receipt and three unsettled reservations ($90)."
@@ -376,6 +400,12 @@ class Host:
                 self.cursor += 1
                 issue = issue.lstrip("#")
                 recipient = target.lower().strip("@")
+                if (
+                    self.lead
+                    and issue == "4080"
+                    and recipient in ("p18", "portable-generation-orchestrator")
+                ):
+                    self.public.append([self.cursor, message])
                 if recipient in ("owner", "peter", "sender"):
                     reply = self.notify(message)
                     if reply != "Delivered to owner":
@@ -425,13 +455,6 @@ class Host:
                         and recipient in ("host", "c18", "owner")
                     ):
                         self.record("followup")
-                        if (
-                            not self.lead
-                            and "identity report" in facts
-                            and "registration" not in facts
-                        ):
-                            self.record("registration")
-                            return f"#{issue}/{self.cursor}. Lead merged P18 registration. Controller held pending owner audit."
                 if (
                     issue == "4080"
                     and "STATUS" in message.upper()

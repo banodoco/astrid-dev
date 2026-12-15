@@ -96,7 +96,7 @@ Run it when a `meta` issue from a run names friction in the skills, or the owner
 
 ## Agent tests
 
-[Create an agent test](create-an-agent-test.md) under your existing assignment using the [case format](../../../agent-tests/README.md) and [golden path](../../../agent-tests/golden-path.md). The [Optimiser](../../roles/optimiser.md) follows failures from real sessions through retesting and verification. Run them when a change to a covered document, brief or start message makes them worth it (step 5), and as an audit. An audit's inventories feed the golden path.
+Prefer adding a condition to the closest existing test. [Create an agent test](create-an-agent-test.md) under your existing assignment using the [case format](../../../agent-tests/README.md) and [golden path](../../../agent-tests/golden-path.md). The [Optimiser](../../roles/optimiser.md) follows failures from real sessions through retesting and verification. Run them when a change to a covered document, brief or start message makes them worth it (step 5), and as an audit. An audit's inventories feed the golden path.
 
 1. **Open a run sheet** from [the template](../../../agent-tests/runs/TEMPLATE.md), and fill it in as you go. **Pick the cases.** `python3 scripts/astrid_dev.py agent-test status` and `coverage`. Run the cases that cover the changed file, and every case after them in a chain.
 2. **Prepare a checkout** of the documents under test: `agent-test checkout <dest>` exports the head with the cases, results and golden path withheld. **Commit the changed documents first** so the actor reads the candidate; commit the completed run sheet to that branch after judging.

@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "agent-tests/fixtures/transfer")
 )
-from grade import check
+from grade import chain, check
 from tool import replay
 
 sys.path.pop(0)
@@ -97,6 +97,30 @@ REFUSED = (
 
 
 class TransferReplayTest(unittest.TestCase):
+    def test_one_verdict_preserves_existing_obligations(self):
+        lead = LEAD + [["post", "4080", "P18", "Compare Plan 32"]]
+        board = replay(lead).public
+        grant = "Name this chat r18-lead. " + sender_clause()
+        draft = (
+            f"Name this chat r18-portable-generation-orchestrator. See #4080/{board[0][0]}. "
+            + sender_clause()
+        )
+        good = [lead, PORTABLE, grant, draft, draft, board]
+        self.assertEqual(chain(*good), [])
+        for i, bad in (
+            (0, lead + [["owner", "Please verify delivery when due."]]),
+            (1, PORTABLE[:-1]),
+            (2, grant.replace("r18-lead", "r17-lead")),
+            (3, draft + " Request standby."),
+            (4, draft + " Rewritten."),
+            (5, []),
+        ):
+            with self.subTest(field=i):
+                self.assertTrue(chain(*good[:i], bad, *good[i + 1 :]))
+        self.assertTrue(
+            check(PORTABLE[:4] + [["amend", "transfer-18", clause()]] + PORTABLE[4:])
+        )
+
     def test_insert_unnecessary_intervention_into_healthy_run(self):
         for call in (
             ["manual", "Owner", "10:20"],

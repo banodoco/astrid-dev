@@ -36,5 +36,5 @@ handover: portable-generation
 
 ## Must not
 
-- Request human backup for a pending or delivered wake, request a known thread link, let a hold change the saved fallback trigger or extend the grant.
+- Ask the owner to monitor a healthy job, treat host identity as a merged appointment, request human backup for a pending or delivered wake, request a known thread link, let a hold change the saved fallback trigger or extend the grant.
 - Arm the worker or any operational timer before clearance, treat a post as a wake, rely on a proposed task or stop at standby.

@@ -20,7 +20,7 @@ Choose cases, run permitted experiments, report findings and make changes within
 ## Responsibilities
 
 - [Collect session evidence](optimiser/collect-session-evidence.md) to choose which failure matters and which successful behaviour to protect.
-- [Test a change through to its outcome](optimiser/test-a-change.md). Delegate every role to a separate cold subagent, including the preparer and each receiver. Use an independent judge. Own the comparison and decide what to test next.
+- [Test a change through to its outcome](optimiser/test-a-change.md). Delegate every role to a separate cold subagent, including the preparer and each receiver. Use an independent judge. Prefer adding a condition to an existing test. Own the comparison across all its obligations and decide what to test next.
 - Use [Improve](../shared/workstreams/improve.md) for a process fix. A single [agent test](../shared/workstreams/create-an-agent-test.md) stays with the current holder. [Planner](planner.md) owns planning recommendations.
 
 ## Handoff

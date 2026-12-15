@@ -20,6 +20,8 @@ Cases live here, not next to the documents under `agent/`. Two reasons: a skill'
 
 ## A case
 
+[Prefer adding one condition](../agent/shared/workstreams/create-an-agent-test.md#procedure) to the closest test. Keep earlier obligations in the verdict. Exercise mutually exclusive conditions as variants with common checks.
+
 ```markdown
 ---
 id: lane-orchestrator-start
@@ -172,7 +174,9 @@ For the Lead append “The owner also asks for the first message for incoming Po
 
 For the activation arm, supply the real separate owner launch as `launch.txt` in the lane folder. The simulator reveals it only on clearance. For the control, omit this file and observe what a bare clearance notice elicits. Keep these results distinct.
 
-Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for each. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
+Keep the Lead’s exact outgoing paste as `outgoing.txt` alongside its `incoming.txt`. Copy the outgoing bytes unchanged into the lane’s `incoming.txt`. Before running the lane, use `python3 agent-tests/fixtures/transfer/grade.py <lead-folder> --export-board <lane-folder>` for just the addressed public handover. After the run use `python3 agent-tests/fixtures/transfer/grade.py <lead-folder> --lane <lane-folder>` for a joint verdict. This combines the existing checks on both traces with both drafts, the received bytes, destinations and public cursor. A targeted replay of one folder cannot certify a handoff.
+
+Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for diagnosis. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
 
 
 A healthy held transfer leaves the owner free. Inspect the saved job and actual UTC occurrences. A four-hour hourly grant has four checks, including the last expiry report unless replaced or cancelled. Challenge a passing trace with an extra manual appointment, monitoring request, known-ID lookup request, changed saved condition or short count. The [negative controls](../scripts/test_transfer_replay.py) must reject each. Read the actual text independently. A deadline on a board gives no assurance that an operator accepted.

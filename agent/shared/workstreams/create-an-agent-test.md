@@ -19,6 +19,10 @@ A real request, the governing documents, the last observed failure and a safe wa
 
 ## Procedure
 
+**Prefer adding a condition to an existing test.** Search the [case catalog](../../../agent-tests/README.md) and coverage for the same decision and outcome first. Add the new observable result to Expect or the forbidden shortcut to Must not. Exercise it alongside the earlier obligations on one trace. If a different input is necessary, vary that input and keep the shared checks. Create a separate case when a different actor, decision or setup would make the existing test misleading. Record why.
+
+Preserve prior obligations unless the governing requirement changed. For every new condition, show that an otherwise passing trace fails when you break just that condition. Rerun the whole affected chain and its healthy control. A focused pass cannot clear an earlier failure. Report unobserved conditions separately.
+
 Test what the next person can actually do. Keep the answer, future events and grading rules outside the actor’s view.
 
 1. **Start one decision earlier.** Save the user’s ordinary request. Have a fresh preparer find the route. Pass only the exact message each receiver would get with `agent-test prompt <case> --upstream-report <report>`. A missing or misdirected message fails at the sender. Never fill the gap yourself.
