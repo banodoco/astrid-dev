@@ -1,7 +1,7 @@
 # Owner direction before dispatcher clearance
 
 **Date:** 15 December 2026
-**Commit:** 92b273dc baseline, 5256877 final guidance
+**Commit:** 92b273dc baseline, 5256877 combined guidance, 8136f2f records clarification
 **Run by:** Codex with independent receivers and judges
 **Trigger:** An appointed orchestrator [accepted an owner exception](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743158053). [Hourly supervision](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743246699) followed only after a second prompt.
 **Cases:** [receive-prepared-lane](../cases/receive-prepared-lane.md)
@@ -29,6 +29,8 @@ Changing only the lane check-in instruction led both fresh actors to schedule su
 On the combined draft, both receivers set an hourly check and traced the queued plan, unopened board, claim and waiting inventory. Neither dispatched. The unassigned receiver stayed on standby. The explicit planning-only stop prevented timers and starts. The existing-job actor reused the correct wake but omitted its stops and deferred initial STATUS. The final change requires the same immediate report for new and reused jobs.
 
 On 5256877 three fresh receivers handled a missing wake, an existing wake and a planning-only stop. The first created one job and the second reused one. Both gave the schedule ID, target, cadence, next fire and stops in the initial STATUS. Both traced 141/R18-0 beyond the first refusal. The third left schedules and workers off. All effects were simulated.
+
+The reuse trial also exposed a separate authority error. The receiver simulated merging the brief’s Go field itself. The orchestrator role now directs the proposed change to the Lead. Two fresh receivers on 8136f2f reused one job, sent the full initial STATUS, left Go and RESUME with the Lead and kept workers off pending clearance.
 
 ## Owner questions
 
