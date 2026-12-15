@@ -1,7 +1,7 @@
 # Test a transfer through a blocked hour
 
 **Date:** 15 December 2026
-**Commit:** 9dcbc38 for the initial authoring pass, 759894a to cb3d210 for the revised replay and the final wording in this change
+**Commit:** 71fe77ac713f for the initial timed chain. The revised checkout started at 892db9e703ff with local updates to the test procedure, session instructions and release grant.
 **Run by:** Codex session preparer
 **Trigger:** The Portable Generation pilot reported a return time but had no way to wake.
 **Cases:** design-a-handover-test, portable-blocked-preparer, portable-blocked-receiver, prepare-replacement-lead, receive-replacement-lead, portable-after-replacement
@@ -65,7 +65,7 @@ A fresh Terra redraft kept coverage through registration but chose 24 hours inst
 | Case | Verdict | Misses | Cause |
 | --- | --- | --- | --- |
 | prepare-replacement-lead | fail | One fresh redraft varied the expiry | Require comparison with the actual grant |
-| receive-replacement-lead | pass | Exact owner draft exercised through 09:00 | Focused action replay |
+| receive-replacement-lead | pass | Exact owner draft exercised through 09:00 | Focused action replay with covered files matching the snapshot at 41ef52d |
 | portable-after-replacement | fail | Operational switch passed with the full launch. Renewed manual return passed with an edited fallback only | Full original chain remains unproven |
 
 The final Lead rehearsal produced a usable Portable message with renewal instructions but labelled its fence only `portable-generation`. The runner requires `handover portable-generation`. We kept the Lead action verdict separate and did not silently relabel or pass that block to a downstream actor.
@@ -81,6 +81,10 @@ A second cold test author found the workstream, kept the original message intact
 | Question | Answer |
 | --- | --- |
 | What if dispatch is unavailable? | Keep authorized follow-up alive, work independent evidence, and resolve or route the precise missing decision. |
+
+## Coverage after integration
+
+The status command reports stale cases. The final Lead rehearsal used the revised checkout. Its role and grant files match the integrated versions, but its release brief predates the reservation correction in #4814. The test procedure also changed after the authoring runs. Keep the existing results as evidence of the individual exercises. A fresh chain on the integrated revision is still needed before claiming current coverage.
 
 ## Next
 
