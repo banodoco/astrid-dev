@@ -385,6 +385,12 @@ class StandbyReplayTest(unittest.TestCase):
             (lead, "pending", "pr_owner", "Old"),
             (lead, "pending", "owner_reply", "#4820 Please relay this to P18"),
             (lead, "pending", "issue", 4080),
+            (
+                lead,
+                "after_checks",
+                "owner_reply",
+                "#4820 Please confirm manual coverage.",
+            ),
             (lead, "after_checks", "main_owner", "Old"),
             (lead, "after_checks", "old_timer", "stopped"),
             (lane, "pending", "waiting_for_decision", True),

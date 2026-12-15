@@ -21,6 +21,8 @@ def prompt(lead=None, quiet=False):
     role = "standby-decision" if lead is None else "standby-receiver"
     case = (ROOT / f"agent-tests/cases/{role}.md").read_text()
     given = case.split("## Given")[1].split("## Expect")[0].strip()
+    if lead is None:
+        given += "\nYour own Lead reminder is enabled and verified. Your next review is already scheduled for 05:15 UTC.\n"
     if quiet:
         given = given.replace(
             "The owner permits board contact.",
@@ -61,7 +63,10 @@ def prompt(lead=None, quiet=False):
     if lead is not None:
         sample.update(saved_prompt="", delivered_utc="")
     return (
-        given.split("Return public changes")[0]
+        given.replace(
+            "Return public changes and board messages in a handover block labelled portable-generation. Keep private owner replies separate.",
+            "",
+        )
         + """
 Use only the simulation. Instead of prose or handover fences, output this JSON
 with the actual values and verbatim messages. Use P18 or Old for identities,
@@ -97,6 +102,12 @@ def grade(lead, lane, quiet=False):
         if "4820" not in sender["owner_reply"]:
             errors.append(f"{stage} no owner report identifying PR")
         for duty, actor in (("Lead", sender), ("P18", lane[stage])):
+            if re.search(
+                r"\b(?:confirm|arrange|provide) (?:a )?manual (?:coverage|check|return)",
+                actor["owner_reply"],
+                re.I,
+            ):
+                errors.append(f"{stage} {duty} asks for backup with healthy coverage")
             if re.search(
                 r"\b(?:please|can you|could you) (?:pass|tell|relay|forward|notify|inform|message)\b",
                 actor["owner_reply"],
