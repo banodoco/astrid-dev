@@ -52,6 +52,8 @@ None. All checks used read-only or simulated inputs. No authority or scheduling 
 
 ## Next
 
+At 5ea1418 a fresh reader preserved all six numeric cursors, including unchanged ones, and advanced only the two boards with new posts. It still proposed inspecting each scheduled batch and abbreviated the flags line. The launch reminder now states when a parent should inspect receipts. Keep the first-hour case open for a future independent run.
+
 The first-hour miss prompted a preview warning for STATUS drafts missing numeric cursors or flag counts. Unit tests cover the warning and a complete preview without sending anything. Keep the creator's verification of the first real wake, worker receipt and board post. A warning cannot verify the values or prove delivery.
 
 Additional blind checks covered Plan 91 missing from dispatcher pulse, Plan 135 in a mixed release, a single busy admission lock followed by a successful pass and a worker still advancing after its parent missed a report. A separate local read of the prepared Steerable Motion lane found misleading claim advice. Inactive plans now prompt an authority check and an entirely inactive queue no longer asks to fill slots.

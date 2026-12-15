@@ -117,7 +117,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Read the release first, then your exact brief. Verify authority, transfer and dispatch mode. Preserve existing work and schedules.
-   - In programmatic mode follow Launch the queue once. Let the dispatcher run batches. Supervise at the brief’s parent cadence, clear routine waits and keep independent work moving.
+   - In programmatic mode follow Launch the queue once. Leave repeat batches unattended. Check receipts at your own parent cadence, on urgent events and during supervised native handoffs. Clear routine waits and keep independent work moving.
    - Report the last hour’s health, starts, acceptances and blockers to the Lead on your lane board. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
    ```
 
