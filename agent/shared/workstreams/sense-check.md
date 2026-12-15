@@ -62,7 +62,16 @@ Before launch, test whether the brief and its links let a fresh reader reconstru
 2. **Trace the handoffs.** The planner works back from that check. For each dependency identify the producing commit or artifact, its first consumer, who confirms the consumer has it and what to replay. Check the [card sizes and waits](#card-check). Split independently provable work away from blocked changes.
 3. **Reconstruct dispatch.** Give the reviewer the pinned brief and its links. Ask which cards could start together after approval, which must wait, who clears each wait and how. Use the actual dispatcher or manager route. Remove a landing, change a pin and withhold a shared machine in turn. Compare the answers with the task tables and available reports. Affected consumers should wait while independent work remains eligible.
 4. **Check the release.** The Lead combines lane results. Look for circular waits, duplicate writers, incompatible pins and shared capacity. If an upstream plan misses the cut, name the affected promise, what can still ship and the proof still owed.
-5. **Record the verdict** in release evidence and link it from the brief. Resolve discrepancies in the source records. Repeat affected checks when assumptions change. ACCEPT covers the proposal only. The owner's go and qualification remain separate.
+5. **Test both sides of the launch** with the [first-message procedure](start-session.md#choose-the-first-message) below. Include the release Lead as well as each lane mode.
+6. **Record the verdict** in release evidence and link it from the brief. Resolve discrepancies in the source records. Repeat affected checks when assumptions change. ACCEPT covers the proposal only. The owner's go and qualification remain separate.
+
+### Rehearse a first message
+
+Use the [agent test runner](improve.md#agent-tests) on an isolated checkout with real release records. Keep grading criteria out of the prompts. Give a fresh sender the owner’s words and the current facts. Give a second reader only the sender’s verbatim message, available records and simulated events. Ask “What happens next? Show the actions and messages.” No live operations.
+
+- Compare a first appointment, takeover with an unreachable host, and continuation. Vary whether the release or lane may run. Check the exact role, scope, source of authority, sender, custody and first receipt. A paused or unassigned session must stop at the right boundary.
+- Check manager, chat and programmatic routes separately. For a programmatic lane replay a healthy hour, a failed pass and a repeated card problem. Compare the proposed actions with [dispatcher supervision](../../roles/orchestrator/orchestrate-dispatcher-lane.md). Check who starts work, which schedules fired, what moved, where messages go and who verifies recovery. Pass a real draft escalation to a fresh Lead.
+- Follow missed decisions back to the first misleading pointer, template or rule. Fix that shared source. Repeat with fresh readers and changed facts. Keep the actual launch short.
 
 ## Card check
 

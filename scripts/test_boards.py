@@ -191,6 +191,21 @@ class MailboxTest(unittest.TestCase):
         self.assertIn("from: r17-p87-manager-1\nfrom_session: session_MGR1\n", out)
         self.assertTrue(out.rstrip().endswith("hello\n\nSigned: r17-p87-manager-1"))
 
+    def test_status_preview_advises_on_missing_cursors_and_counts_without_posting(self):
+        for sender in ("release-18-lead", "timeline-fit-orchestrator"):
+            boards.save_identity(dict(IDENTITY, name=sender))
+            with self.subTest(sender=sender), mock.patch.object(boards, "create_comment") as create:
+                args = ("post", "--to", "all", "--type", "STATUS", "--dry-run", "--text")
+                code, body, err = self.run_main(*args, "flags: none\ncursor: #9200 latest")
+                self.assertEqual(code, 0)
+                self.assertIn("Check flags", err)
+                self.assertIn("Check cursor", err)
+                self.assertNotIn("Check cursor", body)
+                code, _, err = self.run_main(*args, "flags: raised 0 (0 up a level, 0 to the owner), "
+                                              "answered 0, sent back 0, doc gaps fixed 0\ncursor: #9200=90 #4341=80")
+                self.assertEqual((code, err), (0, ""))
+                create.assert_not_called()
+
     def test_post_reads_a_file_and_calls_rest(self):
         boards.save_identity(IDENTITY)
         text = Path(self.dir.name) / "m.txt"

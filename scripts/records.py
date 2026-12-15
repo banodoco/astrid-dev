@@ -503,8 +503,15 @@ def lane_brief(text: str, path: str) -> dict:
     blocks = re.findall(r"^```text\s*\n.*?^```\s*$", launch, re.M | re.S)
     if launch and (len(fences) != 2 or len(blocks) != 1):
         errors.append("## Launch needs exactly one fenced text block")
+    elif blocks:
+        message = blocks[0]
+        if "astrid-dev-orchestrator" not in message or not re.search(
+                rf"(?<![\w/.-]){re.escape(path)}(?![\w/-]|\.\w)", message):
+            errors.append(f"## Launch message must name astrid-dev-orchestrator and its own brief {path}")
+        if re.search(r"(?mi)^\s*Remember:", message):
+            errors.append("## Launch copies a role reminder; use the current block from Start a session at delivery")
     if LANE_PLACEHOLDER.search(launch):
-        errors.append("## Launch still holds a template placeholder; write the owner's launch line")
+        errors.append("## Launch still holds a template placeholder; write the lane orientation with its exact brief path")
 
     return {"path": path, "lane": fields["Lane"], "releases": releases, "state": state,
             "go": fields["Go"], "plans": plans, "errors": errors}

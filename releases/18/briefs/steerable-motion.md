@@ -55,14 +55,14 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
-- **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) after activation. No scheduled work during the pause.
+- **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
 - **Merges.** The orchestrator owns task acceptance and integration, escalating landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | none | from activation until pause or lane closure |
+| Hourly | 60 min | Orchestrator [supervision and lane report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from activation until pause or lane closure |
 | Zoom-out | off | none | — |
 
 ## Roles
@@ -139,19 +139,10 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 ## Launch
 
-Only after the owner resumes this scope, the appointment is recorded and the lane has its own go, the owner personally sends the [orchestrator launch](../../../agent/shared/workstreams/start-session.md#launches-by-host). Before delivery, the preparer verifies the creator identity and refreshes the [Remember block](../../../agent/shared/workstreams/start-session.md#remember). A replacement preparer uses their own session and sign-off.
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Follow the astrid-dev-orchestrator skill, starting at “Taking this role”. Install the skills if needed from a banodoco/astrid-dev checkout with python3 scripts/astrid_dev.py skills install. Your brief is releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Prepared by session 01a27598-2f6d-78a3-9b3d-7b4d6f834cd8, signing planning contributor.
-Remember:
-- Prove the card, not the world: a card closes on its own focused tests, then the same tests on the merged tree. Anything broader (full suite, another OS, real hardware, cross-repo run, unplanned review) goes in `claims left:`. The bar is no new failures by test id; inherited red never blocks.
-- Landing is the Lead's: when your plan's cards are merged, open the plan PR into the release integration branch and post it on the Lead board.
-- A refused claim, close or check is a tool fault: post the exact message to the Lead board and carry on with other cards. Never hand-write a record around it.
-- No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
-- The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
-- Read GitHub with `python3 scripts/gh_read.py` followed by the endpoint. Unchanged reads are free. Never loop over `gh api`.
-- At most two new task chats per check-in, at your own slot; the rest wait for your next slot.
-- Fresh by default: one chat or thread per task, never a second task in an old one. One that shows a limit warning is replaced now, with a hand-off naming the branch head, the card and the open findings.
+You are the proposed orchestrator for steerable-motion in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

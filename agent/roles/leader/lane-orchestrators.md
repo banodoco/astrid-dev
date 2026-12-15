@@ -80,7 +80,7 @@ Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pen
 
 ## 4. The owner sends each launch
 
-Start the session by the [start-session workstream](../../shared/workstreams/start-session.md): it checks the brief, sets the session up, creates it with a placeholder prompt and hands over the launch line, which is the template's [Launch](../../../templates/release/lane.md#launch). The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
+Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
 
 ## How it runs
 
@@ -97,17 +97,37 @@ A hosted orchestrator that also holds the manager role takes the **higher** of t
 
 **Re-laning** happens only with the owner, at a real change: a plan that outgrew its lane, a lane stalled for a reason its brief cannot fix, a release brought forward. Propose it as in step 1, record it on the board, and update the briefs concerned before anything moves. Replacing a session on the same brief is not re-laning.
 
+## Lead tools
+
+Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose-the-evidence) first. Check each release Lanes row against the reporting set. A dispatcher report omits manager-led lanes. For those, read the lane and plan boards and verify task progress separately.
+
+| Decision | Tool from the checkout root |
+| --- | --- |
+| Which asks need a reply? | `python3 scripts/boards.py health <N> --only unanswered` plus full inbox reads by cursor. The filter can miss questions or an earlier request from the same sender. |
+| Has progress reached main? | `python3 scripts/boards.py health <N> --only output,no-output --hours 6` checks git history for newly ticked cards. No-output looks back 24 h. Missing history can hide results. Use pulse and receipts for hour-of-start or acceptance. |
+| What is due to land? | `python3 scripts/release_owed.py <N> [--lane <name>]` checks local records. Confirm against live PRs. After cuts check `python3 scripts/release_branches.py check <N>`. Unverified ancestry is still unknown. |
+| Do records agree? | `python3 scripts/astrid_dev.py release status <N>` reconciles included plans. `--check` compares the Draft snapshot. `--refresh` writes it. Follow [reconciliation](../../shared/workstreams/release.md#reconcile-plan-status). |
+| Who owns incoming work? | `python3 scripts/astrid_dev.py release contributions <N>` lists outside requests, owners and next steps. It defaults to 21 days. |
+
+### Reply check
+
+Take urgent messages on arrival. Read `python3 scripts/boards.py health <N> --only unanswered` and the full inbox by cursor. Reconcile open links from lane reports. A newer ask can hide an older one.
+
+- **Each original ask gets a direct reply.** Before delegating a repair, answer its reporter on the original post with `reply_to` set to that post's ID. Give the repair owner, action, safe work to continue, next check time and the evidence to send back. A message to the repairer or a general STATUS leaves the reporter waiting.
+- Own [dispatcher faults and repeated blockers](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through verified lane progress. Decide authorized cross-plan pins and dependencies here. Route reserved decisions to the owner.
+- **Missing hourly STATUS?** Check the parent wake separately from the worker host, even if workers advanced. A healthy batch cannot prove that the orchestrator woke. Use [liveness](../../shared/run-contract.md#coordination-boards-and-check-ins) before replacing anyone.
+
 ## At each Lead check-in
 
 **Check in hourly, and decide on your own judgement.** Lanes come to you only for gates and load-bearing calls; the owner only for something extremely load-bearing or out of left field. Each morning, give the owner the links to your DECISION posts on the Lead board since the last morning. Send `N` subagents (Haiku, or Sonnet for a hard diagnosis) to find facts, and keep their conclusions, not their file dumps. When a lane asks something it could have decided, answer once and send every lane the ruling.
 
 **Each hour, in order:**
-1. **Pulse** each lane (`task pulse --lane <brief> --hours 1`); post each lane's flags on its board and one STATUS on yours with a row per lane: started, accepted, open of cap, READY, flags. Its **PROGRESS** report is the owner's hourly read: per lane, the card ids started and the card ids completed over the last 1 hour and the last 3 hours, then every current blocker with the one action that unblocks it. "Completed" is the task's own acceptance (`task accept`), never a READY-PROOF posted or a PR merged. **Delegate collection and drafting to DeepSeek Flash, then verify, post and act yourself:** one subagent gathers both windows and drafts the report; you check its card ids against the boards, post the report on the Lead board, and personally clear every blocker — the Lead always pushes unblocking and never leaves one as a follow-up.
+1. **Account for every lane** using the [Lead tools](#lead-tools); send actionable flags to the relevant lane and post one STATUS on yours with a row per lane: started, accepted, open of cap, READY, flags. Its **PROGRESS** report is the owner's hourly read: per lane, the card ids started and the card ids completed over the last 1 hour and the last 3 hours, then every current blocker with the one action that unblocks it. "Completed" is the task's own acceptance (`task accept`), never a READY-PROOF posted or a PR merged. **Delegate collection and drafting to DeepSeek Flash, then verify, post and act yourself:** one subagent gathers both windows and drafts the report; you check its card ids against the boards, post the report on the Lead board, and personally clear every blocker — the Lead always pushes unblocking and never leaves one as a follow-up.
    ```bash
    python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
    ```
-   The brief has it run `python3 scripts/astrid_dev.py task pulse --lane <brief> --hours 1` and `--hours 3` and return, per lane, the started and accepted card ids and every blocker; the Lead confirms the ids before posting.
-2. **Asks:** `boards.py health <N> --only unanswered`; answer or route each, by rule 8 of [Lead](../leader.md).
+   Use `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Add manager-led results. Verify each lane’s distinct starts and acceptances against its board and account for every blocker.
+2. **Close the loop on each ask** using the [reply check](#reply-check), including asks missing from the health filter. Apply [Lead rule 8](../leader.md) so the asker can resolve the next occurrence.
 3. **Gates and landings,** as below. Pull-request CI on a product repository may run only part of the suite: after each landing, compare the full post-merge run on `release/<N>/main` with the one before it.
 4. **Tools:** fix each tool fault found this hour by Dev PR with a test; file what you can't fix this hour as an astrid-dev issue.
 5. **Contributions:** `release contributions <N>`, acting on its flags.

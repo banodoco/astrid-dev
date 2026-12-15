@@ -13,13 +13,13 @@ Own approved Astrid release and cross-project outcomes. If unassigned, [ask the 
 
 **Record.** The owner names the Lead in the release page’s **Release lead** header. Keep the Lead row in Lanes consistent. An outgoing Lead remains responsible until transfer.
 
-**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure) from the template if needed. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
+**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure). Reuse an existing Draft. Record the owner’s appointment in the header and add the Lead row and board if missing. Verify both on main. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
 
-**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. A continuing Lead reads the last cursor and follows the release’s own check-in table.
+**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. A continuing Lead reads the last cursor and follows the release’s own check-in table. [Resolve lane escalations](leader/lane-orchestrators.md#at-each-lead-check-in) and verify recovery.
 
 **Next action within your authority**
 
-[Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
+[Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
 
 ## Lane handover
 
@@ -57,7 +57,7 @@ Enter through [astrid-dev](../start.md). The owner names the Lead in `releases/<
 
 **`releases/<N>.md` is your master document.** Read it first when you start or resume, and again at every check-in: scope, cut line, lanes, timeline, rulings in force, and the generated Moved in and out, Issues and Plan status sections. Keep it to current state, with at most 1,500 words of hand-written prose. Every owner or Lead ruling reaches it, or the lane brief it belongs to, in the same PR that records the ruling, in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on a board is not in force for the next session. Until the owner names a Lead, the Lead of the newest open release keeps its page.
 
-Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Each check-in reads `python3 scripts/astrid_dev.py task pulse` and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
+Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section. Use the [Lead tool guide](leader/lane-orchestrators.md#lead-tools) and [board readers](../shared/workstreams/check-in.md#choose-the-evidence). Each active check-in reads `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` for dispatcher lanes, manager reports separately and `python3 scripts/astrid_dev.py release contributions <N>`, which lists every miscellaneous release contribution REQUEST on your board with its state, next step and owner; act on its `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` flags ([track release contributions](../shared/workstreams/release.md#track-release-contributions)). Above the complexity threshold, every 6 hours, look at the whole release from above with the [zoom-out](leader/zoom-out.md).
 
 To take over a running release, follow [take over as Lead](leader/take-over-as-lead.md).
 

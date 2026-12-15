@@ -3478,11 +3478,11 @@ def _dev_split_active_plans(workspace, plans):
     return active, inactive
 
 
-def _dev_inactive_plan_flag(lane, inactive):
-    """The one flag line naming the lane's listed plans that are not active, and who clears it."""
+def _dev_inactive_plan_flag(inactive):
+    """Report uncounted plans. A board report cannot establish authority to activate them."""
     names = ", ".join(str(number) for number in inactive)
-    fix = f"plan claim {names}" if len(inactive) == 1 else f"plan claim each of {names}"
-    return f"FLAG {lane}: PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)"
+    return (f"PLAN NOT ACTIVE: {names} — orchestrator: verify release pause, lane go and assignment "
+            "before any claim. Stay on standby without authorization.")
 
 
 def _dev_plan_holders(workspace, number, now):
@@ -3596,7 +3596,7 @@ def _dev_task_holder_lines(workspace, args):
     if prefixed:
         plans, inactive = _dev_split_active_plans(workspace, plans)
         if inactive:
-            lines.append(_dev_inactive_plan_flag(lane_name, inactive))
+            lines.append(f"FLAG {lane_name}: {_dev_inactive_plan_flag(inactive)}")
         if not plans:
             raise ValueError(f"lane {lane_name!r} has no active plan (start-session)")
     # Each plan's board and branches are read together; results are taken in lane order.

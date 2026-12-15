@@ -113,6 +113,11 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
     out["states"] = _report_states(
         states if states is not None else _dev_holder_states(posts, plan, orchestrators, now, pushes, done),
         out["start_at"], now, pushes)
+    # A proof still waiting at the end of the window can predate the window.
+    # Retain historical timings for flow, but only flag current, unanswered stops.
+    pending = {state.get("ref") for state in out["states"] if state["state"] == "proof"}
+    out["open_proof_waits"] = [(now - proof["at"]).total_seconds() / 60 for proof in proofs
+                               if proof["at"] and proof["answered"] is None and proof["ids"] & pending]
     return out
 
 
@@ -302,7 +307,7 @@ def render_lane(lane, now, hours):
              f"accepted {lane['accepted']}, released {lane['released']}",
              f"  median minutes: claim to READY-PROOF {_median(lane['claim_to_proof'])}, "
              f"READY-PROOF to MERGED {_median(lane['proof_to_merge'])}, "
-             f"READY-PROOF unanswered {_median(lane['proof_waits'])}"]
+             f"READY-PROOF to answer or now {_median(lane['proof_waits'])}"]
     for plan, stats in lane["plans"].items():
         if stats.get("board_error"):
             lines.append(f"  plan {plan}: board unresolved, not counted ({stats['board_error']})")
@@ -415,37 +420,39 @@ def _pulse_counts(item):
 def lane_flags(lane, hours):
     """The lane's red flags: each names a fault to find this hour, not a number to admire, and
     ends with who clears it and how (Lead, 8 Dec 2026: flags without an owner repeated for hours)."""
+    # Synthetic lane reports can omit per-plan stats.
+    plans = {"plans": {}, **lane}["plans"]
     flags = []
     if lane.get("inactive"):
-        names = ", ".join(str(number) for number in lane["inactive"])
-        fix = (f"plan claim {names}" if len(lane["inactive"]) == 1 else f"plan claim each of {names}")
-        flags.append(f"PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)")
-    # `plans` here is the lane's per-plan stats key, not the plans directory; a lane built
-    # by hand without it has no plan to flag.
-    for plan, stats in {"plans": {}, **lane}["plans"].items():
+        from otto_dev import _dev_inactive_plan_flag
+        flags.append(_dev_inactive_plan_flag(lane["inactive"]))
+        if not plans:
+            return flags
+    for plan, stats in plans.items():
         if stats.get("board_error"):
             flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
                          "exactly one board link for it, or remove it from the lane")
     if lane["open"] > lane["cap"]:
-        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
+        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: reconcile holders and confirm stopped writers before release")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
         flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h "
-                     "— dispatcher: start them this tick; if it repeats, orchestrator: TOOL-FAULT (step 7)")
+                     "— orchestrator: check authority, holds and last pass, then escalate repeated failures")
     held = len(lane["states"])
     if held and lane["accepted"] == 0:
         flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h — orchestrator: answer every proof "
                      "and BLOCKED this tick (steps 2 and 3)")
-    waiting = [wait for wait in lane["proof_waits"] if wait > PROOF_OVERDUE]
+    waiting = [wait for stats in plans.values()
+               for wait in stats.get("open_proof_waits", []) if wait > PROOF_OVERDUE]
     if waiting:
         flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min "
-                     "— orchestrator: accept or RESUME each (step 2)")
+                     "— orchestrator: inspect each proof and use the lane’s recovery procedure")
     stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
     if stale:
-        flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
+        flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: verify holder liveness and preserve work before any replacement")
     pending = [state["card"] for state in lane["states"] if state["state"] in WAITING_REPLY]
     if pending:
-        flags.append(f"RESUME WAITING: {', '.join(pending)} — dispatcher: check --free for ADMIT RESUME "
-                     "before new starts; verify delivery before ACK")
+        flags.append(f"RESUME WAITING: {', '.join(pending)} — orchestrator: verify delivery or reconcile one-shot holders "
+                     "before a retry")
     elif lane["ready"] == 0 and lane["free"] > 0:
         hand = lane.get("hand") or []
         flags.append("EMPTY QUEUE: no READY card for a free slot"
@@ -454,6 +461,29 @@ def lane_flags(lane, hours):
                      + ("; rewrite each prose condition into card ids, or confirm it with "
                         "`checked by hand (...)` in its Depends cell" if hand else ""))
     return flags
+
+
+def _pulse_cards(plans):
+    """Summarize distinct plan/card IDs before truncating the event log for display."""
+    starts, accepted, missing = [], [], []
+    for plan, stats in plans.items():
+        if stats.get("board_error"):
+            missing.append(str(plan))
+            continue
+        for event in stats["events"]:
+            card = f"{plan}/{event['card']}"
+            if event["what"] == "started":
+                starts.append(card)
+            elif event["what"] == "merged":
+                accepted.append(card)
+
+    def label(cards):
+        return f"{len(cards)} ({', '.join(cards)})" if cards else "0"
+
+    unique = dict.fromkeys(starts)
+    coverage = f"partial, unknown plans {', '.join(missing)}" if missing else "active plans"
+    return (f"  distinct cards ({coverage}): started {label(unique)}, "
+            f"repeat starts {len(starts) - len(unique)}, accepted {label(dict.fromkeys(accepted))}")
 
 
 def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
@@ -475,6 +505,7 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     for lane in lanes:
         lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        lines.append(_pulse_cards(lane["plans"]))
         if lane.get("ember"):
             lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():

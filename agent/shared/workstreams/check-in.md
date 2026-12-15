@@ -19,6 +19,23 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ## Procedure
 
+### Choose the evidence
+
+Read the governing release and brief before acting. Run from astrid-dev main with the pinned Otto environment. In this table, prefix `task` and `release` with `python3 scripts/astrid_dev.py`. Use the actual release number and the root-relative brief path. `task --help` and `release --help` list the commands.
+
+| Question | What to read | What to do with it |
+| --- | --- | --- |
+| Who owns this work? | `python3 scripts/boards.py roster <N>` and the current brief | Verify assignments, host and dispatcher board against Roles. |
+| What did they actually say? | `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <issue> --after <comment-id>` per board | Full comments, including task posts. Start with the complete previous cursor line. Replace only IDs that advanced. Keep unchanged boards, including the Lead board, even on an empty read. Record `cursor: #9200=90 #4341=80` with actual IDs. |
+| What moved? | `task pulse --release <N> --hours 1` for dispatcher lanes, adding `--lane <brief>` to narrow it | Report each lane’s distinct cards. Window totals count events. The default window is three hours. A single-lane view cannot establish release totals. |
+| Is the queue moving now? | `task flow --release <N> --lane <brief>` | Inspect live holders, READY depth, spare capacity, last start and acceptance. Timing statistics default to 24 h. Omit the lane for account context. Verify the brief belongs to this release. |
+| Which card needs me? | `task ready <plan>` and `task ready <plan> --held` for an active plan | Check dependencies, review rows, holders and the exact post requiring a response. Reconcile with actual receipts before changing custody. |
+| No dispatcher? | [Manager supervision](../../roles/orchestrator/supervise-check-in.md), plan boards, task rows, PRs and CI | Account for manager-led plans separately. They do not appear in release pulse. Count verified starts and acceptances on their boards. Report missing evidence as unknown. |
+
+Use only the tools for your role and mode. On an ordinary wake, read the current grant and continue. Never replay a RESUME, set up a second timer or issue a claim because a report shows an inactive queue. For a manager lane skip lane pulse and flow. If the owner asks a direct question, answer it in the requesting conversation.
+
+**Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py whoami`. Preview a lane report with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Resolve preview warnings about missing counts or cursors. Verify the destination, header, [flags](flags.md#counts) and each numeric cursor yourself before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For replies include `--reply-to <id>`. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
+
 ### Schedule and resume
 
 The scheduler holds a pointer, never content. Each depth a role runs has its own scheduled pointer at its own cadence; a deeper depth is never a clause in a shallower prompt. Each scheduled prompt is exactly one line, with the depth, sign-off, applicable section and file path filled in:
@@ -27,11 +44,17 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 <Hourly|Zoom-out|Deep> check-in as <sign-off>: follow agent/shared/workstreams/check-in.md and the <Check-ins section or Run start> of <file path> on banodoco/astrid-dev main.
 ```
 
-Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. A replacement records its own session id in its master document in its first progress PR. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
+Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. Verify the replacement in the [role’s authoritative record](take-a-role.md#find-your-role). The Lead records a lane transfer. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
 
 ### Host setup and proof
 
 Use the actual host's session-scoped scheduler, one pointer per depth. The versions below are the tested reference setup; upgrade them deliberately, not by copying another machine's state.
+
+#### Codex app
+
+At authorized launch, check this thread for an existing [heartbeat](codex-app.md#hourly-automation). Reuse it or create one with the pointer above at the brief’s cadence. Record its identifier, next wake and stop condition in the first STATUS. Verify an actual firing, then cancel at the end condition. If unavailable, follow [waking and urgency](../run-contract.md#coordination-boards-and-check-ins). Never arm a paused lane.
+
+This wakes the orchestrator. A [dispatcher pass](../../../docs/task-dispatch.md#parent-check-every-30-minutes) exits after one batch. Separately verify the authorized worker host's schedule, last run and receipts. Neither a heartbeat nor a successful manual preview proves batch scheduling.
 
 #### Oh My Pi
 
@@ -88,10 +111,14 @@ In a lane run by a chat dispatcher, its orchestrator and dispatcher each check i
 
 ### Hourly
 
-Pull main, re-read your master document, read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
+For a Release Lead, [check each original ask](../../roles/leader/lane-orchestrators.md#reply-check) before handing off any repair. Confirm every active lane reported, even when its workers look healthy.
+
+For a dispatcher lane, [supervise at every wake](../../roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane). Run the hourly steps once when due, including just one lane STATUS. Use the same wake path even at a faster cadence.
+
+Pull main, re-read your master document, [choose the evidence](#choose-the-evidence), read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
 
 - [Lead](../../roles/leader/lane-orchestrators.md#at-each-lead-check-in)
-- [Orchestrator](../../roles/orchestrator/supervise-check-in.md)
+- Orchestrator with a [dispatcher](../../roles/orchestrator/orchestrate-dispatcher-lane.md) or [plan managers](../../roles/orchestrator/supervise-check-in.md)
 - [Manager](../../roles/manager.md#the-answer), including its [ChatGPT loop](../../roles/manager/chatgpt-chats.md#every-hour)
 - [Qualifier](release-qualification.md)
 

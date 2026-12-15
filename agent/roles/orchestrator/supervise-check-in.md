@@ -19,6 +19,8 @@ The lane brief or Run start, current boards, task progress, release records, pre
 
 ## Procedure
 
+**Manager evidence.** Use the [board and card tools](../../shared/workstreams/check-in.md#choose-the-evidence). Read the manager’s last STATUS, plan-board starts and acceptances by cursor, then check branches and CI. A missing lane in dispatcher pulse says nothing about a manager’s progress.
+
 **Silent manager.** Check [the parent’s liveness rule](../../shared/run-contract.md#coordination-boards-and-check-ins), including branch movement. For a manager only the owner can wake, apply the three-hour fallback to the next independent units at a boundary. Preserve the existing writer until stopped. The manager’s worker-chat recovery procedure applies to a different role.
 
 A finished item with an idle manager and a prepared next item is a stall: send the next action. Check parallelism, merges and ticks against the plans' `tasks.md`.

@@ -53,7 +53,7 @@ From the repository root, `python3 scripts/astrid_dev.py projects --search <numb
 
 **Programmatic lane?** Compare the lane’s Roles with the assignment before assuming a separate manager exists. The orchestrator can own project decisions while the dispatcher sends cards.
 
-**Same holder and scope?** Continue from the existing cursor and check the latest STATUS, open work, proof, pending requests and next wake. Use [release coordination](release.md#how-a-release-runs), [lane supervision](../../roles/orchestrator/supervise-check-in.md) or [manage the project](../../roles/manager/whole-project.md). Do not repeat setup.
+**Same holder and scope?** Continue from the existing cursor and check the latest STATUS, open work, proof, pending requests and next wake. Use [release coordination](release.md#how-a-release-runs), [lane supervision by dispatch mode](../../roles/orchestrator.md#dispatch-and-supervision) or [manage the project](../../roles/manager/whole-project.md). Do not repeat setup.
 
 ### Accept or continue an assignment
 
