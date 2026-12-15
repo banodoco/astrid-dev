@@ -27,7 +27,7 @@ skill: true
 
 **Who can record this appointment?** For an owner-selected successor, [name the record writer](take-a-role.md#own-the-handover) and grant the necessary records work in the draft. The incoming Lead can carry the owner’s appointment through a checked PR. The Lead records each lane. Verify the destination ID from the host or a confirmed thread link. A role title alone cannot identify the session.
 
-After delivery require the first action and scheduler receipt or a named fallback. Check the first actual wake when due. If the recipient went idle without a reminder, post the recovery instruction on its issue and have the authorized sender wake that thread to read it. Keep responsibility until someone reachable has accepted it.
+After delivery require the first action and scheduler receipt or a named fallback. The supervising agent checks the first actual wake when due. Leave the owner out of routine monitoring. If the recipient went idle without a reminder, post the recovery instruction on its issue and have the authorized sender wake that thread to read it. Keep responsibility until someone reachable has accepted it.
 
 For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the requested outcome. An assessment ends in a reply. A takeover needs someone to finish the transfer. An operational launch needs a working check-in. The owner personally sends the selected message.
 
