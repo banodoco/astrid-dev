@@ -19,6 +19,17 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ## Procedure
 
+### Coordinate on GitHub
+
+At launch, takeover and **every wake**, work the existing [GitHub issue boards](../run-contract.md#coordination-boards-and-check-ins) before collecting totals. Use the same route whenever you need another role between wakes. Assume separate machines with no shared chat.
+
+1. **Read.** Match boards and current recipients to the release and brief. Read full comments [by cursor](#choose-the-evidence) on your own issue, the issues you supervise and any issue carrying a request you still need answered. A lane includes its Lead issue. Check earlier open links even if a newer post advanced the cursor. On transfer pick up requests to the outgoing holder.
+2. **Act and address.** Resolve what you own. For each action someone else must take, post a signed comment on **their** issue now. A lane asks on the Lead issue. The Lead directs each affected orchestrator on that lane’s issue, linking any shared ruling. Include the action, evidence, what can continue and when you need a result in UTC. A general STATUS or a private chat leaves that handoff incomplete.
+3. **Reply and verify.** Answer on the issue where the request appeared, addressed to the requester, with `reply_to` set to the original comment ID. Give the decision or action and its evidence, or name the next actor and check time. Verify the posted comment and keep its link. The requester reads the answer there, acts within scope and reports the requested proof against the same exchange. Check the effect before closing. Match proof to the request. A fresh start receipt can prove delivery while the card still awaits review. If instructions change, add a linked comment so a cursor reader sees the change.
+4. **Carry forward.** Before finishing, check for new replies on pending work. In your own STATUS when due and in any HANDOVER, keep unresolved links, next actor, deadline and per-issue cursors. Chase missed commitments on the existing exchange. If posting fails, verify whether it landed before retrying and flag any remaining delivery gap.
+
+Act when you see a message. The hourly report catches missed work. GitHub does not guarantee a wake. If the deadline precedes the next wake, use the [urgent route](../run-contract.md#coordination-boards-and-check-ins) with the comment link and arrange a timely check. Respect pauses, slot limits and spending authority.
+
 ### Choose the evidence
 
 Read the governing release and brief before acting. Run from astrid-dev main with the pinned Otto environment. In this table, prefix `task` and `release` with `python3 scripts/astrid_dev.py`. Use the actual release number and the root-relative brief path. `task --help` and `release --help` list the commands.
@@ -34,7 +45,7 @@ Read the governing release and brief before acting. Run from astrid-dev main wit
 
 Use only the tools for your role and mode. On an ordinary wake, read the current grant and continue. Never replay a RESUME, set up a second timer or issue a claim because a report shows an inactive queue. For a manager lane skip lane pulse and flow. If the owner asks a direct question, answer it in the requesting conversation.
 
-**Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py whoami`. Preview a lane report with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Resolve preview warnings about missing counts or cursors. Verify the destination, header, [flags](flags.md#counts) and each numeric cursor yourself before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For replies include `--reply-to <id>`. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
+**Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py --as <your-mailbox> whoami` and use the same `--as` for posts (or set `ASTRID_BOARD_IDENTITY` for this session). Preview a lane report with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Resolve preview warnings about missing counts or cursors. Verify the destination, header, [flags](flags.md#counts) and each numeric cursor yourself before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For a directed message set `--to <mailbox>` and the verified `--to-session <id>` when known. For replies keep the original issue number and include `--reply-to <comment-id>`. Remove `--dry-run` to send. Verify the returned ID on the issue. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
 
 ### Schedule and resume
 
@@ -111,13 +122,14 @@ In a lane run by a chat dispatcher, its orchestrator and dispatcher each check i
 
 ### Hourly
 
-For a Release Lead, [check each original ask](../../roles/leader/lane-orchestrators.md#reply-check) before handing off any repair. Confirm every active lane reported, even when its workers look healthy.
+[Coordinate on GitHub](#coordinate-on-github) first. Send each instruction and answer before summarizing the hour.
+
+**Release Lead.** [Run a Lead check-in](../../roles/leader/run-a-lead-check-in.md) now. Trace missing progress, act, verify and report once. During a paused transfer follow [the transfer check](../../roles/leader/take-over-as-lead.md#during-the-transfer) instead. Use the shared board and validation steps below for the same check-in.
 
 For a dispatcher lane, [supervise at every wake](../../roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane). Run the hourly steps once when due, including just one lane STATUS. Use the same wake path even at a faster cadence.
 
-Pull main, re-read your master document, [choose the evidence](#choose-the-evidence), read boards by cursor, answer every REQUEST, BLOCKED and QUESTION addressed to you on the board where it was asked, and act. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
+Pull main, re-read your master document, [choose the evidence](#choose-the-evidence), verify each REQUEST, BLOCKED, TOOL-FAULT and QUESTION has an answer and check the effect of earlier actions. Post a [STATUS](../run-contract.md#coordination-boards-and-check-ins) on your own board: a shell-capable recorded manager filing on its plan board uses `submit status` with the complete board document (see [workflow commands](../../../docs/workflow-transitions.md)); a Lead, lane orchestrator or Qualifier posting to its own non-plan board follows the existing board procedure. ChatGPT workers post their milestone documents directly and set no check-in. Run `python3 scripts/astrid_dev.py check` and `python3 scripts/astrid_dev.py sync`; once daily read the master document as a newcomer, deleting completed material and shortening what has grown.
 
-- [Lead](../../roles/leader/lane-orchestrators.md#at-each-lead-check-in)
 - Orchestrator with a [dispatcher](../../roles/orchestrator/orchestrate-dispatcher-lane.md) or [plan managers](../../roles/orchestrator/supervise-check-in.md)
 - [Manager](../../roles/manager.md#the-answer), including its [ChatGPT loop](../../roles/manager/chatgpt-chats.md#every-hour)
 - [Qualifier](release-qualification.md)
@@ -132,4 +144,4 @@ Pull main, re-read your master document, [choose the evidence](#choose-the-evide
 
 ## Completion
 
-The role has acted, recorded its cursor and flags, and routed decisions; its scheduler contains only the pointer and can be recreated from the master document.
+The role has acted, verified the comments that others need, carried open requests forward, and recorded cursors and flags; its scheduler contains only the pointer and can be recreated from the master document.

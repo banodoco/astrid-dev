@@ -26,7 +26,13 @@ Everything a Lead needs lives in the release page and on the boards: if it isn't
 3. **Transfer the duty.** Follow [Take a role](../../shared/workstreams/take-a-role.md). Confirm owner appointment and reconcile outstanding work, machine-only changes and unanswered requests. Have the outgoing holder or owner verify that the old duty and schedules stopped. If evidence is missing, report the gap to the sender and keep the affected work held. Update both the **Release lead** header and the Lead row under Lanes in the same PR. Confirm the new holder on main and acknowledge on the Lead board under current authority. During a pause keep operational timers off. Check any recorded owner restart decision against its conditions. If satisfied, [resume the authorized scope](../../shared/workstreams/resume-a-release.md). Otherwise state the missing evidence, who will get it and the next check. Continue authorized transfer work.
 4. **Schedule your check-ins** from the Check-ins table, one pointer each ([check-in](../../shared/workstreams/check-in.md#schedule-and-resume)), after confirming the prior stop using [the actual host’s setup and proof](../../shared/workstreams/check-in.md#host-setup-and-proof).
 5. **Pick up open pull requests** you or the previous Lead opened: merge each once its checks pass.
-6. **Run a check-in** now.
+6. **[Run a Lead check-in](run-a-lead-check-in.md)** now for authorized active scope.
+
+## During the transfer
+
+Use an [expressly assigned transfer reminder](../../shared/workstreams/take-a-role.md#own-the-handover) only for the transfer. On each wake check the last commitment against new evidence. For each open lane, act on the first unmet condition. If the old holder is stopped, check authorized host records, receipts, refs or the person with custody. Sending the same request to an offline session cannot verify a stop. Preserve the affected hold, advance independent checks and return any newly eligible owner launch promptly.
+
+Report the change, action and evidence to the sender. For remaining gaps give a reachable owner, next UTC check and fallback. If the reminder expires before transfer, report the remaining work and who has it. Do not silently extend the grant. For an authorized shift follow [the Lead setup and first check](run-a-lead-check-in.md#set-up-and-verify-check-ins).
 
 ## Completion
 

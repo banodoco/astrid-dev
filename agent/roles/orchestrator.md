@@ -34,7 +34,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
 
-**At each wake** use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+**At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
 
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane stays stopped regardless of its configured mode.
 
@@ -115,7 +115,7 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 | The owner wants regular updates on a run | [Check in](orchestrator/supervise-check-in.md) |
 | The project's completion PR merged, or the owner says stop | [Close the run](orchestrator/supervise-check-in.md#close-the-run) |
 
-**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
+**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** Between check-ins act on messages and due commitments within the authorized schedule. Let healthy work run. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
 
 Prepare the next item and keep dependencies moving by [the project workstream](orchestrator/start-project.md#keep-a-queue-moving).
 

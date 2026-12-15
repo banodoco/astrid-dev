@@ -70,7 +70,7 @@ The preparer starts with the latest HANDOVER or inventory, unresolved requests, 
 1. Match each actionable request to one owning plan and ID. Check later rulings, receipts and the landed result. Preserve accepted evidence, holders and review limits. Link superseded work without opening another card.
 2. Within your authority, fix the problem now or update the existing row in `tasks.md` or the sweep’s `items.md`. Add a row only for distinct approved work. Include the source, dependencies, scope, route and a test of the result. Use an explicit `[ ] waiting on …` for a real hold. Keep owner decisions in the brief or release with a recommendation, decision maker and next check. A board request cannot expand authority.
 3. Run `python3 scripts/astrid_dev.py task ready <plan>` and check the lane preview or direct list. A held card, a second writer or an administrative row offered as work needs correction. For draft-only assignments provide the exact edits instead.
-4. Hand over links to changed rows, outstanding exceptions and the last checked post per board. The recipient checks newer and edited replies at cutover and takes the next eligible action from the task list. No parallel backlog.
+4. Hand over links to changed rows, outstanding exceptions, [open requests on other GitHub issues](check-in.md#coordinate-on-github) with next actor and deadline, and the last checked post per board. The recipient checks newer and edited replies at cutover and takes the next eligible action from the task list. No parallel backlog.
 
 ### Accept or continue an assignment
 

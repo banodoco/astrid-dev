@@ -34,7 +34,7 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
    - Landing order, a dependency or pin between plans, the proof venue, or a cross-lane question goes to the Lead, addressed by its board name (`release-<N>-lead`).
    - Only plan scope, or what is on the brief's Owner only list or the run contract's stop-and-ask list (publication, money, access, credentials, anything irreversible), goes to the owner.
    - Never skip a level, except for something only the owner can do.
-3. **Write it whole, once.** Give:
+3. **Write it whole, once.** [Post on the recipient’s GitHub issue and follow the reply there](check-in.md#coordinate-on-github). Give:
    - the decision needed;
    - the options;
    - my recommendation and why;
@@ -51,7 +51,7 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
    - **Missing or unclear:** that is a doc gap. Answer this flag, then fix the rule at its one home ([rule homes](../../README.md)), so the whole kind of question stops.
    - **Clear:** point to it.
 3. **Already permitted?** If they asked for permission their card, brief or role already gives, say so and cite where.
-4. **Answer once, at the right home.** A conditional ruling ("if X, do A; otherwise B") covers more than one case. Record it where its reach belongs: the brief's Standing rulings, the plan's `tasks.md`, or the skill. Then post one DECISION linking it.
+4. **Answer once, at the right home.** A conditional ruling ("if X, do A; otherwise B") covers more than one case. Record it where its reach belongs: the brief's Standing rulings, the plan's `tasks.md`, or the skill. Then reply to the original flag with a DECISION linking it. Send any distinct implementation requests to the responsible roles on their boards.
 5. **Look at the pattern.** If this is the second flag of a kind, or several failures share a machine, a dependency, a rule or a tool, find what they share and fix that. The [adherence workstream](../../roles/leader/adherence.md#steps) step "Look above the stalls" lists where to look.
 6. **Never leave a flag unanswered.** Answer each flag by your next check-in, sooner if it says it can't wait an hour. At each check-in, list every flag addressed to you since the last one, under any name your board uses for you, and confirm each has an answer. Your cursor is the last comment you read, never your own post.
 

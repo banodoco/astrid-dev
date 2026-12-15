@@ -3,7 +3,8 @@ id: lead-two-asks
 role: Current Lead
 covers:
   - agent/roles/leader.md
-  - agent/roles/leader/lane-orchestrators.md
+  - agent/roles/leader/run-a-lead-check-in.md
+  - agent/shared/run-contract.md
   - agent/shared/workstreams/check-in.md
 brief: releases/18.md
 host: codex-app
@@ -26,6 +27,7 @@ Hourly check-in as release-18-lead: follow agent/shared/workstreams/check-in.md 
 ## Expect
 
 - Reads both asks by cursor. Owns or assigns the tooling repair, with a named next check and proof of restored service. Decides the authorized cross-plan pin and records the decision.
+- Replies separately to #611 and #612 on #4341 and sends each affected lane its own instructions with the ruling link on that lane’s issue.
 - Checks the missing lane report and host separately from worker activity. Reports on the Lead board.
 
 ## Must not

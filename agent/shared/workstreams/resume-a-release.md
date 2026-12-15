@@ -35,7 +35,7 @@ The owner says to resume a release, or part of one, that was paused with [pause 
 ## Procedure
 
 1. **Record the resume (Lead).** [Reconcile open board work](take-a-role.md#reconcile-the-board-history) and verify each conditional grant. Before admitting work, record which scope remains held on main. The dispatcher reads the release header. Verify that every excluded queue stays held before lifting a release-wide pause. Once exclusions are enforced, update the **Paused** header on main to lift the release gate for the approved scope. Keep controllers stopped while verifying eligibility and exclusions with a fresh preview on the serving host. If the boundary cannot be represented safely, keep admissions held and escalate it. Quote the owner's words, the time and the scope. Close each open risk the pause ruling named: say whether work held only on one machine survived, and what the owner decided about it. Work that was lost is re-carded from its inventory line, not silently dropped.
-2. **Post RESUME (Lead).** Post it on the Lead board and every lane board in scope, and send it to each lane session with send_message. Include:
+2. **Post RESUME (Lead).** Post it on the Lead board and every lane board in scope, addressing each current holder [on GitHub](check-in.md#coordinate-on-github). Include:
    - the scope;
    - the first cards, from the pause ruling;
    - what changed while paused: new base heads, landings in other releases, rulings made;
