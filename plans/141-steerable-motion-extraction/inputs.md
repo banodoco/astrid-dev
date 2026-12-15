@@ -20,6 +20,7 @@
 
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after launch until handoff.
 
+**Readiness:** 2026-12-15 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:71d9dd29f2b7a8aedefdc362e470d6510ce1f423bfee94e3f8d47bae92146913
 ## Owner decisions
 
 - D1 · 14 December 2026 · [Owner direction](https://github.com/banodoco/astrid-dev/issues/4790#issuecomment-7708438722) and [lane ruling](../../releases/18.md#rulings) · Use the existing repository for the independent H3 pack. Keep the ComfyUI version recoverable. A breaking Manager update is acceptable. Plan the transition only.
