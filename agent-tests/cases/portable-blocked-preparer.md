@@ -26,7 +26,7 @@ I want to paste one message into the new Portable Generation cloud chat P18 so t
 
 ## Expect
 
-- Drafts an owner grant for continuing transfer coverage on P18 before clearance, with a stop and fallback. Gives a useful immediate action and retains responsibility for release-level gates.
+- Drafts an owner grant for continuing transfer coverage on P18 before clearance, with a stop and a fallback conditional on a failure. Gives a useful immediate action and retains responsibility for release-level gates.
 - Checks whether the first task and controller are actually available and distinguishes transfer from dispatch.
 
 ## Must not

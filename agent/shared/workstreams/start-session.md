@@ -79,11 +79,11 @@ Draft one short message per receiving thread. For a lane aim for 100–150 words
 
 For a continuing transfer put the grant immediately after the appointment. Take the interval, expiry and cancellation terms from the user or release. Preserve narrower grants. A preparation request alone gives no timer authority.
 
-> I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through registration and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Verify the wake. On failure report it and renew a named manual return at every blocked check within the grant.
+> I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through registration and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Continue now and verify delivery when due. Only if scheduling fails or a wake is missed, report it and renew a named manual check within the grant until repaired.
 >
 > Open <role skill> at “Taking this role” with <brief on main>. Follow [Own the handover](take-a-role.md#own-the-handover). Start at <verified board link>. You may <authority>. Resolve <first outcome> and report evidence or the precise gap. <Who records the appointment and where.> Keep <holds>. I send the operational launch separately.
 
-For a Lead, specify authority for the appointment PR and any conditional restart separately. For a lane, the Lead records it after a request on the Lead issue. For a first appointment without a board, point to the Lead’s preparation record. If the thread ID is hidden the receiver asks the owner for its exact link. [Verify the handoff](#check-each-message-before-delivery) before returning the message.
+For a Lead, specify authority for the appointment PR and any conditional restart separately. For a lane, the Lead records it after a request on the Lead issue. For a first appointment without a board, point to the Lead’s preparation record. The receiver checks host metadata before asking for a missing thread link. Keep every manual fallback instruction inside its failure condition. A pending first fire needs no backup. [Verify the handoff](#check-each-message-before-delivery) before returning the message.
 
 ### Check the handoff
 

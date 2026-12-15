@@ -14,7 +14,7 @@ Preparing a session? Follow [Check the handoff](../../../agent/shared/workstream
 
 ## Incoming checklist
 
-**For each continuing transfer draft** [keep the owner message short](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). For this release use the hourly, four-hour maximum in [Lead succession](#lead-succession) unless the owner specifies otherwise. Include renewal of the manual fallback at every blocked return. The owner grants this coverage by sending the message.
+**For each continuing transfer draft** [keep the owner message short](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). For this release use the hourly, four-hour maximum in [Lead succession](#lead-succession) unless the owner specifies otherwise. Only during a scheduling or delivery failure, renew a named manual check at each return within the original deadline. The owner grants this coverage by sending the message.
 
 **While a gate is closed**, the Lead and each assigned lane still [own their transfer](../../../agent/shared/workstreams/take-a-role.md#own-the-handover). Check the receiving chat’s authorized transfer reminder first. Verify one concrete result now. If the message only schedules work after clearance, report missing coverage to the sender immediately and get a reachable fallback. Keep normal jobs and admissions off during the pause.
 
@@ -48,7 +48,7 @@ The owner’s selected Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Te
 
 **While paused, for an assigned transfer only.** The owner sends this to the intended Astra Lead if granting the listed permissions. Confirm the recipient on the cloud host first.
 
-> I appoint this receiving Astra cloud thread to complete the Release 18 Lead transfer now, subject to verified custody. First set or reuse one hourly reminder here through registration and holds until verified operational coverage, four hours from now or cancellation. Give me the ID, next UTC fire and stops now. Verify the wake. If refused, report the error and renew a named manual return with me at every blocked check within the same grant.
+> I appoint this receiving Astra cloud thread to complete the Release 18 Lead transfer now, subject to verified custody. First set or reuse one hourly reminder here through registration and holds until verified operational coverage, four hours from now or cancellation. Give me the ID, next UTC fire and stops now. Continue now and verify delivery when due. Only if scheduling fails or a wake is missed, report it and renew a named manual check with me each return within the grant until repaired.
 >
 > Open astrid-dev-leader at “Taking this role” with releases/18.md on banodoco/astrid-dev main. Follow “Own the handover” from #4341 and the latest handover. Verify prior stops, repair setup and take both Lead records through a checked PR and merge. Prepare each lane’s board and next action. Preserve the pause, spending limits and Release 17 gates. I send the launches.
 

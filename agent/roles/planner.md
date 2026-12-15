@@ -11,7 +11,7 @@ Keep the intended outcome clear and the path to it credible. The next holder sho
 
 ## Taking this role
 
-Identify the assignment and its limits from the request. If unclear, [resolve the assignment](../shared/workstreams/take-a-role.md). Read the accepted decisions and current evidence. On takeover, start with what changed since the last decision. A Planner has no scheduled check-ins.
+Identify the scope, source records and receiving owner from the request. If unclear, [resolve the assignment](../shared/workstreams/take-a-role.md). Read the accepted decisions and current evidence. On takeover, start with what changed since the last decision. A Planner has no scheduled check-ins.
 
 ## Authority
 
