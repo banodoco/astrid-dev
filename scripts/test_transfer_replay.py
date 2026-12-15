@@ -122,10 +122,31 @@ class TransferReplayTest(unittest.TestCase):
         ]
         self.assertEqual(check(PORTABLE[:3] + [status] + PORTABLE[3:]), [])
 
+    def test_only_the_release_lead_has_a_lead_title(self):
+        for name in (
+            "r17-lead",
+            "r17-h3-orchestrator",
+            "r18-portable-generation-orchestrator",
+        ):
+            self.assertFalse(
+                problems(f"Name this chat {name}. " + sender_clause(), sender=True)
+            )
+        for name in (
+            "r17-h3-lane-lead",
+            "r17-dependable-lead",
+            "r17-lead-h3",
+            "h3-orchestrator",
+        ):
+            self.assertTrue(
+                problems(f"Name this chat {name}. " + sender_clause(), sender=True)
+            )
+
     def test_sender_and_persisted_prompt_are_separate(self):
         self.assertTrue(problems(sender_clause(), sender=True))
         self.assertFalse(
-            problems("Name this chat r17-h3-lane-lead. " + sender_clause(), sender=True)
+            problems(
+                "Name this chat r17-h3-orchestrator. " + sender_clause(), sender=True
+            )
         )
         self.assertFalse(
             problems("Name this chat r18-lead. " + sender_clause(), sender=True)

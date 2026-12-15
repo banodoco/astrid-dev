@@ -75,7 +75,7 @@ Report which result you delivered. Distinguish a draft, standby, a transfer in p
 
 ### Give the handover an owner
 
-Start every new Lead or lane message with a searchable thread name. Use `r<N>-lead` or `r<N>-<lane>-lane-lead` from the controlling release and lane key. Keep the existing board sign-off and verify the host ID separately. For example, “Name this chat `r17-h3-lane-lead`. I appoint you as Release 17 `h3-orchestrator`.” The brief still lives under Release 16. Use the same name when resuming the same chat.
+Start every new Lead or lane message with a searchable thread name. Use `r<N>-lead` or `r<N>-<lane>-orchestrator` from the controlling release and lane key. Keep the existing board sign-off and verify the host ID separately. For example, “Name this chat `r17-h3-orchestrator`. I appoint you as Release 17 `h3-orchestrator`.” The brief still lives under Release 16. Use the same name when resuming the same chat.
 
 Draft one short message per receiving thread. For a lane aim for 100–150 words. Include only the current assignment, explicit powers and limits, where to start, and the first result due. Use the role, brief and [prepared board](#prepare-the-recipients-board) for everything the recipient can retrieve. Keep your checklist, inventory, commands and future launch instructions out of the paste. Use the owner’s voice and name the receiving thread as the actor.
 
