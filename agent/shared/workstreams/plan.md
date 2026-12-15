@@ -82,15 +82,14 @@ Compare each test's setup and expected result with the supported path. If the on
 
 ## Write the task list
 
-In the [tasks template](../../../templates/project/tasks.md), every task has a **scope** (the paths, and any shared surface or contract, it may change; a path includes its own tests, wherever they live) and:
+Use the [tasks template](../../../templates/project/tasks.md). Name writable paths, shared contracts and affected tests. Include `path:symbol` for partial files.
 
-- **Scope detail:** name the functions or classes too (`path:symbol`) when the task changes only part of a file.
-- **A route:** `N`, `X`, `S` or `T`, as the [run contract](../run-contract.md#routing-and-bindings) defines them. The route rates how hard the work is to do correctly, not how important or risky the card is.
-  - **`N` by default.** Most cards are `N`: reading and inventories, a new command or module with clear inputs and outputs, wiring, tests, docs, refactors pinned by tests, a fix with a known cause. A wrong `N` is cheap, because a card that fails twice moves up a band.
-  - **`X` only with a named reason in the row:** ordering or concurrency (races, retries, crash recovery); a bug whose cause is still unknown; invariants across modules that no test pins; or a non-obvious algorithm, such as admission under a shared limit or a live-data migration.
-  - **`S` rarely:** an original design that later cards build on, where a wrong choice would pass the card's own proof. Most plans have none or one or two.
-  - **Not reasons to go up:** the card is load-bearing, touches a contract, protocol, security or user data, or is large or unfamiliar. Those earn a review stop, tests and a scope that names consumers; a large card is split. When one hard part sits inside routine work, split it into its own card.
-  - Split taste out of larger tasks, so the functional change is `N`, `X` or `S` and the wording or polish is its own small `T` task.
+- **Choose a [route](../run-contract.md#routing-and-bindings) by difficulty.** Address risk, importance and unfamiliarity through scope, consumer tests and proportionate review. Split oversized cards.
+  - **N by default.** Inventories, specified modules, wiring, tests, docs, pinned refactors and known fixes. [Escalate after two failures](../run-contract.md#cheapest-model-first).
+  - **X** requires a reason in the row. Examples include ordering, concurrency, retries, unknown causes, untested cross-module invariants and non-obvious algorithms such as shared budget admission or live migration.
+  - **S** is for original design. Name the unresolved choice and the downstream consumer that could fail even if local tests pass. First try to settle it with prior evidence or a distinguishing example. Hand the expected result to X or N.
+  - Bound remaining S work to the smallest useful decision and handoff. Move separable execution to cheaper routes. Keep coupled experimentation together when lost context, retries or integration would cost more than splitting saves. Explain why in the row. Apply the same test to substantial X work. Preserve acceptance criteria and independent reviews.
+  - Separate taste or polish (`T`) from functional work.
 - **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Separate preparation that can start now from shared edits and landing. Name the first consumer that needs each result, the shared writer and the revision needed at the join. Consult the advisor if the model is unsettled.
 - **Keep only real dependencies.** Within and across plans, order cards only where one consumes another’s result, both change a function, class or contract, or a review or decision gates work. Treat capacity and file contention as scheduling constraints. For [programmatic dispatch](../../../docs/task-dispatch.md), give parallel writers disjoint paths including tests, evidence and manifests. Narrow directory permits where possible. Serialize overlapping paths even for different functions.
 - **Before implementation:** its actual base and dependency revisions, exact focused checks and authority.
