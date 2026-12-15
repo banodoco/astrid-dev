@@ -68,6 +68,12 @@ The scheduler holds a pointer, never content. Each depth a role runs has its own
 
 Use the master document’s named depths, including any release-specific review in place of a default. When changing hosts translate the UTC slots, check which required helpers are available, and surface gaps without changing the approved route. Set cadence, end condition and additions in the master document's Check-ins table or plan Run start line. At the plan level, customise the manager's check-in with the one line in `inputs.md` Run start. On another machine, follow the launch line to the master document (scope, order, rulings and Check-ins), then the board's last own STATUS (`cursor:`), and the outgoing session's HANDOVER if it posted one, then the plans' `tasks.md`; recreate the scheduled check-ins from these pointers. Verify the replacement in the [role’s authoritative record](take-a-role.md#find-your-role). The Lead records a lane transfer. Never copy scheduler state between machines or claim a recurring check-in is live before a test wake actually fires.
 
+### Switch from transfer to operations
+
+On authorized activation preserve the existing dispatcher. In the receiving thread, set or reuse the required operational schedules, then **list them again**. Match the destination, enabled state, interval, next fire and stop conditions. Once those match, cancel the transfer reminder now and list again to confirm only the intended operational schedules remain. If the replacement fails, keep authorized coverage within its original expiry and report the gap immediately.
+
+Post the initial **STATUS** to the correct issue and addressee with the new IDs, next wakes, stop conditions, flags and cursors. Verify the first actual fires later. Do not keep both reminders running until then.
+
 ### Host setup and proof
 
 Use the actual host's session-scoped scheduler, one pointer per depth. The versions below are the tested reference setup; upgrade them deliberately, not by copying another machine's state.
