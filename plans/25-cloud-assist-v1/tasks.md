@@ -27,6 +27,8 @@ Run R18-0 as a [Dev main records PR](https://github.com/banodoco/astrid-dev/issu
 
 ## Handoff checks
 
+**C25-03.** Keep the existing holder. [Proof accepted at bac9627e](https://github.com/banodoco/astrid-dev/issues/4092#issuecomment-7671832945) on provisional F3. Reconcile intervening R1 changes with the holder, replay on the landed Plan 32 base and verify Agent and Runtime pins before close. Refer any changed public contract to the Lead.
+
 Before C25-03 verify `git rev-parse origin/release/18/main origin/release/18/plan-25` and replay R18-0 against the matched Runtime. Before each consumer starts, pin the Lead’s release landing, verify `git merge-base --is-ancestor "$LANDING_SHA" HEAD` on the Agent plan branch and replay the producer’s passing and refusing cases there. If ancestry is missing, arrange a forward merge and repeat the checks. Recheck changed pins. Hold only the affected path.
 
 - C25-03 needs landed F3 and compatible Runtime authority. The owner’s bounded API 1 adapter decision belongs to Plan 32. API1 here selects a managed service and still needs landed W4 and PG17-4.

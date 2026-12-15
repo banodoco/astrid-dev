@@ -56,6 +56,8 @@ On 12 Dec 2026 the orchestrator escalated OCD-1 to X after two Ember attempts. [
 
 ## Proof boundaries
 
+**Completion only.** [The final inventory](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7678783583) confirms [OCD-12](evidence/ocd-12-reissue-1.md) closed by receipt. On resume, the Lead verifies the tag, archive and manifest, then uses receipt-aware completion or records an explicit manual ruling if the tool still requires a merge SHA. Preserve both review rounds and the receipt. Never substitute an unrelated merge.
+
 Use [the acceptance cases](acceptance.md) for all proposed comparisons. OCD-1 records a reproducible manifest per source with repository, ref, `git rev-parse HEAD`, `git status --short`, vendored origin and installed version when available. Start with the authored shot and trace the projected clip, selector, operation, receipt and render input. Source observations alone cannot establish product behavior. OCD-6 must name the actual package test runner, paths and entry points before anyone dispatches implementation.
 
 **Claims left:** independent package publication needs owner authority. Installed Astrid edit, timing and migration parity belong to Release 19. Neither the early demo nor a text-only round trip closes the standalone claim.

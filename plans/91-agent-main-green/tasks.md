@@ -223,6 +223,10 @@ Release 17's open Plans 38, 121, 63, 09, 94 and 122, the H3 and dependable lanes
 
 ## Dispatch order
 
+**Resume before new cards.** Reconcile the [137 pushed heads](https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-7678348920) with [the later correction](https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-7678754392) and `agent-green/plan-91-records-paused` at `fef53e9b`. Treat g1–g5 and C231e1 runs as cancelled. Refresh on the merged base when CI is available. Re-verify AG-C231f2 at `af31fc9`, then obtain X confirmation before landing after the Release 17 cut.
+
+[Batch 1 ruling](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7673529254) holds the strict attempt until CS-T1 and 38-L13 or proven equivalents are present on both plan and release heads. Check the 15 Dec 18:00Z escalation and 16 Dec 23:59Z expiry against actual time. Route overdue evidence to #4341 on resumption. Independent groups can continue under their own gates.
+
 The orchestrator fills a free worker slot with the first card that is free, ready on its rung and whose dependencies are met:
 
 1. **The gate first.** Agree the `ci.yml` split on #2686, so AG-1, AG-A1 and AG-A2 can start. AG-1d alongside.
