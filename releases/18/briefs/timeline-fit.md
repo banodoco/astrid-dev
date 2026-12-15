@@ -2,7 +2,7 @@
 
 **Lane:** timeline-fit
 **Releases:** 18
-**State:** running; the go was recorded 13 Dec 2026 and the run starts at the owner's launch message
+**State:** running — suspended by the [release pause](../../18.md#rulings). No workers or timers during transfer.
 **Go:** owner, 13 Dec 2026: the owner asked the Release 18 Lead to bring this lane into Release 18 with a Sonnet orchestrator: "id like to create a new orchestrator - sonnet level - who's deploying the tasks in this lane … it should be muse ember 1.1 for normal, glm 5.4 for xhard, and opus 5.5 for shard" ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), under the owner's standing permission to the Lead; recorded by `release-18-lead`. The go confirms the [scope request](https://github.com/banodoco/astrid-dev/pull/4428), its defaults and its four review limits, and covers this brief as written. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
 **Orchestrator:** hosted: a Claude Code cloud session on Claude Sonnet 5.5 in the owner's worker cloud environment, created by the Release 18 Lead, signing `timeline-fit-orchestrator`; the same session holds the deployer role and dispatches the lane's tasks through the programmatic dispatcher; session `session_011EzfW3SABzR8hdbAU5mw5P` (created 13 Dec 2026 03:14 UTC).
 **Reviewer:** a fresh independent read-only Claude Opus 5.5 subagent per stop, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
@@ -38,11 +38,13 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 
 ## How it runs
 
+For a restart, recover the [claim and proof inventory](../evidence/restart-review.md) and verify dispatcher custody separately. Follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Supervise native X and S handoffs with the approved host. Pass GLM the verified worktree, prompt file, shared ledger, ceiling, holder label and output path. Never substitute an unattended provider for a metered attempt.
+
 **Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in), on Claude. One Sonnet session is both orchestrator and deployer for all three plans under the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings): it plans, splits, dispatches, verifies and decides, and writes no product code. No managers and no second worker pool.
 
-- **Start.** After [owner launch](../../../agent/shared/workstreams/start-session.md#procedure), confirm the running brief and included plans on Dev main, session and approved bindings, scope decisions, review caps and release eligibility with the [Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Record exact repository bases, installed Runtime, adapters, tools and machine limits. Check existing holders, unmerged changes and plan readiness. Open the lane and plan boards, verify the dispatcher's assignment, state directory and provider preflight (`muse` and `omp`) by [supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass), and complete one canary card before filling the slots.
+- **Start.** After [owner launch](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue), confirm the running brief and included plans on Dev main, session and approved bindings, scope decisions, review caps and release eligibility with the [Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Record exact repository bases, installed Runtime, adapters, tools and machine limits. Check existing holders, unmerged changes and plan readiness. Reuse the lane and plan boards, verify the dispatcher's assignment, state directory and provider preflight (`muse` and `omp`) by [supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass), and complete one canary card before filling the slots.
 - **Dispatch.** At most six open writers across the lane while Ember is free, one writer per shared function and one installed replay at a time. Use isolated task branches from the latest verified plan tip. Before every start check the current permit, task readiness, exact test and free capacity. Recover receipts and live holders before a retry. Return missing access or conflicting ownership to the Lead. Keep a blocked unit off the runnable queue.
-- **Routes** (owner, 13 Dec 2026). `N`: Muse Ember 1.1 Standard (`muse-ember-1.1`, Contributor mode off) through `scripts/ember_runner.py` with a clean per-run HOME ([Ember workers](../../../agent/roles/dispatcher/ember.md)). Its free window ends 16 Dec 2026 07:59 UTC; no new start after 07:14 UTC, rechecked before each start. After it, open `N` cards go to `X`; no paid Ember. `X`: GLM-5.4 on Modal through `scripts/glm_runner.py --lane timeline-fit`, which reserves before each start and settles from usage; the key is the environment secret `MODAL_PROXY_TOKEN`, by name only, and the endpoint comes from `GLM_BASE_URL` and `GLM_MODEL`. Lane GLM ceiling USD 100, provisional (Lead); stop GLM work and report on an unknown charge or when the ceiling is at risk. `S`: a fresh Claude Opus 5.5 subagent from the orchestrator's Agent tool (model `opus`), one per card, verified from the tool result, continued only by SendMessage to its exact ID. Reviews: Opus 5.5 as Reviewer above. Hold any other route.
+- **Routes** (owner, 13 Dec 2026). `N`: Muse Ember 1.1 Standard (`muse-ember-1.1`, Contributor mode off) through `scripts/ember_runner.py` with a clean per-run HOME ([Ember workers](../../../agent/roles/dispatcher/ember.md)). Its free window ends 16 Dec 2026 07:59 UTC; no new start at or after 07:14 UTC, rechecked before each start. After it, open `N` cards go to `X`; no paid Ember. `X`: GLM-5.4 on Modal through `scripts/glm_runner.py run`, which reserves before each start and settles from usage; the key is the environment secret `MODAL_PROXY_TOKEN`, by name only, and the endpoint comes from `GLM_BASE_URL` and `GLM_MODEL`. Lane GLM ceiling USD 100, provisional (Lead); stop GLM work and report on an unknown charge or when the ceiling is at risk. `S`: a fresh Claude Opus 5.5 subagent on a verified Claude worker host (model `opus`), one per card, verified from the tool result, continued only by SendMessage to its exact ID. Reviews: Opus 5.5 as Reviewer above. Hold any other route.
 - **Proof.** Each worker runs the named narrow test on its base and head. The orchestrator verifies original receipts, checks the merged result and obtains full plan CI on the candidate under the Lead's [CI ruling](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7664836679). Carry every `claims left:` entry into the plan PR and qualification. A failed control must be detected. Shared machine unavailable means defer installed steps only. A changed pin invalidates the dependent comparisons. Retain unaffected evidence.
 - **Reviews.** Proposed limits are one 136/RS1 and one R per plan. The orchestrator records the range, independent verdict, findings and cap used. Route a correction to the owning plan, replay the failing control and affected joins. Return exhausted limits to the owner. Any new producer permission or cost contract needs a separate scope decision before work on that path.
 - **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) using the table below.
@@ -62,7 +64,7 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 - **Programmatic dispatch:** on
 - **Dispatch routes:** `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
 - **Ember:** on, at most 6 workers inside the free window.
-- **Plan boards:** open and link 136, 137 and 138 at launch. Keep task receipts on their plan board.
+- **Plan boards:** reuse #4450, #4451 and #4452 after verification. Keep task receipts on their plan board.
 - **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md), never an author of that work.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
@@ -98,6 +100,8 @@ Launch, review caps beyond those recorded, any paid route beyond the GLM ceiling
 
 ## Launch
 
+The proposed successor is a Codex Terra orchestrator. Follow the [handoff record](../evidence/role-handoffs.md) before the owner’s personal launch. Verify old duty and schedules stopped. The Lead records the transfer on main. Keep worker routes and review limits. An unavailable Claude or paid route waits for a verified host and authority.
+
 The Release 18 Lead created the Sonnet session in the owner's worker cloud environment. Verify its current status before a transfer.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
@@ -108,4 +112,4 @@ You are the proposed orchestrator for timeline-fit in Release 18. Open astrid-de
 
 ## Status
 
-Read `python3 scripts/astrid_dev.py release status 18` and the lane board once open.
+Read `python3 scripts/astrid_dev.py release status 18` and #4449.

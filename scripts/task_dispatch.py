@@ -591,7 +591,7 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
                                   or remote_base(clone, spec, tip) != job.expected_base):
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
-            free_window()
+            free_window(job.timeout_seconds)
         acknowledge(job, sha)
         record(state_dir, job, "RUNNING", base_sha=sha)
     def guard_push():
@@ -672,6 +672,12 @@ def scope(args):
     brief = lane_brief(text, path.as_posix())
     if brief["errors"]:
         raise ValueError(", ".join(brief["errors"]))
+    # The release owning this brief controls admission. A later continuing
+    # release can be paused while work in the original release continues.
+    master = path.parent.parent.with_suffix(".md")
+    header = re.split(r"^## ", (ROOT / master).read_text(encoding="utf-8"), maxsplit=1, flags=re.M)[0]
+    if re.search(r"^\*\*Paused:\*\*", header, re.M):
+        brief["release_hold"] = f"Release {master.stem} paused. Check {master} before resuming."
     return path, text, brief
 
 
@@ -696,7 +702,9 @@ def inspect_scope(args):
     passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
     latest = max(passes, key=lambda p: p["finished"], default={})
     held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
-    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+    if brief.get("release_hold"):
+        action = brief["release_hold"] + " Standby. Do not start workers or timers."
+    elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         action = "Standby. Do not start workers or timers."
     elif args.plan and dispatcher and args.plan not in plans:
         action = "Outside the dispatcher's plans. Check the plan assignment."
@@ -743,6 +751,9 @@ def queue(args, permit=None, *, snapshot=None):
                   attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if permit is None:
         result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
+    if brief.get("release_hold"):
+        result["holds"].append(brief["release_hold"])
+        return result
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
         return result
@@ -878,9 +889,10 @@ def admissions(lines, plan, cap, per_tick, active=()):
     return candidates[:free]
 
 
-def free_window():
+def free_window(timeout_seconds=None):
     # Keep the entire maximum worker runtime inside the recorded Standard window.
-    if datetime.now(timezone.utc) + timedelta(minutes=45) >= datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc):
+    budget = timedelta(seconds=max(45 * 60, timeout_seconds or 0))
+    if datetime.now(timezone.utc) + budget >= datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc):
         raise ValueError("Ember free window exhausted, new owner decision required")
 
 
@@ -993,7 +1005,7 @@ def prepare(key, admission, permit, args):
             provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
             runner.check_codex_config(config, key_env)
     elif spec.route == "N" and admission == "EMBER":
-        free_window()
+        free_window(card_timeout(grant))
         provider, model, effort = "muse", runner.DEFAULT_MODEL, None
         if not args.muse_cli_login and not os.getenv("META_API_KEY"):
             raise ValueError("Muse environment missing, verify approved login first")

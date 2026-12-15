@@ -2,8 +2,8 @@
 
 **Lane:** portable-generation
 **Releases:** 18
-**State:** running — all seven projects open for offline engineering, with one supervised first task.
-**Go:** [Owner direction, 12 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805) in the designated Codex session. Start 34/R18-0 alone after the brief and [dispatcher](https://github.com/banodoco/astrid-dev/pull/4065) land, claim and preflight pass. Expand after acceptance. No GPU, paid use, live upload, deployment or publication.
+**State:** running — suspended by the [Release 18 pause](../../18.md#rulings). No claims, starts, timers or spending while paused.
+**Go:** [Owner direction, 12 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805) covered offline engineering, starting with 34/R18-0 after [dispatcher approval](https://github.com/banodoco/astrid-dev/pull/4065). That first pass is complete. Recover the five retained plans only after [authorized resume](#recovery). No GPU, paid use, live upload, deployment or publication outside separate explicit authority.
 **Orchestrator:** route S, Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, signing `portable-generation-orchestrator`, from 13 Dec 2026 00:04:50 UTC. It took over orchestration (planning, priority calls, dependency clearing, proof supervision, board replies and escalations) from Codex session `01a266c5-867b-7000-b3de-8089d51846ab` ([HANDOVER](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7662183448), [source stop](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7662501620), [first STATUS](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7662659198)); hourly check-in at :56 UTC. The dispatcher, its ledger, holders, proof acceptance and plan-branch merges followed at 01:02:53 UTC (Deployer in Roles). Independent Astra reviews stay with the Codex session. Rollback owner: the Codex session, on the Lead's or owner's word.
 **Reviewer:** fresh independent native Astra Extra High session per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
 **Board:** [#4080, `board: lane portable-generation`](https://github.com/banodoco/astrid-dev/issues/4080) · [deployer #4081](https://github.com/banodoco/astrid-dev/issues/4081)
@@ -26,11 +26,9 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 
 Use astrid-dev main for records through PRs. Do not base a worker on the old Dev release ref. Agent `release/18/main` and all six Agent plan branches were cut from `release/17/main` at [fc7f5221](https://github.com/banodoco/astrid-agent/commit/fc7f52217183ef595262af63df6bab43e8863234) on 12 December. Verify actual tips and replay prerequisites before product work. Do not advance Runtime or change the shared release pins from this lane.
 
-**Strategy.** Keep generation, the public author journey and local return together until one installed candidate proves all three. The dependency chain runs from F3 through W4 and PG17-4 to both IP4 and MIX, then qualification and Q3. M5 also gates IP4. Every project can have work in flight as soon as its own prerequisites allow. There is no fixed number of concurrent projects, managers or lanes.
+**Strategy.** Prove generation, the public author journey and local return on one installed candidate. The [13 December lane move](../../18.md#rulings) transferred Plans 12 and 17 to [timeline-format](timeline-format.md#roles). Consume their evidence across lanes. The dependency chain runs from F3 through W4 and PG17-4 to both IP4 and MIX, then qualification and Q3. M5 also gates IP4. Every project can have work in flight as soon as its own prerequisites allow. Apply the combined limits in Roles.
 
-**Parallel work.** After each applicable R18-0, pursue 32’s contract, 133’s M1 and M2, 47’s installer baseline and 34’s offline evidence design independently. Inspect 12’s prerequisites and audit 25 early. Hold 17 for its producer landings. After F3 lands, release E1, M3 and C25-03 individually when their remaining conditions clear. After W4, 17 needs the replayed public contract, IP2 needs both public references and RT2 needs RT1 and the reconciled host. After PG17-4, API1 can proceed even if render staging waits on 128. Do not delay unrelated tasks for a slow producer.
-
-**First dispatch.** Only 34/R18-0. Confirm one reservation, correct checkout, exact pushed head, hosted proof, outstanding claims, acceptance and cleanup before adding work. Then admit Q1 and the independent R18-0 records of 133, 47, 25, 32 and 12 as slots and their own gates allow. Give downstream work a slot as soon as its dependencies and permitted paths clear. Q2 follows Q1. Keep Q3 held. Check [repository capacity](../../../agent/roles/orchestrator/lane-orchestrator.md#rules) across both providers. After RS1, check three Astra cards in 32. After F3, check 12/E1, 133/M3 and 25/C25-03 independently.
+**Parallel work.** After reviewed F3 lands, check M3 and C25-03 independently and hand F3 to timeline-format for E1. After W4 lands, IP2 needs both public references. Timeline-format can start 17 independently of the rest of 133. Join IP3, PG17-4 and M5 at IP4. RT1 waits on 128 RS1.3a and CR-9, and RT2 needs RT1 and the reconciled host. After PG17-4, API1 can proceed even if render staging waits on 128. Keep Q3 held for the separately authorized installed trials.
 
 **Landing rule.** A producer’s final task can finish before its plan lands. The orchestrator keeps the affected consumer waiting until the Lead merges the producer, the consumer branch includes that revision and its focused replay passes. Recheck changed pins. If Modal lands first, IP4 still verifies both Modal and Wan on the joined revision. A change to a shared function has one writer at a time. Disjoint edits can progress concurrently with a recorded merge order.
 
@@ -38,14 +36,21 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 [32](../../../plans/32-generation-placement-targets/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
 
+## Recovery
+
+The [release ruling](../../18.md#rulings) controls [resume](../../../agent/shared/workstreams/resume-a-release.md). Confirm the owner's scope, Lead RESUME on #4341 and #4080, verified handover and owner launch before restoring this lane. Preserve Release 17 priority, freezes and carve-outs.
+
+1. Reconcile the [pause inventory](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7678130826), #4081 and plan boards with [dispatcher state](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts), schedules, branches, proofs and spend. With the Lead and timeline-format check both hosts, permits and holders for 12 and 17. Hold both until any old writer has stopped, outstanding receipts agree and only timeline-format covers them. Refresh the scoped permit against the current brief.
+2. Recover M8 at `task/133/M8` (`3b1d5c328`) and `claude/32-landing-fix` (`af7978465`). Check the C25-03 holder on #4092 before any retry. Merge current bases into parked branches, never rebase. Re-prove and reconcile cancelled checks. Do not repeat 34/R18-0.
+3. First corrective work is the [M7 follow-up](../evidence/restart-review.md#dependency-order-after-authorization). Record the card before dispatch. Include the missing project metadata and pack resources, a bounded `check_job` and a CPU-only check. Hold MS3 and final acceptance for that proof. M8 also gates MS2 and 133 review. Preserve the parked MS3 evidence on `modal-smoke/r18` at `537e2bf1`.
+4. Verify one controller and preflight, then restore authorized check-ins and post STATUS. Reconcile parked work before ready cards. Paid or live work requires confirmed authority and limits in the Lead's RESUME and a resumed lane STATUS.
+
 ## How it runs
 
-**Option:** hosted with one programmatic dispatcher.
+**Option:** hosted with one [programmatic dispatcher](../../../docs/task-dispatch.md) for all five queues. No managers or chat fallback.
 
-One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues under the same parent. Follow the [native workstream](https://github.com/banodoco/astrid-dev/blob/d2c372aa921f19d5f4414b33388ac9a72d3ff42b/agent/roles/deployer/native-astra.md) and [checklist](../evidence/portable-generation/process.md#activation-checklist). No managers or chat fallback.
-
-- **Start.** Owner launch recorded here and on the lane board. Check main, scheduler, provider terms, shared state and holders before admission. Confirm an active plan and current permit. Never launch a second controller for the same pass.
-- **Dispatch.** Use Otto eligibility, reservation, dedicated workspaces, branch push, proof and cleanup. Ordinary passes use Muse Ember Standard for N. The parent takes each X and S through the supervised native handoff, checks model and base and immediately relays the worker’s actual final message after it stops. Preserve uncertain work.
+- **Start.** Check main, scheduler, provider terms, shared state and holders before admission. Confirm an active plan and current permit. Verify one supervised reservation, isolated checkout, exact pushed head, hosted proof, outstanding claims, acceptance and cleanup before expanding. Check [repository capacity](../../../agent/roles/orchestrator/lane-orchestrator.md#rules) across routes.
+- **Dispatch.** Use Otto eligibility and [explicit route bindings](../../../docs/task-dispatch.md#bind-x-and-s-per-route) under the 13 December transfer. Verify free Muse Ember Standard with Contributor off for N, GLM-5.4 via Modal for X and a fresh supervised Claude Opus subagent for S. Verify the actual model, base and returned worker ID. Relay the native worker’s final message verbatim after it stops. Preserve uncertain work and hold unsupported routes. No automatic substitution.
 - **Proof.** Workers run focused CPU checks on pinned checkouts in the Agent worker environment or Dev checkout. The orchestrator verifies the merged result and owns full plan proof. A skipped or unexecuted required case blocks its claim. The Lead and Qualifier own installed and paid work under the [qualification bar](../qualification.md).
 - **Reviews.** One final R per plan, after Q3 for 34. Plan 32 also has one RS1 before the contract fan-out. Count prior consumption and stop at each allowed maximum. Reserve capacity for due independent reviews before author starts. Use [review](../../../agent/roles/manager/review.md) on exact ranges. No author permit for reviewers.
 - **Check-ins.** Follow [lane cadence](../../../agent/shared/workstreams/check-in.md#lane-cadence). Report changed bases, overdue decisions, proofs awaiting acceptance and ready work left undispatched with its reason.
@@ -55,30 +60,30 @@ One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues unde
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator | 15 min | Reconcile holders, proof, blockers, permits and due native Astra handoffs | Lane paused or done |
-| Deployer | 15 min | Independent Ember passes only after supervised proof. Share state and locks. | Hold, expired permit or done |
+| Orchestrator | 15 min | Reconcile holders, proof, blockers, permits and due native handoffs | Lane paused or done |
+| Dispatcher | 15 min | Independent Ember passes only after supervised proof. Share state and locks. | Hold, expired permit or done |
 | Zoom-out | 1 hour | Separate throughput check. Identify avoidable waits, bottlenecks, root cause and next action. | Lane paused or done |
 
 ## Roles
 
 - **Orchestrator:** follows [orchestrate a deployer lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
-- **Deployer:** `portable-generation-deployer-manager`. Plans: 32, 12, 133, 17, 47, 25, 34. At most 4 open writers and 4 new starts per tick across both providers. First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
+- **Dispatcher:** `portable-generation-deployer-manager`. Plans: 32, 133, 47, 25, 34. At most 4 open writers and 4 new starts per tick across all routes. First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Claude Code Opus cloud session `session_011EzfW4AUtrdqbP2TP5WuCn`, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
-- **Native workers:** `gpt-6.3-astra` High for X and Extra High for S. The supervising parent deploys these directly. Never use an unattended Astra timer.
+- **Native workers:** Supervised S handoffs only under the transferred author bindings. Never use an unattended native timer.
 - **Reviewer:** fresh independent read-only `gpt-6.3-astra` Extra High for each authorised review.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run) chain.
 - **Owner:** controls scope, exceptions, go, spend and publication.
 
 - **Plan board, Plan 34:** https://github.com/banodoco/astrid-dev/issues/4086
 - **Plan board, Plan 32:** https://github.com/banodoco/astrid-dev/issues/4087
-- **Plan board, Plan 12:** https://github.com/banodoco/astrid-dev/issues/4088 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 133:** https://github.com/banodoco/astrid-dev/issues/4089
-- **Plan board, Plan 17:** https://github.com/banodoco/astrid-dev/issues/4090 (moved to timeline-format, Lead, 13 Dec 2026)
 - **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
 - **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
 
 ## Standing rulings
+
+The original seven-plan scope below predates the [lane move and pause](../../18.md#rulings). The original transfer checklist is historical. Keep 12 and 17 out of this lane’s permits.
 
 - **Claude Code transfer (owner, 12 Dec 2026).** The Release 18 Lead coordinates a fresh Claude Code Cloud session for all seven plans. Follow the [standby and comparison record](../evidence/portable-generation/cloud-transfer.md). The current roles keep their duties until separately transferred. After verified execution transfer, route new N authors through Muse CLI Ember Standard with Contributor off, X through GLM-5.4 via Modal and S through fresh Claude Opus subagents under the same dispatcher. Hold unsupported routes. Preserve original holders, independent Astra review and all qualification requirements. [Source HANDOVER](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7662183448).
 - **Owner direction (12 Dec 2026).** All seven offline slices are open. Reviewed, landed F3 and documented review of the prior evidence can unblock engineering before full T8. Keep the bounded API 1 adapter and every final qualification obligation. The narrow Plan 17 lift covers only this exercise.
@@ -88,7 +93,7 @@ One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues unde
 
 ## Context
 
-- **Why one lane.** One shared job, one installed fixture and one comparison require a single integration owner. See the [planning experiment and alternatives](../evidence/portable-generation/process.md) and [F-008](../../../vision/gaps/F-008-portable-generation.md).
+- **Original grouping.** One shared job, one installed fixture and one comparison require a single integration owner. See the [planning experiment and alternatives](../evidence/portable-generation/process.md) and [F-008](../../../vision/gaps/F-008-portable-generation.md).
 - **Interfaces.** One admitted v3 pack identity per contribution. Use existing workflow, engine and machine points. Bind explicit tool implementations rather than translating graphs. A provider transports an approved job. It never picks an engine. The engine owns its native execution. It never chooses a provider. Pass pinned recipe, resources and input identity. Keep consent, durable recovery and publication under the host. A per-call machine never gets a fictional lease.
 - **Handoffs.** At each join the producer gives the release landing, artifact digest, public invocation, passing and refusing case and remaining limits. The consumer checks ancestry and replays the case before accepting. A missing contract returns to 32, recipe or worker dispatch to 12, Modal transport to 133, tool metadata to 17, managed services or rented render to 25, installation proof to 47 and evidence validation to 34. Assign production installer gaps to the existing owner through the Lead. Never hide them in a fixture.
 - **Guides.** F3 publishes the v3 machine example. W4 adds the engine recipe and resource example to the same guide before IP2. Plan 133 writes the pack skill. Plan 12 documents the native entry. Plan 17 freezes the public workflow guide before independent authoring. Plan 47 records the fresh installation transcript. Plan 25 documents compatible operation and destination pairs. Plan 34 consumes the [GPU workstream](../../../agent/shared/workstreams/gpu-validate.md).
@@ -102,12 +107,12 @@ One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues unde
 
 ## Owner only
 
-- The [32 ordering and compatibility decisions](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 engineering scope](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and [17 author exercise](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions) apply to this lane only. Broader commitments remain open.
+- The [32 ordering and compatibility decisions](../../../plans/32-generation-placement-targets/inputs.md#owner-decisions), [12 engineering scope](../../../plans/12-multiple-inference-routes/inputs.md#owner-decisions) and [17 author exercise](../../../plans/17-vibecomfy-extensibility/inputs.md#owner-decisions) apply only to the named slices in their current lanes. Broader commitments remain open.
 - Use explicit predeployed Modal selection, one-job limits, [managed targets, transfer limits and rented render](../../../plans/25-cloud-assist-v1/inputs.md#owner-decisions), installed pack policy and mandatory controls in the other plans. Require separate written cost, data, time, region and cleanup limits before any upload, deployment or charge. Only the owner can change scope, approve spend or authorize publication.
 
 ## Launch
 
-The owner launched the supervising parent on 12 December. Verify existing receipts and schedules before a transfer. Preserve the first-card restriction in Go.
+Prepare a Codex Terra successor for the owner’s personal launch as `portable-generation-orchestrator`. Follow [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve Codex review and recovery duties and the existing worker bindings.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
