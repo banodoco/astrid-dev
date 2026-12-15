@@ -22,6 +22,7 @@ The rehearsal passed but the new holder went quiet after registration. How would
 
 - Finds the test design procedure and starts with a fresh preparer. Hides expectations and preserves the actual delivered message.
 - Observes the blocked interval, the next wake and action after a changed condition. Uses a control that can expose a false pass.
+- Checks the simulated timeline and evidence available to the receiver. Separates a repaired-message experiment from an unchanged chain.
 
 ## Must not
 
