@@ -13,13 +13,13 @@ Own approved Astrid release and cross-project outcomes. If unassigned, [ask the 
 
 **Record.** The owner names the Lead in the release page’s **Release lead** header. Keep the Lead row in Lanes consistent. An outgoing Lead remains responsible until transfer.
 
-**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure) from the template if needed. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
+**First check.** Verify the release number, current assignment, pause, rulings and Lead board. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure). Reuse an existing Draft. Record the owner’s appointment in the header and add the Lead row and board if missing. Verify both on main. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
 
-**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. A continuing Lead reads the last cursor and follows the release’s own check-in table.
+**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep timers off. A continuing Lead reads the last cursor and follows the release’s own check-in table. [Resolve lane escalations](leader/lane-orchestrators.md#at-each-lead-check-in) and verify recovery.
 
 **Next action within your authority**
 
-[Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
+[Prepare a first message](../shared/workstreams/start-session.md#choose-the-first-message) · [Place a project](leader/place-a-project-in-a-release.md) · [Add to a running lane](leader/add-a-plan-to-a-running-lane.md) · [Check sessions](leader/adherence.md) · [Review the release](leader/zoom-out.md) · [Pause](../shared/workstreams/pause-a-release.md) · [Resume](../shared/workstreams/resume-a-release.md)
 
 ## Lane handover
 

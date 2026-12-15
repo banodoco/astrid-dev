@@ -98,10 +98,12 @@ Launch, review caps beyond those recorded, any paid route beyond the GLM ceiling
 
 ## Launch
 
-The Release 18 Lead created the Sonnet session in the owner's worker cloud environment (Orchestrator line). The owner sends this one line to it ([start a session](../../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+The Release 18 Lead created the Sonnet session in the owner's worker cloud environment. Verify its current status before a transfer.
+
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/18/briefs/timeline-fit.md on banodoco/astrid-dev main. Created by session session_011EzfVzMCDZDp8DvVAuAzaV, signing release-18-lead.
+You are the proposed orchestrator for timeline-fit in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-fit.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

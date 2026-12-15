@@ -89,10 +89,10 @@ This lane's decisions in force, current state only: when a ruling changes, rewri
 
 ## Launch
 
-The owner sends this one line to a new orchestrator session ([start a session](../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+You are the proposed orchestrator for <lane> in Release <N>. Open astrid-dev-orchestrator at “Taking this role” with releases/<N>/briefs/<lane>.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

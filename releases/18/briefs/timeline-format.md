@@ -109,10 +109,12 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
 ## Launch
 
-The owner launched the shared parent on 12 December. The following is the handover pointer. Confirm the current scope and existing holder before resuming. Carry [D15](#editing-and-otio) into the next dispatch and acceptance check. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
+The owner launched the shared parent on 12 December. Confirm the current scope and existing holder before resuming. Carry [D15](#editing-and-otio) into the next dispatch and acceptance check. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
+
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-format-orchestrator.
+You are the proposed orchestrator for timeline-format in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-format.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

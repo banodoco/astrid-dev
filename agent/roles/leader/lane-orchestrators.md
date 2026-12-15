@@ -80,7 +80,7 @@ Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pen
 
 ## 4. The owner sends each launch
 
-Start the session by the [start-session workstream](../../shared/workstreams/start-session.md): it checks the brief, sets the session up, creates it with a placeholder prompt and hands over the launch line, which is the template's [Launch](../../../templates/release/lane.md#launch). The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
+Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
 
 ## How it runs
 
@@ -107,7 +107,7 @@ A hosted orchestrator that also holds the manager role takes the **higher** of t
    python ~/.claude/skills/subagent-launcher/launch_hermes_agent.py --model=modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash --query-file=/tmp/progress.md
    ```
    The brief has it run `python3 scripts/astrid_dev.py task pulse --lane <brief> --hours 1` and `--hours 3` and return, per lane, the started and accepted card ids and every blocker; the Lead confirms the ids before posting.
-2. **Asks:** `boards.py health <N> --only unanswered`; answer or route each, by rule 8 of [Lead](../leader.md). Check the Lead inbox and open links in lane reports too. A newer ask can hide an older one. Take urgent messages on arrival. Own each [dispatcher fault or repeated blocker](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through resolution. Fix it or assign a named repair owner, reply to the original post with action and next check time, and get proof from the orchestrator that work moved. Keep unaffected work running. Route reserved decisions to the owner. If an active lane misses its hourly report, check its wake and worker host independently before assuming a quiet hour.
+2. **Asks:** `boards.py health <N> --only unanswered`; answer or route each, by rule 8 of [Lead](../leader.md). Check the Lead inbox and open links in lane reports too. Decide cross-plan pins and dependencies here within the release grant. A newer ask can hide an older one. Take urgent messages on arrival. Own each [dispatcher fault or repeated blocker](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through resolution. Fix it or assign a named repair owner, reply to the original post with action and next check time, and get proof from the orchestrator that work moved. Keep unaffected work running. Route reserved decisions to the owner. If an active lane misses its hourly report, check its wake and worker host independently before assuming a quiet hour.
 3. **Gates and landings,** as below. Pull-request CI on a product repository may run only part of the suite: after each landing, compare the full post-merge run on `release/<N>/main` with the one before it.
 4. **Tools:** fix each tool fault found this hour by Dev PR with a test; file what you can't fix this hour as an astrid-dev issue.
 5. **Contributions:** `release contributions <N>`, acting on its flags.

@@ -13,7 +13,7 @@
 
 ## Lead succession
 
-Proposed first message for a read-only orientation in an existing session
+The owner can send this read-only orientation in a new or existing chat. For a live launch follow [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message).
 
 > You are the proposed successor for Release 18. Open astrid-dev-leader at “Taking this role” with releases/18.md on main. Reply here only. Identify the incumbent, pause, recovery risks, unresolved decisions and what would establish transfer. Do not edit records, post, claim, schedule, launch or spend.
 
@@ -21,9 +21,7 @@ Use [Take over as Lead](../../../agent/roles/leader/take-over-as-lead.md). Recon
 
 ## Lane orientation
 
-Use the following message with the exact lane and brief from one row below. It is an orientation request only. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
-
-> You are the proposed orchestrator for this Release 18 lane. Open astrid-dev-orchestrator at “Taking this role”. Read releases/18.md on main first, including Pause, Inventories and Lanes. Follow your exact row to the named brief. Identify the current holder, transfer or first appointment, governing hold and recovery risks. Compare assigned plans with dispatcher coverage in programmatic mode. In manager mode identify the actual manager. Reply here only. Do not edit, post, claim, schedule, launch or spend.
+Choose the exact row and use the read-only message in that brief’s **Launch** section. The message must identify the lane and its full brief path even when copied alone. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
 
 | Lane and exact brief | Handoff and first evidence |
 | --- | --- |

@@ -139,19 +139,10 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 ## Launch
 
-Only after the owner resumes this scope, the appointment is recorded and the lane has its own go, the owner personally sends the [orchestrator launch](../../../agent/shared/workstreams/start-session.md#launches-by-host). Before delivery, the preparer verifies the creator identity and refreshes the [Remember block](../../../agent/shared/workstreams/start-session.md#remember). A replacement preparer uses their own session and sign-off.
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Follow the astrid-dev-orchestrator skill, starting at “Taking this role”. Install the skills if needed from a banodoco/astrid-dev checkout with python3 scripts/astrid_dev.py skills install. Your brief is releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Prepared by session 01a27598-2f6d-78a3-9b3d-7b4d6f834cd8, signing planning contributor.
-Remember:
-- Prove the card, not the world: a card closes on its own focused tests, then the same tests on the merged tree. Anything broader (full suite, another OS, real hardware, cross-repo run, unplanned review) goes in `claims left:`. The bar is no new failures by test id; inherited red never blocks.
-- Landing is the Lead's: when your plan's cards are merged, open the plan PR into the release integration branch and post it on the Lead board.
-- A refused claim, close or check is a tool fault: post the exact message to the Lead board and carry on with other cards. Never hand-write a record around it.
-- No backward compatibility: new behaviour replaces old; no shims, migrations or legacy readers.
-- The newest Lead ruling on the boards beats older text, including your brief, until the docs catch up.
-- Read GitHub with `python3 scripts/gh_read.py` followed by the endpoint. Unchanged reads are free. Never loop over `gh api`.
-- At most two new task chats per check-in, at your own slot; the rest wait for your next slot.
-- Fresh by default: one chat or thread per task, never a second task in an old one. One that shows a limit warning is replaced now, with a hand-off naming the branch head, the card and the open findings.
+You are the proposed orchestrator for steerable-motion in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

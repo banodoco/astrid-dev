@@ -107,10 +107,12 @@ One [deployer](../../../agent/roles/dispatcher.md) handles all seven queues unde
 
 ## Launch
 
-Owner launched the supervising parent in this session on 12 December. This handoff is for recovery only.
+The owner launched the supervising parent on 12 December. Verify existing receipts and schedules before a transfer. Preserve the first-card restriction in Go.
+
+Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-Resume portable-generation from the current brief, boards and shared receipts. Verify the existing parent and scheduler before taking over. Start with 34/R18-0 alone after the recorded gates. Do not duplicate an existing pass.
+You are the proposed orchestrator for portable-generation in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

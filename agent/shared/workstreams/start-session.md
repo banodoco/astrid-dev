@@ -14,7 +14,24 @@ skill: true
 
 **Already in the session being started?** Open **Taking this role** in the named role with your brief. For an unclear or changing assignment, [accept or continue an assignment](take-a-role.md#accept-or-continue-an-assignment). Skip the setup steps below.
 
-**Release named but no lane?** Stop before opening candidate briefs, even if only one post is vacant. The Lead can read the release page for lane names. Reply to the owner and wait.
+### Choose the first message
+
+Check the release on main. Identify the exact duty and whether the same session already holds it. A request to prepare text is complete when you return the draft, its intended sender and the next verification. It authorizes no delivery.
+
+| Situation | What to give the owner |
+| --- | --- |
+| Proposed holder, paused or transfer incomplete | A read-only orientation in the new or existing chat, if requested. Use the exact lane brief’s **Launch** orientation or the Lead line below. Expect a reply in chat. Withhold the operational launch. |
+| First authorized start | Check the recorded appointment, scope and go, then use [setup and the launch table](#set-up-an-authorized-session). The owner personally sends a Lead or lane launch. |
+| Successor | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) first. Reconcile what stays on the old host. When authorized, use the same launch table with current records. |
+| Same holder, same duty | Continue from the existing cursor and check the schedule. No new launch. |
+
+For a proposed Lead, fill in the release number before handing this to the owner.
+
+> You are the proposed successor for Release <N>. Open astrid-dev-leader at “Taking this role” with releases/<N>.md on main. Reply here only with the current assignment, transfer requirements, risks and next permitted action. Stay read-only.
+
+For a vacant Lead post use “proposed first Lead”. A planning appointment follows [Prepare a release](scope-release.md#procedure). Only a lane assignment requires a lane name.
+
+**Orchestrator requested but no lane?** Stop before opening candidate briefs, even if only one post is vacant. The Lead can read the release page for lane names. Reply to the owner and wait.
 
 > Which lane should the new orchestrator own? I’ll prepare its session as Lead. Once the release permits work and that lane has its go, you send the launch personally.
 
@@ -77,7 +94,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
 4. **Find or establish its board** (reuse the existing board on replacement) before the launch line names it ([boards](../run-contract.md#coordination-boards-and-check-ins), item 1): `board: lane <lane>` for a lane orchestrator, `board: lane <lane> plan <P>` for a manager in a lane, `board: release <N> plan <P>` for a manager outside one. For a supported plan manager at authorized activation, use `plan claim` (alias `manager launch`) as the recorded lane orchestrator or standalone Lead; the transition finds or creates the plan board, records its link and sets the plan active with its accountable owner. Use its receipt to prepare the existing launch line; it does not launch a session. For an orchestrator's own board, a prepared placeholder before activation, or a run outside the transition's supported release-linked plan context, find it, or create it with the header block ([mailbox format](../../roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox)), and record its link where the brief keeps it: the lane brief's `**Board:**` line or Roles, or `Run start`. A worker, chat or reviewer gets no board; it posts on its creator's.
 
-5. **Make the launch line.** Check any sample in the brief against this list. Supply the actual creator, installation instructions and current Remember block before delivery. A short sample alone is incomplete. The launch has exactly four parts, and nothing else:
+5. **Make the launch line.** Check any sample in the brief against this list. Read the preparer’s session ID and sign-off from the verified assignment (for the serving Release Lead, the release page’s **Release lead** header). Match the current session. Never copy a past preparer or use the recipient’s ID. Supply host installation instructions and the current role reminder. A short sample alone is incomplete. The launch has exactly four parts, and nothing else:
    1. the skill to follow, beginning at **Taking this role** for a named role, and how to install the skills;
    2. the path of its brief, in its role's fixed place;
    3. the creator: the session that created this one, by its session id, and its sign-off name. For a session the owner launches from a prepared line, it is the session that prepared the line;
@@ -87,7 +104,24 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 
    [ChatGPT launches](../../roles/manager/chatgpt-chats.md#manager-launch-message) carry them too. These bullets restate rules that live in the role pages and the [pipeline](../pipeline.md). They ride on every launch, and on every re-launch or replacement, because a session that skims its skill still reads its first message. Change them only here, and only to match the pages they point to; never add a bullet in one launch.
 
-   **Lead, orchestrator, manager or Qualifier:**
+   **Release Lead:**
+
+   ```text
+   Remember:
+   - Verify the appointment, any transfer and the current pause before acting. Scoping, opening a release and launching a lane are separate decisions.
+   - Follow the release Check-ins and read the boards by cursor. Own cross-lane decisions, recurring blockers and dispatcher repairs until the lane confirms recovery. Report hourly on the Lead board when active.
+   ```
+
+   **Lane orchestrator:**
+
+   ```text
+   Remember:
+   - Read the release first, then your exact brief. Verify authority, transfer and dispatch mode. Preserve existing work and schedules.
+   - In programmatic mode follow Launch the queue once. Let the dispatcher run batches. Supervise at the brief’s parent cadence, clear routine waits and keep independent work moving.
+   - Report the last hour’s health, starts, acceptances and blockers to the Lead on your lane board. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   ```
+
+   **Manager or Qualifier:**
 
    ```text
    Remember:
@@ -146,7 +180,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
 7. **Route the line to the authorized sender.** Preparation alone gives no authority to send.
    - the **owner**, for a lane orchestrator, a standalone manager or any other session the owner launches. The owner always sends it personally, and a Claude-to-Claude message is never a launch or a go;
    - the **orchestrator**, for a delegate it starts under its brief; a worker's start is the manager's instruction within its card.
-   - **Only if you are the authorized sender** may you create the session with the launch line as its first message. For an owner launch, give the owner the prepared line and wait. A Codex-app orchestrator uses `create_thread` only at the owner's explicit request ([codex-app.md](codex-app.md#create-a-thread); #2030 `TOOLKIT`). If your host cannot, post the line on the board (step 4) as `LAUNCH <name>`, add one line saying where to paste it, and tell the owner in your STATUS. A Claude cloud session cannot create, schedule or wake a Codex desktop manager, so it always hands one over; the owner's paste is then the only way the manager starts.
+   - **Only if you are the authorized sender** may you create the session with the launch line as its first message. For an owner launch, give the owner the prepared line and wait. A Codex-app orchestrator uses `create_thread` only at the owner's explicit request ([codex-app.md](codex-app.md#create-a-thread); #2030 `TOOLKIT`). For a delegate you may launch yourself, if your host cannot, post the line on the board (step 4) as `LAUNCH <name>`, add one line saying where to paste it, and tell the owner in your STATUS. A Claude cloud session cannot create, schedule or wake a Codex desktop manager, so it always hands one over; the owner's paste is then the only way the manager starts.
    - **Not yet.** A delegate whose plan's Starts-when is not met posts its first STATUS and then waits until its creator says on the delegate's board that it is met.
 
 8. **Carry the rules that workers need, in the card.** Each card, and the start message of a delegate, carries:
@@ -158,7 +192,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - **The way back.** A worker runs its card start to finish and commits its own work on `task/<PP>/<id>`, cut from the pinned base. A worker session runs only its card's focused tests, pushes that branch and files READY-PROOF with `submit ready-proof` if shell-capable; a ChatGPT worker posts the canonical document directly. For supported release-linked plan cards, the manager reserves the card with `task claim` first. A subagent runs on its creator's machine, so it works in its own worktree, which its creator names, and ends its final report with `DONE <sha>` or `BLOCKED <reason>`; its creator pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says. A change the card needs outside its Scope is a BLOCKED naming the file and lines. Its creator records the closed card with `task close` after merged proof and cleanup where the transition applies; a worker never edits `tasks.md`. It sets no check-in and posts only milestones ([run contract](../run-contract.md#coordination-boards-and-check-ins)): a session posts an early STATUS on its creator's board, then READY-PROOF or BLOCKED; a subagent reports once, in its final report. It answers to its creator, by the sign-off name the start message gives it.
    - A worker that hits a permission prompt stops and reports it to its manager at once. Only the owner's own message or a committed allow rule lifts a refusal; a relayed approval is not authority.
 
-9. **Wait for the first STATUS.** The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
+9. **Wait for the first STATUS after delivery.** For a programmatic lane, verify the session wake and the independent worker pass with the [launch checklist](../../roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
 
 10. **Replace a session.** Use [Take a role](take-a-role.md) for continuing responsibilities and [Hand over work](hand-over.md#another-session) for a task.
 
