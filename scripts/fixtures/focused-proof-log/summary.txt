@@ -1,0 +1,13 @@
+2026-12-15T13:37:22.6848293Z =========================== short test summary info ============================
+2026-12-15T13:37:22.6848978Z PASSED tests/packs/runpod/test_deferred_reset.py::test_task_settles_before_reset_starts
+2026-12-15T13:37:22.6849950Z PASSED tests/packs/runpod/test_deferred_reset.py::test_reset_failure_after_settlement_releases_and_records
+2026-12-15T13:37:22.6850819Z PASSED tests/packs/runpod/test_deferred_reset.py::test_no_second_job_is_admitted_until_reset_finishes
+2026-12-15T13:37:22.6851660Z PASSED tests/packs/runpod/test_deferred_reset.py::test_failed_job_is_verified_and_published_before_reset
+2026-12-15T13:37:22.6852545Z PASSED tests/packs/runpod/test_deferred_reset.py::test_corrupt_output_fails_before_publication_and_releases
+2026-12-15T13:37:22.6853456Z PASSED tests/packs/runpod/test_deferred_reset.py::test_unconfirmed_publication_releases_exact_pod_without_reset
+2026-12-15T13:37:22.6854413Z PASSED tests/packs/runpod/test_deferred_reset.py::test_unknown_settlement_releases_before_exact_publication_replay
+2026-12-15T13:37:22.6855321Z PASSED tests/packs/runpod/test_deferred_reset.py::test_deferred_reset_cannot_extend_original_paid_limit
+2026-12-15T13:37:22.6856357Z PASSED tests/packs/runpod/test_deferred_reset.py::test_failed_finalizer_registration_does_not_strand_lease
+2026-12-15T13:37:22.6857290Z PASSED tests/packs/runpod/test_deferred_reset.py::test_release_race_reserves_verification_and_deferred_reset_once
+2026-12-15T13:37:22.6858328Z PASSED tests/packs/runpod/test_deferred_reset.py::test_claimed_legacy_machine_carries_host_identity_before_deferred_reset
+2026-12-15T13:37:22.6858994Z 11 passed, 1 warning in 86.11s (0:01:26)

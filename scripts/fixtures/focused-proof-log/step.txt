@@ -1,0 +1,28 @@
+2026-12-15T13:35:52.9766725Z ##[group]Run python3 .github/focused-proof.py
+2026-12-15T13:35:52.9767038Z [36;1mpython3 .github/focused-proof.py[0m
+2026-12-15T13:35:52.9797552Z shell: /usr/bin/bash -e {0}
+2026-12-15T13:35:52.9797772Z env:
+2026-12-15T13:35:52.9797974Z   ASTRID_CI_JOB: unit-shard-ubuntu-latest
+2026-12-15T13:35:52.9798361Z   ASTRID_RUNTIME_CHECKOUT: /home/runner/work/astrid-agent/astrid-agent/astrid-runtime
+2026-12-15T13:35:52.9798830Z   ASTRID_VIBECOMFY_CHECKOUT: /home/runner/work/astrid-agent/astrid-agent/vibecomfy-checkout
+2026-12-15T13:35:52.9799360Z   ASTRID_TEST_LIFECYCLE_CHECKOUT: /home/runner/work/astrid-agent/astrid-agent/runpod-lifecycle-checkout
+2026-12-15T13:35:52.9799974Z   ASTRID_TEST_COMFY_SOURCE: /home/runner/work/astrid-agent/astrid-agent/comfyui-checkout
+2026-12-15T13:35:52.9800342Z   PYTEST_ADDOPTS: -rA
+2026-12-15T13:35:52.9800546Z   PYTHONUNBUFFERED: 1
+2026-12-15T13:35:52.9800767Z   ASTRID_PYTEST_HARD_EXIT_ON_LEAKED_THREADS: 1
+2026-12-15T13:35:52.9801051Z   FOCUSED_RUNTIME_REF: 
+2026-12-15T13:35:52.9801311Z   FOCUSED_AGENT_SHA: 6c53a816d4fac2f27aa23de33964bd11d862556f
+2026-12-15T13:35:52.9801650Z   FOCUSED_RUNTIME_SHA: 35a1cda7701f0b58f0bc012efaac2e80ffb4577b
+2026-12-15T13:35:52.9801985Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-15T13:35:52.9802330Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-12-15T13:35:52.9802670Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-15T13:35:52.9802984Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-15T13:35:52.9803302Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-15T13:35:52.9803613Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-12-15T13:35:52.9803915Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+2026-12-15T13:35:52.9804222Z   PROOF_SELECTORS: tests/packs/runpod/test_deferred_reset.py
+2026-12-15T13:35:52.9804497Z   PROOF_DESELECT: 
+2026-12-15T13:35:52.9804716Z   REPORT_DIR: /home/runner/work/_temp/focused-proof
+2026-12-15T13:35:52.9804962Z ##[endgroup]
+2026-12-15T13:35:53.0691949Z Running tests/packs/runpod/test_deferred_reset.py
+2026-12-15T13:37:22.6705564Z ...........                                                              [100%]

@@ -1608,8 +1608,8 @@ def bind_step(args, permit, row):
     # The run object normally omits `inputs`: the proof itself must name exactly the card's selectors.
     recorded = runner.proven_selectors(detail, head)
     if not recorded or recorded.split() != selectors.split():
-        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding and pytest "
-                         f"commands record {recorded!r}")
+        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding, focused-proof "
+                         f"step and pytest commands record {recorded!r}")
     guard()
     if binding is None:
         binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,

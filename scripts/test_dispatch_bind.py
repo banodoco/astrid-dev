@@ -4,9 +4,11 @@ import fcntl
 import hashlib
 import io
 import json
+import re
 import tempfile
 import unittest
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -17,6 +19,11 @@ import test_ember_runner
 RUN = 99901
 SELECTORS = "tests/test_inputs.py"
 TRAILER = "tests/test_inputs.py::test_one tests/test_inputs.py::test_two"
+# What GitHub Actions run 49552227367 recorded for its `focused-proof.py` step, pytest's `-rA`
+# summary and the artifact's source-binding.json.
+HOSTED = Path(__file__).parent / "fixtures" / "focused-proof-log"
+HOSTED_SELECTORS = "tests/packs/runpod/test_deferred_reset.py"
+HOSTED_HEAD = "6c53a816d4fac2f27aa23de33964bd11d862556f"
 CASE_ONE = '<testcase classname="tests.test_inputs" name="test_one" time="0.1"/>'
 CASE_TWO = '<testcase classname="tests.test_inputs" name="test_two" time="0.1"/>'
 SKIPPED = ('<testcase classname="tests.test_inputs" name="test_two">'
@@ -437,9 +444,9 @@ class BindProofTests(unittest.TestCase):
         self.xml, self.log, self.source_binding = XML, LOG.replace(INVOCATION, ""), None
         self.message = f"Update\n\nProof: {TRAILER}\n"
         self.refused("proof selector is not proven")
-        # A record for another head proves nothing.
+        # A record naming another head is refused outright.
         self.source_binding = dict(sha="c" * 40, selectors=SELECTORS)
-        self.refused("proof selector is not proven")
+        self.refused("names agent head")
         # Results that look right do not outweigh a record naming other selectors.
         self.source_binding = dict(head_sha=self.head, selectors=TRAILER.split())
         self.refused("proof selector is not proven")
@@ -452,6 +459,63 @@ class BindProofTests(unittest.TestCase):
         self.log = LOG.replace(INVOCATION, "")  # No command line: only the artifact names the selectors.
         self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
         self.assertEqual(self.record()["selectors"], SELECTORS)
+
+    def focused_run(self, step=None):
+        """The hosted proof as run 49552227367 recorded it, for this attempt's head: a job log of
+        the `focused-proof.py` step then pytest's summary, and an artifact whose `source-binding.json`
+        names the head under `checkouts.agent` and has no selectors key. The JUnit report holds the
+        summary's PASSED cases."""
+        step = (HOSTED / "step.txt").read_text() if step is None else step
+        summary = (HOSTED / "summary.txt").read_text()
+        passed = re.findall(r"PASSED (\S+)", summary)
+        cases = "".join(f'<testcase classname="{node.split("::")[0][:-3].replace("/", ".")}" '
+                        f'name="{node.split("::")[1]}" time="1.0"/>' for node in passed)
+        self.xml = f'<testsuites><testsuite name="pytest" tests="{len(passed)}">{cases}</testsuite></testsuites>'
+        self.log = step + summary
+        binding = (HOSTED / "source-binding.json").read_text().replace(HOSTED_HEAD, self.head)
+        self.source_binding = json.loads(binding)
+        self.spec = replace(self.spec, proof=HOSTED_SELECTORS)
+        d.runner.load_card_spec.return_value = self.spec
+        self.message = f"Update\n\nProof: {HOSTED_SELECTORS}\n"
+        self.run.pop("inputs", None)
+
+    def test_hosted_focused_proof_step_proves_the_whole_file_selector(self):
+        self.focused_run()
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual((self.record()["selectors"], self.record()["tests"]), (HOSTED_SELECTORS, 11))
+        self.post.assert_called_once()
+
+    def test_focused_proof_step_that_did_not_run_the_whole_selector_is_refused(self):
+        step = (HOSTED / "step.txt").read_text()
+        other = "tests/packs/runpod/test_other.py"
+        for changed, reason in (
+                (step.replace("PROOF_DESELECT: ", f"PROOF_DESELECT: {HOSTED_SELECTORS}::test_x"), "deselected"),
+                (step.replace("PROOF_DESELECT: ", "PROOF_DESELECT: -k not_slow"), "deselected"),
+                (step.replace(f"Running {HOSTED_SELECTORS}", f"Running {other}"),
+                 f"not 'Running {HOSTED_SELECTORS}'"),
+                (step.replace("  PROOF_SELECTORS: ", f"  PROOF_SELECTORS: {other}\n  PROOF_SELECTORS: "),
+                 "more than once"),
+                (step.replace("  PROOF_DESELECT: \n", ""), "one PROOF_DESELECT"),
+                (step.replace("##[endgroup]\n", ""), "never closes"),
+        ):
+            with self.subTest(reason=reason):
+                self.focused_run(step=changed)
+                self.refused(reason)
+        # A step header alone, or a `Running` line alone, proves nothing.
+        self.focused_run(step=step.replace("  PROOF_SELECTORS: " + HOSTED_SELECTORS + "\n", ""))
+        self.refused("not proven")
+        # The artifact's record names another agent head than the receipt's.
+        for agent in (dict(head="c" * 40), dict(expected="c" * 40), dict(head="c" * 40, expected="c" * 40)):
+            with self.subTest(agent=agent):
+                self.focused_run()
+                self.source_binding["checkouts"]["agent"].update(agent)
+                self.refused("names agent head")
+        # A record and a step that name different selectors disagree.
+        self.focused_run()
+        self.source_binding["selectors"] = other
+        self.refused("disagree")
+        self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
 
     def test_command_line_proves_the_whole_file_selector(self):
         self.run.pop("inputs")
@@ -564,8 +628,9 @@ class ProofResultsTests(unittest.TestCase):
             z.writestr("source-binding.json", "{}")
         jobs = {"total_count": 2, "jobs": [dict(id=4, name="setup"), dict(JOB)]}
         artifacts = {"artifacts": [dict(ARTIFACT)]}
+        # The workflow colours its final counts; the lines are matched without ANSI escapes.
         log = (f"{STAMP}PASSED tests/test_inputs.py::test_one\n{STAMP}FAILED tests/test_inputs.py::test_two\n"
-               f"{STAMP}========== 1 passed, 1 failed in 0.1s ==========\n").encode()
+               f"{STAMP}\x1b[32m========== 1 passed, 1 failed in 0.1s ==========\x1b[0m\n").encode()
         with patch.object(ember_runner, "_proof_api", side_effect=[jobs, artifacts]) as api, \
                 patch.object(ember_runner, "_proof_download", side_effect=[archive.getvalue(), log]) as download:
             results = ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
@@ -591,10 +656,44 @@ class ProofResultsTests(unittest.TestCase):
                          [["tests/a.py::test_x"], ["tests/a.py", "tests/b.py"]])
         self.assertEqual(ember_runner.pytest_selectors(""), [])
         head = "b" * 40
+        # Each source proves alone; the record need not name the selectors for the log to.
         self.assertEqual(ember_runner.proven_selectors(dict(source_binding=dict(sha=head, selectors=["tests/a.py"]),
-                                                           commands=[["tests/b.py"]]), head), "tests/a.py")
-        # A record for another head, or not an object, falls back to the commands.
-        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=dict(head_sha="c" * 40, selectors="x"),
-                                                           commands=[["tests/b.py"]]), head), "tests/b.py")
-        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=[head], commands=[]), head), None)
+                                                           commands=[["tests/a.py"]]), head), "tests/a.py")
+        # A record for another head is refused outright; one that is not an object proves nothing.
+        with self.assertRaisesRegex(ember_runner.ProofError, "names agent head"):
+            ember_runner.proven_selectors(dict(source_binding=dict(head_sha="c" * 40, selectors="x"),
+                                               commands=[["tests/b.py"]]), head)
+        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=[head], commands=[["tests/b.py"]]),
+                                                      head), "tests/b.py")
+        # Sources that record different selectors disagree.
+        for detail in (dict(source_binding=dict(sha=head, selectors="tests/a.py"), commands=[["tests/b.py"]]),
+                       dict(commands=[["tests/b.py"]], focused=[["tests/a.py"]])):
+            with self.subTest(detail=detail), self.assertRaisesRegex(ember_runner.ProofError, "disagree"):
+                ember_runner.proven_selectors(detail, head)
         self.assertIsNone(ember_runner.proven_selectors(dict(source_binding=None, commands=[]), head))
+
+    def test_hosted_focused_proof_log_is_read_as_recorded(self):
+        """The real job log names its selectors in the `focused-proof.py` step's env, colours the
+        command, and ends in pytest's unbordered final counts."""
+        import ember_runner
+        step, summary = (HOSTED / "step.txt").read_text(), (HOSTED / "summary.txt").read_text()
+        # Setup lines from the same real log: they end in " in <path>" but are not pytest counts.
+        noise = ("2026-12-15T13:33:57.6351736Z Initialized empty Git repository in /home/runner/work/a/.git/\n"
+                 "2026-12-15T13:34:32.5664938Z added 282 packages, and audited 283 packages in 8s\n"
+                 "2026-12-15T13:35:52.5959312Z for name, relative in pairs\n")
+        step = noise + step
+        self.assertEqual(ember_runner.focused_selectors(step), [[HOSTED_SELECTORS]])
+        self.assertIsNone(ember_runner.focused_selectors(summary))
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("reports/junit.xml", XML)
+            z.writestr("reports/source-binding.json", (HOSTED / "source-binding.json").read_text())
+        with patch.object(ember_runner, "_proof_api", side_effect=[{"jobs": [JOB]}, {"artifacts": [ARTIFACT]}]), \
+                patch.object(ember_runner, "_proof_download", side_effect=[archive.getvalue(),
+                                                                         (step + summary).encode()]):
+            detail = {}
+            results = ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100, detail=detail)
+        self.assertEqual(results["summaries"], ["11 passed, 1 warning"])
+        self.assertEqual(len(results["passed"]), 11)
+        self.assertEqual((detail["commands"], detail["focused"]), ([], [[HOSTED_SELECTORS]]))
+        self.assertEqual(ember_runner.proven_selectors(detail, HOSTED_HEAD), HOSTED_SELECTORS)
