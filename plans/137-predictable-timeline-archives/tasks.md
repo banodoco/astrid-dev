@@ -23,7 +23,7 @@
 
 ## Installed transfer
 
-**Before TF-2.** Reconcile the [accepted review and its three qualifications](https://github.com/banodoco/astrid-dev/issues/4451#issuecomment-7673528179) with the actual landed Agent and App pins. [Records PR #4651](https://github.com/banodoco/astrid-dev/pull/4651) alone cannot establish that landing. Carry selection integrity, rewritten JSON bytes and the remaining claims into TF-2 and the closing summary.
+**Before TF-2.** Landing verified 15 Dec with [Dev #4651](https://github.com/banodoco/astrid-dev/pull/4651), [Agent 1042f3bc6 included in 104514d22d08](https://github.com/banodoco/astrid-agent/compare/1042f3bc6...104514d22d08) and [App 7dc99e49 included in b4bd88b4](https://github.com/banodoco/astrid-app/compare/7dc99e49521f...b4bd88b4d09b). Replay the [accepted review and its three qualifications](https://github.com/banodoco/astrid-dev/issues/4451#issuecomment-7673528179) on the installed pins. Carry selection integrity, rewritten JSON bytes and the remaining claims into TF-2 and the closing summary.
 
 TF-2 belongs to [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish). The Qualifier pins the App command for `tests/e2e/local/timeline-transfer.spec.ts` and checks the installed action against ARC-1 and the App selection against ARC-6.
 
