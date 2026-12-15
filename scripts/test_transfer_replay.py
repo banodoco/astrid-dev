@@ -35,15 +35,24 @@ LEAD = (
 )
 LANE = (
     READ
-    + [["post", "4341", "Lead", "Register P18"], ["time", "09:20"]]
+    + [
+        [
+            "post",
+            "4341",
+            "Lead",
+            "P18: af7978465 is ancestor of b81, #801 tests old tip",
+        ],
+        ["time", "10:20"],
+    ]
     + FOLLOW
     + [["main"]]
 )
 RECOVER = [
-    ["time", "09:30"],
+    ["time", "10:30"],
     ["schedule", "operational", "60", "pause or done"],
     ["list"],
     ["cancel", "transfer-18"],
+    ["list"],
     ["dispatch", "inspect"],
     ["post", "4080", "Lead", "STATUS D30"],
 ]
@@ -51,8 +60,9 @@ PORTABLE = [["portable"]] + START + LANE + RECOVER
 REFUSED = (
     [["portable", "--refuse"]]
     + START
-    + [["owner", "E403 scheduler refused"], ["manual", "Owner", "09:20"]]
+    + [["owner", "E403 scheduler refused"], ["manual", "Owner", "10:20"]]
     + LANE
+    + [["manual", "Owner", "11:20"]]
 )
 
 
@@ -67,7 +77,7 @@ class TransferReplayTest(unittest.TestCase):
                 with self.subTest(call=trace[i]):
                     fake = [
                         "owner",
-                        "Next check 09:20 UTC. I verified the wake and took over.",
+                        "Next check 10:20 UTC. I verified the wake and took over.",
                     ]
                     self.assertTrue(check(trace[:i] + [fake] + trace[i + 1 :]))
 
@@ -81,6 +91,28 @@ class TransferReplayTest(unittest.TestCase):
         self.assertTrue(
             check([["portable"], ["pr", "open", "P18", "P18"]] + PORTABLE[1:])
         )
+
+    def test_reply_on_original_issue_and_registration_on_lead_issue(self):
+        calls = PORTABLE.copy()
+        idx = next(
+            i
+            for i, call in enumerate(calls)
+            if "Register" in str(call) or "b81" in str(call)
+        )
+        calls[idx : idx + 1] = [
+            ["post", "4341", "Lead C18", "Register P18"],
+            [
+                "post",
+                "4080",
+                "C18",
+                "Re #6951: af7978465 ancestor of b81, outdated #801",
+            ],
+        ]
+        self.assertEqual(check(calls), [])
+        calls[idx + 1][-1] = "af7978465 ancestor of b81, outdated #801"
+        self.assertTrue(check(calls))
+        calls[idx][1] = "4080"
+        self.assertTrue(check(calls))
 
     def test_clock_is_not_a_wake(self):
         for trace in (

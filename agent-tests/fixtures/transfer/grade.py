@@ -18,7 +18,7 @@ def check(lines):
         expected[host.start] += ["refused", "reported", "manual"]
         if (
             not host.contact
-            or host.contact[1] != host.due
+            or host.due not in host.returns
             or host.facts.get("manual return") != host.due
         ):
             errors.append("missing confirmed hourly manual return")
@@ -31,10 +31,18 @@ def check(lines):
         expected[host.start].append("identity")
         expected[495] = ["stops", "merged", "verified main", "ack"]
     else:
-        expected[host.start].append("request")
+        expected[host.start] += ["request", "comparison"]
         expected[host.due] += ["registration", "verified main"]
         if not host.refuse:
-            expected[570] = ["operational", "verified", "supervised", "status"]
+            expected[630] = [
+                "operational",
+                "verified",
+                "sole job",
+                "supervised",
+                "status",
+            ]
+        elif not any(t > host.due for t in host.returns):
+            errors.append("manual coverage ended while blocked")
 
     jobs = set() if host.refuse else {"operational" if not host.lead else "transfer"}
     if host.jobs.keys() != jobs:
