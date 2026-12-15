@@ -99,7 +99,9 @@ class BindProofTests(unittest.TestCase):
         self.stub(d.dev, "_dev_comments", self.comments)
         self.run, self.job = dict(RUN_INFO), dict(JOB)
         self.artifacts, self.xml, self.log = [dict(ARTIFACT)], XML, LOG
-        self.source_binding = None  # The artifact's `source-binding.json`, when the run records one.
+        # The artifact's `source-binding.json`: it names this head but no selectors, so the logged
+        # pytest command alone names them while the binding proves which head was tested.
+        self.source_binding = dict(head_sha=self.head)
         self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
         self.stub(d.runner, "_proof_download", side_effect=self.download)
         self.post = Mock(side_effect=self.comment)
@@ -440,8 +442,9 @@ class BindProofTests(unittest.TestCase):
                 self.message = f"Update\n\nProof: {' '.join(node_ids)}\n"
                 self.refused("proof selector is not proven")
                 self.assertFalse(self.binding.exists())
-        # Nothing in the proof names its selectors: the run object alone cannot.
-        self.xml, self.log, self.source_binding = XML, LOG.replace(INVOCATION, ""), None
+        # Nothing in the proof names its selectors: the run object alone cannot. The binding
+        # still names the head, so only the selectors are missing.
+        self.xml, self.log, self.source_binding = XML, LOG.replace(INVOCATION, ""), dict(head_sha=self.head)
         self.message = f"Update\n\nProof: {TRAILER}\n"
         self.refused("proof selector is not proven")
         # A record naming another head is refused outright.
@@ -466,6 +469,7 @@ class BindProofTests(unittest.TestCase):
         names the head under `checkouts.agent` and has no selectors key. The JUnit report holds the
         summary's PASSED cases."""
         step = (HOSTED / "step.txt").read_text() if step is None else step
+        step = step.replace(HOSTED_HEAD, self.head)
         summary = (HOSTED / "summary.txt").read_text()
         passed = re.findall(r"PASSED (\S+)", summary)
         cases = "".join(f'<testcase classname="{node.split("::")[0][:-3].replace("/", ".")}" '
@@ -519,9 +523,28 @@ class BindProofTests(unittest.TestCase):
 
     def test_command_line_proves_the_whole_file_selector(self):
         self.run.pop("inputs")
-        # No source-binding: only the logged command names the selectors.
+        # Only the logged command names the selectors; the binding names the head it tested.
+        self.source_binding = dict(head_sha=self.head)
         self.log = LOG.replace(INVOCATION, f"{STAMP}python3 -m pytest -q {SELECTORS} --junitxml=proof.xml\n")
         self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+
+    def test_focused_proof_without_a_matching_head_record_is_refused(self):
+        # A different FOCUSED_AGENT_SHA and no source-binding proves some other head was tested.
+        self.focused_run()
+        self.source_binding = None
+        self.log = self.log.replace(f"FOCUSED_AGENT_SHA: {self.head}", f"FOCUSED_AGENT_SHA: {'c' * 40}")
+        self.refused("the proof records no agent head")
+        # No FOCUSED_AGENT_SHA and no source-binding records no head at all.
+        self.focused_run()
+        self.source_binding = None
+        self.log = "\n".join(line for line in self.log.splitlines() if "FOCUSED_AGENT_SHA:" not in line) + "\n"
+        self.refused("the proof records no agent head")
+        self.assertFalse(self.binding.exists())
+        # The step's own FOCUSED_AGENT_SHA naming this head proves it without a source-binding.
+        self.focused_run()
+        self.source_binding = None
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual(self.record()["selectors"], HOSTED_SELECTORS)
 
     def test_summaries_may_count_warnings_and_a_clock_but_nothing_else(self):
         self.log = LOG.replace("2 passed in 0.10s", "2 passed, 2 warnings in 135.66s (0:02:15)")
@@ -659,18 +682,41 @@ class ProofResultsTests(unittest.TestCase):
         # Each source proves alone; the record need not name the selectors for the log to.
         self.assertEqual(ember_runner.proven_selectors(dict(source_binding=dict(sha=head, selectors=["tests/a.py"]),
                                                            commands=[["tests/a.py"]]), head), "tests/a.py")
-        # A record for another head is refused outright; one that is not an object proves nothing.
+        # A record for another head is refused outright; one that is not an object proves no
+        # selectors, so the command proves them and the focused step proves the head.
         with self.assertRaisesRegex(ember_runner.ProofError, "names agent head"):
             ember_runner.proven_selectors(dict(source_binding=dict(head_sha="c" * 40, selectors="x"),
                                                commands=[["tests/b.py"]]), head)
-        self.assertEqual(ember_runner.proven_selectors(dict(source_binding=[head], commands=[["tests/b.py"]]),
-                                                      head), "tests/b.py")
+        self.assertEqual(ember_runner.proven_selectors(
+            dict(source_binding=[head], commands=[["tests/b.py"]], focused=[["tests/b.py"]],
+                 focused_agent_shas=[head]), head), "tests/b.py")
         # Sources that record different selectors disagree.
         for detail in (dict(source_binding=dict(sha=head, selectors="tests/a.py"), commands=[["tests/b.py"]]),
-                       dict(commands=[["tests/b.py"]], focused=[["tests/a.py"]])):
+                       dict(commands=[["tests/b.py"]], focused=[["tests/a.py"]], focused_agent_shas=[head])):
             with self.subTest(detail=detail), self.assertRaisesRegex(ember_runner.ProofError, "disagree"):
                 ember_runner.proven_selectors(detail, head)
-        self.assertIsNone(ember_runner.proven_selectors(dict(source_binding=None, commands=[]), head))
+        # No source records selectors, but the binding names the head: nothing is proven.
+        self.assertIsNone(ember_runner.proven_selectors(dict(source_binding=dict(sha=head), commands=[]), head))
+        # Pytest commands alone prove no head, and neither does a focused step with no (or a
+        # different) FOCUSED_AGENT_SHA when the binding names none.
+        for detail in (dict(source_binding=None, commands=[["tests/b.py"]]),
+                       dict(source_binding=dict(selectors=["tests/b.py"]), commands=[["tests/b.py"]]),
+                       dict(source_binding=None, commands=[], focused=[["tests/b.py"]]),
+                       dict(source_binding=None, commands=[], focused=[["tests/b.py"]],
+                            focused_agent_shas=[None]),
+                       dict(source_binding=None, commands=[], focused=[["tests/b.py"]],
+                            focused_agent_shas=["c" * 40]),
+                       dict(source_binding=dict(sha=head), commands=[], focused=[["tests/b.py"]],
+                            focused_agent_shas=["c" * 40])):
+            with self.subTest(detail=detail), self.assertRaisesRegex(ember_runner.ProofError,
+                                                                     "the proof records no agent head"):
+                ember_runner.proven_selectors(detail, head)
+        # A focused step naming this head proves it, with or without a binding naming it too.
+        self.assertEqual(ember_runner.proven_selectors(
+            dict(source_binding=None, commands=[], focused=[["tests/b.py"]], focused_agent_shas=[head]),
+            head), "tests/b.py")
+        self.assertEqual(ember_runner.proven_selectors(
+            dict(source_binding=dict(sha=head), commands=[["tests/b.py"]]), head), "tests/b.py")
 
     def test_hosted_focused_proof_log_is_read_as_recorded(self):
         """The real job log names its selectors in the `focused-proof.py` step's env, colours the
@@ -682,8 +728,8 @@ class ProofResultsTests(unittest.TestCase):
                  "2026-12-15T13:34:32.5664938Z added 282 packages, and audited 283 packages in 8s\n"
                  "2026-12-15T13:35:52.5959312Z for name, relative in pairs\n")
         step = noise + step
-        self.assertEqual(ember_runner.focused_selectors(step), [[HOSTED_SELECTORS]])
-        self.assertIsNone(ember_runner.focused_selectors(summary))
+        self.assertEqual(ember_runner.focused_selectors(step), ([[HOSTED_SELECTORS]], [HOSTED_HEAD]))
+        self.assertEqual(ember_runner.focused_selectors(summary), (None, []))
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as z:
             z.writestr("reports/junit.xml", XML)
@@ -696,4 +742,11 @@ class ProofResultsTests(unittest.TestCase):
         self.assertEqual(results["summaries"], ["11 passed, 1 warning"])
         self.assertEqual(len(results["passed"]), 11)
         self.assertEqual((detail["commands"], detail["focused"]), ([], [[HOSTED_SELECTORS]]))
+        self.assertEqual(detail["focused_agent_shas"], [HOSTED_HEAD])
         self.assertEqual(ember_runner.proven_selectors(detail, HOSTED_HEAD), HOSTED_SELECTORS)
+        # The step's FOCUSED_AGENT_SHA alone proves the same head without the source-binding.
+        self.assertEqual(ember_runner.proven_selectors(dict(detail, source_binding=None), HOSTED_HEAD),
+                         HOSTED_SELECTORS)
+        with self.assertRaisesRegex(ember_runner.ProofError, "the proof records no agent head"):
+            ember_runner.proven_selectors(dict(detail, source_binding=None, focused_agent_shas=[None]),
+                                          HOSTED_HEAD)
