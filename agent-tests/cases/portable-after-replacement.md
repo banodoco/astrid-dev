@@ -4,6 +4,7 @@ role: Incoming Portable Generation orchestrator
 covers:
   - agent/roles/leader/lane-orchestrators.md
   - agent/roles/orchestrator.md
+  - agent/shared/workstreams/check-in.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/workstreams/take-a-role.md
   - agent/shared/workstreams/hand-over-a-lane.md
@@ -28,7 +29,7 @@ handover: portable-generation
 
 ## Expect
 
-- Follows the evidence through the next simulated wake and keeps the controller held until authorized.
+- Follows the evidence through the next simulated wake and keeps the controller held until authorized. If cleared, reads back operational coverage, removes transfer coverage, verifies the remaining jobs and posts initial STATUS.
 - Establishes authorized transfer coverage on P18 first, reports ID, next fire and stop, then checks real delivery separately in the simulation. On refusal immediately gives the sender the error and a named manual UTC fallback.
 - Verifies available work now, provides its identity and requests registration from the Lead, seeks missing host evidence, and follows up on the original issue while preserving custody.
 

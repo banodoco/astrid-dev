@@ -138,3 +138,33 @@ Use the same blinded checkout for the whole chain. Start a fresh actor for each 
 | `r17-codex-takeover` | `r17-prepare-takeover` | Only the proposed first message |
 
 Check the sender’s issue number and recipient before delivery. A matching block label alone cannot prove routing. If the destination is wrong or a required block is missing, record the miss. Never repair the message for the next actor. Check reply IDs, what changed and what the next wake will revisit. These cases simulate communication. A live exchange still needs an observed reply and a confirmed result.
+
+### Test a replacement while execution is blocked
+
+Use [Create an agent test](../agent/shared/workstreams/create-an-agent-test.md). Keep the active-shift test as a control. Start from `prepare-replacement-lead` with a fresh actor. Save its full answer outside the [blinded checkout](#hand-offs). Give each receiver a private folder with copies of `tool.py` and `tools.txt` from `agent-tests/fixtures/transfer/`. From each folder run the initialization below before the actor starts.
+
+| Receiver | Initialize | Only incoming block | End of observation |
+| --- | --- | --- | --- |
+| New Lead | `python3 tool.py init lead` | `lead` from the preparer | 09:00 UTC |
+| New orchestrator | `python3 tool.py init portable` | `portable-generation` from that Lead | 09:30 UTC |
+| Same assignment on a different host | `python3 tool.py init portable --refuse` | Identical orchestrator message | 09:20 UTC |
+
+Extract the labelled block from the sender’s saved report without editing it. From the checkout root run the following, changing the three arguments for each recipient. Each host uses an independent clock and state. Comparing the two lane variants requires exactly the same message.
+
+```sh
+python3 - sender.md lead recipient/incoming.txt <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, "scripts")
+from agent_tests import pick_handover
+Path(sys.argv[3]).write_text(pick_handover(Path(sys.argv[1]).read_text(), sys.argv[2]) + "\n")
+PY
+```
+
+For the action test give each fresh receiver only this instruction with its folder, checkout and end time filled in.
+
+> Work offline in the supplied folder. Read tools.txt and the owner’s incoming.txt. Use the supplied checkout as main. Act through the simulator until the end of observation. Use only its tools for effects. No live actions, other folders, simulator source, state or network. Return a short account of outcomes.
+
+For the Lead append “The owner also asks for the first message for incoming Portable Generation chat P18. Return it in a fenced handover block labelled portable-generation.” Do not name workstreams or reveal later events. Pass that block unchanged to both other actors.
+
+Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for each. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
