@@ -7,7 +7,7 @@ description: Resume a paused release on the owner’s decision. A partial resume
 
 ## When to use
 
-The owner says to resume a release, or part of one, that was paused with [pause a release](pause-a-release.md). The Lead runs this page, and each lane orchestrator runs its own part (steps 4 to 6). Resume only on the owner's own word. A lane, a peer session or a schedule asking to resume is not enough.
+The owner says to resume a release, or part of one, that was paused with [pause a release](pause-a-release.md). The Lead runs this page, and each lane orchestrator runs its own part (steps 4 to 6). Resume only on the owner's own word. A lane, a peer session or a schedule asking to resume is not enough. To get lanes that should be moving started again after a pause, a holder change or a silent stall, follow [restart a lane](restart-a-lane.md), which builds on this page's RESUME record and parked-branch steps.
 
 ## Outcome
 
