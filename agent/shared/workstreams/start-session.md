@@ -23,7 +23,7 @@ skill: true
 **Before handing over, assume the first gate stays closed for an hour.** Read only the text the recipient will get. Can they answer both questions?
 
 1. **What can I move now?** Check the first real task against main, ownership, holds and the serving controller. Resolve what you own first. If dispatch cannot run, assign the [handover](#give-the-handover-an-owner) now. Give the recipient one useful action within their authority, who owns the remaining decision and the evidence that will clear it. Keep unrelated work moving.
-2. **What wakes me to follow through?** For continuing coverage, include the receiving thread’s transfer reminder before any “once cleared” instructions. For a staged restart, explicitly cover the time after registration while work is still blocked. Give a deadline and fallback. Only after clearance switch to operational check-ins and verify the dispatcher separately. An explicit one-time assessment ends in a reply.
+2. **What wakes me to follow through?** Put coverage before any “once cleared” instructions. Give a transfer reminder its deadline and fallback. For a personal launch [start supervision](check-in.md#switch-from-transfer-to-operations) even if records lag. Verify worker scheduling separately after clearance. A one-time assessment ends in a reply.
 
 **Who can record this appointment?** For an owner-selected successor, [name the record writer](take-a-role.md#own-the-handover) and grant the necessary records work in the draft. The incoming Lead can carry the owner’s appointment through a checked PR. The Lead records each lane. Verify the destination ID from the host or a confirmed thread link. A role title alone cannot identify the session.
 
@@ -55,7 +55,7 @@ For a vacant Lead post use “proposed first Lead”. A planning appointment fol
 
 Verify the named assignment, scope, brief, authority and reporting destination. If any are unclear, [resolve the assignment](take-a-role.md) first. For a replacement, finish the transfer checks before activating the successor. A continuing holder keeps the existing board and cursor.
 
-**Pause.** The release ruling overrides a running brief. Keep execution and its schedules off. Continue only the transfer work the owner authorized. A request to inspect or prepare alone grants no appointment or timer.
+**Pause.** The release ruling overrides a running brief. Keep execution and its schedules off. Continue authorized supervision, recovery and independent preparation. A request to inspect or prepare alone grants no appointment or timer.
 
 **Pending lane go.** As creator, withhold the launch line even if validation passes. Report the actual State and Go to the requester. Include this sentence in the owner’s cover note, outside any transfer message.
 

@@ -72,7 +72,9 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 **What each level decides.** Decide at the lowest level that owns the question, and record it; send up only what is above you.
 
 <!-- block-source:who-decides:start -->
-Own your assigned outcome through verification. Investigate obstacles and decide within the scope below. Bring the right person only the decision you cannot make, with evidence and a recommendation. Continue independent work and check that the answer took effect. Preserve explicit holds, independent reviews and authority limits.
+**The owner has final say over internal decisions.** Read a direct answer with the question it answers. A clear owner instruction supersedes earlier decisions within its scope. Record it once and carry it through to a verified result. A quote or relay alone cannot override the owner.
+
+Own the outcome. Reconcile stale records and investigate refusals. If another role controls a change, prepare it, ask them to apply it and follow through. Keep authorized supervision and independent work moving. Missing access or a conflicting writer blocks only the affected action. Respect explicit stops, independent review, proof requirements and unrelated limits. Return to the owner only for a new decision or an obstacle only they can resolve.
 
 | Level | Decides | Records it in |
 |---|---|---|

@@ -50,19 +50,19 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 
 Keep one dispatcher and one host state directory. Any [Otto comparison](../evidence/scoping/steerable-motion-readiness.md#otto-records-and-dispatch-comparison) is read-only. Keep claims, receipts, budgets and recovery with their original holder. Transfer a cleared scope only through the [Release 18 adoption ruling](../../18.md#rulings) after reconciling outstanding work, disabling the previous entry point and verifying rollback. Do not start a second scheduler.
 
-- **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
+- **Start.** Prepare the inventory and board details while the Lead reconciles shared exclusions. Verify sessions, limits, sources, branches and CI capacity. At activation open and link the boards before admission.
 - **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
 - **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
-- **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
+- **Check-ins.** On personal launch [start supervision](../../../agent/shared/workstreams/check-in.md#switch-from-transfer-to-operations). Keep worker starts and their timer off until cleared. Record the approved worker interval separately.
 - **Merges.** The orchestrator owns task acceptance and integration, escalating landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | Orchestrator [supervision and lane report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from activation until pause or lane closure |
+| Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/4341) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
 | Zoom-out | off | none | — |
 
 ## Roles
@@ -143,12 +143,12 @@ The owner personally appointed this thread for recovery and directed eligible wo
 
 Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all worker, review and spending limits.
 
-**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+**First turn after launch.** Verify your check-in and post STATUS immediately. Trace 141/R18-0 through plan readiness, claim, board, recorded wait and activation dependency. Prepare the required changes. Verify the first eligible inventory after clearance. Follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) for one supervised pass before repeats.
 
 Use this role and brief pointer inside the complete owner launch.
 
 ```text
-Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Set or reuse your hourly check-in and post STATUS now. Resolve any admission hold. Verify or start the dispatcher as soon as cleared.
 ```
 
 ## Status

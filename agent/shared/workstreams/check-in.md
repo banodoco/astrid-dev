@@ -74,9 +74,11 @@ Use the master document’s named depths, including any release-specific review 
 
 ### Switch from transfer to operations
 
-On authorized activation preserve the existing dispatcher. In the receiving thread, set or reuse the required operational schedules, then **list them again**. Match the destination, enabled state, interval, next fire and stop conditions. Once those match, cancel the transfer reminder now and list again to confirm only the intended operational schedules remain. If the replacement fails, keep authorized coverage within its original expiry and report the gap immediately.
+An appointed holder receiving the owner’s personal launch starts or reuses the authorized session check-in immediately, even if worker admission is blocked. Until clearance, check the Lead issue, advance independent work and verify the outstanding change. Report there if the lane board has yet to open. Respect explicit scheduling stops. Preparation alone grants no timer. Never extend an expired transfer grant.
 
-Post the initial **STATUS** to the correct issue and addressee with the new IDs, next wakes, stop conditions, flags and cursors. Verify the first actual fires later. Do not keep both reminders running until then.
+In the receiving thread, **list schedules again**. Match target, enabled state, interval, next fire and stops. Retire a remaining transfer reminder once its replacement is verified and check for duplicates. On failure preserve authorized coverage within its expiry and report the gap. Reuse supervision at activation. Preserve the existing dispatcher.
+
+For a new **or reused** job post initial **STATUS** immediately, even while admission is held. Give the ID, target, cadence, next wake, actual stop conditions, flags and cursors. Verify the first actual fire when due.
 
 ### Host setup and proof
 
@@ -84,7 +86,7 @@ Use the actual host's session-scoped scheduler, one pointer per depth. The versi
 
 #### Codex app
 
-At authorized launch, check this thread for an existing [heartbeat](codex-app.md#hourly-automation). Reuse it or create one with the pointer above at the brief’s cadence. Record its identifier, next wake and stop condition in the first STATUS. Verify an actual firing, then cancel at the end condition. If unavailable, follow [waking and urgency](../run-contract.md#coordination-boards-and-check-ins). Never arm a paused lane.
+At authorized launch, check this thread for an existing [heartbeat](codex-app.md#hourly-automation). Reuse it or create one with the pointer above at the brief’s cadence. Record its identifier, next wake and stop condition in the first STATUS. Verify an actual firing, then cancel at the end condition. If unavailable, follow [waking and urgency](../run-contract.md#coordination-boards-and-check-ins). Keep worker timers off during a pause.
 
 This wakes the orchestrator. A [dispatcher pass](../../../docs/task-dispatch.md#parent-check-every-30-minutes) exits after one batch. Separately verify the authorized worker host's schedule, last run and receipts. Neither a heartbeat nor a successful manual preview proves batch scheduling.
 
