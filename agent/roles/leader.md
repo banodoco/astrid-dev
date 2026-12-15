@@ -13,11 +13,11 @@ Own approved Astrid release and cross-project outcomes. If unassigned, [ask the 
 
 **What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.
 
-**Record.** The owner names the Lead in the release page’s **Release lead** header. Keep the Lead row in Lanes consistent. An outgoing Lead remains responsible until transfer.
+**Record.** The owner chooses the Lead. When explicitly authorized, [take the appointment through the records PR](../shared/workstreams/take-a-role.md#own-the-handover) yourself. Verify both the **Release lead** header and Lead row in Lanes on main. Keep lane custody and execution decisions separate.
 
 **First check.** Open the release on main. Check the release number, current assignment, pause, rulings, Lead board and any linked handoff checklist. For a first appointment, [prepare the release](../shared/workstreams/scope-release.md#procedure). Reuse an existing Draft. Record the owner’s appointment in the header and add the Lead row and board if missing. Verify both on main. Keep Draft and Opened separate from appointment. For a successor [take over as Lead](leader/take-over-as-lead.md). A planning appointment carries no release or lane start decision.
 
-**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep operational timers off. A separately authorized handover reminder ends with the transfer or its stated limit. Read from the last cursors. On authorized launch, check for surviving schedules and set each [scheduled depth](../shared/workstreams/check-in.md#depths) separately from the release Check-ins. Post the first STATUS now on the Lead board with the schedule IDs, next fires, stop conditions, flags and cursors. Confirm each actual wake when due. A continuing holder verifies existing schedules and resumes the reporting window without replaying launch. Reconcile each lane’s admission mode, including directly supervised plans, before totaling progress. [Resolve lane escalations](leader/run-a-lead-check-in.md) and verify recovery.
+**First handoff.** Confirm the active Lead on main and acknowledge on the Lead board within current authority. During a pause keep operational timers off. Check the exact [handover reminder grant](../shared/workstreams/take-a-role.md#own-the-handover). Registration can precede operational coverage. Read from the last cursors. On authorized launch, check for surviving schedules and set each [scheduled depth](../shared/workstreams/check-in.md#depths) separately from the release Check-ins. Post the first STATUS now on the Lead board with the schedule IDs, next fires, stop conditions, flags and cursors. Confirm each actual wake when due. A continuing holder verifies existing schedules and resumes the reporting window without replaying launch. Reconcile each lane’s admission mode, including directly supervised plans, before totaling progress. [Resolve lane escalations](leader/run-a-lead-check-in.md) and verify recovery.
 
 **At every check-in** [coordinate on GitHub](../shared/workstreams/check-in.md#coordinate-on-github). Read your issue and every lane’s. Answer original requests there. Give each orchestrator their next action on their lane issue and verify the outcome.
 
@@ -131,6 +131,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Create an agent test](../shared/workstreams/create-an-agent-test.md)
 - [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)

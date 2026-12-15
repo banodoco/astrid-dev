@@ -1,5 +1,7 @@
 # Agent tests
 
+Start with [Create an agent test](../agent/shared/workstreams/create-an-agent-test.md) to choose what to observe and which failure to reproduce.
+
 Programmatic tests check what code does. Agent tests check what a fresh session does when it is given a role's documents and one starting message: whether it finds the right skill and brief, takes the right first steps, sets its check-in, posts in the right place, pushes only what it should, runs the right tests, and hands the right text to the next session.
 
 A test is a **case**. Each case is declared in one file, and names the documents it covers and the brief it runs under. A **cheap actor** plays the role from the starting message alone and reports what it would do. A **judge** compares the report with the case's expectations. The **owner** reads a short account of what the session would do and answers the case's questions. The procedure is in [improve](../agent/shared/workstreams/improve.md#agent-tests).

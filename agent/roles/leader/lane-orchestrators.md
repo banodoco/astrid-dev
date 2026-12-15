@@ -80,7 +80,7 @@ Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pen
 
 ## 4. The owner sends each launch
 
-Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
+Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. Before promising dispatch verify an eligible card, current authority and controller custody. If any is missing, own the release-level fix and give the incoming lane an action and a wake path during transfer. Confirm both from the recipient’s evidence. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
 
 ## How it runs
 
