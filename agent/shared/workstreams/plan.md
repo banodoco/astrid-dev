@@ -47,6 +47,21 @@ Use this procedure to produce an agreed, testable end state and tasks another ag
 6. **Seek greenlight.** A contributor may [open an idea issue](../../../docs/contribution-workflow.md#propose-and-greenlight-new-work) without permission. A maintainer-reviewed **scope PR** greenlights new scope by recording the owner's actual decision in `inputs.md` and adding the plan with `**Status:** queued`. Leave a new plan out of [`plans/priority.md`](../../../plans/priority.md). A line there only moves a plan above others; the owner or the orchestrator adds it, and you may recommend it in `inputs.md`.
 7. **Open decisions inside an already queued plan are not a reason to hold its planning PR.** Resolve them before the affected work starts. A planning PR can merge by itself once checks pass. Use draft status, the `hold` label or the exact phrase `Owner decision needed` only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority. Run the unit tests as well as the check before pushing ([rules and checks](../../../docs/contribution-workflow.md#write-or-improve-documentation)).
 
+## Find reusable open source
+
+After checking Astrid, ask whether someone outside it is likely to have solved a reusable part. Skip the external search for a purely local convention or a settled choice. A custom workflow can still contain a common algorithm, adapter or test fixture.
+
+1. **Name what would change the design.** Use public terms for the input, transformation, output and ecosystem. Keep private details out of queries. Follow supplied links first.
+2. **Actually search** when reuse could change the decision. Use repository search or the relevant package or extension registry. For example, replace the terms in this read-only query.
+
+   ```sh
+   gh api -X GET search/repositories -f q='ComfyUI frame interpolation in:name,description archived:false' -f per_page=5 --jq '.items[].html_url'
+   ```
+
+   If results are thin, change vocabulary (e.g. optical flow or RIFE), drop the framework name or follow a promising dependency to its upstream. Stop when another result is unlikely to change the decision. If access fails, record the gap and next lookup.
+3. **Inspect the best fit at a revision.** Trace the entry point, implementation and tests. Check compatibility, maintenance, dependencies and terms for code, weights and assets separately. Distinguish using a package, adapting a part, learning from its design and building locally. Leave uncertain permissions unresolved. Discovery grants no installation or redistribution rights.
+4. **Return a decision** in `inputs.md` Prior art and Approach. Cite the source and revision, reusable part, remaining Astrid work, decisive limitation and smallest proof. For a meaningful negative result, name the terms, sources and reason candidates fell short. Skip a separate report unless the evidence warrants one.
+
 ## Ten vivid statements
 
 A long plan hides its biggest decisions. When the work is meaningfully complex (a hard fix, a change to how people work, several decisions the owner must make), ask the owner whether they want about ten statements before they read the plan, and write them if they do. Skip the offer for a simple, bounded project.
