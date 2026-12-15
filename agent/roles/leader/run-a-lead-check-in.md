@@ -64,6 +64,7 @@ Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose
 Take urgent messages on arrival. Read `python3 scripts/boards.py health <N> --only unanswered` and the full inbox by cursor. Reconcile open links from lane reports. A newer ask can hide an older one.
 
 - **Each original ask gets a direct reply.** Before delegating a repair, answer its reporter on the original post with `reply_to` set to that post's ID. Give the repair owner, action, safe work to continue, next check time and the evidence to send back. A message to the repairer or a general STATUS leaves the reporter waiting.
+- **New instructions go to the recipient’s issue.** If a second lane must check the same fault, send its orchestrator a REQUEST on that lane’s issue. Ask for the receipt in reply there and read it there yourself. Keep the original incident on the Lead issue. Link related comments. Never make a lane forward routine replies to the Lead issue.
 - Own [dispatcher faults and repeated blockers](../orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) through verified lane progress. Decide authorized cross-plan pins and dependencies here. Route reserved decisions to the owner.
 - **Missing hourly STATUS?** Check the parent wake separately from the worker host, even if workers advanced. A healthy batch cannot prove that the orchestrator woke. Use [liveness](../../shared/run-contract.md#coordination-boards-and-check-ins) before replacing anyone.
 
