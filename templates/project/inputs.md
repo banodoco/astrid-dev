@@ -12,7 +12,7 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Approach:** Pending — Reuse, an existing pack, a new pack, a core change or doing less has not been selected. Next: compare alternatives and identify the smallest complete approach.
 
-**Challenge:** Pending — The consequence and architectural risk are not yet clear. Next: obtain an independent simplification critique if warranted, or explain why a separate review would add little.
+**Challenge:** Pending — The open question is unclear. Next: choose the depth and capability, link the independent verdict when required or explain why a separate critique adds little.
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 

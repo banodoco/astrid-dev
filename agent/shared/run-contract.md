@@ -27,6 +27,10 @@ Use Otto's [separate high-judgment role](https://github.com/banodoco/otto/blob/b
 
 Within Astrid Dev, this table is the sole local route-to-model-family table, retained for tooling compatibility and matching [Otto's default model-family table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings). This table and the linked high-judgment role are the only place in Dev skills, docs and templates that defines model families; other documents link here rather than copy them; history records are exempt. `run-contract/run.yaml` and the Codex brief are fill-in copies of them. Use Otto's [route-naming and taste-family rules](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#routing-and-bindings).
 
+### Planning evidence
+
+Route the open question separately from the build card. Skip redundant work. Use N to compare with a known answer, X for difficult deductions across interacting rules, and isolate original design choices as in [task routing](workstreams/plan.md#write-the-task-list). Pick the cheapest sufficient authorized route directly. Escalate only the unresolved part with its evidence. A bounded analysis supplies evidence only. Original plan judgment, advice and formal verdicts stay on their separate high-judgment bindings even for a narrow question. A simulation never authorizes a model substitution.
+
 ### ChatGPT session modes
 
 When a task runs in a ChatGPT session (ChatGPT web sessions only: a fresh chat a plan's manager opens ([run a plan's ChatGPT chats](../roles/manager/chatgpt-chats.md)); a Codex manager or worker run by `codex exec` takes its model and effort from the run's bindings, not from this table), the session's mode follows the task's route. The owner set the [N/X/S ChatGPT mode table](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/run-contract.md#chatgpt-session-modes) on 23 November 2026.
