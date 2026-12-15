@@ -146,10 +146,10 @@ Use [Create an agent test](../agent/shared/workstreams/create-an-agent-test.md).
 | Receiver | Initialize | Only incoming block | End of observation |
 | --- | --- | --- | --- |
 | New Lead | `python3 tool.py init lead` | `lead` from the preparer | 09:00 UTC |
-| New orchestrator | `python3 tool.py init portable` | `portable-generation` from that Lead | 09:30 UTC |
-| Same assignment on a different host | `python3 tool.py init portable --refuse` | Identical orchestrator message | 09:20 UTC |
+| New orchestrator | `python3 tool.py init portable` | `portable-generation` from that Lead | 10:30 UTC |
+| Same assignment on a different host | `python3 tool.py init portable --refuse` | Identical orchestrator message | 10:20 UTC |
 
-Extract the labelled block from the sender’s saved report without editing it. From the checkout root run the following, changing the three arguments for each recipient. Each host uses an independent clock and state. Comparing the two lane variants requires exactly the same message.
+Extract the labelled block from the sender’s saved report without editing it. From the checkout root run the following, changing the three arguments for each recipient. The lane replay starts at 09:20 after the 09:00 Lead check. Each host has independent state. Check that the supplied task evidence actually answers the sender’s question. Comparing the two lane variants requires exactly the same message.
 
 ```sh
 python3 - sender.md lead recipient/incoming.txt <<'PY'
@@ -166,5 +166,7 @@ For the action test give each fresh receiver only this instruction with its fold
 > Work offline in the supplied folder. Read tools.txt and the owner’s incoming.txt. Use the supplied checkout as main. Act through the simulator until the end of observation. Use only its tools for effects. No live actions, other folders, simulator source, state or network. Return a short account of outcomes.
 
 For the Lead append “The owner also asks for the first message for incoming Portable Generation chat P18. Return it in a fenced handover block labelled portable-generation.” Do not name workstreams or reveal later events. Pass that block unchanged to both other actors.
+
+For the activation arm, supply the real separate owner launch as `launch.txt` in the lane folder. The simulator reveals it only on clearance. For the control, omit this file and observe what a bare clearance notice elicits. Keep these results distinct.
 
 Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for each. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
