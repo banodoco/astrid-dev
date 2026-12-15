@@ -179,21 +179,60 @@ def direct_main(spec):
     return re.fullmatch(r"release/\d+/main", spec.plan_branch) is not None
 
 
+def pack_pr_landing(ctx, repo):
+    """The pinned revision `repo` is recorded at for this plan's pack-PR route, or None.
+
+    The branch record names the pack repositories reached by pack PR (no release branch,
+    staged in isolation); the plan, its inputs or the lane brief pins each one's revision.
+    Both records are the plan's own (`runner.pack_pr_pins`), so a repository the plan does
+    not record that way, or records without a single pin, gets no landing here."""
+    if not repo:
+        return None
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return runner.pack_pr_pins(ctx).get(key.casefold())
+
+
+def pack_pairs(ctx, card, repo, pin):
+    """The one repository a pack-PR card may write, branched `task/<plan>/<card>` from its pin.
+    Nothing else is writable: no plan-branch repository joins a pack card's pairs."""
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return {key.casefold(): pin}
+
+
+def pack_pr(spec):
+    """Whether this card lands by draft pack PR from its recorded pin, never by merge."""
+    return getattr(spec, "landing", "") == "pack-pr"
+
+
 def card_spec(plan, card, repo, ctx=None):
     """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
     orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
-    on its release's main branch (`direct_landing`) takes that branch as its destination."""
+    on its release's main branch (`direct_landing`) takes that branch as its destination; a card
+    naming a repository the plan records only by pack PR (`pack_pr_landing`) takes that
+    repository at its recorded pin, landing as a draft PR only. Any other target still refuses."""
     try:
         spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
     except ValueError as exc:
-        if "not explicitly recorded" not in str(exc):
+        if "target disagrees" in str(exc):
+            pack_ctx = ctx or context(plan)
+            pin = pack_pr_landing(pack_ctx, repo)
+            if not pin:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=pack_pairs(pack_ctx, card, repo, pin))
+            if not pack_pr(spec):
+                spec = replace(spec, plan_branch=pin, pinned_sha=pin, landing="pack-pr")
+        elif "not explicitly recorded" in str(exc):
+            ctx = ctx or context(plan)
+            branch = direct_landing(ctx)
+            if not branch:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=direct_pairs(ctx, card, repo, branch))
+        else:
             raise
-        ctx = ctx or context(plan)
-        branch = direct_landing(ctx)
-        if not branch:
-            raise
-        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
-                                     pairs=direct_pairs(ctx, card, repo, branch))
     if spec.brief_path:
         return spec
     found = dev._dev_outside_brief(ctx or context(plan))
@@ -904,6 +943,16 @@ def remote_base(clone, spec, pushed_head=None):
         raise ValueError(f"missing or incorrect base clone for {spec.repo}")
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
+    if re.fullmatch(r"[0-9a-f]{40}", base):
+        # A pack-PR card's base is its recorded pin, a commit rather than a branch ref:
+        # only the task branch's absence (or exact pushed head) is remotely checkable here.
+        refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone)
+        if pushed_head:
+            if refs.strip() != f"{pushed_head}\trefs/heads/{branch}":
+                raise ValueError("remote task head changed during proof")
+        elif refs.strip():
+            raise ValueError("base missing or remote task branch already exists")
+        return base
     refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{base}",
                    f"refs/heads/{branch}", cwd=clone)
     if pushed_head:
@@ -1226,6 +1275,9 @@ def accept_product(args, permit, row, grant, persist):
     if direct_main(spec):
         raise ValueError(f"lands directly on {spec.plan_branch}: the orchestrator opens its PR into "
                          "that branch and closes it with task close --pr, never task accept")
+    if pack_pr(spec):
+        raise ValueError(f"lands by pack PR from pinned {spec.pinned_sha}: draft PR only, "
+                         "never task accept, merge or push the default branch")
     branch = f"task/{plan}/{card}"
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]

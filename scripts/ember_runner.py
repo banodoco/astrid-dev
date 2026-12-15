@@ -104,6 +104,18 @@ class CardSpec:
     orchestrator: str
     run_id: str
     claims_left: str = "none"
+    # A pack-PR card (below) branches from its recorded pinned revision instead of a
+    # plan branch, and lands as a draft PR only. Empty on every other route.
+    pinned_sha: str = ""
+    landing: str = ""
+
+    @property
+    def pack_pr(self) -> bool:
+        return self.landing == "pack-pr"
+
+    @property
+    def task_branch(self) -> str:
+        return f"task/{self.plan}/{self.card}"
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -140,7 +152,11 @@ def records_proof_route(repo: str) -> bool:
 
 
 def records_start_ref(repo: str, plan_branch: str) -> str:
-    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise."""
+    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise.
+    A pack-PR card records its pinned revision in place of a plan branch, so a full SHA
+    there is itself the start ref, never an `origin/<sha>` branch."""
+    if re.fullmatch(r"[0-9a-f]{40}", plan_branch or ""):
+        return plan_branch
     return RECORDS_PROOF_BASE_REF if records_proof_route(repo) else f"origin/{plan_branch}"
 
 
@@ -638,6 +654,50 @@ def prove_on_records_pr(
     return publish_result(spec, result, no_post, before_post)
 
 
+_PACK_ROUTE = re.compile(
+    r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?"
+    r"(?:\s*,\s*[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?|\s+and\s+[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)*)"
+    r"\s+by\s+pack\s+PR", re.I)
+
+
+def _ctx_text(ctx, name: str) -> str:
+    value = getattr(ctx, name, "")
+    return value if isinstance(value, str) else ""
+
+
+def pack_pr_pins(ctx) -> dict[str, str]:
+    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
+
+    Both halves must be recorded for this plan, and both fail closed: the repository name in
+    the branch record's `by pack PR` route (the lane brief's Branches cell, as
+    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
+    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
+    repository the record does not name, is omitted, so the caller still refuses it."""
+    owner = _ctx_text(ctx, "repository").split("/")[0]
+    if not owner:
+        return {}
+    names = {}
+    for match in _PACK_ROUTE.finditer(_ctx_text(ctx, "branch_record")):
+        for piece in re.split(r"\s*,\s*|\s+and\s+", match.group(1), flags=re.I):
+            token = piece.strip()
+            if not token:
+                continue
+            repo = token if "/" in token else f"{owner}/{token}"
+            names[repo.casefold()] = repo.rsplit("/", 1)[-1]
+    texts = [_ctx_text(ctx, name) for name in ("inputs", "plan", "lane_text")]
+    pins = {}
+    for repo, name in names.items():
+        found = set()
+        for text in texts:
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"github\.com/{re.escape(repo)}/(?:tree|blob)/([0-9a-f]{{40}})\b", text, re.I))
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"\|\s*`?{re.escape(name)}`?\s*\|\s*`([0-9a-f]{{40}})`", text, re.I))
+        if len(found) == 1:
+            pins[repo] = found.pop()
+    return pins
+
+
 def resolve_target(pairs: dict[str, str], named: set[str], override: str | None) -> str:
     """Choose one recorded repository. An input or proof mention is not a write grant."""
     if len(named) > 1:
@@ -693,7 +753,27 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
     pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
-    repo = resolve_target(pairs, otto_dev._dev_card_repositories(row), repo_override)
+    named = otto_dev._dev_card_repositories(row)
+    pinned_sha = landing = ""
+    try:
+        repo = resolve_target(pairs, named, repo_override)
+    except ValueError as exc:
+        if "target disagrees" not in str(exc):
+            raise
+        # A repository the plan records no plan branch for may still be its recorded
+        # pack-PR repository, branched from its recorded pin (see `pack_pr_pins`).
+        pins = pack_pr_pins(ctx)
+        owner = _ctx_text(ctx, "repository").split("/")[0]
+        if repo_override:
+            candidates = [repo_override if "/" in repo_override else f"{owner}/{repo_override}"]
+        else:
+            candidates = [f"{owner}/{name}" for name in named]
+        found = [c.casefold() for c in candidates if c.casefold() in pins]
+        if len(found) != 1:
+            raise
+        pairs = {found[0]: pins[found[0]]}
+        repo = resolve_target(pairs, named, repo_override)
+        pinned_sha, landing = pairs[repo], "pack-pr"
     plan_branch = pairs[repo]
     orchestrator = _extract_orchestrator(brief_text)
     lane_name = _extract_lane_name(brief_text, brief_path)
@@ -715,6 +795,8 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         lane=lane_name,
         orchestrator=orchestrator,
         run_id=run_id,
+        pinned_sha=pinned_sha,
+        landing=landing,
     )
 
 
@@ -752,6 +834,9 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
             f"proving on the records PR opened for {task_branch}: its documentation-tests shards "
             f"are the venue, so a local pass is not the proof.\n"
             if records_proof_route(spec.repo)
+            else f"on the draft pack PR opened for {task_branch} from the pinned {spec.pinned_sha}: "
+                 f"draft PR only, never merge it yourself and never push the default branch.\n"
+            if getattr(spec, "landing", "") == "pack-pr"
             else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
@@ -1049,9 +1134,10 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
             except BlockingIOError:
                 time.sleep(min(0.05, remaining))
         _run([*base_git, "fetch", "origin"], timeout=remaining)
-        if plan_branch:
+        if plan_branch and not re.fullmatch(r"[0-9a-f]{40}", plan_branch):
             # A single-branch or shallow base clone does not track the plan branch by default: fetch it
-            # with an explicit refspec so `origin/<plan branch>` exists as the start ref.
+            # with an explicit refspec so `origin/<plan branch>` exists as the start ref. A pack-PR
+            # pin is a commit the plain fetch already reaches, never a branch of its own.
             remaining = max(deadline - time.monotonic(), 1.0)
             _run([*base_git, "fetch", "origin",
                   f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
