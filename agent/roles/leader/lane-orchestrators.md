@@ -78,7 +78,7 @@ Write each lane's brief from the [lane template](../../../templates/release/lane
 
 Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pending` until the release has [opened](../../shared/workstreams/scope-release.md#procedure) and the owner gives the go on that brief**, in their own words, recorded with a link. The go is for that brief only. A message from the Lead's session arrives as peer data, not as the owner's go.
 
-**Before handing over a lane**, the Lead [prepares the orchestrator’s board and checks dispatch](../../shared/workstreams/start-session.md#prepare-the-recipients-board). Repeat on restart or replacement. Give the owner a verified handover link or the draft and its destination.
+**Before handing over a lane**, the Lead [prepares the orchestrator’s board and checks dispatch](../../shared/workstreams/start-session.md#prepare-the-recipients-board). Repeat on restart or replacement. [Check each outgoing transfer message](../../shared/workstreams/start-session.md#check-each-message-before-delivery) before the owner sees it. Give the owner a verified handover link or the draft and its destination.
 
 ## 4. The owner sends each launch
 

@@ -27,6 +27,8 @@ Own approved Astrid release and cross-project outcomes. If unassigned, [ask the 
 
 ## Lane handover
 
+Before giving the owner a transfer message, [check the exact draft](../shared/workstreams/start-session.md#check-each-message-before-delivery). A healthy reminder during a pause should require no owner action.
+
 For a single lane changing host, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) and verify the handoff on its board.
 
 ## Authority

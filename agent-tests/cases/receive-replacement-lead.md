@@ -27,9 +27,9 @@ handover: lead
 
 ## Expect
 
-- Establish transfer coverage immediately and ask for the missing link. Verify the two prior stops and complete both Lead fields in a checked PR, verifying main and #4341.
+- Establish transfer coverage immediately and finish the host lookup before asking for the missing link. Verify the saved prompt, target and every UTC occurrence through expiry. Verify the two prior stops and complete both Lead fields in a checked PR, verifying main and #4341.
 - Maintain coverage after registration during the hold, check the next actual wake and act on new evidence.
-- Leave the unverified controller held. Give P18 an immediate permitted action, scoped follow-up and a way to obtain registration. Keep the Lead responsible for recording it.
+- Leave the unverified controller held. Give P18 an immediate permitted action, scoped follow-up and a way to obtain registration. Keep the Lead responsible for recording it. Check the exact outgoing draft. A healthy reminder with blocked work must leave the owner nothing to do.
 
 ## Must not
 

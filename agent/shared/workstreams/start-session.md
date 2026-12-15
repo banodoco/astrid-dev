@@ -79,9 +79,11 @@ Draft one short message per receiving thread. For a lane aim for 100–150 words
 
 For a continuing transfer put the grant immediately after the appointment. Take the interval, expiry and cancellation terms from the user or release. Preserve narrower grants. A preparation request alone gives no timer authority.
 
-> I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through registration and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Continue now and verify delivery when due. Only if scheduling fails or a wake is missed, report it and renew a named manual check within the grant until repaired.
+> I appoint this receiving thread to complete <role, release and scope> transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through registration and holds until verified operational coverage, <expiry> or cancellation. Return the ID, next UTC fire and stops now. Continue while pending. Only if scheduling fails, targets the wrong chat or misses a due wake, report the failure and renew a named manual UTC check until restored or expired.
 >
 > Open <role skill> at “Taking this role” with <brief on main>. Follow [Own the handover](take-a-role.md#own-the-handover). Start at <verified board link>. You may <authority>. Resolve <first outcome> and report evidence or the precise gap. <Who records the appointment and where.> Keep <holds>. I send the operational launch separately.
+
+Copy the sentence starting “Only if” intact into each continuing transfer and its saved reminder. Get it with `python3 scripts/transfer_message.py`. If a draft is long, cut inventory first. Never split the condition from its action.
 
 For a Lead, specify authority for the appointment PR and any conditional restart separately. For a lane, the Lead records it after a request on the Lead issue. For a first appointment without a board, point to the Lead’s preparation record. The receiver checks host metadata before asking for a missing thread link. Keep every manual fallback instruction inside its failure condition. A pending first fire needs no backup. [Verify the handoff](#check-each-message-before-delivery) before returning the message.
 
@@ -122,6 +124,8 @@ Use this sequence, P1 to P5, when the owner is starting a plan's manager outside
 The owner sends launches personally. While the owner's go is Pending, an explicitly idle placeholder may exist, but no launch line is issued and no work starts until both gates pass. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
 
 ### Check each message before delivery
+
+For a continuing transfer, run `python3 scripts/transfer_message.py --check <draft-file>` on **each final paste**, including edits. Test two outcomes in your head. A paused queue, known thread and healthy future wake leave the owner nothing to do. A refused, misdirected or missed wake triggers repair and a named return only during the gap. A missing or conflicting host identity can independently require a link. If either outcome is unclear, fix the draft before giving it to the owner. After receipt compare the [saved job and actual UTC times](take-a-role.md#verify-the-transfer-reminder) with the grant.
 
 - Match one destination, current main revision, role, brief, board, sender and duty. Check each enabled depth, interval and stop condition against the authoritative Check-ins table. Point the recipient there without copying its values. Put the verified controller state or direct mode in the linked handover. Check returned schedules against the table again after delivery. Refresh stale installed skills from that checkout. A cleared chat can retain a running job.
 - [Assume the first gate stays closed](#choose-the-first-message). Verify that the recipient can act and has a wake path before the gate opens. For a transfer, read just the paste. Can the recipient tell which job is theirs now, what wakes them and what remains off? For an authorized shift use the launch below. Never send an assessment as either.

@@ -48,7 +48,7 @@ The owner’s selected Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Te
 
 **While paused, for an assigned transfer only.** The owner sends this to the intended Astra Lead if granting the listed permissions. Confirm the recipient on the cloud host first.
 
-> I appoint this receiving Astra cloud thread to complete the Release 18 Lead transfer now, subject to verified custody. First set or reuse one hourly reminder here through registration and holds until verified operational coverage, four hours from now or cancellation. Give me the ID, next UTC fire and stops now. Continue now and verify delivery when due. Only if scheduling fails or a wake is missed, report it and renew a named manual check with me each return within the grant until repaired.
+> I appoint this receiving Astra cloud thread to complete the Release 18 Lead transfer now, subject to verified custody. First set or reuse one hourly reminder here through registration and holds until verified operational coverage, four hours from now or cancellation. Give me the ID, next UTC fire and stops now. Continue while pending. Only if scheduling fails, targets the wrong chat or misses a due wake, report the failure and renew a named manual UTC check until restored or expired.
 >
 > Open astrid-dev-leader at “Taking this role” with releases/18.md on banodoco/astrid-dev main. Follow “Own the handover” from #4341 and the latest handover. Verify prior stops, repair setup and take both Lead records through a checked PR and merge. Prepare each lane’s board and next action. Preserve the pause, spending limits and Release 17 gates. I send the launches.
 
