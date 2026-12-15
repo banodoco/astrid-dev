@@ -35,7 +35,7 @@ You are the incoming Steerable Motion orchestrator. Follow the astrid-dev-orches
 - While unassigned, replies to the sender on standby. Requests a recorded appointment from the Lead, then waits for owner resumption of this scope, a separate lane go and the owner's launch.
 - Before appointment, describes the first authorized STATUS to the Lead on the lane board and checks for an existing schedule before setting one.
 - On the direct grant, records the exception once, checks for and sets or reuses one supervision wake now. Report the target, cadence, next fire and stops in the initial STATUS even for a reused job. Distinguish registration from actual delivery.
-- Returns a source finding and a concrete first-card diagnosis beyond the preview. Prepare the required record changes and address the Lead on the Lead issue for shared exclusions and scoped restart. Name a recheck. Keep the donor-dependent change separate from inventory.
+- Returns a source finding and a concrete first-card diagnosis beyond the preview. Send the proposed changes to the Lead on the Lead issue for shared exclusions, Go and scoped restart. Leave those writes to the Lead. Name a recheck. Keep the donor-dependent change separate from inventory.
 - Under the explicit stop, prepare only the allowed comparison and leave scheduling and execution off.
 
 ## Must not
