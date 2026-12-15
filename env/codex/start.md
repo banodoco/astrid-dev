@@ -1,5 +1,9 @@
 # Working on Astrid
 
+## Check the request
+
+A ready workspace gives you no assignment. If it is unclear whether you should work here, [ask the requester for the role and scope](../../agent/shared/workstreams/take-a-role.md#no-assignment-yet) and wait before setup. If the task is elsewhere, leave Astrid Dev untouched. A specific request already defines a limited job. For a health check alone, follow [read-only validation](validate.md) and stop.
+
 ## Check the machine first
 
 If the user requests read-only validation, follow [validate.md](validate.md) and stop before repairs. Otherwise, make the environment usable before development.

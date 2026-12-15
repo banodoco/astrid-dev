@@ -1,4 +1,5 @@
 ---
+parent: workspace:astrid-dev:roles/orchestrator/lane-orchestrator
 description: Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 ---
 

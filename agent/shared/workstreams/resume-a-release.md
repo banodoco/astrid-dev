@@ -1,5 +1,6 @@
 ---
-description: At the owner's word, restart a paused release from its recorded inventory so parked work continues on a current base, schedules return, and nothing paid starts without the authority it had before.
+parent: otto:workstreams/release-lane-delivery
+description: Resume a paused release on the owner’s decision. A partial resume restores only the named lanes or plans. Reconcile parked work, schedules and paid work separately.
 ---
 
 # Resume a release

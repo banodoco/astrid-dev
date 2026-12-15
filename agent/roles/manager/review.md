@@ -1,10 +1,12 @@
 ---
-description: Run a plan's reviews: at each review row the plan declares, start an independent high-judgment reviewer with one brief, and turn its findings into tasks to farm out.
+description: Run a plan’s independent reviews. Check the review limit, record the verdict and resolve a HOLD on the last allowed round.
 ---
 
 # run a plan's reviews
 
 ## When to use
+
+**Which plan and which role?** The manager owns the review. An invited reviewer needs a specific due row and range. If no plan is identified, ask for the plan number before opening project records. Keep any answer general until the actual row, limit and candidate are known.
 
 At each review row in a plan's `tasks.md`: a review stop (`RS<n>`) once the load-bearing part it names is merged, the final review (`R`) once every other row is done. Which cards the plan reviews is set by the plan, never by a card's route ([which cards](../../shared/run-contract.md#review-and-promotion-boundaries)).
 
@@ -18,7 +20,7 @@ The plan's `plan.md` (its outcome and Completion), `tasks.md` (what was executed
 
 ## Procedure
 
-The plan's manager starts each round with the reviewer brief below, disposes each finding as a task or a recorded decline, and runs the next round on the new head until ACCEPT or the plan's round limit.
+**Check the remaining allowance first.** Compare rounds used on the review row with the limit in `inputs.md`. A full independent pass counts whatever it is called. If the last allowed round returned HOLD, go straight to [steps 6 and 7](#steps). Resolve the blocking findings and their focused proofs, then replay the original verdict in its recorded round. No new reviewer. Otherwise start only a due, authorized round.
 
 ## Completion
 

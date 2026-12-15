@@ -1,5 +1,5 @@
 ---
-description: Add a plan to a lane that is already running, in the order the lane tools need, so the plan's first cards start at the next dispatcher tick and no other lane stops.
+description: Insert an approved project into a running lane. Add the plan in the order the dispatcher needs while other lanes keep working.
 ---
 
 # Add a plan to a running lane

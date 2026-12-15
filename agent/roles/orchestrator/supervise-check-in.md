@@ -1,5 +1,6 @@
 ---
-description: Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
+parent: workspace:astrid-dev:roles/orchestrator/lane-orchestrator
+description: Supervise plan managers. Check a silent manager’s last post and branch, route independent work and recover stalled sessions without duplicating writers.
 ---
 
 # Supervise and check in on an orchestrated run
@@ -17,6 +18,8 @@ The run has moved where possible, progress and liveness are grounded in evidence
 The lane brief or Run start, current boards, task progress, release records, previous check-in and authorized cadence.
 
 ## Procedure
+
+**Silent manager.** Check [the parent’s liveness rule](../../shared/run-contract.md#coordination-boards-and-check-ins), including branch movement. For a manager only the owner can wake, apply the three-hour fallback to the next independent units at a boundary. Preserve the existing writer until stopped. The manager’s worker-chat recovery procedure applies to a different role.
 
 A finished item with an idle manager and a prepared next item is a stall: send the next action. Check parallelism, merges and ticks against the plans' `tasks.md`.
 

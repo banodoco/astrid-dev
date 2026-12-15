@@ -1,5 +1,6 @@
 ---
-description: Run a lane's judgement when a dispatcher runs its chats. Every 30 minutes, read the lane's pulse, then clear proofs, blocks, the queue, closes and silent chats, so the dispatcher's next tick can fill every slot.
+parent: workspace:astrid-dev:roles/orchestrator/lane-orchestrator
+description: Run the orchestrator check-in for a chat or programmatic dispatcher lane. Reconcile old proof from a previous holder and blocked tasks when the account is full or out of slots.
 ---
 
 # Orchestrate a dispatcher lane

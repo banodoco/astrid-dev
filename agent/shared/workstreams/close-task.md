@@ -1,5 +1,5 @@
 ---
-description: Close one task between its READY-PROOF and the next dispatch: check it is done, make its evidence durable, merge and record it, clean up after it, and hand on.
+description: Finish a task after READY-PROOF. Verify the result, merge it, record the evidence and close the task before the next dispatch.
 ---
 
 # close a task

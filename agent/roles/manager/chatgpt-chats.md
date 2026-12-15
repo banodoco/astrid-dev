@@ -6,6 +6,8 @@ description: Run ChatGPT web chats from the Codex app: a plan's task chats and r
 
 ## When to use
 
+If the manager itself is silent, its parent follows [orchestrator supervision](../orchestrator/supervise-check-in.md#procedure). The chat steps below are for that manager’s children.
+
 For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](../worker/chatgpt-task.md), which its start message names.
 
 ## Outcome

@@ -1,5 +1,5 @@
 ---
-description: Check how well every running session is following its own role's guidance, find stalled work and false claims, and turn what is found into doc fixes, corrections or rulings.
+description: Audit active sessions against their role guidance, investigate stalls and false claims, and record the smallest correction for each cause.
 ---
 
 # adherence: is each session doing its role
