@@ -420,15 +420,15 @@ def _pulse_counts(item):
 def lane_flags(lane, hours):
     """The lane's red flags: each names a fault to find this hour, not a number to admire, and
     ends with who clears it and how (Lead, 8 Dec 2026: flags without an owner repeated for hours)."""
+    # Synthetic lane reports can omit per-plan stats.
+    plans = {"plans": {}, **lane}["plans"]
     flags = []
     if lane.get("inactive"):
         from otto_dev import _dev_inactive_plan_flag
         flags.append(_dev_inactive_plan_flag(lane["inactive"]))
-        if not lane.get("plans"):
+        if not plans:
             return flags
-    # `plans` here is the lane's per-plan stats key, not the plans directory; a lane built
-    # by hand without it has no plan to flag.
-    for plan, stats in {"plans": {}, **lane}["plans"].items():
+    for plan, stats in plans.items():
         if stats.get("board_error"):
             flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
                          "exactly one board link for it, or remove it from the lane")
@@ -441,7 +441,7 @@ def lane_flags(lane, hours):
     if held and lane["accepted"] == 0:
         flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h — orchestrator: answer every proof "
                      "and BLOCKED this tick (steps 2 and 3)")
-    waiting = [wait for stats in lane.get("plans", {}).values()
+    waiting = [wait for stats in plans.values()
                for wait in stats.get("open_proof_waits", []) if wait > PROOF_OVERDUE]
     if waiting:
         flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min "

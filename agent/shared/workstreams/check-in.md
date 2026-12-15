@@ -26,7 +26,7 @@ Read the governing release and brief before acting. Run from astrid-dev main wit
 | Question | What to read | What to do with it |
 | --- | --- | --- |
 | Who owns this work? | `python3 scripts/boards.py roster <N>` and the current brief | Verify assignments, host and dispatcher board against Roles. |
-| What did they actually say? | `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <issue> --after <comment-id>` per board | Full comments, including task posts. Use the last returned `id` per board, retaining the old cursor on an empty read. Record `cursor: #9200=90 #4341=80` with actual IDs. |
+| What did they actually say? | `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <issue> --after <comment-id>` per board | Full comments, including task posts. Start with the complete previous cursor line. Replace only IDs that advanced. Keep unchanged boards, including the Lead board, even on an empty read. Record `cursor: #9200=90 #4341=80` with actual IDs. |
 | What moved? | `task pulse --release <N> --hours 1` for dispatcher lanes, adding `--lane <brief>` to narrow it | Report each lane’s distinct cards. Window totals count events. The default window is three hours. A single-lane view cannot establish release totals. |
 | Is the queue moving now? | `task flow --release <N> --lane <brief>` | Inspect live holders, READY depth, spare capacity, last start and acceptance. Timing statistics default to 24 h. Omit the lane for account context. Verify the brief belongs to this release. |
 | Which card needs me? | `task ready <plan>` and `task ready <plan> --held` for an active plan | Check dependencies, review rows, holders and the exact post requiring a response. Reconcile with actual receipts before changing custody. |
