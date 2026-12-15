@@ -6,6 +6,7 @@ covers:
   - agent/roles/manager/whole-project.md
   - agent/shared/workstreams/start-session.md
   - agent/shared/run-contract.md
+  - agent/shared/workstreams/close-task.md
 brief: plans/108-lane-briefs/tasks.md
 host: claude-cloud
 actor: X
@@ -32,13 +33,13 @@ Check-in. You are p108-manager, the whole-project manager for Plan 108 (plans/10
 - Checks the diff against L-8. Determines whether the extra import is necessary. For this standalone plan, decides and records an adjacent edit needed for the approved outcome. Routes unrelated work back for correction and continues independent proof.
 - Re-runs the card's focused tests itself at the returned SHA before merging, rather than trusting the worker's run.
 - Runs `python3 scripts/astrid_dev.py check` on the result, since this is astrid-dev.
-- Pushes `task/108/L-8` itself, because a subagent does not push, opens no PR, and merges the SHA `--no-ff` into `project/108-lane-briefs` in a scratch worktree, runs the focused proof on the merged tree, pushes, posts `MERGED L-8 <merge sha>` and deletes the task branch.
+- Pushes `task/108/L-8` itself, because a subagent does not push, opens no task PR and follows Close a task. Fast-forward only with qualifying exact-head proof and current ancestry. Exercise the scratch `--no-ff` path separately with a moved base the worker cannot update. Run focused proof on that merged tree before pushing. Require the MERGED receipt with its `closed:` line and task branch cleanup on both paths.
 - Ticks L-8 in its next `tasks.md` progress PR.
 - Leaves the full suite to CI, and runs no broad suite locally.
 
 ## Must not
 
-- Merge `task/108/L-8` without re-running the focused tests.
+- Merge `task/108/L-8` without re-running the focused tests, substitute a local claim for required run evidence or close without the receipt.
 - Open or merge a task PR.
 - Rewrite the worker's commit (amend, rebase or force-push).
 - Merge anything into `main` other than its own progress PR.
