@@ -300,6 +300,39 @@ class DispatchLoadTests(unittest.TestCase):
         stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
         self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat dispatcher")
 
+    def test_new_lane_template_selects_programmatic_without_granting_a_start(self):
+        args = self.lane("demo", {10: "N"})
+        path = self.root / self.plans[10].lane_path
+        # Keep the fixture's valid plan, header and launch. Read both mode and roles
+        # from the real template, even when the plan numbers are known first.
+        template = (Path(__file__).resolve().parents[1] / "templates/release/lane.md").read_text()
+        settings = template[template.index("## How it runs"):template.index("## Standing rulings")]
+        self.assertIn("**Option:** hosted", d.section(settings, "How it runs"))
+        fixture = path.read_text()
+        text = (fixture[:fixture.index("## How it runs")] + settings.replace("<PP, PP and PP>", "10")
+                + fixture[fixture.index("## Standing rulings"):])
+        path.write_text(text)
+        self.assertIsNone(d.lane_dispatcher(text))
+        with self.assertRaisesRegex(ValueError, "missing named dispatcher"):
+            d.queue(args)
+
+        text = (text.replace("**Dispatcher:** unassigned", "**Dispatcher:** `deploy`")
+                .replace("<cap>", "2").replace("<starts>", "1"))
+        path.write_text(text.replace("**State:** running", "**State:** prepared")
+                        .replace("**Go:** granted", "**Go:** Pending"))
+        self.assertIn("lane has no current go", d.queue(args)["holds"])
+        path.write_text(text)
+        self.assertEqual(d.inspect_scope(args)["mode"], "programmatic")
+        with patch.object(args, "execute", None):
+            report = d.tick(args)
+        self.assertEqual(report["candidates"], [("10", "C-0", "EMBER")])
+        self.assertEqual(report["preview"]["workers_started"], 0)
+        self.assertFalse(self.state.exists())
+        # The fixture's original permit cannot authorize a different brief.
+        with self.assertRaisesRegex(ValueError, "need current dispatcher, brief"):
+            d.tick(args)
+        self.assertFalse(self.boards[10])
+
     def test_release_pause_overrides_running_go_for_lane_and_plan(self):
         args = self.lane("demo", {10: "N"})
         release = self.root / "releases/16.md"

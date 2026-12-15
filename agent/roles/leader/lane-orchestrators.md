@@ -90,11 +90,13 @@ For example, “Own the Runtime plan merge through a tested PR. Resolve conflict
 
 ## How it runs
 
-Each brief names one option under its "How it runs". Judge by the work, not the tooling.
+Default new lanes to **hosted with programmatic dispatch**. Keep the [lane template](../../../templates/release/lane.md) settings unless the owner explicitly chooses another row below. Record the choice in How it runs and the matching assignments in Roles. Existing lanes keep their recorded mode. A missing programmatic setting never opts a lane in.
+
+An unassigned dispatcher has no authority. Once assigned, [preview the queue](../../../docs/task-dispatch.md#inspect-without-starting) before a supervised first pass. Preview starts no workers. Verify the owner's go, activation, current permit and capacity before execution.
 
 | Option | What it is | Choose it when |
 |---|---|---|
-| **hosted** with programmatic dispatch | One dispatcher uses [explicit worker bindings](../dispatcher/native-astra.md) across all plans. The [orchestrator](../orchestrator/orchestrate-dispatcher-lane.md) owns judgment, exceptions and reviews. Leave the dispatcher unassigned during preparation. | The owner selects Muse Ember for N and Astra for X and S without per-plan managers |
+| **hosted** with programmatic dispatch | One dispatcher uses [explicit worker bindings](../../../docs/task-dispatch.md) across all plans. The [orchestrator](../orchestrator/orchestrate-dispatcher-lane.md) owns judgment, exceptions and reviews. Leave the dispatcher unassigned during preparation. | Default for new lanes. Select each worker's model and transport through the approved route bindings. |
 | **hosted** | One Claude orchestrator in a cloud session manages each plan itself and runs a Codex worker per card by `codex exec` on the card's route (Luna, Terra, Sol or Astra), each wrapped in a subagent; Claude workers are the fallback. A Codex manager (a Codex process this session hosts in its container) only when the brief says so, with its reason. See the [lane procedure](../orchestrator/lane-orchestrator.md) and [Codex in Claude cloud](../../shared/workstreams/codex-in-claude-cloud.md) | The plan is carded and its cards are mostly Codex-sized, or the lane has no ChatGPT route |
 | **chatgpt** with one dispatcher | The [dispatcher](../dispatcher.md) dispatches across the lane and handles mechanical acceptance. The [orchestrator](../orchestrator/orchestrate-dispatcher-lane.md) owns judgment, exceptions and reviews. No per-plan managers. | Ready cards across plans share a dispatch procedure |
 | **chatgpt** with managers | The ChatGPT chat route. The orchestrator hands over one Codex-app manager per plan, which the owner pastes on their computer. The manager opens one fresh ChatGPT chat per task in its route's mode and runs the plan's reviews in Pro. All of it is in [run a plan's ChatGPT chats](../manager/chatgpt-chats.md) | Work arrives as bounded one-contract units, or as a rolling queue of issues |

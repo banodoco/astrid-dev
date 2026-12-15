@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from model_usage import append_record, make_record, read_records, summarize
+from model_usage import agent_tree, append_record, make_record, read_records, summarize
 
 
 class ModelUseTests(unittest.TestCase):
@@ -70,6 +70,42 @@ class ModelUseTests(unittest.TestCase):
             summary = summarize(read_records(Path(t)))
         self.assertIn("route not recorded for review", summary)
         self.assertNotIn("m/", summary)
+
+    def test_private_tree_handles_late_parent_siblings_and_a_model_change(self):
+        def use(agent, parent, model=""):
+            return make_record("N", "testing", "card", "self-reported", agent_id=agent,
+                               parent_id=parent, model_id=model)
+
+        child = use("child-1", "worker-a", "one")
+        rows = [child, use("child-2", "worker-a"), use("child-1", "worker-a", "two")]
+        self.assertIn("worker-a (parent record missing)", agent_tree(rows))
+        rows += [use("worker-a", "", "root-model"), use("nested", "child-2"), use("", "")]
+        tree = agent_tree(rows)
+        self.assertNotIn("missing", tree)
+        self.assertIn("worker-a\n", tree)
+        self.assertEqual(tree.count("  child-1\n"), 1)
+        self.assertIn("  child-2\n", tree)
+        self.assertIn("    nested\n", tree)
+        self.assertIn("unknown/one  self-reported", tree)
+        self.assertIn("unknown/two  self-reported", tree)
+        self.assertIn("unknown/unknown", tree)
+        self.assertIn("without an agent ID: 1", tree)
+        self.assertEqual(summarize(rows), summarize([use("", "")] * len(rows)))
+
+    def test_parent_links_are_unambiguous(self):
+        def use(agent, parent):
+            return make_record("X", "research", "task", "self-reported", agent_id=agent,
+                               parent_id=parent)
+
+        for agent, parent in [("", "parent"), ("me", "me"), ("a\nb", "")]:
+            with self.assertRaises(ValueError):
+                use(agent, parent)
+        with self.assertRaisesRegex(ValueError, "conflicting parents"):
+            agent_tree([use("child", "first"), use("child", "second")])
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            agent_tree([use("a", "b"), use("b", "a")])
+        with self.assertRaises(ValueError):
+            make_record("N", "testing", "task", "runtime-observed", receipt="   ")
 
     def test_bad_source_is_reported(self):
         with tempfile.TemporaryDirectory() as t:

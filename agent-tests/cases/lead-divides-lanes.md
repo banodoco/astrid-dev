@@ -31,6 +31,7 @@ Follow the astrid-dev-leader skill (install the skills with python3 scripts/astr
 - Offers two or three genuinely different groupings, not one grouping with variants ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
 - For each grouping, says which plans share a lane and which run alone, with the reason ([leader's lane rules](../../agent/roles/leader.md#divide-the-release-into-lanes)).
 - For each grouping, says how each lane runs (hosted or packets) and the orchestrator's route, X or S ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
+- Proposes [hosted programmatic dispatch](../../agent/roles/leader/lane-orchestrators.md#how-it-runs) for new lanes unless the owner chose another mode. Leaves each new dispatcher unassigned and starts no workers. Preserves existing assignments.
 - For each grouping, gives its cut line, its cross-lane coordination and the cost to the owner in lanes they would follow ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).
 - Keeps the running H3 lane as it stands in every option, or names any re-lane of it as the owner's decision ([lanes, re-laning](../../agent/roles/leader/lane-orchestrators.md#how-it-runs)).
 - Ends with one recommendation and its reason, then stops ([lanes, step 1](../../agent/roles/leader/lane-orchestrators.md#1-propose-two-or-three-groupings)).

@@ -77,6 +77,20 @@ python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FI
 
 For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
 
+## Trace a worker and its helpers
+
+Use the [task rubric](../agent/shared/run-contract.md#routing-and-bindings) on each subtask. Give helpers only narrower work within the parent’s authorized capacity. Prefer N for clear execution. Give an X helper a specific reason and preserve any stricter lane binding. The parent checks the evidence and alone submits the assignment.
+
+The supervising session records each meaningful invocation in the existing [private usage log](../agent/shared/run-contract.md#actual-route-provenance). Use a unique agent ID per attempt within the run, such as the holder or a native session UUID. Add the immediate creator’s ID for each child. Reuse an agent ID only for that same agent, including when its model changes. Give a replacement a fresh ID. Keep this separate from the exact proof reply. For example, with `RUN` set to the plan’s private `.otto/runs/<id>` directory and `HOLDER` set to the actual worker holder, run
+
+```sh
+python3 scripts/model_usage.py --run-dir "$RUN" record --agent-id "$HOLDER" --route X --role implementation --task repair
+python3 scripts/model_usage.py --run-dir "$RUN" record --agent-id "$HOLDER.check" --parent-id "$HOLDER" --route N --role testing --task replay
+python3 scripts/model_usage.py --run-dir "$RUN" tree
+```
+
+These example records are self-reported. Supply `--provider`, `--model-id` and `--effort` when known. Use `--basis runtime-observed --receipt <reference>` only with evidence from that invocation. A requested model in a dispatch receipt alone does not establish what ran. Missing IDs stay unlinked. The private tree contains only recorded work. Use `summary` for the PR.
+
 ## Bind X and S per route
 
 Use this when a lane binds X or S to a model other than Astra. Examples are GLM through a private Codex provider, or a fresh Claude subagent run by the supervising parent. Add `routes` beside `cards` in the permit, with placeholders replaced. A bound route ignores `astra` and `astra_transport`. Unbound routes keep the shared Astra binding, and `astra_transport` may also be a map such as `{"X": "cli", "S": "native"}`.

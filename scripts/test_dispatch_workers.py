@@ -132,6 +132,11 @@ class WorkerTests(unittest.TestCase):
         def author(prompt, worktree, deadline):
             text = prompt.read_text()
             self.assertIn("supervised native author", text)
+            self.assertIn("Execution route: S", text)
+            self.assertIn("Use N for clear work", text)
+            self.assertIn("Use X only for an authorized extra-hard subtask", text)
+            self.assertIn("No independent commits", text)
+            self.assertIn("outside the final proof reply", text)
             self.assertIn("Leave edits uncommitted", text)
             self.assertIn("COMMIT <repo-relative file>", text)
             (worktree / "inputs.md").write_text("Parent change")
