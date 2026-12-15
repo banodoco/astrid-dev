@@ -2,7 +2,7 @@
 
 **Lane:** steerable-motion
 **Releases:** 18
-**State:** prepared — Release 18 paused. No early start.
+**State:** prepared — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
 **Go:** Conditional, [owner, 15 Dec 2026](../../18.md#rulings). “Resume eligible work across all six after handoff and checks, keeping Release 17 gates and spending limits”. Remain prepared until Release 17 Final, verified appointment, Release 18 resume, running state and personal launch. No worker, timer or spend from this record.
 **Orchestrator:** route S, session unassigned, signing `steerable-motion-orchestrator`. Owns cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
