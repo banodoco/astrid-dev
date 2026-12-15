@@ -20,13 +20,19 @@ Pulse recorded no worker starts or worker proofs and three acceptances over six 
 
 No live unanswered decision over one hour or repeated worker start was found. Five historic health hits have dispositions in #3168/7662988064, #3345/7672274236, #2693/7672533588 and the 09/63 carry decisions. Holds remain effective. The 06:00 UTC permits lapsed. No new activation or retry.
 
-## Three corrections, ranked
+## Synthesis
+
+The three corrections in order of impact follow.
 
 1. **Bind and prove one candidate.** Lead owns final producer selection, exact Agent locks, App manifest and CLI lock, build inputs and rendered installer evidence. Agent Lanes 49400305868 took 133 minutes and App E2E 49448469179 took 37. Reassess at 07:37 and target inputs by 08:30 UTC. Preserve separate browser source selection and check the actual loaded catalog. QG-8, installed Chrome cancellation and hardware claims remain open. The planning target does not change noon.
 2. **Restore the full landing gate.** The [base-push rule](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7690386142) applied before either merge. [#809](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7719905927) had one new ID on each workflow. [#812](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7719994193) had one on Lanes. App #460 initially missed a failing boundary. [The corrected head](https://github.com/banodoco/astrid-dev/issues/2449#issuecomment-7721373367) passed it. Keep actual deltas, require both full comparisons where applicable, explain all missing IDs and check intervening overlap. Findings on #4831 at 7726477079, 7726477514 and 7726477997.
 3. **Return evidence for the next authorized action.** Preserve holders, original budgets and existing reviews. The direct proof path remains available with dispatch stopped. Report starts, evidence, acceptances, flags, external cursors, next owner and timed default once per hour. Address urgent blocks immediately. The [generated closure text](https://github.com/banodoco/astrid-dev/issues/3122#issuecomment-7726519231) misstated deletion. Both PR source refs still exist. Corrections on #2449/7726454312 and #2824/7726454256 preserve them.
 
-## Round 2 and next checks
+## Changes
+
+The four rulings below assign the next proofs. This record refreshes the generated plan snapshot from the existing task rows. The Optimiser owns recurrence prevention. No role guidance changed.
+
+## Round 2
 
 | Follow-up after the window | Verified result or next gate |
 | --- | --- |
@@ -36,4 +42,10 @@ No live unanswered decision over one hour or repeated worker start was found. Fi
 | [Qualification](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7726353393) | Same-thread wake at 06:47:32 and gap list #2757/7726407549 verified. App E2E 49448469179 vs 47132893920 counts 87 vs 103 failure occurrences across 82 vs 98 distinct titles. Five titles each cover two profiles. Keep all ten blocked cases, 16 mapped roadmap results and raw Agent absences. |
 | Lead | Rechecked #809 push 49438132636 and 49438133148 vs 49399105590 and 49399105292. Two new CI, one new Lanes and one authorized absence each. #812 push vs #809 has zero new and zero missing in each. Current terminal marker still fails vs 74bc53fe and also failed on served 47052288252. These later comparisons do not retroactively qualify the merges. |
 
-**Next** Lead hourly at 07:37 UTC, queue check at 11:37, last eligible merge at noon, declare actual heads and installation pins by 14:00. Next deep review at 12:45. Retain branches and spent attempts. No forward push, production pin, spend, publication, rollout or QP-4 GO. Native legs remain unqualified pending hardware. No new owner decision requested.
+## Owner questions
+
+The owner has already settled routing, spending, the cutoff and unavailable hardware. No new decision requested.
+
+## Next
+
+Lead hourly at 07:37 UTC, queue check at 11:37, last eligible merge at noon, declare actual heads and installation pins by 14:00. Next deep review at 12:45. Retain branches and spent attempts. No forward push, production pin, spend, publication, rollout or QP-4 GO. Native legs remain unqualified pending hardware.
