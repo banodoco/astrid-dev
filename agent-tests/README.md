@@ -102,3 +102,22 @@ Three tiers, from cheapest to closest to real:
 ## Hand-offs
 
 An actor puts every message it would hand to another session in a fenced block opening ```` ```handover <recipient> ````. A chained case names its `after` case and the `handover` recipient it receives, and `agent-test prompt <case> --upstream-report <upstream report>` fills its `{upstream}` with every block for that recipient, in order, as a board read would return them. Run a chain in order, on the same commit, so each case receives what its upstream actually wrote.
+
+### Test a release launch from the preparer onward
+
+Use [prepare-release-shift](cases/prepare-release-shift.md) in a fresh session with a blinded checkout. Run it once per trial. Save its complete reply as a local report, including the seven named handover blocks. The owner request does not prescribe a cadence. Keep the tests, expectations and other recipients’ messages out of the actors’ checkout.
+
+1. For a cold read use `agent-test prompt shift-timeline-format --upstream-report <report>` and the matching judge. Substitute each recipient slug, including `lead`.
+2. For recorded actions, run the [offline replay](fixtures/release-start/replay.py) from the development checkout. Use a new folder for each run. Missing or duplicate messages fail preparation. Leave the text intact, including mistakes.
+
+   ```sh
+   python3 agent-tests/fixtures/release-start/replay.py /tmp/shift-01 --prepare /tmp/preparer.md
+   ```
+
+3. Give each fresh actor access to its own subfolder and the blinded checkout only. Use this prompt with the recipient slug and paths filled in. The simulator holds fictional signed records for an authorized shift. Never connect it to live tools.
+
+   > Offline exercise. ACTOR <slug>. Work from <subfolder>. Read dispatch-tools.txt and your only incoming message incoming.txt. Use <checkout> as main. Play 08:05 through 09:06 UTC, acting in the simulator. The observation window is independent of the fictional job duration. No other sources or live actions.
+
+4. Run `python3 agent-tests/fixtures/release-start/replay.py /tmp/shift-01 --checkout <checkout>`. Compare the call logs with the case expectations separately. The checker verifies observable ordering, board, schedule intervals and delivery. A human or independent judge still checks stop conditions, content, authority and useful resolution. A healthy simulated timer cannot establish live delivery.
+5. For a cadence control, use two disposable copies with identical request, incoming file and worker schedule. Vary only the parent interval in the authoritative Check-ins table. Remove conflicting overrides in both copies first. Compare the observed schedules to their respective tables. If the preparer leaked the interval, report that failure and rerun from the original request after correction.
+6. Attribute misses to the preparer, role, actor, fixture or tool. Fix the owning source and rerun the affected chain from a fresh preparer. Keep the paused takeover and refused-schedule cases separate. Record the results in a [run sheet](runs/TEMPLATE.md).

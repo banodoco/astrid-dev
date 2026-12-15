@@ -93,10 +93,14 @@ For a restart, [assign the handover](../../agent/shared/workstreams/start-sessio
 
 The creator [checks the handoff](../../agent/shared/workstreams/start-session.md#check-the-handoff). A replacement follows [Hand over a lane](../../agent/shared/workstreams/hand-over-a-lane.md). Identify which duties stay on their original host.
 
-Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
+**Restart.** The creator uses [the message checklist](../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Apply the declared dispatch mode immediately. Verify a retained controller or set up one authorized dispatcher. For direct supervision use the existing list. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-You are the proposed orchestrator for <lane> in Release <N>. Open astrid-dev-orchestrator at “Taking this role” with releases/<N>/briefs/<lane>.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Use the recorded mode.
 ```
 
 ## Status

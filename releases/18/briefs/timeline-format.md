@@ -4,7 +4,7 @@
 **Releases:** 18
 **State:** running — suspended by the [Release 18 pause](../../18.md#rulings). No claims, starts, timers or spending while paused.
 **Go:** Owner, 12 Dec 2026, independent Plan 129 through OCD-12 with public `banodoco/teimlein` and free hosted CI. The Lead moved the scoped Agent work for 12 and 17 here on 13 December under owner delegation. Follow the [separate rulings](#standing-rulings) on writes, merges and X spending. Recover from the [pause inventory](#recovery) only after authorized resume. No migration or publication.
-**Orchestrator:** Claude Code Opus session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-format-orchestrator`, and `timeline-format-deployer-manager` for dispatch. Planning moved at the [23:34 UTC HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662081279) on 12 Dec 2026 (Lead [decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7661943453)). Execution moved at the [dispatch HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662517383) at 00:05:42 UTC on 13 Dec, under the owner's go and the Lead's [execution decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662404484), acknowledged with a matching preview in [STATUS](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662575720). That covers dispatch and reservations on [#4075](https://github.com/banodoco/astrid-dev/issues/4075), proof acceptance, verified merges into Teimlein `release/18/plan-129` only, and Plan 129's X ledger (USD 1,000, separate from Release 18's). Check-ins every 15 minutes. The same Claude session takes read-only preparation under the [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304). The Codex reminder is off. No automatic rollback or restart.
+**Orchestrator:** Claude Code Opus session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-format-orchestrator`, and `timeline-format-deployer-manager` for dispatch. Planning moved at the [23:34 UTC HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662081279) on 12 Dec 2026 (Lead [decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7661943453)). Execution moved at the [dispatch HANDOVER](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662517383) at 00:05:42 UTC on 13 Dec, under the owner's go and the Lead's [execution decision](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662404484), acknowledged with a matching preview in [STATUS](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7662575720). That covers dispatch and reservations on [#4075](https://github.com/banodoco/astrid-dev/issues/4075), proof acceptance, verified merges into Teimlein `release/18/plan-129` only, and Plan 129's X ledger (USD 1,000, separate from Release 18's). Release 18 parent check-ins are hourly from restart. The same Claude session takes read-only preparation under the [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304). The Codex reminder is off. No automatic rollback or restart.
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, reading exact ranges under the [review workstream](../../../agent/roles/manager/review.md); it replaces native Astra from the execution move (owner, 13 Dec 2026). RS1 and R limits are unchanged.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
 
@@ -56,7 +56,7 @@ Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../..
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 15 min | Reconcile E1, handoffs, waits and proofs. Apply [D15](#editing-and-otio) to Plan 129 only | Lane closes or pauses |
+| Parent check-in | 60 min | Reconcile E1, handoffs, waits and proofs. Apply [D15](#editing-and-otio) to Plan 129 only | Lane closes or pauses |
 | Programmatic dispatch | When authorized, every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
@@ -95,7 +95,7 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
   The owner approved a **separate USD 1,000 cumulative ceiling** for Plan 129 X cards on Modal, including retries and failed calls. This is the only exception to earlier no-spend rulings. It is independent of the three other lanes in [#4355](https://github.com/banodoco/astrid-dev/pull/4355). No reset on restart or handover. Ember and hosted proof must remain free.
 
-- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The Codex parent supervises every 15 minutes. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
+- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original parent interval was superseded by the [hourly restart ruling](../../18.md#rulings). N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
 
 - **Placement only:** the complete independent build belongs here. Product integration belongs to [Release 19](../../19/briefs/timeline-integration.md) (owner, 11 Dec 2026).
 
@@ -120,10 +120,14 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
 Prepare a Codex Terra successor for the owner’s personal launch as `timeline-format-orchestrator`. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist), [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing R18 duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve its separate Release 19 watch, worker bindings and review limits. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
 
-Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
+**Restart.** The creator uses [the message checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-You are the proposed orchestrator for timeline-format in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-format.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-format.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
 ```
 
 ## Status

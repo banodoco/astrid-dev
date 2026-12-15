@@ -61,9 +61,9 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Orchestrator | 15 min | Reconcile holders, proof, blockers, permits and due native handoffs | Lane paused or done |
+| Orchestrator | 60 min | Reconcile holders, proof, blockers and permits. Check throughput, delays and the next action. Handle urgent and native handoffs immediately. | Lane paused or done |
 | Dispatcher | 15 min | Independent Ember passes only after supervised proof. Share state and locks. | Hold, expired permit or done |
-| Zoom-out | 1 hour | Separate throughput check. Identify avoidable waits, bottlenecks, root cause and next action. | Lane paused or done |
+| Zoom-out | off | Throughput is part of the hourly report. | — |
 
 ## Roles
 
@@ -115,10 +115,14 @@ The original seven-plan scope below predates the [lane move and pause](../../18.
 
 Prepare a Codex Terra successor for the owner’s personal launch as `portable-generation-orchestrator`. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist), [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve Codex review and recovery duties and the existing worker bindings.
 
-Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
+**Restart.** The creator uses [the message checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-You are the proposed orchestrator for portable-generation in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/portable-generation.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
 ```
 
 ## Status

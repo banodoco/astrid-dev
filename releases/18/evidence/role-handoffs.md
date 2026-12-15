@@ -2,7 +2,7 @@
 
 15 December 2026 · [Release](../../18.md#lanes) · [Sequencing review](restart-review.md)
 
-**Start here.** Check the [current release ruling](../../18.md#rulings) first. For a restart use [the handover instruction](#lead-succession) first. The seven read-only prompts are optional assessments. They leave everyone on standby. The owner personally sends operational launches after the required checks.
+**Start here.** Check the [current release ruling](../../18.md#rulings) first. For a restart use [the handover instruction](#lead-succession) first. For an authorized shift use the [launch checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery) for every recipient. The owner personally sends operational launches after the required checks.
 
 | Who is changing? | What to use |
 | --- | --- |
@@ -42,7 +42,7 @@ The owner’s selected Codex hosts are GPT-6.3 Astra for the Lead and GPT-6.1 Te
 
 ## Lead succession
 
-**First message for an assigned transfer.** The owner sends this to the intended Astra Lead if granting the listed permissions. Confirm the recipient on the cloud host first.
+**While paused, for an assigned transfer only.** The owner sends this to the intended Astra Lead if granting the listed permissions. Confirm the recipient on the cloud host first.
 
 > Own the Release 18 Lead transfer now. First set or reuse one hourly handover reminder in this chat until the earliest of transfer, four hours from now or cancellation. Check that the reminder includes all three stop conditions. Give me the ID, next fire and stop condition now and verify the actual wake when due. If refused, tell me immediately with a named fallback and UTC check time. Continue independent work. Open astrid-dev-leader at “Taking this role” with releases/18.md on main and follow “Own the handover”. You may refresh and repair your local setup and prepare records changes. Use releases/18/evidence/board-actions.md and check only changes and outstanding decisions. Verify prior stops, machine-only work and queue custody. Return the evidence, what you resolved and the next step for each lane. Keep production paused, preserve spending limits and Release 17 gates. I send the launches.
 
@@ -56,7 +56,7 @@ Use [Take over as Lead](../../../agent/roles/leader/take-over-as-lead.md). Recon
 
 ## Lane orientation
 
-For an assessment choose the exact row and use the read-only message in that brief’s **Launch** section. For an assigned transition follow [Own the handover](../../../agent/shared/workstreams/take-a-role.md#own-the-handover). The message must identify the lane and its full brief path even when copied alone. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
+Use each row to find the exact brief. At activation use its **Launch** instructions and verify the first action. For an assigned transition follow [Own the handover](../../../agent/shared/workstreams/take-a-role.md#own-the-handover). The message must identify the lane and its full brief path even when copied alone. With just “an orchestrator for Release 18”, ask which lane before choosing any brief.
 
 | Lane and exact brief | Handoff and first evidence |
 | --- | --- |

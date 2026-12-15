@@ -30,7 +30,7 @@ For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the 
 | Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. Withhold operational launch until verified and authorized. |
 | Vacant seat | Verify the first appointment and any planning-only limits. Withhold operational launch until verified and authorized. |
 
-**Assessment or standby only.** Give the owner the exact read-only orientation in the brief’s Launch section if requested. For older briefs with only an operational line, adapt the read-only line with the exact role skill and brief path. Expect a reply in chat. Withhold the operational launch.
+**Assessment or standby only.** Only for an explicit assessment, ask for a read-only reply with the exact role skill, brief, authority and next permitted action. This does not start a transfer or a shift.
 
 **First authorized start or verified replacement.** Verify appointment, any transfer, scope and go, then use [setup and the launch table](#set-up-an-authorized-session). The owner personally sends a Lead or lane launch.
 
@@ -98,6 +98,13 @@ Use this sequence, P1 to P5, when the owner is starting a plan's manager outside
 
 The owner sends launches personally. While the owner's go is Pending, an explicitly idle placeholder may exist, but no launch line is issued and no work starts until both gates pass. A hosted Codex manager's start message addresses a bounded delegate; it does not change the accountable host recorded in `Run start`.
 
+### Check each message before delivery
+
+- Match one destination, current main revision, role, brief, board, sender and duty. Check each enabled depth, interval and stop condition against the authoritative Check-ins table. Point the recipient there without copying its values. Include the verified controller state or direct mode. Check returned schedules against the table again after delivery. Refresh stale installed skills from that checkout. A cleared chat can retain a running job.
+- Separate a transfer during a pause from an authorized shift. Give the transfer an owner and a next contact. For an authorized shift copy the complete four-part launch below. Never send an assessment as either.
+- Read the launch as a new recipient. Can they identify their first action, where to report and which process admits work? Require their own schedule receipt and immediate STATUS. For automated lanes require setup or verification of the **dispatcher** on the first turn and evidence of its first eligible delivery or the specific hold. For direct lanes require the first eligible action on the existing list. The Lead verifies coverage across both modes.
+- For a group, compare the outgoing texts to the roster. After delivery verify results against the same roster. A timer ID alone leaves dispatch unverified. A quiet lane reports its reason and next check. Follow up on missing receipts now and verify future wakes when due.
+
 ### Set up an authorized session
 
 1. **Check the brief first.** Fetch `origin/main` and confirm the brief is there. Then:
@@ -140,7 +147,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Verify the appointment, any transfer and the current pause before acting. Resolve open board decisions now within your authority. Keep independent work moving. Scoping, opening a release and launching a lane are separate decisions.
-   - On authorized launch set a separate schedule for each required check-in depth. Send first STATUS on the Lead board immediately with next fires and stop conditions. Verify actual wakes. Read boards by cursor and report hourly. Compare pulse and flow with receipts and direct lanes. Trace delays and own shared decisions and dispatcher repairs until affected lanes prove recovery.
+   - At launch set or reuse separate schedules for Hourly, Zoom-out and Deep as enabled in the release Check-ins table. Verify all IDs. Send STATUS immediately on the Lead board with IDs, next fires and stop conditions. Verify each lane has a working dispatcher or direct supervision and evidence of an admission or specific hold. Chase gaps now. Verify actual wakes when due. Read boards by cursor and report hourly. Compare pulse and flow with receipts and direct lanes. Trace delays and own shared decisions and dispatcher repairs until affected lanes prove recovery.
    ```
 
    **Lane orchestrator:**
@@ -148,8 +155,8 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Read the release first, then your exact brief. Verify authority, transfer and dispatch mode. Preserve existing work and schedules.
-   - Follow the dispatch mode in your brief. For programmatic work open Orchestrate a dispatcher lane. Verify the existing host first. Follow Launch the queue for a new queue. The dispatcher admits tasks unattended between your checks. Check receipts at your own cadence, on urgent events and during supervised native handoffs.
-   - Verify your own wake first. Send first STATUS before admission. Work through open board posts now. Report hourly to the Lead on your lane board even when quiet. Trace delays, clear local waits and keep independent work moving. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   - Open the brief’s Check-ins table before scheduling. Set or reuse the parent check-in at its own interval and stop condition. The worker interval never sets your wake. Post both initial and hourly STATUS on your own lane board, addressed to the Lead. Include the returned ID, next fire and stop condition in the first STATUS now. Use the Lead board for escalations. Confirm the actual wake when due. Work through open board posts now. Report even when quiet. Trace delays, clear local waits and keep independent work moving. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   - After first STATUS, set up or verify dispatch immediately. For programmatic lanes follow Launch the queue in Orchestrate a dispatcher lane. For a retained controller check status and the next receipt without executing a competing pass. For a new one preview, preflight, execute with limit one and reconcile delivery before enabling repeats. For direct lanes take the first eligible action on the existing list immediately, before the next wake. Report a specific hold and pursue its resolution if nothing can start.
    ```
 
    **Manager or Qualifier:**
