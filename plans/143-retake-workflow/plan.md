@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** steerable-motion-orchestrator
 
 **Estimate:** 3–6 engineering days
 

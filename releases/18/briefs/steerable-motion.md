@@ -3,8 +3,8 @@
 **Lane:** steerable-motion
 **Releases:** 18
 **State:** prepared — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
-**Go:** Conditional, [owner, 15 Dec 2026](../../18.md#rulings). “Resume eligible work across all six after handoff and checks, keeping Release 17 gates and spending limits”. Remain prepared until Release 17 Final, verified appointment, Release 18 resume, running state and personal launch. No worker, timer or spend from this record.
-**Orchestrator:** route S, session unassigned, signing `steerable-motion-orchestrator`. Owns cross-repository migration, pins and installed proof.
+**Go:** Conditional [owner direction](../../18.md#rulings). Personal appointment received. Activation needs Release 17 Final or a specific owner exception, verified custody and exclusions, scoped RESUME, a running brief and lane go. No early activation.
+**Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d425-6f58-83eb-9c72-97f5a6d34047) (`6b20d425-6f58-83eb-9c72-97f5a6d34047`), signing `steerable-motion-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259) on 15 Dec 2026. First appointment for cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
 **Board:** `board: lane steerable-motion`, open and link at launch.
 
@@ -139,9 +139,9 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 ## Launch
 
-First appointment on Codex Terra. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist) and verify the Lead’s registration. Keep the Release 17 H3 duty separate.
+The owner personally appointed this thread for recovery and directed eligible work once custody, exclusions and scoped RESUME are verified. No repeat request for appointment. Reconcile the integrated H3 donor including Agent #797 before EX-1. Keep Release 17 H3 ownership separate. Prepare one dispatcher and open the board only at activation.
 
-**Restart.** The creator uses [the message checklist](../../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all worker, review and spending limits.
 
 **First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
 

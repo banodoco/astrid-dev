@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** steerable-motion-orchestrator
 
 **Estimate:** 12–21 engineering days plus separately authorized GPU time
 

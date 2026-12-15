@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW3SABzR8hdbAU5mw5P
+**Owner:** timeline-fit-orchestrator
 
 **Estimate:** 5–9 engineering days provisionally, including two for reproductions and compatibility checks.
 
-**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and owner launch. Confirm the sharing default and backup exception in D1.
+**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and scoped RESUME. Confirm the sharing default and backup exception in D1.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 

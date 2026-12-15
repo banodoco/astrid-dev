@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** steerable-motion-orchestrator
 
 **Estimate:** 11–20 engineering days including 1–2 for cleanup and 2–4 for workflow isolation, preflight and installed author proof
 
