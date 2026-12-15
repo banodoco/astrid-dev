@@ -2,7 +2,7 @@
 
 **Lane:** timeline-fit
 **Releases:** 18
-**State:** running — suspended by the [release pause](../../18.md#rulings). No workers or timers during transfer.
+**State:** paused — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
 **Go:** owner, 13 Dec 2026: the owner asked the Release 18 Lead to bring this lane into Release 18 with a Sonnet orchestrator: "id like to create a new orchestrator - sonnet level - who's deploying the tasks in this lane … it should be muse ember 1.1 for normal, glm 5.4 for xhard, and opus 5.5 for shard" ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), under the owner's standing permission to the Lead; recorded by `release-18-lead`. The go confirms the [scope request](https://github.com/banodoco/astrid-dev/pull/4428), its defaults and its four review limits, and covers this brief as written. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
 **Orchestrator:** hosted: a Claude Code cloud session on Claude Sonnet 5.5 in the owner's worker cloud environment, created by the Release 18 Lead, signing `timeline-fit-orchestrator`; the same session holds the deployer role and dispatches the lane's tasks through the programmatic dispatcher; session `session_011EzfW3SABzR8hdbAU5mw5P` (created 13 Dec 2026 03:14 UTC).
 **Reviewer:** a fresh independent read-only Claude Opus 5.5 subagent per stop, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).

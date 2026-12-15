@@ -2,7 +2,7 @@
 
 **Lane:** fixes
 **Releases:** 18
-**State:** running — suspended by the [release pause](../../18.md#rulings). No workers or timers during transfer.
+**State:** paused — [Portable-only RESUME](../../18.md#rulings) excludes this lane. Continue assigned recovery and resolve blockers. No operational starts until separate scope and go.
 **Go:** owner, 13 Dec 2026: standing permission to the Release 18 Lead to do whatever the release needs ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), recorded by `release-18-lead`. The go covers this brief as written: its routes, limits, Muse window, GLM ceiling and the Early start and Harm fixes rulings. Bring-ins of Release 17 fixes follow the Release 17 bring-ins ruling; anything beyond it comes to the Lead. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
 **Orchestrator:** route S, hosted: a Claude Code cloud session on Claude Opus in the owner's worker cloud environment, created by the Release 18 Lead, signing `fixes-orchestrator`; session `session_011EzfW16ibb8RYtBH7rbQCN` (created 12 Dec 2026, specifying the lane with the owner).
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
