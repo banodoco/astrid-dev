@@ -231,7 +231,7 @@ The triage's sixth cause group, CLI and SDK message and hint polish (#3284, #329
 | --- | --- | --- | --- |
 | A665 #665 | [Agent bd01c7be0](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-7678121854) | Unknown-model recovery changes the contract | Hold for owner scope, no merge |
 | P1411 #1411 | [App e93079e](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-7676357845) | Rejected vendored edit changes render output | Owner decides preview and render behavior |
-| P838 #838 | [App 053ae51](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7677813902) | Trim needs a Runtime operation | Lead decision pending on R19 deferral, no document patch |
+| P838 #838 | [App 053ae51](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7677813902) | Trim needs a Runtime operation | Parked. No document patch. Owner decides placement of the Runtime operation proposed for R19 |
 | A1873 #1873 | [Agent 9cd1cc65b](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7676464898) | Revision digest migration | R19 design, only D1873 this release |
 | R2862 #2862 | [No branch](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7677752876) | Export purpose, retention and reference-aware deletion | R19 design, only D2862 this release |
 | #610, #896, #907, #948, #955, #975, #1017 | Triage Follow-up | Plan 55 phases outside the Release 18 LS-7 slice; Plan 55 is out of Release 18 | Plan 55 when it is scheduled |
