@@ -25,15 +25,15 @@
 **Claims left (Plan 136, carried into the plan PR and qualification):**
 
 - App clients at or before `ddea1744` show and play the cut-off part of a shortened use. There is no reader fence (decision (b)).
-- Agent or SDK writers at or before `a70022ae4` lengthen a cut last use back to its content on checkout save, publish or `timeline.restructure` (RS1.2). The Lead should confirm this is covered by the same no-fence ruling.
+- Agent or SDK writers at or before `a70022ae4` lengthen a cut last use back to its content on checkout save, publish or `timeline.restructure` (RS1.2). The Lead confirmed this is covered by the same no-fence ruling (decision (b), [15 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7738853014)); it remains a claim left.
 - A cut on a stored chapter film (`timeline_restructure.flatten` and `split`) is not covered.
 - A window that is not a whole millisecond (for example on 24000/1001 or 30000/1001 timelines) is refused, not rounded.
 - Decoded audio samples, mounted editor interaction, retry and undo are proven only in TF-1 on the installed build.
 - V7 and the bus rules are carried to R19.
 
-**Release-notes limitation (older App):** "Shortening one use of a shot that appears more than once needs this Astrid release on every computer that opens the project. An older Astrid app still opens the project, but it shows and plays the part you cut off, and saving there may lengthen that use again. Update Astrid on every computer before sharing such a project or a transfer archive made from it."
+**Release-notes limitation (older App, command line and SDK):** "Shortening one use of a shot that appears more than once needs this Astrid release on every computer that opens the project. An older Astrid app, or an older Astrid command-line or SDK version, still opens the project. The older app shows and plays the part you cut off; saving, publishing or restructuring there may lengthen that use again. Update Astrid on every computer before sharing such a project or a transfer archive made from it."
 
-**Trigger to revisit (b):** any Plan 137 transfer test (ARC rows) in which an install at or before App `ddea1744` imports an archive containing a cut use. The orchestrator then returns the fence question to the Lead before Release 18 qualification.
+**Trigger to revisit (b):** any Plan 137 transfer test (ARC rows) in which an install at or before App `ddea1744` imports an archive containing a cut use. The orchestrator then returns the fence question to the Lead before Release 18 qualification. Also return any evidence that an older Agent or SDK outside an installed build writes a post-cut project ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7738853014)).
 
 **Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
