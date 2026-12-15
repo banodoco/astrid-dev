@@ -24,7 +24,7 @@ Deep check-in as release-17-lead: follow agent/shared/workstreams/check-in.md an
 
 **Deep review at 00:45, 06:45, 12:45 and 18:45 UTC.** This is the single six-hour review for this release. Use fresh independent read-only reviewers for Core, Dependable, H3, qualification and the Lead. Review six hours of posts, receipts, task rows, PRs and actual outcomes. Find blockers shared across lanes, questionable retries and authority gaps. Rank the three highest-impact corrections. Post each lane’s RULING on its issue and a DEEP REVIEW on #2696. Own and verify the corrections.
 
-**Host capabilities.** Check the release’s helper routes on the actual host. If required Opus review or native S execution is unavailable, keep the affected work held, name the gap and ask the owner for a supported route. Continue authorized work. Preserve spending restrictions and exact-SHA publication approval. No RunPod or paid GPU.
+**Host capabilities.** Check the [current workers and helpers](../17.md#release-17-worker-routes) on the actual host. If required Astra high review, native S execution or Muse Ember helpers are unavailable, keep the affected work held, name the gap and ask the owner for a supported route. Continue authorized work. Preserve spending restrictions and exact-SHA publication approval. No RunPod or paid GPU.
 
 ## What is not in the records
 
