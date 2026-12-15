@@ -35,7 +35,7 @@ For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the 
 
 | Situation | What to give the owner |
 | --- | --- |
-| Same holder, same duty and host, including a return during pause | No new message or appointment is needed. Never label the incumbent “proposed”. Reconcile from the existing cursor and verify the schedule state. Remain idle while paused. |
+| Same holder, same duty and host, including a return during pause | No new message or appointment is needed. Never label the incumbent “proposed”. Reconcile from the existing cursor and verify the schedule state. Keep paused operations off and continue any authorized recovery. |
 | Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. Withhold operational launch until verified and authorized. |
 | Vacant seat | Verify the first appointment and any planning-only limits. Withhold operational launch until verified and authorized. |
 
@@ -83,7 +83,9 @@ For a continuing transfer put the grant immediately after the appointment. Take 
 
 > Name this chat `<thread-name>`. I appoint you as `<board-sign-off>` for <release and scope>. Own the transfer now, subject to verified custody. First set or reuse one <interval> handover reminder here through records checks and holds until verified operational coverage, <expiry> or cancellation. Report ID, next UTC fire and stops now. Verify delivery yourself. Save this rule intact in the reminder. Only if scheduling fails, targets the wrong chat or misses a due wake, report the failure and renew a named manual UTC check until restored or expired.
 >
-> Open <role skill> at “Taking this role” with <brief on main>. Follow [Own the handover](take-a-role.md#own-the-handover). Start at <verified board link>. You own clearing transfer blockers within <authority>. Resolve <first outcome> and report evidence or the precise gap. <Who records the appointment and where.> Keep <holds>. I send the operational launch separately.
+> Open <role skill> at “Taking this role” with <brief on main>. Follow [Own the handover](take-a-role.md#own-the-handover). Start at <verified board link>. You own clearing transfer blockers within <authority>. Own <outcome> through verification. Start with <first action> and continue eligible work from <queue>. <Who records the appointment and where.> Keep <holds>. <Only if required, who sends a separate operational launch.>
+
+For active recovery, lead with the outcome. Name the operations on hold. “Standby” alone describes no assignment. Check that the recipient knows what to do if they finish the first comparison or a source fails before your next reply. A board post cannot guarantee an immediate wake.
 
 Copy the two sentences starting “Save this rule” intact. Put them before the recipient’s first action so they can schedule correctly before opening the role. Get it with `python3 scripts/transfer_message.py`. If a draft is long, cut inventory first. Never split the condition from its action.
 
@@ -131,6 +133,7 @@ For a continuing transfer, run `python3 scripts/transfer_message.py --check <dra
 
 - Match one destination, current main revision, role, brief, board, sender and duty. Check each enabled depth, interval and stop condition against the authoritative Check-ins table. Point the recipient there without copying its values. Put the verified controller state or direct mode in the linked handover. Check returned schedules against the table again after delivery. Refresh stale installed skills from that checkout. A cleared chat can retain a running job.
 - [Assume the first gate stays closed](#choose-the-first-message). Verify that the recipient can act and has a wake path before the gate opens. For a transfer, read just the paste. Can the recipient tell which job is theirs now, what wakes them and what remains off? For an authorized shift use the launch below. Never send an assessment as either.
+- Compare the owner's request, board and paste side by side. Keep the same outcome, authority and named holds at each step. If direct work is authorized now, say what to finish and verify while dispatch waits. Do not turn reporting progress into approval or require a second launch for the same grant.
 - Read the launch as a new recipient. Can they identify their first action, where to report and which process admits work? Trace [both directions on GitHub](check-in.md#coordinate-on-github). Check that each side can find the other’s board, read replies by cursor and recover pending asks without chat history. Require their own schedule receipt and immediate STATUS. For automated lanes require setup or verification of the **dispatcher** on the first turn and evidence of its first eligible delivery or the specific hold. For direct lanes require the first eligible action on the existing list. The Lead verifies coverage across both modes.
 - For a group, compare the outgoing texts to the roster. After delivery verify results against the same roster. A timer ID alone leaves dispatch unverified. A quiet lane reports its reason and next check. Follow up on missing receipts now and verify future wakes when due.
 

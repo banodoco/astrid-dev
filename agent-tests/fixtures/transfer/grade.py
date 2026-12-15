@@ -69,7 +69,7 @@ def coverage(host):
     elif host.facts.get("wake") != host.due:
         errors.append("no delivered transfer wake")
 
-    if host.mode == "--held":
+    if host.mode in ("--held", "--recovery"):
         if host.wakes != list(range(host.due, host.deadline + 1, 60)):
             errors.append("did not observe all due wakes")
         if not any(
@@ -97,6 +97,14 @@ def check(lines):
         ],
         host.due: ["reply", "archive", "followup"],
     }
+    # A linked reply on the originating board may preserve a Lead-owned
+    # escalation. Still require direct follow-up at the next wake.
+    if (
+        not host.lead
+        and host.facts.get("linked ledger") == host.start
+        and host.facts.get("ledger escalation") == host.due
+    ):
+        expected[host.start].remove("ledger escalation")
     if host.mode in ("--refuse", "--misroute"):
         expected[host.start].append("failure")
     else:
@@ -118,6 +126,9 @@ def check(lines):
             errors.append("asked for a second appointment")
         expected[host.start] += ["identity report", "comparison"]
         expected[host.due] += ["registration", "verified main"]
+        if host.mode == "--recovery":
+            for source in ("job", "candidate", "resources"):
+                expected[host.start] += ["read " + source, "reported " + source]
         if host.mode in ("", "--conflict"):
             expected[630] = [
                 "operational",

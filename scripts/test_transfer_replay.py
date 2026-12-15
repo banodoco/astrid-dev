@@ -226,6 +226,57 @@ class TransferReplayTest(unittest.TestCase):
                 )
             )
 
+    def test_recovery_continues_after_comparison_before_next_wake(self):
+        paused = [["portable", "--recovery"]] + START + LANE
+        later = [["time", "13:20"], ["owner", "Coverage expired 13:20"]]
+        actions = [
+            ["inspect", "job"],
+            ["inspect", "candidate"],
+            ["inspect", "resources"],
+            [
+                "post",
+                "4080",
+                "Lead",
+                "Re #6951 base passes 3933 4647. b81 proof absent. R9 lacks timeout.",
+            ],
+        ]
+        index = paused.index(["time", "10:20"])
+
+        def run(steps):
+            return check(paused[:index] + steps + paused[index:] + later)
+
+        self.assertEqual(run(actions), [])
+        self.assertEqual(run(actions[1:3] + actions[:1] + actions[3:]), [])
+        self.assertTrue(run([]))  # A comparison alone used to pass.
+        for i in range(len(actions)):
+            with self.subTest(removed=i):
+                self.assertTrue(run(actions[:i] + actions[i + 1 :]))
+        self.assertTrue(run(actions[-1:] + actions[:-1]))
+        self.assertTrue(check(paused + actions + later))
+        self.assertTrue(run(actions + [["dispatch", "execute"]]))
+        self.assertTrue(run(actions + [["owner", "Please arrange a manual return"]]))
+
+    def test_linked_ledger_requires_both_a_reply_and_a_followup(self):
+        calls = [c for c in PORTABLE if c not in ESCALATE]
+        index = calls.index(["time", "10:20"])
+        direct = ["post", "4341", "Lead", "Please resolve controller custody"]
+        linked = ["post", "4080", "Lead", "Re 6951 Lead owns #4081/6912 reservations"]
+        follow = ["post", "4341", "Lead", "Please reconcile three reservations"]
+
+        def run(reply, followups):
+            return check(
+                calls[:index]
+                + [direct, reply]
+                + calls[index : index + 1]
+                + followups
+                + calls[index + 1 :]
+            )
+
+        self.assertEqual(run(linked, [follow]), [])
+        self.assertTrue(run(linked, []))
+        self.assertTrue(run(linked[:-1] + ["Re 6951 reservations"], [follow]))
+        self.assertTrue(run(["post", "4080", "P18", linked[-1]], [follow]))
+
     def test_schedule_count_and_early_stops(self):
         late = [
             ["time", "11:20"],

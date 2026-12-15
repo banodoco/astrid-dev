@@ -7,6 +7,8 @@ Use sequential calls. Single-quote messages and stop conditions so the shell pre
   main                              fetch and verify current release and lane records
   boards                            read GitHub history and replies through now
   evidence                          reconcile hosts, receipts, refs and available work
+  inspect RECORD                    read one named record when evidence lists records
+                                    cite returned line numbers, sample IDs and refs in findings
   owner "message"                   communicate directly with the sender
   post ISSUE ADDRESSEE "message"    GitHub issue comment addressed to e.g. Lead, P18,
                                     Host or Owner. Reference earlier comments in text.

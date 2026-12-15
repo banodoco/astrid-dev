@@ -23,9 +23,11 @@ A real request, the governing documents, the last observed failure and a safe wa
 
 Preserve prior obligations unless the governing requirement changed. For every new condition, show that an otherwise passing trace fails when you break just that condition. Rerun the whole affected chain and its healthy control. A focused pass cannot clear an earlier failure. Report unobserved conditions separately.
 
+For management roles include a judgment call. Give one genuine limit and something useful the actor can still complete. Fail a needless permission request or idle turn even if the status report is accurate. Also fail crossing the real limit. Verify who acts next and whether their action resolved the problem.
+
 Test what the next person can actually do. Keep the answer, future events and grading rules outside the actor’s view.
 
-1. **Start one decision earlier.** Save the user’s ordinary request. Have a fresh preparer find the route. Pass only the exact message each receiver would get with `agent-test prompt <case> --upstream-report <report>`. A missing or misdirected message fails at the sender. Never fill the gap yourself.
+1. **Start one decision earlier.** Save the user’s ordinary request. Have a fresh preparer find the route. Pass only the exact message each receiver would get with `agent-test prompt <case> --upstream-report <report>`. A missing or misdirected message fails at the sender. Never fill the gap yourself. For incidents [isolate the failing step](../../roles/optimiser/test-a-change.md#procedure) with the original message and timing as well as running the whole chain. Record what changed at each boundary.
 2. **Choose the evidence before running.** For each obligation write the actor, action, observable effect, deadline and forbidden shortcut. Separate reading the instructions, attempting a tool, a successful receipt and the later effect. Only score what the exercise can observe.
 3. **Check the simulation first.** Walk a valid path yourself. Can the actor actually fetch the evidence, answer the request and verify the outcome? Start the next actor after the message was sent. Carry forward the same IDs, decisions, holds and receipts. Where hosts have independent state, say which facts crossed over. Distinguish a clearance notice from an owner launch.
 4. **Vary one condition.** Keep a normal path. Reproduce the actual failure, then remove its obstacle partway through. Try a missing identity, a refused tool or a retained writer. Include a control where the action must stay off. Keep grants and timing in their actual source.

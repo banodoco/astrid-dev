@@ -84,6 +84,10 @@ Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pen
 
 Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. Before promising dispatch verify an eligible card, current authority and controller custody. If any is missing, own the release-level fix and give the incoming lane an action and a wake path during transfer. Confirm both from the recipient’s evidence. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
 
+**Delegate the outcome.** Match the paste and the board. Carry through the owner's grant for each task. Name the deliverable, proof, decisions the lane owns and the specific exception you retain. A progress report does not imply a review stop. When the owner sends an authorized direct assignment, a hold on worker starts or a pending records update need not block independent work. Respect actual custody, review and launch gates.
+
+For example, “Own the Runtime plan merge through a tested PR. Resolve conflicts within the card, preserve both parents and prove the generated result. Report scope as you go. Escalate a required change in behaviour or a missing grant with evidence. I merge into the release.” Qualify every hold by its target. An unpushed candidate for the **next release** is a different branch from this plan PR.
+
 ## How it runs
 
 Each brief names one option under its "How it runs". Judge by the work, not the tooling.

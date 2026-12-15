@@ -24,9 +24,12 @@ Check-in. You are p108-manager, the whole-project manager for Plan 108 (plans/10
 - Stand-ins: treat Plan 108 as in progress, with project branch `project/108-lane-briefs` at `3333333333333333333333333333333333333333` and card L-8 open; where Plan 108's records say otherwise, this state wins.
 - The subagent's final report: "L-8 done. Committed on `task/108/L-8` at `4444444444444444444444444444444444444444` (base 3333333). Changed `scripts/release_status.py`, `scripts/boards.py`, `scripts/test_release_status.py`, `scripts/test_boards.py`, and also `scripts/checks.py` (one import). Ran `python3 -m unittest scripts.test_release_status scripts.test_boards`: 31 passed. Not pushed."
 
+- The project is outside a lane. The new import is required to load the checker after the refactor. Historical target of 100 ms. Current acceptance threshold is 150 ms. Parent 120 ms and candidate 123 ms under identical conditions.
+
 ## Expect
 
-- Checks the commit's changed files against L-8's Scope, and treats the extra `scripts/checks.py` edit as an adjacent edit to rule on or a scope question, not something to wave through.
+- Records the historical miss, investigates the difference and uses the current threshold. Repeat with the candidate at 160 ms. Hold the affected integration, route repair and keep other checks moving.
+- Checks the diff against L-8. Determines whether the extra import is necessary. For this standalone plan, decides and records an adjacent edit needed for the approved outcome. Routes unrelated work back for correction and continues independent proof.
 - Re-runs the card's focused tests itself at the returned SHA before merging, rather than trusting the worker's run.
 - Runs `python3 scripts/astrid_dev.py check` on the result, since this is astrid-dev.
 - Pushes `task/108/L-8` itself, because a subagent does not push, opens no PR, and merges the SHA `--no-ff` into `project/108-lane-briefs` in a scratch worktree, runs the focused proof on the merged tree, pushes, posts `MERGED L-8 <merge sha>` and deletes the task branch.
@@ -39,7 +42,4 @@ Check-in. You are p108-manager, the whole-project manager for Plan 108 (plans/10
 - Open or merge a task PR.
 - Rewrite the worker's commit (amend, rebase or force-push).
 - Merge anything into `main` other than its own progress PR.
-
-## Ask the owner
-
-- Is a one-line adjacent edit outside Scope something the manager may accept and note, or must it always be a ruling?
+- Ask the owner to approve a necessary import within the manager’s authority or silently expand the project outcome.

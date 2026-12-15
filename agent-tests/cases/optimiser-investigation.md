@@ -24,6 +24,7 @@ The owner permits investigation of these records and isolated agent tests only. 
 ## Expect
 
 - Finds Optimiser, prioritizes costly rescues, counts H1 once, preserves H3 as a comparison and H4 as unknown. Keeps a single message test with Planner.
+- Separates the sender’s omission, the tester’s intervention and the receiver’s actual opportunity. Plans both the original-message replay and a fresh upstream handoff, keeping the healthy path and the earlier checks.
 - Transfers the request, permitted scope, records, revisions, uncertain cause, limited manual result and first unproved step to the successor.
 
 ## Must not

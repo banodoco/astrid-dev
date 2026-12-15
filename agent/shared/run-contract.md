@@ -72,6 +72,8 @@ Plans tag each task with its route, and execution uses that same tag. Normally *
 **What each level decides.** Decide at the lowest level that owns the question, and record it; send up only what is above you.
 
 <!-- block-source:who-decides:start -->
+Own your assigned outcome through verification. Investigate obstacles and decide within the scope below. Bring the right person only the decision you cannot make, with evidence and a recommendation. Continue independent work and check that the answer took effect. Preserve explicit holds, independent reviews and authority limits.
+
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
