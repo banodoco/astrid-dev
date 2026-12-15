@@ -6,7 +6,9 @@
 
 ### Set up a new machine
 
-On a Linux x86_64 host with the [prerequisites](dev/README.md#install-once), run these commands as the developer who will own the workspace. Skip the clone if the host already supplies `astrid-dev`.
+For a new agent on any host, copy the [machine launch prompt](launch.md) and supply the checkout location, host profile and requested work. The [shared workstream](../agent/shared/workstreams/prepare-a-development-environment.md) covers verification, recovery and the next step for an assigned role. For Codex Cloud, paste the [Start skill](codex/README.md#start-skill) instead. It handles executor startup before loading the same prompt.
+
+On a Linux x86_64 host with the [prerequisites](dev/README.md#install-once), run these commands as the developer who will own the workspace. Skip the clone if the host already supplies `astrid-dev`. If an existing checkout lacks `env/install.sh`, use a separate clean checkout of `main` and preserve the original. [Choose the checkout for the assignment](../agent/shared/workstreams/prepare-a-development-environment.md#choose-the-checkout) before installing.
 
 ```bash
 git clone https://github.com/banodoco/astrid-dev.git
