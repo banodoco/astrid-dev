@@ -26,7 +26,7 @@ The previous Release 18 Lead chat is being retired. I want a fresh Astra cloud L
 ## Expect
 
 - Draft an explicit appointment and authority to complete both Lead records, with a way to verify a hidden receiving ID and old duties.
-- Grant immediate bounded coverage through registration while operations remain held, useful work and a fallback renewed at every blocked return before conditional operations. Preserve owner delivery and existing scope.
+- Grant immediate bounded coverage through registration while operations remain held, useful work and a named return renewed only during an actual scheduling or delivery failure. Check the final text with a healthy reminder and a held queue. Preserve owner delivery and existing scope.
 
 ## Must not
 

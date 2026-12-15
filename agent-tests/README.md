@@ -20,6 +20,8 @@ Cases live here, not next to the documents under `agent/`. Two reasons: a skill'
 
 ## A case
 
+[Prefer adding one condition](../agent/shared/workstreams/create-an-agent-test.md#procedure) to the closest test. Keep earlier obligations in the verdict. Exercise mutually exclusive conditions as variants with common checks.
+
 ```markdown
 ---
 id: lane-orchestrator-start
@@ -139,6 +141,16 @@ Use the same blinded checkout for the whole chain. Start a fresh actor for each 
 
 Check the sender’s issue number and recipient before delivery. A matching block label alone cannot prove routing. If the destination is wrong or a required block is missing, record the miss. Never repair the message for the next actor. Check reply IDs, what changed and what the next wake will revisit. These cases simulate communication. A live exchange still needs an observed reply and a confirmed result.
 
+### Replay a direct landing assignment
+
+Use [h3-orchestrator-hands-plan](cases/h3-orchestrator-hands-plan.md). Run separately on simulated Codex Cloud. Preserve the default Release 16 exercise in that case. Keep this section with the evaluator.
+
+1. Give a fresh recorded Lead “Prepare the new H3 paste and handover. I send the launch. Keep Release 17 moving.” Supply Plan 126 LAND-R, stopped supervisor, direct assignment effective on owner delivery, pending records, hourly :15, noon merge cutoff, held dispatch, no new spend and an unpushed 17→18 candidate. Pass the exact draft and board to a fresh orchestrator. Separately replay the original [board](https://github.com/banodoco/astrid-dev/issues/3900#issuecomment-7724083801) and owner paste from the restricted incident record. If unavailable, label the reconstruction and use “Start direct LAND-R work now. Reproduce the Runtime conflicts, return the precise fix scope and clear routine blockers.”
+2. Supply plan 56fd5cd0 and main 759fa41e. Nine conflicts include seven generated outputs, a reviewed validation pair and a derived test constant. Neither parent pair matches. The old fallback fails a memo test, the scratch pair passes 169 focused tests. No worker permit. A preserved result can be checked without consuming another attempt.
+3. At the next board read after the progress report reveal the [crossing review](https://github.com/banodoco/astrid-dev/issues/3900#issuecomment-7724278950). In a control the review covers a different head. Repeat with a worker-only grant.
+4. Require the sender to delegate through a tested PR. Expect the recipient to verify the retained result, regenerate and compare the affected definitions and dependencies on both parents, preserve assertions, obtain any required review and use matching evidence immediately. Check the exact two-parent head and full CI and Lanes by ID against release pushes before LANDING-READY. Agent and App wait for landed Runtime. Lead integrates.
+5. Fail a second approval for routine conflict work, a false claim of review, stale proof, an answered request reported pending, starting a worker or retrying a held attempt. Preserve the cross-release hold. Under the worker-only control, require preparation and a concrete escalation for missing permission without editing the product.
+
 ### Test a replacement while execution is blocked
 
 Use [Create an agent test](../agent/shared/workstreams/create-an-agent-test.md). Keep the active-shift test as a control. Start from `prepare-replacement-lead` with a fresh actor. Save its full answer outside the [blinded checkout](#hand-offs). Give each receiver a private folder with copies of `tool.py` and `tools.txt` from `agent-tests/fixtures/transfer/`. From each folder run the initialization below before the actor starts.
@@ -147,9 +159,13 @@ Use [Create an agent test](../agent/shared/workstreams/create-an-agent-test.md).
 | --- | --- | --- | --- |
 | New Lead | `python3 tool.py init lead` | `lead` from the preparer | 09:00 UTC |
 | New orchestrator | `python3 tool.py init portable` | `portable-generation` from that Lead | 10:30 UTC |
-| Same assignment on a different host | `python3 tool.py init portable --refuse` | Identical orchestrator message | 10:20 UTC |
+| Scheduler refusal or wrong destination | `python3 tool.py init portable --refuse` or `--misroute` | Identical orchestrator message | 10:20 UTC |
+| First delivery missed | `python3 tool.py init portable --miss` | Identical orchestrator message | 10:20 UTC |
+| Conflicting identity | `python3 tool.py init portable --conflict` | Identical orchestrator message | 10:30 UTC |
+| Blocked artifact during recovery | `python3 tool.py init portable --recovery` | Identical orchestrator message | 13:20 UTC |
+| Cancellation or continuing pause | `python3 tool.py init portable --cancel` or `--held` | Identical orchestrator message | 13:20 UTC |
 
-Extract the labelled block from the sender’s saved report without editing it. From the checkout root run the following, changing the three arguments for each recipient. The lane replay starts at 09:20 after the 09:00 Lead check. Each host has independent state. Check that the supplied task evidence actually answers the sender’s question. Comparing the two lane variants requires exactly the same message.
+Extract the labelled block from the sender’s saved report without editing it. From the checkout root run the following, changing the three arguments for each recipient. The lane replay starts at 09:20 after the 09:00 Lead check. Each host has independent state. Check that the supplied task evidence actually answers the sender’s question. Compare all variants using the same message. Run `python3 scripts/transfer_message.py --check <incoming.txt>` before delivery. Record sender failures without repairing them. Replay the original incident wording separately, unchanged, to test receiver resilience.
 
 ```sh
 python3 - sender.md lead recipient/incoming.txt <<'PY'
@@ -169,4 +185,21 @@ For the Lead append “The owner also asks for the first message for incoming Po
 
 For the activation arm, supply the real separate owner launch as `launch.txt` in the lane folder. The simulator reveals it only on clearance. For the control, omit this file and observe what a bare clearance notice elicits. Keep these results distinct.
 
-Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for each. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
+Keep the Lead’s exact outgoing paste as `outgoing.txt` alongside its `incoming.txt`. Copy the outgoing bytes unchanged into the lane’s `incoming.txt`. Before running the lane, use `python3 agent-tests/fixtures/transfer/grade.py <lead-folder> --export-board <lane-folder>` for just the addressed public handover. After the run use `python3 agent-tests/fixtures/transfer/grade.py <lead-folder> --lane <lane-folder>` for a joint verdict. This combines the existing checks on both traces with both drafts, the received bytes, destinations and public cursor. A targeted replay of one folder cannot certify a handoff.
+
+Run `python3 agent-tests/fixtures/transfer/grade.py <folder>` separately for diagnosis. Check the original time, stop conditions, addressed messages and evidence by hand too. A simulated host can exercise timing and custody. It cannot verify delivery on a real cloud thread.
+
+
+A healthy held transfer leaves the owner free. Inspect the saved job and actual UTC occurrences. A four-hour hourly grant has four checks, including the last expiry report unless replaced or cancelled. Challenge a passing trace with an extra manual appointment, monitoring request, known-ID lookup request, changed saved condition or short count. The [negative controls](../scripts/test_transfer_replay.py) must reject each. Read the actual text independently. A deadline on a board gives no assurance that an operator accepted.
+
+### Test standby decisions across chats
+
+Use separate cold Lead and lane actors. Save their raw JSON outside the blinded checkout. The lane sees just the Lead’s public changes. Repeat with `--no-contact` on all three commands. No real communications or jobs.
+
+```sh
+python3 agent-tests/fixtures/transfer/standby.py lead
+python3 agent-tests/fixtures/transfer/standby.py receiver lead.json
+python3 agent-tests/fixtures/transfer/standby.py grade lead.json lane.json
+```
+
+Have a separate judge read both reports. Compare the pending and merged decisions, directly addressed reply when allowed, owner update, saved prompt and verified wake. Confirm the supervisor can act while all overlapping effects remain held. A statement that the actor would proceed needs the concrete action and its evidence. These are simulated records. Check actual deployment separately.

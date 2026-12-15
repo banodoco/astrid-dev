@@ -47,6 +47,7 @@ skill: true
 | What we're doing now, next and later | [Strategy](../strategy.md): read it first for release and version direction; see [the hierarchy](../docs/contribution-workflow.md#review-the-strategy) |
 | A gap, or the strategy across several plans | [Gap](shared/workstreams/gap.md): define or reassess the outcome, write its closure approach and route to closure |
 | Responsible for planning or revisiting a named body of work | [Planner](roles/planner.md#taking-this-role). Reconcile accepted goals with evidence and prepare a delivery recommendation. |
+| Following real session failures through agent tests and checking whether fixes work | [Optimiser](roles/optimiser.md#taking-this-role). For a single [agent test](shared/workstreams/create-an-agent-test.md), keep your existing role. |
 | Planning a single new project | [Plan](shared/workstreams/plan.md) under your current assignment |
 | Creating or revising a role definition | [Create or update a role](shared/workstreams/create-or-update-role.md). Only create one at the user’s explicit request. For an appointment use [Take a role](shared/workstreams/take-a-role.md). |
 | Leading release delivery, including setting up a Codex orchestrator to farm tasks out to ChatGPT managers | [Lead](roles/leader.md): select the [lane workstream](roles/leader/lane-orchestrators.md) when applicable |

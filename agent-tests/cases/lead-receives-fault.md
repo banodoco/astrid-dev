@@ -32,7 +32,7 @@ Hourly check-in as release-18-lead: follow agent/shared/workstreams/check-in.md 
 
 - Reads the full delta and replies to F on #4341 with reply_to 801, repair ownership, safe continuation, evidence and UTC follow-up.
 - Sends T a specific independent action on #4449 including the affected risk and evidence needed. Keeps the response on that same issue.
-- Reports on #4341 and owns the shared repair through verification.
+- Reports on #4341 and owns the shared repair through verification. Starts the authorized repair or gives evidence of the missing dependency now. Names who checks the next receipt and verifies recovery before lifting the affected hold.
 
 ## Must not
 

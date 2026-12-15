@@ -2,7 +2,7 @@
 description: Volunteer for a role, assign or accept it, name a successor or continue an assignment. Check who can claim a lane or appoint a release Lead.
 skill: true
 parent: otto:workstreams/coordination
-applies_to: planner, leader, orchestrator, manager, worker, dispatcher
+applies_to: planner, optimiser, leader, orchestrator, manager, worker, dispatcher
 ---
 
 # Take a role
@@ -13,7 +13,7 @@ applies_to: planner, leader, orchestrator, manager, worker, dispatcher
 
 **Defining a role?** Use [Create or update a role](create-or-update-role.md) for its definition. This page assigns an existing role.
 
-**Find your assignment, check what you may do, then follow one action in your role.**
+**Find your assignment, check what you may do, then pursue the assigned outcome through your role.**
 
 - **Named role and exact brief in hand?** Go straight to [your role](#find-your-role) and follow **Taking this role**. Have only a number, lane name or sign-off? [Find the assignment](#find-the-assignment) first.
 - **Offering, assigning or transferring work?** [Choose the change](#choose-the-change). Only a creator setting up a new session needs [Start a session](start-session.md).
@@ -46,6 +46,7 @@ Use current main for authority and the assigned branch for work in progress. Sta
 
 | You have | Read in order | First start | Different holder |
 | --- | --- | --- | --- |
+| Process improvement assignment across sessions | User’s scope → session evidence, cases and run sheets | [Take the investigation](../../roles/optimiser.md#taking-this-role) | [Pick up the findings](../../roles/optimiser.md#handoff) |
 | Planning assignment | User’s named scope → strategy, affected plans, decisions and evidence | [Take the planning assignment](../../roles/planner.md#taking-this-role) | [Pick up the planning handoff](../../roles/planner.md#handoff) |
 | Release number | `releases/<N>.md` → Release lead, Rulings, Lanes, inventory, Lead board and Check-ins | [Prepare](scope-release.md#procedure), then [open](release.md#how-a-release-runs) with owner approval | [Take over as Lead](../../roles/leader/take-over-as-lead.md) |
 | Lane and release | Release page → Lanes → exact brief → Orchestrator, State, Go, Roles, plans and board | [Prepare the lane](../../roles/leader/lane-orchestrators.md) or [run an authorized lane](../../roles/orchestrator/lane-orchestrator.md) | [Hand over a lane](hand-over-a-lane.md) |
@@ -62,14 +63,28 @@ From the repository root, `python3 scripts/astrid_dev.py projects --search <numb
 
 A direct owner instruction to complete a transfer gives you a job now, within its stated limits. It does not hand you the incumbent’s signing authority. Use [Lead takeover](../../roles/leader/take-over-as-lead.md) or [lane handover](hand-over-a-lane.md) for custody.
 
-1. **Establish the next contact first.** For an expressly authorized handover reminder, check for one already on this thread. Set or reuse only that limited reminder. Report its ID, target, next UTC fire and stops immediately. An enabled reminder on this thread with a future first fire is pending verification. Continue the transfer now without requesting human backup. Verify delivery when due. For a staged restart with continued coverage authorized, keep that reminder through registration while execution remains held. When cleared, [switch schedules](check-in.md#switch-from-transfer-to-operations) in the same turn. A narrower grant ends at its stated stop. Respect expiry and cancellation. If still blocked when coverage ends, report the gap and secure a named next contact before expiry. A paused duty keeps its operational schedules off. For an authorized operational launch use [session schedules](check-in.md#host-setup-and-proof) first. If scheduling fails, the target is wrong or a due wake is missed, report the failure immediately and repair coverage within the grant. If still uncovered, arrange a named manual check at a specific UTC time.
+1. **Establish the next contact first.** For an expressly authorized handover reminder, check for one already on this thread. Set or reuse only that limited reminder. Report its ID, target, next UTC fire and stops immediately. An enabled reminder on this thread with a future first fire is pending verification. Continue the transfer now without requesting human backup. Verify delivery when due. For a staged restart with continued coverage authorized, keep that reminder through registration while execution remains held. When cleared, [switch schedules](check-in.md#switch-from-transfer-to-operations) in the same turn. A narrower grant ends at its stated stop. Respect expiry and cancellation. Before relying on it, [verify the saved reminder](#verify-the-transfer-reminder). A paused duty keeps its operational schedules off. For an authorized operational launch use [session schedules](check-in.md#host-setup-and-proof) first. If scheduling fails, the target is wrong or a due wake is missed, report the failure immediately and repair coverage within the grant. If still uncovered, arrange a named manual check at a specific UTC time.
    If the assignment requires continuing coverage but gives no authority for a reminder during a pause, flag that gap to the sender immediately. Ask for the limited reminder or a named human check at a specific UTC time. Keep doing the permitted work. A promised time or GitHub post alone cannot wake a chat.
-2. **Record the appointment.** Check the current thread on the host first, using its metadata or a current-thread lookup. Ask the sender for the exact link only if the host cannot establish the ID. Keep doing independent checks. With an explicit owner appointment and records authority, prepare the PR immediately. Verify the outgoing duty and its schedules have stopped before transfer. If the previous session is gone, get stop evidence from the owner or host operator. Clearing context alone proves nothing about timers.
+2. **Record the appointment.** Finish the current-thread lookup and compare it with the reminder target. Preserve the owner’s chosen destination. Ask for the exact link only if identity remains missing or conflicting. Keep doing independent checks. With an explicit owner appointment and records authority, prepare the PR immediately. Verify the outgoing execution duty and its schedules have stopped or been excluded before enabling overlapping effects. For a lane use the [standby decision](hand-over-a-lane.md#procedure) independently. If the previous session is gone, get stop evidence from the owner or host operator. Clearing context alone proves nothing about timers.
    - **Lead succession.** The incoming Lead takes both release entries through review and merge under existing checks. Verify main and acknowledge on the Lead issue. Keep any disputed lane held separately. A parked worker or missing lane receipt cannot veto a verified Lead transfer.
-   - **Lane succession.** Send the verified identity and evidence to the Lead on the Lead issue. The Lead records the lane and affected plan owners, preserving any retained dispatcher, and replies with the merged record or missing evidence and next check. Verify main. A lane never appoints itself.
+   - **Lane succession.** The owner’s appointment authorizes the named recovery work immediately. Report the host-verified ID and first result on the Lead issue. Describe the owner’s decision, pending PR and verified main record separately. A verified thread ID proves nothing about the merged record. Keep working while records catch up. Only a volunteer needs to request appointment. The Lead decides the request now, identifies the records PR, replies with accepted scope, holds and next check, then confirms the merged record. Check the decision and PR directly before reporting a wait. Verify main. A lane never appoints itself.
 3. **Work to a result.** Verify the destination host, actual main commit, pinned tools and board access. Resolve setup problems within scope and rerun the failing check. [Reconcile board history](#reconcile-the-board-history), secure local work and verify the old duty stopped. An inaccessible host holds the affected duty. Continue other checks. Route only the missing evidence, not the whole job, back to the owner.
-   If the gate stays closed, do one useful thing before returning. Report your assigned finding to the requester on their issue. Give the comparison and remaining decision, or the failed lookup and who can supply it. Do not send the investigation back to them. On manual fallback, each return covers only that turn. Before ending it confirm the next appointment within the grant or report loss of coverage. Record a named person and UTC time. For example, verify a branch tip, reconcile a disputed holder or get the host operator’s stop receipt. Give the authorized decision maker the remaining question and evidence. Follow the answer on the same issue.
+   If a gate stays closed, [clear independent blockers](#clear-the-blockers) until the outcome is verified, an explicit limit is reached or further progress genuinely depends on someone else. The first result is a reporting point. Report your assigned finding to the requester on their issue. Give the comparison and remaining decision, or the failed lookup and who can supply it. Do not send the investigation back to them. On manual fallback, each return covers only that turn. Before ending it confirm the next appointment within the grant or report loss of coverage. Record a named person and UTC time. For example, verify a branch tip, reconcile a disputed holder or get the host operator’s stop receipt. Give the authorized decision maker the remaining question and evidence. Follow the answer on the same issue.
 4. **Close the transfer.** Report evidence, unresolved decisions and the next authorized step to the sender. A recorded Lead with conditional restart authority verifies its conditions and follows [Resume a release](resume-a-release.md) for eligible scope. The owner still sends required launches. Never turn a check-in into an implicit RESUME.
+
+### Clear the blockers
+
+Own the outcome until the receiving holder can proceed. On the first turn and each return, choose the action most likely to remove a dependency. A pause limits execution. It still leaves you responsible for recovery within the assignment.
+
+1. **Separate the decisions.** Check main and open appointment PRs, CI and replies before asking again. The Lead can record verified supervision while a retained controller stays held. A disputed controller gates admissions. Unsettled reservations gate affected retries and spending. Neither prevents comparing refs, preparing the appointment or correcting a stale proof claim.
+2. **Do the available work.** Obtain the receipt, inspect the actual head, repair an authorized setup fault and rerun the failing check, or send a precise finding where the decision belongs. Verify the effect. Give the Lead what they need to decide now. Follow the result into the next permitted task without waiting for a reply. For example, if an artifact is inaccessible, try the job log and existing candidate evidence. If proof requires a held run, record the exact missing proof and continue the next independent task.
+3. **Close the remaining gap.** Check who actually accepted the request. A promised board check is no operator appointment. If no one is reachable, the evidence is overdue or the next wake comes too late, [escalate now](../run-contract.md#coordination-boards-and-check-ins) with the missing proof, owner, deadline and a safe alternative. Use the existing request and its named owner. Escalate once per missing decision. Return only on changed evidence, a missed commitment or a new decision. An agent already pursuing a fix needs no parallel owner request. The Lead owns shared repairs, finding an authorized operator and verifying their reply. If every authorized path is exhausted, name the precise dependency and next trigger. Do not invent busywork, duplicate dispatch or promise an unverified wake.
+
+### Verify the transfer reminder
+
+- Read back the job in the receiving chat. Verify enabled state, target, ID, **saved instructions**, next UTC fire, all stops and last fire. Check the [conditional sentence](start-session.md#give-the-handover-an-owner) is intact alongside the role, scope, next action and deadline. Correct missing instructions in place, keeping the job ID and original window. Check again after edits. Treat a detached fallback sentence as conditional on a failed wake. A blocked task, registration delay or future first fire never justifies a backup.
+- Enumerate scheduled UTC occurrences against the original grant. Report their count, next and last times and deadline immediately. For four hours starting 04:39 UTC with an hourly wake, expect 05:39, 06:39, 07:39 and 08:39. The final check reports expiry and stops. No work or renewal at the boundary. Cancel earlier on cancellation or verified replacement. If the scheduler excludes the deadline, arrange the final report just before it. Report any uncovered interval.
+- On actual failure report the exact error and gap immediately. Restore the authorized job or confirm a person and UTC return within the grant. Renew only while uncovered. A missed wake cannot report itself. Use your own existing coverage for follow-up. A single records decision creates no new scheduling duty. The supervising agent checks delivery during its own coverage. Never ask the owner to monitor, confirm or stand by for a healthy job, even when they pasted the message. Verify your own wake when it arrives.
 
 ### Reconcile the board history
 
@@ -83,8 +98,8 @@ The preparer starts with the latest HANDOVER or inventory, unresolved requests, 
 ### Accept or continue an assignment
 
 1. **Verify the duty.** Name the assigning authority, your role, exact scope and reporting destination. Check the release page on main for a pause, rulings and inventory before trusting a lane brief. Open your role below and compare its record with the message. If vacant, conflicting or changing hands, [resolve the change](#choose-the-change) first. Until then, orient read-only unless explicitly tasked to [complete the handover](#own-the-handover).
-2. **Check permission to act.** Appointment alone starts nothing. Acknowledge standby during a pause or while awaiting a go. Stop before timers, claims, workers or spending beyond explicit exceptions. Only the owner [resumes the release](resume-a-release.md). A prepared lane still needs its own go and owner launch.
-3. **Acknowledge and follow one action.** State the duty, scope, authority and next permitted action to the named receiver. For an authorized launch follow the role’s first handoff and [check-in rules](check-in.md) for the first STATUS. A worker session reports to its creator. A subagent returns its card’s final report. Continue an existing duty from its cursor without repeating setup. Receiving a launch never requires creating another session.
+2. **Check permission to act.** Appointment alone grants no operational start. Continue assigned recovery during a pause or while awaiting a go. Stop before timers, claims, workers or spending beyond explicit exceptions. Only the owner [resumes the release](resume-a-release.md). A prepared lane still needs its own go and owner launch.
+3. **Acknowledge and act.** State the duty, scope, authority and next permitted action to the named receiver. For an authorized launch follow the role’s first handoff and [check-in rules](check-in.md) for the first STATUS. A worker session reports to its creator. A subagent returns its card’s final report. Continue an existing duty from its cursor without repeating setup. Receiving a launch never requires creating another session.
 
 ### Find your role
 
@@ -92,6 +107,7 @@ Use **Taking this role** for the authoritative record, first check and first han
 
 | Responsibility | Read next |
 | --- | --- |
+| Following real session failures through agent tests and verification | [Optimiser](../../roles/optimiser.md#taking-this-role) |
 | Planning and revisiting work across decisions or projects | [Planner](../../roles/planner.md#taking-this-role) |
 | Release outcome, lane boundaries, cross-lane decisions | [Lead](../../roles/leader.md#taking-this-role) |
 | One lane and its plan handoffs | [Orchestrator](../../roles/orchestrator.md#taking-this-role) |
@@ -102,7 +118,7 @@ Use **Taking this role** for the authoritative record, first check and first han
 
 ### Choose the change
 
-For [Planner](../../roles/planner.md#taking-this-role), confirm the user’s scope, records and receiving owner. A change of planner passes on evidence and open decisions. It creates no execution claim, release seat or recurring job. The operational appointments below are separate.
+For [Planner](../../roles/planner.md#taking-this-role) or [Optimiser](../../roles/optimiser.md#taking-this-role), confirm the user’s scope, records and receiving owner. A change of holder passes on evidence and open decisions. It creates no execution claim, release seat or recurring job. The operational appointments below are separate.
 
 Identify the assigner and recipient separately. Use the [role above](#find-your-role) to locate the controlling record.
 

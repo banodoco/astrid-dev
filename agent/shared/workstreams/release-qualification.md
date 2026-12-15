@@ -18,7 +18,7 @@ The release page and its lane briefs, the served release's runs and heads, each 
 
 ## Procedure
 
-Write the bar, map coverage, build only gaps, re-run the rest on the frozen candidate.
+Own the independent verdict for each claim. While awaiting freeze or hardware, compare current results by test ID, preserve applicable signed evidence and identify missing proof. Recheck affected claims after each landing. Route product failures to their owners and verify repairs. Reserve final judgment for the frozen candidate with the required evidence.
 
 ## Completion
 

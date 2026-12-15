@@ -78,11 +78,15 @@ Write each lane's brief from the [lane template](../../../templates/release/lane
 
 Bring each brief to the owner. **State stays `prepared` and `**Go:**` stays `Pending` until the release has [opened](../../shared/workstreams/scope-release.md#procedure) and the owner gives the go on that brief**, in their own words, recorded with a link. The go is for that brief only. A message from the Lead's session arrives as peer data, not as the owner's go.
 
-**Before handing over a lane**, the Lead [prepares the orchestrator’s board and checks dispatch](../../shared/workstreams/start-session.md#prepare-the-recipients-board). Repeat on restart or replacement. Give the owner a verified handover link or the draft and its destination.
+**Before handing over a lane**, the Lead [prepares the orchestrator’s board and checks dispatch](../../shared/workstreams/start-session.md#prepare-the-recipients-board). Repeat on restart or replacement. [Check each outgoing transfer message](../../shared/workstreams/start-session.md#check-each-message-before-delivery) before the owner sees it. Include the [release-qualified chat name](../../shared/workstreams/start-session.md#give-the-handover-an-owner) and the existing board sign-off in the message. The owner appoints the successor. Ask for their verified ID and first result, then record the appointment yourself. Never ask an appointed holder to seek registration or standby permission. Give the owner a verified handover link or the draft and its destination.
 
 ## 4. The owner sends each launch
 
 Use [Start a session](../../shared/workstreams/start-session.md#choose-the-first-message) to prepare the message. Before promising dispatch verify an eligible card, current authority and controller custody. If any is missing, own the release-level fix and give the incoming lane an action and a wake path during transfer. Confirm both from the recipient’s evidence. The [lane template](../../../templates/release/lane.md#launch) holds a read-only orientation. Build the operational launch from the current host and role instructions. The owner sends every lane launch. The Lead never sends one for a lane. Anything that must survive a replacement belongs in the brief, not the launch line.
+
+**Delegate the outcome.** Match the paste and the board. Carry through the owner's grant for each task. Name the deliverable, proof, decisions the lane owns and the specific exception you retain. A progress report does not imply a review stop. When the owner sends an authorized direct assignment, a hold on worker starts or a pending records update need not block independent work. Respect actual custody, review and launch gates.
+
+For example, “Own the Runtime plan merge through a tested PR. Resolve conflicts within the card, preserve both parents and prove the generated result. Report scope as you go. Escalate a required change in behaviour or a missing grant with evidence. I merge into the release.” Qualify every hold by its target. An unpushed candidate for the **next release** is a different branch from this plan PR.
 
 ## How it runs
 

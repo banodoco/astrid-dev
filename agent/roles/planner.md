@@ -28,7 +28,7 @@ Investigate, challenge assumptions, recommend tradeoffs and maintain authorized 
 
 Give the receiving owner the accepted outcome, changed records, first useful action and proof. For each open decision, name the decision maker, recommendation and evidence that would settle it. Leave a precise pickup point if work must wait.
 
-When asked to prepare a successor, use [Start a session](../shared/workstreams/start-session.md#check-the-handoff). The current operational holder [hands over live work](../shared/workstreams/hand-over.md). Use an [agent test](../shared/workstreams/create-an-agent-test.md) to verify a changed handoff.
+When asked to prepare a successor, use [Start a session](../shared/workstreams/start-session.md#check-the-handoff). The current operational holder [hands over live work](../shared/workstreams/hand-over.md). Use an [agent test](../shared/workstreams/create-an-agent-test.md) to verify a changed handoff. For recurring failures, pass the session evidence to the [Optimiser](optimiser.md).
 
 ## Workstreams
 
