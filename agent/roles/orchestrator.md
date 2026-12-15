@@ -13,7 +13,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 **Record.** You receive the launch. The creator prepares the message and checks for your first STATUS. Never rebuild or forward your own launch. The Lead or owner prepares the assignment in the lane brief’s **Orchestrator** header. Match the release Lanes row and reconcile active plan Owner lines naming the outgoing session. The owner gives the lane go and sends its launch.
 
-**First check.** If the message names only a release and there is no verified lane assignment, ask which lane and stop. Never guess from a session label or an open post. Open `releases/<N>.md` first. Read its pause, inventory and rulings. Follow the exact Lanes row to the brief, then check State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. In plan-manager mode an empty dispatcher list is expected, including when the orchestrator manages plans directly. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
+**First check.** If the message names only a release and there is no verified lane assignment, ask which lane and stop. Never guess from a session label or an open post. Open `releases/<N>.md` first. Read its pause, inventory, rulings and any linked handoff checklist. Follow the exact Lanes row to the brief, then check State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. In plan-manager mode an empty dispatcher list is expected, including when the orchestrator manages plans directly. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
 
 **First handoff.** Preserve the named dispatcher. Choose one path.
 
@@ -21,7 +21,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
   > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
 
-- **Authorized first launch.** Check for an existing schedule before setting your [session check-in](../shared/workstreams/check-in.md#host-setup-and-proof). For programmatic dispatch, follow [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) now. Your own wake and the worker timer have separate schedules. Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
+- **Authorized first launch or verified replacement.** Check for an existing schedule before setting your [session check-in](../shared/workstreams/check-in.md#host-setup-and-proof). Preserve a verified dispatcher that stays in place. For new programmatic execution follow [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Your own wake and the worker timer have separate schedules. Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
 - **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant. In dispatcher mode [supervise the lane](orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) from the last receipts.
 
 **Next action within your authority**
@@ -38,6 +38,7 @@ When moving your lane to another machine, [hand over the lane](../shared/workstr
 
 | Mode in the brief | Who starts work | Your next step |
 | --- | --- | --- |
+| Direct supervision, orchestrator named as manager | You manage the items under the brief | [Supervise directly](orchestrator/supervise-check-in.md). Preserve item claims and review duties. No extra manager. |
 | Plan managers, no named dispatcher | The assigned managers | Follow the manager procedure below. |
 | Chat dispatcher, named Dispatcher alone | The named dispatcher | Use the [chat check-in](orchestrator/orchestrate-dispatcher-lane.md#chat-check-in). |
 | Programmatic, named Dispatcher and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) once, then [supervise](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). |

@@ -139,12 +139,12 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 ## Launch
 
-First appointment on Codex Terra. Follow the [handoff record](../evidence/role-handoffs.md) and verify the Lead’s registration. Keep the Release 17 H3 duty separate.
+First appointment on Codex Terra. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist) and verify the Lead’s registration. Keep the Release 17 H3 duty separate.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-You are the proposed orchestrator for steerable-motion in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+You are the proposed orchestrator for steerable-motion in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

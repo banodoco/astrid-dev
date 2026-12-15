@@ -46,7 +46,7 @@ Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../..
 **Option:** hosted with one [programmatic dispatcher](../../../docs/task-dispatch.md) for this lane. The [dispatch instructions](../timeline-dispatch.md) govern each worker gate and the separate Release 19 watch.
 
 - **Start.** Verify preflight, one controller, board receipts, exact repository and base, free provider window and remaining review limits. Restore authorized check-ins and post STATUS. Paid work requires confirmed authority and limits in the Lead’s RESUME and a resumed lane STATUS.
-- **Dispatch.** Follow the [programmatic check-in](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) and [route bindings](../timeline-dispatch.md#model-binding-and-capacity). Preserve the distinct X ledgers and hold unsupported routes. Do not start a parallel queue or substitute another model.
+- **Dispatch.** At activation follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Follow the [hourly reporting rules](../evidence/role-handoffs.md#dispatch-and-reporting), the [programmatic check-in](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) and [route bindings](../timeline-dispatch.md#model-binding-and-capacity). Preserve the distinct X ledgers and hold unsupported routes. Do not start a parallel queue or substitute another model.
 - **Proof.** For 12 and 17 follow the [Lead’s Agent ruling](#standing-rulings), including the hosted comparison. For 129 retain the verified independent CPU examples, decoded frames and audio, diagnostics, conformance evidence and hardware limits.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The upstream task merge grant is confined to the Teimlein plan branch. Preserve the accepted package for both consumers. The Lead handles release landings and the owner controls publication.
 - **Reviews.** Keep independent reviews outside author permits. Plans 12 and 17 each allow one final R within the approved slice. Plan 129 used its one RS1 and both R rounds.
@@ -118,12 +118,12 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
 ## Launch
 
-Prepare a Codex Terra successor for the owner’s personal launch as `timeline-format-orchestrator`. Follow [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing R18 duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve its separate Release 19 watch, worker bindings and review limits. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
+Prepare a Codex Terra successor for the owner’s personal launch as `timeline-format-orchestrator`. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist), [lane handover](../../../agent/shared/workstreams/hand-over-a-lane.md) and [recovery](#recovery). Remain on standby during the pause. The Lead verifies the outgoing R18 duty stopped and records the actual successor on main. Dispatch stays with the recorded parent unless separately transferred. Preserve its separate Release 19 watch, worker bindings and review limits. Send cross-lane and release questions to [the Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Owner decisions remain reserved.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-You are the proposed orchestrator for timeline-format in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-format.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+You are the proposed orchestrator for timeline-format in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-format.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

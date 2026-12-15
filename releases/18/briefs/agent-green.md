@@ -105,12 +105,12 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 
 ## Launch
 
-The proposed successor is a Codex Terra orchestrator. Follow the [handoff record](../evidence/role-handoffs.md) before the owner’s personal launch. Verify old duty and schedules stopped. The Lead records the transfer on main. Keep worker routes and review limits. An unavailable Claude or paid route waits for a verified host and authority.
+The proposed successor is a Codex Terra orchestrator. Follow the [incoming checklist](../evidence/role-handoffs.md#incoming-checklist) before the owner’s personal launch. Verify old duty and schedules stopped. The Lead records the transfer on main. Keep worker routes and review limits. An unavailable Claude or paid route waits for a verified host and authority.
 
 Use this for **read-only orientation** in a new or existing chat. For an authorized launch the owner personally sends the complete message from [Start a session](../../../agent/shared/workstreams/start-session.md#choose-the-first-message) after verifying the assignment, any transfer, release authority and lane go.
 
 ```text
-You are the proposed orchestrator for agent-green in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/agent-green.md on main. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
+You are the proposed orchestrator for agent-green in Release 18. Open astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/agent-green.md on main. Use the incoming checklist in releases/18/evidence/role-handoffs.md. Reply here only with the current assignment, governing constraints, recovery risks and next permitted action. Stay read-only.
 ```
 
 ## Status

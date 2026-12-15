@@ -16,16 +16,19 @@ skill: true
 
 ### Choose the first message
 
-Check the release on main. Identify the exact duty and whether the same session already holds it. A request to prepare text is complete when you return the draft, its intended sender and the next verification. Hand the text to the requester to paste personally, including for orientation. Do not send it yourself on a request to prepare.
+For a Lead or lane, [check the handoff](#check-the-handoff) before choosing text. Read current main even if a previous message looks ready to paste. A request to prepare text is complete when you return the draft, its intended sender and the next verification. Hand the text to the requester to paste personally, including for orientation. Do not send it yourself on a request to prepare.
 
 | Situation | What to give the owner |
 | --- | --- |
-| Proposed holder, paused or transfer incomplete | A read-only orientation in the new or existing chat, if requested. Use the exact lane brief’s **Launch** orientation or the Lead line below. If an older brief contains an operational message, adapt the read-only line with the exact orchestrator skill and brief path instead. Expect a reply in chat. Withhold the operational launch. |
-| First authorized start | Check the recorded appointment, scope and go, then use [setup and the launch table](#set-up-an-authorized-session). The owner personally sends a Lead or lane launch. |
-| Successor | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) first. Reconcile what stays on the old host. When authorized, use the same launch table with current records. |
-| Same holder, same duty | Continue from the existing cursor and check the schedule. No new launch. |
+| Same holder, same duty and host, including a return during pause | No new message or appointment is needed. Never label the incumbent “proposed”. Reconcile from the existing cursor and verify the schedule state. Remain idle while paused. |
+| Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. While paused or unverified use orientation only. |
+| Vacant seat | Verify the first appointment and any planning-only limits. While paused or unverified use orientation only. |
 
-For a proposed Lead, fill in the release number before handing this to the owner.
+**Orientation only.** Give the owner the exact read-only orientation in the brief’s Launch section if requested. For older briefs with only an operational line, adapt the read-only line with the exact role skill and brief path. Expect a reply in chat. Withhold the operational launch.
+
+**First authorized start or verified replacement.** Verify appointment, any transfer, scope and go, then use [setup and the launch table](#set-up-an-authorized-session). The owner personally sends a Lead or lane launch.
+
+For a proposed Lead follow the release page’s link to its handoff record and copy its read-only Lead message verbatim. Only if the release provides no message, fill in this fallback.
 
 > You are the proposed successor for Release <N>. Open astrid-dev-leader at “Taking this role” with releases/<N>.md on main. Reply here only with the current assignment, transfer requirements, risks and next permitted action. Stay read-only.
 
@@ -55,6 +58,15 @@ An idle placeholder on standby, or a session with an authorized launch and confi
 
 ## Procedure
 
+### Check the handoff
+
+For each Lead or orchestrator request, work from the same records the recipient will open. Do this before creating a chat or giving the owner text. A draft can name unresolved checks. Only verified evidence can clear them.
+
+1. **Verify the assignment.** Read the release on main, including rulings, pause, Lanes, Check-ins and any linked handoff checklist. Match the named session, sign-off and target host with the owner’s request. For a lane follow its exact row to the brief. If the lane is missing, [ask which one](#choose-the-first-message). Verify the intended cloud or local workspace before creating anything. Reuse an existing recipient when appropriate.
+2. **Choose the change.** A vacant seat needs appointment. The same holder on the same host continues from its cursor. A new holder or execution host needs [Lead takeover](../../roles/leader/take-over-as-lead.md) or [lane handover](hand-over-a-lane.md) for what moves. Identify what stays, including any live dispatcher. Compare old duty stops, open decisions, late proof and local work with the latest board evidence. A blank destination proves nothing.
+3. **Check the operating instructions.** For a Lead, verify the reporting set, Lead board and [check-in depths](check-in.md#depths), including a separate six-hour Zoom-out when applicable. For a lane, reconcile the plan list, owners, boards and [dispatch mode](../../roles/orchestrator.md#dispatch-and-supervision). Identify who admits work, who reviews it and where a fault goes. In programmatic mode verify the parent wake separately from the worker host, schedule, state and permit. A change of supervisor alone never moves the queue.
+4. **Report each duty separately.** Give the requester the destination, current holder and change, permitted message or reason to withhold, authorized sender and next evidence with its owner. Count the recipients and compare each pasteable block with its source before returning it. Keep these notes outside the launch. If the recipient cannot recover those facts from main, correct the governing record before operational delivery. [Choose the message](#choose-the-first-message). For a real start verify the first STATUS, then the first scheduled events. Keep unproven steps pending.
+
 ### Prepare a plan run outside a lane
 
 Use this sequence, P1 to P5, when the owner is starting a plan's manager outside a lane. It prepares authority and the manager session; the numbered procedure below still governs the manager's setup and launch line.
@@ -75,7 +87,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - **Plan outside a lane:** after fetching and merging the Run start record, run `python3 scripts/astrid_dev.py run check-start <PP>` from the fetched `main` checkout. It selects uniquely from `origin/main`, verifies the local plan and inputs match that pinned tree, and checks the declaration's structure; any lane brief it points to is also validated from the same pinned tree. Then verify that `Run start` names this session as accountable and carries the owner's go. **Hosted Codex delegate:** run the same selected-plan check; verify instead that `Run start` names the existing host session that created this delegate, and that the host's start message delegates work within the recorded go. Preserve the host's identity as accountable.
    - **Worker:** its card names a route, its focused proof and its manager; every dependency the card lists is merged; and the card is not ruled closed.
    - **Any plan assignment:** the plan is in no other active lane (the `lane-briefs` check covers this for lane briefs).
-   - **The host:** the brief names where the session runs (a Codex app thread on the owner's computer, a Claude cloud session hosting Codex, a Codex Cloud chat) and the workstream that sets it up. The launch line goes only to that host. Choose the host from what the owner asked for (if they want Codex to do the work and expect a Codex sign-in, that is a Claude cloud session hosting Codex), and say in the hand-over where to paste it.
+   - **The host:** the brief names where the session runs (a Codex app thread on the owner's computer, a Claude cloud session hosting Codex, a Codex Cloud chat) and the workstream that sets it up. The launch line goes only to that host. Use the requested host and verify the actual workspace. A model or sign-in alone cannot identify a host. Resolve any conflict before setup and name the destination in the handover.
    If any part fails, stop and report the failing line. Do not start the session, and do not work around the check.
 
 2. **Set the session up** before its first message:
@@ -109,7 +121,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Verify the appointment, any transfer and the current pause before acting. Scoping, opening a release and launching a lane are separate decisions.
-   - Follow the release Check-ins and read the boards by cursor. Own cross-lane decisions, recurring blockers and dispatcher repairs until the lane confirms recovery. Report hourly on the Lead board when active.
+   - On authorized launch set a separate schedule for each required check-in depth. Send first STATUS on the Lead board immediately with next fires and stop conditions. Verify actual wakes. Read boards by cursor and report hourly. Compare pulse and flow with receipts and direct lanes. Trace delays and own shared decisions and dispatcher repairs until affected lanes prove recovery.
    ```
 
    **Lane orchestrator:**
@@ -117,8 +129,8 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    ```text
    Remember:
    - Read the release first, then your exact brief. Verify authority, transfer and dispatch mode. Preserve existing work and schedules.
-   - In programmatic mode follow Launch the queue once. Leave repeat batches unattended. Check receipts at your own parent cadence, on urgent events and during supervised native handoffs. Clear routine waits and keep independent work moving.
-   - Report the last hour’s health, starts, acceptances and blockers to the Lead on your lane board. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
+   - Follow the dispatch mode in your brief. For programmatic work open Orchestrate a dispatcher lane. Verify the existing host first. Follow Launch the queue for a new queue. The dispatcher admits tasks unattended between your checks. Check receipts at your own cadence, on urgent events and during supervised native handoffs.
+   - Send first STATUS before admission. Report hourly to the Lead on your lane board even when quiet. Trace delays, clear local waits and keep independent work moving. Raise dispatcher faults and repeated or major blockers immediately on the Lead board. Verify recovery.
    ```
 
    **Manager or Qualifier:**
@@ -152,7 +164,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    | Creator → created | Host | Launch |
    | --- | --- | --- |
    | Owner → Lead | Authorized host | Use the four parts with `astrid-dev-leader`, the release page and the existing Lead board |
-   | Lead (or owner) → orchestrator | Claude session, or a Codex-app thread | The four parts below, with `astrid-dev-orchestrator` and the lane brief |
+   | Lead (or owner) → orchestrator | Authorized host in the brief | The four parts below, with `astrid-dev-orchestrator` and the lane brief |
    | Lead → Qualifier (the manager of the release's qualification plan) | The host named in the plan's `inputs.md` Run start | The four parts, with `astrid-dev-manager` and `plans/<PP>-<slug>/inputs.md`; the [release qualification](release-qualification.md) workstream is its procedure. Its board is the plan's board |
    | Orchestrator → manager | Claude session, or a Codex manager hosted in the orchestrator's container | The four parts, with `astrid-dev-manager` and the lane brief or `plans/<PP>-<slug>/inputs.md`; a hosted Codex manager also gets [its runner prompt and keep-alive](codex-in-claude-cloud.md#start-a-run) |
    | Orchestrator → manager that runs ChatGPT chats | A Codex-app thread on the owner's computer | [Its launch message](../../roles/manager/chatgpt-chats.md#manager-launch-message): the four parts plus its name, its board and its first steps |
@@ -161,7 +173,14 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    | Manager → reviewer | A fresh session that wrote none of the code | [The reviewer brief](../../roles/manager/review.md#the-reviewer-brief), sent as its first message; that brief is its brief |
    | Manager → AI Studio session | A fresh AI Studio session on `main` | [The start prompt](../../roles/manager/ai-studio-packet.md#start-prompt), with the packet ID and commit filled in |
 
-   The four parts, for an orchestrator (the other rows change only the skill, the brief and which Remember block):
+   For a Lead include the actual board in the brief pointer. Replace each placeholder, including the complete role reminder.
+
+   ```text
+   Follow the astrid-dev-leader skill, starting at “Taking this role” (install the skills from a banodoco/astrid-dev checkout: mkdir -p <skills dir> && python3 scripts/astrid_dev.py skills install --destination <skills dir>). Your brief is releases/<N>.md (Lead board #<issue>) on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+   <the Remember block for its role>
+   ```
+
+   For an orchestrator:
 
    ```text
    Follow the astrid-dev-orchestrator skill, starting at “Taking this role” (install the skills from a banodoco/astrid-dev checkout: mkdir -p <skills dir> && python3 scripts/astrid_dev.py skills install --destination <skills dir>). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
@@ -178,7 +197,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - A Claude session hosting a Codex manager also arms that run's keep-alive as soon as the runner starts, lists the run folder in `~/codex/runs.txt` for the restart daemon, and re-arms the keep-alive at every check-in: [Start a run](codex-in-claude-cloud.md#start-a-run). The check-in wakes the host; only the keep-alive restarts a dead runner between check-ins.
 
 7. **Route the line to the authorized sender.** Preparation alone gives no authority to send.
-   - the **owner**, for a lane orchestrator, a standalone manager or any other session the owner launches. The owner always sends it personally, and a Claude-to-Claude message is never a launch or a go;
+   - the **owner**, for a release Lead, a lane orchestrator, a standalone manager or any other session the owner launches. The owner always sends it personally, and a Claude-to-Claude message is never a launch or a go;
    - the **orchestrator**, for a delegate it starts under its brief; a worker's start is the manager's instruction within its card.
    - **Only if you are the authorized sender** may you create the session with the launch line as its first message. For an owner launch, give the owner the prepared line and wait. A Codex-app orchestrator uses `create_thread` only at the owner's explicit request ([codex-app.md](codex-app.md#create-a-thread); #2030 `TOOLKIT`). For a delegate you may launch yourself, if your host cannot, post the line on the board (step 4) as `LAUNCH <name>`, add one line saying where to paste it, and tell the owner in your STATUS. A Claude cloud session cannot create, schedule or wake a Codex desktop manager, so it always hands one over; the owner's paste is then the only way the manager starts.
    - **Not yet.** A delegate whose plan's Starts-when is not met posts its first STATUS and then waits until its creator says on the delegate's board that it is met.
@@ -192,7 +211,7 @@ The owner sends launches personally. While the owner's go is Pending, an explici
    - **The way back.** A worker runs its card start to finish and commits its own work on `task/<PP>/<id>`, cut from the pinned base. A worker session runs only its card's focused tests, pushes that branch and files READY-PROOF with `submit ready-proof` if shell-capable; a ChatGPT worker posts the canonical document directly. For supported release-linked plan cards, the manager reserves the card with `task claim` first. A subagent runs on its creator's machine, so it works in its own worktree, which its creator names, and ends its final report with `DONE <sha>` or `BLOCKED <reason>`; its creator pushes it and merges it as [the pipeline](../pipeline.md#branches-and-pull-requests) says. A change the card needs outside its Scope is a BLOCKED naming the file and lines. Its creator records the closed card with `task close` after merged proof and cleanup where the transition applies; a worker never edits `tasks.md`. It sets no check-in and posts only milestones ([run contract](../run-contract.md#coordination-boards-and-check-ins)): a session posts an early STATUS on its creator's board, then READY-PROOF or BLOCKED; a subagent reports once, in its final report. It answers to its creator, by the sign-off name the start message gives it.
    - A worker that hits a permission prompt stops and reports it to its manager at once. Only the owner's own message or a committed allow rule lifts a refusal; a relayed approval is not authority.
 
-9. **Wait for the first STATUS after operational delivery.** For a programmatic lane, verify the session wake and the independent worker pass with the [launch checklist](../../roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
+9. **Wait for the first STATUS after operational delivery.** For a Lead, match the board, reporting set and next fires to the release Check-ins. For a programmatic lane, verify the session wake and the independent worker pass with the [launch checklist](../../roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). The creator reads the new session's board by cursor for its first STATUS, or its own board for a worker's (item 2 of the [boards rules](../run-contract.md#coordination-boards-and-check-ins)), or its card's report. Until it arrives, the session has not started. If none comes by the next check-in, look at the session before creating another.
 
 10. **Replace a session.** Use [Take a role](take-a-role.md) for continuing responsibilities and [Hand over work](hand-over.md#another-session) for a task.
 

@@ -38,7 +38,7 @@ Short bullets: what never slips, and what moves first if the release is late.
 | Zoom-out | 6 h | none | <end condition> |
 | Deep | 24 h | none | <end condition> |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
+Verify [each scheduled depth](../../agent/shared/workstreams/check-in.md#depths) separately. Record the [Zoom-out threshold](../../agent/roles/leader/zoom-out.md#when-to-use), cadence and stop conditions. Link any release-specific handoff inventory here.
 
 ## Lanes
 

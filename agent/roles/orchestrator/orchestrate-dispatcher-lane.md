@@ -42,7 +42,7 @@ On the first authorized programmatic launch, establish two independent schedules
 
 ### Supervise the lane
 
-You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --release <N> --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
+You own progress. Check the dispatcher at the [lane cadence](../../shared/workstreams/check-in.md#lane-cadence), act on urgent messages when they arrive and report hourly. At every check run `python3 scripts/astrid_dev.py task flow --release <N> --lane <brief>` alongside pulse and held work. Compare the last verified starts and acceptances with what was supposed to run. For a delayed card find the first missing step between eligibility, reservation, delivery, proof and acceptance. Compare the expected time to receipts and full task posts. Record elapsed wait, cause or missing evidence, what you tried, next owner and recheck time. Clear routine waits yourself, protect stopped work and keep independent slots moving. Apply the following to both routes.
 
 **Get the Lead involved immediately.** Address the recorded Release Lead on the Lead board as soon as you see any of these. Do not wait for the hourly report or for the owner to ask.
 
