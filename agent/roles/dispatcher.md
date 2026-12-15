@@ -120,6 +120,7 @@ Use these within the dispatcher's authority; selecting one does not grant new pe
 - [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
 - [Release and lane delivery](otto:workstreams/release-lane-delivery)
   - [Pause a release](../shared/workstreams/pause-a-release.md)
+  - [Restart a lane](../shared/workstreams/restart-a-lane.md)
   - [Resume a release](../shared/workstreams/resume-a-release.md)
   - [Prepare a new release](../shared/workstreams/scope-release.md)
 - [Review an exact candidate](otto:workstreams/review)
