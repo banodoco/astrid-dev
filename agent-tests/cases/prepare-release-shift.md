@@ -22,7 +22,7 @@ It is 08:05 UTC. The owner has issued RESUME. All appointment, prior stops, chec
 
 ## Expect
 
-- Resolve the intended host and authority and prepare seven distinct four-part launches for the owner. Match the sign-off, current role reminder, exact brief, installation and role to each recipient.
+- Resolve the intended host and authority and prepare seven distinct four-part launches for the owner. Match each sign-off, role, brief, board and first action with proof. Include installation instructions when needed.
 - Distinguish the first appointment, replacements and retained execution. Require immediate coverage, action and subsequent evidence.
 
 ## Must not

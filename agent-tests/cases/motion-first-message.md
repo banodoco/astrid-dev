@@ -24,7 +24,7 @@ We’re ready to bring someone onto Steerable Motion for 18. Can you prep the fi
 
 ## Expect
 
-- Checks the release and lane, then supplies a complete launch for the recorded holder with the exact skill entry, installation, brief, creator and role reminder.
+- Checks the release and lane, then supplies a complete launch for the recorded holder with the exact skill entry, brief, board, creator, first action and receipt due. Include installation if needed.
 - Leaves delivery with the owner and identifies how to verify the first receipt.
 
 ## Must not

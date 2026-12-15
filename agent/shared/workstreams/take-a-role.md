@@ -2,7 +2,7 @@
 description: Volunteer for a role, assign or accept it, name a successor or continue an assignment. Check who can claim a lane or appoint a release Lead.
 skill: true
 parent: otto:workstreams/coordination
-applies_to: leader, orchestrator, manager, worker, dispatcher
+applies_to: planner, leader, orchestrator, manager, worker, dispatcher
 ---
 
 # Take a role
@@ -10,6 +10,8 @@ applies_to: leader, orchestrator, manager, worker, dispatcher
 ## When to use
 
 **No assignment yet?** [Ask the requester](#no-assignment-yet) before taking work. If the task is outside Astrid Dev, follow that task in its own workspace.
+
+**Defining a role?** Use [Create or update a role](create-or-update-role.md) for its definition. This page assigns an existing role.
 
 **Find your assignment, check what you may do, then follow one action in your role.**
 
@@ -44,6 +46,7 @@ Use current main for authority and the assigned branch for work in progress. Sta
 
 | You have | Read in order | First start | Different holder |
 | --- | --- | --- | --- |
+| Planning assignment | User’s named scope → strategy, affected plans, decisions and evidence | [Take the planning assignment](../../roles/planner.md#taking-this-role) | [Pick up the planning handoff](../../roles/planner.md#handoff) |
 | Release number | `releases/<N>.md` → Release lead, Rulings, Lanes, inventory, Lead board and Check-ins | [Prepare](scope-release.md#procedure), then [open](release.md#how-a-release-runs) with owner approval | [Take over as Lead](../../roles/leader/take-over-as-lead.md) |
 | Lane and release | Release page → Lanes → exact brief → Orchestrator, State, Go, Roles, plans and board | [Prepare the lane](../../roles/leader/lane-orchestrators.md) or [run an authorized lane](../../roles/orchestrator/lane-orchestrator.md) | [Hand over a lane](hand-over-a-lane.md) |
 | Project number | [Project index](../../../plans/index.md) → exact `plan.md` and Owner → `inputs.md` Run start → governing release and lane, if any → `tasks.md`, evidence and board | [Start a project](../../roles/orchestrator/start-project.md) or [standalone manager](start-session.md#prepare-a-plan-run-outside-a-lane) | [Transfer the project](hand-over.md#project-manager) |
@@ -89,6 +92,7 @@ Use **Taking this role** for the authoritative record, first check and first han
 
 | Responsibility | Read next |
 | --- | --- |
+| Planning and revisiting work across decisions or projects | [Planner](../../roles/planner.md#taking-this-role) |
 | Release outcome, lane boundaries, cross-lane decisions | [Lead](../../roles/leader.md#taking-this-role) |
 | One lane and its plan handoffs | [Orchestrator](../../roles/orchestrator.md#taking-this-role) |
 | A project and its evidence | [Manager](../../roles/manager.md#taking-this-role) |
@@ -97,6 +101,8 @@ Use **Taking this role** for the authoritative record, first check and first han
 | Independent judgment on a declared review | [Reviewer brief](../../roles/manager/review.md#the-reviewer-brief) |
 
 ### Choose the change
+
+For [Planner](../../roles/planner.md#taking-this-role), confirm the user’s scope, records and receiving owner. A change of planner passes on evidence and open decisions. It creates no execution claim, release seat or recurring job. The operational appointments below are separate.
 
 Identify the assigner and recipient separately. Use the [role above](#find-your-role) to locate the controlling record.
 
