@@ -165,8 +165,10 @@ class HostedProofTests(unittest.TestCase):
         self.job = replace(self.job, spec=pack, authority=d.proof_authority(self.permit, pack, grant),
                            proof_venue="pack-pr")
         self.load.return_value = pack
-        self.pr = {"number": 98, "state": "open", "html_url": f"https://github.com/{pack.repo}/pull/98",
-                   "head": {"repo": {"full_name": pack.repo}, "ref": f"task/{self.key}", "sha": self.head}}
+        # GitHub spells the repository as its name is cased; the card's repository is casefolded.
+        self.pr = {"number": 98, "state": "open", "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+                   "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": f"task/{self.key}",
+                            "sha": self.head}}
         self.pulls, self.checks = [], []
 
         def hosted(repo, endpoint, deadline, *, payload=None):

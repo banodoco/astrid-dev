@@ -737,10 +737,11 @@ class EmberRunnerTests(unittest.TestCase):
     def test_pack_pr_is_found_or_opened_once_as_a_draft(self):
         import dataclasses
 
+        # GitHub spells a repository as its name is cased; the card's repository is casefolded.
         repo, branch, head = "banodoco/steerable-motion", "task/141/EX-8", "c" * 40
         spec = dataclasses.replace(self._spec(), plan="141", card="EX-8", repo=repo, landing="pack-pr")
-        pr = {"number": 98, "state": "open", "html_url": f"https://github.com/{repo}/pull/98",
-              "head": {"repo": {"full_name": repo}, "ref": branch, "sha": head}}
+        pr = {"number": 98, "state": "open", "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+              "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": branch, "sha": head}}
         with mock.patch.object(ember_runner, "_proof_api", return_value=[pr]) as api:
             self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
             api.assert_called_once_with(repo, f"pulls?state=open&head=banodoco%3Atask%2F141%2FEX-8", 100)
@@ -758,8 +759,10 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
         self.assertEqual(created, [{"head": branch, "base": "main", "draft": True, "title": "EX-8 pack proof",
                                     "body": f"{spec.board_url}\n\nHead: {head}"}])
-        # Two open PRs, or one at another head, refuse; one never listed after it opens refuses too.
-        for pulls in ([pr, pr], [dict(pr, head=dict(pr["head"], sha="d" * 40))]):
+        # Two open PRs, one at another head or one of another repository refuse; one never listed
+        # after it opens refuses too.
+        for pulls in ([pr, pr], [dict(pr, head=dict(pr["head"], sha="d" * 40))],
+                      [dict(pr, head=dict(pr["head"], repo={"full_name": "banodoco/poms_packs"}))]):
             with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", return_value=pulls), \
                     self.assertRaisesRegex(ember_runner.ProofError, "pack PR"):
                 ember_runner.open_pack_pr(spec, branch, head, 100)

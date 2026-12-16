@@ -46,7 +46,6 @@ For [managed projects](#managed-projects), use the profile's model checks and pe
 A lane that would otherwise hand-write one grant per READY card can let the permit [grant every READY card](#grant-every-ready-card) itself.
 
 Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
-Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
 
 ```sh
 python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight "$PERMIT"
@@ -230,7 +229,6 @@ A pack repository has no `focused-proof.yml`. Record its proof venue once, and i
 After the worker pushes, the dispatcher opens one draft PR from `task/<plan>/<card>` to the repository's default branch, or finds the open PR at that exact head, and polls that head's check runs. Every check completed and passed (success, neutral or skipped) publishes READY-PROOF naming the PR. A failed, cancelled, timed-out or action-required check publishes one BLOCKED. A head with no check yet stays pending. The dispatcher never merges the PR. A card in a repository with neither `focused-proof.yml` nor a recorded venue is still refused as `missing focused proof workflow or repository access`, and so is a venue on a card that does not land by pack PR.
 
 For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
-For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
 
 ## Integrate clean changes
 
@@ -272,9 +270,9 @@ A lane whose orchestrator leaves `cards` empty stalls: every pass reports zero c
 }
 ```
 
-Each pass, preflight and execution alike, grants every card the `task ready` reader admits (an `ADMIT` line) on the pass's plans: the lane brief's Dispatcher plans, or the one `--plan`. A derived grant names the one repository the card's outcome and scope name, counting a pack repository the plan records by pack PR, or else the plan's one recorded repository; the `paths` recorded for that repository by its short name, as `also` reads one; and the default `claims_left`. It is then prepared exactly as a hand-written grant: the card's class picks its route (N uses Muse while the free window fits, then DeepSeek Flash under the permit's `deepseek_ceiling` and `deepseek_reserve`; X and S use the permit's bindings), and every guard still applies per card. A card a guard refuses is skipped and the pass continues.
+Each pass, preflight and execution alike, grants every card the `task ready` reader admits (an `ADMIT` line) on the pass's plans: the lane brief's Dispatcher plans, or the one `--plan`. A derived grant names the one repository the card's outcome and scope name, counting a pack repository the plan records by pack PR (a link into its documents names none), or else the plan's one recorded repository; the paths its Scope cell names in that repository, read as `task landing-scope` reads a card's allowed paths (a link's target or a glob names none), or else, when the row names none, the `paths` recorded for that repository by its short name, as `also` reads one; and the default `claims_left`. It is then prepared exactly as a hand-written grant: the card's class picks its route (N uses Muse while the free window fits, then DeepSeek Flash under the permit's `deepseek_ceiling` and `deepseek_reserve`; X and S use the permit's bindings), and every guard still applies per card. A card a guard refuses is skipped and the pass continues.
 
-A card named in `cards` keeps its explicit grant unchanged. Use one for `retry_after`, `also`, `base_sha`, `integration` or `accept_sha`. A card naming two repositories, or one in a repository with no recorded paths, is skipped with that reason until it has an explicit grant. Derived grants of one repository share its default paths, so one such card reserves them at a time; grant explicit disjoint paths to run several cards of that repository together. Keep `grant_defaults` unchanged while a derived card's proof is pending: its receipt is bound to the derived grant like any other.
+A card named in `cards` keeps its explicit grant unchanged. Use one for `retry_after`, `also`, `base_sha`, `integration` or `accept_sha`. A card naming two repositories, or one whose row names no path in a repository with no recorded `paths`, is skipped with that reason until it has an explicit grant. Cards whose Scope names disjoint paths run together; those that name none share their repository's default paths, so one such card reserves them at a time (grant explicit disjoint paths to run several of those together). Keep `grant_defaults` unchanged while a derived card's proof is pending: its receipt is bound to the derived grant like any other.
 
 Preflight and execution print the derived grants under `auto_granted`, keyed by card:
 
@@ -285,7 +283,6 @@ Preflight and execution print the derived grants under `auto_granted`, keyed by 
 
 A malformed `grant_ready` or `grant_defaults` fails the pass before anything starts.
 
-## Offline verification
 ## Offline verification
 
 ```sh

@@ -26,6 +26,7 @@ from otto.transitions import invoke
 
 import ember_runner as runner
 import glm_runner as modal
+import landing_scope
 import otto_dev as dev
 from records import lane_brief, lane_dispatcher, section
 
@@ -359,7 +360,8 @@ def check_claims_left(grant):
 
 def check_grant_ready(permit):
     """`grant_ready` is exactly `true`, and each grant it derives takes `grant_defaults.claims_left`
-    and the `grant_defaults.paths` of its repository, named shortly as `also` names one."""
+    and, when its row names no path of its own, the `grant_defaults.paths` of its repository, named
+    shortly as `also` names one."""
     if "grant_ready" not in permit:
         return
     defaults = permit.get("grant_defaults")
@@ -379,14 +381,17 @@ def check_grant_ready(permit):
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
 
 
-def card_repository(ctx, card):
+def card_repository(ctx, row):
     """The one repository a `grant_ready` card writes: the one its outcome and scope name, counting
     a pack repository the plan records by pack PR that they name; or, when they name none, the plan's
     one recorded repository. None when either is ambiguous: the card then needs an explicit grant."""
-    row = dev._dev_task_row(ctx, card)
     named = {f"banodoco/{name.casefold()}" for name in dev._dev_card_repositories(row)}
-    text = f"{row.outcome} {row.scope}".casefold()
-    named.update(repo for repo in runner.pack_pr_pins(ctx) if repo.rsplit("/", 1)[-1] in text)
+    # A pack repository counts as `_dev_card_repositories` counts the others: by a name of its own in
+    # the row's text, never inside a link's target (evidence, not a write) or a longer name
+    # (`steerable-motion-subpacks.md`).
+    text = re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {row.scope}").casefold()
+    named.update(repo for repo in runner.pack_pr_pins(ctx)
+                 if re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text))
     if len(named) > 1:
         return None
     if not named:
@@ -400,17 +405,36 @@ def card_repository(ctx, card):
     return named.pop()
 
 
+def card_paths(row, repo):
+    """The paths a card's Scope cell names in `repo`, as `landing_scope.scope_paths` reads one card's
+    allowed paths (those under no repository name apply to every repository). A link's target names
+    evidence, not a write, and a glob is nothing the runner can match (`_check_scope`), so neither
+    counts. [] when nothing is left."""
+    scope = re.sub(r"\]\([^)]*\)", "]", row.scope or "")
+    named = landing_scope.scope_paths(scope)
+    short = repo.rsplit("/", 1)[-1].casefold()
+    found = []
+    for path in named.get(None, []) + named.get(short, []):
+        path = path.rstrip("/")
+        if (path and not re.search(r"[*?\[\]]", path) and path not in found
+                and not {"", ".", "..", ".git"} & set(path.split("/"))):
+            found.append(path)
+    return found
+
+
 def ready_grant(permit, plan, card, ctx):
     """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
-    checked, `check_grant_ready`): the card's one repository, the permit's default paths for it and
-    the default `claims_left`. Every guard reads it exactly as a hand-written grant."""
+    checked, `check_grant_ready`): the card's one repository; the paths its own Scope names there or,
+    when it names none, the permit's default paths for that repository; and the default `claims_left`.
+    Every guard reads it exactly as a hand-written grant, so cards naming disjoint paths run together."""
     if permit.get("grant_ready") is not True:
         raise ValueError("the permit does not grant ready cards")
     defaults = permit["grant_defaults"]
-    repo = card_repository(ctx, card)
+    row = dev._dev_task_row(ctx, card)
+    repo = card_repository(ctx, row)
     if repo is None:
         raise ValueError("grant_ready cannot name one repository for the card; grant it explicitly")
-    paths = defaults["paths"].get(repo.rsplit("/", 1)[-1])
+    paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
     if not paths:
         raise ValueError(f"grant_ready has no default paths for {repo}; grant the card explicitly")
     return dict(repo=repo, paths=list(paths), claims_left=defaults["claims_left"])
@@ -2107,8 +2131,9 @@ def proof_job(permit, holder, row, part, spec, grant=None):
         raise ValueError("original authority, card or proof scope changed")
     if venue:
         # A pack-PR venue dispatches no workflow: its receipt names the draft PR it proves on.
+        # GitHub spells the repository as its name is cased (`Steerable-Motion`); a spec casefolds it.
         if (type(row.get("pack_pr")) is not int or row["pack_pr"] <= 0
-                or row["run_url"] != f"https://github.com/{spec.repo}/pull/{row['pack_pr']}"):
+                or row["run_url"].casefold() != f"https://github.com/{spec.repo}/pull/{row['pack_pr']}"):
             raise ValueError("missing or inconsistent pack PR receipt")
     elif row.get("proof_state") == "listing":
         if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"

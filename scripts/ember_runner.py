@@ -815,7 +815,8 @@ def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict
     if not pulls:
         return None
     pr = pulls[0]
-    if (pr["state"] != "open" or pr["head"]["repo"]["full_name"] != repo
+    # GitHub spells a repository as its name is cased (`banodoco/Steerable-Motion`); a card's is casefolded.
+    if (pr["state"] != "open" or pr["head"]["repo"]["full_name"].casefold() != repo.casefold()
             or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha):
         raise ProofError(f"pack PR does not match {branch} at {head_sha}")
     return pr
