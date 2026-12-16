@@ -107,6 +107,8 @@ def guarded(tree, scratch, pin, command):
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges",
             "--pids-limit=256",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
             "--cidfile",
             str(scratch / "cid"),
             "--tmpfs",
@@ -461,7 +463,22 @@ def main():
             for p in HERE.glob("*.py")
         },
     )
+    manifest["corpus"] = {
+        key: hashlib.sha256(
+            (CORPUS / args.route / (key + ".json")).read_bytes()
+        ).hexdigest()
+        for key in ids
+    }
+    manifest["test_image"] = os.environ.get("REPLAY_TEST_IMAGE")
+    manifest["omp_image"] = os.environ.get("REPLAY_OMP_IMAGE")
     save(args.out / "manifest.json", manifest)
+    if models:
+        with tempfile.TemporaryDirectory(dir=args.out) as folder:
+            probes = {
+                arm: providers.run(arm, Path(folder), "", args.out, 60, False)
+                for arm in models
+            }
+        save(args.out / "probes.json", probes)
     report = {}
     for i, key in enumerate(ids):
         print(f"{key} preparing", flush=True)
