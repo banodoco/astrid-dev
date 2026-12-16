@@ -14,7 +14,8 @@ One call is one attempt on one isolated worktree. The runner:
 Every way out of an attempt also writes its exit record beside the ledger
 (``exit_record``): how it ended, when, and the usage if known. A runner that
 dies (killed, no record) leaves its reservation open, which holds the ledger's
-ceiling; ``recover_dead`` settles each such attempt at its reserve.
+ceiling; ``recover_dead`` settles each such attempt at its reserve once the
+worker it launched is gone too.
 
 The defaults come from the same OMP catalog the Codex installer publishes.
 The key is passed to omp by environment variable name only
@@ -26,6 +27,7 @@ orchestrator) checks scope, commits, proves and records the holder's result.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import contextlib
 import fcntl
 import functools
@@ -100,40 +102,73 @@ class RunnerStopped(BaseException):
 
 # --- runner liveness and exit records -----------------------------------------
 
-def process_token(pid: int) -> str:
-    """What makes `pid` the process it is now: its start time on this host's boot, "" when no
-    such process exists. A later process with the same number has another token."""
+ALIVE, GONE, ORPHAN, UNKNOWN = "alive", "gone", "orphan", "unknown"
+
+
+@functools.cache
+def _host() -> str:
+    """This host as a process number means something on it: its name and, under /proc, its PID
+    namespace. A process named on another host or namespace is never judged here."""
+    try:
+        return f"{os.uname().nodename} {os.readlink('/proc/self/ns/pid')}"
+    except OSError:
+        return os.uname().nodename
+
+
+@functools.cache
+def _boot_id() -> str:
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+def process_state(pid: int) -> tuple[str, str]:
+    """What makes `pid` the process it is now, and the state it is in: under /proc its start time
+    since this host's boot and its state letter; elsewhere both as `ps` prints them. ("", "") when
+    no such process exists. OSError when the table cannot be read: the process may well be alive."""
     if Path("/proc/self").exists():
         try:
             stat = Path(f"/proc/{pid}/stat").read_text()
-            # The command name may hold spaces or parentheses; the start time is the 20th
-            # field after its closing parenthesis.
-            started = stat[stat.rindex(")") + 2:].split()[19]
-            return Path("/proc/sys/kernel/random/boot_id").read_text().strip() + ":" + started
-        except (OSError, ValueError, IndexError):
-            return ""
-    # macOS: one process's start time as `ps` prints it; nothing for a process that is gone.
-    with subprocess.Popen(["ps", "-o", "lstart=", "-p", str(pid)], stdout=subprocess.PIPE, text=True) as ps:
-        return ps.communicate()[0].strip()
+        except (FileNotFoundError, ProcessLookupError):
+            return "", ""
+        # The command name may hold spaces or parentheses; the fields start after its closing
+        # parenthesis, and the start time is the 20th of them.
+        fields = stat[stat.rindex(")") + 2:].split()
+        return f"{_boot_id()}:{fields[19]}", fields[0]
+    # macOS: one process's start time and state as `ps` prints them; nothing for a process that is gone.
+    with subprocess.Popen(["ps", "-o", "lstart=,stat=", "-p", str(pid)], stdout=subprocess.PIPE, text=True) as ps:
+        listed = ps.communicate()[0].split()
+    return (" ".join(listed[:-1]), listed[-1]) if listed else ("", "")
+
+
+def process_identity(pid: int) -> dict:
+    """Process `pid` as a later reader tells it from a later process with the same number, or the
+    same number on another host."""
+    return {"pid": pid, "started": process_state(pid)[0], "host": _host()}
 
 
 @functools.cache
 def _own_token() -> str:
-    return process_token(os.getpid())
+    return process_state(os.getpid())[0]
 
 
 def runner_identity() -> dict:
-    """The running process, as a later reader tells it from a later process with the same number."""
-    return {"pid": os.getpid(), "started": _own_token()}
+    """The running process (`process_identity`), as every record names its runner."""
+    return {"pid": os.getpid(), "started": _own_token(), "host": _host()}
 
 
-def runner_gone(runner) -> bool:
-    """Whether the process a record names as its runner is gone: none has its number now, or the
-    one that does started later and is another process. A record from before runners named
-    themselves cannot be judged and is never gone."""
-    if not isinstance(runner, dict) or type(runner.get("pid")) is not int or not runner.get("started"):
-        return False
-    return process_token(runner["pid"]) != runner["started"]
+def liveness(identity) -> str:
+    """Whether the process a record names (`process_identity`) is `alive`, `gone` or `unknown`.
+
+    Gone: no process has its number now, another one has it (a later start time, or a later boot of
+    this host), or it is a zombie. Unknown never counts as gone: the record names no process, or one
+    on another host or PID namespace, or this host cannot read its process table."""
+    if (not isinstance(identity, dict) or type(identity.get("pid")) is not int or not identity.get("started")
+            or identity.get("host") != _host()):
+        return UNKNOWN
+    try:
+        started, state = process_state(identity["pid"])
+    except (OSError, ValueError, IndexError):
+        return UNKNOWN
+    return GONE if started != identity["started"] or state in ("Z", "X") else ALIVE
 
 
 def exit_record(ledger: Path, attempt: str) -> Path:
@@ -217,6 +252,13 @@ def settle(ledger: Path, attempt_id: str, charge: float | None, usage: dict | No
             row["charge"] = round(charge, 6)
 
 
+def name_worker(ledger: Path, attempt: str, worker: dict) -> None:
+    """Record under `attempt` the worker its runner launched (`process_identity`), so that a later
+    reader can tell a dead attempt from a runner that died and left omp running."""
+    with _locked(ledger) as data:
+        data["attempts"][attempt]["worker"] = worker
+
+
 def reconcile(ledger: Path, attempt_id: str, charge: float, note: str) -> None:
     """Record a charge for an attempt whose charge is still open: uncertain, or reserved because
     its runner never settled it (from the provider's bill, or at the reserve for one that died)."""
@@ -227,21 +269,42 @@ def reconcile(ledger: Path, attempt_id: str, charge: float, note: str) -> None:
         row.update(state="settled", charge=round(charge, 6), note=note, reconciled=time.time())
 
 
+def attempt_liveness(row: dict) -> str:
+    """`alive`, `gone`, `orphan` or `unknown` for a ledger attempt: its runner's `liveness`, or
+    `orphan` when the runner is gone but the worker it launched (`name_worker`) still runs. Unknown,
+    which never counts as gone, when the runner or the worker cannot be read."""
+    runner = liveness(row.get("runner"))
+    if runner != GONE:
+        return runner
+    worker = liveness(row["worker"]) if row.get("worker") else GONE
+    return ORPHAN if worker == ALIVE else worker
+
+
+def open_attempts(data: dict, ledger: Path, label: str = "") -> dict[str, str]:
+    """{attempt: state} of the attempts in ledger `data` whose charge is still open and that have no
+    exit record, among `label`'s alone when it is named, each by `attempt_liveness`. Only a `gone`
+    one may settle at its reserve (`recover_dead`)."""
+    return {attempt_id: attempt_liveness(row) for attempt_id, row in data.get("attempts", {}).items()
+            if row["state"] in ("reserved", "uncertain") and (not label or row.get("label") == label)
+            and not exit_record(ledger, attempt_id).exists()}
+
+
 def recover_dead(ledger: Path, label: str = "") -> list[dict]:
-    """Settle at its reserve every attempt whose runner died, and record each as DIED.
+    """Settle at its reserve every open attempt whose runner and worker are gone, and record each
+    as DIED.
 
     Such an attempt's charge is still open (reserved, or uncertain without an exit record) and
-    the process that reserved it is gone. An unknown charge is booked at the reserve (R61/R68),
-    so the ledger's ceiling accounts for it and no later attempt is held by it. `label` limits
-    this to one holder's attempts. Returns what was settled: attempt, label and charge."""
+    nothing of it runs any more (`open_attempts`). An unknown charge is booked at the reserve
+    (R61/R68), so the ledger's ceiling accounts for it and no later attempt is held by it. `label`
+    limits this to one holder's attempts. Returns what was settled: attempt, label and charge."""
     if not ledger.exists():
         return []
     recovered = []
     with _locked(ledger) as data:
-        for attempt_id, row in data["attempts"].items():
-            if (row["state"] not in ("reserved", "uncertain") or label and row.get("label") != label
-                    or exit_record(ledger, attempt_id).exists() or not runner_gone(row.get("runner"))):
-                continue
+        for attempt_id, state in open_attempts(data, ledger, label).items():
+            if state != GONE:
+                continue  # Alive, an orphan whose worker still runs, or unknown.
+            row = data["attempts"][attempt_id]
             row.update(state="settled", charge=round(row["reserve"], 6), reconciled=time.time(),
                        note="runner died with no exit record; unknown charge reconciled at the reserve (R61/R68)")
             recovered.append(dict(attempt=attempt_id, label=row["label"], charge=row["charge"]))
@@ -316,7 +379,8 @@ def require_token(route: str = "glm") -> None:
 
 
 def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
-            omp: str = "omp", events_path: Path | None = None, route: str = "glm") -> RunResult:
+            omp: str = "omp", events_path: Path | None = None, route: str = "glm",
+            on_spawn: Callable[[dict], None] | None = None) -> RunResult:
     spec = route_spec(route)
     require_token(route)
     home = Path(tempfile.mkdtemp(prefix="glm-home-"))
@@ -329,14 +393,24 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         cmd = [omp, "-p", "--mode", "json", "--model", f"{spec.provider}/{model}",
                "--cwd", str(worktree), prompt]
         timed_out = False
-        try:
-            proc = subprocess.run(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, timeout=timeout)
-            stdout, exit_code = proc.stdout, proc.returncode
-        except subprocess.TimeoutExpired as exc:
-            timed_out = True
-            stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-            exit_code = None
+        # Spawned rather than through `subprocess.run`, so that `on_spawn` can name omp while it runs: a
+        # runner killed from here on leaves omp running, and `recover_dead` must tell that from a
+        # dead attempt.
+        with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+            if on_spawn:
+                on_spawn(process_identity(proc.pid))
+            try:
+                stdout, _ = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as exc:
+                # As `subprocess.run` does: omp is stopped, and what it wrote until then is kept.
+                timed_out = True
+                proc.kill()
+                stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+            except BaseException:
+                proc.kill()  # A stop signal raised in `communicate`: omp must not outlive the runner.
+                raise
+            exit_code = proc.returncode
         if events_path:
             events_path.write_text(stdout)
         final_text, usage, models = parse_events(stdout.splitlines())
@@ -383,7 +457,8 @@ def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout:
     began = time.time()
     try:
         result = run_omp(worktree, prompt, base_url, model, timeout,
-                         omp=omp, events_path=events_path, route=route)
+                         omp=omp, events_path=events_path, route=route,
+                         on_spawn=lambda worker: name_worker(ledger, attempt, worker))
     except BaseException as exc:
         # The reservation settles first: a stop between the two leaves an open charge with no
         # record, which is what a dead runner leaves, and `recover_dead` settles that at the reserve.
@@ -424,19 +499,27 @@ def default_model(route: str) -> str:
 
 
 def recover_command(ledger: Path, label: str = "") -> int:
-    """The `recover` step: one `RECOVERED <label>` line per attempt settled at its reserve. An
-    open attempt from before runners named themselves cannot be judged and is named for a
-    hand reconcile instead."""
+    """The `recover` step: one `RECOVERED <label>` line per attempt settled at its reserve. To
+    stderr, one `ORPHAN` line per open attempt whose runner is gone but whose worker still runs, and
+    one `UNVERIFIED` line per open attempt that cannot be judged on this host. Both are reconciled
+    by hand, the orphan once its worker is stopped."""
+    data = json.loads(ledger.read_text()) if ledger.exists() else {}
+    for attempt_id, state in sorted(open_attempts(data, ledger, label).items()):
+        row = data["attempts"][attempt_id]
+        hand = f"reconcile --attempt {attempt_id} --charge <USD> --note <bill>"
+        if state == ORPHAN:
+            print(f"ORPHAN {row['label']} ({attempt_id}): runner {row['runner']['pid']} is gone but its worker "
+                  f"{row['worker']['pid']} still runs; stop it, then reconcile it by hand: {hand}", file=sys.stderr)
+        elif state == UNKNOWN:
+            host = (row.get("runner") or {}).get("host")
+            why = ("with no runner identity" if not host
+                   else f"whose runner is on {host}" if host != _host()
+                   else "whose runner or worker cannot be read on this host")
+            print(f"UNVERIFIED {row['label']} ({attempt_id}): open {row['state']} charge {why}; "
+                  f"reconcile it by hand: {hand}", file=sys.stderr)
     for item in recover_dead(ledger, label):
         print(f"RECOVERED {item['label']} ({item['attempt']}) settled at its reserve, "
               f"USD {item['charge']:.2f}")
-    data = json.loads(ledger.read_text()) if ledger.exists() else {}
-    for attempt_id, row in data.get("attempts", {}).items():
-        if (row["state"] in ("reserved", "uncertain") and not row.get("runner")
-                and (not label or row.get("label") == label) and not exit_record(ledger, attempt_id).exists()):
-            print(f"UNVERIFIED {row['label']} ({attempt_id}): open {row['state']} charge with no runner "
-                  f"identity; reconcile it by hand: reconcile --attempt {attempt_id} --charge <USD> --note <bill>",
-                  file=sys.stderr)
     return 0
 
 
@@ -510,7 +593,10 @@ def main(argv: list[str] | None = None) -> int:
         raise RunnerStopped(signal.Signals(signum).name)
 
     for name in ("SIGTERM", "SIGHUP", "SIGINT", "SIGQUIT"):
-        signal.signal(getattr(signal, name), stop)
+        # A signal the parent left ignored stays so (`nohup` does that to SIGHUP): a hangup must not
+        # end an attempt its owner asked to survive it.
+        if signal.getsignal(getattr(signal, name)) is not signal.SIG_IGN:
+            signal.signal(getattr(signal, name), stop)
     try:
         attempt, result = run_with_ledger(
             args.worktree, prompt, args.base_url, args.model, args.timeout,

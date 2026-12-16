@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 import contextlib
 import io
-from signal import SIGTERM
+from signal import SIGHUP, SIGKILL, SIGTERM
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
@@ -101,6 +101,49 @@ class GlmRunnerTests(unittest.TestCase):
 
     def totals(self):
         return glm_runner.ledger_totals(json.loads(self.ledger.read_text()))
+
+    def attempts(self):
+        return json.loads(self.ledger.read_text())["attempts"]
+
+    def sleeping_omp(self, seen=None):
+        """A fake omp that reports its pid and model, then runs until something stops it."""
+        script = self.tmp / ("omp-sleep-" + Path(seen).name if seen else "omp-sleep")
+        script.write_text("#!/usr/bin/env python3\nimport json, os, time\nfrom pathlib import Path\n"
+                          "agent = Path(os.environ['PI_CODING_AGENT_DIR'])\n"
+                          "model, = json.loads((agent / 'models.yml').read_text())['providers']['modal']['models']\n"
+                          f"Path({str(seen or self.seen)!r}).write_text(json.dumps({{'pid': os.getpid(), 'model': model['id']}}))\n"
+                          "time.sleep(600)\n")
+        script.chmod(0o755)
+        return script
+
+    def start_runner(self, omp, label="card-x1", prefix=()):
+        """A runner in its own process, started through `prefix` (`nohup`), running `omp` until stopped."""
+        return subprocess.Popen([*prefix, sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), "run",
+                                  "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
+                                  "--ledger", str(self.ledger), "--ceiling", "100", "--label", label,
+                                  "--output", str(self.tmp / f"final-{label}.txt"), "--omp", str(omp),
+                                  "--timeout", "600"], env=os.environ.copy(), stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.PIPE, text=True)
+
+    def wait_for(self, check, message, timeout=20):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and not check():
+            time.sleep(0.02)
+        if not check():
+            self.fail(message)
+
+    def stopped(self, runner):
+        """End a runner under test, and return what it wrote to stderr."""
+        if runner.poll() is None:
+            runner.kill()
+            runner.wait(timeout=10)
+        err = runner.stderr.read()
+        runner.stderr.close()
+        return err
+
+    def gone(self, identity):
+        """Whether `identity` names no running process; a process this test does not own may stay a zombie."""
+        return glm_runner.liveness(identity) == glm_runner.GONE
 
     def test_success_settles_from_usage_and_isolates_env(self):
         self.assertEqual(self.run_cli(), 0)
@@ -275,39 +318,21 @@ class GlmRunnerTests(unittest.TestCase):
     def test_a_stop_signal_ends_the_attempt_through_the_runner(self):
         """SIGTERM once killed the runner where it stood: omp kept running and the reservation stayed
         open. It now ends the attempt, which stops omp, settles the reservation and records the signal."""
-        sleeping = self.tmp / "omp-sleep"
-        sleeping.write_text("#!/usr/bin/env python3\nimport json, os, time\nfrom pathlib import Path\n"
-                            "agent = Path(os.environ['PI_CODING_AGENT_DIR'])\n"
-                            "model, = json.loads((agent / 'models.yml').read_text())['providers']['modal']['models']\n"
-                            f"Path({str(self.seen)!r}).write_text(json.dumps({{'pid': os.getpid(), 'model': model['id']}}))\n"
-                            "time.sleep(60)\n")
-        sleeping.chmod(0o755)
-        runner = subprocess.Popen([sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), "run",
-                                   "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
-                                   "--ledger", str(self.ledger), "--ceiling", "100", "--label", "card-x1",
-                                   "--output", str(self.tmp / "final.txt"), "--omp", str(sleeping),
-                                   "--timeout", "60"], env=os.environ.copy(), stderr=subprocess.PIPE, text=True)
+        runner = self.start_runner(self.sleeping_omp())
         try:
-            deadline = time.monotonic() + 20
-            while time.monotonic() < deadline and not self.seen.exists():
-                time.sleep(0.02)
-            self.assertTrue(self.seen.exists(), "omp never started")
-            worker = json.loads(self.seen.read_text())
-            self.assertEqual(glm_runner.ledger_totals(json.loads(self.ledger.read_text()))["reserved"], 10.0)
+            self.wait_for(self.seen.exists, "omp never started")
+            worker = glm_runner.process_identity(json.loads(self.seen.read_text())["pid"])
+            self.assertEqual(self.totals()["reserved"], 10.0)
             runner.send_signal(SIGTERM)
             self.assertEqual(runner.wait(timeout=20), 128 + SIGTERM)
         finally:
-            if runner.poll() is None:
-                runner.kill()
-                runner.wait(timeout=5)
-            stopped = runner.stderr.read()
-            runner.stderr.close()
+            stopped = self.stopped(runner)
         self.assertIn("STOPPED: SIGTERM", stopped)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(worker["pid"], 0)  # omp stopped with the runner; nothing keeps spending.
-        attempt, = json.loads(self.ledger.read_text())["attempts"]
+        self.wait_for(lambda: self.gone(worker), "omp outlived the runner")  # Nothing keeps spending.
+        attempt, = self.attempts()
+        self.assertEqual(self.attempts()[attempt]["worker"], worker)  # omp was named while it ran.
         self.assertEqual(self.totals(), dict(settled=0.0, reserved=10.0, uncertain=[attempt]))
-        self.assertIn("runner stopped by SIGTERM", json.loads(self.ledger.read_text())["attempts"][attempt]["note"])
+        self.assertIn("runner stopped by SIGTERM", self.attempts()[attempt]["note"])
         record, = self.exits()
         self.assertEqual((record["signal"], record["error"], record["exit"], record["usage"]),
                          ("SIGTERM", "RunnerStopped", None, None))
@@ -353,6 +378,122 @@ class GlmRunnerTests(unittest.TestCase):
         timed_out = self.totals()["uncertain"]
         self.assertEqual(glm_runner.recover_dead(self.ledger), [])
         self.assertEqual(self.totals()["uncertain"], timed_out)
+
+    def test_a_killed_runner_leaves_an_orphan_that_recover_never_settles(self):
+        """`kill -9` of a runner left omp running, yet `recover` settled its attempt at the reserve and
+        the ledger then admitted another attempt beside that live worker."""
+        runner, worker = self.start_runner(self.sleeping_omp()), None
+        try:
+            named = lambda: self.seen.exists() and [a for a in self.attempts().values() if a.get("worker")]
+            self.wait_for(named, "omp was never named")
+            attempt, row = next((a, r) for a, r in self.attempts().items() if r.get("worker"))
+            worker = row["worker"]
+            self.assertEqual(worker["pid"], json.loads(self.seen.read_text())["pid"])
+            runner.kill()
+            self.assertEqual(runner.wait(timeout=5), -SIGKILL)
+            self.assertEqual(glm_runner.liveness(worker), glm_runner.ALIVE)  # omp outlived its runner.
+            self.assertEqual(glm_runner.attempt_liveness(row), glm_runner.ORPHAN)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(glm_runner.main(["recover", "--ledger", str(self.ledger)]), 0)
+            self.assertEqual(glm_runner.recover_dead(self.ledger), [])
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(err.getvalue().splitlines(), [
+                f"ORPHAN card-x1 ({attempt}): runner {row['runner']['pid']} is gone but its worker {worker['pid']} "
+                "still runs; stop it, then reconcile it by hand: "
+                f"reconcile --attempt {attempt} --charge <USD> --note <bill>"])
+            self.assertEqual(self.totals(), dict(settled=0.0, reserved=10.0, uncertain=[]))
+            self.assertFalse(glm_runner.exit_record(self.ledger, attempt).exists())
+        finally:
+            self.stopped(runner)
+            if worker and glm_runner.liveness(worker) == glm_runner.ALIVE:
+                os.kill(worker["pid"], SIGKILL)
+        # The worker gone too, the attempt is dead: settled at its reserve and recorded DIED.
+        self.wait_for(lambda: self.gone(worker), "the worker never stopped")
+        self.assertEqual(glm_runner.recover_dead(self.ledger), [dict(attempt=attempt, label="card-x1", charge=10.0)])
+        record = json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+        self.assertEqual((record["status"], record["exit"]), ("DIED", None))
+        self.assertEqual(self.totals(), dict(settled=10.0, reserved=0.0, uncertain=[]))
+
+    def test_an_unreadable_process_or_one_from_another_host_is_unverified_never_dead(self):
+        """A /proc read error once read as a dead runner, and so did a runner from another host
+        whose process was alive there. Both are unknown: never settled, named for a hand reconcile."""
+        denied = self.reserve_elsewhere(self.ledger, "denied-holder")
+        elsewhere = self.reserve_elsewhere(self.ledger, "far-holder")
+        legacy = self.reserve_elsewhere(self.ledger, "legacy-holder")
+        rows = self.attempts()
+        rows[elsewhere]["runner"]["host"] = "far-host pid:[4026531836]"
+        del rows[legacy]["runner"]["host"]  # A reservation from before a runner named its host.
+        self.ledger.write_text(json.dumps({"attempts": rows}))
+        hand = "reconcile --attempt {} --charge <USD> --note <bill>"
+        with mock.patch.object(glm_runner, "process_state", side_effect=PermissionError("denied")):
+            self.assertEqual(glm_runner.liveness(glm_runner.runner_identity()), glm_runner.UNKNOWN)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(glm_runner.recover_command(self.ledger), 0)
+        self.assertEqual(sorted(err.getvalue().splitlines()), sorted([
+            f"UNVERIFIED denied-holder ({denied}): open reserved charge whose runner or worker cannot be read "
+            f"on this host; reconcile it by hand: " + hand.format(denied),
+            f"UNVERIFIED far-holder ({elsewhere}): open reserved charge whose runner is on far-host pid:[4026531836]; "
+            f"reconcile it by hand: " + hand.format(elsewhere),
+            f"UNVERIFIED legacy-holder ({legacy}): open reserved charge with no runner identity; "
+            f"reconcile it by hand: " + hand.format(legacy)]))
+        self.assertEqual(self.totals()["reserved"], 30.0)  # None was settled, here or on the far host.
+        # Readable again, the local one is dead; the far one stays for its own host.
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(glm_runner.recover_command(self.ledger), 0)
+        self.assertEqual(out.getvalue(), f"RECOVERED denied-holder ({denied}) settled at its reserve, USD 10.00\n")
+        self.assertIn(f"UNVERIFIED far-holder ({elsewhere})", err.getvalue())
+        self.assertEqual([self.attempts()[a]["state"] for a in (elsewhere, legacy)], ["reserved", "reserved"])
+
+    def test_a_zombie_is_gone_and_a_later_process_with_the_same_number_is_not_the_runner(self):
+        me = glm_runner.runner_identity()
+        for other in (dict(me, host="elsewhere"), {"pid": me["pid"], "started": me["started"]},  # Before hosts were named.
+                      dict(me, pid=True), dict(me, started=""), {"pid": me["pid"], "host": me["host"]}, None):
+            with self.subTest(other=other):
+                self.assertEqual(glm_runner.liveness(other), glm_runner.UNKNOWN)
+        # Another process with the same number: its start time differs, so it is not the named one.
+        later = me["started"][:-1] + ("0" if me["started"][-1] != "0" else "1")
+        self.assertEqual(glm_runner.liveness(dict(me, started=later)), glm_runner.GONE)
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        self.addCleanup(child.wait)
+        zombie = glm_runner.process_identity(child.pid)
+        self.wait_for(lambda: glm_runner.process_state(child.pid)[1] == "Z", "the child was never a zombie")
+        self.assertEqual(glm_runner.liveness(zombie), glm_runner.GONE)  # Exited, not yet reaped.
+        child.wait()
+        self.assertEqual(glm_runner.liveness(zombie), glm_runner.GONE)
+
+    def test_a_no_hup_runner_keeps_its_attempt_through_a_hangup(self):
+        """Under `nohup` the runner replaced the inherited SIGHUP ignore with its stop handler: a
+        hangup ended the attempt with exit 129 and an uncertain charge. A runner started as usual
+        still ends the attempt through a hangup, omp included."""
+        hung = self.tmp / "seen-nohup"
+        plain_seen = self.tmp / "seen-plain"
+        nohup = self.start_runner(self.sleeping_omp(hung), label="card-nohup", prefix=("nohup",))
+        ordinary = self.start_runner(self.sleeping_omp(plain_seen), label="card-plain")
+        workers = set()
+        try:
+            self.wait_for(lambda: hung.exists() and plain_seen.exists(), "omp never started")
+            workers = [glm_runner.process_identity(json.loads(seen.read_text())["pid"]) for seen in (hung, plain_seen)]
+            nohup.send_signal(SIGHUP)
+            time.sleep(1)
+            self.assertIsNone(nohup.poll())  # The attempt outlived the hangup.
+            nohup.send_signal(SIGTERM)
+            self.assertEqual(nohup.wait(timeout=20), 128 + SIGTERM)
+            ordinary.send_signal(SIGHUP)
+            self.assertEqual(ordinary.wait(timeout=20), 128 + SIGHUP)
+        finally:
+            nohup_err, plain_err = self.stopped(nohup), self.stopped(ordinary)
+            for worker in workers:
+                if glm_runner.liveness(worker) == glm_runner.ALIVE:
+                    os.kill(worker["pid"], SIGKILL)
+        self.assertIn("STOPPED: SIGTERM", nohup_err)
+        self.assertIn("STOPPED: SIGHUP", plain_err)
+        self.wait_for(lambda: all(self.gone(w) for w in workers), "omp outlived a stopped runner")
+        self.assertEqual({json.loads(glm_runner.exit_record(self.ledger, a).read_text())["signal"]
+                          for a in self.attempts()}, {"SIGTERM", "SIGHUP"})
+        self.assertEqual(self.totals(), dict(settled=0.0, reserved=20.0, uncertain=sorted(self.attempts())))
 
     def test_an_open_reservation_without_a_runner_is_left_for_a_hand_reconcile(self):
         """Attempts reserved before a reservation named its runner cannot be judged: `recover`
