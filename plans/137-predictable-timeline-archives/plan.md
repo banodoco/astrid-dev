@@ -4,7 +4,7 @@
 
 **Goal:** Creators can see which revision, media and transcripts they are sharing and reopen the archive with extension data intact.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-fit-orchestrator
 
@@ -41,3 +41,5 @@ Transfer a small project to a clean disposable workspace. Inspect the ZIP indepe
 ## Delivery
 
 Give [PG-5](../138-portable-producers-in-the-stage/journey.md) the two writer commands, selected and excluded content digests, remap rules, reader matrix and interrupted-write control from ARC-6. Allow disk for both the untouched destination and temporary archive. Measure peak usage and cleanup after cancellation.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/compare/7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a...20a90665a9f9c14fa14efca9e54fde4ef38cec4a; https://github.com/banodoco/astrid-app/compare/7dc99e49521fc40e4d2535af20ef51b2b239ac40...b4bd88b4d09b6dc8be533cc3abe499867e829f9c; https://github.com/banodoco/astrid-dev/pull/4651
