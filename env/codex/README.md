@@ -26,11 +26,22 @@ Setup needs no model variables, credentials or inference calls. Supply
 | DeepSeek V4.1 Flash 1214 | `modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash-1214` |
 | Qwen4 35B A3B | `modal-qwen4/Qwen/Qwen4-35B-A3B` |
 
-To refresh the catalog alone and check OMP discovery, run
+New Cloud sessions can restore the published filesystem without repeating
+the installation. The [start instructions](start.md) refresh the workspace
+catalog from the checkout. After updating the setup checkout and running
+the installer, publish a new snapshot so future sessions inherit the changes.
+Already running machines keep their existing files.
+
+The Astrid OMP launcher uses the workspace catalog by default. It checks
+the installed provider definitions on launch and repairs a stale or missing
+catalog, even when the start instructions did not run. An explicit
+`PI_CODING_AGENT_DIR` still takes precedence. For an independently installed
+OMP, set `PI_CODING_AGENT_DIR=/workspace/modal-omp` for the command.
+
+To refresh just the catalog and check discovery, run
 
 ```bash
 python3 /workspace/astrid-dev/env/codex/modal_catalog.py /workspace
-export PI_CODING_AGENT_DIR=/workspace/modal-omp
 omp models find modal --no-extensions
 ```
 
