@@ -176,6 +176,108 @@ class TaskDispatchTests(unittest.TestCase):
                 d.tick(self.args)
         claim.assert_not_called()
 
+    def empty_report(self, **extra):
+        report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
+                      brief_sha256="hash", candidates=[], holds=[], attention=[], lines=[])
+        report.update(extra)
+        return report
+
+    def use_mode(self, mode):
+        path = getattr(self.args, "execute", None) or getattr(self.args, "preflight", None)
+        self.args.execute = path if mode == "execute" else None
+        self.args.preflight = None if mode == "execute" else path
+        return path
+
+    def test_empty_queue_invalid_permit_refuses_execute_and_preflight(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        claim = self.stub(d, "claim")
+        prepare = self.stub(d, "prepare")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            path = self.use_mode(mode)
+            for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
+                           dict(expires="2020-04-01T00:00:00Z")):
+                with self.subTest(mode=mode, change=change):
+                    path.write_text(json.dumps(self.permit | change))
+                    with self.assertRaises(ValueError):
+                        d.tick(self.args)
+        claim.assert_not_called()
+        prepare.assert_not_called()
+        run.assert_not_called()
+
+    def test_empty_queue_valid_permit_reports_checked_and_starts_nothing(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        claim = self.stub(d, "claim")
+        prepare = self.stub(d, "prepare")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            with self.subTest(mode=mode):
+                path = self.use_mode(mode)
+                path.write_text(json.dumps(self.permit))
+                report = d.tick(self.args)
+                self.assertEqual(report["permit"], "checked")
+                self.assertEqual(report["preview"]["permit"], "checked")
+                self.assertEqual(report["preview"]["workers_started"], 0)
+                self.assertEqual(report["preview"]["handoffs"], [])
+                self.assertEqual(report["candidates"], [])
+                self.assertEqual(report["holds"], [])
+        claim.assert_not_called()
+        prepare.assert_not_called()
+        run.assert_not_called()
+
+    def test_empty_queue_paused_and_release_holds_unchanged(self):
+        self.stub(d, "current")
+        held = []
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(held[0], holds=list(held[0]["holds"])))
+        claim = self.stub(d, "claim")
+        run = self.stub(d, "run_one")
+        holds = ("Release 18 paused. Check releases/18.md before resuming.", "lane has no current go")
+        for hold in holds:
+            report = self.empty_report(holds=[hold])
+            del report["session"]  # queue returns a hold before any session exists
+            held.append(report)
+            for mode in ("execute", "preflight"):
+                with self.subTest(hold=hold, mode=mode):
+                    path = self.use_mode(mode)
+                    path.write_text(json.dumps(self.permit))
+                    result = d.tick(self.args)
+                    self.assertEqual(result["holds"], [hold])
+                    self.assertEqual(result["candidates"], [])
+                    self.assertNotIn("session", result)
+            held.pop()
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_empty_queue_changed_permit_refuses(self):
+        self.stub(d, "current")
+        path = self.args.execute
+
+        def changed_queue(*a, **k):
+            path.write_text(json.dumps(self.permit | {"activation": "changed"}))
+            return self.empty_report()
+
+        self.stub(d, "queue", side_effect=changed_queue)
+        claim = self.stub(d, "claim")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            with self.subTest(mode=mode):
+                self.use_mode(mode)
+                path.write_text(json.dumps(self.permit))
+                with self.assertRaisesRegex(ValueError, "permission changed"):
+                    d.tick(self.args)
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_preview_stays_unchecked(self):
+        self.args.execute = None
+        self.args.preflight = None
+        self.stub(d, "scope", (None, "", dict(state="prepared", lane="test", go="Pending")))
+        report = d.tick(self.args)
+        self.assertEqual(report["preview"]["permit"], "not checked")
+        self.assertEqual(report["preview"]["workers_started"], 0)
+
     def test_active_shared_lock_prevents_second_pass(self):
         self.args.state_dir.mkdir()
         with (self.args.state_dir/"admission.lock").open("a") as f:
