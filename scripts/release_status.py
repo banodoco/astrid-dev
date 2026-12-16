@@ -1,11 +1,14 @@
 """Read-only release status, with an explicit draft brief snapshot refresh."""
+from datetime import datetime, timezone
+import json
 from pathlib import Path
 import posixpath
 import re
+from types import SimpleNamespace
 
 from otto.lifecycle import names
 from workspace import get_workspace
-from records import is_lane_brief, lane_brief, project_fields, release_brief
+from records import is_lane_brief, lane_brief, lane_direct_mode, lane_dispatcher, project_fields, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
 from otto.templates import _tables, read_task_rows
 
@@ -14,6 +17,39 @@ END = "<!-- release-status:end -->"
 HEADING = "## Plan status snapshot"
 # Releases before 15 are historical backfill, not live status snapshots.
 SNAPSHOT_FIRST_RELEASE = 15
+VERDICTS = ("READY", "HELD", "WAITING", "CHECK", "REVIEW")
+UNCLAIMED, DECISION_GATE = "UNCLAIMED", "DECISION-GATE"
+CHOKEPOINTS_SHOWN = 15
+INACTIVE = "PLAN NOT ACTIVE ({status}): no card can be listed{next}"
+_DEV_COUNTS = re.compile(r"^\d+ ready, \d+ held, \d+ waiting, \d+ to check$")
+_LANE_STATE = re.compile(r"(?m)^\*\*State:\*\*[^\n]*$")
+
+# Otto's plan reader, as this module's single seam to it: a test replaces these reads.
+import otto_dev as dev
+
+
+def _workspace(root):
+    from otto.config import load_workspace
+
+    return load_workspace(root, validate_registrations=False)
+
+
+def _context(workspace, folder):
+    return dev._dev_context(workspace, SimpleNamespace(plan=folder))
+
+
+def _board_posts(ctx):
+    """The plan board's posts. Unlike `otto_dev._dev_plan_posts`, a board that cannot be read
+    raises, so the plan is reported UNKNOWN instead of being read as an empty board."""
+    return dev._dev_board_posts(dev._dev_comments(ctx, dev._dev_board(ctx)))
+
+
+def _verdicts(workspace, args):
+    return dev._dev_task_ready_run(workspace, args)
+
+
+def _dependencies(ctx, row, ignored=None, *, cross_plan=None):
+    return dev._dev_dependencies(ctx, row, ignored, cross_plan=cross_plan)
 
 
 def progress(text):
@@ -103,12 +139,50 @@ def lanes_for_release(root, number):
     return {folder: ", ".join(sorted(names)) for folder, names in lanes.items()}
 
 
+def lane_records(root, number):
+    """Each lane brief that lists a plan with Release `number`, keyed by its lane name: the
+    root-relative brief path, mode (`direct`, `dispatcher` or `none`), its State line verbatim and
+    the plan folders it lists for this release."""
+    settings = get_workspace()
+    project_root = settings.relative_path("projects")
+    lanes = {}
+    for path in sorted((root / settings.relative_path("releases")).glob("*/briefs/*.md")):
+        text = path.read_text(encoding="utf-8")
+        if not is_lane_brief(text):
+            continue
+        brief = lane_brief(text, path.relative_to(root).as_posix())
+        if not brief["lane"]:
+            continue
+        state = _LANE_STATE.search(text.split("\n## ", 1)[0])
+        record = lanes.setdefault(brief["lane"], {
+            "lane": brief["lane"], "brief": path.relative_to(root).as_posix(),
+            "mode": "direct" if lane_direct_mode(text) else ("dispatcher" if lane_dispatcher(text) else "none"),
+            "state": state[0].strip() if state else None, "plans": {}})
+        for plan in brief["plans"]:
+            if plan["release"] != number or not plan["path"]:
+                continue
+            target = Path(plan["path"])
+            if not target.is_relative_to(project_root):
+                continue
+            parts = target.relative_to(project_root).parts
+            if len(parts) == 2 and parts[1] == "plan.md":
+                record["plans"][parts[0]] = True
+    return lanes
+
+
 def cell(value):
     # Keep repository text as table data, not Markdown/HTML control syntax.
     return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("\n", " ")
 
 
 def report(root, number, text):
+    lines, findings = plan_table(root, number, text)
+    return "\n".join(lines + ["", "### Reconciliation prompts", "",
+                              *(findings or ["- No mechanical discrepancies found; qualification and scope decisions remain human judgments."])]) + "\n"
+
+
+def plan_table(root, number, text):
+    """The per-plan table and reconciliation findings of release `number`."""
     brief = release_brief(text, root=root)
     if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
         raise ValueError("release number or state does not match brief")
@@ -165,8 +239,314 @@ def report(root, number, text):
             flags.append("reconcile done status against release landing")
         if flags:
             findings.append(f"- Plan {n}: " + "; ".join(flags) + ".")
-    lines.extend(["", "### Reconciliation prompts", "", *(findings or ["- No mechanical discrepancies found; qualification and scope decisions remain human judgments."])])
+    return lines, findings
+
+
+def _label(node):
+    plan, card = node
+    return f"Plan {plan} {card}" if card else f"Plan {plan}"
+
+
+def _edges(ctx, entry, done):
+    """Wait-for edges (dependent, dependency) between (plan, card) nodes, one per dependency
+    Otto's parser finds for each not-done card of the plan. A closed card, here or in another
+    plan, is recorded in `done`. A Depends cell the parser refuses keeps the edges read up to its
+    refusal and is reported under the plan, never dropped; a cell naming an open cross-plan card
+    is complete once that card's edge is collected."""
+    edges = []
+    for row in ctx.rows:
+        node = (ctx.number, row.task_id)
+        if dev._dev_closed(row, ctx):
+            done.add(node)
+            continue
+        external, local = [], []
+        try:
+            local = list(_dependencies(ctx, row, cross_plan=external))
+        except dev._DevWaiting:
+            pass
+        except (ValueError, OSError, RuntimeError) as exc:
+            entry["unreadable"].append(f"{_label(node)}: {exc}")
+        edges.extend((node, (ctx.number, other.task_id)) for other in local)
+        for number, other in external:
+            if other is None:  # a whole plan, which Otto has checked is done
+                continue
+            target = (int(number), other.task_id)
+            edges.append((node, target))
+            if other.progress.startswith("[x]"):
+                done.add(target)
+    return edges
+
+
+def _tokens(clauses):
+    return [piece.strip("[](){}.,;:\"'`") for clause in clauses for piece in clause.split()]
+
+
+def _decision_gate(ctx, row, open_ids):
+    """The unconfirmed prose a card waits on and nothing else, or None. Two cells can hold it:
+    the Depends cell (Plan 17 R18-0's "Lane activation") and a hold recorded in the Progress cell
+    ("[ ] waiting on R18-0 and Lead acceptance of ...", Plan 141 EX-1). Otto's parser reads each;
+    its words that are not card ids are prose, confirmed only by a `checked by hand` mark. A text
+    that still names an open card of this release (`open_ids`, by id) makes the card wait on that
+    card, not on a decision."""
+    hold = dev._DEV_RECORDED_HOLD.search(row.progress)
+    gates = []
+    for depends in (row.depends_on, hold[2] if hold else None):
+        if not depends:
+            continue
+        prose, external, local = [], [], []
+        try:
+            local = list(_dependencies(ctx, SimpleNamespace(task_id=row.task_id, depends_on=depends),
+                                       prose, cross_plan=external))
+        except dev._DevWaiting:
+            pass  # the open cross-plan card is in `external`
+        except (ValueError, OSError, RuntimeError):
+            pass  # the prose read before the refusal is all there is; the verdict shows the refusal
+        open_cards = [other for other in local if not dev._dev_closed(other, ctx)]
+        open_cards += [other for _, other in external if not other.progress.startswith("[x]")]
+        if open_cards or dev._DEV_HAND_CHECKED.search(depends):
+            continue
+        for clause in prose:
+            tokens = _tokens([clause])
+            if dev._DEV_HAND_CHECKED.search(clause) or not set(tokens) - {"and", "or"}:
+                continue
+            if not any(open_ids.get(token) for token in tokens):
+                gates.append(clause)
+    return "; ".join(gates) or None
+
+
+def _active_cards(workspace, ctx, entry, open_ids):
+    """Otto's verdict and reason for each card it lists, with the flags; UNKNOWN on any failure."""
+    try:
+        posts = _board_posts(ctx)
+        lines = _verdicts(workspace, SimpleNamespace(plan=entry["folder"], posts=posts))
+        entry["cards"], listed = _verdict_cards(ctx, lines, open_ids)
+        entry["unlisted"] = [row.task_id for row in ctx.rows
+                             if row.task_id not in listed and not dev._dev_closed(row, ctx)
+                             and not dev._DEV_REVIEW.fullmatch(row.task_id)
+                             and not row.progress.startswith(("[~]", "declined: "))
+                             and not re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
+                             and row.progress != "Open"]
+    except Exception as exc:  # reported for this plan; never read as an empty board
+        entry["error"] = f"UNKNOWN: {type(exc).__name__}: {exc}"
+
+
+def _verdict_cards(ctx, lines, open_ids):
+    """(`cards`, `listed ids`) from Otto's `KIND <card> <reason>` lines. The card is the known
+    plan id each line leads with; a line of another shape is kept raw."""
+    ids = sorted({row.task_id for row in ctx.rows}, key=lambda card: (-len(card), card))
+    rows = {row.task_id: row for row in ctx.rows}
+    cards, listed = [], set()
+    for line in lines:
+        if _DEV_COUNTS.fullmatch(line):
+            continue
+        kind, _, text = line.partition(" ")
+        card = next((card for card in ids if text == card or text.startswith((card + " ", card + ":"))), None)
+        if card is None or kind not in VERDICTS:
+            cards.append({"card": None, "verdict": None, "reason": line, "flags": [], "prose": None})
+            continue
+        listed.add(card)
+        flags = [UNCLAIMED] if kind == "READY" else []  # Otto answers HELD whenever any holder exists
+        prose = _decision_gate(ctx, rows[card], open_ids) if kind in ("WAITING", "CHECK") else None
+        if prose:
+            flags.append(DECISION_GATE)
+        cards.append({"card": card, "verdict": kind, "flags": flags, "prose": prose,
+                      "reason": text[len(card):].strip().lstrip(":").strip()})
+    return cards, listed
+
+
+def chokepoints(edges, done):
+    """(`ranking`, `cycles`) over the cards of `edges` that are not in `done`. `ranking` lists,
+    most waited-on first, each card with the number of not-done cards that transitively depend
+    on it (paths stop at done cards) and how many do so directly. `cycles` holds each group of
+    not-done cards that wait on one another."""
+    dependents = {}
+    for dependent, dependency in edges:
+        dependents.setdefault(dependency, set()).add(dependent)
+    open_nodes = {node for edge in edges for node in edge} - done
+    reach = {}
+    for node in open_nodes:
+        seen, stack = set(), [node]
+        while stack:
+            for other in dependents.get(stack.pop(), ()):
+                if other not in done and other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        reach[node] = seen
+    ranking = [{"card": _label(node), "dependents": len(reach[node] - {node}),
+                "direct": sum(other not in done for other in dependents.get(node, ()))}
+               for node in sorted(open_nodes, key=lambda node: (-len(reach[node] - {node}), node))]
+    ranking = [item for item in ranking if item["dependents"]]
+    cyclic = {node for node in open_nodes if node in reach[node]}
+    cycles = []
+    while cyclic:
+        start = min(cyclic)
+        group = {node for node in cyclic if start in reach[node]} - {start}
+        cyclic -= group | {start}
+        path, current = [start], start
+        while True:
+            current = min((other for other in dependents.get(current, ()) if other in group and other not in path), default=None)
+            if current is None:
+                break
+            path.append(current)
+        cycles.append([ _label(node) for node in path] + [_label(start)])
+    return ranking, cycles
+
+
+def cards_data(workspace, root, number, text):
+    """What `release status --cards` reports for Draft release `number`: its lanes, each included
+    plan's Status and cards with Otto's verdicts, chokepoints, cycles and totals."""
+    brief = release_brief(text, root=root)
+    if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
+        raise ValueError("release number or state does not match brief")
+    lanes = lane_records(root, number)
+    settings = get_workspace()
+    project_root = settings.relative_path("projects")
+    order, plans, contexts = [], [], {}
+    for plan in brief["plans"]:
+        folder, n = plan["folder"], plan["number"]
+        if folder.split("-", 1)[0] != n or any(item["folder"] == folder for item in plans):
+            raise ValueError(f"ambiguous release membership for Plan {n}")
+        members = sorted(name for name, lane in lanes.items() if folder in lane["plans"])
+        if members and members[0] not in order:
+            order.append(members[0])
+        path = root / project_root / folder
+        fields = project_fields((path / "plan.md").read_text(encoding="utf-8"))
+        status = fields["Status"]
+        if status not in names():
+            raise ValueError(f"Plan {n}: invalid status {status!r}")
+        tasks = path / "tasks.md"
+        counts, _ = progress(tasks.read_text(encoding="utf-8")) if tasks.is_file() else (None, [])
+        entry = {"number": int(n), "folder": folder, "lane": members[0] if members else "", "status": status,
+                 "done": counts["ticked"] if counts else 0,
+                 "not_done": counts["open"] + counts["other"] if counts else 0,
+                 "error": None, "cards": [], "unlisted": [], "unreadable": []}
+        plans.append(entry)
+        try:
+            contexts[folder] = _context(workspace, folder)
+        except (ValueError, OSError, RuntimeError) as exc:
+            entry["error"] = f"UNKNOWN: {type(exc).__name__}: {exc}"
+    # Every card id of the release, and whether a row of that id is still open.
+    open_ids = {}
+    for ctx in contexts.values():
+        for row in ctx.rows:
+            open_ids[row.task_id] = open_ids.get(row.task_id, False) or not dev._dev_closed(row, ctx)
+    edges, done, active = [], set(), []
+    for entry in plans:
+        ctx = contexts.get(entry["folder"])
+        if ctx is None:
+            continue
+        edges.extend(_edges(ctx, entry, done))
+        if entry["status"] == "active":
+            active.append(entry)
+        else:
+            # Otto gives no verdict to a plan that is not active; its unconfirmed prose is still local.
+            for row in ctx.rows:
+                prose = None if dev._dev_closed(row, ctx) else _decision_gate(ctx, row, open_ids)
+                if prose:
+                    entry["cards"].append({"card": row.task_id, "verdict": None,
+                                           "flags": [DECISION_GATE], "prose": prose, "reason": ""})
+    # Each plan's board and cards are read together; an identical GET is sent once per run.
+    with dev._dev_reads_once():
+        for outcome in dev._dev_concurrently(
+                lambda entry: _active_cards(workspace, contexts[entry["folder"]], entry, open_ids), active):
+            outcome.result()
+    ranking, cycles = chokepoints(edges, done)
+    return {"release": number, "title": brief["title"],
+            "read_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "lanes": [dict(lanes[name], plans=[item["number"] for item in plans if item["lane"] == name])
+                      for name in order],
+            "plans": plans, "chokepoints": ranking, "cycles": cycles,
+            "unreadable": [line for item in plans for line in item["unreadable"]]}
+
+
+def _percent(done, total):
+    return f"{round(100 * done / total)}%" if total else "—"
+
+
+def _plan_lines(entry):
+    lines = [f"#### Plan {entry['number']} — {entry['status']} — {entry['done']} done, {entry['not_done']} not done"]
+    if entry["error"]:
+        return lines + [entry["error"], ""]
+    if entry["status"] != "active":
+        remedy = "; needs `plan claim`" if entry["status"] == "queued" else ""
+        lines.append(INACTIVE.format(status=entry["status"], next=remedy))
+    for card in entry["cards"]:
+        if card["card"] is None:
+            lines.append(f"UNPARSED {card['reason']}")
+            continue
+        line = f"{card['verdict']} {card['card']} {card['reason']}".rstrip()
+        if card["verdict"] is None:
+            line = f"{card['card']} (no verdict: plan not active)"
+        for flag in card["flags"]:
+            line = f"{flag}  {line}"
+            if flag == DECISION_GATE:
+                line += f" — unconfirmed prose: {card['prose']}"
+        lines.append(line)
+    lines.extend(f"NO VERDICT {card}" for card in entry["unlisted"])
+    lines.extend(f"DEPENDENCY NOT READ {line}" for line in entry["unreadable"])
+    return lines + [""]
+
+
+def render_cards(data):
+    plans = data["plans"]
+    lines = [
+        "## Cards", "",
+        f"Otto's `task ready` verdict for every card it lists in each active plan, read live at {data['read_at']}. "
+        "UNCLAIMED marks a READY card no holder has. DECISION-GATE marks a card that waits on prose nobody has "
+        "marked `checked by hand`, in its Depends cell or in a hold recorded in its Progress cell. NO VERDICT "
+        "marks a not-done row Otto neither closes nor lists (routed, moved or carried rows are left out). "
+        "A plan whose records or board cannot be read is UNKNOWN.", "",
+    ]
+    for lane in data["lanes"]:
+        lines.extend([f"### Lane {lane['lane']} — {lane['mode']}", lane["brief"],
+                      f"{lane['state'] or '**State:** (no State line)'}", ""])
+        for entry in (item for item in plans if item["lane"] == lane["lane"]):
+            lines.extend(_plan_lines(entry))
+    if any(item["lane"] == "" for item in plans):
+        lines.extend(["### No lane", ""])
+        for entry in (item for item in plans if item["lane"] == ""):
+            lines.extend(_plan_lines(entry))
+    lines.extend(["### Chokepoints", "",
+                  "Not-done cards by how many not-done cards transitively wait on them (every plan of the release).", ""])
+    lines.extend(f"{item['card']}: {item['dependents']} cards wait on it ({item['direct']} directly)"
+                 for item in data["chokepoints"][:CHOKEPOINTS_SHOWN])
+    if len(data["chokepoints"]) > CHOKEPOINTS_SHOWN:
+        lines.append(f"… {len(data['chokepoints']) - CHOKEPOINTS_SHOWN} more cards with dependents (all in --json)")
+    if not data["chokepoints"]:
+        lines.append("None: no not-done card is a dependency of another.")
+    if data["cycles"]:
+        lines.extend(["", "Cycles (each card waits on the next):"])
+        lines.extend(f"- {' -> '.join(cycle)}" for cycle in data["cycles"])
+    if data["unreadable"]:
+        lines.extend(["", "Depends cells the parser refused (edges before the refusal are counted):"])
+        lines.extend(f"- {line}" for line in data["unreadable"])
+    lines.extend(["", "### Totals", "", "| Lane | Plans | Done | Not done | Percent done |",
+                  "| --- | --- | --- | --- | --- |"])
+    for lane in data["lanes"] + [{"lane": ""}]:
+        members = [item for item in plans if item["lane"] == lane["lane"]]
+        if not members:
+            continue
+        done, not_done = (sum(item[key] for item in members) for key in ("done", "not_done"))
+        lines.append(f"| {lane['lane'] or '(no lane)'} | {len(members)} | {done} | {not_done} | "
+                     f"{_percent(done, done + not_done)} |")
+    done, not_done = (sum(item[key] for item in plans) for key in ("done", "not_done"))
+    lines.append(f"| Release {data['release']} | {len(plans)} | {done} | {not_done} | {_percent(done, done + not_done)} |")
+    lines.extend(["", "| Plan | Lane | Status | Done | Not done |", "| --- | --- | --- | --- | --- |"])
+    lines.extend(f"| Plan {item['number']} | {item['lane'] or '—'} | {item['status']} | {item['done']} | {item['not_done']} |"
+                 for item in plans)
     return "\n".join(lines) + "\n"
+
+
+def print_cards(root, number, text, brief, *, as_json=False):
+    data = cards_data(_workspace(root), root, number, text)
+    if as_json:
+        print(json.dumps(data, indent=1, ensure_ascii=False))
+        return 0
+    lines, findings = plan_table(root, number, text)
+    print(f"# Release {number} — {brief['title']}\n\n" + "\n".join(lines) + "\n\n" + render_cards(data)
+          + "\n### Reconciliation prompts\n\n"
+          + "\n".join(findings or ["- No mechanical discrepancies found; qualification and scope decisions remain human judgments."]))
+    return 0
 
 
 def snapshot(text):
@@ -227,7 +607,7 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
     return []
 
 
-def run(root: Path, number: int, *, refresh=False, check=False):
+def run(root: Path, number: int, *, refresh=False, check=False, cards=False, as_json=False):
     settings = get_workspace()
     if not re.fullmatch(settings.id_pattern("release"), str(number)):
         raise ValueError("invalid release number")
@@ -237,10 +617,12 @@ def run(root: Path, number: int, *, refresh=False, check=False):
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
     if brief["state"] == "Final":
-        if refresh or check:
+        if refresh or check or cards or as_json:
             raise ValueError("Final release is historical; do not refresh or compare with live plan state")
         print(snapshot(text) or "No recorded plan status snapshot for this historical release.")
         return 0
+    if cards or as_json:
+        return print_cards(root, number, text, brief, as_json=as_json)
     body = report(root, number, text)
     if check:
         if snapshot(text) != body:
