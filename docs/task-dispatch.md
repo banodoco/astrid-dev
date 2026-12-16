@@ -118,14 +118,14 @@ python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight
 python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-parent --preflight "$PERMIT"
 ```
 
-1. **Start the passes.** Run the ordinary pass (N and cli X) and the `--native-parent` pass (native S) separately, each with `--execute "$PERMIT" --limit 1`. Start each with the Bash tool's `run_in_background` and a timeout of 7200000, so that its exit wakes the session.
+1. **Start the passes.** Run the ordinary pass (N and cli X) and the `--native-parent` pass (native S) separately, each with `--execute "$PERMIT"` and no `--limit`, so each dispatches every eligible card (the supervised first pass above used `--limit 1`). Start each with the Bash tool's `run_in_background` and a timeout of 7200000, so that its exit wakes the session.
 2. **Take each waiting handoff.** The orchestrator takes every `waiting_native` entry in `--status` at once with `--take-native "$HOLDER" --agent "$NAME"`. It keeps a background watch on `--status` for as long as a `--native-parent` pass runs, so that a new handoff is taken within minutes, not at the next wake. Run the author on the bound model with the returned instructions and worktree. Then relay its final message with `--reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"`. An entry with `overdue: true` has waited over 15 minutes. The Lead may then ask the orchestrator why.
 
 ## Parent check every 30 minutes
 
 Use the brief’s approved cadence when it overrides this default. For a 15-minute parent see [Deploy native Astra subagents](../agent/roles/dispatcher/native-astra.md).
 
-Once activated, a scheduler can repeat the command per lane at staggered intervals within the brief. Start with one card. Raise `--limit` only for disjoint work, up to four per invocation and the lower lane limits. Stop the timer to stop new admissions. No timer is installed by the script. Exit 0 means the pass completed or there was no work, 1 indicates a hold or failed result, and 2 an error. Monitor the scheduler too. A dead host cannot report its own outage.
+Once activated, a scheduler can repeat the command per lane at staggered intervals within the brief. The supervised first pass starts one card (`--limit 1`); a timer or repeat pass omits `--limit` and dispatches every eligible card the permit and lane brief admit (Release 18 lanes state no cap, owner, 16 Dec 2026). `--limit N` still bounds a pass to N starts when an operator wants a smaller batch. The shared Ember provider limit (150 requests a minute, [run contract](../agent/shared/run-contract.md#muse-ember-route-for-n)) still applies across lanes; this dispatcher does not pace starts against it, so a provider refusal surfaces as a failed start for the orchestrator to route, not as a queued retry. Stop the timer to stop new admissions. No timer is installed by the script. Exit 0 means the pass completed or there was no work, 1 indicates a hold or failed result, and 2 an error. Monitor the scheduler too. A dead host cannot report its own outage.
 
 Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
 

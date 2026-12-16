@@ -72,9 +72,9 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Plan board, Plan 142:** https://github.com/banodoco/astrid-dev/issues/4871
 - **Plan board, Plan 143:** https://github.com/banodoco/astrid-dev/issues/4872
 - **Plan board, Plan 140:** https://github.com/banodoco/astrid-dev/issues/4873
-- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. At most 4 open writers and 4 new starts per tick across all routes, subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
+- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
-- **Ember:** on, at most 4 workers within the shared limits.
+- **Ember:** on, within the shared limits.
 - **Dispatch routes:** N on Muse Ember 1.1 Standard, X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
 - **Reviewer:** one independent reviewer per agreed review.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
@@ -144,7 +144,7 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 The owner personally appointed this thread for recovery and directed eligible work once custody, exclusions and scoped RESUME are verified. No repeat request for appointment. Reconcile the integrated H3 donor including Agent #797 before EX-1. Keep Release 17 H3 ownership separate. Prepare one dispatcher and open the board only at activation.
 
-Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all worker, review and spending limits.
+Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all other worker, review and spending limits.
 
 **First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
 

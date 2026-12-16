@@ -63,9 +63,9 @@ Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../..
 ## Roles
 
 - **Orchestrator:** accountable for 129, 12 and 17. Follow [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) for Teimlein only. Preserve the Lead's Agent merge authority.
-- **Dispatcher:** `timeline-format-deployer-manager`. Plans: 129, 12, 17. At most 3 open writers and 3 new starts per tick. Count all plans and worker routes together. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [dispatcher #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
+- **Dispatcher:** `timeline-format-deployer-manager`. Plans: 129, 12, 17. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026). Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [dispatcher #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
-- **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
+- **Ember:** on. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only. Keep the plan-specific review limits and consumed counts above.

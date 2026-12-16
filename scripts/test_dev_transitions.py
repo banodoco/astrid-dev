@@ -8636,6 +8636,31 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual((order, cap, per_tick), ([66, 67, 116], 6, 2))
         with self.assertRaises(ValueError):
             _dev_lane_limits(text.replace("At most 6 open writers and 2 new starts", "No limits"))
+        # An explicit no-cap line is unlimited (None), never a guess from absence.
+        uncapped = text.replace("At most 6 open writers and 2 new starts",
+                                "No cap on open writers and no cap on new starts")
+        self.assertEqual(_dev_lane_limits(uncapped)[:3], ([66, 67, 116], None, None))
+        self.assertEqual(_dev_lane_limits(uncapped.replace("No cap on open writers and no cap on new starts",
+                                                           "none open writers and none new starts"))[:3],
+                         ([66, 67, 116], None, None))
+        # Each limit stands alone: a numeric cap with uncapped starts (and the reverse) parses.
+        self.assertEqual(_dev_lane_limits(text.replace("2 new starts", "no cap on new starts"))[:3],
+                         ([66, 67, 116], 6, None))
+        self.assertEqual(_dev_lane_limits(text.replace("At most 6 open writers", "No cap on open writers"))[:3],
+                         ([66, 67, 116], None, 2))
+        # Both forms at once is ambiguous and refuses.
+        with self.assertRaises(ValueError):
+            _dev_lane_limits(text.replace("2 new starts", "2 new starts and no cap on new starts"))
+
+    def test_task_ready_free_no_cap_admits_every_candidate(self):
+        for number in range(1, 6):
+            self.reserve(f"A-{number}", f"h-a{number}")
+        admitted = self.admissions(None, None, per_tick=None)
+        self.assertEqual([line.split()[1] for line in admitted], ["START", "START", "START"])
+        # An explicit free count or per-tick limit still bounds an uncapped lane.
+        self.assertEqual(len(self.admissions(None, 2, per_tick=None)), 2)
+        self.assertEqual(len(self.admissions(None, None, per_tick=1)), 1)
+        self.assertEqual(len(self.admissions(6, None, per_tick=None)), 1)
 
 
 if __name__ == "__main__":

@@ -874,6 +874,7 @@ def waiting_native(rows):
 
 def admissions(lines, plan, cap, per_tick, active=()):
     # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
+    # A None `cap` or `per_tick` is an uncapped lane (brief says no cap) and drops out of the minimum.
     holds = [line for line in lines if line.startswith("HELD ")]
     opened = [line for line in holds if any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES)]
     # A missing board acknowledgement cannot manufacture an extra slot.
@@ -881,7 +882,8 @@ def admissions(lines, plan, cap, per_tick, active=()):
     resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
     if any(line.startswith("CHECK ") and "RESERVATION" in line for line in lines):
         return []
-    free = max(0, min(cap - busy - resumes, per_tick))
+    rooms = [room for room in (None if cap is None else cap - busy - resumes, per_tick) if room is not None]
+    free = max(0, min(rooms)) if rooms else len(lines) + len(active) + 1
     candidates = []
     for line in lines:
         m = re.fullmatch(r"ADMIT (EMBER|START) \[(\d+)\] ([A-Za-z0-9][A-Za-z0-9.-]*)", line)
@@ -1687,7 +1689,11 @@ def tick(args):
         active = [r for r in receipts(folder) if r["status"] in ACTIVE]
         jobs = []
         excluded = set()
-        while len(jobs) < min(args.limit, len(report["candidates"])):
+        # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
+        # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
+        limit = getattr(args, "limit", None)
+        while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
+                              len(report["candidates"])):
             plan, card, target = report["candidates"][len(jobs)]
             key = plan + "/" + card
             try:
@@ -1740,6 +1746,13 @@ def tick(args):
     return report
 
 
+def _positive_int(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("--limit takes a positive whole number")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope_args = parser.add_mutually_exclusive_group(required=True)
@@ -1755,7 +1768,9 @@ def main():
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
-    parser.add_argument("--limit", type=int, default=1, choices=range(1, 5))
+    parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
+                        help="new starts this pass; omitted dispatches every eligible card "
+                             "(timer pass), use --limit 1 for a supervised first pass")
     parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
     parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
     parser.add_argument("--muse-cli-login", action="store_true")

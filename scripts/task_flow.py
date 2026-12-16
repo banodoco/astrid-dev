@@ -279,7 +279,8 @@ def lane_flow(workspace, name, text, now, hours):
     writers = [state for state in lane["states"] if state["state"] in _DEV_OPEN_STATES]
     lane["ember"] = sum(_dev_is_ember_holder(state["holder"]) for state in writers)
     lane["open"] = len(writers) - lane["ember"]
-    lane["free"] = max(0, cap - lane["open"])
+    # No cap (None): every ready card could start, so free slots reach the ready count.
+    lane["free"] = lane["ready"] if cap is None else max(0, cap - lane["open"])
     return lane
 
 
@@ -300,7 +301,8 @@ def render_lane(lane, now, hours):
              f"blocked, reply waiting {_group(lane['states'], ('blocked, reply waiting',))}, "
              f"stale {_group(lane['states'], ('stale',))}, nudged {_group(lane['states'], ('nudged',))}); "
              f"proof {_group(lane['states'], PROOF)} (proof {_group(lane['states'], ('proof',))}, "
-             f"resume waiting {_group(lane['states'], ('resume waiting',))}); cap {lane['cap']}",
+             f"resume waiting {_group(lane['states'], ('resume waiting',))}); "
+             f"cap {lane['cap'] if lane['cap'] is not None else 'no cap'}",
              f"  ready {lane['ready']} ({per_plan}); free now {lane['free']}{flag}",
              f"  last start {_ago(lane['last_start'], now)}; last accept {_ago(lane['last_accept'], now)}",
              f"  last {hours}h: started {lane['started']}, proofs {lane['proofs']}, "
@@ -432,7 +434,7 @@ def lane_flags(lane, hours):
         if stats.get("board_error"):
             flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
                          "exactly one board link for it, or remove it from the lane")
-    if lane["open"] > lane["cap"]:
+    if lane["cap"] is not None and lane["open"] > lane["cap"]:
         flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: reconcile holders and confirm stopped writers before release")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
         flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h "
@@ -503,7 +505,8 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     lines += [f"  FLAG {name}: {flag}" for name, flag in flagged]
     lines += [f"  FLAG Lead: {flag}" for flag in lead_flags]
     for lane in lanes:
-        lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
+        lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of "
+                     f"{lane['cap'] if lane['cap'] is not None else 'no cap'}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
         lines.append(_pulse_cards(lane["plans"]))
         if lane.get("ember"):
