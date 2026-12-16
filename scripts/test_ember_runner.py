@@ -947,6 +947,18 @@ class EmberRunnerCloudTests(unittest.TestCase):
         self.assertIn(["git", "-C", "/base", "fetch", "origin",
                        "+refs/heads/release/17/plan-126:refs/remotes/origin/release/17/plan-126"], seen)
 
+    def test_records_fetch_does_not_require_a_plan_branch_but_product_does(self):
+        from types import SimpleNamespace
+
+        with mock.patch.object(ember_runner, "_fetch_origin") as fetch:
+            dev = SimpleNamespace(repo="banodoco/astrid-dev", plan_branch="release/18/plan-142")
+            ember_runner._fetch_card_origin(["git", "-C", "/base"], 123, dev)
+            fetch.assert_called_once_with(["git", "-C", "/base"], 123, "")
+            fetch.reset_mock()
+            agent = SimpleNamespace(repo="banodoco/astrid-agent", plan_branch="release/18/plan-142")
+            ember_runner._fetch_card_origin(["git", "-C", "/base"], 123, agent)
+            fetch.assert_called_once_with(["git", "-C", "/base"], 123, "release/18/plan-142")
+
     def test_a_green_proof_with_only_a_failed_post_exits_zero_and_says_so(self):
         for status, post_failed, code in (("READY-PROOF", True, 0), ("READY-PROOF", False, 0), ("BLOCKED", False, 1)):
             with mock.patch.object(ember_runner, "run_ember_card",
