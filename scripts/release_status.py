@@ -302,7 +302,8 @@ def _decision_gate(ctx, row, open_ids):
         except (ValueError, OSError, RuntimeError):
             pass  # the prose read before the refusal is all there is; the verdict shows the refusal
         open_cards = [other for other in local if not dev._dev_closed(other, ctx)]
-        open_cards += [other for _, other in external if not other.progress.startswith("[x]")]
+        open_cards += [other for _, other in external
+                       if other is not None and not other.progress.startswith("[x]")]
         if open_cards or dev._DEV_HAND_CHECKED.search(depends):
             continue
         for clause in prose:
