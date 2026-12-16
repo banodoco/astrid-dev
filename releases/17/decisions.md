@@ -19,3 +19,11 @@ Keep both failures visible in [CI 49666309112, Darwin job 152978211515](https://
 Mac remains **unqualified pending hardware**. The [existing carry](evidence/cut/carry.md) and [#4532](https://github.com/banodoco/astrid-dev/issues/4532) remain in place. The decision covers only these hosted results on the named pair. A different failure, revision or platform requires its own assessment. Loss of work, broken installation or update, and incorrect output still block release.
 
 All other test comparisons, reviews, installed qualification, spending restrictions and release approvals remain in force. This decision grants no publication or rollout authority.
+
+## Hosted capability timeout accepted on 16 December 2026 at 04:15 UTC
+
+The owner accepted [one combined deadline overrun](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7759004208) in the appointed Lead thread for Agent `4bb39aa88ff51e25ed661cd4f963d134e6874b79` with Runtime `759fa41ed83e8004abd610966379a6e942902c29`. This resolves the [specific admission question](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7754915402).
+
+Keep `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` visibly failed in [Lanes 49666318618](https://github.com/banodoco/astrid-agent/actions/runs/49666318618/job/152978243543). The combined run did not finish in 120 seconds. [The direct parent also timed out](https://github.com/banodoco/astrid-dev/issues/4881#issuecomment-7754908090). All five individual checks passed on cut, parent and candidate. [Timing instrumentation](https://github.com/banodoco/astrid-dev/issues/4881#issuecomment-7756164095) located the wait during direct Remotion after the external provider returned. That child had no exit verdict before timeout. Completion of the full group within budget remains unproved.
+
+The exception applies only to this combined timeout on this pair. Any independent failure, incorrect output, loss of work or broken installation or update still blocks. Keep the existing deadlines, required reviews, installed checks and separate release approvals.
