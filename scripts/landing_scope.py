@@ -33,9 +33,9 @@ REPOSITORIES = ("astrid-dev", "astrid-agent", "astrid-app", "astrid-runtime", "o
 # A bare path written in prose (`runtime_protocol/services.py, daemon.py`): a directory path or a
 # file name with an extension (38-L9, #2693 7664899054).
 BARE_PATH = r"(?:[\w.-]+/)*[\w-]+\.(?:py|ts|tsx|js|json|yaml|yml|toml|md|sh|rs|go)(?![\w/`-])"
-_PLAIN_NAME = r"(?<![\w/.-])(" + "|".join(map(re.escape, REPOSITORIES)) + r")(?![\w#/.-])"
-_TOKEN = re.compile(r"`([^`\n]+)`|" + _PLAIN_NAME + r"|(?<![\w/.`-])(" + BARE_PATH + ")")
-_PLAIN = re.compile(_PLAIN_NAME)
+_TOKEN = re.compile(r"`([^`\n]+)`|(?<![\w/.-])(" + "|".join(map(re.escape, REPOSITORIES))
+                    + r")(?![\w#/.-])"
+                    r"|(?<![\w/.`-])(" + BARE_PATH + ")")
 _PATH = re.compile(r"[\w.*?\[\]-]+(?:/[\w.*?\[\]-]*)*")
 _SHOWN = 12
 
@@ -57,12 +57,6 @@ def scope_paths(scope):
             continue
         result.setdefault(current, []).append(path)
     return result
-
-
-def plain_repositories(text):
-    """The repositories `REPOSITORIES` names in `text` outside backticks, each once, in order of
-    first mention. `scope_paths` reads the same names as switches for the paths after them."""
-    return list(dict.fromkeys(_PLAIN.findall(re.sub(r"`[^`]+`", " ", text))))
 
 
 def in_scope(filename, patterns):

@@ -251,6 +251,10 @@ def pack_pr(spec):
 PACK_PR_VENUE = "pack-pr"
 _PACK_VENUE_LINE = re.compile(r"(?m)^[-*] \*\*Pack-PR proof venue:\*\*[ \t]*(.*)$")
 _ALIASES = dev._DEV_LEGACY_REPOSITORIES
+# A repository name the workspace resolves, written outside backticks: one `landing_scope` reads in a
+# Scope cell, or a standard alias.
+_PLAIN_VENUE = re.compile(r"(?<![\w/.-])(" + "|".join(map(re.escape, landing_scope.REPOSITORIES))
+                          + r")(?![\w#/.-])|(?<![\w/-])(" + "|".join(map(re.escape, _ALIASES)) + r")(?![\w/-])")
 
 
 def brief_text(ctx):
@@ -269,25 +273,23 @@ def venue_values(text):
 
 def pack_pr_venues(text):
     """The repositories a lane brief's Roles line `**Pack-PR proof venue:**` records, each by full
-    name under the owner, as `also` reads a short one: each proves on its own PR checks. Every
-    backticked name counts. A plain name counts when the workspace knows it: as `landing_scope`
-    reads one in a Scope cell (`astrid-pinokio`, `VibeComfy`) or as a standard alias spells it
-    (`App`, `Agent`). Any other prose names no repository, so a pack repository takes backticks."""
+    name under the owner, as `also` reads a short one: each proves on its own PR checks. Only
+    backticked names count, so prose around them records nothing."""
     names = set()
     for value in venue_values(text):
         names.update(name.casefold() if "/" in name else f"banodoco/{name.casefold()}"
                      for name in re.findall(r"`([^`]+)`", value))
-        names.update(known_venues(value))
     return names
 
 
-def known_venues(value):
-    """The repositories one venue line names in plain text, among the names the workspace knows."""
-    names = {f"banodoco/{name.casefold()}" for name in landing_scope.plain_repositories(value)}
-    plain = re.sub(r"`[^`]+`", " ", value)
-    names.update(repo.casefold() for alias, repo in _ALIASES.items()
-                 if re.search(r"(?<![\w/-])" + re.escape(alias) + r"(?![\w/-])", plain))
-    return names
+def plain_venues(text):
+    """The repository names a lane brief's Roles lines `**Pack-PR proof venue:**` write outside
+    backticks, each once in order of mention, as written: a name `landing_scope` reads in a Scope
+    cell (`astrid-pinokio`, `VibeComfy`) or a standard alias (`App`, `Agent`). `pack_pr_venues` reads
+    none of them, so a card in that repository is still refused."""
+    names = [found.group(1) or found.group(2)
+             for value in venue_values(text) for found in _PLAIN_VENUE.finditer(re.sub(r"`[^`]+`", " ", value))]
+    return list(dict.fromkeys(names))
 
 
 def venue_fix(ctx, repo):

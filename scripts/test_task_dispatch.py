@@ -2032,13 +2032,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.pack_pr_venues(self.ctx.lane_text),
                          {"banodoco/steerable-motion", "banodoco/poms_packs"})
         self.assertEqual(d.pack_pr_venues("## Roles\n\n- **Pack-PR proof venue:** Steerable-Motion, no backticks\n"), set())
-        # A plain name the workspace knows counts; prose that names no known repository records nothing.
-        for line, venues in (("astrid-pinokio and VibeComfy, each proving on its own PR checks.",
-                              {"banodoco/astrid-pinokio", "banodoco/vibecomfy"}),
-                             ("App and Runtime, each proving on its own PR checks.",
-                              {"banodoco/astrid-app", "banodoco/astrid-runtime"}),
-                             ("the pack PR: every app proves on its own checks.", set())):
-            self.assertEqual(d.pack_pr_venues("## Roles\n\n- **Pack-PR proof venue:** " + line + "\n"), venues, line)
+        # Only backticks record a venue: a plain name the workspace knows records none either, so a
+        # pass's grants never rest on prose. `plain_venues` names each for the check to refuse.
+        prose = "## Roles\n\n- **Pack-PR proof venue:** `Steerable-Motion`; Dev, App and Runtime keep the " \
+                "dispatched focused proof, and astrid-pinokio proves on its own.\n"
+        self.assertEqual(d.pack_pr_venues(prose), {"banodoco/steerable-motion"})
+        self.assertEqual(d.plain_venues(prose), ["Dev", "App", "Runtime", "astrid-pinokio"])
+        self.assertEqual(d.plain_venues("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`; every app proves on its checks.\n"), [])
+        self.assertEqual(d.plain_venues("## How it runs\n\n- **Pack-PR proof venue:** App\n"), [])
         # Another pack repository on that line, or a brief without the line, grants nothing.
         for brief in ("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`\n",
                       "## Roles\n\n- **Reviewer:** `lead`\n"):

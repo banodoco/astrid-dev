@@ -11,7 +11,7 @@
 - `review-limits always Require every active plan's review rows to state a maximum and its Review rounds line to be agreed`
 - `task-table-integrity pr Require active and queued plans' task tables to be whole: no hidden, malformed or duplicate rows`
 - `lane-briefs always Validate lane briefs: shape, plans, releases, active lanes and Run start pointers`
-- `pack-pr-dispatch always Require each pack-PR repository a lane routes to be read from its brief's proof venue line and pinned for every open card naming it`
+- `pack-pr-dispatch always Require each pack-PR repository a plan routes to be named in backticks on the venue line of the brief deploying it, and pinned for every ready card naming it`
 - `strategy-consistency always Validate strategy structure and release kinds`
 - `catalog-paths always Validate catalog paths`
 - `gap-structure always Validate gap structure`
