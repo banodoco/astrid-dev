@@ -1,0 +1,41 @@
+{
+  "id": "111-S-2",
+  "route": "N",
+  "base": "9ec84a5f85da2eb823c238ef7d3f6618dbfb83c9",
+  "reference": "b8ff92b9d9af27f7c14e3191eaaf78e579ac672a",
+  "otto": null,
+  "brief": "Require the manager launch check to verify the complete brief against the pinned revision and the intended repository. Reject missing or modified task records, symlinks in the checkout or pinned Git tree and a missing or forked origin. Keep the successful check read-only and add local launch tests. Keep messages actionable. Include \u201c<path> must be a normal file\u201d for missing or symlinked local records, \u201c<path> differs from fetched origin/main\u201d for changed content and \u201c<path> must be a regular file in fetched origin/main\u201d for pinned symlinks. Report \u201ccheckout has no origin for banodoco/astrid-dev\u201d or \u201corigin does not match banodoco/astrid-dev\u201d as appropriate.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/c75633223d16c7cdbaa8d4a3f067d96c6fa7cdca/plans/111-outside-lane-run-start/tasks.md#L54",
+  "writable": [
+    "scripts/astrid_dev.py",
+    "scripts/test_run_check_start.py"
+  ],
+  "overlay": [
+    "scripts/test_run_check_start.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "requires_exactly_one_selected_plan"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "pins_tasks_record or pinned_tasks_symlink_mode or missing_or_fork_origin"
+  ],
+  "context": [
+    "scripts/astrid_dev.py",
+    "scripts/test_run_check_start.py",
+    "plans/111-outside-lane-run-start/tasks.md"
+  ]
+}

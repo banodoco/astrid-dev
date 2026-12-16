@@ -1,0 +1,41 @@
+{
+  "id": "108-L-R.12",
+  "route": "N",
+  "base": "3587c121ad32e136221c4cfa082451e9736d266a",
+  "reference": "6e055480526cb01a461fb016533c4a3a591a6fa8",
+  "otto": null,
+  "brief": "The lane-brief checker currently accepts an empty Plans and order table. Require at least one plan data row. Report '## Plans and order lists no plan' for an otherwise valid brief containing only the header and separator. Preserve valid briefs and add a focused regression fixture.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/c75633223d16c7cdbaa8d4a3f067d96c6fa7cdca/plans/108-lane-briefs/tasks.md#L68",
+  "writable": [
+    "scripts/records.py",
+    "scripts/test_lane_briefs.py"
+  ],
+  "overlay": [
+    "scripts/test_lane_briefs.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_lane_briefs.py",
+    "-k",
+    "valid_fixture_passes"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_lane_briefs.py",
+    "-k",
+    "plans_table_with_no_data_rows_is_an_error"
+  ],
+  "context": [
+    "scripts/records.py",
+    "scripts/test_lane_briefs.py",
+    "plans/108-lane-briefs/tasks.md"
+  ]
+}
