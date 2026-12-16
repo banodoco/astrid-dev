@@ -10,7 +10,7 @@
 
 **Status:** active
 
-**Owner:** dependable-orchestrator
+**Owner:** fixes-orchestrator
 
 **Estimate:** TBD — prepared R16 CPU queue completed (11/11); size deferred scope separately
 
