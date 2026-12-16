@@ -864,8 +864,8 @@ def preview_handoffs(candidates, routes, local, *, managed=False):
 def queue(args, permit=None, *, snapshot=None):
     path, text, brief = scope(args)
     dispatcher = lane_dispatcher(text)
-    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[], holds=[],
-                  attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
+                  holds=[], skipped=[], attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if permit is None:
         result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
     if brief.get("release_hold"):
@@ -1916,7 +1916,9 @@ def tick(args):
                 jobs.append(job)
                 active.append(dict(repo=job.spec.repo, paths=job.paths))
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
-                report["holds"].append(f"{key}: {reason(exc)}")
+                # One card's refusal is not a failed pass: the other cards still start, and the
+                # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
+                report["skipped"].append(dict(task=key, reason=reason(exc)))
                 if not hasattr(snapshot, "select"):
                     break
                 # Only the failed card and later slots can change. Keep the prepared prefix.
@@ -2047,7 +2049,8 @@ def main():
         name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
-                  **{k: report[k] for k in ("error", "holds", "attention", "progress", "proofs", "integrations") if k in report}))
+                  **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
+                                            "integrations") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 
