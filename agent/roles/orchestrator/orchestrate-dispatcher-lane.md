@@ -110,6 +110,7 @@ Check in every 30 minutes at your slot, 5 minutes before your dispatcher's ([lan
    - a vague card;
    - a card that spans two repositories;
    - a prose Depends cell, which `task ready` prints as `CHECK <card>: check by hand: …`: rewrite it into card ids, which `task ready` resolves. A condition no card id can name (the owner's go, a booked machine) you check yourself: when it holds, add `checked by hand (<your name>, <date>: <evidence>)` to the Depends cell, and the card is READY;
+   - a closed dependency whose Progress is a hand-written tick naming no commit (a records-only card ticked `[x] done` by hand, such as Plan 135 SW-0c), which reads as `CHECK <card>: unmerged dependencies <dependency>: record the exact merge, linked READY-PROOF and closure proof`: once ticked, no `task close` form takes the card. In the dependency's own Progress cell name the commit its records landed in (its records PR's merge commit on `main`, or a commit on a recorded plan branch), as `…; Dev PR #<n> merged to main as <full SHA>`, by progress PR; the tool verifies that commit and counts the dependency closed;
    - a hold.
 
    Fix the rows by progress PR. Split, unblock or record the wait. Cards are ready by default.

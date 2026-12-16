@@ -1694,6 +1694,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         ready = self.ready_proof("D-1", self.WORKER, head)
         return head, merge, ready
 
+    def change_lane(self, run=None):
+        """The plan changes lanes: the board it was recorded on keeps its posts and a new board is
+        recorded, as Plan 35 went from `board: lane dependable plan 35` #2847 to `board: lane fixes
+        plan 35` #4942. `run` is the new board's run, when the old board's is not kept. Returns
+        (old board number, new board number)."""
+        state = self.state()
+        old, = [issue for issue in state["issues"]
+                if issue["title"] == f"board: release 17 plan {self.plan}"]
+        old["title"] = f"board: lane dependable plan {self.plan}"
+        new = dict(old, number=state["next_issue"], title=f"board: release 17 plan {self.plan}")
+        if run:
+            new["body"] = re.sub(r"(?m)^run: \S+$", f"run: {run}", new["body"])
+        state["next_issue"] += 1
+        state["issues"].append(new)
+        state["comments"][str(new["number"])] = []
+        self.set_state(state)
+        self.inputs.write_text(self.inputs.read_text(encoding="utf-8").replace(
+            f"/issues/{old['number']}", f"/issues/{new['number']}"), encoding="utf-8")
+        return old["number"], new["number"]
+
     def test_close_short_form_with_an_actions_run_on_the_merge(self):
         # The contract: --merge and --run, nothing else. The task branch is
         # gone, so the task commit comes from the READY-PROOF's first full SHA.
@@ -2364,6 +2384,105 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
         self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
         self.accepted(*claim)
+
+    def test_a_records_card_closed_by_hand_counts_done_when_its_progress_names_its_records_merge(self):
+        """Plan 135 SW-0c: a records-only card ticked `[x] done` by hand. No task close form takes
+        it (no merge on a plan branch, no receipt, no records-landing row), so the close the tool
+        verifies is the merge commit of its records PR on main, named in its Progress cell."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        original = self.tasks.read_text(encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        records = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                           "-p", self.base, "-m", "records PR merged to main")
+        self.git("update-ref", "refs/remotes/origin/main", records)
+
+        def closed(progress):
+            self.tasks.write_text(original.replace(
+                "test_demo | [ ] |", f"test_demo | {progress} |", 1), encoding="utf-8")
+
+        closed("[x] done 13 Dec 2026 (checks recorded per row)")
+        self.refused("unmerged dependencies D-1: record the exact merge, linked READY-PROOF and "
+                     "closure proof", "task-claim", *claim)
+        # The commit must be where the cell says: one that is on neither main nor a plan branch refuses.
+        elsewhere = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                              "-p", self.base, "-m", "not on main")
+        self.assertNotEqual(elsewhere, records)
+        closed(f"[x] done 13 Dec 2026 (records PR #4553 merged to main as {elsewhere})")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        closed(f"[x] done 13 Dec 2026 (checks recorded per row; records PR #4553 merged to main "
+                f"as {records})")
+        self.assertIn("READY D-2", _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)))
+        self.accepted("task-claim", *claim)
+
+    def test_a_dependency_closed_on_a_board_the_plan_left_still_counts_done(self):
+        """Plan 35 S35-2dL: its dependency's MERGED post is on `board: lane dependable plan 35`
+        #2847, though the plan is now recorded on `board: lane fixes plan 35` #4942. The post is
+        found there and read with that board's own run."""
+        from otto_dev import _dev_task_ready_lines
+
+        head, merge, ready = self.closable(two_tasks=True)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.change_lane(run=f"release-18-plan-{self.plan}")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertIn("READY D-2", lines)
+        self.assertTrue(lines[-1].endswith("0 to check"), lines)
+        self.accepted("task-claim", *claim)
+
+    def test_a_closure_is_read_once_across_the_boards_of_one_plan_and_with_its_board_run(self):
+        head, merge, ready = self.closable(two_tasks=True)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        old, _new = self.change_lane()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        state = self.state()
+        posts = state["comments"][str(old)]
+        twin = dict(state["issues"][0], number=state["next_issue"])
+        state["next_issue"] += 1
+        state["issues"].append(twin)
+        missing = "missing or ambiguous MERGED closure on the recorded board or an earlier board of this plan"
+
+        # The same MERGED post on a second board of this plan is ambiguous.
+        twin["title"] = f"board: lane h3 plan {self.plan}"
+        state["comments"][str(twin["number"])] = [dict(posts[-1])]
+        self.set_state(state)
+        self.refused(missing, "task-claim", *claim)
+        # A board of another plan is not this plan's, whatever it carries.
+        twin["title"] = f"board: lane dependable plan {int(self.plan) + 1}"
+        state["comments"][str(old)] = []
+        self.set_state(state)
+        self.refused(missing, "task-claim", *claim)
+        # On a board of this plan, the post carries the run of the board it is on.
+        twin["title"] = f"board: lane h3 plan {self.plan}"
+        twin["body"] = re.sub(r"(?m)^run: \S+$", f"run: release-16-plan-{self.plan}", twin["body"])
+        self.set_state(state)
+        self.refused("MERGED closed line does not match the recorded dependency evidence",
+                     "task-claim", *claim)
+        state["comments"][str(twin["number"])], state["comments"][str(old)] = [], posts
+        self.set_state(state)
+        self.accepted("task-claim", *claim)
+
+    def test_a_review_verdict_on_a_board_the_plan_left_still_closes_its_review(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "dependency-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.change_lane(run=f"release-18-plan-{self.plan}")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        self.reserve("D-2", "worker-2")
 
     def test_task_ready_counts_a_closed_card_whose_tick_is_not_on_main(self):
         from otto_dev import _dev_task_ready_lines
