@@ -43,6 +43,9 @@ For [managed projects](#managed-projects), use the profile's model checks and pe
 }
 ```
 
+A lane that would otherwise hand-write one grant per READY card can let the permit [grant every READY card](#grant-every-ready-card) itself.
+
+Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
 Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
 
 ```sh
@@ -218,6 +221,15 @@ Use a dedicated main checkout. Before each pass fast-forward it with `git pull -
 
 Records use the current astrid-dev main. Product work uses the recorded plan branch. A plan that records no plan branch, but whose Release and landing names its release's main branch, lands directly. Plan 124's record is "product release branches `release/17/main`". Its card starts `task/<plan>/<card>` from the current `release/<N>/main` tip in the repository the card and permit name, and proves on that task branch. The dispatcher merges nothing and never runs `task accept` for it. The orchestrator opens the card's own PR into `release/<N>/main` and closes it with `task close --pr`. A repository the plan's branch record reaches only "by pack PR" has no plan branch: its card starts `task/<plan>/<card>` from the plan's recorded pinned revision in an isolated checkout of that pack repository, and lands as a draft PR only — the dispatcher never merges it, pushes its default branch, or runs `task accept` for it. A pack repository the plan does not record that way, or records without a single pinned revision, is still refused. An astrid-dev records card is still refused. A card naming two product repositories runs as one holder over both when its grant names the second under [`also`](#a-card-spanning-two-repositories). The programmatic dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. Without a clean integration grant, a moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
 
+A pack repository has no `focused-proof.yml`. Record its proof venue once, and its cards prove on the repository's own PR checks instead: `"proof_venue": "pack-pr"` in the card's grant, or a Roles line in the lane brief that deploys the card, naming each repository in backticks:
+
+```markdown
+- **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks.
+```
+
+After the worker pushes, the dispatcher opens one draft PR from `task/<plan>/<card>` to the repository's default branch, or finds the open PR at that exact head, and polls that head's check runs. Every check completed and passed (success, neutral or skipped) publishes READY-PROOF naming the PR. A failed, cancelled, timed-out or action-required check publishes one BLOCKED. A head with no check yet stays pending. The dispatcher never merges the PR. A card in a repository with neither `focused-proof.yml` nor a recorded venue is still refused as `missing focused proof workflow or repository access`, and so is a venue on a card that does not land by pack PR.
+
+For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
 For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
 
 ## Integrate clean changes
@@ -248,6 +260,32 @@ Add `"first": "129/OCD-1"` at the permit’s top level to promote an already lis
 
 The runner removes clean worktrees and local task refs after pushing. Recover dirty or unpushed work before removing its worktree. Keep shared clones and caches. Archive reconciled receipts outside the state directory when the board and task record agree. When a failure repeats across projects, link both examples in a single workflow issue and add a regression test.
 
+## Grant every READY card
+
+A lane whose orchestrator leaves `cards` empty stalls: every pass reports zero candidates while `python3 scripts/astrid_dev.py task ready <plan>` lists READY cards. A permit may grant every READY card itself. Add `"grant_ready": true` and the defaults each derived grant takes:
+
+```json
+"grant_ready": true,
+"grant_defaults": {
+  "claims_left": "independent inspection of the change and its hosted proof",
+  "paths": {"astrid-agent": ["astrid/", "tests/"], "astrid-dev": ["plans/141-steerable-motion-extraction/"]}
+}
+```
+
+Each pass, preflight and execution alike, grants every card the `task ready` reader admits (an `ADMIT` line) on the pass's plans: the lane brief's Dispatcher plans, or the one `--plan`. A derived grant names the one repository the card's outcome and scope name, counting a pack repository the plan records by pack PR, or else the plan's one recorded repository; the `paths` recorded for that repository by its short name, as `also` reads one; and the default `claims_left`. It is then prepared exactly as a hand-written grant: the card's class picks its route (N uses Muse while the free window fits, then DeepSeek Flash under the permit's `deepseek_ceiling` and `deepseek_reserve`; X and S use the permit's bindings), and every guard still applies per card. A card a guard refuses is skipped and the pass continues.
+
+A card named in `cards` keeps its explicit grant unchanged. Use one for `retry_after`, `also`, `base_sha`, `integration` or `accept_sha`. A card naming two repositories, or one in a repository with no recorded paths, is skipped with that reason until it has an explicit grant. Derived grants of one repository share its default paths, so one such card reserves them at a time; grant explicit disjoint paths to run several cards of that repository together. Keep `grant_defaults` unchanged while a derived card's proof is pending: its receipt is bound to the derived grant like any other.
+
+Preflight and execution print the derived grants under `auto_granted`, keyed by card:
+
+```json
+"auto_granted": {"141/EX-9": {"repo": "banodoco/astrid-agent", "paths": ["astrid/", "tests/"],
+                              "claims_left": "independent inspection of the change and its hosted proof"}}
+```
+
+A malformed `grant_ready` or `grant_defaults` fails the pass before anything starts.
+
+## Offline verification
 ## Offline verification
 
 ```sh
