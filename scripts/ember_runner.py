@@ -25,6 +25,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import glm_runner as modal  # noqa: E402
 from workspace import ROOT, get_workspace  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
@@ -74,6 +75,14 @@ DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
 RECORDS_PROOF_REPO = "banodoco/astrid-dev"
+PROOF_JOB = "proof"
+# Agent PR #792 runs that workflow's one job definition as two matrix jobs, `proof (<part>)`, each
+# uploading `focused-proof-<part>-<run>-<attempt>`. Together, and only together, they are the proof.
+PROOF_PARTS = ("main", "remote")
+# The own-job files of Agent PR #792's `OWN_JOB_FILES`: the `remote` part runs only selectors from
+# these files and `main` runs every other selector. This reader mirrors that split, so a part that
+# ran the other part's share is refused even when the two parts together cover the trailer.
+PROOF_OWN_JOB_FILES = ("tests/integrations/test_remote_machine_cpu.py",)
 # A records PR proves through the job that carries the documentation-tests shard, inside
 # this workflow. The run is named after the workflow ("Documentation integrity"), so
 # matching a run name finds nothing; the job's own verdict is the proof (Lead, 10 Dec 2026).
@@ -146,6 +155,20 @@ def records_start_ref(repo: str, plan_branch: str) -> str:
 
 class ProofError(Exception):
     """The hosted proof could not be tied to the requested work."""
+
+
+def proof_job_names(jobs, run_id, job_name=PROOF_JOB):
+    """The proof job names a run holds, in `PROOF_PARTS` order: exactly `job_name`, or exactly
+    `job_name (<part>)` for every part. Nothing, one part alone, a repeated part or any other proof
+    job is a mixed or partial shape and is refused."""
+    parted = [f"{job_name} ({part})" for part in PROOF_PARTS]
+    names = sorted(j["name"] for j in jobs
+                   if j["name"] == job_name or j["name"].startswith(job_name + " ("))
+    if not names:
+        raise ProofError(f"run {run_id} is missing the proof job")
+    if names != [job_name] and names != parted:
+        raise ProofError(f"run {run_id} has a mixed or partial proof job set: {', '.join(names)}")
+    return names
 
 
 class ProofUnavailable(ProofError):
@@ -263,9 +286,8 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, 
             jobs = data["jobs"]
             if not jobs or len(jobs) != data["total_count"]:
                 raise ProofUnavailable(f"run {run_id} has incomplete job metadata")
-            if (repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
-                    and not any(j["name"] == "proof" for j in jobs)):
-                raise ProofError(f"run {run_id} is missing the proof job")
+            if repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}":
+                proof_job_names(jobs, run_id)
             if any(j["run_id"] != run_id or j["head_sha"] != head_sha or j["run_attempt"] != run_attempt
                    or j["status"] != "completed" or j["conclusion"] != "success" for j in jobs):
                 raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
@@ -320,15 +342,23 @@ def _log_lines(log):
     return [_STAMPED_LINE.sub(r"\1", line) for line in _ANSI.sub("", log).splitlines()]
 
 
-def focused_selectors(log):
+def _focused_selectors(log, part=None):
     """The `PROOF_SELECTORS` of each `focused-proof.py` step the job log shows, proven by that step
     alone: its `env:` block names them exactly once, its `PROOF_DESELECT` is empty, and the first
     line after the step's `##[endgroup]` is `Running <the same selectors>`. A step that breaks one
-    of these is refused here. Returns `(proven, agent_shas)`: `proven` is those selectors per step,
-    or None when no step records selectors, and `agent_shas` holds the step's `FOCUSED_AGENT_SHA`
-    per proven step, or None for a step that records none."""
+    of these is refused here.
+
+    A part's job (`part`, Agent PR #792) records the run's whole selector list the same way but
+    runs only its own share: its `env:` names that part, and it prints `Running <selector>` as each
+    of its selectors starts, or that it has nothing to run. Those lines, each one of the recorded
+    list and none twice, are what the step proves it ran.
+
+    Returns `(proven, agent_shas, inputs)`: `proven` is the selectors each step proves it ran, or
+    None when no step records selectors; `agent_shas` holds each step's `FOCUSED_AGENT_SHA` (None
+    when it records none); `inputs` holds what each step's `env:` recorded."""
     proven = []
     agent_shas = []
+    inputs = []
     lines = _log_lines(log)
     for n, line in enumerate(lines):
         if not line.startswith("##[group]Run ") or "focused-proof.py" not in line:
@@ -351,33 +381,56 @@ def focused_selectors(log):
         if deselect[0]:
             raise ProofError(f"the focused-proof step deselected {deselect[0]}: "
                              f"{' '.join(wanted)} was not proven as a whole")
-        if end + 1 >= len(lines) or lines[end + 1] != "Running " + " ".join(wanted):
-            shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
-            raise ProofError(f"the line after the focused-proof step is {shown!r}, not 'Running {' '.join(wanted)}'")
-        proven.append(wanted)
         recorded_sha = {value.strip() for name, value in entries
                         if name == "FOCUSED_AGENT_SHA" and value.strip()}
         if len(recorded_sha) > 1:
             raise ProofError("the focused-proof step's env names conflicting FOCUSED_AGENT_SHA values")
+        shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
+        if part is None:
+            if shown != "Running " + " ".join(wanted):
+                raise ProofError(f"the line after the focused-proof step is {shown!r}, "
+                                 f"not 'Running {' '.join(wanted)}'")
+            proven.append(wanted)
+        else:
+            if not wanted:
+                raise ProofError(f"the focused-proof step of part {part!r} records no selectors")
+            step_parts = [value.strip() for name, value in entries if name == "FOCUSED_PART"]
+            if step_parts != [part]:
+                raise ProofError(f"the focused-proof step's env does not record this job's part {part!r}")
+            stop = next((i for i in range(end + 1, len(lines)) if lines[i].startswith("##[group]Run ")),
+                        len(lines))
+            ran = [line[len("Running "):] for line in lines[end + 1:stop] if line.startswith("Running ")]
+            idle = f"focused proof: no selector for part {part!r}; nothing to run"
+            if shown != idle and (not ran or shown != "Running " + ran[0]):
+                raise ProofError(f"the line after the focused-proof step of part {part!r} is {shown!r}, "
+                                 f"not 'Running <one of its selectors>' or {idle!r}")
+            if shown == idle and ran:
+                raise ProofError(f"the focused-proof step of part {part!r} said it has nothing to run "
+                                 f"but printed {' '.join(ran)}")
+            if len(set(ran)) != len(ran) or any(selector not in wanted for selector in ran):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            own = [selector.split("::")[0] in PROOF_OWN_JOB_FILES for selector in ran]
+            if (part == "remote" and not all(own)) or (part == "main" and any(own)):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            proven.append(ran)
         agent_shas.append(recorded_sha.pop() if recorded_sha else None)
-    return (proven or None), agent_shas
+        inputs.append(wanted)
+    return (proven or None), agent_shas, inputs
 
 
-def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
-    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
-    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
-    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
-    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
-    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
-    `source_binding` (the artifact's `source-binding.json`, or None), `commands` (the selectors of
-    each pytest command in the log), `focused` (the selectors of each proven `focused-proof.py`
-    step, or None) and `focused_agent_shas` (that step's `FOCUSED_AGENT_SHA` per proven step)."""
-    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
-    job = next((j for j in data["jobs"] if j["name"] == job_name), None)
-    if job is None or type(job.get("id")) is not int:
-        raise ProofError(f"run {run_id} is missing the proof job")
-    name = f"focused-proof-{run_id}-{run_attempt}"
-    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+def focused_selectors(log):
+    """`_focused_selectors(log)` without the inputs: `(proven, agent_shas)`."""
+    proven, agent_shas, _ = _focused_selectors(log)
+    return proven, agent_shas
+
+
+def _job_results(repo, run_id, deadline, job, name, artifacts, detail, *, part=None):
+    """What one proof job recorded, from its unique unexpired `name` artifact and its log. The job
+    is one part of a two-part run when `part` is given: then its `focused-proof.py` step must
+    record that part, and each selector it ran must show one pytest summary line, so a pytest
+    process the runner lost (astrid-dev#4565) is a missing count, not a pass."""
     found = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
     if len(found) != 1:
         raise ProofUnavailable(f"run {run_id} has no unique {name} artifact")
@@ -391,15 +444,91 @@ def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", deta
         raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
     log = _ANSI.sub("", _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline)
                     .decode("utf-8", "replace"))
+    passed = _PASSED_LINE.findall(log)
+    summaries = _SUMMARY_LINE.findall(log)
+    if detail is not None or part is not None:
+        focused, focused_agent_shas, inputs = _focused_selectors(log, part)
+        if part is not None:
+            # A part that records no focused-proof step (or more than one) proves nothing on its
+            # own; the other part covering the trailer does not rescue it. The single shape keeps
+            # its existing checks downstream and is not held to this per-job count.
+            if len(inputs) != 1:
+                raise ProofError(f"proof job {job['name']} does not record exactly one "
+                                 f"focused-proof step")
+            if len(summaries) != len(focused[0]):
+                raise ProofError(f"proof job {job['name']} ran {len(focused[0])} selector(s) "
+                                 f"but its log shows {len(summaries)} pytest summaries")
     if detail is not None:
-        focused, focused_agent_shas = focused_selectors(log)
         detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
                       source_binding=source_binding, commands=pytest_selectors(log),
-                      focused=focused, focused_agent_shas=focused_agent_shas)
+                      focused=focused, focused_agent_shas=focused_agent_shas,
+                      focused_input=inputs[0] if inputs else None)
     return dict(cases=len(cases),
                 unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
                              for case in cases),
-                passed=_PASSED_LINE.findall(log), summaries=_SUMMARY_LINE.findall(log))
+                passed=passed, summaries=summaries)
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
+    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
+    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
+    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
+    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
+    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
+    `source_binding` (the artifact's `source-binding.json`, or None), `commands` (the selectors of
+    each pytest command in the log), `focused` (the selectors of each proven `focused-proof.py`
+    step, or None) and `focused_agent_shas` (that step's `FOCUSED_AGENT_SHA` per proven step).
+
+    A two-part run (Agent PR #792: jobs `proof (main)` and `proof (remote)`, artifacts
+    `focused-proof-<part>-<run>-<attempt>`) reads every part its own way and refuses a mixed or
+    partial shape. Each part must prove itself; the union of the parts is the proof, and `detail`
+    also receives `parts` (each part's own detail dict) and `focused_order` (the selectors the run
+    recorded, which order the union)."""
+    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+    names = proof_job_names(data["jobs"], run_id, job_name)
+    jobs = [next(j for j in data["jobs"] if j["name"] == name) for name in names]
+    if any(type(job.get("id")) is not int for job in jobs):
+        raise ProofError(f"run {run_id} is missing the proof job")
+    parted = names != [job_name]
+    if parted and any(job.get("status") != "completed" or job.get("conclusion") != "success"
+                      or job.get("run_id") != run_id or job.get("run_attempt") != run_attempt
+                      for job in jobs):
+        raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
+    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+    expected = ({f"focused-proof-{part}-{run_id}-{run_attempt}" for part in PROOF_PARTS} if parted
+                else {f"focused-proof-{run_id}-{run_attempt}"})
+    unexpected = [a["name"] for a in artifacts if not a.get("expired")
+                  and isinstance(a.get("name"), str) and a["name"].startswith("focused-proof-")
+                  and a["name"].endswith(f"-{run_id}-{run_attempt}") and a["name"] not in expected]
+    if unexpected:
+        raise ProofError(f"run {run_id} has an unexpected proof artifact {unexpected[0]}")
+    if not parted:
+        return _job_results(repo, run_id, deadline, jobs[0], f"focused-proof-{run_id}-{run_attempt}",
+                           artifacts, detail)
+    parts, results = [], []
+    for job, name in zip(jobs, names):
+        part = name[len(job_name) + 2:-1]
+        piece = {}
+        results.append(_job_results(repo, run_id, deadline, job, f"focused-proof-{part}-{run_id}-{run_attempt}",
+                                   artifacts, piece, part=part))
+        parts.append(piece)
+    if detail is not None:
+        if any(not piece["focused_input"] for piece in parts):
+            raise ProofError("a proof part does not record the run's selectors")
+        orders = {tuple(piece["focused_input"]) for piece in parts if piece["focused_input"]}
+        if len(orders) > 1:
+            raise ProofError(f"the proof's parts record different selectors: "
+                             f"{' '.join(sorted(' '.join(o) for o in orders))}")
+        detail.update(cases=[case for piece in parts for case in piece["cases"]],
+                      source_binding=None,
+                      commands=[command for piece in parts for command in piece["commands"]],
+                      focused=[step for piece in parts for step in piece["focused"] or []],
+                      focused_agent_shas=[sha for piece in parts for sha in piece["focused_agent_shas"]],
+                      focused_order=list(orders.pop()) if orders else None, parts=parts)
+    return dict(cases=sum(r["cases"] for r in results),
+                unpassed=sum(r["unpassed"] for r in results),
+                passed=[node for r in results for node in r["passed"]],
+                summaries=[line for r in results for line in r["summaries"]])
 
 
 def _source_binding_heads(record):
@@ -469,7 +598,22 @@ def proven_selectors(detail, head):
     None when no source records anything; sources that disagree are refused. The proof must also
     record the agent head it tested: either its `source-binding.json` names exactly `head`, or
     every proven focused-proof step's `FOCUSED_AGENT_SHA` is `head`. A step recording any other
-    head, or a proof recording no head at all (pytest commands alone prove no head), is refused."""
+    head, or a proof recording no head at all (pytest commands alone prove no head), is refused.
+
+    A two-part proof (`parts`, Agent PR #792) proves each part this way on its own; the parts,
+    none running a selector twice, together are the proof, in the order the run recorded them."""
+    parts = detail.get("parts")
+    if parts is not None:
+        if len(parts) != len(PROOF_PARTS):
+            raise ProofError(f"the proof has {len(parts)} part(s), not the two parts "
+                             f"{' '.join(PROOF_PARTS)}")
+        proven = [p for p in (proven_selectors(piece, head) for piece in parts) if p]
+        ran = [selector for p in proven for selector in p.split()]
+        if len(set(ran)) != len(ran):
+            raise ProofError("the proof's parts both ran " + " ".join(sorted(
+                s for s in set(ran) if ran.count(s) > 1)))
+        order = detail.get("focused_order") or ran
+        return " ".join(s for s in order if s in ran) or None
     commands = detail.get("commands") or []
     focused_lists, focused_shas = _focused_steps(detail)
     named = _source_binding_heads(detail.get("source_binding"))
@@ -727,7 +871,8 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
-    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex"}.get(provider, "supervised native")
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
+              "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
     trailer = "Return" if native else "Put them on your last commit as"
@@ -1057,6 +1202,34 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
                   f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
 
 
+def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
+                        timeout: int, events_path: Path) -> tuple[int | None, str]:
+    """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
+
+    Returns (exit code, final text). Every guard of ``scripts/glm_runner.py``
+    applies: the reserve refuses before launch, a missing key or endpoint
+    fails closed with nothing spent, and an uncertain charge blocks the card
+    until the ledger is reconciled.
+    """
+    base_url = binding.get("base_url") or modal.default_base_url("deepseek-flash")
+    if not base_url:
+        raise _WorkerBlocked("GLM_BASE_URL is not set for the DeepSeek Flash route")
+    try:
+        _, result = modal.run_with_ledger(
+            worktree, prompt_text, base_url, modal.DEEPSEEK_FLASH_MODEL_ID, timeout,
+            Path(binding["ledger"]), float(binding["ceiling"]),
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder,
+            route="deepseek-flash", events_path=events_path)
+    except modal.LedgerRefused as exc:
+        raise _WorkerBlocked(f"DeepSeek Flash ledger refused: {exc}") from exc
+    except RuntimeError as exc:
+        raise _WorkerBlocked(str(exc)) from exc
+    if result.charge is None:
+        raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
+                             "before the next attempt")
+    return result.exit_code, result.final_text
+
+
 def run_card(
     *,
     root: Path,
@@ -1069,6 +1242,7 @@ def run_card(
     muse_cli_login: bool = False,
     native_handoff: Callable[[Path, Path, float], str] | None = None,
     codex_binding: dict | None = None,
+    modal_binding: dict | None = None,
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -1097,6 +1271,20 @@ def run_card(
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "deepseek-flash":
+        # The post-free-window Ember-class route (owner, 16 Dec 2026): an N card
+        # on DeepSeek Flash via Modal through OMP, inside its spend ledger.
+        if (spec.route != "N" or model != modal.DEEPSEEK_FLASH_MODEL_ID or effort is not None
+                or native_handoff or not modal_binding
+                or "ledger" not in modal_binding or "ceiling" not in modal_binding):
+            raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
+        # Fail before checkout or the start acknowledgement when the route
+        # cannot spend: a missing key or endpoint reserves and spends nothing.
+        if not os.environ.get(modal.KEY_ENV):
+            raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
+                             "the attempt fails closed and nothing is spent")
+        if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
+            raise ValueError("GLM_BASE_URL is not set for the DeepSeek Flash route")
     elif provider == "codex" and codex_binding:
         # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
         if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
@@ -1166,7 +1354,7 @@ def run_card(
                                           start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
-        if provider in {"codex", PARENT_PROVIDER} and allowed_paths:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
@@ -1184,6 +1372,8 @@ def run_card(
                     raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
                 cmd.append("--api-key-stdin")
                 stdin = os.environ["META_API_KEY"] + "\n"
+        elif provider == "deepseek-flash":
+            pass  # Runs through the Modal OMP harness below, not a local CLI.
         elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
@@ -1207,6 +1397,14 @@ def run_card(
             if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
                 raise _WorkerBlocked("native worker changed Git history")
             response.write_text(message, encoding="utf-8")
+        elif provider == "deepseek-flash":
+            exit_code, final_text = _run_deepseek_flash(
+                worktree_path, prompt_file.read_text(encoding="utf-8"), holder, modal_binding,
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl")
+            response.write_text(final_text, encoding="utf-8")
+            steps = 1 if final_text else 0
+            if exit_code:
+                raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
         else:
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
@@ -1244,11 +1442,11 @@ def run_card(
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
-        if provider in {"codex", PARENT_PROVIDER} and head_sha == base_sha:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
-        if (provider == "muse" and head_sha == base_sha
+        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
                 and _run([*git, "status", "--porcelain"]).stdout
                 and _controller_commit(worktree_path, spec, allowed_paths)):
             # The worker finished cleanly (errors and timeouts raised above) but did not commit.

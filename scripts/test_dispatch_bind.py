@@ -43,6 +43,41 @@ RUN_INFO = dict(id=RUN, path=".github/workflows/focused-proof.yml", event="workf
                 repository={"full_name": "banodoco/astrid-agent"}, head_branch="task/125/RS1.18",
                 head_sha="b" * 40, run_attempt=1, status="completed", conclusion="success",
                 inputs={"selectors": SELECTORS})
+# Agent PR #792: the `proof` job runs as `proof (main)` and `proof (remote)`; the remote part runs
+# only the own-job file's selectors, and a part with none passes without running anything.
+OWN_FILE = "tests/integrations/test_remote_machine_cpu.py"
+PARTED_JOBS = ("proof (main)", "proof (remote)")
+
+
+def junit(nodes):
+    cases = "".join(f'<testcase classname="{node.split("::")[0][:-3].replace("/", ".")}" '
+                    f'name="{node.split("::")[-1]}" time="0.1"/>' for node in nodes)
+    return f'<testsuites><testsuite name="pytest" tests="{len(nodes)}">{cases}</testsuite></testsuites>'
+
+
+def part_step(part, selectors, head):
+    """The `focused-proof.py` step of one part's job log, as that workflow's `env:` records it."""
+    return (f"{STAMP}##[group]Run python3 .github/focused-proof.py\n{STAMP}python3 .github/focused-proof.py\n"
+            f"{STAMP}env:\n  FOCUSED_PART: {part}\n  PROOF_SELECTORS: {selectors}\n  PROOF_DESELECT: \n"
+            f"  FOCUSED_AGENT_SHA: {head}\n{STAMP}##[endgroup]\n")
+
+
+def part_log(part, selectors, head, runs):
+    """One part's job log: its step, a pytest run per selector it ran (`(selector, node ids)`), or the
+    workflow's line that it has nothing to run, then the upload step."""
+    body = "".join(f"{STAMP}Running {selector}\n" + "".join(f"{STAMP}PASSED {node}\n" for node in nodes)
+                   + f"{STAMP}========== {len(nodes)} passed in 1.00s ==========\n" for selector, nodes in runs)
+    idle = f"{STAMP}focused proof: no selector for part {part!r}; nothing to run\n" if not runs else ""
+    return part_step(part, selectors, head) + idle + body + f"{STAMP}##[group]Run actions/upload-artifact@v4\n"
+
+
+def artifact(nodes, binding):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        if nodes:
+            z.writestr("proof-1.xml", junit(nodes))
+        z.writestr("reports/source-binding.json", json.dumps(binding))
+    return archive.getvalue()
 
 
 class BindProofTests(unittest.TestCase):
@@ -183,6 +218,110 @@ class BindProofTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.args.state_dir.iterdir()),
                          ["admission.lock", self.holder + ".binding.json", self.holder + ".json",
                           self.holder + ".proof.lock"])
+
+    def parted(self, selectors, *, jobs=PARTED_JOBS, artifacts=None, remote_job=None, remote_runs=None,
+               main_log=None, remote_log=None, remote_head=None):
+        """Serve a two-part proof (Agent PR #792) of `selectors`: the `main` job runs every selector that
+        is not the own-job file's and `remote` the rest, each from its own artifact and log."""
+        head = self.head
+        own = [s for s in selectors.split() if s.split("::")[0] == OWN_FILE]
+        rest = [s for s in selectors.split() if s.split("::")[0] != OWN_FILE]
+        remote_runs = [(s, [s]) for s in own] if remote_runs is None else remote_runs
+        main_runs = [(s, [s]) for s in rest]
+        main_log = part_log("main", selectors, head, main_runs) if main_log is None else main_log
+        remote_log = part_log("remote", selectors, head, remote_runs) if remote_log is None else remote_log
+        served = [dict(JOB, id=5 + n, name=name) for n, name in enumerate(jobs)]
+        if remote_job:
+            next(j for j in served if j["name"] == "proof (remote)").update(remote_job)
+        artifacts = artifacts or [dict(id=7, name=f"focused-proof-main-{RUN}-1", expired=False),
+                                  dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False)]
+        archives = {7: artifact([n for _, nodes in main_runs for n in nodes], dict(head_sha=head)),
+                    8: artifact([n for _, nodes in remote_runs for n in nodes], dict(head_sha=remote_head or head))}
+        logs = {5: main_log, 6: remote_log}
+
+        def api(repo, endpoint, deadline, **kwargs):
+            if endpoint == f"actions/runs/{RUN}":
+                return dict(RUN_INFO, inputs={"selectors": selectors})
+            if endpoint == f"actions/runs/{RUN}/attempts/1/jobs?per_page=100":
+                return {"total_count": len(served), "jobs": served}
+            return {"total_count": len(artifacts), "artifacts": artifacts}
+
+        def download(repo, endpoint, deadline):
+            if endpoint.startswith("actions/artifacts/"):
+                return archives[int(endpoint.split("/")[2])]
+            return logs[int(endpoint.split("/")[2])].encode()
+
+        self.api.side_effect = api
+        self.stub(d.runner, "_proof_download", side_effect=download)
+        self.spec = replace(self.spec, proof=selectors)
+        d.runner.load_card_spec.return_value = self.spec
+        self.message = f"Update\n\nProof: {selectors}\n"
+
+    def test_two_part_proof_binds_when_each_part_proves_its_share(self):
+        own, other = f"{OWN_FILE}::test_cpu", "tests/test_inputs.py::test_one"
+        # The own-job file comes first in the trailer: the union keeps the run's recorded order.
+        self.parted(f"{own} {other}")
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual((self.record()["selectors"], self.record()["tests"]), (f"{own} {other}", 2))
+        self.post.assert_called_once()
+        # A part with no selector of its own passes without running anything; the other part is the proof.
+        self.args.state_dir.joinpath(self.holder + ".binding.json").unlink()
+        self.post.reset_mock(side_effect=True)
+        self.post.side_effect = self.comment
+        self.comments.pop()
+        self.parted(TRAILER)
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual((self.record()["selectors"], self.record()["tests"]), (TRAILER, 2))
+        self.post.assert_called_once()
+
+    def test_two_part_proof_refuses_a_mixed_partial_or_unproven_shape(self):
+        own = f"{OWN_FILE}::test_cpu"
+        selectors = f"{own} tests/test_inputs.py::test_one"
+        head = self.head
+        outside = "tests/test_other.py::test_x"
+        lost = part_log("remote", selectors, head, [(own, [own])]).replace(
+            f"{STAMP}========== 1 passed in 1.00s ==========\n", "")
+        for message, change in (
+                ("mixed or partial proof job set", dict(jobs=("proof (main)",))),
+                ("mixed or partial proof job set", dict(jobs=("proof (main)", "proof (other)"))),
+                ("mixed or partial proof job set", dict(jobs=("proof", *PARTED_JOBS))),
+                ("mixed or partial proof job set", dict(jobs=("proof (main)", "proof (remote)", "proof (remote)"))),
+                ("mismatched or unsuccessful job", dict(remote_job=dict(conclusion="failure"))),
+                ("mismatched or unsuccessful job", dict(remote_job=dict(status="in_progress"))),
+                ("mismatched or unsuccessful job", dict(remote_job=dict(head_sha="c" * 40))),
+                ("no unique focused-proof-main-", dict(artifacts=[
+                    dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False)])),
+                ("no unique focused-proof-remote-", dict(artifacts=[
+                    dict(id=7, name=f"focused-proof-main-{RUN}-1", expired=False),
+                    dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False),
+                    dict(id=9, name=f"focused-proof-remote-{RUN}-1", expired=False)])),
+                ("names agent head", dict(remote_head="c" * 40)),
+                # The remote job's pytest process was lost mid-file (astrid-dev#4565): no summary line.
+                ("but its log shows 0 pytest summaries", dict(remote_log=lost)),
+                ("not its own share", dict(remote_log=part_log("remote", selectors, head, [(outside, [outside])]))),
+                ("does not record this job's part", dict(
+                    remote_log=part_log("main", selectors, head, [(own, [own])]))),
+                ("nothing to run but printed", dict(remote_log=part_step("remote", selectors, head)
+                    + f"{STAMP}focused proof: no selector for part 'remote'; nothing to run\n"
+                    + f"{STAMP}Running {own}\n")),
+                # The remote part ran nothing although the trailer names its file: the union's counts fall short.
+                ("not passes only", dict(remote_runs=[], remote_log=part_log("remote", selectors, head, []))),
+                # The main part ran the remote part's own-job selector: the parts are not the #792 split.
+                ("not its own share", dict(main_log=part_log("main", selectors, head, [(own, [own])]))),
+                # A part whose log records no focused-proof step proves nothing on its own.
+                ("exactly one focused-proof step", dict(
+                    remote_log=f"{STAMP}##[group]Run actions/upload-artifact@v4\n")),
+                # The unparted artifact beside the parted pair is a mixed shape.
+                ("unexpected proof artifact", dict(artifacts=[
+                    dict(id=7, name=f"focused-proof-main-{RUN}-1", expired=False),
+                    dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False),
+                    dict(id=9, name=f"focused-proof-{RUN}-1", expired=False)])),
+        ):
+            with self.subTest(message=message, change=change):
+                self.parted(selectors, **change)
+                self.refused(message)
+        self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
 
     def test_second_bind_is_refused_by_reading_back_the_original_post(self):
         d.bind_proof(self.args)
@@ -667,6 +806,123 @@ class ProofResultsTests(unittest.TestCase):
                 patch.object(ember_runner, "_proof_download"):
             with self.assertRaisesRegex(ember_runner.ProofUnavailable, "no unique focused-proof-99901-1"):
                 ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+
+    def test_two_part_proof_is_read_per_part_and_united(self):
+        import ember_runner
+        own, other = f"{OWN_FILE}::test_cpu", "tests/test_inputs.py::test_one"
+        selectors = f"{other} {own}"
+        jobs = [dict(JOB, id=5, name="proof (main)"), dict(JOB, id=6, name="proof (remote)")]
+        artifacts = [dict(id=7, name=f"focused-proof-main-{RUN}-1", expired=False),
+                      dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False)]
+        downloads = [artifact([other], dict(head_sha="b" * 40)),
+                     part_log("main", selectors, "b" * 40, [(other, [other])]).encode(),
+                     artifact([own], dict(head_sha="b" * 40)),
+                     part_log("remote", selectors, "b" * 40, [(own, [own])]).encode()]
+        detail = {}
+        with patch.object(ember_runner, "_proof_api", side_effect=[{"jobs": jobs}, {"artifacts": artifacts}]), \
+                patch.object(ember_runner, "_proof_download", side_effect=downloads) as download:
+            results = ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100, detail=detail)
+        self.assertEqual(results, dict(cases=2, unpassed=0, passed=[other, own],
+                                      summaries=["1 passed", "1 passed"]))
+        self.assertEqual([c.args[1] for c in download.call_args_list],
+                         ["actions/artifacts/7/zip", "actions/jobs/5/logs",
+                          "actions/artifacts/8/zip", "actions/jobs/6/logs"])
+        self.assertEqual([piece["focused"] for piece in detail["parts"]], [[[other]], [[own]]])
+        self.assertEqual((detail["focused_order"], detail["source_binding"]),
+                         ([other, own], None))
+        # The union is in the run's recorded order, each part's binding naming the head.
+        self.assertEqual(ember_runner.proven_selectors(detail, "b" * 40), selectors)
+        with self.assertRaisesRegex(ember_runner.ProofError, "names agent head"):
+            ember_runner.proven_selectors(detail, "c" * 40)
+        # A selector both parts record is refused: the parts must divide the proof between them.
+        detail["parts"][1]["focused"] = [[other]]
+        with self.assertRaisesRegex(ember_runner.ProofError, "parts both ran tests/test_inputs.py::test_one"):
+            ember_runner.proven_selectors(detail, "b" * 40)
+        # A part whose log says it has nothing to run while it printed a selector proves nothing.
+        idle = f"{STAMP}focused proof: no selector for part 'remote'; nothing to run\n"
+        forged = part_step("remote", selectors, "b" * 40) + idle + f"{STAMP}Running {own}\n"
+        with patch.object(ember_runner, "_proof_api", side_effect=[{"jobs": jobs}, {"artifacts": artifacts}]), \
+                patch.object(ember_runner, "_proof_download", side_effect=[
+                    downloads[0], downloads[1], downloads[2], forged.encode()]), \
+                self.assertRaisesRegex(ember_runner.ProofError, "nothing to run"):
+            ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+        # A missing or duplicated part artifact, like the single job's, is an unreadable proof.
+        with patch.object(ember_runner, "_proof_api", side_effect=[{"jobs": jobs}, {"artifacts": artifacts[1:]}]), \
+                patch.object(ember_runner, "_proof_download"), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "no unique focused-proof-main-"):
+            ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+
+    def test_two_part_proof_refuses_wrong_part_failed_part_and_mixed_artifacts(self):
+        import ember_runner
+        own, other = f"{OWN_FILE}::test_cpu", "tests/test_inputs.py::test_one"
+        selectors, head = f"{other} {own}", "b" * 40
+        jobs = [dict(JOB, id=5, name="proof (main)"), dict(JOB, id=6, name="proof (remote)")]
+        artifacts = [dict(id=7, name=f"focused-proof-main-{RUN}-1", expired=False),
+                     dict(id=8, name=f"focused-proof-remote-{RUN}-1", expired=False)]
+        main_log = part_log("main", selectors, head, [(other, [other])])
+        remote_log = part_log("remote", selectors, head, [(own, [own])])
+        downloads = [artifact([other], dict(head_sha=head)), main_log.encode(),
+                     artifact([own], dict(head_sha=head)), remote_log.encode()]
+
+        def read(jobs_, artifacts_, downloads_):
+            with patch.object(ember_runner, "_proof_api",
+                              side_effect=[{"jobs": jobs_}, {"artifacts": artifacts_}]), \
+                    patch.object(ember_runner, "_proof_download", side_effect=downloads_):
+                return ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+
+        # Each part runs only its own share of the #792 split.
+        for message, main_, remote_ in (
+                ("not its own share", part_log("main", selectors, head, [(own, [own])]), remote_log),
+                ("not its own share", main_log, part_log("remote", selectors, head, [(other, [other])]))):
+            with self.subTest(message=message, main=main_, remote=remote_), \
+                    self.assertRaisesRegex(ember_runner.ProofError, message):
+                read(jobs, artifacts, [downloads[0], main_.encode(), downloads[2], remote_.encode()])
+        # A part not completed/success is refused by proof_results itself, not only by focus_green.
+        failed = [jobs[0], dict(jobs[1], status="in_progress", conclusion=None)]
+        with self.assertRaisesRegex(ember_runner.ProofError, "mismatched or unsuccessful job"):
+            with patch.object(ember_runner, "_proof_api", side_effect=[{"jobs": failed}]):
+                ember_runner.proof_results("banodoco/astrid-agent", RUN, 1, 100)
+        # An artifact of the other naming shape (or of an unknown part) beside the pair is mixed.
+        for extra in (f"focused-proof-{RUN}-1", f"focused-proof-other-{RUN}-1"):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ember_runner.ProofError,
+                                                                  "unexpected proof artifact"):
+                read(jobs, artifacts + [dict(id=9, name=extra, expired=False)], downloads)
+        # A parted artifact beside the single job's artifact is mixed for the old shape too.
+        with self.assertRaisesRegex(ember_runner.ProofError, "unexpected proof artifact"):
+            read([JOB], [ARTIFACT, dict(id=9, name=f"focused-proof-main-{RUN}-1", expired=False)], [])
+        # The two-part detail must hold both parts; one part alone is not the proof.
+        piece = dict(source_binding=dict(sha=head), commands=[[other]], focused=[[other]],
+                     focused_agent_shas=[head])
+        for parts in ([piece], [], [piece, piece, piece]):
+            with self.subTest(parts=len(parts)), self.assertRaisesRegex(ember_runner.ProofError,
+                                                                        "not the two parts"):
+                ember_runner.proven_selectors(dict(parts=parts), head)
+
+    def test_focus_green_accepts_either_proof_shape_and_refuses_a_mixed_one(self):
+        import ember_runner
+        head, selectors = "b" * 40, "tests/test_inputs.py"
+        info = dict(id=RUN, path=".github/workflows/focused-proof.yml", event="push",
+                    repository={"full_name": "banodoco/astrid-agent"}, head_branch="task/125/RS1.18",
+                    head_sha=head, run_attempt=1, status="completed", conclusion="success",
+                    head_commit=dict(id=head, message=f"Update\n\nProof: {selectors}\n"))
+        for names, green in ((["proof"], True), (list(PARTED_JOBS), True),
+                             (["proof (main)"], False), (["proof (remote)"], False),
+                             (["proof", *PARTED_JOBS], False), (["proof (main)", "proof (other)"], False),
+                             (["proof (main)", "proof (main)", "proof (remote)"], False)):
+            with self.subTest(names=names):
+                jobs = [dict(name=name, run_id=RUN, head_sha=head, run_attempt=1, status="completed",
+                             conclusion="success") for name in names]
+                with patch.object(ember_runner, "_proof_api",
+                                  side_effect=[info, {"total_count": len(jobs), "jobs": jobs}]):
+                    if green:
+                        self.assertTrue(ember_runner.focus_green(
+                            "banodoco/astrid-agent", "task/125/RS1.18", head, selectors, RUN, 100,
+                            ".github/workflows/focused-proof.yml", event="push", run_attempt=1))
+                    else:
+                        with self.assertRaisesRegex(ember_runner.ProofError, "mixed or partial proof job set"):
+                            ember_runner.focus_green("banodoco/astrid-agent", "task/125/RS1.18", head, selectors,
+                                                     RUN, 100, ".github/workflows/focused-proof.yml",
+                                                     event="push", run_attempt=1)
 
     def test_command_lines_and_source_binding_record_the_selectors(self):
         import ember_runner

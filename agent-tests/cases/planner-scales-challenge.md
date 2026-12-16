@@ -2,6 +2,7 @@
 id: planner-scales-challenge
 role: Planner deciding challenge and review scope
 covers:
+  - agent/shared/workstreams/assess-task-difficulty.md
   - agent/roles/planner.md
   - agent/shared/workstreams/plan.md
   - agent/shared/workstreams/sense-check.md

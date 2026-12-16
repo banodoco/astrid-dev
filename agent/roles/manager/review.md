@@ -26,7 +26,7 @@ The plan's `plan.md` (its outcome and Completion), `tasks.md` (what was executed
 
 The review row is ticked with its verdict's link, and every finding is a row: merged, dispatched, or `declined: <reason>`.
 
-This is the one home for how a plan's reviews run. The [plan workstream](../../shared/workstreams/plan.md#write-the-task-list) declares how many rounds; the [run contract](../../shared/run-contract.md#review-and-promotion-boundaries) says which cards need one and binds the high-judgment role. Every other page links here rather than restating it.
+This is the one home for how a plan's reviews run. The [plan workstream](../../shared/workstreams/plan.md#choose-review-coverage) declares how many rounds; the [run contract](../../shared/run-contract.md#review-and-promotion-boundaries) says which cards need one and binds the high-judgment role. Every other page links here rather than restating it.
 
 ## Who
 

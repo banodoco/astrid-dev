@@ -40,6 +40,23 @@ end("COMMIT a.txt\\nProof: tests/x.py", usage if mode != "nousage" else None)
 sys.exit(2 if mode == "fail" else 0)
 """
 
+FAKE_OMP_DEEPSEEK = """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+agent = Path(os.environ["PI_CODING_AGENT_DIR"])
+cfg = json.loads((agent / "models.yml").read_text())
+provider = cfg["providers"]["modal-deepseek-flash"]
+assert provider["apiKey"] == "MODAL_PROXY_TOKEN"
+assert provider["models"][0]["name"] == "DeepSeek V4.1 Flash via Modal"
+assert provider["models"][0]["id"] == "peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct"
+Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
+    "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
+usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
+msg = {"role": "assistant", "model": provider["models"][0]["id"],
+       "content": [{"type": "text", "text": "OK"}], "usage": usage}
+print(json.dumps({"type": "message_end", "message": msg}))
+"""
+
 
 class GlmRunnerTests(unittest.TestCase):
     def setUp(self):
@@ -47,6 +64,9 @@ class GlmRunnerTests(unittest.TestCase):
         self.omp = self.tmp / "omp"
         self.omp.write_text(FAKE_OMP)
         self.omp.chmod(0o755)
+        self.omp_ds = self.tmp / "omp-ds"
+        self.omp_ds.write_text(FAKE_OMP_DEEPSEEK)
+        self.omp_ds.chmod(0o755)
         self.worktree = self.tmp / "wt"
         self.worktree.mkdir()
         self.prompt = self.tmp / "prompt.md"
@@ -63,13 +83,15 @@ class GlmRunnerTests(unittest.TestCase):
         passthrough.start()
         self.addCleanup(passthrough.stop)
 
-    def run_cli(self, *extra, mode="ok", ceiling=100.0):
+    def run_cli(self, *extra, mode="ok", ceiling=100.0, route="glm"):
         os.environ["FAKE_MODE"] = mode
+        model = "glm-test" if route == "glm" else glm_runner.DEEPSEEK_FLASH_MODEL_ID
+        omp = self.omp if route == "glm" else self.omp_ds
         return glm_runner.main([
             "run", "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
             "--ledger", str(self.ledger), "--ceiling", str(ceiling), "--label", "card-x1",
             "--output", str(self.tmp / "final.txt"), "--base-url", "https://example.invalid/v1",
-            "--model", "glm-test", "--omp", str(self.omp), *extra])
+            "--route", route, "--model", model, "--omp", str(omp), *extra])
 
     def totals(self):
         return glm_runner.ledger_totals(json.loads(self.ledger.read_text()))
@@ -108,6 +130,43 @@ class GlmRunnerTests(unittest.TestCase):
 
     def test_failed_run_still_settles_its_charge(self):
         self.assertEqual(self.run_cli(mode="fail"), 1)
+        self.assertGreater(self.totals()["settled"], 0)
+
+    def test_deepseek_route_settles_at_provisional_glm_rates(self):
+        self.assertEqual(self.run_cli(route="deepseek-flash"), 0)
+        # One message: (1000+4000) input at the provisional 1.40/M + 2000 output at 4.40/M.
+        self.assertAlmostEqual(self.totals()["settled"], 0.0158, places=6)
+        seen = json.loads(self.seen.read_text())
+        self.assertIn(f"modal-deepseek-flash/{glm_runner.DEEPSEEK_FLASH_MODEL_ID}", seen["argv"])
+        attempt, = json.loads(self.ledger.read_text())["attempts"]
+        self.assertTrue(attempt.startswith("deepseek-"), attempt)
+        self.assertEqual((self.tmp / "final.txt").read_text(), "OK")
+
+    def test_missing_token_fails_closed_before_launch(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(RuntimeError, "MODAL_PROXY_TOKEN must be set"):
+                glm_runner.run_omp(self.worktree, "reply OK", "https://example.invalid/v1",
+                                   glm_runner.DEEPSEEK_FLASH_MODEL_ID, 10,
+                                   omp=str(self.omp_ds), route="deepseek-flash")
+        self.assertFalse(self.seen.exists())
+
+    def test_missing_token_reserves_nothing_and_next_attempt_runs(self):
+        def attempt():
+            return glm_runner.run_with_ledger(
+                self.worktree, "reply OK", "https://example.invalid/v1",
+                glm_runner.DEEPSEEK_FLASH_MODEL_ID, 10, self.ledger, 100.0, 10.0, "card-x1",
+                route="deepseek-flash", omp=str(self.omp_ds))
+
+        with mock.patch.dict(os.environ):
+            os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(RuntimeError, "MODAL_PROXY_TOKEN must be set"):
+                attempt()
+        self.assertFalse(self.ledger.exists())
+        self.assertFalse(self.seen.exists())
+        _, result = attempt()
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(self.totals()["uncertain"], [])
         self.assertGreater(self.totals()["settled"], 0)
 
     def test_concurrent_reservations_never_exceed_ceiling(self):
