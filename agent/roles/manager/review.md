@@ -35,7 +35,7 @@ This is the one home for how a plan's reviews run. The [plan workstream](../../s
 
 ## Steps
 
-**A review exists only as a row.** Never start a review of a card with no `RS` or `R` row, whoever asks (the orchestrator, the Lead, a route label); only the owner can raise a limit or add a row, recorded in `inputs.md`. Checking a finding's fix against its focused proof (a bounded-fix check) is not a review and is how fixes are normally proved; a re-check by a fresh reviewer is a round.
+**A review exists only as a row.** Never start a review of a card with no `RS` or `R` row, whoever asks (the orchestrator, the Lead, a route label); only the owner can raise a limit or add a row, recorded in `inputs.md`. For Release 18 the owner delegates extra rounds to the Lead on a lane's request (releases/18.md Rulings, 16 Dec 2026). Checking a finding's fix against its focused proof (a bounded-fix check) is not a review and is how fixes are normally proved; a re-check by a fresh reviewer is a round.
 
 1. **Start a round** when the review row's dependencies are merged. For a supported release-linked plan with a recorded manager, before briefing the reviewer run `review start` with the recorded manager session, fresh reviewer identity and exact fetched base/head ranges (see [commands](../../../docs/workflow-transitions.md)). It records the count and reviewed identities; resolve any refusal before starting. Fill in the brief below (its round limit is the plan's `inputs.md` Review rounds line) and send it as the reviewer's first message.
 2. **The reviewer compares the end state with what was promised.** It reads the plan's outcome and Completion, then each executed task's claim and evidence, then the diff from base to head. It looks for what the tasks missed:

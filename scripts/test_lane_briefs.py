@@ -346,6 +346,23 @@ class LaneBriefCheckTests(unittest.TestCase):
         self.assertIn(parsed["state"], ("prepared", "running", "paused", "done"))
         self.assertEqual(lane_errors(ROOT), [])
 
+    def test_release_18_dispatcher_briefs_state_no_cap(self):
+        # Owner, 16 Dec 2026: no per-lane cap on open writers or new starts for any Release 18 lane.
+        from otto_dev import _dev_lane_ember, _dev_lane_limits
+
+        for name in ("timeline-format", "portable-generation", "steerable-motion", "timeline-fit"):
+            text = (ROOT / f"releases/18/briefs/{name}.md").read_text(encoding="utf-8")
+            _, cap, per_tick, _ = _dev_lane_limits(text)
+            self.assertEqual((cap, per_tick), (None, None), name)
+            self.assertNotIn("at most", text.split("**Dispatcher:**")[1].split("\n")[0]
+                             if "**Dispatcher:**" in text else
+                             text.split("**Deployer:**")[1].split("\n")[0], name)
+        for name in ("timeline-format", "portable-generation", "steerable-motion", "timeline-fit"):
+            text = (ROOT / f"releases/18/briefs/{name}.md").read_text(encoding="utf-8")
+            ember, ember_cap = _dev_lane_ember(text)
+            self.assertTrue(ember, name)
+            self.assertIsNone(ember_cap, name)
+
 
 class RunStartPointerTests(unittest.TestCase):
     def dev_only_root(self, root, lane_state, lane_name="alpha"):

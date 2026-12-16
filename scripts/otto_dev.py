@@ -3393,7 +3393,12 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
 
 
 def _dev_lane_limits(text):
-    """(plans in order, max open writers, new starts per tick) from a lane brief's Dispatcher line."""
+    """(plans in order, max open writers, new starts per tick) from a lane brief's Dispatcher line.
+
+    Each limit is either a number ('At most N open writers', 'M new starts') or an explicit
+    'no cap on ...' / 'none ...', which returns None for unlimited. Absence is not unlimited:
+    a Dispatcher line stating neither form refuses, so a brief cannot lose its cap by accident.
+    """
     from records import lane_dispatcher
 
     dispatcher = lane_dispatcher(text)
@@ -3402,11 +3407,19 @@ def _dev_lane_limits(text):
     line = next(found for found in re.findall(r"(?m)^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", text))
     plans = re.search(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)", line)
     order = [int(number) for number in re.findall(r"\d+", plans[1])]
-    cap = re.search(r"\bat most (\d+) open writers\b", line, re.I)
-    per_tick = re.search(r"\b(\d+) new starts\b", line, re.I)
-    if not cap or not per_tick:
-        raise ValueError("the lane brief's Dispatcher line must state 'At most N open writers and M new starts'")
-    return order, int(cap[1]), int(per_tick[1]), line
+
+    def limit(number_pattern, none_pattern):
+        number, none = re.search(number_pattern, line, re.I), re.search(none_pattern, line, re.I)
+        if bool(number) == bool(none):
+            return ...
+        return int(number[1]) if number else None
+
+    cap = limit(r"\bat most (\d+) open writers\b", r"\bno cap on open writers\b|\bnone open writers\b")
+    per_tick = limit(r"\b(\d+) new starts\b", r"\bno cap on new starts\b|\bnone new starts\b")
+    if cap is ... or per_tick is ...:
+        raise ValueError("the lane brief's Dispatcher line must state 'At most N open writers and M new starts' "
+                         "or 'No cap on open writers and no cap on new starts'")
+    return order, cap, per_tick, line
 
 
 _DEV_ACCOUNT_LINE = re.compile(
@@ -3624,11 +3637,14 @@ def _dev_task_holder_lines(workspace, args):
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
     held_cards = {(state["plan"], state["card"]) for state in states}
-    if free is None:
+    # A programmatic pass passes the lane cap as `free`; None there is an uncapped lane, not a
+    # held-only read. Held-only is `free` None with no dispatch filter (plain `task ready`).
+    if free is None and getattr(args, "dispatch_filter", None) is None:
         return lines + [f"{len(states)} held, {opens} open"]
     chatgpt_opens = sum(s["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(s["holder"]) for s in states)
     ember_opens = sum(s["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(s["holder"]) for s in states)
-    summary = f"{len(states)} held, chatgpt open {chatgpt_opens} of {cap}, ember running {ember_opens}"
+    summary = (f"{len(states)} held, chatgpt open {chatgpt_opens} of {cap if cap is not None else 'no cap'}, "
+               f"ember running {ember_opens}")
     # Each lane plan's READY cards are checked while the account's other lanes are read.
     readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
         workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
@@ -3698,7 +3714,8 @@ def _dev_task_holder_lines(workspace, args):
         remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
         admits = _dev_admissions(admissions, cap, per_tick, free, remaining, room,
                                  ember=ember, ember_cap=effective_ember_cap)
-        return lines + checks + admits + [f"{summary}; free {free}, {len(admits)} admitted{account}{ember_note}"]
+        return lines + checks + admits + [f"{summary}; free {free if free is not None else 'unlimited'}, "
+                                          f"{len(admits)} admitted{account}{ember_note}"]
 
     if getattr(args, "dispatch_snapshot", None) is not None:
         # A local preparation failure can free a slot without another board read.
@@ -3715,14 +3732,16 @@ _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
     """What `--free` lets the dispatcher do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
-    per-tick limit. `account_room` is the release's ChatGPT account cap minus every lane's open
+    per-tick limit. A None `cap`, `per_tick` or `free` is unlimited and drops out of the minimum.
+    `account_room` is the release's ChatGPT account cap minus every lane's open
     writers, when the release page has one. Holders named `-e<n>` count only against
     `ember_cap`, never against ChatGPT caps. With the brief's `Ember: on` line (`ember`), N-route
     cards are admitted to Ember (`ADMIT EMBER`), uncapped unless the line sets `ember_cap`; without
     it they start in ChatGPT like any card. Reads only; the dispatcher records an admitted resume
     with its ACK."""
     opens = sum(state["state"] in _DEV_OPEN_STATES and not _dev_is_ember_holder(state["holder"]) for state in states)
-    openings = max(0, min(cap - opens, free, free if account_room is None else account_room))
+    rooms = [room for room in (None if cap is None else cap - opens, free, account_room) if room is not None]
+    openings = max(0, min(rooms)) if rooms else len(candidates) + len(states) + 1
     ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
     ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else None
     waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
@@ -3737,7 +3756,7 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
         elif openings > 0:
             admits.append(f"ADMIT RESUME [{s['plan']}] {s['card']} to {s['holder']} reply: {s['resume']}")
             openings -= 1
-    starts = max(0, min(openings, per_tick))
+    starts = openings if per_tick is None else max(0, min(openings, per_tick))
     for item in candidates:
         plan, card = item[:2]
         route = item[2] if len(item) > 2 else ""

@@ -59,6 +59,32 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.admissions(lines, None, 2, 2), [])
         self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
 
+    def test_capacity_no_cap_admits_every_candidate(self):
+        lines = ["HELD [125] A by a-e1 chat: ember:1 base: x state: stale act-on: 3",
+                 "ADMIT START [125] C1", "ADMIT START [125] C2", "ADMIT EMBER [125] RS1.18"]
+        self.assertEqual(d.admissions(lines, None, None, None),
+                         [("125", "C1", "START"), ("125", "C2", "START"), ("125", "RS1.18", "EMBER")])
+        # A numeric per-tick limit or cap still bounds an otherwise uncapped lane.
+        self.assertEqual(len(d.admissions(lines, None, None, 1)), 1)
+        self.assertEqual(d.admissions(lines, None, 1, None), [])
+
+    def test_limit_is_unbounded_and_defaults_to_every_eligible_card(self):
+        import argparse
+        self.assertEqual(d._positive_int("99"), 99)
+        with self.assertRaises(argparse.ArgumentTypeError):
+            d._positive_int("0")
+        self.stub(d, "current")
+        self.report["candidates"] = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "START")]
+        self.stub(d, "queue", self.report)
+        jobs = iter((replace(self.job, holder="h-one", paths=("docs/one",)),
+                     replace(self.job, holder="h-two", paths=("docs/two",))))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        self.args.limit = None
+        with patch.object(d, "prepare", side_effect=lambda *a: next(jobs)):
+            report = d.tick(self.args)
+        self.assertEqual(len(report["results"]), 2)
+
     def test_review_stops_author_until_verdict(self):
         self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
                                dict(state="running", lane="test", go="granted")))
