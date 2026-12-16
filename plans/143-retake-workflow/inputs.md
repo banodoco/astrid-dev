@@ -31,6 +31,13 @@ None
 
 Agent donor `cc6087efb49bfa600beeaaff7907ee87570df1bf` and Plan 126 example `0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64` are historical evidence. At R18-0 record the actual Agent release base, integrated shot and host revisions, and the Steerable-Motion source and poms_packs distribution refs. Use Agent `release/18/plan-143` into `release/18/main` and the [lane landing rules](../../releases/18/briefs/steerable-motion.md) for the two pack repositories. Preserve Plan 141's host changes and coordinate one writer for shared manifests. No branches are created by this plan.
 
+**Pack pins.** The two pack repositories this plan reaches by pack PR, each at the revision a card branches `task/143/<card>` from: Steerable Motion `main` and poms_packs `main`, the distribution refs RT-1 and RT-3 stage from. Recorded by the Lead, 16 Dec 2026, R70/R77 ([#4341/7775469780](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7775469780)):
+
+| Repository | Pin |
+| --- | --- |
+| Steerable-Motion | `1b18a647f70528076156d6b9867d4684bab0e148` |
+| poms_packs | `81dcf0b499217532140b3392b723b28575e6f7af` |
+
 ## References
 
 [Setup and delivery stages](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/docs/retake/SKILL.md) · [H3 technical take logic](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/packs/h3_av/shared/take.py)

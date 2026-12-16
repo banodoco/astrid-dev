@@ -35,6 +35,13 @@
 
 The H3 donor above and [Agent R18 104514d2](https://github.com/banodoco/astrid-agent/commit/104514d22d08c4533f7c78c0736168b990ec87d8) are research snapshots. Refresh release heads, legacy main, provider pins and retained donor changes before writing product code. Record actual base SHAs and landing refs for Agent and Steerable-Motion with the Lead. Use `release/18/plan-141` into `release/18/main` in release-branch repositories and the [landing rule](../../agent/shared/pipeline.md#branches-and-pull-requests) elsewhere. Stage [poms_packs](https://github.com/banodoco/poms_packs) snapshots in scratch. Land updated companion declarations by reviewed pack PR before switching the default bundle. [Release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the group. Re-pin every group entry together to one commit. Verify the renamed NKD and Dials digests and unchanged unrelated subtree digests. Record separate projected host and child digests under the [four-pack ruling](../../releases/18/evidence/scoping/steerable-motion-subpacks.md).
 
+**Pack pins.** The two pack repositories this plan reaches by pack PR, each at the revision a card branches `task/141/<card>` from. Steerable Motion keeps the `main` revision recorded under [Repository cutover](#references); poms_packs `main` is the latest bundle head, the repository having no release branch. Recorded by the Lead, 16 Dec 2026, R70/R77 ([#4341/7775469780](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7775469780)):
+
+| Repository | Pin |
+| --- | --- |
+| Steerable-Motion | `1b18a647f70528076156d6b9867d4684bab0e148` |
+| poms_packs | `81dcf0b499217532140b3392b723b28575e6f7af` |
+
 ## References
 
 
