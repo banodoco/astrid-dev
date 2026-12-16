@@ -147,6 +147,21 @@ class GlmRunnerTests(unittest.TestCase):
         self.assertEqual(self.totals()["uncertain"], [])
         self.assertEqual(self.run_cli(), 0)
 
+    def test_owner_override_keeps_uncertain_reserve_and_checks_exact_ids(self):
+        first = glm_runner.reserve(self.ledger, 30, 10, "original")
+        glm_runner.settle(self.ledger, first, None, None)
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=(first,))
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=("wrong",), owner_authority="owner")
+        second = glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=(first,), owner_authority="owner-message")
+        data = json.loads(self.ledger.read_text())
+        self.assertEqual(data["attempts"][first]["state"], "uncertain")
+        self.assertEqual(data["attempts"][second]["owner_override"], {"authority": "owner-message", "uncertain": [first]})
+        self.assertEqual(glm_runner.ledger_totals(data)["reserved"], 20)
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 25, 10, "third", allow_uncertain=(first,), owner_authority="owner")
+
     def test_timeout_is_uncertain(self):
         self.assertEqual(self.run_cli("--timeout", "1", mode="sleep"), 4)
         self.assertEqual(len(self.totals()["uncertain"]), 1)
