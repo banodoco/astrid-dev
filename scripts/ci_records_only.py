@@ -42,16 +42,17 @@ def added_faults(base_lines, head_lines):
             [line for line in added if line.startswith("CHECK")])
 
 
-def _projects(revision):
-    """paths.projects from otto.toml at `revision`: the decision reads the base's declaration."""
+def _roots(revision):
+    """Workspace roots from otto.toml at `revision`: the decision reads the base's declaration."""
     text = subprocess.check_output(["git", "show", f"{revision}:otto.toml"], text=True)
-    return tomllib.loads(text)["paths"]["projects"]
+    return tomllib.loads(text)["paths"]
 
 
-def shadow_allowed(paths, policy):
+def shadow_allowed(paths, policy, roots):
     """Only data edits may use the candidate shadow reporter. Run from the base."""
+    prefixes = ("docs/",) + tuple(root + "/" for root in roots)
     return bool(paths and policy) and all(
-        path.endswith(".md") and path.startswith(("plans/", "releases/", "vision/", "docs/", "agent/", "templates/"))
+        path.endswith(".md") and path.startswith(prefixes)
         and not any(fnmatch.fnmatchcase(path, rule) for rule in policy)
         for path in paths)
 
@@ -90,9 +91,12 @@ def main(argv):
         paths = _changed(argv[1], argv[2])
         policy = json.loads(subprocess.check_output(
             ["git", "show", f"{argv[1]}:scripts/ci_selection_groups.json"]))["policy_inputs"]
-        allowed = shadow_allowed(paths, policy)
+        roots = _roots(argv[1])
+        data_roots = (roots["projects"], roots["releases"], roots["vision"], roots["gaps"],
+                      roots["agent"], roots["templates"], roots["pack_templates"])
+        allowed = shadow_allowed(paths, policy, data_roots)
         print(f"shadow_allowed={'true' if allowed else 'false'}")
-        plans = records_plans(paths, _projects(argv[1])) if allowed else None
+        plans = records_plans(paths, roots["projects"]) if allowed else None
         print(f"records_only={'true' if plans else 'false'}")
         print(f"plans={' '.join(plans or [])}")
         return 0
