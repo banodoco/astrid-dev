@@ -2462,6 +2462,85 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/main", unrelated)
         self.refused("is not an ancestor of main", "task-close", *args)
 
+    def superseded_records_receipt(self, *, records_pr="#17", links_closure=True):
+        """D-1 closed on the Lead's first venue RULING; its record then names a later Lead RULING,
+        which names `records_pr` and links the MERGED closure unless `links_closure` is false.
+        Return (landed, head, first receipt, later receipt, closure link, run)."""
+        landed, head, first, run = self.records_landing(two_tasks=True)
+        self.accepted("task-close", *self.records_close_args(landed, first, run))
+        closure = self.state()["comments"][str(self.board)][-1]["html_url"]
+        ruling = self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            f"RULING D-1: its records PR {records_pr} landed on main. "
+            + (f"The MERGED closure {closure} stays canonical. " if links_closure else "")
+            + "This RULING is its current accepted receipt and supersedes the earlier one.",
+            "superseding-records-ruling")
+        later = self.append_receipt(ruling)
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(first, later, 1),
+                              encoding="utf-8")
+        return landed, head, first, later, closure, run
+
+    def records_dependent(self, head):
+        """D-1 counts done for D-2: the review path's own check returns `head`, and a dependent
+        card's claim passes its dependency check."""
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = dev._dev_board(ctx)
+        row = dev._dev_task_row(ctx, "D-1")
+        checked = dev._dev_records_landed_dependency(
+            ctx, row, board, dev._dev_board_run(ctx.workspace, board),
+            *dev._DEV_RECORDS_LANDED_ONLY.fullmatch(row.progress).groups())
+        self.assertEqual(checked, head)
+        claim = ("task-claim", self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-2")
+        dependent = self.invoke(*claim, dry_run=True)
+        self.assertTrue(dependent.ok, dependent.render())
+        self.assertNotIn("unmerged dependencies", dependent.render())
+
+    def test_a_records_card_counts_done_when_a_live_ruling_supersedes_its_closures_receipt(self):
+        """Plan 12 R18-0: task close wrote the MERGED closure on a receipt a later Lead RULING
+        (#4088 7761540663) superseded, naming the closure as canonical. The closure keeps its line."""
+        landed, head, first, later, closure, _run = self.superseded_records_receipt()
+        self.assertNotEqual(first, later)
+        closed = next(post["body"] for post in self.state()["comments"][str(self.board)]
+                      if f"MERGED D-1 landed {self.REPOSITORY}@{landed}" in post["body"])
+        self.assertIn(f"records PR https://github.com/{self.REPOSITORY}/pull/17 on main; "
+                      f"accepted receipt {first}", closed)
+        self.records_dependent(head)
+        # The ruling may name the records PR by its URL instead of `#<number>`.
+        by_url = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            f"RULING D-1: its records PR https://github.com/{self.REPOSITORY}/pull/17 landed on main. "
+            f"The MERGED closure {closure} stays canonical.", "superseding-records-ruling-url"))
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(later, by_url, 1),
+                              encoding="utf-8")
+        self.records_dependent(head)
+
+    def test_a_ruling_naming_another_records_pr_does_not_supersede_a_closures_receipt(self):
+        _landed, _head, _first, later, _closure, _run = self.superseded_records_receipt(records_pr="#18")
+        claim = ("task-claim", self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-2")
+        self.refused(f"unmerged dependencies D-1: receipt {later} does not supersede the closure's "
+                     "receipt", *claim)
+
+    def test_a_ruling_that_does_not_link_the_closure_does_not_supersede_its_receipt(self):
+        _landed, _head, _first, later, _closure, _run = self.superseded_records_receipt(links_closure=False)
+        claim = ("task-claim", self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-2")
+        self.refused(f"unmerged dependencies D-1: receipt {later} does not supersede the closure's "
+                     "receipt", *claim)
+
+    def test_a_ruling_does_not_supersede_a_closure_receipt_that_follows_it(self):
+        """A closure rewritten after the ruling to name a later comment is not the earlier,
+        superseded receipt."""
+        _landed, _head, first, later, _closure, _run = self.superseded_records_receipt()
+        newer = self.append_receipt("An unrelated comment posted after the ruling.")
+        state = self.state()
+        post = next(post for post in state["comments"][str(self.board)] if "MERGED D-1 landed" in post["body"])
+        post["body"] = post["body"].replace(first, newer)
+        self.set_state(state)
+        claim = ("task-claim", self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-2")
+        self.refused(f"unmerged dependencies D-1: receipt {later} does not supersede the closure's "
+                     "receipt", *claim)
+
     def push_nothing_card(self):
         """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
         self.define()
