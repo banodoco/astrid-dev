@@ -26,6 +26,7 @@ from otto.transitions import invoke
 
 import ember_runner as runner
 import glm_runner as modal
+import landing_scope
 import otto_dev as dev
 from records import lane_brief, lane_dispatcher, section
 
@@ -53,6 +54,7 @@ class Job:
     timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
     managed_profile: str = ""
     also: tuple = ()  # One job per other repository of a card that spans several (the grant's `also`).
+    proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
 
     @property
     def repositories(self):
@@ -245,6 +247,45 @@ def pack_pr(spec):
     return getattr(spec, "landing", "") == "pack-pr"
 
 
+PACK_PR_VENUE = "pack-pr"
+_PACK_VENUE_LINE = re.compile(r"(?m)^[-*] \*\*Pack-PR proof venue:\*\*[ \t]*(.*)$")
+
+
+def brief_text(ctx):
+    """The lane brief that deploys this plan: its own, or for a plan with no lane of its own the one
+    lane brief whose Dispatcher line lists it. "" when neither is recorded."""
+    if getattr(ctx, "lane", None):
+        return ctx.lane_text
+    found = dev._dev_outside_brief(ctx)
+    return found[1] if found else ""
+
+
+def pack_pr_venues(text):
+    """The repositories a lane brief's Roles line `**Pack-PR proof venue:**` records, each by full
+    name under the owner, as `also` reads a short one: each proves on its own PR checks. Only
+    backticked names count, so prose around them records nothing."""
+    names = set()
+    for value in _PACK_VENUE_LINE.findall(section(text, "Roles", missing="none") or ""):
+        names.update(name.casefold() if "/" in name else f"banodoco/{name.casefold()}"
+                     for name in re.findall(r"`([^`]+)`", value))
+    return names
+
+
+def pack_pr_venue(ctx, grant, spec):
+    """How a card in a repository without `focused-proof.yml` proves: "pack-pr" when its grant records
+    `proof_venue` or the lane brief deploying it lists the repository on its **Pack-PR proof
+    venue:** line; else "" (the dispatched focused-proof workflow). Only a card landing by pack PR
+    (`card_spec`) takes the venue: its proof is its own draft PR's checks."""
+    if "proof_venue" in grant and grant["proof_venue"] != PACK_PR_VENUE:
+        raise ValueError('proof_venue is "pack-pr" or absent')
+    if grant.get("proof_venue") != PACK_PR_VENUE and (not pack_pr(spec)
+                                                       or spec.repo not in pack_pr_venues(brief_text(ctx))):
+        return ""
+    if not pack_pr(spec):
+        raise ValueError("a pack-PR proof venue is for a card that lands by pack PR")
+    return PACK_PR_VENUE
+
+
 def card_spec(plan, card, repo, ctx=None, *, many=False):
     """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
     orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
@@ -309,6 +350,134 @@ def other_repositories(grant):
     return found
 
 
+def check_claims_left(grant):
+    """What a grant says its hosted tests leave unproved. Every grant states it."""
+    claims = grant.get("claims_left")
+    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
+        raise ValueError("state what the hosted tests leave unproved in claims_left")
+    return claims
+
+
+def check_grant_ready(permit):
+    """`grant_ready` is exactly `true`, and each grant it derives takes `grant_defaults.claims_left`
+    and, when its row names no path of its own, the `grant_defaults.paths` of its repository, named
+    shortly as `also` names one."""
+    if "grant_ready" not in permit:
+        return
+    defaults = permit.get("grant_defaults")
+    if permit["grant_ready"] is not True or not isinstance(defaults, dict):
+        raise ValueError("grant_ready is true and needs grant_defaults: claims_left and paths by repository")
+    try:
+        check_claims_left(defaults)
+    except ValueError as exc:
+        raise ValueError(f"grant_defaults: {exc}") from None
+    paths = defaults.get("paths")
+    if not isinstance(paths, dict) or not paths or any(not isinstance(name, str) or "/" in name for name in paths):
+        raise ValueError("grant_defaults.paths maps each repository's short name to its default paths")
+    for name, part in paths.items():
+        try:
+            grant_paths({"paths": part})
+        except ValueError as exc:
+            raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
+
+
+_ALIASES = dev._DEV_LEGACY_REPOSITORIES
+# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
+# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
+# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
+_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
+# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
+_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
+                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
+                 for alias, repo in _ALIASES.items()}
+
+
+def scope_text(scope):
+    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
+    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
+    alias by that repository, as it does after a literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], scope or "")
+
+
+def named_repositories(row):
+    """The repositories a card's outcome and Scope name by a name of their own: literally
+    (`_dev_card_repositories`) or through an alias labelling paths, each as `banodoco/<name>`."""
+    scope = scope_text(row.scope)
+    named = {name.casefold() for name in dev._dev_card_repositories(row)}
+    named.update(name for name in landing_scope.scope_paths(scope) if name)
+    return [f"banodoco/{name}" for name in named]
+
+
+def card_repositories(ctx, row):
+    """The repositories a `grant_ready` card writes, in the order its outcome and scope first name
+    them: those `named_repositories` finds, counting a pack repository the plan records by pack PR
+    (by a name of its own in the row's text, never inside a link's target, evidence, or a longer
+    name such as `steerable-motion-subpacks.md`); or, when they name none, the plan's one recorded
+    repository. [] when neither names any, or when the row names a pack-PR repository the plan
+    records without a single pin: the card then needs an explicit grant."""
+    # A pack repository counts as `_dev_card_repositories` counts the others.
+    text = re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {scope_text(row.scope)}").casefold()
+    named, route, pins = named_repositories(row), runner.pack_pr_route(ctx), runner.pack_pr_pins(ctx)
+    found = {}
+    for repo in [*named, *route]:
+        hit = re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text)
+        if hit:
+            if repo not in named and repo not in pins:
+                return []  # Named a pack repository the plan cannot land: never grant the rest alone.
+            found[hit.start()] = repo
+    repos = [repo for _, repo in sorted(found.items())]
+    if repos:
+        return repos
+    try:
+        pairs = dev._dev_branch_pairs(ctx)
+    except ValueError:
+        return []
+    return list(pairs) if len(pairs) == 1 else []
+
+
+def card_paths(row, repo):
+    """The paths a card's Scope cell names in `repo`, as `landing_scope.scope_paths` reads one card's
+    allowed paths (those under no repository name apply to every repository). A link's target names
+    evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
+    so none counts. [] when nothing is left."""
+    named = landing_scope.scope_paths(re.sub(r"\]\([^)]*\)", "]", scope_text(row.scope)))
+    short = repo.rsplit("/", 1)[-1].casefold()
+    found = []
+    for path in named.get(None, []) + named.get(short, []):
+        path = path.rstrip("/")
+        if (path and not re.search(r"[*?\[\]]", path) and path not in found
+                and not {"", ".", "..", ".git"} & set(path.split("/"))):
+            found.append(path)
+    return found
+
+
+def ready_grant(permit, plan, card, ctx):
+    """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
+    checked, `check_grant_ready`): each repository its outcome and scope name, the first as `repo` and
+    every other under `also`, as a hand-written grant of a card spanning several; the paths its own
+    Scope names in each or, when it names none, the permit's default paths for that repository; and
+    the default `claims_left`. Every guard reads it exactly as a hand-written grant, so cards naming
+    disjoint paths run together."""
+    if permit.get("grant_ready") is not True:
+        raise ValueError("the permit does not grant ready cards")
+    defaults = permit["grant_defaults"]
+    row = dev._dev_task_row(ctx, card)
+    repos = card_repositories(ctx, row)
+    if not repos:
+        raise ValueError("grant_ready cannot name one repository for the card; grant it explicitly")
+    parts = []
+    for repo in repos:
+        paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
+        if not paths:
+            raise ValueError(f"grant_ready has no default paths for {repo}; grant the card explicitly")
+        parts.append(dict(repo=repo, paths=list(paths)))
+    grant = dict(parts[0], claims_left=defaults["claims_left"])
+    if len(parts) > 1:
+        grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
+    return grant
+
+
 _PROOF_LABEL = re.compile(r"\s*(?:(Agent|App|Runtime|Dev|VibeComfy)|(astrid-[a-z-]+|otto))\s+`")
 
 
@@ -355,7 +524,7 @@ def card_specs(plan, card, grant, ctx=None):
         specs.append(spec)
     if not others:
         return specs
-    named = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    named = {repo.rsplit("/", 1)[-1] for repo in named_repositories(dev._dev_task_row(ctx, card))}
     if named and named != {spec.repo.rsplit("/", 1)[-1] for spec in specs}:
         raise ValueError("a grant with also names exactly the repositories the card names: "
                          + ", ".join(sorted(named)))
@@ -662,9 +831,11 @@ PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
-def proof_authority(permit, spec):
+def proof_authority(permit, spec, grant=None):
     # Other cards and permit renewals may change between passes.
-    grant = permit["cards"][f"{spec.plan}/{spec.card}"]
+    # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
+    if grant is None:
+        grant = permit["cards"][f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
     if "managed_profile" in permit:
         identity.extend(["managed_profile", permit["managed_profile"]])
@@ -755,6 +926,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
         # A proof that is already green (`defer`, or while other repositories' proofs still run) is
         # neither polled again nor held to its deadline; only its destination is still followed.
         settled = bool(defer or others) and row.get("proof_state") == "success"
+        # A pack-PR venue has no dispatched workflow: it proves on its draft PR's own checks.
+        venue = row.get("proof_venue") == PACK_PR_VENUE
         while result is None:
             if not settled:
                 check_deadline()
@@ -793,6 +966,16 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                     return row
                 persist("PROOF_PENDING", proof_state="active", run_id=run_id,
                         run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+            elif dispatch and venue:
+                # The dispatcher opens the draft PR once and reads it back, so an interrupted
+                # or repeated pass creates nothing twice. It never merges the PR.
+                try:
+                    pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
+                except Exception as exc:
+                    return reconcile("pack PR outcome unknown: " + reason(exc))
+                row.pop("worktree", None)
+                persist("PROOF_PENDING", proof_state="active", pack_pr=pr["number"], run_url=pr["html_url"])
+                dispatch = False
             elif dispatch:
                 persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
                 try:
@@ -805,9 +988,12 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
 
             failure = ""
             try:
-                if not runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
-                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"],
-                                          event=row.get("proof_event", "workflow_dispatch")):
+                pending = (runner.pack_pr_green(spec.repo, row["pack_pr"], head, time.monotonic() + 30) if venue
+                           else runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
+                                                   time.monotonic() + 30, row["workflow"],
+                                                   run_attempt=row["run_attempt"],
+                                                   event=row.get("proof_event", "workflow_dispatch")))
+                if not pending:
                     return persist("PROOF_PENDING", proof_state="active")
             except runner.ProofFailed as exc:
                 failure = reason(exc)
@@ -821,7 +1007,10 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
             green = True
 
         if result is None:
-            result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+            result = (runner.pack_pr_result(spec, job.holder, branch, base, head, row["selectors"],
+                                            row["run_url"], failure)
+                      if venue else runner.focus_result(spec, job.holder, branch, base, head, row["selectors"],
+                                                       row["run_id"], failure))
         if defer:
             # The holder publishes once for every repository it wrote: a green proof only waits
             # here; a failed one is published for the card by the holder's own poll.
@@ -940,14 +1129,15 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         # The board holds one acknowledged base per holder: its first repository's. Every
         # repository's proof is checked against it.
         ack_base = base if holder is job else holder_row(state_dir, holder)["worker_base"]
+        venue = {"proof_venue": job.proof_venue} if job.proof_venue else {}
         with (state_dir / (holder.holder + ".proof.lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             row = record(state_dir, holder, "RUNNING", child=child, worker_base=base, worker_sha=head,
                          base_sha=job.fork_base or base, **retry, ack_base=ack_base,
                          head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
-                         workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
-                         proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
-                         authority=job.authority, worktree=str(worktree))
+                         workflow="" if job.proof_venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}",
+                         run_attempt=1, proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
+                         authority=job.authority, worktree=str(worktree), **venue)
             # A holder writing several repositories publishes once, after every proof (`resume_proof`).
             return proof_step(job, state_dir, clone, row, authorize, initial=True,
                               defer=holder is not job or bool(job.also), store=store)
@@ -1126,6 +1316,7 @@ def queue(args, permit=None, *, snapshot=None):
         raise ValueError("this lane requires a modal-v1 permit")
     if permit is not None:
         check_routes(permit)
+        check_grant_ready(permit)
     managed = bool(profiles or permit and "managed_profile" in permit)
     if managed:
         result.update(managed_profile=MANAGED_PROFILE,
@@ -1163,8 +1354,10 @@ def queue(args, permit=None, *, snapshot=None):
             if note not in result["attention"]:
                 result["attention"].append(note)
             return False
+        # A `grant_ready` permit also takes every card the ready reader admits on the pass's plans.
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
-                and (permit is None or f"{number}/{card}" in permit["cards"]))
+                and (permit is None or f"{number}/{card}" in permit["cards"]
+                     or permit.get("grant_ready") is True))
 
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
     active = [r for r in local if r["status"] in ACTIVE]
@@ -1369,7 +1562,9 @@ def prepare(key, admission, permit, args):
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:
         raise ValueError("different plan dispatcher")
-    grant = permit["cards"][key]
+    grant = permit["cards"].get(key)
+    if grant is None:
+        grant = ready_grant(permit, plan, card, ctx)
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
     paths = grant_paths(grant)
@@ -1382,17 +1577,18 @@ def prepare(key, admission, permit, args):
     if ungranted:
         raise ValueError("the card's proof names " + ", ".join(sorted(ungranted))
                          + ': grant every repository it names with "also"')
-    claims = grant.get("claims_left")
-    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
-        raise ValueError("state what the hosted tests leave unproved in claims_left")
-    specs = [replace(subject, claims_left=claims) for subject in specs]
+    specs = [replace(subject, claims_left=check_claims_left(grant)) for subject in specs]
     spec, others = specs[0], specs[1:]
     if spec.orchestrator == "all":
         raise ValueError("missing orchestrator identity")
+    # A repository without focused-proof.yml proves on its pack PR's own checks only when recorded.
+    venue = pack_pr_venue(ctx, grant, spec)
     for subject in specs:
         if not runner.records_proof_route(subject.repo):
             if not runner.extract_proof_selectors("", subject.proof, subject.repo):
                 raise ValueError("record focused test selectors on the card before dispatch")
+            if venue:
+                continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
             if runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}":
                 raise ValueError("missing focused proof workflow or repository access")
@@ -1502,11 +1698,11 @@ def prepare(key, admission, permit, args):
                        if child_tip else "")
         children.append(Job(subject, holder, provider, model, effort, grant_paths(part), child_base, native,
                             grant.get("integration") == "clean" and "base_sha" not in part,
-                            proof_authority(permit, subject), config, key_env, modal_binding, child_tip,
+                            proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
                             child_fork, card_timeout(grant), permit.get("managed_profile", "")))
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
-               proof_authority(permit, spec), config, key_env, modal_binding, tip, fork,
-               card_timeout(grant), permit.get("managed_profile", ""), tuple(children))
+               proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
+               card_timeout(grant), permit.get("managed_profile", ""), tuple(children), venue)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -1929,10 +2125,13 @@ def resume_proof(args, permit, holder):
             return
         key = f"{row['plan']}/{row['card']}"
         grant = permit["cards"].get(key)
+        ctx = context(row["plan"])
+        if grant is None and permit.get("grant_ready") is True:
+            grant = ready_grant(permit, row["plan"], row["card"], ctx)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
         specs = [replace(spec, claims_left=grant["claims_left"])
-                 for spec in card_specs(row["plan"], row["card"], grant)]
+                 for spec in card_specs(row["plan"], row["card"], grant, ctx)]
         job = proof_job(permit, holder, row, grant, specs[0])
         others = []
         # A holder that wrote several repositories publishes once: each other repository's proof
@@ -1944,29 +2143,37 @@ def resume_proof(args, permit, holder):
             if "proof_deadline" not in state:
                 raise ValueError(f"{spec.repo}: this repository was not written; "
                                  "reconcile the holder before a retry")
-            others.append(dict(job=proof_job(permit, holder, state, part, spec),
+            others.append(dict(job=proof_job(permit, holder, state, part, spec, grant),
                                clone=args.base_dir / spec.repo.split("/")[1], row=state,
                                store=child_store(folder, job, repo)))
         return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
                           lambda: authorize_refresh(args, permit, job.spec), others=others)
 
 
-def proof_job(permit, holder, row, part, spec):
+def proof_job(permit, holder, row, part, spec, grant=None):
     """The job that polls a receipt row's proof again. It refuses when the row's original authority,
     card or proof scope no longer matches the permit (`part` is the grant, or the `also` entry
-    of the repository that wrote it)."""
+    of the repository that wrote it; `grant` is the card's own grant, which its authority binds)."""
     check_managed_receipt(permit, spec, row)
+    venue = row.get("proof_venue") == PACK_PR_VENUE
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-    if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
+    if (row["authority"] != proof_authority(permit, spec, grant if grant is not None else part)
+            or holder != row["holder"]
             or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
             or spec.plan_branch != row["plan_branch"] or part["paths"] != row["paths"]
             or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{spec.plan}/{spec.card}"
-            or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+            or row["workflow"] != ("" if venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}")
             or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
             or part.get("base_sha", row.get("fork_base", row["worker_base"]))
             != row.get("fork_base", row["worker_base"])):
         raise ValueError("original authority, card or proof scope changed")
-    if row.get("proof_state") == "listing":
+    if venue:
+        # A pack-PR venue dispatches no workflow: its receipt names the draft PR it proves on.
+        # GitHub spells the repository as its name is cased (`Steerable-Motion`); a spec casefolds it.
+        if (type(row.get("pack_pr")) is not int or row["pack_pr"] <= 0
+                or row["run_url"].casefold() != f"https://github.com/{spec.repo}/pull/{row['pack_pr']}"):
+            raise ValueError("missing or inconsistent pack PR receipt")
+    elif row.get("proof_state") == "listing":
         if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
                 or not runner.automatic_focus(spec.repo, row["branch"])
                 or row["run_id"] is not None or row["run_url"] is not None):
@@ -2184,7 +2391,8 @@ def tick(args):
         report = queue(args, permit, snapshot=snapshot)
         accepting = any("accept_sha" in g for g in permit["cards"].values())
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
-                   and r["status"] in PROOF_STATES and f"{r['plan']}/{r['card']}" in permit["cards"]
+                   and r["status"] in PROOF_STATES
+                   and (f"{r['plan']}/{r['card']}" in permit["cards"] or permit.get("grant_ready") is True)
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
@@ -2194,6 +2402,7 @@ def tick(args):
                 # exists (paused, no go, no active plan) keep their hold untouched.
                 validate_permit(permit, report)
                 check_routes(permit)
+                check_grant_ready(permit)
                 check_permit(args, permit)
                 report["permit"] = "checked"
                 report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
@@ -2260,6 +2469,13 @@ def tick(args):
                 excluded.add(key)
                 report["lines"] = snapshot.select(excluded)
                 report["candidates"] = admissions(report["lines"], *snapshot.limits)
+        if permit.get("grant_ready") is True:
+            # Which cards this pass granted from the permit's defaults rather than its own `cards`.
+            report["auto_granted"] = {f"{j.spec.plan}/{j.spec.card}": dict(
+                repo=j.spec.repo, paths=list(j.paths), claims_left=j.spec.claims_left,
+                **({"also": {c.spec.repo.rsplit("/", 1)[-1]: dict(paths=list(c.paths)) for c in j.also}}
+                   if j.also else {}))
+                for j in jobs if f"{j.spec.plan}/{j.spec.card}" not in permit["cards"]}
         if not args.execute or not jobs:
             report["prepared"] = [prepared(j) for j in jobs]
             return report
@@ -2298,6 +2514,8 @@ def prepared(job):
     if job.also:
         entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
                               paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
+    if job.proof_venue:
+        entry["proof_venue"] = job.proof_venue
     return entry
 
 
@@ -2394,7 +2612,7 @@ def main():
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                   **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                            "integrations") if k in report}))
+                                            "integrations", "auto_granted") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 

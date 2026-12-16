@@ -799,6 +799,81 @@ def prove_on_records_pr(
     return publish_result(spec, result, no_post, before_post)
 
 
+# What a check on a pack PR's head may conclude and still pass, as GitHub's own merge box reads it.
+PACK_PR_PASS = ("success", "neutral", "skipped")
+
+
+def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict | None:
+    """The one open draft PR of a pack-PR card's task branch when its head is exactly `head_sha`; None
+    when the branch has none. Any other shape refuses, a PR marked ready for review included: proof
+    publishes on a draft only."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"state": "open", "head": f"{repo.split('/')[0]}:{branch}"})
+    pulls = _proof_api(repo, f"pulls?{query}", deadline)
+    if not isinstance(pulls, list) or len(pulls) > 1:
+        raise ProofError("could not identify a unique open pack PR")
+    if not pulls:
+        return None
+    pr = pulls[0]
+    # GitHub spells a repository as its name is cased (`banodoco/Steerable-Motion`); a card's is casefolded.
+    if (pr["state"] != "open" or pr["head"]["repo"]["full_name"].casefold() != repo.casefold()
+            or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha
+            or pr.get("draft") is not True):
+        raise ProofError(f"pack PR does not match {branch} at {head_sha} as a draft")
+    return pr
+
+
+def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) -> dict:
+    """The draft PR a pack-PR card proves on: the open draft PR of its task branch at `head_sha`, or one
+    opened from that branch to the repository's default branch. Draft only: the dispatcher never
+    merges it or pushes the default branch."""
+    pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
+    if pr is not None:
+        return pr
+    base = _proof_api(spec.repo, "", deadline)["default_branch"]
+    _proof_api(spec.repo, "pulls", deadline, payload={
+        "head": branch, "base": base, "draft": True,
+        "title": f"{spec.card} pack proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+    pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
+    if pr is None:
+        raise ProofError(f"pack PR for {branch} is not listed after it opened")
+    return pr
+
+
+def pack_pr_green(repo: str, pr_number: int, head_sha: str, deadline: float) -> bool:
+    """Whether every check on the pack PR's head has completed and passed (True), or some is still
+    queued or running (False). A failed, cancelled, timed-out or action-required check fails the
+    proof. A head with no check yet proves nothing and stays pending."""
+    page = _proof_api(repo, f"commits/{head_sha}/check-runs?per_page=100", deadline)
+    runs = page["check_runs"]
+    if not isinstance(runs, list) or page["total_count"] != len(runs):
+        raise ProofError(f"pack PR #{pr_number} has an incomplete check list at {head_sha}")
+    failed = sorted(f"{run['name']} {run['conclusion']}" for run in runs
+                    if run["status"] == "completed" and run["conclusion"] not in PACK_PR_PASS)
+    if failed:
+        raise ProofFailed(f"pack PR #{pr_number} check {failed[0]}")
+    return bool(runs) and all(run["status"] == "completed" for run in runs)
+
+
+def pack_pr_result(spec: CardSpec, holder: str, branch: str, base: str, head: str, selectors: str,
+                   pr_url: str, reason: str = "") -> dict:
+    """A pack-PR card's board result, in the shape of `focus_result`: READY-PROOF when every check of
+    its draft PR passed, BLOCKED when one did not. The PR stands where a dispatched run would."""
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify the pack PR checks for {spec.repo} {branch} at {head}\n"
+                f"recommendation: inspect {pr_url} before retrying\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = (f"READY-PROOF {spec.repo} {branch} {head} {selectors} (pack PR checks: {pr_url}) "
+                f"claims left: {spec.claims_left}")
+    return dict(status=kind, base_sha=base, head_sha=head, run_id=None, run_url=pr_url, selectors=selectors,
+                post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
+
+
 _PACK_ROUTE = re.compile(
     r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?"
     r"(?:\s*,\s*[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?|\s+and\s+[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)*)"
@@ -810,14 +885,9 @@ def _ctx_text(ctx, name: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def pack_pr_pins(ctx) -> dict[str, str]:
-    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
-
-    Both halves must be recorded for this plan, and both fail closed: the repository name in
-    the branch record's `by pack PR` route (the lane brief's Branches cell, as
-    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
-    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
-    repository the record does not name, is omitted, so the caller still refuses it."""
+def pack_pr_route(ctx) -> dict[str, str]:
+    """`{repository: its short name as recorded}` for the repositories this plan's branch record
+    routes `by pack PR` (the lane brief's Branches cell, as `_dev_branch_pairs` reads it)."""
     owner = _ctx_text(ctx, "repository").split("/")[0]
     if not owner:
         return {}
@@ -829,6 +899,18 @@ def pack_pr_pins(ctx) -> dict[str, str]:
                 continue
             repo = token if "/" in token else f"{owner}/{token}"
             names[repo.casefold()] = repo.rsplit("/", 1)[-1]
+    return names
+
+
+def pack_pr_pins(ctx) -> dict[str, str]:
+    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
+
+    Both halves must be recorded for this plan, and both fail closed: the repository name in
+    the branch record's `by pack PR` route (the lane brief's Branches cell, as
+    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
+    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
+    repository the record does not name, is omitted, so the caller still refuses it."""
+    names = pack_pr_route(ctx)
     texts = [_ctx_text(ctx, name) for name in ("inputs", "plan", "lane_text")]
     pins = {}
     for repo, name in names.items():

@@ -734,6 +734,82 @@ class EmberRunnerTests(unittest.TestCase):
                 self.assertEqual(run.call_args_list[0].kwargs["timeout"], min(deadline, 45))
                 self.assertEqual(sleep.call_args_list, [mock.call(seconds) for seconds in waits])
 
+    def test_pack_pr_is_found_or_opened_once_as_a_draft(self):
+        import dataclasses
+
+        # GitHub spells a repository as its name is cased; the card's repository is casefolded.
+        repo, branch, head = "banodoco/steerable-motion", "task/141/EX-8", "c" * 40
+        spec = dataclasses.replace(self._spec(), plan="141", card="EX-8", repo=repo, landing="pack-pr")
+        pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+              "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": branch, "sha": head}}
+        with mock.patch.object(ember_runner, "_proof_api", return_value=[pr]) as api:
+            self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
+            api.assert_called_once_with(repo, f"pulls?state=open&head=banodoco%3Atask%2F141%2FEX-8", 100)
+        created = []
+
+        def hosted(r, endpoint, deadline, *, payload=None):
+            if endpoint == "":
+                return {"default_branch": "main"}
+            if endpoint == "pulls":
+                created.append(payload)
+                return pr
+            return [pr] if created else []
+
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=hosted):
+            self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
+        self.assertEqual(created, [{"head": branch, "base": "main", "draft": True, "title": "EX-8 pack proof",
+                                    "body": f"{spec.board_url}\n\nHead: {head}"}])
+        # Two open PRs, one at another head, one of another repository or one marked ready for review
+        # refuse; one never listed after it opens refuses too.
+        for pulls in ([pr, pr], [dict(pr, head=dict(pr["head"], sha="d" * 40))],
+                      [dict(pr, head=dict(pr["head"], repo={"full_name": "banodoco/poms_packs"}))],
+                      [dict(pr, draft=False)]):
+            with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", return_value=pulls), \
+                    self.assertRaisesRegex(ember_runner.ProofError, "pack PR"):
+                ember_runner.open_pack_pr(spec, branch, head, 100)
+        never = lambda r, endpoint, deadline, **kw: {"default_branch": "main"} if endpoint == "" else []
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=never), \
+                self.assertRaisesRegex(ember_runner.ProofError, "not listed"):
+            ember_runner.open_pack_pr(spec, branch, head, 100)
+
+    def test_pack_pr_checks_pass_fail_or_stay_pending(self):
+        def check(name, status="completed", conclusion="success"):
+            return dict(name=name, status=status, conclusion=conclusion)
+
+        repo, head = "banodoco/steerable-motion", "c" * 40
+        for runs, expected in (([check("lint"), check("tests", "in_progress", None)], False),
+                              ([check("lint"), check("tests", "queued", None)], False), ([], False),
+                              ([check("lint")], True), ([check("lint"), check("docs", conclusion="skipped"),
+                                                        check("info", conclusion="neutral")], True)):
+            with self.subTest(runs=runs), mock.patch.object(
+                    ember_runner, "_proof_api", return_value={"total_count": len(runs), "check_runs": runs}):
+                self.assertEqual(ember_runner.pack_pr_green(repo, 98, head, 100), expected)
+        for failed in (check("lint", conclusion="failure"), check("build", conclusion="cancelled"),
+                       check("e2e", conclusion="timed_out"), check("deploy", conclusion="action_required")):
+            with self.subTest(failed=failed), mock.patch.object(
+                    ember_runner, "_proof_api", return_value={"total_count": 1, "check_runs": [failed]}), \
+                    self.assertRaisesRegex(ember_runner.ProofFailed, f"pack PR #98 check {failed['name']} "):
+                ember_runner.pack_pr_green(repo, 98, head, 100)
+        with mock.patch.object(ember_runner, "_proof_api", return_value={"total_count": 2, "check_runs": [check("lint")]}), \
+                self.assertRaisesRegex(ember_runner.ProofError, "incomplete check list"):
+            ember_runner.pack_pr_green(repo, 98, head, 100)
+
+    def test_pack_pr_result_names_the_pr_where_a_run_would_be(self):
+        import dataclasses
+
+        spec = dataclasses.replace(self._spec(), repo="banodoco/steerable-motion", landing="pack-pr")
+        url = "https://github.com/banodoco/steerable-motion/pull/98"
+        ready = ember_runner.pack_pr_result(spec, "dependable-125-RS1.18-e1", "task/125/RS1.18", "a" * 40,
+                                            "b" * 40, "tests/test_inputs.py", url)
+        self.assertEqual((ready["status"], ready["run_id"], ready["run_url"], ready["selectors"]),
+                         ("READY-PROOF", None, url, "tests/test_inputs.py"))
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/125/RS1.18 {'b' * 40} tests/test_inputs.py "
+                      f"(pack PR checks: {url}) claims left: none", ready["post"])
+        blocked = ember_runner.pack_pr_result(spec, "dependable-125-RS1.18-e1", "task/125/RS1.18", "a" * 40,
+                                              "b" * 40, "tests/test_inputs.py", url, "pack PR #98 check lint failure")
+        self.assertEqual((blocked["status"], blocked["reason"]), ("BLOCKED", "pack PR #98 check lint failure"))
+        self.assertIn(f"recommendation: inspect {url} before retrying", blocked["post"])
+
     def test_selector_extraction_preserves_node_and_tsx(self):
         self.assertEqual(ember_runner.extract_proof_selectors(
             "", "`tests/test_one.py::test_two` and `src/file.test.tsx`", "banodoco/astrid-runtime"),

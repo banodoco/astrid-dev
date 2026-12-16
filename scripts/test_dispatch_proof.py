@@ -155,6 +155,76 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.listings, 0)
         self.post.assert_called_once()
 
+    def use_pack_venue(self):
+        """The same writer in a pack repository at its recorded pin, proving on its draft PR's checks."""
+        pack = replace(self.spec, repo="banodoco/steerable-motion", plan_branch=self.base,
+                       pinned_sha=self.base, landing="pack-pr")
+        grant = dict(self.permit["cards"][self.key], repo=pack.repo, proof_venue="pack-pr")
+        self.permit["cards"][self.key] = grant
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.job = replace(self.job, spec=pack, authority=d.proof_authority(self.permit, pack, grant),
+                           proof_venue="pack-pr")
+        self.load.return_value = pack
+        # GitHub spells the repository as its name is cased; the card's repository is casefolded.
+        self.pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+                   "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": f"task/{self.key}",
+                            "sha": self.head}}
+        self.pulls, self.checks, self.listed = [], [], []
+
+        def hosted(repo, endpoint, deadline, *, payload=None):
+            if endpoint == "":
+                return {"default_branch": "main"}
+            if endpoint == "pulls":
+                self.pulls.append(payload)
+                self.listed.append(self.pr)  # GitHub lists the draft once it exists.
+                return self.pr
+            if endpoint.startswith("pulls?"):
+                return self.listed
+            self.assertEqual(endpoint, f"commits/{self.head}/check-runs?per_page=100")
+            return {"total_count": len(self.checks), "check_runs": self.checks}
+
+        self.api.side_effect = hosted
+
+    def test_pack_pr_venue_opens_one_draft_pr_polls_its_checks_and_never_dispatches(self):
+        self.use_pack_venue()
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        result = self.start()
+        self.assertEqual((result["status"], result["pack_pr"], result["run_url"], result["workflow"],
+                          result["proof_venue"]), ("PROOF_PENDING", 98, self.pr["html_url"], "", "pack-pr"))
+        self.assertEqual(self.pulls, [dict(head=f"task/{self.key}", base="main", draft=True,
+                                           title="RS1.18 pack proof", body=f"{self.job.spec.board_url}\n\nHead: {self.head}")])
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], len(self.pulls)), ("READY-PROOF", 1))
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/{self.key} {self.head} tests/test_inputs.py "
+                      f"(pack PR checks: {self.pr['html_url']}) claims left: none", self.comments[-1]["body"])
+        self.assertEqual((self.dispatches, self.listings), ([], 0))
+        self.post.assert_called_once()
+
+    def test_pack_pr_venue_publishes_one_block_for_a_failed_check(self):
+        self.use_pack_venue()
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="completed", conclusion="failure")]
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["reason"]), ("BLOCKED", "pack PR #98 check tests failure"))
+        self.assertEqual(self.receipt()["status"], "BLOCKED")
+        self.assertIn(f"recommendation: inspect {self.pr['html_url']} before retrying", self.comments[-1]["body"])
+        self.post.assert_called_once()
+
+    def test_pack_pr_venue_refuses_a_pr_marked_ready_for_review(self):
+        self.use_pack_venue()
+        # An open PR at the exact head that someone marked ready for review is not the dispatcher's draft.
+        self.listed = [dict(self.pr, draft=False)]
+        self.checks = [dict(name="lint", status="completed", conclusion="success")]
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["reason"]), (
+            "RECONCILE", "pack PR outcome unknown: pack PR does not match "
+                         f"task/{self.key} at {self.head} as a draft"))
+        self.assertEqual((self.receipt()["status"], self.pulls), ("RECONCILE", []))
+        self.post.assert_not_called()
+
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
         self.use_manual_route()
         self.api.side_effect = d.runner.ProofUnavailable("lost response")
