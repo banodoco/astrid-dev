@@ -830,7 +830,8 @@ def reason(exc):
 def relay(state_dir, holder, agent, message=None, ledger=None):
     """Take a prompt once, then return that named agent's final answer once. `ledger` names the
     spend ledger a GLM runner takes the prompt under: it is kept beside the prompt, so a later pass
-    can tell that runner from a dead one once the pass that waited for it is gone."""
+    can tell that runner from a dead one once the pass that waited for it is gone. It is kept as an
+    absolute path, since a later pass may run from any directory."""
     matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
                if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
@@ -846,7 +847,7 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
         os.link(f.name, owner)
         if ledger:
             with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-                f.write(str(ledger))
+                f.write(str(Path(ledger).resolve()))
             os.link(f.name, prompt.with_name(NATIVE_LEDGER))
         return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
@@ -1568,8 +1569,8 @@ def queue(args, permit=None, *, snapshot=None):
                     "still runs; its paths stay reserved and its holder does not recover: stop the worker, "
                     "then reconcile its charge and receipt by hand")
         else:
-            note = (f"UNVERIFIED [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone and its "
-                    "worker cannot be judged on this host; its paths stay reserved until it is reconciled by hand")
+            note = (f"UNVERIFIED [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone and no readable "
+                    "ledger shows that its worker is gone too; its paths stay reserved until it is reconciled by hand")
         if note not in result["attention"]:
             result["attention"].append(note)
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
@@ -1691,21 +1692,22 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
-DIED = "DIED"  # Terminal: its runner and every worker it left are gone. Not active, so its paths and later attempts are free.
+DIED = "DIED"  # Terminal: its runner and every worker a ledger names are verified gone. Not active, so its paths and later attempts are free.
 ORPHAN = "orphan"  # The runner is gone but a worker it launched still runs: paths stay reserved, nothing is admitted.
-UNVERIFIED = "unverified"  # The runner or a worker cannot be judged on this host: the same, until reconciled by hand.
+UNVERIFIED = "unverified"  # The runner is gone and no readable ledger verifies that its worker is too: the same, until reconciled by hand.
 NATIVE_LEDGER = "ledger.txt"  # Beside a native handoff's prompt: the ledger its GLM runner reserves in, when the taker named it.
 
 
 def receipt_ledger(row):
     """The spend ledger whose open attempts are a RUNNING row's workers: that of its own DeepSeek
     reservation (`ledger`), or for a native handoff the one its GLM runner reserves in, which `relay`
-    kept beside the prompt when the taker named it. None when no ledger names them."""
+    kept beside the prompt when the taker named it. None when no ledger names them: a Muse or Codex
+    CLI worker is named nowhere."""
     if row.get("ledger"):
         return Path(row["ledger"])
     kept = Path(row["prompt"]).with_name(NATIVE_LEDGER) if row.get("prompt") else None
     try:
-        return Path(kept.read_text().strip())
+        return Path(kept.read_text().strip()) or None
     except (AttributeError, OSError):
         return None
 
@@ -1714,41 +1716,47 @@ def runner_state(row) -> str:
     """`alive`, `gone`, `orphan` or `unverified` for a RUNNING receipt: whether the pass that wrote
     it (`runner`) still runs, and whether a worker it may have left running does.
 
-    A pass killed where it stands can leave its worker running: the omp worker of its DeepSeek
-    attempt, or the GLM runner that took its native handoff and its omp worker. Each is named in a
-    ledger (`receipt_ledger`). A worker still running makes the receipt an orphan: its paths stay
+    `gone` is a verified death, the only state in which a pass records DIED, frees the paths or
+    admits the holder's recovery: the runner is gone, and a readable ledger names every worker the
+    pass could have left running, each gone as well. A pass killed where it stands can leave its
+    worker running: the omp worker of its DeepSeek attempt, or the GLM runner that took its native
+    handoff and its omp worker. A worker still running makes the receipt an orphan: its paths stay
     reserved and its holder does not recover until the worker is stopped and its charge and receipt
-    are reconciled by hand. Unverified counts the same: the runner or a worker is on another host,
-    this host cannot read it, or a native handoff was taken by an author no ledger names. Only `gone`
-    lets a pass record DIED, free the paths or admit the holder's recovery."""
+    are reconciled by hand. Everything else is unverified and is left the same way: a Muse or Codex
+    CLI worker, which no ledger names; a ledger that is missing, relative or unreadable; a worker
+    not yet named in its ledger; a runner or worker on another host or one this host cannot read.
+    A handoff no author took is gone too: nothing was launched under it."""
     state = modal.liveness(row.get("runner"))
     if state != modal.GONE:
         return "alive" if state == modal.ALIVE else UNVERIFIED
     if "head_sha" in row:
         return "gone"  # The worker exited before the handoff; only the pass could still run.
-    taken = bool(row.get("transport") == "native" and row.get("prompt")
-                 and Path(row["prompt"]).with_name("author.txt").exists())
+    if row.get("transport") == "native" and row.get("prompt") \
+            and not Path(row["prompt"]).with_name("author.txt").exists():
+        return "gone"  # No author took the handoff, so no GLM runner was launched under it.
     ledger = receipt_ledger(row)
-    if ledger is None:
-        return UNVERIFIED if taken else "gone"
-    states = (set(modal.open_attempts(json.loads(ledger.read_text()), ledger, row["holder"]).values())
-              if ledger.exists() else set())
+    if ledger is None or not ledger.is_absolute() or not ledger.is_file():
+        return UNVERIFIED
+    try:
+        states = set(modal.open_attempts(json.loads(ledger.read_text()), ledger, row["holder"]).values())
+    except (OSError, ValueError):
+        return UNVERIFIED
     if states & {modal.ALIVE, modal.ORPHAN}:
         return ORPHAN
     return UNVERIFIED if modal.UNKNOWN in states else "gone"
 
 
 def dead_runner(row) -> bool:
-    """Whether a RUNNING receipt's pass and every worker it may have left are gone (`runner_state`):
-    only then may a pass record DIED, free its paths or admit its holder's recovery."""
+    """Whether a RUNNING receipt's death is verified (`runner_state` is `gone`): only then may a
+    pass record DIED, free its paths or admit its holder's recovery."""
     return runner_state(row) == "gone"
 
 
 def stranded_runners(folder):
     """{plan/card: state} of each RUNNING receipt not yet at its proof handoff whose pass is gone but
     that no pass may record DIED (`runner_state`): `orphan` while a worker it left still runs,
-    `unverified` when that worker cannot be judged here. Both keep their paths until someone stops
-    the worker and reconciles the charge and receipt by hand."""
+    `unverified` when no readable ledger shows that none does. Both keep their paths until someone
+    stops the worker and reconciles the charge and receipt by hand."""
     return {f"{r['plan']}/{r['card']}": state
             for row in receipts(folder) for r in attempt_rows(row)
             if r["status"] == "RUNNING" and "head_sha" not in r
@@ -1785,18 +1793,20 @@ def release_dead_worktree(clone, branch, base_sha):
 
 
 def recover_runners(folder, base_dir):
-    """Record DIED for every receipt whose runner, and every worker it left, is gone before a terminal
-    receipt was written.
+    """Record DIED for every receipt whose death is verified, its runner and every worker a ledger
+    names gone, before a terminal receipt was written.
 
     A pass that dies mid-worker leaves a RUNNING receipt, so its claimed paths stay reserved and
     every later attempt on its holder is held; a DeepSeek or GLM attempt also leaves its ledger
-    reservation open. Run under the admission lock once nothing of it runs any more (`runner_state`):
-    the receipt becomes terminal DIED, the holder's open ledger attempts are settled at their reserve
-    (an unknown charge is booked at the reserve, R61/R68), and its checkout no longer holds the task
-    branch. The same holder may then recover once under its open reservation (`reserved_start`), or
-    a retry may start. A worker the pass left running keeps all of that (`stranded_runners`). A
-    receipt that had reached its proof handoff keeps its pushed work for the pass to resume that
-    proof (`resume_proof`), so it is left alone here. Returns the recovered plan/card keys, each once."""
+    reservation open. Run under the admission lock for each receipt whose death is verified
+    (`runner_state`): the receipt becomes terminal DIED, the holder's open ledger attempts are
+    settled at their reserve (an unknown charge is booked at the reserve, R61/R68), and its
+    checkout no longer holds the task branch. The same holder may then recover once under its open
+    reservation (`reserved_start`), or a retry may start. A receipt whose death is not verified,
+    with a worker still running or one no readable ledger names, keeps all of that
+    (`stranded_runners`). A receipt that had reached its proof handoff keeps its pushed work for
+    the pass to resume that proof (`resume_proof`), so it is left alone here. Returns the recovered
+    plan/card keys, each once."""
     recovered = []
     for receipt in receipts(folder):
         dead = [r for r in attempt_rows(receipt) if r["status"] == "RUNNING" and "head_sha" not in r
@@ -2060,7 +2070,7 @@ def prepare(key, admission, permit, args):
             if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
                 raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
             ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
-            modal_binding = {"ledger": str(ledger), "ceiling": ceiling, "reserve": reserve}
+            modal_binding = {"ledger": str(Path(ledger).resolve()), "ceiling": ceiling, "reserve": reserve}
             override = grant.get("uncertain_override")
             if override is not None:
                 if (not isinstance(override, dict) or set(override) != {"attempts", "authority"}
@@ -2866,8 +2876,9 @@ def tick(args):
         for key in recovered:
             print(f"RECOVERED {key}", file=sys.stderr, flush=True)
         for key, state in sorted(stranded_runners(folder).items()):
-            print(f"{state.upper()} {key}: its paths stay reserved; stop the worker and reconcile it by hand",
-                  file=sys.stderr, flush=True)
+            print(f"{state.upper()} {key}: its paths stay reserved; "
+                  + ("stop the worker and reconcile it by hand" if state == ORPHAN
+                     else "check that nothing of it runs, then reconcile it by hand"), file=sys.stderr, flush=True)
         permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)

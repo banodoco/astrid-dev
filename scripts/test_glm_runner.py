@@ -65,6 +65,12 @@ print(json.dumps({"type": "message_end", "message": msg}))
 """
 
 
+# Statements for `reserve_elsewhere`: the runner names a worker that has exited, so its attempt is a verified death.
+NAMED_GONE_WORKER = ("worker = subprocess.Popen([sys.executable, '-c', 'pass'])\n"
+                     "glm_runner.name_worker(ledger, attempt, glm_runner.process_identity(worker.pid))\n"
+                     "worker.wait()\n")
+
+
 class GlmRunnerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -116,9 +122,10 @@ class GlmRunnerTests(unittest.TestCase):
         script.chmod(0o755)
         return script
 
-    def start_runner(self, omp, label="card-x1", prefix=()):
-        """A runner in its own process, started through `prefix` (`nohup`), running `omp` until stopped."""
-        return subprocess.Popen([*prefix, sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), "run",
+    def start_runner(self, omp, label="card-x1", prefix=(), script=None):
+        """A runner in its own process, started through `prefix` (`nohup`), running `omp` until stopped.
+        `script` stands in for glm_runner.py and takes the runner's arguments."""
+        return subprocess.Popen([*prefix, sys.executable, str(script or SCRIPTS_DIR / "glm_runner.py"), "run",
                                   "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
                                   "--ledger", str(self.ledger), "--ceiling", "100", "--label", label,
                                   "--output", str(self.tmp / f"final-{label}.txt"), "--omp", str(omp),
@@ -338,23 +345,26 @@ class GlmRunnerTests(unittest.TestCase):
                          ("SIGTERM", "RunnerStopped", None, None))
         self.assertFalse((self.tmp / "final.txt").exists())
 
-    def reserve_elsewhere(self, ledger, label, *after):
-        """Reserve `label` in another process, run `after` there and exit: its runner is then gone."""
-        code = ("import sys; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+    def reserve_elsewhere(self, ledger, label, *statements):
+        """Reserve `label` in another process, run `statements` there (with its `attempt` in scope) and
+        exit: its runner is then gone."""
+        code = ("import subprocess, sys; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
                 "ledger, attempt = Path(sys.argv[1]), glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n"
-                + "\n".join(f"glm_runner.{call}" for call in after)
-                + "\nprint(attempt)\n") % str(SCRIPTS_DIR)
+                + "".join(statements)
+                + "print(attempt)\n") % str(SCRIPTS_DIR)
         return subprocess.run([sys.executable, "-c", code, str(ledger), label], capture_output=True,
                               text=True, check=True).stdout.strip()
 
     def test_recover_settles_a_dead_runner_at_its_reserve_and_records_died(self):
         """A runner killed where it stood left its reservation open for good: the ceiling counted it
-        and nothing could settle it. `recover` books an unknown charge at the reserve (R61/R68)."""
-        dead = self.reserve_elsewhere(self.ledger, "dead-holder")
+        and nothing could settle it. `recover` books an unknown charge at the reserve (R61/R68) once
+        its runner and the worker it named are both gone."""
+        dead = self.reserve_elsewhere(self.ledger, "dead-holder", NAMED_GONE_WORKER)
         # A runner that settled its attempt as uncertain and died before writing its exit record.
         live = glm_runner.reserve(self.ledger, 100, 10, "live-holder")
-        unfinished = self.reserve_elsewhere(self.ledger, "unfinished-holder",
-                                             "settle(ledger, attempt, None, None, note='runner error: SystemExit')")
+        unfinished = self.reserve_elsewhere(
+            self.ledger, "unfinished-holder",
+            "glm_runner.settle(ledger, attempt, None, None, note='runner error: SystemExit')\n", NAMED_GONE_WORKER)
         self.assertEqual(self.totals(), dict(settled=0.0, reserved=30.0, uncertain=[unfinished]))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -415,10 +425,66 @@ class GlmRunnerTests(unittest.TestCase):
         self.assertEqual((record["status"], record["exit"]), ("DIED", None))
         self.assertEqual(self.totals(), dict(settled=10.0, reserved=0.0, uncertain=[]))
 
+    def test_a_runner_killed_before_naming_its_worker_is_unverified_never_recovered(self):
+        """`name_worker` commits only after omp is spawned, so a runner killed in that window, as under
+        ledger-lock contention, left omp running unnamed and `recover` settled its attempt beside that
+        live worker. An unnamed worker cannot be verified gone: the attempt is reported `UNVERIFIED`,
+        left open and settled by hand."""
+        script = self.tmp / "late-namer.py"
+        script.write_text("import sys, time\n"
+                          f"sys.path.insert(0, {str(SCRIPTS_DIR)!r})\n"
+                          "import glm_runner\n"
+                          "name = glm_runner.name_worker\n"
+                          "def late(ledger, attempt, worker):\n"
+                          "    time.sleep(600)\n"
+                          "    name(ledger, attempt, worker)\n"
+                          "glm_runner.name_worker = late\n"
+                          "sys.exit(glm_runner.main(sys.argv[1:]))\n")
+        runner, worker = self.start_runner(self.sleeping_omp(), script=script), None
+        try:
+            self.wait_for(self.seen.exists, "omp never started")
+            worker = glm_runner.process_identity(json.loads(self.seen.read_text())["pid"])
+            runner.kill()
+            self.assertEqual(runner.wait(timeout=5), -SIGKILL)
+            self.assertEqual(glm_runner.liveness(worker), glm_runner.ALIVE)  # omp outlived its runner, unnamed.
+            attempt, row = next((a, r) for a, r in self.attempts().items() if r["runner"]["pid"] == runner.pid)
+            self.assertNotIn("worker", row)
+            self.assertEqual(glm_runner.attempt_liveness(row), glm_runner.UNKNOWN)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(glm_runner.main(["recover", "--ledger", str(self.ledger)]), 0)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(err.getvalue().splitlines(), [
+                f"UNVERIFIED card-x1 ({attempt}): open reserved charge whose runner died before it named its "
+                f"worker; reconcile it by hand: reconcile --attempt {attempt} --charge <USD> --note <bill>"])
+            self.assertEqual(glm_runner.recover_dead(self.ledger), [])
+            self.assertEqual(self.totals(), dict(settled=0.0, reserved=10.0, uncertain=[]))
+            # omp stopped later, the attempt stays unnamed: nothing verifies it dead, so it is settled by hand.
+            os.kill(worker["pid"], SIGKILL)
+            self.wait_for(lambda: self.gone(worker), "omp never stopped")
+            self.assertEqual(glm_runner.recover_dead(self.ledger), [])
+            glm_runner.reconcile(self.ledger, attempt, 10.0, "omp stopped; booked at the reserve")
+            self.assertEqual(self.totals(), dict(settled=10.0, reserved=0.0, uncertain=[]))
+        finally:
+            self.stopped(runner)
+            if worker and glm_runner.liveness(worker) == glm_runner.ALIVE:
+                os.kill(worker["pid"], SIGKILL)
+        # A runner that reached its exit record without naming a worker launched none that outlived it:
+        # the record is written once omp has stopped, so the attempt is not open and is left as it is.
+        unlaunched = self.reserve_elsewhere(
+            self.ledger, "unlaunched",
+            "glm_runner.settle(ledger, attempt, None, None, note='runner error: RuntimeError')\n"
+            "glm_runner.write_exit(ledger, attempt, exit=None, error='RuntimeError')\n")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(glm_runner.main(["recover", "--ledger", str(self.ledger)]), 0)
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+        self.assertEqual(self.attempts()[unlaunched]["state"], "uncertain")
+
     def test_an_unreadable_process_or_one_from_another_host_is_unverified_never_dead(self):
         """A /proc read error once read as a dead runner, and so did a runner from another host
         whose process was alive there. Both are unknown: never settled, named for a hand reconcile."""
-        denied = self.reserve_elsewhere(self.ledger, "denied-holder")
+        denied = self.reserve_elsewhere(self.ledger, "denied-holder", NAMED_GONE_WORKER)
         elsewhere = self.reserve_elsewhere(self.ledger, "far-holder")
         legacy = self.reserve_elsewhere(self.ledger, "legacy-holder")
         rows = self.attempts()

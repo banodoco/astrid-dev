@@ -272,26 +272,30 @@ def reconcile(ledger: Path, attempt_id: str, charge: float, note: str) -> None:
 def attempt_liveness(row: dict) -> str:
     """`alive`, `gone`, `orphan` or `unknown` for a ledger attempt: its runner's `liveness`, or
     `orphan` when the runner is gone but the worker it launched (`name_worker`) still runs. Unknown,
-    which never counts as gone, when the runner or the worker cannot be read."""
+    which never counts as gone, when the runner or the worker cannot be read, and while no worker is
+    named: a runner killed between launching omp and naming it left a worker that no record names.
+    Such an attempt has no exit record, which is written only once omp has stopped, so `open_attempts`
+    never settles it: it is reconciled by hand."""
     runner = liveness(row.get("runner"))
     if runner != GONE:
         return runner
-    worker = liveness(row["worker"]) if row.get("worker") else GONE
+    worker = liveness(row["worker"]) if row.get("worker") else UNKNOWN
     return ORPHAN if worker == ALIVE else worker
 
 
 def open_attempts(data: dict, ledger: Path, label: str = "") -> dict[str, str]:
     """{attempt: state} of the attempts in ledger `data` whose charge is still open and that have no
     exit record, among `label`'s alone when it is named, each by `attempt_liveness`. Only a `gone`
-    one may settle at its reserve (`recover_dead`)."""
+    one, whose runner and named worker are both gone, may settle at its reserve (`recover_dead`); one
+    whose worker is not named is unknown, since omp may run under it."""
     return {attempt_id: attempt_liveness(row) for attempt_id, row in data.get("attempts", {}).items()
             if row["state"] in ("reserved", "uncertain") and (not label or row.get("label") == label)
             and not exit_record(ledger, attempt_id).exists()}
 
 
 def recover_dead(ledger: Path, label: str = "") -> list[dict]:
-    """Settle at its reserve every open attempt whose runner and worker are gone, and record each
-    as DIED.
+    """Settle at its reserve every open attempt whose runner and named worker are gone, and record
+    each as DIED.
 
     Such an attempt's charge is still open (reserved, or uncertain without an exit record) and
     nothing of it runs any more (`open_attempts`). An unknown charge is booked at the reserve
@@ -498,11 +502,25 @@ def default_model(route: str) -> str:
     return route_spec(route).model["id"]
 
 
+def unverified(row: dict) -> str:
+    """Why an open attempt cannot be judged on this host, for the line that names it."""
+    runner = row.get("runner") or {}
+    host = runner.get("host")
+    if not host:
+        return "with no runner identity"
+    if host != _host():
+        return f"whose runner is on {host}"
+    if liveness(runner) == GONE and not row.get("worker"):
+        return "whose runner died before it named its worker"
+    return "whose runner or worker cannot be read on this host"
+
+
 def recover_command(ledger: Path, label: str = "") -> int:
     """The `recover` step: one `RECOVERED <label>` line per attempt settled at its reserve. To
     stderr, one `ORPHAN` line per open attempt whose runner is gone but whose worker still runs, and
-    one `UNVERIFIED` line per open attempt that cannot be judged on this host. Both are reconciled
-    by hand, the orphan once its worker is stopped."""
+    one `UNVERIFIED` line per open attempt that cannot be judged on this host: one whose worker is
+    not named, or whose runner or worker cannot be read here. Both are reconciled by hand, the
+    orphan once its worker is stopped."""
     data = json.loads(ledger.read_text()) if ledger.exists() else {}
     for attempt_id, state in sorted(open_attempts(data, ledger, label).items()):
         row = data["attempts"][attempt_id]
@@ -511,11 +529,7 @@ def recover_command(ledger: Path, label: str = "") -> int:
             print(f"ORPHAN {row['label']} ({attempt_id}): runner {row['runner']['pid']} is gone but its worker "
                   f"{row['worker']['pid']} still runs; stop it, then reconcile it by hand: {hand}", file=sys.stderr)
         elif state == UNKNOWN:
-            host = (row.get("runner") or {}).get("host")
-            why = ("with no runner identity" if not host
-                   else f"whose runner is on {host}" if host != _host()
-                   else "whose runner or worker cannot be read on this host")
-            print(f"UNVERIFIED {row['label']} ({attempt_id}): open {row['state']} charge {why}; "
+            print(f"UNVERIFIED {row['label']} ({attempt_id}): open {row['state']} charge {unverified(row)}; "
                   f"reconcile it by hand: {hand}", file=sys.stderr)
     for item in recover_dead(ledger, label):
         print(f"RECOVERED {item['label']} ({item['attempt']}) settled at its reserve, "
