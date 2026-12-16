@@ -112,6 +112,38 @@ class DispatchLoadTests(unittest.TestCase):
         self.boards[int(plan)][card]["state"] = "proof"
         return dict(status="READY-PROOF")
 
+    def test_managed_passes_partition_one_permit_and_keep_review_separate(self):
+        args = self.lane("managed", {101: "NXS"})
+        permit = json.loads(args.execute.read_text())
+        path = self.root / "releases/16/briefs/managed.md"
+        text = path.read_text().replace("- **Ember:** on", "- **Managed profile:** modal-v1")
+        path.write_text(text)
+        self.plans[101].lane_text = text
+        permit["brief_sha256"] = hashlib.sha256(text.encode()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "requires a modal-v1 permit"):
+            d.queue(args, permit)
+        self.assertIn("DeepSeek", d.queue(args)["preview"]["handoffs"][0]["next_action"])
+        del permit["astra"]
+        permit.update(managed_profile="modal-v1", deepseek_ceiling=50)
+        args.execute.write_text(json.dumps(permit))
+        self.stub(d, "ember_route", lambda *a: self.fail("unexpected Ember fallback"))
+        self.stub(d.shutil, "which", lambda n: n if n == "omp" else None)
+        with patch.dict(d.os.environ, {"GLM_MODEL": "fixture-glm-5.4", "MODAL_PROXY_TOKEN": "fixture",
+                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+            ordinary = d.tick(args)
+            self.assertEqual(ordinary["review"], dict(transport="native", model="gpt-6.3-astra",
+                                                       effort="high", independent=True, launch=False))
+            author, = ordinary["results"]
+            self.assertEqual((author["card"], author["model"], author["provider"], author["transport"]),
+                             ("C-0", "deepseek-ai/DeepSeek-V4.1-Flash-1214", "deepseek-flash", "cli"))
+            (args.state_dir / d.DEEPSEEK_LEDGER).write_text('{"attempts": {}}')
+            args.native_parent = True
+            parent = d.tick(args)
+            self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
+                              for r in parent["results"]],
+                             [("C-1", "fixture-glm-5.4", "default", "native"),
+                              ("C-2", "gpt-6.3-astra", "high", "native")])
+
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})
         permit = json.loads(args.execute.read_text())

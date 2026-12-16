@@ -34,6 +34,7 @@ DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
 # A supervising parent on this host (for example a cloud orchestrator) runs the author itself
 # and relays its final message through the native handoff. Its exact binding comes from the permit.
 PARENT_PROVIDER = "parent"
+MANAGED_PROFILE = "modal-v1"
 _PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
 _PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
 
@@ -1289,7 +1290,7 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
 
 
 def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
-                        timeout: int, events_path: Path) -> tuple[int | None, str]:
+                        timeout: int, events_path: Path, *, model: str) -> tuple[int | None, str]:
     """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
 
     Returns (exit code, final text). Every guard of ``scripts/glm_runner.py``
@@ -1302,7 +1303,7 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: 
         raise _WorkerBlocked("GLM_BASE_URL is not set for the DeepSeek Flash route")
     try:
         _, result = modal.run_with_ledger(
-            worktree, prompt_text, base_url, modal.DEEPSEEK_FLASH_MODEL_ID, timeout,
+            worktree, prompt_text, base_url, model, timeout,
             Path(binding["ledger"]), float(binding["ceiling"]),
             float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder,
             route="deepseek-flash", events_path=events_path)
@@ -1313,6 +1314,8 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: 
     if result.charge is None:
         raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
                              "before the next attempt")
+    if model == modal.MANAGED_DEEPSEEK_MODEL and result.models != [model]:
+        raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
     return result.exit_code, result.final_text
 
 
@@ -1329,6 +1332,7 @@ def run_card(
     native_handoff: Callable[[Path, Path, float], str] | None = None,
     codex_binding: dict | None = None,
     modal_binding: dict | None = None,
+    managed_profile: str = "",
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -1354,13 +1358,20 @@ def run_card(
     spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
     if (str(plan), card) != (spec.plan, spec.card):
         raise ValueError("resolved card does not match request")
+    if managed_profile:
+        if managed_profile != MANAGED_PROFILE or not (
+                spec.route == "N" and provider == "deepseek-flash"
+                or spec.route == "X" and provider == PARENT_PROVIDER and effort == "default"
+                and model == modal.default_model("glm")
+                or spec.route == "S" and provider == PARENT_PROVIDER
+                and (model, effort) == ("gpt-6.3-astra", "high")):
+            raise ValueError("worker disagrees with managed profile")
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
     elif provider == "deepseek-flash":
-        # The post-free-window Ember-class route (owner, 16 Dec 2026): an N card
-        # on DeepSeek Flash via Modal through OMP, inside its spend ledger.
-        if (spec.route != "N" or model != modal.DEEPSEEK_FLASH_MODEL_ID or effort is not None
+        expected_model = modal.MANAGED_DEEPSEEK_MODEL if managed_profile else modal.DEEPSEEK_FLASH_MODEL_ID
+        if (spec.route != "N" or model != expected_model or effort is not None
                 or native_handoff or not modal_binding
                 or "ledger" not in modal_binding or "ceiling" not in modal_binding):
             raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
@@ -1440,6 +1451,15 @@ def run_card(
                                           start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+        if managed_profile and spec.route in ("X", "S"):
+            prompt += (
+                f"Managed {spec.route} author. Keep the hard decisions, integration and final proof. "
+                f"Delegate most separable work to {modal.MANAGED_DEEPSEEK_MODEL} via Modal through "
+                "the supervising parent. Use only approved helper capacity and ledger reservations. "
+                "Give each helper a bounded, disjoint assignment inside this grant. "
+                "No extra task holder, push, review or further delegation. Record parent and child IDs, "
+                "observed models, scope and proof with the supervisor before the final reply. "
+                "If unavailable, report the hold to the supervisor. Never substitute another model.\n")
         if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
@@ -1486,7 +1506,7 @@ def run_card(
         elif provider == "deepseek-flash":
             exit_code, final_text = _run_deepseek_flash(
                 worktree_path, prompt_file.read_text(encoding="utf-8"), holder, modal_binding,
-                timeout_seconds, prompt_dir / "deepseek-events.jsonl")
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl", model=model)
             response.write_text(final_text, encoding="utf-8")
             steps = 1 if final_text else 0
             if exit_code:

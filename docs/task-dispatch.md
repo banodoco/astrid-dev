@@ -13,11 +13,13 @@ python3 scripts/task_dispatch.py --status
 
 On current main, `--inspect` shows local configuration, plans, go and next action. A **Paused** header on the release owning the brief overrides a running lane for both lane and plan admission. Inspect reports standby. Preview, preflight and execution return a hold. Check narrower restrictions, host and scheduler separately. Empty local state cannot prove inactivity.
 
-**Preview starts zero workers and checks no permit.** Running lanes read live boards. `ADMIT` shows possibilities. Read `preview.handoffs` for the shortlist. N needs Ember. Native X/S requires the [supervising parent](#use-native-codex-subagents). Compare `--status` and boards before retrying. Reconcile existing holders. For unclaimed work, name who will preflight or report the blocker and next check.
+**Preview starts zero workers and checks no permit.** Running lanes read live boards. `ADMIT` shows possibilities. Read `preview.handoffs` for the shortlist. For [managed projects](#managed-projects), N uses DeepSeek and the supervising parent takes X and S. Otherwise follow the lane's approved routes. Compare `--status` and boards before retrying. Reconcile existing holders. For unclaimed work, name who will preflight or report the blocker and next check.
 
 Only running lanes with a named dispatcher and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing dispatcher. A plan with no lane of its own, such as Plan 124, is dispatched by the one lane brief whose Dispatcher line lists it, as Otto grants that session the dispatcher role. `--plan`, preflight, execution, proof and acceptance then use that lane, brief and orchestrator. If two lane briefs list the plan, every step refuses as ambiguous. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
 
 ## Prepare a supervised first pass
+
+For [managed projects](#managed-projects), use the profile's model checks and permit fields in steps 3 and 4.
 
 1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named dispatcher, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
 2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
@@ -76,6 +78,26 @@ python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FI
 3. After the agent stops, relay its final message verbatim through stdin. Success requires one `COMMIT <file>` line per changed file followed by `Proof: <selectors>`. A failure report cannot authorize a commit. Submission only acknowledges delivery. Read the original process result and the board for proof. On a missing response or interrupted handoff preserve the worktree and reconcile before replacing the worker.
 
 For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
+
+## Managed projects
+
+For new managed projects, record `- **Managed profile:** modal-v1` in the lane's Roles in place of the Ember switch. Keep the approved dispatcher, programmatic dispatch setting and shared limits. The profile does not activate a lane. A marked lane rejects a permit without the profile. Existing assignments and permits stay on their recorded routes.
+
+Use the [supervised first pass](#prepare-a-supervised-first-pass) with the following changes. Replace `astra` and `astra_transport` in the local permit with `"managed_profile": "modal-v1"`. Set `deepseek_ceiling` to the approved USD amount for N and optionally set `deepseek_reserve`. Retain the brief hash, activation, expiry and card grants. Omit `routes` to use these bindings. Explicit entries must match them exactly.
+
+| Route | Requested model and effort | Transport |
+| --- | --- | --- |
+| N | `deepseek-ai/DeepSeek-V4.1-Flash-1214`, `default` | `cli` via OMP and Modal |
+| X | GLM-5.4 via Modal, exact private `GLM_MODEL`, `default` | `native` via the supervising parent |
+| S | `gpt-6.3-astra`, `high` | `native` via the supervising parent |
+
+Preflight the ordinary pass for N and the `--native-parent` pass for X and S using the same permit and state. N requires the [Modal setup and ledger](glm-runner.md) even during a free Ember window. Verify the deployment accepts the exact versioned ID. Missing or conflicting OMP model evidence blocks the result. A preflight, ACK or waiting handoff records a request. None proves a provider ran.
+
+For X, verify the local deployment serves GLM-5.4. Take the handoff and pass the supplied worktree, prompt and holder to the [GLM runner](glm-runner.md) with the authorized ledger and ceiling. For S, take the handoff and start a fresh native Astra high author. Verify the returned model and identity before relaying the final reply. Hold any mismatch or uncertain charge.
+
+X and S retain hard decisions, integration and proof. Delegate most separable work to the versioned N model through the supervising parent, using `glm_runner.py run --route deepseek-flash --model deepseek-ai/DeepSeek-V4.1-Flash-1214` with the approved ledger and one bounded assignment per helper. Keep disjoint scope under the existing holder and budget. Record parent and child IDs, observed models and proof privately. Stop on missing authority or capacity. Never substitute another model.
+
+Every review requires a fresh independent read-only `gpt-6.3-astra` at `high` effort, including R and RS rows marked N for evidence. The report's `review` field never grants a launch. Use the [review procedure](../agent/roles/manager/review.md) and its separate authorization.
 
 ## DeepSeek Flash after the Ember free window
 

@@ -463,6 +463,57 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.ember_route(), (d.DEEPSEEK_FLASH_PROVIDER,
                                            d.modal.DEEPSEEK_FLASH_MODEL_ID, None))
 
+    def test_managed_n_uses_versioned_omp_even_without_ember_and_refuses_substitution(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "ember_route", side_effect=AssertionError)
+        n = dict(model="deepseek-ai/DeepSeek-V4.1-Flash-1214", effort="default", transport="cli")
+        permit = dict(self.permit, managed_profile="modal-v1", deepseek_ceiling=50, routes={"N": n})
+        del permit["astra"]
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture", "GLM_BASE_URL": "https://example.invalid"}):
+            job = d.prepare("125/RS1.18", "START", permit, self.args)
+            self.assertEqual((job.provider, job.model, job.modal_binding["ceiling"]),
+                             ("deepseek-flash", n["model"], 50))
+            self.assertFalse(job.native)
+            row = d.record(self.args.state_dir, job, "CLAIMED")
+            d.check_managed_receipt(permit, job.spec, row)
+            for other in (dict(row, provider="muse"), dict(row, transport="native"),
+                          dict(row, model=d.modal.DEEPSEEK_FLASH_MODEL_ID)):
+                with self.assertRaisesRegex(ValueError, "managed route changed"):
+                    d.check_managed_receipt(permit, job.spec, other)
+            with self.assertRaisesRegex(ValueError, "profile changed"):
+                d.check_managed_receipt(self.permit, job.spec, row)
+            with self.assertRaisesRegex(ValueError, "unsupported managed"):
+                d.route_binding(permit, "T")
+            with self.assertRaisesRegex(ValueError, "deepseek_ceiling"):
+                d.prepare("125/RS1.18", "START", dict(permit, deepseek_ceiling=None), self.args)
+            for bad in (dict(permit, managed_profile="unknown"), dict(permit, managed_profile=None),
+                        dict(permit, astra_transport="cli"), dict(permit, astra="gpt-6-astra"),
+                        dict(permit, routes={"N": dict(n, model=d.modal.DEEPSEEK_FLASH_MODEL_ID)}),
+                        dict(permit, routes={"S": dict(d.MANAGED_ASTRA, effort="xhigh")})):
+                with self.assertRaises(ValueError):
+                    d.prepare("125/RS1.18", "EMBER", bad, self.args)
+            for card in ("R", "RS1", "RS2a"):
+                with self.assertRaisesRegex(ValueError, "independent gpt-6.3-astra high"):
+                    d.prepare("125/" + card, "START", permit, self.args)
+
+    def test_managed_x_requires_supervisor_and_matching_local_deployment(self):
+        self.prepared("X")
+        self.stub(d.shutil, "which", "/bin/omp")
+        binding = dict(transport="native", model="fixture-glm-5.4", effort="default")
+        permit = dict(self.permit, managed_profile="modal-v1", routes={"X": binding})
+        del permit["astra"]
+        with patch.dict(d.os.environ, {"GLM_MODEL": "other"}):
+            with self.assertRaisesRegex(ValueError, "GLM_MODEL"):
+                d.prepare("125/RS1.18", "START", permit, self.args)
+            d.os.environ["GLM_MODEL"] = binding["model"]
+            with self.assertRaisesRegex(ValueError, "--native-parent"):
+                d.prepare("125/RS1.18", "START", permit, self.args)
+            self.args.native_parent = True
+            d.os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN"):
+                d.prepare("125/RS1.18", "START", permit, self.args)
+
     def test_n_card_before_cutoff_prepares_muse_and_after_it_deepseek(self):
         self.prepared("N")
         self.stub(d.shutil, "which", "/bin/worker")

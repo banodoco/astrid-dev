@@ -114,6 +114,39 @@ class WorkerTests(unittest.TestCase):
                 self.assertNotIn("GH_TOKEN", env)
                 self.assertNotIn("META_API_KEY", env)
 
+    def test_managed_n_uses_ledger_and_rejects_an_unverified_model(self):
+        expected = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        result = runner.modal.RunResult(0, "OK", {}, 0.01, [expected], False)
+        binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
+        def attempt():
+            return runner._run_deepseek_flash(self.trees, "prompt", "author", binding,
+                                              90, Path("events"), model=expected)
+        with mock.patch.object(runner.modal, "run_with_ledger", return_value=("receipt", result)) as run:
+            self.assertEqual(attempt(), (0, "OK"))
+            self.assertEqual(run.call_args.args[3], expected)
+            self.assertEqual(run.call_args.kwargs["route"], "deepseek-flash")
+            for observed in ([], [runner.modal.DEEPSEEK_FLASH_MODEL_ID], [expected, "fallback"]):
+                run.return_value = ("receipt", replace(result, models=observed))
+                with self.assertRaisesRegex(runner._WorkerBlocked, "mismatched"):
+                    attempt()
+
+    def test_managed_parent_brief_delegates_bounded_work_and_keeps_controller_commit(self):
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn("Delegate most separable work to deepseek-ai/DeepSeek-V4.1-Flash-1214", text)
+            self.assertIn("approved helper capacity and ledger reservations", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("Writable paths only: inputs.md", text)
+            (worktree / "inputs.md").write_text("Supervised change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"),
+                                 provider=runner.PARENT_PROVIDER, model="gpt-6.3-astra", effort="high",
+                                 managed_profile="modal-v1", native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Supervised change")
+
     def test_worker_home_is_fresh_and_empty_unless_cli_login(self):
         host = self.trees.parent / "host-home"
         (host / ".claude" / "skills" / "personal").mkdir(parents=True)
