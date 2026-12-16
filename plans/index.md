@@ -21,19 +21,11 @@ python3 scripts/astrid_dev.py projects --status queued --owner unassigned
 python3 scripts/astrid_dev.py projects --pending --target-milestone 0.5
 python3 scripts/astrid_dev.py projects --pending --unallocated
 python3 scripts/astrid_dev.py projects --release 16 --pending
-python3 scripts/astrid_dev.py projects --release 19 --lane timeline-integration
-python3 scripts/astrid_dev.py projects --target-lane 20/creative-workspace
 python3 scripts/astrid_dev.py projects --pending --late
 python3 scripts/astrid_dev.py projects --pending --json
 ```
 
 Filters combine; repeat `--status` for several statuses, use `--target-milestone unassigned` for no effective target and `--search` for a substring of project name, ID or goal. Pending means nonterminal statuses; unallocated means no Draft release. Results retain catalog priority and distinguish explicit targets from release-derived targets. A project may ship earlier than its target; later allocation is flagged, not automatically rewritten. Final release membership remains history. The authoritative target is the optional field in the plan's header; see [strategy workflow](../docs/contribution-workflow.md#review-the-strategy).
-
-### Propose a lane
-
-Before a release or lane exists, add an optional line such as `**Target lane:** 20/creative-workspace` above the first `##` heading in the project's `plan.md`. Repeat for distinct release/lane pairs. Use `--target-lane 20/creative-workspace` to find these proposals, including unallocated projects. The example is illustrative.
-
-Use `--lane timeline-integration` to find actual placements across releases. Add `--release 19` to require both on the same release. The release brief determines membership and the lane brief's **Plans and order** row assigns the lane for that release. A target leaves assignment, milestone and permission to start unchanged. Reconcile proposals during [placement](../agent/roles/leader/place-a-project-in-a-release.md).
 
 ## All plans
 

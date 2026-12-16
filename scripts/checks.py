@@ -399,15 +399,8 @@ def _running_lane_pointer(root, inputs, text):
 
 
 def _lane_brief_files(root):
-    """Parsed lane briefs under releases/*/briefs/, keyed by root-relative path; files without **Lane:** are ignored."""
-    from records import is_lane_brief, lane_brief
-    briefs = {}
-    for path in sorted((root / RELEASES).glob("*/briefs/*.md")):
-        text = path.read_text(encoding="utf-8")
-        if is_lane_brief(text):
-            relative = path.relative_to(root).as_posix()
-            briefs[relative] = lane_brief(text, relative)
-    return briefs
+    from records import lane_brief_files
+    return lane_brief_files(root)
 
 
 OPENED_RECORD_FROM = 18
@@ -437,7 +430,7 @@ def _unopened_releases(root, brief):
 
 
 def _lane_briefs(context):
-    from records import LANE_PLAN_FILE, release_brief, run_start_briefs
+    from records import LANE_PLAN_FILE, lane_proposals, release_brief, run_start_briefs
     root = context.root
     briefs = _lane_brief_files(root)
     errors = []
@@ -489,6 +482,11 @@ def _lane_briefs(context):
                     errors.append(prefix + f"{inputs}: the **Run start:** line must link this lane brief ({relative}) while the lane is {brief['state']}")
         if brief["state"] in ("running", "paused"):
             errors.extend(prefix + message for message in _unopened_releases(root, brief))
+    for proposal in lane_proposals(root):
+        path = proposal["path"]
+        errors.extend(f"{path}: {error}" for error in proposal["errors"])
+        if proposal["lane"] in lanes:
+            errors.append(f"{path}: lane already has a brief, move remaining targets to that brief")
     for lane, paths in sorted(lanes.items()):
         if len(paths) > 1:
             for relative in paths:
