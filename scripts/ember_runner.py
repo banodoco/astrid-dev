@@ -1394,9 +1394,12 @@ def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
     if not (binding.get("base_url") or modal.default_base_url("deepseek-flash")):
         raise _StartRefused("missing catalog endpoint for the DeepSeek Flash route")
     try:
+        override = binding.get("uncertain_override", {})
         return modal.reserve_attempt(
             Path(binding["ledger"]), float(binding["ceiling"]),
-            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash")
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash",
+            allow_uncertain=tuple(override.get("attempts", ())),
+            owner_authority=override.get("authority", ""))
     except modal.LedgerRefused as exc:
         raise _StartRefused(f"DeepSeek Flash ledger refused: {exc}") from exc
     except RuntimeError as exc:

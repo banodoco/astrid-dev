@@ -863,6 +863,26 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(job.modal_binding["ledger"].endswith("deepseek-flash-ledger.json"))
         self.assertNotIn("sentinel", json.dumps(job.modal_binding))
 
+    def test_deepseek_override_is_card_scoped_and_requires_exact_authority_fields(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window", side_effect=ValueError("window closed"))
+        card = dict(self.permit["cards"]["125/RS1.18"])
+        permit = dict(self.permit, deepseek_ceiling=50, cards={"125/RS1.18": card})
+        valid = {"attempts": ["attempt-1", "attempt-2"], "authority": "owner-message-123"}
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            card["uncertain_override"] = valid
+            job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+            self.assertEqual(job.modal_binding["uncertain_override"], valid)
+            for invalid in ({"attempts": [], "authority": "owner"},
+                            {"attempts": ["a", "a"], "authority": "owner"},
+                            {"attempts": ["a"], "authority": " "},
+                            {"attempts": ["a"], "authority": "owner", "extra": True}):
+                with self.subTest(invalid=invalid):
+                    card["uncertain_override"] = invalid
+                    with self.assertRaisesRegex(ValueError, "uncertain_override"):
+                        d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
     def test_deepseek_route_without_token_or_ceiling_fails_closed(self):
         self.prepared("N")
         self.stub(d.shutil, "which", "/bin/omp")
