@@ -4,7 +4,7 @@
 
 **Goal:** Creators can manage related packs, and authors can discover public operations and build an extension using only installed documentation and tools.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** steerable-motion-orchestrator
 
