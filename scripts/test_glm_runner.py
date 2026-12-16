@@ -192,6 +192,47 @@ class GlmRunnerTests(unittest.TestCase):
                 parent.kill()
                 parent.wait(timeout=5)
 
+    def test_owner_override_keeps_uncertain_reserve_and_checks_exact_ids(self):
+        first = glm_runner.reserve(self.ledger, 30, 10, "original")
+        glm_runner.settle(self.ledger, first, None, None)
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=(first,))
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=("wrong",), owner_authority="owner")
+        second = glm_runner.reserve(self.ledger, 30, 10, "other", allow_uncertain=(first,), owner_authority="owner-message")
+        data = json.loads(self.ledger.read_text())
+        self.assertEqual(data["attempts"][first]["state"], "uncertain")
+        self.assertEqual(data["attempts"][second]["owner_override"], {"authority": "owner-message", "uncertain": [first]})
+        self.assertEqual(glm_runner.ledger_totals(data)["reserved"], 20)
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 25, 10, "third", allow_uncertain=(first,), owner_authority="owner")
+
+    def test_stale_owner_override_fails_closed_after_reconciliation(self):
+        with self.assertRaises(glm_runner.LedgerRefused):
+            glm_runner.reserve(self.ledger, 30, 10, "new", allow_uncertain=("old",),
+                               owner_authority="owner-123")
+
+    def test_dispatcher_reservation_preserves_uncertain_accounting(self):
+        import ember_runner
+        first = glm_runner.reserve(self.ledger, 30, 10, "old", route="deepseek-flash")
+        glm_runner.settle(self.ledger, first, None, None)
+        binding = {"ledger": str(self.ledger), "ceiling": 30, "reserve": 10}
+        with self.assertRaises(ember_runner._StartRefused):
+            ember_runner._reserve_deepseek_flash("new", binding)
+        binding["uncertain_override"] = {"attempts": ["wrong"], "authority": "owner-123"}
+        with self.assertRaises(ember_runner._StartRefused):
+            ember_runner._reserve_deepseek_flash("new", binding)
+        binding["uncertain_override"]["attempts"] = [first]
+        second = ember_runner._reserve_deepseek_flash("new", binding)
+        data = json.loads(self.ledger.read_text())
+        self.assertEqual(data["attempts"][first]["state"], "uncertain")
+        self.assertEqual(data["attempts"][second]["owner_override"],
+                         {"authority": "owner-123", "uncertain": [first]})
+        self.assertEqual(self.totals()["reserved"], 20)
+        binding["ceiling"] = 25
+        with self.assertRaises(ember_runner._StartRefused):
+            ember_runner._reserve_deepseek_flash("over-ceiling", binding)
+
     def test_timeout_is_uncertain(self):
         self.assertEqual(self.run_cli("--timeout", "1", mode="sleep"), 4)
         self.assertEqual(len(self.totals()["uncertain"]), 1)

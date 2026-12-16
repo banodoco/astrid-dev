@@ -474,6 +474,32 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             d.tick(self.args)
 
+    def test_a_refused_card_reports_its_record_to_fix_in_json_and_in_printed_text(self):
+        self.skipping_pass(d.Refused("missing focused proof workflow or repository access",
+                                     "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks"))
+        refused = dict(task="125/RS1.18", reason="missing focused proof workflow or repository access",
+                       fix="releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks")
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        report = json.loads(out.getvalue())
+        # The JSON, the printed text and the pass record each carry the card, its reason and the fix.
+        self.assertEqual((code, report["skipped"]), (0, [refused]))
+        self.assertEqual(err.getvalue().splitlines(), [
+            "REFUSED 125/RS1.18: missing focused proof workflow or repository access Fix: "
+            "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks"])
+        saved = json.loads((self.args.state_dir / "passes" / "plan-125.json").read_text())
+        self.assertEqual((saved["exit"], saved["skipped"]), (0, [refused]))
+        # A refusal that names no record keeps its reason alone.
+        self.assertEqual(d.refusal("125/R1.2", ValueError("reserved path overlap")),
+                         dict(task="125/R1.2", reason="reserved path overlap"))
+        self.assertEqual(d.refusal_lines([refused, dict(task="125/R1.2", reason="reserved path overlap")]), [
+            "REFUSED 125/RS1.18: missing focused proof workflow or repository access Fix: "
+            "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks",
+            "REFUSED 125/R1.2: reserved path overlap"])
+
     def test_cli_exits_nonzero_only_for_a_pass_level_failure(self):
         self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
         skipped = [dict(task="125/RS1.18", reason="missing focused proof workflow or repository access")]
@@ -862,6 +888,26 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(job.modal_binding["ceiling"], 50.0)
         self.assertTrue(job.modal_binding["ledger"].endswith("deepseek-flash-ledger.json"))
         self.assertNotIn("sentinel", json.dumps(job.modal_binding))
+
+    def test_deepseek_override_is_card_scoped_and_requires_exact_authority_fields(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window", side_effect=ValueError("window closed"))
+        card = dict(self.permit["cards"]["125/RS1.18"])
+        permit = dict(self.permit, deepseek_ceiling=50, cards={"125/RS1.18": card})
+        valid = {"attempts": ["attempt-1", "attempt-2"], "authority": "owner-message-123"}
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            card["uncertain_override"] = valid
+            job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+            self.assertEqual(job.modal_binding["uncertain_override"], valid)
+            for invalid in ({"attempts": [], "authority": "owner"},
+                            {"attempts": ["a", "a"], "authority": "owner"},
+                            {"attempts": ["a"], "authority": " "},
+                            {"attempts": ["a"], "authority": "owner", "extra": True}):
+                with self.subTest(invalid=invalid):
+                    card["uncertain_override"] = invalid
+                    with self.assertRaisesRegex(ValueError, "uncertain_override"):
+                        d.prepare("125/RS1.18", "EMBER", permit, self.args)
 
     def test_deepseek_route_without_token_or_ceiling_fails_closed(self):
         self.prepared("N")
@@ -2052,10 +2098,15 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_pack_pr_venue_replaces_the_focused_proof_workflow_only_when_recorded(self):
         grant = dict(repo="banodoco/steerable-motion", paths=["README.md"], claims_left="runtime check")
-        # Without focused-proof.yml and without a recorded venue, the refusal stays.
+        # Without focused-proof.yml and without a recorded venue, the refusal stays and names the
+        # record to fix: the venue line of the lane brief deploying the card.
         permit = self.pack_venue(grant)
-        with self.assertRaisesRegex(ValueError, "missing focused proof workflow or repository access"):
+        with self.assertRaisesRegex(ValueError, "missing focused proof workflow or repository access") as refused:
             d.prepare("141/EX-2", "EMBER", permit, self.args)
+        self.assertEqual(refused.exception.fix,
+                         "releases/18/briefs/steerable-motion.md: no **Pack-PR proof venue:** Roles line names "
+                         "`Steerable-Motion` in a form the dispatcher reads; add it in backticks on that line, "
+                         "e.g. - **Pack-PR proof venue:** `Steerable-Motion`, each proving on its own PR checks.")
         self.lookup.assert_called_once_with("banodoco/steerable-motion", "focused-proof.yml")
         # The grant records the venue: no workflow is looked up and the job carries it.
         job = d.prepare("141/EX-2", "EMBER", self.pack_venue(dict(grant, proof_venue="pack-pr")), self.args)
@@ -2070,6 +2121,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.pack_pr_venues(self.ctx.lane_text),
                          {"banodoco/steerable-motion", "banodoco/poms_packs"})
         self.assertEqual(d.pack_pr_venues("## Roles\n\n- **Pack-PR proof venue:** Steerable-Motion, no backticks\n"), set())
+        # Only backticks record a venue: a plain name the workspace knows records none either, so a
+        # pass's grants never rest on prose. `plain_venues` names each for the check to refuse.
+        prose = "## Roles\n\n- **Pack-PR proof venue:** `Steerable-Motion`; Dev, App and Runtime keep the " \
+                "dispatched focused proof, and astrid-pinokio proves on its own.\n"
+        self.assertEqual(d.pack_pr_venues(prose), {"banodoco/steerable-motion"})
+        self.assertEqual(d.plain_venues(prose), ["Dev", "App", "Runtime", "astrid-pinokio"])
+        self.assertEqual(d.plain_venues("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`; every app proves on its checks.\n"), [])
+        self.assertEqual(d.plain_venues("## How it runs\n\n- **Pack-PR proof venue:** App\n"), [])
         # Another pack repository on that line, or a brief without the line, grants nothing.
         for brief in ("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`\n",
                       "## Roles\n\n- **Reviewer:** `lead`\n"):
@@ -2094,12 +2153,14 @@ class TaskDispatchTests(unittest.TestCase):
         pack = self.pack_spec()
         row = SimpleNamespace(task_id="EX-2", depends_on="—", outcome=pack.outcome, scope=pack.scope,
                               proof=pack.proof, route="N")
-        self.ctx = SimpleNamespace(rows=[row], lane=True, lane_text="")
+        self.ctx = SimpleNamespace(rows=[row], lane=True, lane_text="",
+                                  lane_path=Path("releases/18/briefs/steerable-motion.md"))
         self.stub(d, "context", self.ctx)
         self.stub(d.dev, "_dev_dispatcher_plan", True)
         self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
         self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
         self.stub(d, "remote_base", self.PACK_PIN)
         self.stub(d.shutil, "which", "/bin/worker")
         self.stub(d, "free_window")
@@ -2205,7 +2266,10 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["skipped"], [
             dict(task="125/RS1.22", reason="reserved path overlap"),
             dict(task="125/RS1.20", reason="multi-repository card: label every proof selector with its repository"),
-            dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly")])
+            dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly",
+                 fix="the permit's grant_defaults.paths has no \"astrid-runtime\" entry and the card's Scope names no "
+                     "path there; add \"astrid-runtime\": [\"<paths>\"] to grant_defaults.paths in the permit, or "
+                     "grant 125/RS1.21 explicitly under cards with repo and paths")])
         prepared = {p["card"]: p for p in report["prepared"]}
         self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19"])
         self.assertEqual((prepared["RS1.19"]["repo"], prepared["RS1.19"]["base"]), ("banodoco/astrid-dev", "a" * 40))
@@ -2310,7 +2374,39 @@ class TaskDispatchTests(unittest.TestCase):
                                claims_left=permit["grant_defaults"]["claims_left"])})
         # A link into a pack repository's documents is evidence, not a write there.
         self.assertEqual(report["skipped"], [dict(
-            task="125/RS1.22", reason="grant_ready cannot name one repository for the card; grant it explicitly")])
+            task="125/RS1.22", reason="grant_ready cannot name one repository for the card; grant it explicitly",
+            fix="the card's outcome and Scope name no repository the plan records a branch or a pack pin for; "
+                "grant 125/RS1.22 explicitly in the permit's cards with repo and paths, or name one recorded "
+                "repository in its Scope")])
+
+    def test_an_unpinned_pack_card_is_refused_with_the_record_to_fix(self):
+        """Steerable Motion, 16 Dec 2026: Plans 140 and 143 recorded no pack pin, so every card
+        naming a pack repository was refused and the lane could not tell which record to fix."""
+        permit = self.grant_ready()
+        self.rows.append(SimpleNamespace(task_id="RS1.23", depends_on="—", outcome="Stage NKD",
+                                         scope="Steerable-Motion `subpacks/nkd/`", proof="test_check_docs.py", route="N"))
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, path=Path("plans/125-x"), number=125))
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {})
+        self.stub(d.dev, "_dev_branch_pairs", {})
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual([s for s in report["skipped"] if s["task"] == "125/RS1.23"], [dict(
+            task="125/RS1.23", reason="grant_ready cannot name one repository for the card; grant it explicitly",
+            fix="plans/125-x/inputs.md records no single pinned revision for `Steerable-Motion`, which the card "
+                "names and the plan routes by pack PR; record one there: a link such as "
+                "https://github.com/banodoco/steerable-motion/tree/<40-character commit>, or a table row "
+                "| Steerable-Motion | `<40-character commit>` |")])
+        self.assertNotIn("125/RS1.23", report["auto_granted"])
+        # The same card is granted once the plan records the pin.
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        permit["grant_defaults"]["paths"]["steerable-motion"] = ["subpacks/nkd"]
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertNotIn("125/RS1.23", [s["task"] for s in report["skipped"]])
+        self.assertEqual(report["auto_granted"]["125/RS1.23"],
+                         dict(repo="banodoco/steerable-motion", paths=["subpacks/nkd"],
+                              claims_left=permit["grant_defaults"]["claims_left"]))
 
     def test_grant_ready_resolves_aliases_and_grants_a_card_spanning_two_repositories(self):
         permit = self.grant_ready()
@@ -2363,11 +2459,16 @@ class TaskDispatchTests(unittest.TestCase):
         row = SimpleNamespace(task_id="RS1.25", depends_on="—", outcome="Stage", route="N",
                               scope="Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
                               proof="Agent `python -m pytest -q tests/sdk/test_shot_plan.py`")
-        ctx = SimpleNamespace(rows=[row])
+        ctx = SimpleNamespace(rows=[row], path=Path("plans/125-x"))
         self.assertEqual(d.card_repositories(ctx, row), ["banodoco/astrid-agent", "banodoco/steerable-motion"])
         self.stub(d.runner, "pack_pr_pins", {})
-        with self.assertRaisesRegex(ValueError, "cannot name one repository"):
+        with self.assertRaisesRegex(ValueError, "cannot name one repository") as refused:
             d.ready_grant(permit, "125", "RS1.25", ctx)
+        self.assertEqual(refused.exception.fix,
+                         "plans/125-x/inputs.md records no single pinned revision for `Steerable-Motion`, which the "
+                         "card names and the plan routes by pack PR; record one there: a link such as "
+                         "https://github.com/banodoco/steerable-motion/tree/<40-character commit>, or a table row "
+                         "| Steerable-Motion | `<40-character commit>` |")
 
     def test_grant_ready_scopes_paths_after_vibecomfy_as_landing_scope_spells_it(self):
         permit = self.grant_ready()

@@ -27,3 +27,13 @@ The owner accepted [one combined deadline overrun](https://github.com/banodoco/a
 Keep `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` visibly failed in [Lanes 49666318618](https://github.com/banodoco/astrid-agent/actions/runs/49666318618/job/152978243543). The combined run did not finish in 120 seconds. [The direct parent also timed out](https://github.com/banodoco/astrid-dev/issues/4881#issuecomment-7754908090). All five individual checks passed on cut, parent and candidate. [Timing instrumentation](https://github.com/banodoco/astrid-dev/issues/4881#issuecomment-7756164095) located the wait during direct Remotion after the external provider returned. That child had no exit verdict before timeout. Completion of the full group within budget remains unproved.
 
 The exception applies only to this combined timeout on this pair. Any independent failure, incorrect output, loss of work or broken installation or update still blocks. Keep the existing deadlines, required reviews, installed checks and separate release approvals.
+
+## Windows host recovery timeout accepted on 16 December 2026
+
+The owner [accepted](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7782642051) the [specific five-second CIM timeout](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7782540451) for Release 17 only, on Agent `4bb39aa88ff51e25ed661cd4f963d134e6874b79` with Runtime `759fa41ed83e8004abd610966379a6e942902c29`.
+
+Keep `tests/sdk/test_host_recovery.py::test_windows_cim_command_observation_returns_current_python_argv` failed in [Windows job 153703267778](https://github.com/banodoco/astrid-agent/actions/runs/49877312845/job/153703267778). PowerShell exceeded five seconds while reading the running Python process's command line via `Get-CimInstance`. [The host](https://github.com/banodoco/astrid-agent/blob/4bb39aa8/astrid/sdk/host_bootstrap.py#L629-L639) can stop recovery when it cannot verify the registered process. Preserve that refusal and the timeout.
+
+[The six isolated checks](https://github.com/banodoco/astrid-dev/issues/5006#issuecomment-7782527780) produced one identical timeout and two passes on each of the served and candidate pairs. The test and host code matched byte for byte. The two downstream Windows checks skipped on the push remain skipped. [Earlier CI on the same Agent commit](https://github.com/banodoco/astrid-agent/actions/runs/49666309112/job/152978211021) recorded 42 and 21 passes in those steps.
+
+Native Windows remains unqualified pending hardware. The exception covers only this timeout. Any different failure, broken installation or update, lost work or incorrect output still blocks.
