@@ -250,6 +250,11 @@ def pack_pr(spec):
 
 PACK_PR_VENUE = "pack-pr"
 _PACK_VENUE_LINE = re.compile(r"(?m)^[-*] \*\*Pack-PR proof venue:\*\*[ \t]*(.*)$")
+_ALIASES = dev._DEV_LEGACY_REPOSITORIES
+# A repository name the workspace resolves, written outside backticks: one `landing_scope` reads in a
+# Scope cell, or a standard alias.
+_PLAIN_VENUE = re.compile(r"(?<![\w/.-])(" + "|".join(map(re.escape, landing_scope.REPOSITORIES))
+                          + r")(?![\w#/.-])|(?<![\w/-])(" + "|".join(map(re.escape, _ALIASES)) + r")(?![\w/-])")
 
 
 def brief_text(ctx):
@@ -261,15 +266,40 @@ def brief_text(ctx):
     return found[1] if found else ""
 
 
+def venue_values(text):
+    """What each Roles line `**Pack-PR proof venue:**` of a lane brief says after its label."""
+    return _PACK_VENUE_LINE.findall(section(text, "Roles", missing="none") or "")
+
+
 def pack_pr_venues(text):
     """The repositories a lane brief's Roles line `**Pack-PR proof venue:**` records, each by full
     name under the owner, as `also` reads a short one: each proves on its own PR checks. Only
     backticked names count, so prose around them records nothing."""
     names = set()
-    for value in _PACK_VENUE_LINE.findall(section(text, "Roles", missing="none") or ""):
+    for value in venue_values(text):
         names.update(name.casefold() if "/" in name else f"banodoco/{name.casefold()}"
                      for name in re.findall(r"`([^`]+)`", value))
     return names
+
+
+def plain_venues(text):
+    """The repository names a lane brief's Roles lines `**Pack-PR proof venue:**` write outside
+    backticks, each once in order of mention, as written: a name `landing_scope` reads in a Scope
+    cell (`astrid-pinokio`, `VibeComfy`) or a standard alias (`App`, `Agent`). `pack_pr_venues` reads
+    none of them, so a card in that repository is still refused."""
+    names = [found.group(1) or found.group(2)
+             for value in venue_values(text) for found in _PLAIN_VENUE.finditer(re.sub(r"`[^`]+`", " ", value))]
+    return list(dict.fromkeys(names))
+
+
+def venue_fix(ctx, repo):
+    """The record to fix when a pack-PR card has no proof venue: the Roles line of the lane brief
+    that deploys it, which names each pack repository in backticks."""
+    name = runner.pack_pr_route(ctx).get(repo, repo.rsplit("/", 1)[-1])
+    brief = dispatch_brief(ctx)
+    return (f"{brief[0] + ': ' if brief else ''}no **Pack-PR proof venue:** Roles line names `{name}` in a "
+            f"form the dispatcher reads; add it in backticks on that line, e.g. "
+            f"- **Pack-PR proof venue:** `{name}`, each proving on its own PR checks.")
 
 
 def pack_pr_venue(ctx, grant, spec):
@@ -382,7 +412,6 @@ def check_grant_ready(permit):
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
 
 
-_ALIASES = dev._DEV_LEGACY_REPOSITORIES
 # A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
 # a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
 # 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
@@ -410,6 +439,48 @@ def named_repositories(row):
     return [f"banodoco/{name}" for name in named]
 
 
+def card_text(row):
+    """The card's outcome and Scope as the repository readers match them: aliases resolved and each
+    link's target dropped, as it names evidence, never a write."""
+    return re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {scope_text(row.scope)}").casefold()
+
+
+def names_repository(text, repo):
+    """Whether `text` names `repo` by its short name of its own, never inside a longer name
+    (`steerable-motion-subpacks.md`)."""
+    return re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text)
+
+
+def unpinned_pack_repositories(ctx, row):
+    """The pack repositories a card names that its plan cannot land: those the plan routes by pack
+    PR (`runner.pack_pr_route`) and records no single pinned revision for (`runner.pack_pr_pins`).
+    A `grant_ready` pass refuses such a card, never granting the rest of its repositories alone."""
+    pins, text = runner.pack_pr_pins(ctx), card_text(row)
+    return [repo for repo in runner.pack_pr_route(ctx) if repo not in pins and names_repository(text, repo)]
+
+
+def pin_record(ctx, repos):
+    """How a plan records the pinned revision of the pack repositories it routes by pack PR, exactly
+    as `runner.pack_pr_pins` reads one."""
+    repo = repos[0]
+    name = runner.pack_pr_route(ctx).get(repo, repo.rsplit("/", 1)[-1])
+    return (f"record {'one' if len(repos) == 1 else 'one for each'} there: a link such as "
+            f"https://github.com/{repo}/tree/<40-character commit>, or a table row "
+            f"| {name} | `<40-character commit>` |")
+
+
+def no_repository_fix(ctx, plan, card, row):
+    """The record to fix when a `grant_ready` card names no repository a grant can start from."""
+    unpinned = unpinned_pack_repositories(ctx, row)
+    if unpinned:
+        names = ", ".join(f"`{runner.pack_pr_route(ctx)[repo]}`" for repo in unpinned)
+        return (f"{(ctx.path / 'inputs.md').as_posix()} records no single pinned revision for {names}, "
+                f"which the card names and the plan routes by pack PR; {pin_record(ctx, unpinned)}")
+    return (f"the card's outcome and Scope name no repository the plan records a branch or a pack pin for; "
+            f"grant {plan}/{card} explicitly in the permit's cards with repo and paths, or name one "
+            f"recorded repository in its Scope")
+
+
 def card_repositories(ctx, row):
     """The repositories a `grant_ready` card writes, in the order its outcome and scope first name
     them: those `named_repositories` finds, counting a pack repository the plan records by pack PR
@@ -418,11 +489,11 @@ def card_repositories(ctx, row):
     repository. [] when neither names any, or when the row names a pack-PR repository the plan
     records without a single pin: the card then needs an explicit grant."""
     # A pack repository counts as `_dev_card_repositories` counts the others.
-    text = re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {scope_text(row.scope)}").casefold()
+    text = card_text(row)
     named, route, pins = named_repositories(row), runner.pack_pr_route(ctx), runner.pack_pr_pins(ctx)
     found = {}
     for repo in [*named, *route]:
-        hit = re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text)
+        hit = names_repository(text, repo)
         if hit:
             if repo not in named and repo not in pins:
                 return []  # Named a pack repository the plan cannot land: never grant the rest alone.
@@ -469,12 +540,17 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
     row = dev._dev_task_row(ctx, card)
     repos = card_repositories(ctx, row)
     if not repos:
-        raise ValueError("grant_ready cannot name one repository for the card; grant it explicitly")
+        raise Refused("grant_ready cannot name one repository for the card; grant it explicitly",
+                      no_repository_fix(ctx, plan, card, row))
     parts = []
     for repo in repos:
         paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
         if not paths:
-            raise ValueError(f"grant_ready has no default paths for {repo}; grant the card explicitly")
+            short = repo.rsplit("/", 1)[-1]
+            raise Refused(f"grant_ready has no default paths for {repo}; grant the card explicitly",
+                          f"the permit's grant_defaults.paths has no \"{short}\" entry and the card's Scope "
+                          f"names no path there; add \"{short}\": [\"<paths>\"] to grant_defaults.paths in the "
+                          f"permit, or grant {plan}/{card} explicitly under cards with repo and paths")
         parts.append(dict(repo=repo, paths=list(paths)))
     grant = dict(parts[0], claims_left=defaults["claims_left"])
     if len(parts) > 1:
@@ -713,6 +789,30 @@ def save(target, entry):
     with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as f:
         json.dump(entry, f)
     os.replace(f.name, target)
+
+
+class Refused(ValueError):
+    """A card this pass refuses for a record its owner must fix: `fix` names that record, so the
+    lane can post it (16 Dec 2026: 14 Steerable Motion cards were refused with no word to the lane)."""
+
+    def __init__(self, reason, fix):
+        super().__init__(reason)
+        self.fix = fix
+
+
+def refusal(key, exc):
+    """One refused card as a pass reports it: its reason and, when the refusal names a record, the fix."""
+    entry = dict(task=key, reason=reason(exc))
+    if isinstance(exc, Refused):
+        entry["fix"] = exc.fix
+    return entry
+
+
+def refusal_lines(skipped):
+    """Each refused card as one line for the lane to post: its id, why the pass refused it and the
+    record to fix."""
+    return [f"REFUSED {entry['task']}: {entry['reason']}" + (f" Fix: {entry['fix']}" if entry.get("fix") else "")
+            for entry in skipped]
 
 
 def reason(exc):
@@ -1733,6 +1833,9 @@ def prepare(key, admission, permit, args):
                 continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
             if runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}":
+                if pack_pr(subject):
+                    raise Refused("missing focused proof workflow or repository access",
+                                  venue_fix(ctx, subject.repo))
                 raise ValueError("missing focused proof workflow or repository access")
     binding = route_binding(permit, spec.route)
     parent = bool(getattr(args, "native_parent", False))
@@ -2642,7 +2745,7 @@ def tick(args):
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                 # One card's refusal is not a failed pass: the other cards still start, and the
                 # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
-                report["skipped"].append(dict(task=key, reason=reason(exc)))
+                report["skipped"].append(refusal(key, exc))
                 if not hasattr(snapshot, "select"):
                     break
                 # Only the failed card and later slots can change. Keep the prepared prefix. The
@@ -2792,6 +2895,8 @@ def main():
     except Exception as exc:
         report = {"error": reason(exc), "action": "reconcile before retry"}
         code = 2
+    for line in refusal_lines(report.get("skipped", ())):
+        print(line, file=sys.stderr, flush=True)
     if args.execute:
         name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
         save(passes / (name + ".json"),

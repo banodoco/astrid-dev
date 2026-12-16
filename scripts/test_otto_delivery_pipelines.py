@@ -71,8 +71,8 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(workspace.config.views.hint, "run python3 scripts/astrid_dev.py sync")
         self.assertEqual([entry.id for entry in checks.REGISTRY], [
             "workspace-roots", "plan-catalog", "run-start-structure", "unique-project-numbers", "release-documents", "release-carry",
-            "active-plans-in-releases", "review-limits", "task-table-integrity", "lane-briefs", "strategy-consistency",
-            "catalog-paths", "gap-structure", "plan-files", "subjects",
+            "active-plans-in-releases", "review-limits", "task-table-integrity", "lane-briefs", "pack-pr-dispatch",
+            "strategy-consistency", "catalog-paths", "gap-structure", "plan-files", "subjects",
             "obsolete-sources", "canonical-principles", "obsolete-templates",
             "agent-tests", "ledger", "rule-homes", "markdown-links", "link-anchors",
             "public-vision-content", "workstream-structure", "project-delivery",
@@ -85,6 +85,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         entries = register_dev_checks(workspace)
         self.assertEqual([entry.id for entry in entries], [
             "dev-record-contracts", "dev-project-addresses", "dev-workspace-roots", "dev-run-start-structure", "dev-release-carry", "dev-review-limits", "dev-task-table-integrity", "dev-lane-briefs",
+            "dev-pack-pr-dispatch",
             "dev-obsolete-sources", "dev-obsolete-templates", "dev-agent-tests",
             "dev-ledger", "dev-rule-homes", "dev-mandatory-markdown-links", "dev-workstream-structure",
             "dev-generated-skills-untracked", "dev-completion-assessment",

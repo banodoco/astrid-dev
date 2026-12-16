@@ -2934,11 +2934,7 @@ def _dev_task_ready_run(workspace, args):
         if _DEV_REVIEW.fullmatch(row.task_id):
             return _dev_review_due(ctx, row, closures)
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
-        if (_dev_closed(row, ctx)
-                or row.progress.startswith(("[~]", "declined: "))
-                or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
-                # An observation row ("Open") is carried to a review, not a card.
-                or row.progress == "Open"):
+        if _dev_resolved_elsewhere(row, ctx):
             return None
         closure = closures.get(row.task_id)
         if closure:
@@ -2962,22 +2958,11 @@ def _dev_task_ready_run(workspace, args):
                 return "CHECK", (f"{row.task_id}: {work['kind']} comment {work['id']} from "
                                  f"{work['sender'] or 'unknown'} has no RESERVATION; claim that worker "
                                  "before resuming or answering it; do not start a duplicate")
-            # A row carried to a later release is not a card to offer in this one, and one rule
-            # decides "carried" for this reader and the release guard alike (`_dev_later_release`).
-            if _dev_later_release(row, ctx):
-                return "WAITING", f"{row.task_id} on Release {_dev_carried_release(row.progress)}"
-            # A recorded hold ("[ ] waiting on X", "[ ] blocked: <reason>") is not a card to
-            # dispatch yet (dependable dispatcher, #3192 TOOL-FAULT 7492035277: S35-4w was admitted).
-            hold = _DEV_RECORDED_HOLD.match(row.progress)
-            if hold:
-                return "WAITING", (f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} "
-                                   f"{hold[2].strip()}")
-            if _DEV_OWNER_COMPUTER.search(f"{row.outcome} {row.scope}"):
-                return "WAITING", (f"{row.task_id} on the owner: it runs on the owner's computer; "
-                                   "the orchestrator routes it to the Lead's owner list")
-            if _DEV_TESTER_OR_WINDOWS.search(f"{row.outcome} {row.scope}"):
-                return "WAITING", (f"{row.task_id} on the owner: it requires a tester or a Windows machine; "
-                                   "the orchestrator routes it to the Lead's owner list")
+            # A row carried to a later release, on a recorded hold, or the owner's to run is no card
+            # to offer yet (`_dev_recorded_wait`).
+            waiting = _dev_recorded_wait(row, ctx)
+            if waiting:
+                return "WAITING", waiting
             try:
                 problems = _dev_claim_problems(ctx, row, None, closures)
             except _DevWaiting as exc:
@@ -3339,6 +3324,43 @@ def _dev_done_cards(ctx):
     declined finding) or moved, deferred or carried to a later release (Plan 94 94-G, deferred to
     Release 18 with its holder released, was admitted to RESUME on its BLOCKED's answer, #3191)."""
     return {row.task_id for row in ctx.rows if _dev_closed(row, ctx) or _dev_later_release(row, ctx)}
+
+
+def _dev_resolved_elsewhere(row, ctx=None):
+    """A row that is no card to claim, settled outside the queue: closed (`_dev_closed`), routed
+    elsewhere (`[~]`), declined, moved or deferred to another plan or release, or an observation
+    ("Open") carried to a review."""
+    return (_dev_closed(row, ctx)
+            or row.progress.startswith(("[~]", "declined: "))
+            or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
+            or row.progress == "Open")
+
+
+def _dev_recorded_wait(row, ctx):
+    """The WAITING text of a row `task ready` offers no worker while its records stand, or None: one
+    carried to a later release (`_dev_later_release`), one on a recorded hold ("[ ] waiting on X",
+    "[ ] blocked: <reason>"; dependable dispatcher, #3192 TOOL-FAULT 7492035277: S35-4w was admitted),
+    or one that runs on the owner's computer, by a tester or on a Windows machine."""
+    if _dev_later_release(row, ctx):
+        return f"{row.task_id} on Release {_dev_carried_release(row.progress)}"
+    hold = _DEV_RECORDED_HOLD.match(row.progress)
+    if hold:
+        return f"{row.task_id} {'on' if hold[1] == 'waiting on' else 'blocked:'} {hold[2].strip()}"
+    if _DEV_OWNER_COMPUTER.search(f"{row.outcome} {row.scope}"):
+        return (f"{row.task_id} on the owner: it runs on the owner's computer; "
+                "the orchestrator routes it to the Lead's owner list")
+    if _DEV_TESTER_OR_WINDOWS.search(f"{row.outcome} {row.scope}"):
+        return (f"{row.task_id} on the owner: it requires a tester or a Windows machine; "
+                "the orchestrator routes it to the Lead's owner list")
+    return None
+
+
+def _dev_unoffered(ctx, row):
+    """Whether `task ready` never offers `row` as a card to start, whatever the boards say: a review
+    row (never claimed), a row resolved elsewhere, or one waiting on its own records. The other rows
+    are the cards a dispatcher pass would try; the pack-PR dispatch check reports only those."""
+    return bool(_DEV_REVIEW.fullmatch(row.task_id) or _dev_resolved_elsewhere(row, ctx)
+                or _dev_recorded_wait(row, ctx))
 
 
 def _dev_posted_by(post, holder, orchestrators=()):
