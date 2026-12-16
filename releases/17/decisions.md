@@ -37,3 +37,12 @@ Keep `tests/sdk/test_host_recovery.py::test_windows_cim_command_observation_retu
 [The six isolated checks](https://github.com/banodoco/astrid-dev/issues/5006#issuecomment-7782527780) produced one identical timeout and two passes on each of the served and candidate pairs. The test and host code matched byte for byte. The two downstream Windows checks skipped on the push remain skipped. [Earlier CI on the same Agent commit](https://github.com/banodoco/astrid-agent/actions/runs/49666309112/job/152978211021) recorded 42 and 21 passes in those steps.
 
 Native Windows remains unqualified pending hardware. The exception covers only this timeout. Any different failure, broken installation or update, lost work or incorrect output still blocks.
+
+## Additional hosted macOS render failures accepted on 16 December 2026 at 21:39 UTC
+
+The [owner's decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7786664761) covers only the two failures below in [Agent CI 49877312845, Darwin job 153703267503](https://github.com/banodoco/astrid-agent/actions/runs/49877312845/job/153703267503) for Release 17 on Agent `4bb39aa88ff51e25ed661cd4f963d134e6874b79` with Runtime `759fa41ed83e8004abd610966379a6e942902c29`. [Qualification](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7785396732) found different errors in the same tests covered by the [15 December decision](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7753927868).
+
+- `tests/packs/test_audio_render.py::AudioRenderTest::test_rendered_mp4_contains_audio_stream` reached the deadline while acquiring the custody lock, before the renderer could observe the process tree.
+- `tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke` reported that reconciliation had taken 1.249202 seconds against a one-second budget. The trace does not identify which operation consumed that time.
+
+Neither render produced verified output. Both tests passed on the served build and the cut. Keep both push failures visible and [#4532](https://github.com/banodoco/astrid-dev/issues/4532) open. Mac remains unqualified pending hardware. No expiry changes. Loss of work, broken installation or update, and incorrect output still block release. Installed checks and independent review remain required. This decision grants no publication or rollout authority.
