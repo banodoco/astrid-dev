@@ -1091,8 +1091,9 @@ class TaskDispatchTests(unittest.TestCase):
         job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
                          ("dependable-125-RS1.18-e1", main, tip, main))
+        # Together they are a retry that pins the verified tip: the holder must still be released.
         self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
-        with self.assertRaisesRegex(ValueError, "not both"):
+        with self.assertRaisesRegex(ValueError, "last holder"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         del self.permit["cards"]["125/RS1.18"]["retry_after"]
         self.chain.return_value = [("dependable-125-RS1.18-e1", 1)]
@@ -1102,6 +1103,215 @@ class TaskDispatchTests(unittest.TestCase):
         self.advance_main()
         with self.assertRaisesRegex(ValueError, "start_tip predates the destination"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_with_start_tip_continues_the_verified_branch(self):
+        """Timeline Format E1: the retry follows its released holder and still pins the preserved tip."""
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        main = self.git("rev-parse", "main")
+        tip = self.preserve()
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, tip, main))
+        # The Lead pushed merge plumbing onto that branch. The retry continues from its current
+        # head, which still contains the verified tip.
+        seed = self.args.base_dir.parent / "seed"
+        self.git("checkout", "-q", "-B", "prior", tip, cwd=seed)
+        self.git("commit", "-q", "--allow-empty", "-m", "merge plumbing", cwd=seed)
+        moved = self.git("rev-parse", "HEAD", cwd=seed)
+        self.git("push", "-qf", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=seed)
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.retry_tip, job.fork_base), ("dependable-125-RS1.18-e2", moved, main))
+        # A tip the preserved branch no longer contains continues nothing.
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = self.git("rev-parse", "release/17/plan-125")
+        with self.assertRaisesRegex(ValueError, "head or an ancestor of it"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Nor does a task branch that is gone.
+        self.git("push", "-qf", "origin", ":refs/heads/task/125/RS1.18", cwd=seed)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = moved
+        with self.assertRaisesRegex(ValueError, "head or an ancestor of it"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("push", "-qf", "origin", f"{moved}:refs/heads/task/125/RS1.18", cwd=seed)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        # Every retry guard stays: the last holder released, its receipt archived and the clone free.
+        self.held.return_value = "dependable-125-RS1.18-e1"
+        with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e1"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = None
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.18-e1"), "RECONCILE")
+        with self.assertRaisesRegex(ValueError, "archive it before a retry"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (self.args.state_dir / "dependable-125-RS1.18-e1.json").unlink()
+        clone = self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        self.git("branch", "task/125/RS1.18", "origin/task/125/RS1.18", cwd=clone)
+        with self.assertRaisesRegex(ValueError, "local task branch is retained"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("branch", "-D", "task/125/RS1.18", cwd=clone)
+        self.advance_main()
+        with self.assertRaisesRegex(ValueError, "preserved task branch predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["base_sha"] = main
+        with self.assertRaisesRegex(ValueError, "approved base_sha is stale"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    # Gap: a card whose scope spans two repositories runs as one holder with one worker per repository.
+
+    TWO_PROOF = ("astrid-agent `python -m pytest -q tests/test_a.py::test_one`; "
+                 "astrid-app `npm run test:app -- src/b.test.ts`; joined hosted proof")
+
+    def two_repositories(self, scope="astrid-agent `astrid/a.py`; astrid-app `src/b.ts`", proof=TWO_PROOF):
+        self.retry_setup(route="N", chain=())
+        # A base clone per granted repository, each with its own remote and plan branch.
+        for name in ("astrid-agent", "astrid-app"):
+            _, seeded = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir.parent / f"seed-{name}", name)
+            (seeded / name).rename(self.args.base_dir / name)
+        row = SimpleNamespace(task_id=self.spec.card, depends_on="—", outcome=self.spec.outcome,
+                              scope=scope, proof=proof)
+        self.stub(d, "context", SimpleNamespace(rows=[row]))
+        pairs = {"banodoco/astrid-agent": "release/17/plan-125", "banodoco/astrid-app": "release/17/plan-125",
+                 "banodoco/astrid-dev": "release/17/plan-125", "banodoco/astrid-runtime": "release/17/plan-125"}
+
+        def load(root, plan, card, repo_override=None, multi_repository=False, **_):
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(row), repo_override,
+                                           many=multi_repository)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo], proof=proof)
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.stub(d.runner, "proof_workflow_path", side_effect=lambda *a, **k: ".github/workflows/focused-proof.yml")
+        self.mains = {f"banodoco/{name}": self.git("rev-parse", "origin/release/17/plan-125", cwd=self.args.base_dir / name)
+                      for name in ("astrid-agent", "astrid-app")}
+        self.stub(d, "remote_base", side_effect=lambda clone, spec, pushed_head=None: self.mains[spec.repo])
+        self.permit["cards"]["125/RS1.18"].update(
+            repo="banodoco/astrid-agent", paths=["astrid/a.py"], claims_left="joined proof",
+            also={"astrid-app": {"paths": ["src/b.ts"]}})
+        return self.permit["cards"]["125/RS1.18"]
+
+    def test_two_repository_card_runs_as_one_holder_with_a_worker_per_repository(self):
+        grant = self.two_repositories()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        agent, app = job.repositories
+        self.assertEqual((job.holder, job.provider), ("dependable-125-RS1.18-e1", "muse"))
+        self.assertEqual([(c.spec.repo, c.paths, c.expected_base) for c in (agent, app)],
+                         [("banodoco/astrid-agent", ("astrid/a.py",), self.mains["banodoco/astrid-agent"]),
+                          ("banodoco/astrid-app", ("src/b.ts",), self.mains["banodoco/astrid-app"])])
+        # Each worker proves only its own repository's labelled selectors; the rest of the Proof cell stays.
+        self.assertEqual([d.runner.extract_proof_selectors("", c.spec.proof, c.spec.repo) for c in (agent, app)],
+                         ["tests/test_a.py::test_one", "src/b.test.ts"])
+        self.assertTrue(all(c.spec.proof.endswith("; joined hosted proof") for c in (agent, app)))
+        self.assertEqual((app.holder, app.model, app.effort, app.timeout_seconds), (job.holder, job.model, None, None))
+        self.assertEqual([d.proof_authority(self.permit, c.spec) for c in (agent, app)],
+                         [agent.authority, app.authority])
+        self.assertNotEqual(agent.authority, app.authority)
+        self.assertEqual(d.prepared(job)["also"], [dict(repo="banodoco/astrid-app", destination="release/17/plan-125",
+                                                       base=self.mains["banodoco/astrid-app"], paths=["src/b.ts"],
+                                                       clean_refresh=False)])
+        # The same card recorded with the plan's Agent and App aliases, as Plan 136 writes them.
+        for scope in ("Agent `astrid/a.py`; App `src/b.ts`", "astrid-agent `astrid/a.py` and astrid-app `src/b.ts`"):
+            self.two_repositories(scope=scope, proof="Agent `python -m pytest -q tests/test_a.py`; "
+                                                     "App `npm run test:app -- src/b.test.ts`; joined proof")
+            agent, app = d.prepare("125/RS1.18", "EMBER", self.permit, self.args).repositories
+            self.assertEqual((agent.spec.repo, app.spec.repo), ("banodoco/astrid-agent", "banodoco/astrid-app"))
+            self.assertEqual((agent.spec.proof, app.spec.proof), ("Agent `python -m pytest -q tests/test_a.py`; joined proof",
+                                                                  "App `npm run test:app -- src/b.test.ts`; joined proof"))
+
+    def test_two_repository_card_keeps_every_other_refusal(self):
+        grant = self.two_repositories()
+        # One grant still covers only one repository unless it names the card's others.
+        del grant["also"]
+        with self.assertRaisesRegex(ValueError, "multi-repository card requires the orchestrator"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Every repository the card names literally is granted: one more, or one fewer, refuses.
+        self.two_repositories(scope="astrid-agent `astrid/a.py`; astrid-app `src/b.ts`; astrid-runtime `x.py`")
+        with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
+                                                 "astrid-agent, astrid-app, astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant = self.two_repositories()
+        # A repository the plan records no plan branch for, the records repository and one already granted.
+        for also in ({"astrid-runtime": {"paths": ["x"]}}, {"astrid-dev": {"paths": ["x"]}},
+                     {"astrid-agent": {"paths": ["x"]}}):
+            grant["also"] = also
+            with self.subTest(also=also), self.assertRaises(ValueError):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["also"] = {"astrid-app": {"paths": ["src/b.ts"]}}
+        # Paths are literal and repository-relative in every repository.
+        for paths in ([], ["../x"], "src", ["/abs"]):
+            grant["also"]["astrid-app"]["paths"] = paths
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "literal repository-relative"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["also"]["astrid-app"]["paths"] = ["src/b.ts"]
+        # A selector under no repository's label cannot be proved in either one, and the grant
+        # covers every repository the Proof cell labels.
+        self.two_repositories(proof="python -m pytest -q tests/test_a.py; App `npm run test:app -- src/b.test.ts`")
+        with self.assertRaisesRegex(ValueError, "label every proof selector"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.two_repositories(proof="astrid-agent `python -m pytest -q tests/test_a.py`; "
+                                    "astrid-app `npm run test:app -- src/b.test.ts`; astrid-runtime `tests/test_c.py`")
+        with self.assertRaisesRegex(ValueError, "proof names banodoco/astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # A single-repository grant never silently takes a card whose proof names a second one,
+        # even when the card names it only by the plan's Agent and App aliases.
+        grant = self.two_repositories(scope="Agent `astrid/a.py`; App `src/b.ts`",
+                                      proof="Agent `python -m pytest -q tests/test_a.py`; App `npm run test:app -- src/b.test.ts`")
+        del grant["also"]
+        with self.assertRaisesRegex(ValueError, "proof names banodoco/astrid-app"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_other_repositorys_paths_reserve_their_own_scope(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        app = replace(self.job, spec=replace(self.spec, repo="banodoco/astrid-app"), paths=("docs/app",))
+        self.stub(d, "prepare", replace(self.job, paths=("docs/a",), also=(app,)))
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-R1.1-e1",
+                                              spec=replace(self.spec, repo="banodoco/astrid-app"),
+                                              paths=("docs/app/other.py",)), "RUNNING")
+        claim = self.stub(d, "claim", "progress-url")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        claim.assert_not_called()
+
+    def test_a_two_repository_receipt_reserves_its_other_repositorys_paths(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        app = replace(self.job, holder="dependable-125-RS1.18-e0", spec=replace(self.spec, repo="banodoco/astrid-app"),
+                      paths=("docs/app/other.py",))
+        holder = replace(app, spec=self.spec, paths=("docs/a",), also=(app,))
+        # The first repository awaits its proof while the second repository's worker runs under `also`.
+        d.record(self.args.state_dir, holder, "PROOF_PENDING")
+        d.record(self.args.state_dir, holder, "RUNNING", child=app)
+        # A single-repository App card overlapping that repository's paths starts no second writer;
+        # one outside them is still admitted.
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/app",)))
+        claim = self.stub(d, "claim", "progress-url")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        claim.assert_not_called()
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/other",)))
+        d.tick(self.args)
+        claim.assert_called_once()
+
+    def test_other_repositorys_native_prompt_is_found_and_never_accepted_or_bound_alone(self):
+        app = replace(self.job, spec=replace(self.spec, repo="banodoco/astrid-app"), paths=("docs/app",))
+        prompt = self.args.state_dir / "prompt" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        prompt.write_text("instructions")
+        row = dict(plan="125", card=self.spec.card, holder=self.job.holder, status="PROOF_PENDING", transport="cli",
+                   also={app.spec.repo: dict(
+                       holder=self.job.holder, repo=app.spec.repo, status="RUNNING", transport="native",
+                       prompt=str(prompt), model="codex-bound", effort="high", provider="codex",
+                       updated="2026-12-16T00:00:00+00:00", dispatcher_pid=os.getpid())})
+        (self.args.state_dir / (self.job.holder + ".json")).write_text(json.dumps(row))
+        waiting, = d.waiting_native(d.receipts(self.args.state_dir))
+        self.assertEqual(waiting["holder"], self.job.holder)
+        request = d.relay(self.args.state_dir, self.job.holder, "author")
+        self.assertEqual((request["native_agent"], request["instructions"]), ("author", "instructions"))
+        args = SimpleNamespace(state_dir=self.args.state_dir, base_dir=self.args.base_dir)
+        with self.assertRaisesRegex(ValueError, "accepted by the orchestrator"):
+            d.accept_product(args, self.permit, row, dict(self.permit["cards"]["125/RS1.18"], also={}), None)
+        with self.assertRaisesRegex(ValueError, "bind no separate proof"):
+            d.bind_step(args, self.permit, dict(row, status="RECONCILE"))
 
     def test_native_parent_retry_admits_the_same_way(self):
         binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}

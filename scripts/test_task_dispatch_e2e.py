@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -16,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import task_dispatch as dispatch
+import otto_dev
 import test_ember_runner
 
 
@@ -360,6 +362,187 @@ Proof: tests/test_inputs.py' -- inputs.md
             self.assertIn(f"type: {status}", comments[0])
             self.assertIn(head, comments[0])
         self.assertEqual(list((state / "worktrees").iterdir()), [])
+
+
+class TwoRepositoryTests(unittest.TestCase):
+    """A card whose scope spans Agent and App: one holder, one worker and worktree per repository,
+    one receipt and one READY-PROOF that `task accept` reads with --also-ready-proof."""
+
+    PROOF = ("astrid-agent `tests/test_inputs.py`; "
+             "astrid-app `src/tools/video-editor/data/shotCompositionProjection.test.ts`; joined hosted proof")
+    BRANCH = "task/125/RS1.18"
+
+    def test_one_holder_writes_both_repositories_in_turn_and_publishes_once(self):
+        self.dispatch_two()
+
+    def test_one_failed_proof_blocks_the_card_once(self):
+        self.dispatch_two(failed="astrid-app")
+
+    def test_a_proof_still_running_in_another_repository_publishes_nothing_until_green(self):
+        self.dispatch_two(pending="astrid-app")
+
+    def test_a_green_proof_that_outlasts_the_first_repositorys_window_publishes_once(self):
+        # The second worker and its proof outlast the first repository's 210-minute proof window.
+        self.dispatch_two(hours=4)
+
+    def dispatch_two(self, failed=None, pending=None, hours=0):
+        phase = ["run"]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        env = mock.patch.dict(os.environ, {"PATH": os.environ["PATH"], "HOME": str(root),
+                                           "GIT_ALLOW_PROTOCOL": "file"}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        fixture = test_ember_runner.EmberRunnerTests()
+        base, remotes, specs = root / "base", {}, {}
+        for name in ("astrid-agent", "astrid-app"):
+            remote, seeded = fixture._seed_remote(root / name, name)
+            (base / name).parent.mkdir(parents=True, exist_ok=True)
+            (seeded / name).rename(base / name)
+            remotes[name] = remote
+            specs[name] = replace(fixture._spec(
+                repo=f"banodoco/{name}", proof=dispatch.repository_proof(self.PROOF, f"banodoco/{name}")),
+                scope="`inputs.md`", route="X", claims_left="joined proof")
+        agent, app = specs["astrid-agent"], specs["astrid-app"]
+        permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+                      expires="2099-01-01T00:00:00Z", astra="gpt-6-astra", cards={"125/RS1.18": dict(
+                          repo=agent.repo, paths=["inputs.md"], claims_left="joined proof",
+                          also={"astrid-app": {"paths": ["inputs.md"]}})})
+        holder = "dependable-125-RS1.18-e1"
+
+        def job_for(spec):
+            return dispatch.Job(spec, holder, "codex", "gpt-6-astra", "high", ("inputs.md",),
+                                authority=dispatch.proof_authority(permit, spec))
+
+        job = replace(job_for(agent), also=(job_for(app),))
+        state = root / "state"
+        branch, ids = self.BRANCH, {agent.repo: 45, app.repo: 46}
+        repos = {name: f"banodoco/{name}" for name in remotes}
+        prompts, comments = [], []
+        # The dispatcher's clock: the second repository's worker takes `hours` hours.
+        now = [datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)]
+        clock = SimpleNamespace(now=lambda tz: now[0], fromisoformat=datetime.fromisoformat)
+
+        def git(name, *args):
+            return subprocess.check_output(["git", "-C", str(remotes[name]), *args], text=True).strip()
+
+        cli = root / "codex"
+        cli.write_text("""#!/bin/sh
+set -eu
+test "$1" = exec
+test -f "${0%/*}/ack"
+echo "written in $(basename "$(git rev-parse --show-toplevel)")" > inputs.md
+git -c user.email=worker@example.invalid -c user.name=Worker commit -qm "Update inputs
+
+Proof: $(cat "${0%/*}/proof")" -- inputs.md
+""")
+        cli.chmod(0o700)
+        real_run = subprocess.run
+
+        def run(cmd, **kwargs):
+            if cmd[0] == "git":
+                return real_run(cmd, **kwargs)
+            if cmd[0] == "codex":
+                repo = repos[Path(kwargs["cwd"]).name.rsplit("-", 1)[0]]
+                row = dispatch.holder_row(state, job)
+                if repo == app.repo:
+                    # The second worker starts only once the first repository awaits its proof.
+                    self.assertEqual((row["status"], row["proof_state"]), ("PROOF_PENDING", "success"))
+                    git("astrid-agent", "rev-parse", branch)
+                    now[0] += timedelta(hours=hours)
+                spec = app if repo == app.repo else agent
+                (root / "proof").write_text(dispatch.runner.extract_proof_selectors("", spec.proof, repo))
+                prompts.append(kwargs["input"])
+                return real_run([str(cli), *cmd[1:]], **kwargs)
+            if cmd[:3] == ["gh", "issue", "comment"]:
+                self.assertEqual(dispatch.holder_row(state, job)["status"], "PUBLISHING")
+                comments.append(kwargs["input"])
+                reply = agent.board_url + "#issuecomment-99"
+            else:
+                name = cmd[2].split("/")[2]
+                repo, run_id, spec = repos[name], ids[repos[name]], specs[name]
+                head = git(name, "rev-parse", branch)
+                selectors = dispatch.runner.extract_proof_selectors("", spec.proof, repo)
+                # Agent proves on the push; App's proof is dispatched by the controller.
+                proof = dict(fixture._push_run(head, selectors, id=run_id, head_branch=branch),
+                             repository={"full_name": repo},
+                             event="push" if name == "astrid-agent" else "workflow_dispatch",
+                             conclusion="failure" if failed == name else "success")
+                if pending == name and phase[0] == "run":
+                    proof.update(status="in_progress", conclusion=None)
+                if "/contents/" in cmd[2]:
+                    reply = ".github/workflows/focused-proof.yml"
+                elif cmd[2].endswith("/dispatches"):
+                    reply = json.dumps({"workflow_run_id": run_id})
+                elif "/runs?" in cmd[2]:
+                    reply = json.dumps({"total_count": 1, "workflow_runs": [proof]})
+                elif cmd[2].endswith(f"/runs/{run_id}"):
+                    reply = json.dumps(proof)
+                else:
+                    self.assertTrue(cmd[2].endswith(f"/runs/{run_id}/attempts/1/jobs?per_page=100"), cmd)
+                    reply = json.dumps({"total_count": 1, "jobs": [dict(
+                        run_id=run_id, head_sha=head, run_attempt=1, name="proof", status="completed",
+                        conclusion="failure" if failed == name else "success")]})
+            return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
+
+        identity = lambda clone: repos[Path(clone).name]
+        args = SimpleNamespace(state_dir=state, base_dir=base)
+        with mock.patch.object(subprocess, "run", run), \
+                mock.patch.object(dispatch, "time", SimpleNamespace(monotonic=time.monotonic,
+                                                                     sleep=lambda s: None)), \
+                mock.patch.object(dispatch, "datetime", clock), \
+                mock.patch.object(dispatch, "repository_identity", side_effect=identity), \
+                mock.patch.object(dispatch, "_origin_identity",
+                                  side_effect=lambda url: repos[Path(url).name[:-4]]), \
+                mock.patch.object(dispatch, "check_holder"), mock.patch.object(dispatch, "authorize_refresh"), \
+                mock.patch.object(dispatch, "card_specs", side_effect=lambda *a, **k: [
+                    replace(s, claims_left="joined proof") for s in (agent, app)]), \
+                mock.patch.object(dispatch, "acknowledge",
+                                  side_effect=lambda *_: (root / "ack").touch()) as ack:
+            result = dispatch.run_one(job, state, base)
+            row = dispatch.holder_row(state, job)
+            app_row = row["also"][app.repo]
+            self.assertEqual((result["status"], result["proof_state"], row["run_id"]),
+                             ("PROOF_PENDING", "success", 45))
+            self.assertEqual([(r["repo"], r["status"], r.get("proof_state"), r["run_id"])
+                              for r in dispatch.attempt_rows(row)],
+                             [(agent.repo, "PROOF_PENDING", "success", 45),
+                              (app.repo, "BLOCKED" if failed else "PROOF_PENDING",
+                               "failure" if failed else "active" if pending else "success", 46)])
+            # Nothing is published before every repository's proof has settled, and the holder
+            # acknowledged one start: the first worker ran, then the second.
+            self.assertEqual(comments, [])
+            ack.assert_called_once()
+            self.assertEqual([p.split("Repository: ")[1].split()[0].rstrip(".") for p in prompts],
+                             [agent.repo, app.repo])
+            self.assertIn(f"- {agent.repo} {branch} at {row['head_sha']}", prompts[1])
+            for name in repos:
+                self.assertTrue(git(name, "show", f"{branch}:inputs.md").startswith(f"written in {name}"))
+            self.assertEqual(list((state / "worktrees").iterdir()), [])
+            phase[0] = "resume"
+            final = dispatch.resume_proof(args, permit, holder)
+            self.assertEqual(len(dispatch.receipts(state)), 1)
+            self.assertEqual(len(comments), 1)
+        if failed:
+            # One BLOCKED for the card names the repository whose proof failed.
+            self.assertEqual(final["status"], "BLOCKED")
+            self.assertIn("type: BLOCKED", comments[0])
+            self.assertIn(f"verify proof for {app.repo} {branch} at {app_row['head_sha']}", comments[0])
+            return
+        self.assertEqual(final["status"], "READY-PROOF")
+        self.assertIn("type: READY-PROOF", comments[0])
+        for subject, run_id in ((row, 45), (app_row, 46)):
+            self.assertIn(f"- {subject['repo']} {branch} {subject['head_sha']} {subject['selectors']} "
+                          f"(https://github.com/{subject['repo']}/actions/runs/{run_id})", comments[0])
+        self.assertIn("claims left: joined proof", comments[0])
+        # Otto's accept reads each repository's proof from that one comment.
+        text = comments[0].split("\n\n", 1)[1]
+        for skipped, subject in (((), row), ((agent.repo,), app_row)):
+            found = otto_dev._DEV_READY_PROOF.search(otto_dev._dev_ready_bulleted(text, skipped))
+            self.assertEqual((found[1], found[2], found[3]), (subject["repo"], branch, subject["head_sha"]))
+            self.assertIn(subject["selectors"], found[4])
+            self.assertEqual(found[5], "joined proof")
 
 
 if __name__ == "__main__":

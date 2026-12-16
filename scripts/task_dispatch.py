@@ -52,6 +52,12 @@ class Job:
     fork_base: str = ""  # Where that preserved branch joins the destination.
     timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
     managed_profile: str = ""
+    also: tuple = ()  # One job per other repository of a card that spans several (the grant's `also`).
+
+    @property
+    def repositories(self):
+        """This job, then each other repository's, in the order one holder runs them."""
+        return (self, *self.also)
 
 
 PARENT = runner.PARENT_PROVIDER
@@ -239,14 +245,15 @@ def pack_pr(spec):
     return getattr(spec, "landing", "") == "pack-pr"
 
 
-def card_spec(plan, card, repo, ctx=None):
+def card_spec(plan, card, repo, ctx=None, *, many=False):
     """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
     orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
     on its release's main branch (`direct_landing`) takes that branch as its destination; a card
     naming a repository the plan records only by pack PR (`pack_pr_landing`) takes that
-    repository at its recorded pin, landing as a draft PR only. Any other target still refuses."""
+    repository at its recorded pin, landing as a draft PR only. Any other target still refuses.
+    `many` resolves one repository of a card that names several (`card_specs`)."""
     try:
-        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
+        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo, multi_repository=many)
     except ValueError as exc:
         if "target disagrees" in str(exc):
             pack_ctx = ctx or context(plan)
@@ -274,6 +281,89 @@ def card_spec(plan, card, repo, ctx=None):
     path, text, _ = found
     return replace(spec, brief_path=path, lane=runner._extract_lane_name(text, path),
                    orchestrator=runner._extract_orchestrator(text))
+
+
+def grant_paths(part):
+    """The literal repository-relative paths a grant lets one worker write."""
+    paths = part["paths"]
+    if not isinstance(paths, list) or not paths or any(
+            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
+            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
+        raise ValueError("supply literal repository-relative file or directory paths")
+    return tuple(paths)
+
+
+def other_repositories(grant):
+    """`{repository: grant}` for the grant's `also`: every other repository of a card that spans
+    several, each with its own `paths` and optionally its own `start_tip` or `base_sha`.
+    A short name is under the repositories' owner, as `resolve_target` reads one."""
+    also = grant.get("also") or {}
+    if not isinstance(also, dict):
+        raise ValueError("also maps each other repository of the card to its own paths")
+    found = {}
+    for name, part in also.items():
+        repo = (name if "/" in name else f"banodoco/{name}").casefold()
+        if not isinstance(part, dict) or repo in found:
+            raise ValueError("also maps each other repository of the card, once, to its own paths")
+        found[repo] = part
+    return found
+
+
+_PROOF_LABEL = re.compile(r"\s*(?:(Agent|App|Runtime|Dev|VibeComfy)|(astrid-[a-z-]+|otto))\s+`")
+
+
+def proof_part(part):
+    """The repository a Proof cell part opens with (`Agent `python -m pytest …``, `App `npm run …``),
+    or None for prose no repository labels."""
+    found = _PROOF_LABEL.match(part)
+    if not found:
+        return None
+    return (dev._DEV_LEGACY_REPOSITORIES[found[1]] if found[1] else f"banodoco/{found[2]}").casefold()
+
+
+def repository_proof(proof, repo):
+    """The Proof cell as one repository of a card spanning several reads it: its own labelled parts
+    and the prose no repository labels. A selector under no label cannot be run in one repository."""
+    parts = proof.split(";")
+    if any(proof_part(part) is None and runner.extract_proof_selectors("", part, repo)
+           for part in parts):
+        raise ValueError("multi-repository card: label every proof selector with its repository")
+    return "; ".join(part.strip() for part in parts if proof_part(part) in (None, repo))
+
+
+def labelled_repositories(proof, repo):
+    """The repositories whose label opens a Proof cell part holding a selector."""
+    return {proof_part(part) for part in proof.split(";") if runner.extract_proof_selectors("", part, repo)} - {None}
+
+
+def card_specs(plan, card, grant, ctx=None):
+    """The card as each repository of the grant reads it: the grant's `repo`, then every repository
+    of its `also`, in the order one holder runs them. A card spanning several repositories runs as
+    that holder with one worker, worktree and task branch per repository (`also`); each worker
+    proves only its own repository's labelled selectors. Without `also` this is `card_spec` alone."""
+    ctx = ctx or context(plan)
+    others = other_repositories(grant)
+    primary = (grant["repo"] if "/" in grant["repo"] else f"banodoco/{grant['repo']}").casefold()
+    if primary in others:
+        raise ValueError("also names only repositories other than the grant's repo")
+    specs = []
+    for repo in (primary, *others):
+        spec = card_spec(plan, card, repo, ctx, many=bool(others))
+        if others and (runner.records_proof_route(spec.repo) or pack_pr(spec) or direct_main(spec)):
+            raise ValueError("a card spanning several repositories runs in product repositories "
+                             "on recorded plan branches")
+        specs.append(spec)
+    if not others:
+        return specs
+    named = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    if named and named != {spec.repo.rsplit("/", 1)[-1] for spec in specs}:
+        raise ValueError("a grant with also names exactly the repositories the card names: "
+                         + ", ".join(sorted(named)))
+    ungranted = labelled_repositories(specs[0].proof, specs[0].repo) - {spec.repo for spec in specs}
+    if ungranted:
+        raise ValueError("the card's proof names " + ", ".join(sorted(ungranted))
+                         + ': grant every repository it names with "also"')
+    return [replace(spec, proof=repository_proof(spec.proof, spec.repo)) for spec in specs]
 
 
 def reservation(job):
@@ -311,7 +401,9 @@ def check_holder(job, *, proof=None):
     states = dev._dev_holder_states(posts, ctx.number, board_orchestrators(ctx),
                                     None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
     state = next((s for s in states if s["card"] == spec.card and s["holder"] == job.holder), None)
-    if not state or state["resume"] or state["base"] != proof["worker_base"]:
+    # A holder that wrote several repositories acknowledged the first one's base; every
+    # repository's proof is checked against that (`ack_base`).
+    if not state or state["resume"] or state["base"] != (proof.get("ack_base") or proof["worker_base"]):
         raise ValueError("board no longer has the original active holder and base")
     if proof["status"] == "PUBLISHING":
         matched = [p for p in posts if p["body"].strip() == proof["post"].strip()]
@@ -346,19 +438,45 @@ def acknowledge(job, base_sha):
         effect.apply()
 
 
-def record(state_dir, job, status, **fields):
-    """Atomic handoff for a polling parent. No provider transcript or process environment."""
+def receipt_path(folder, job):
+    return folder / (job.holder + ".json")
+
+
+def holder_row(folder, job):
+    """The holder's receipt as last saved, or {} before its first record."""
+    target = receipt_path(folder, job)
+    return json.loads(target.read_text()) if target.exists() else {}
+
+
+def attempt_rows(row):
+    """A receipt and, for a holder that wrote several repositories, each other repository's row."""
+    return [row, *(row.get("also") or {}).values()]
+
+
+def child_store(folder, job, repo):
+    """Persist one other repository's row inside its holder's receipt."""
+    def store(entry):
+        row = holder_row(folder, job)
+        row["also"] = dict(row.get("also") or {}, **{repo: entry})
+        save(receipt_path(folder, job), row)
+    return store
+
+
+def record(state_dir, job, status, *, child=None, **fields):
+    """Atomic handoff for a polling parent. No provider transcript or process environment.
+    One receipt per holder: a holder writing several repositories (`job.also`) keeps each other
+    repository's row under `also`; `child` records one of those rows."""
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    spec = job.spec
     target = state_dir / (job.holder + ".json")
-    if target.exists():
-        previous = json.loads(target.read_text())
-        for key in ("progress", "base_sha", "native_agent"):
-            if key in previous:
-                fields.setdefault(key, previous[key])
+    previous = json.loads(target.read_text()) if target.exists() else {}
+    spec = (child or job).spec
+    prior = previous if child is None else (previous.get("also") or {}).get(spec.repo, {})
+    for key in ("progress", "base_sha", "native_agent"):
+        if key in prior:
+            fields.setdefault(key, prior[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
-                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status, plan_branch=spec.plan_branch,
-                 model=job.model, effort=job.effort, claims_left=spec.claims_left,
+                 repo=spec.repo, paths=(child or job).paths, board=spec.board_url, status=status,
+                 plan_branch=spec.plan_branch, model=job.model, effort=job.effort, claims_left=spec.claims_left,
                  transport="native" if job.native else "cli", provider=job.provider,
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
@@ -367,6 +485,14 @@ def record(state_dir, job, status, **fields):
     if status in {"RECONCILE", "BLOCKED"}:
         entry.update(escalate_to=spec.orchestrator)
         entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
+    if child is not None:
+        child_store(state_dir, job, spec.repo)(entry)
+        return entry
+    others = dict(previous.get("also") or {})
+    for other in job.also:
+        others.setdefault(other.spec.repo, record(state_dir, job, "CLAIMED", child=other))
+    if others:
+        entry["also"] = others
     save(target, entry)
     return entry
 
@@ -390,7 +516,8 @@ def reason(exc):
 
 def relay(state_dir, holder, agent, message=None):
     """Take a prompt once, then return that named agent's final answer once."""
-    matches = [r for r in receipts(state_dir) if r["holder"] == holder and r["status"] == "RUNNING"
+    matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
+               if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
     if len(matches) != 1 or not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
         raise ValueError("need a waiting native holder and a unique --agent name")
@@ -411,20 +538,20 @@ def relay(state_dir, holder, agent, message=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
-def native_reply(job, state_dir, prompt, worktree, deadline):
+def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None):
     """One trusted, same-host Codex parent relays a fresh subagent's final message."""
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
-    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid(),
-           waiting_since=datetime.now(timezone.utc).isoformat())
+    record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
+           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
     while time.monotonic() < deadline:
         if agent is None and owner.exists():
             agent = owner.read_text()
-            record(state_dir, job, "RUNNING", native_agent=agent, worktree=str(worktree),
+            record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
                    prompt=str(prompt), dispatcher_pid=os.getpid())
         if agent and reply.exists():
-            record(state_dir, job, "RUNNING", worktree=str(worktree))
+            record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
             return reply.read_text()
         time.sleep(1)
     raise ValueError("native handoff expired, check the parent and worker before recovery")
@@ -563,15 +690,23 @@ def check_managed_receipt(permit, spec, row):
         raise ValueError("managed route changed since the original attempt")
 
 
-def proof_step(job, folder, clone, row, authorize, *, initial=False):
-    """Run at most one poll per dispatched head, under the holder lock."""
+def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False, store=None, others=()):
+    """Run at most one poll per dispatched head, under the holder lock.
+
+    `others` are the other repositories of a holder that wrote several, each a dict with its `job`,
+    `clone`, `row` and `store`: each is polled once here, and nothing is published until every
+    proof is green or one failed. `defer` polls one repository without publishing, for a worker
+    whose holder publishes later; `store` then persists its row inside the holder's receipt."""
     spec, branch = job.spec, row["branch"]
     target = folder / (job.holder + ".json")
-    recovering_post = row["status"] == "PUBLISHING"
+    recovering_post = row["status"] == "PUBLISHING" and not defer
 
     def persist(status, **changes):
         candidate = dict(row, **changes, status=status, updated=datetime.now(timezone.utc).isoformat())
-        save(target, candidate)
+        if store is None:
+            save(target, candidate)
+        else:
+            store(candidate)
         row.update(candidate)
         return row
 
@@ -599,16 +734,34 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 raise ValueError("publication or destination changed, inspect the board")
             return persist(row["publication"], comment=comment)
 
+        # One holder, several repositories (`others`): another repository's failed proof is the
+        # card's before this repository's own proof is polled.
+        failure, result = "", None
+        for other in others:
+            state = other["row"] if other["row"]["status"] == "BLOCKED" else proof_step(
+                other["job"], folder, other["clone"], other["row"], authorize, defer=True, store=other["store"])
+            if state["status"] == "RECONCILE":
+                return reconcile(f"{other['job'].spec.repo}: {state.get('reason', state['status'])}")
+            if state["status"] == "BLOCKED":
+                failure = state.get("reason", "proof failed")
+                result = runner.focus_result(other["job"].spec, job.holder, state["branch"], state["base_sha"],
+                                             state["head_sha"], state["selectors"], state["run_id"], failure)
+                break
+
         # A pushed author tip can be refreshed before its first dispatch.
         # Once dispatched, finish checking that exact run before any clean merge.
         dispatch = initial
         green = False
-        while True:
-            check_deadline()
+        # A proof that is already green (`defer`, or while other repositories' proofs still run) is
+        # neither polled again nor held to its deadline; only its destination is still followed.
+        settled = bool(defer or others) and row.get("proof_state") == "success"
+        while result is None:
+            if not settled:
+                check_deadline()
             guard()
             base, head = row["base_sha"], row["head_sha"]
             tip = destination()
-            if tip != base and (dispatch or green):
+            if tip != base and (dispatch or green or settled):
                 if not job.integrate:
                     raise ValueError("base advanced during proof, integrate and retest")
                 if head != row["worker_sha"]:
@@ -619,7 +772,10 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 row.update(base_sha=tip, head_sha=head, run_id=None, run_url=None)
                 dispatch = True
                 green = False
+                settled = False
                 continue
+            if settled:
+                break
             if dispatch and runner.automatic_focus(spec.repo, branch):
                 # The push has already requested proof. Save the exact lookup before
                 # reading Actions, including when a legacy receipt advances to a merge.
@@ -664,12 +820,30 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 return reconcile(f"{failure} on the original tip, destination moved")
             green = True
 
-        result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+        if result is None:
+            result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+        if defer:
+            # The holder publishes once for every repository it wrote: a green proof only waits
+            # here; a failed one is published for the card by the holder's own poll.
+            if failure:
+                row.update(reason=failure, escalate_to=spec.orchestrator,
+                           action="Inspect the failed run before retrying.")
+                return persist("BLOCKED", proof_state="failure")
+            return persist("PROOF_PENDING", proof_state="success")
+        if others and not failure and not all(o["row"].get("proof_state") == "success" for o in others):
+            # Another repository's proof is still running: nothing is published until each is green.
+            return persist("PROOF_PENDING", proof_state="success")
+        if others and not failure:
+            result = holder_result(job, row, others)
 
         def before_post(_):
-            check_deadline()
+            if not settled:  # A settled green proof (above) is not held to its deadline here either.
+                check_deadline()
             guard()
-            if destination() != base:
+            for other in others:
+                if remote_base(other["clone"], other["job"].spec, other["row"]["head_sha"]) != other["row"]["base_sha"]:
+                    raise ValueError(f"destination changed before publication: {other['job'].spec.repo}")
+            if destination() != row["base_sha"]:
                 raise ValueError("destination changed before publication")
             persist("PUBLISHING", publication=result["status"], post=result["post"],
                     proof_state="failure" if failure else "success")
@@ -688,10 +862,60 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
         return reconcile(reason(exc))
 
 
+def holder_result(job, row, others):
+    """The READY-PROOF of a holder that wrote several repositories: a bullet per repository, each
+    with its exact head, selectors and run, which `task accept` reads with --also-ready-proof."""
+    lines = []
+    for subject in (row, *(other["row"] for other in others)):
+        url = f"https://github.com/{subject['repo']}/actions/runs/{subject['run_id']}" if subject.get("run_id") else None
+        lines.append(f"- {subject['repo']} {subject['branch']} {subject['head_sha']} {subject['selectors']} ({url})")
+    body = f"READY-PROOF {job.spec.card}\n" + "\n".join(lines) + f"\n\nclaims left: {job.spec.claims_left}\n"
+    return dict(status="READY-PROOF", post=runner.format_board_post(job.spec, job.holder, "READY-PROOF", body))
+
+
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
-    """A reservation survives a crash. Never turn a lost reply into another writer."""
+    """A reservation survives a crash. Never turn a lost reply into another writer.
+
+    A holder whose card spans several repositories (`job.also`) runs them one after another: the
+    next worker starts only while the attempt still awaits proof, and one receipt holds every
+    repository's row."""
+    result = run_child(job, state_dir, base_dir, muse_cli_login=muse_cli_login, authorize=authorize)
+    for child in job.also:
+        if result.get("status") != "PROOF_PENDING":
+            break
+        result = run_child(child, state_dir, base_dir, muse_cli_login=muse_cli_login, authorize=authorize,
+                           holder=job, prior_work=prior_work(job, child, state_dir, base_dir))
+    return result
+
+
+def prior_work(job, child, state_dir, base_dir):
+    """What the same holder already wrote of this card, for its next repository's worker."""
+    lines = []
+    for row in attempt_rows(holder_row(state_dir, job)):
+        if not row.get("head_sha") or row["repo"] == child.spec.repo:
+            continue
+        try:
+            subjects = command("git", "log", "--format=%s", f"{row['worker_base']}..{row['head_sha']}",
+                               cwd=base_dir / row["repo"].split("/")[1]).splitlines()
+        except (subprocess.SubprocessError, OSError):
+            subjects = []
+        lines.append(f"- {row['repo']} {row['branch']} at {row['head_sha']}"
+                     + (": " + "; ".join(subjects) if subjects else ""))
+    if not lines:
+        return ""
+    return (f"The same holder, {job.holder}, already wrote the other repositories of this card:\n"
+            + "\n".join(lines) + "\nKeep this repository consistent with them and change nothing there.\n")
+
+
+def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=None, prior_work=""):
+    """One worker in one repository. `holder` is the receipt's holder when `job` is one of its
+    other repositories (`Job.also`): then the holder's own start acknowledgement stands, and this
+    repository's row is kept under the receipt's `also`."""
     spec = job.spec
     clone = base_dir / spec.repo.split("/")[1]
+    holder = holder or job
+    child = None if holder is job else job
+    store = None if holder is job else child_store(state_dir, holder, spec.repo)
 
     tip = job.retry_tip or None
 
@@ -701,8 +925,9 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
             free_window(job.timeout_seconds)
-        acknowledge(job, sha)
-        record(state_dir, job, "RUNNING", base_sha=sha)
+        if holder is job:
+            acknowledge(job, sha)
+        record(state_dir, holder, "RUNNING", child=child, base_sha=sha)
     def guard_push():
         check_holder(job)
         if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
@@ -712,15 +937,20 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
         # refresh compare the destination with the point where that branch joins it.
         retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
-        with (state_dir / (job.holder + ".proof.lock")).open("a") as lock:
+        # The board holds one acknowledged base per holder: its first repository's. Every
+        # repository's proof is checked against it.
+        ack_base = base if holder is job else holder_row(state_dir, holder)["worker_base"]
+        with (state_dir / (holder.holder + ".proof.lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head,
-                         base_sha=job.fork_base or base, **retry,
+            row = record(state_dir, holder, "RUNNING", child=child, worker_base=base, worker_sha=head,
+                         base_sha=job.fork_base or base, **retry, ack_base=ack_base,
                          head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
                          workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
                          proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
                          authority=job.authority, worktree=str(worktree))
-            return proof_step(job, state_dir, clone, row, authorize, initial=True)
+            # A holder writing several repositories publishes once, after every proof (`resume_proof`).
+            return proof_step(job, state_dir, clone, row, authorize, initial=True,
+                              defer=holder is not job or bool(job.also), store=store)
 
     def guard_post(result):
         check_holder(job)
@@ -735,7 +965,7 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
                                                                   authorize=authorize)
         if job.native:
-            options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
+            options["native_handoff"] = lambda *a: native_reply(holder, state_dir, *a, child=child)
         if job.managed_profile:
             options["managed_profile"] = job.managed_profile
         if job.codex_config:
@@ -746,6 +976,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             options["task_tip"] = job.retry_tip
         if job.timeout_seconds:
             options["timeout_seconds"] = job.timeout_seconds
+        if prior_work:
+            options["prior_work"] = prior_work
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
@@ -753,17 +985,27 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
         if "authority" in result:
-            return result  # The handoff already persisted this receipt under the holder lock.
+            # The handoff already persisted this receipt under the holder lock.
+            return result if holder is job else holder_row(state_dir, holder)
         status = "RECONCILE" if result.get("post_failed") else result["status"]
-        return record(state_dir, job, status, **{
-            k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
-                                    "run_url", "proof_event", "records_pr", "run_ids", "post_failed", "comment")
-            if k in result})
+        fields = {k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree",
+                                         "run_id", "run_url", "proof_event", "records_pr", "run_ids",
+                                         "post_failed", "comment") if k in result}
+        if holder is job:
+            return record(state_dir, job, status, **fields)
+        # Another repository of the holder stopped before its proof: its row says why, and the
+        # receipt keeps the first repository's proof while the holder stops with it.
+        row = record(state_dir, holder, status, child=job, **fields)
+        top = holder_row(state_dir, holder)
+        top.update(status=status, reason=f"{spec.repo}: {row.get('reason', status)}", updated=row["updated"],
+                   escalate_to=row["escalate_to"], action=row["action"])
+        save(receipt_path(state_dir, holder), top)
+        return top
     except Exception as exc:
-        target = state_dir / (job.holder + ".json")
+        target = state_dir / (holder.holder + ".json")
         if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
             raise
-        return record(state_dir, job, "RECONCILE", reason=reason(exc),
+        return record(state_dir, holder, "RECONCILE", child=child, reason=reason(exc),
                       action="Check the reservation, worker, retained workspace and remote head before release.")
 
 
@@ -988,7 +1230,7 @@ def waiting_native(rows):
     orchestrator takes each at once; `overdue` marks one left longer than NATIVE_WAIT_ALERT."""
     now = datetime.now(timezone.utc)
     waiting = []
-    for r in rows:
+    for r in [r for row in rows for r in attempt_rows(row)]:
         if r["status"] != "RUNNING" or r.get("transport") != "native" or not r.get("prompt") or r.get("native_agent"):
             continue
         entry = {k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
@@ -1130,24 +1372,30 @@ def prepare(key, admission, permit, args):
     grant = permit["cards"][key]
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
-    paths = grant["paths"]
-    if not isinstance(paths, list) or not paths or any(
-            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
-            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
-        raise ValueError("supply literal repository-relative file or directory paths")
-    spec = card_spec(plan, card, grant["repo"], ctx)
+    paths = grant_paths(grant)
+    for part in other_repositories(grant).values():
+        grant_paths(part)
+    spec, *others = specs = card_specs(plan, card, grant, ctx)
+    # A selector under another repository's label cannot run in this one: one grant covers
+    # every repository the card's proof names.
+    ungranted = labelled_repositories(spec.proof, spec.repo) - {spec.repo} if not others else set()
+    if ungranted:
+        raise ValueError("the card's proof names " + ", ".join(sorted(ungranted))
+                         + ': grant every repository it names with "also"')
     claims = grant.get("claims_left")
     if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
         raise ValueError("state what the hosted tests leave unproved in claims_left")
-    spec = replace(spec, claims_left=claims)
+    specs = [replace(subject, claims_left=claims) for subject in specs]
+    spec, others = specs[0], specs[1:]
     if spec.orchestrator == "all":
         raise ValueError("missing orchestrator identity")
-    if not runner.records_proof_route(spec.repo):
-        if not runner.extract_proof_selectors("", spec.proof, spec.repo):
-            raise ValueError("record focused test selectors on the card before dispatch")
-        workflow = runner.DEFAULT_PROOF_WORKFLOW
-        if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
-            raise ValueError("missing focused proof workflow or repository access")
+    for subject in specs:
+        if not runner.records_proof_route(subject.repo):
+            if not runner.extract_proof_selectors("", subject.proof, subject.repo):
+                raise ValueError("record focused test selectors on the card before dispatch")
+            workflow = runner.DEFAULT_PROOF_WORKFLOW
+            if runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}":
+                raise ValueError("missing focused proof workflow or repository access")
     binding = route_binding(permit, spec.route)
     parent = bool(getattr(args, "native_parent", False))
     config = key_env = ""
@@ -1228,52 +1476,89 @@ def prepare(key, admission, permit, args):
     clone = args.base_dir / spec.repo.split("/")[1]
     integrate = grant.get("integration") == "clean" and "base_sha" not in grant
     retry = grant.get("retry_after")
-    start = grant.get("start_tip")
-    tip = fork = ""
-    if start is not None and retry is not None:
-        raise ValueError("grant start_tip or retry_after, not both")
-    if start is not None:
-        # A first attempt that continues merge plumbing the Lead or orchestrator pushed.
-        if not isinstance(start, str) or not re.fullmatch(r"[0-9a-f]{40}", start):
-            raise ValueError("start_tip must be the full sha of the pushed task branch head")
-        tip = remote_task_tip(clone, spec)
-        if tip != start:
-            raise ValueError("start_tip must equal the pushed task branch head")
-        base = remote_base(clone, spec, tip)
-    elif retry is None:
-        base = remote_base(clone, spec)
-    else:
-        # A preserved task branch is the retry's starting point. Without one it starts fresh.
-        tip = remote_task_tip(clone, spec)
-        base = remote_base(clone, spec, tip or None)
-    if grant.get("base_sha", base) != base:
-        raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
-    check_upstream(ctx, spec, base)
+    tip, base = start_point(grant, clone, spec, ctx, retry)
     board = dev._dev_board(ctx)
     chain = dev._dev_holder_chain(ctx, board, card)
     number = 1
     if retry is not None:
         number = retry_number(ctx, board, key, chain, retry, args.state_dir)
-        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
-                          cwd=clone, capture_output=True, timeout=120).returncode == 0:
+        if retained(clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
-        if tip:
-            fork = retry_fork(clone, spec, tip, base)
-            if fork != base and not integrate:
-                raise ValueError("preserved task branch predates the destination, "
-                                 "grant integration clean or integrate it before the retry")
     elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
-    if start is not None:
-        fork = retry_fork(clone, spec, tip, base)
-        if fork != base and not integrate:
-            raise ValueError("start_tip predates the destination, "
-                             "grant integration clean or merge the destination into it first")
+    fork = fork_point(grant, clone, spec, tip, base, retry, integrate) if tip else ""
     ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
     holder = f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
-    return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
-               proof_authority(permit, spec), config, key_env, modal_binding, tip, fork if tip else "",
-               card_timeout(grant), permit.get("managed_profile", ""))
+    children = []
+    for subject, (repo, part) in zip(others, other_repositories(grant).items()):
+        # Each other repository starts its own worker on its own task branch, under the same
+        # retry or start tip rules; its clone must not retain a local task branch either.
+        child_clone = args.base_dir / subject.repo.split("/")[1]
+        child_tip, child_base = start_point(part, child_clone, subject, ctx, retry)
+        if retry is not None and retained(child_clone, plan, card):
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+        child_fork = (fork_point(part, child_clone, subject, child_tip, child_base, retry,
+                                 grant.get("integration") == "clean" and "base_sha" not in part)
+                       if child_tip else "")
+        children.append(Job(subject, holder, provider, model, effort, grant_paths(part), child_base, native,
+                            grant.get("integration") == "clean" and "base_sha" not in part,
+                            proof_authority(permit, subject), config, key_env, modal_binding, child_tip,
+                            child_fork, card_timeout(grant), permit.get("managed_profile", "")))
+    return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
+               proof_authority(permit, spec), config, key_env, modal_binding, tip, fork,
+               card_timeout(grant), permit.get("managed_profile", ""), tuple(children))
+
+
+def start_point(part, clone, spec, ctx, retry):
+    """(preserved task tip, destination) where a worker starts in one repository. A `start_tip`
+    continues a task branch the Lead or orchestrator pushed: alone, as the first holder, it must be
+    that branch's head; beside the card's released holder (`retry`) it may be an ancestor of the
+    head, so a retry continues the verified branch however far it has moved on. Without either the
+    destination itself is the start."""
+    start = part.get("start_tip")
+    if start is not None and (not isinstance(start, str) or not re.fullmatch(r"[0-9a-f]{40}", start)):
+        raise ValueError("start_tip must be the full sha of the pushed task branch head")
+    if start is None and retry is None:
+        tip, base = "", remote_base(clone, spec)
+    else:
+        # A preserved task branch is the retry's starting point. Without one it starts fresh.
+        tip = remote_task_tip(clone, spec)
+        if start is not None and tip != start and (retry is None or not tip):
+            raise ValueError("start_tip must equal the pushed task branch head" if retry is None else
+                             "start_tip must be the pushed task branch head or an ancestor of it")
+        base = remote_base(clone, spec, tip or None)
+    if part.get("base_sha", base) != base:
+        raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
+    check_upstream(ctx, spec, base)
+    return tip, base
+
+
+def retained(clone, plan, card):
+    """Whether the base clone still has a local task branch, whose worktree must be recovered first."""
+    return subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
+                          cwd=clone, capture_output=True, timeout=120).returncode == 0
+
+
+def reaches(clone, older, newer):
+    """Whether `older` is `newer` or one of its ancestors, in the clone's fetched history."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=clone,
+                          capture_output=True, timeout=120).returncode == 0
+
+
+def fork_point(part, clone, spec, tip, base, retry, integrate):
+    """Where the preserved task branch joins the destination. The fetched branch must still hold
+    the granted `start_tip` and must not predate the destination unless the grant allows a clean
+    integration."""
+    fork = retry_fork(clone, spec, tip, base)
+    start = part.get("start_tip")
+    if start is not None and tip != start and not reaches(clone, start, tip):
+        raise ValueError("start_tip must be the pushed task branch head or an ancestor of it")
+    if fork != base and not integrate:
+        raise ValueError("preserved task branch predates the destination, grant integration clean or "
+                         "integrate it before the retry" if retry is not None else
+                         "start_tip predates the destination, grant integration clean or merge the "
+                         "destination into it first")
+    return fork
 
 
 def remote_task_tip(clone, spec):
@@ -1417,6 +1702,11 @@ def progress_pr(jobs, change, transition):
 
 def accept_product(args, permit, row, grant, persist):
     """One bounded step. No waiting on a workflow while holding admission."""
+    if "also" in grant or row.get("also"):
+        # A holder that wrote several repositories proves them together; the orchestrator accepts
+        # that one proof for every repository (`task accept --also-ready-proof`).
+        raise ValueError("a card spanning several repositories is accepted by the orchestrator with "
+                         "--also-ready-proof, never with accept_sha")
     plan, card, head = row["plan"], row["card"], row["head_sha"]
     spec = card_spec(plan, card, grant["repo"])
     check_managed_receipt(permit, spec, row)
@@ -1641,33 +1931,54 @@ def resume_proof(args, permit, holder):
         grant = permit["cards"].get(key)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
-        spec = replace(card_spec(row["plan"], row["card"], grant["repo"]), claims_left=grant["claims_left"])
-        check_managed_receipt(permit, spec, row)
-        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-        if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
-                or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
-                or spec.plan_branch != row["plan_branch"] or grant["paths"] != row["paths"]
-                or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{key}"
-                or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
-                or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
-                or grant.get("base_sha", row.get("fork_base", row["worker_base"]))
-                != row.get("fork_base", row["worker_base"])):
-            raise ValueError("original authority, card or proof scope changed")
-        if row.get("proof_state") == "listing":
-            if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
-                    or not runner.automatic_focus(spec.repo, row["branch"])
-                    or row["run_id"] is not None or row["run_url"] is not None):
-                raise ValueError("inconsistent automatic proof lookup")
-        elif row["status"] != "DISPATCHING" and (
-                type(row["run_id"]) is not int or row["run_id"] <= 0
-                or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
-            raise ValueError("missing or inconsistent dispatch receipt")
-        job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"),
-                  row["model"], row["effort"],
-                  tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
-                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
-        return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
-                          lambda: authorize_refresh(args, permit, spec))
+        specs = [replace(spec, claims_left=grant["claims_left"])
+                 for spec in card_specs(row["plan"], row["card"], grant)]
+        job = proof_job(permit, holder, row, grant, specs[0])
+        others = []
+        # A holder that wrote several repositories publishes once: each other repository's proof
+        # is polled beside the first one's.
+        for spec, (repo, part) in zip(specs[1:], other_repositories(grant).items()):
+            # `integration` is the card's; every other field of an `also` entry is that repository's.
+            part = dict(part, integration=grant.get("integration"))
+            state = (row.get("also") or {}).get(spec.repo, {})
+            if "proof_deadline" not in state:
+                raise ValueError(f"{spec.repo}: this repository was not written; "
+                                 "reconcile the holder before a retry")
+            others.append(dict(job=proof_job(permit, holder, state, part, spec),
+                               clone=args.base_dir / spec.repo.split("/")[1], row=state,
+                               store=child_store(folder, job, repo)))
+        return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
+                          lambda: authorize_refresh(args, permit, job.spec), others=others)
+
+
+def proof_job(permit, holder, row, part, spec):
+    """The job that polls a receipt row's proof again. It refuses when the row's original authority,
+    card or proof scope no longer matches the permit (`part` is the grant, or the `also` entry
+    of the repository that wrote it)."""
+    check_managed_receipt(permit, spec, row)
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
+            or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
+            or spec.plan_branch != row["plan_branch"] or part["paths"] != row["paths"]
+            or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{spec.plan}/{spec.card}"
+            or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+            or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
+            or part.get("base_sha", row.get("fork_base", row["worker_base"]))
+            != row.get("fork_base", row["worker_base"])):
+        raise ValueError("original authority, card or proof scope changed")
+    if row.get("proof_state") == "listing":
+        if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
+                or not runner.automatic_focus(spec.repo, row["branch"])
+                or row["run_id"] is not None or row["run_url"] is not None):
+            raise ValueError("inconsistent automatic proof lookup")
+    elif row["status"] != "DISPATCHING" and (
+            type(row["run_id"]) is not int or row["run_id"] <= 0
+            or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+        raise ValueError("missing or inconsistent dispatch receipt")
+    return Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"),
+               row["model"], row["effort"],
+               tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
+               part.get("integration") == "clean" and "base_sha" not in part, row["authority"])
 
 
 def trailer_node_ids(trailer):
@@ -1761,6 +2072,9 @@ def bind_step(args, permit, row):
     key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
     if row["status"] != "RECONCILE":
         raise ValueError(f"receipt is {row['status']}, only RECONCILE binds an external proof")
+    if row.get("also"):
+        raise ValueError("a holder that wrote several repositories proves each on its own task branch; "
+                         "bind no separate proof for one of them")
     run_id, head, base = args.run_id, row.get("head_sha"), row.get("base_sha")
     grant = permit["cards"].get(key)
     if not grant or "accept_sha" in grant:
@@ -1912,7 +2226,10 @@ def tick(args):
         report["holds"].extend(holds)
         if not report["candidates"]:
             return report
-        active = [r for r in receipts(folder) if r["status"] in ACTIVE]
+        # Every repository an active receipt wrote is reserved against later writers: a holder's
+        # other repositories (`also`) as much as the first.
+        active = [dict(repo=r["repo"], paths=r["paths"])
+                  for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
         # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
@@ -1928,10 +2245,11 @@ def tick(args):
                     raise ValueError("prior receipt exists, reconcile before retry")
                 if job.spec.lane != report["lane"]:
                     raise ValueError("plan points to a different lane")
-                if any(r["repo"] == job.spec.repo and overlaps(r["paths"], job.paths) for r in active):
+                if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
+                       for c in job.repositories for r in active):
                     raise ValueError("reserved path overlap")
                 jobs.append(job)
-                active.append(dict(repo=job.spec.repo, paths=job.paths))
+                active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                 # One card's refusal is not a failed pass: the other cards still start, and the
                 # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
@@ -1943,10 +2261,7 @@ def tick(args):
                 report["lines"] = snapshot.select(excluded)
                 report["candidates"] = admissions(report["lines"], *snapshot.limits)
         if not args.execute or not jobs:
-            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
-                                       transport="native" if j.native else "cli",
-                                       repo=j.spec.repo, destination=j.spec.plan_branch, base=j.expected_base,
-                                       clean_refresh=j.integrate) for j in jobs]
+            report["prepared"] = [prepared(j) for j in jobs]
             return report
         if pending or integrations:
             # A resumed proof or acceptance may already have posted or pushed. Never rerun those
@@ -1972,6 +2287,18 @@ def tick(args):
                                                             muse_cli_login=args.muse_cli_login,
                                                             authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
     return report
+
+
+def prepared(job):
+    """What preflight reports of a prepared job: each repository it writes, its destination and base."""
+    entry = dict(plan=job.spec.plan, card=job.spec.card, model=job.model, effort=job.effort,
+                 transport="native" if job.native else "cli",
+                 repo=job.spec.repo, destination=job.spec.plan_branch, base=job.expected_base,
+                 clean_refresh=job.integrate)
+    if job.also:
+        entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
+                              paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
+    return entry
 
 
 def _positive_int(text):

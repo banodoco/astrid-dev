@@ -843,9 +843,12 @@ def pack_pr_pins(ctx) -> dict[str, str]:
     return pins
 
 
-def resolve_target(pairs: dict[str, str], named: set[str], override: str | None) -> str:
-    """Choose one recorded repository. An input or proof mention is not a write grant."""
-    if len(named) > 1:
+def resolve_target(pairs: dict[str, str], named: set[str], override: str | None, *, many: bool = False) -> str:
+    """Choose one recorded repository. An input or proof mention is not a write grant.
+
+    `many` is for a caller that runs each named repository as its own worker under one holder
+    (the dispatcher's `also` grant): one run still writes one repository."""
+    if len(named) > 1 and not many:
         raise ValueError("multi-repository card requires the orchestrator")
     if override:
         repo = override if "/" in override else f"banodoco/{override}"
@@ -878,9 +881,10 @@ def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
 
 def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
                    repo_override: str | None = None, branch_override: str | None = None,
-                   pairs: dict[str, str] | None = None) -> CardSpec:
+                   pairs: dict[str, str] | None = None, multi_repository: bool = False) -> CardSpec:
     """`pairs` replaces the plan's recorded repository/plan-branch pairs, for a caller that has
-    checked another recorded landing (the dispatcher's direct release-main landing)."""
+    checked another recorded landing (the dispatcher's direct release-main landing).
+    `multi_repository` resolves `repo_override` as one repository of a card that names several."""
     import otto_dev
     from types import SimpleNamespace
     from records import source_repository
@@ -901,7 +905,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     named = otto_dev._dev_card_repositories(row)
     pinned_sha = landing = ""
     try:
-        repo = resolve_target(pairs, named, repo_override)
+        repo = resolve_target(pairs, named, repo_override, many=multi_repository)
     except ValueError as exc:
         if "target disagrees" not in str(exc):
             raise
@@ -1346,6 +1350,7 @@ def run_card(
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
     task_tip: str = "",
+    prior_work: str = "",
     create_records_pr: bool = False,
     lane: str | None = None,
     branch: str | None = None,
@@ -1456,6 +1461,9 @@ def run_card(
                                           start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+        if prior_work:
+            # The same holder already wrote another repository of this card: one writer continues.
+            prompt += prior_work
         if managed_profile and spec.route in ("X", "S"):
             prompt += (
                 f"Managed {spec.route} author. Keep the hard decisions, integration and final proof. "
