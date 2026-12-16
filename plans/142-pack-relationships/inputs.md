@@ -27,6 +27,13 @@
 
 Agent `cc6087efb49bfa600beeaaff7907ee87570df1bf` and App `376b69d175e9d609934237f5e747a1fed4a0a9e0` above are inspection snapshots. Record actual `release/18/main` bases, retained changes, transaction operation and client transport in R18-0. Target `release/18/plan-142` in astrid-agent, astrid-runtime and astrid-app for Lead integration into each release line. Pin Plan 141's landed host and NKD release manifest at the installed check. No product branch or source replacement is authorized here.
 
+**Pack pins.** This plan records no pack-PR route: its branch record names astrid-agent, astrid-runtime, astrid-app and astrid-dev only, and no card writes a pack repository. The lane's pack bases, which PK-4's installed check consumes, are Steerable Motion `main` and poms_packs `main`. Recorded by the Lead, 16 Dec 2026, R70/R77 ([#4341/7775469780](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7775469780)):
+
+| Repository | Pin |
+| --- | --- |
+| Steerable-Motion | `1b18a647f70528076156d6b9867d4684bab0e148` |
+| poms_packs | `81dcf0b499217532140b3392b723b28575e6f7af` |
+
 ## R18-0 audit — 16 Dec 2026
 
 Audited at Dev base [`3478f6ec8813187281a28f36c2bdb93f5fb8afe9`](https://github.com/banodoco/astrid-dev/commit/3478f6ec8813187281a28f36c2bdb93f5fb8afe9) on `task/142/R18-0`. Release heads were resolved with `ls-remote` and verified by fetch in each sibling checkout; the operative pins below are the `release/18/main` heads, not the shared checkouts' `work` HEADs. `release/18/plan-142` does not exist yet in astrid-agent, astrid-runtime or astrid-app (uncut, as the [lane brief](../../releases/18/briefs/steerable-motion.md) records), so PK-1, PK-8 and PK-10 stage on fixtures against these bases until the Lead cuts it.
