@@ -1289,6 +1289,11 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
                   f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
 
 
+def _fetch_card_origin(base_git: list[str], deadline: float, spec: CardSpec) -> None:
+    """Records cards start from main; product cards must fetch their plan branch."""
+    _fetch_origin(base_git, deadline, "" if records_proof_route(spec.repo) else spec.plan_branch)
+
+
 def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
                         timeout: int, events_path: Path, *, model: str) -> tuple[int | None, str]:
     """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
@@ -1425,7 +1430,7 @@ def run_card(
     created = pushed = awaiting_agent = retain = False
     steps = 0
     try:
-        _fetch_origin(base_git, start_time + timeout_seconds, spec.plan_branch)
+        _fetch_card_origin(base_git, start_time + timeout_seconds, spec)
         if task_tip:
             # A supervised retry continues the preserved task branch from its exact tip.
             _run([*base_git, "fetch", "origin", f"+refs/heads/{task_branch}:refs/remotes/origin/{task_branch}"],
