@@ -1,4 +1,5 @@
 """Offline dispatch from a claimed card through a real push and hosted proof."""
+import hashlib
 import json
 import os
 import subprocess
@@ -543,6 +544,78 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
             self.assertEqual((found[1], found[2], found[3]), (subject["repo"], branch, subject["head_sha"]))
             self.assertIn(subject["selectors"], found[4])
             self.assertEqual(found[5], "joined proof")
+
+    def test_a_claimed_holder_that_never_started_is_admitted_and_runs_under_its_reservation(self):
+        """Timeline Fit SWN-5b (16 Dec): claimed by hand, HELD and `unstarted`, admitted nowhere."""
+        from test_dev_transitions import DevWorkflowTransitionsTests
+
+        fixture = DevWorkflowTransitionsTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        home = fixture.root.parent
+        remote = home / "records.git"
+        env = {
+            "GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": f"url.{remote}.pushInsteadOf",
+            "GIT_CONFIG_VALUE_0": f"https://github.com/{fixture.REPOSITORY}.git",
+            "GIT_AUTHOR_NAME": "Test", "GIT_COMMITTER_NAME": "Test",
+            "GIT_AUTHOR_EMAIL": "test@example.invalid", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+        }
+        prs = []
+        command = dispatch.command
+
+        def local_command(*args, cwd=fixture.root):
+            if args[:2] == ("gh", "api") and args[2].endswith("/pulls") and "POST" in args:
+                prs.append(args)
+                return "https://example.invalid/pull/42"
+            return command(*args, cwd=cwd)
+
+        with mock.patch.dict(os.environ, env), mock.patch.object(dispatch, "ROOT", fixture.root), \
+                mock.patch.object(dispatch, "command", local_command):
+            fixture.define()
+            fixture.lane(plans=f"{fixture.plan}. At most 3 open writers and 1 new starts per tick.\n"
+                         "- **Programmatic dispatch:** on\n- **Ember:** on")
+            fixture.accepted("plan-claim", fixture.plan, "--session", fixture.ORCHESTRATOR)
+            # The orchestrator claims D-1 by hand under the holder an Ember start takes, and lands the record.
+            claimed = fixture.invoke("task-claim", fixture.plan, "D-1", "--session", fixture.DISPATCHER,
+                                     "--holder", "dp-D-1-e1")
+            self.assertTrue(claimed.ok, claimed.render())
+            fixture.git("add", "-A")
+            fixture.git("commit", "-qm", "Record D-1 reservation")
+            fixture.git("clone", "--bare", "--local", ".", str(remote))
+            key, state = f"{fixture.plan}/D-1", home / "state"
+            brief = (fixture.releases / "17" / "briefs" / "dp.md").read_text(encoding="utf-8")
+            permit = dict(session=fixture.DISPATCHER, brief_sha256=hashlib.sha256(brief.encode()).hexdigest(),
+                          activation="approved", expires="2099-01-01T00:00:00Z", astra="gpt-6.3-astra",
+                          cards={key: dict(paths=["demo.py"], claims_left="none", holder="dp-D-1-e1")})
+            args = SimpleNamespace(plan=int(fixture.plan), state_dir=state)
+            held = f"HELD [{fixture.plan}] D-1 by dp-D-1-e1 chat: none base: none state: unstarted act-on: "
+            preview = dispatch.queue(args)
+            self.assertIn(held, "\n".join(preview["lines"]))
+            self.assertEqual(preview["candidates"], [])  # the preview names no holder: nothing to admit
+            granted = dispatch.queue(args, permit)
+            self.assertEqual(granted["candidates"], [(fixture.plan, "D-1", "EMBER")])
+            permit["cards"][key]["holder"] = "dp-D-1-e9"
+            self.assertEqual(dispatch.queue(args, permit)["candidates"], [])
+            permit["cards"][key]["holder"] = "dp-D-1-e1"
+            # The pass claims nothing for it: it verifies the reservation and acknowledges the base.
+            spec = dispatch.runner.load_card_spec(fixture.root, fixture.plan, "D-1")
+            job = dispatch.Job(spec, "dp-D-1-e1", "muse", dispatch.runner.DEFAULT_MODEL, None, ("demo.py",),
+                               reserved=True)
+            # `tick` records CLAIMED after claim(), for a reserved start as for a fresh one.
+            self.assertIsNone(dispatch.claim([job], fixture.DISPATCHER, state))
+            self.assertEqual(prs, [])
+            self.assertEqual([(r["holder"], r["status"]) for r in dispatch.receipts(state)], [("dp-D-1-e1", "CLAIMING")])
+            sha = fixture.git("rev-parse", "main")
+            dispatch.acknowledge(job, sha)
+            comments = fixture.state()["comments"][str(spec.board_number)]
+            self.assertIn("type: ACK", comments[-1]["body"])
+            self.assertIn(f"chat: ember:dp-D-1-e1\nbase: {sha}", comments[-1]["body"])
+            # Once its start is acknowledged the same grant admits nothing: a worker never starts twice.
+            started = f"HELD [{fixture.plan}] D-1 by dp-D-1-e1 chat: "
+            self.assertIn(started + f"ember:dp-D-1-e1 base: {sha} state: active", "\n".join(
+                dispatch.queue(args)["lines"]))
+            self.assertEqual(dispatch.queue(args, permit)["candidates"], [])
 
 
 if __name__ == "__main__":

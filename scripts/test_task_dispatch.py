@@ -253,6 +253,62 @@ class TaskDispatchTests(unittest.TestCase):
         claim.assert_not_called()
         run.assert_not_called()
 
+    def empty_lane(self, plans, ready_lines):
+        """A running programmatic lane `sm` whose reader returns `ready_lines` for its one plan."""
+        self.args.plan, self.args.lane = None, "sm"
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="sm", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans=set(plans), session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", (plans, None, None, ""))
+        self.stub(d.dev, "_dev_split_active_plans", (plans, []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+
+        def read(ws, args):
+            item = ready_lines.pop(0)
+            return item(ws, args) if callable(item) else list(item)
+
+        return self.stub(d.dev, "_dev_task_ready_lines", side_effect=read)
+
+    def test_empty_permit_with_ready_cards_warns_loudly_and_the_pass_still_succeeds(self):
+        """Steerable Motion, 16 Dec: an empty permit while `task ready` listed READY cards (R70)."""
+        seen = []
+
+        def ready(ws, args):
+            seen[:] = [args.dispatch_filter(142, card, "N") for card in ("PK-1", "PK-10", "PK-8")]
+            return ["ADMIT RESUME [142] EX-1 to steerable-motion-141-EX-1-e1 reply: 5"]
+
+        lines = self.empty_lane([142], [ready, [], []])
+        permit = dict(self.permit, cards={})
+        warning = "EMPTY PERMIT: 3 READY cards not granted (R70): 142/PK-1, 142/PK-10, 142/PK-8"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        self.assertEqual(seen, [False, False, False])
+        self.assertEqual((report["candidates"], report["holds"]), ([], []))
+        self.assertIn(warning, report["attention"])
+        self.assertIn(warning + "; write a grant for every READY card\n", err.getvalue())
+        # A permit that grants by `grant_ready`, or that grants cards, is not an empty permit.
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for other in (dict(permit, grant_ready=True),
+                          dict(permit, cards={"142/PK-1": dict(paths=["docs/a"], claims_left="none")})):
+                report = d.queue(self.args, other)
+                self.assertNotIn("EMPTY PERMIT", report["attention"])
+            self.assertEqual(err.getvalue(), "")
+        # The warning is attention, not a hold: the pass exits 0 and its record keeps the warning.
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report(
+            attention=[warning + "; write a grant for every READY card"], lines=[]))
+        self.args.execute.write_text(json.dumps(permit))
+        argv = ["task_dispatch.py", "--lane", "sm", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        saved = json.loads((self.args.state_dir / "passes" / "lane-sm.json").read_text())
+        self.assertEqual((code, saved["exit"], out.getvalue().count("EMPTY PERMIT")), (0, 0, 1))
+
     def test_empty_queue_changed_permit_refuses(self):
         self.stub(d, "current")
         path = self.args.execute
@@ -1326,6 +1382,145 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "archive it before a retry"):
             d.prepare("125/RS1.18", "START", permit, self.args)
 
+    # Gap: a holder the orchestrator claimed by hand that never started (Timeline Fit SWN-5b, 16 Dec).
+
+    HELD = "HELD [136] SWN-5b by timeline-fit-136-SWN-5b-e1 chat: none base: none state: unstarted act-on: 7766406779"
+    SWN = dict(paths=["astrid/a.py"], repo="banodoco/astrid-agent", claims_left="joined proof",
+               holder="timeline-fit-136-SWN-5b-e1")
+
+    def test_a_reserved_first_start_takes_no_free_slot_but_a_per_tick_start(self):
+        reserved = ("136", "SWN-5b", "EMBER")
+        lines = [self.HELD, "ADMIT START [136] PG-5"]
+        # The lane's one open writer is that holder: no fresh claim fits, the first start still does.
+        self.assertEqual(d.admissions(lines, 136, 1, 2, [], [reserved]), [reserved])
+        self.assertEqual(d.admissions(lines, 136, 2, 1, [], [reserved]), [reserved])
+        self.assertEqual(d.admissions(lines, 136, 2, 2, [], [reserved]), [reserved, ("136", "PG-5", "START")])
+        self.assertEqual(d.admissions(lines, None, None, None, [], [reserved, ("137", "R", "START")]),
+                         [reserved, ("137", "R", "START"), ("136", "PG-5", "START")])
+        self.assertEqual(d.admissions(lines, 137, None, None, [], [reserved]), [])
+        self.assertEqual(d.admissions(["CHECK [136] SWN-5b: RESERVATION mismatch"] + lines, 136, None, None,
+                                      [], [reserved]), [])
+        # A held card admits nothing unless a grant names its holder.
+        self.assertEqual(d.admissions(lines, 136, 2, 2), [("136", "PG-5", "START")])
+
+    def test_queue_admits_only_the_unstarted_holder_its_grant_names(self):
+        started = self.HELD.replace("chat: none base: none state: unstarted", "chat: ember:1 base: abcdef state: active")
+        lines = self.empty_lane([136], [[self.HELD], [self.HELD], [started], [self.HELD], [self.HELD]])
+        self.args.lane = "timeline-fit"
+        table = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                 "| --- | --- | --- | --- | --- | --- |\n"
+                 "| SWN-5b Shot windows | N | — | a.py | pytest | [ ] holder: timeline-fit-136-SWN-5b-e1 |\n")
+        self.stub(d, "plan_tasks", table)
+        permit = dict(self.permit, cards={"136/SWN-5b": dict(self.SWN)})
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [("136", "SWN-5b", "START")])
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [("136", "SWN-5b", "EMBER")])
+        # A holder that already started, or a grant naming another holder, admits nothing.
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [])
+        permit["cards"]["136/SWN-5b"]["holder"] = "timeline-fit-136-SWN-5b-e9"
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [])
+        permit["cards"]["136/SWN-5b"]["holder"] = "timeline-fit-136-SWN-5b-e1"
+        # An independent review due on the plan stops this author like any other.
+        lines.side_effect = lambda ws, args: args.attention.append("REVIEW [136] RS due") or [self.HELD]
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["holds"]), ([], ["Plan 136 awaits independent review"]))
+
+    def reserved_setup(self, **grant):
+        holder = "dependable-125-RS1.18-e1"
+        self.retry_setup(chain=(holder,))
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")],
+                                               number=125))
+        self.permit["cards"]["125/RS1.18"].update(holder=holder, **grant)
+        self.held.return_value = holder
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_board_posts", [])
+        self.stub(d, "board_orchestrators", set())
+        self.unstarted = self.stub(d.dev, "_dev_holder_states", [
+            dict(card=self.spec.card, holder=holder, state="unstarted", chat=None, base=None)])
+        return holder
+
+    def test_first_start_under_the_reserved_holder_keeps_every_guard(self):
+        holder = self.reserved_setup()
+        main = self.git("rev-parse", "main")
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.expected_base, job.retry_tip), (holder, True, main, ""))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        unstarted = list(self.unstarted.return_value)
+        # The named holder is the board's last and open holder, and no worker of it ever started.
+        self.chain.return_value = [(holder, 1), ("dependable-125-RS1.18-e2", 2)]
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.chain.return_value = [(holder, 1)]
+        self.held.return_value = None
+        with self.assertRaisesRegex(ValueError, "board no longer holds"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = holder
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="active")]
+        with self.assertRaisesRegex(ValueError, "already started"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.unstarted.return_value = unstarted
+        # A receipt showing a started worker, or an earlier holder still active, refuses; a claim that never
+        # started does not.
+        state = self.args.state_dir
+        prior = replace(self.job, holder=holder)
+        d.record(state, prior, "RUNNING")
+        with self.assertRaisesRegex(ValueError, f"{holder} receipt is RUNNING"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (state / (holder + ".json")).unlink()
+        d.record(state, replace(self.job, holder="dependable-125-RS1.18-e0"), "RECONCILE")
+        with self.assertRaisesRegex(ValueError, "dependable-125-RS1.18-e0 receipt is RECONCILE"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (state / "dependable-125-RS1.18-e0.json").unlink()
+        d.record(state, prior, "CLAIMED", progress="progress-url")
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder, holder)
+        (state / (holder + ".json")).unlink()
+        # A grant names either a released holder or a reserved one, by name; a task branch already pushed refuses.
+        grant = self.permit["cards"]["125/RS1.18"]
+        grant["retry_after"] = holder
+        with self.assertRaisesRegex(ValueError, "not both"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del grant["retry_after"]
+        grant["holder"] = 1
+        with self.assertRaisesRegex(ValueError, "must name the reserved holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["holder"] = holder
+        self.preserve()
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_a_reserved_first_start_claims_nothing_and_reserves_no_path_against_itself(self):
+        self.stub(d, "current")
+        reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", paths=("docs/one",),
+                        spec=replace(self.spec, card="R1.1"))
+        # An earlier pass claimed the reserved holder and stopped before launching: its receipt is not a writer.
+        d.record(self.args.state_dir, reserved, "CLAIMED", progress="progress-url")
+        self.report.update(candidates=[("125", "RS1.18", "EMBER"), ("125", "R1.1", "EMBER")])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report))
+        self.stub(d, "prepare", side_effect=lambda key, *a: reserved if key == "125/RS1.18" else fresh)
+        check = self.stub(d, "check_holder")
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
+        progress_pr = self.stub(d, "progress_pr", side_effect=lambda jobs, change, transition: (
+            transition(None, "progress-branch") or "progress-url"))
+        run = self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual((report["skipped"], report["progress"]), ([], "progress-url"))
+        # Only the fresh claim is claimed and opens a progress PR; the reserved start is only verified.
+        progress_pr.assert_called_once()
+        self.assertEqual([j.holder for j in progress_pr.call_args.args[0]], [fresh.holder])
+        self.assertEqual([c.args[1:] for c in invoke.call_args_list], [("task-claim", [fresh.spec.plan, fresh.spec.card,
+                                                                      "--session", "deploy", "--holder", fresh.holder])])
+        self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
+        self.assertEqual([c.args[0].holder for c in run.call_args_list], [reserved.holder, fresh.holder])
+        rows = {r["holder"]: r["status"] for r in d.receipts(self.args.state_dir)}
+        self.assertEqual(rows, {reserved.holder: "CLAIMED", fresh.holder: "CLAIMED"})
+        # A pass of reserved starts alone opens no progress PR.
+        self.report["candidates"] = [("125", "RS1.18", "EMBER")]
+        progress_pr.reset_mock()
+        report = d.tick(self.args)
+        self.assertEqual((report["skipped"], "progress" in report), ([], False))
+        progress_pr.assert_not_called()
+
     def test_a_rerun_refuses_a_changed_permit_or_brief(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
         environ.start()
@@ -1639,6 +1834,95 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+
+class CleanForwardTests(unittest.TestCase):
+    """`clean_forward` on real Git: a worker's task branch integrated onto a destination that moved."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.remote = home / "remote.git"
+        self.clone = home / "clone"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.clone)], check=True)
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "core.hooksPath", "/dev/null")
+        self.git("remote", "add", "origin", str(self.remote))
+        self.base = self.commit(dict(a="one\ntwo\nthree\nfour\n", b="base\n", c="base\n"), "base", start=None)
+        self.spec = fixtures.EmberRunnerTests()._spec()
+        self.branch = f"refs/heads/task/{self.spec.plan}/{self.spec.card}"
+        patches = [patch.object(d.runner, name, value) for name, value in (
+            ("_fetch_origin", lambda *a: None), ("automatic_focus", lambda *a: False),
+            ("records_proof_route", lambda *a: False))]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", str(cwd or self.clone), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(self, files, message, start="main"):
+        """A commit that changes `files` (a path to text, or None to delete) on top of `start`."""
+        if start:
+            self.git("checkout", "-q", "--detach", start)
+        for path, text in files.items():
+            if text is None:
+                (self.clone / path).unlink()
+            else:
+                (self.clone / path).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
+
+    def integrate(self, worker, target):
+        """Push the worker's `head` and the destination's `target`, then integrate the former onto the latter."""
+        head, landed = self.commit(worker, "worker", self.base), self.commit(target, "landing", self.base)
+        self.git("push", "-q", "--force", "origin", f"{head}:{self.branch}", f"{landed}:refs/heads/main")
+        self.stub_remote = patch.object(d, "remote_base", lambda *a: landed)
+        self.stub_remote.start()
+        self.addCleanup(self.stub_remote.stop)
+        merge, _ = d.clean_forward(self.clone, self.spec, self.base, head, landed, lambda: None)
+        self.assertEqual(self.git("ls-remote", "origin", self.branch).split()[0], merge)
+        return merge, head, landed
+
+    def test_the_merge_adds_exactly_the_workers_change_to_the_moved_destination(self):
+        merge, head, landed = self.integrate(dict(a="ONE\ntwo\n"), dict(b="landed\n"))
+        self.assertEqual([self.git("show", f"{merge}:{p}") for p in ("a", "b")],
+                         [self.git("show", f"{head}:a"), self.git("show", f"{landed}:b")])
+        raw = ("diff", "--raw", "--no-abbrev")
+        self.assertEqual(self.git(*raw, landed, merge), self.git(*raw, self.base, head))
+
+    def test_a_path_both_sides_changed_identically_does_not_refuse(self):
+        """Timeline Format E1 (16 Dec): five files the destination already carried in the same form."""
+        merge, head, landed = self.integrate(dict(a="same\n", b="worker\n"), dict(a="same\n", c="landed\n"))
+        # `a` is already on the destination exactly as the worker wrote it: the merge adds only `b`.
+        self.assertEqual(self.git("diff", "--name-only", landed, merge), "b")
+        self.assertEqual(self.git("show", f"{merge}:a"), self.git("show", f"{head}:a"))
+        merge, _, landed = self.integrate(dict(c=None), dict(c=None, b="landed\n"))  # both deleted it
+        self.assertEqual(self.git("diff", "--name-only", landed, merge), "")
+
+    def test_a_true_overlap_still_refuses_even_when_the_text_merges_cleanly(self):
+        """The worker changed the first line and the destination the last: Git merges the text, the
+        guard still refuses the shared path."""
+        head = self.commit(dict(a="ONE\ntwo\nthree\nfour\n", b="worker\n"), "worker", self.base)
+        landed = self.commit(dict(a="one\ntwo\nthree\nFOUR\n"), "landing", self.base)
+        # Git itself merges the two edits cleanly: only the guard stands between the branches.
+        self.assertRegex(self.git("merge-tree", "--write-tree", landed, head), r"^[0-9a-f]{40}$")
+        self.git("push", "-q", "--force", "origin", f"{head}:{self.branch}", f"{landed}:refs/heads/main")
+        with patch.object(d, "remote_base", lambda *a: landed), self.assertRaisesRegex(
+                ValueError, "both sides changed a, inspect the shared paths"):
+            d.clean_forward(self.clone, self.spec, self.base, head, landed, lambda: None)
+        self.assertEqual(self.git("ls-remote", "origin", self.branch).split()[0], head)
+
+    def test_nothing_to_integrate_refuses(self):
+        self.git("push", "-q", "--force", "origin", f"{self.base}:{self.branch}")
+        with patch.object(d, "remote_base", lambda *a: self.base), self.assertRaisesRegex(
+                ValueError, "integration changes the worker delta"):
+            d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
 
 
 if __name__ == "__main__":

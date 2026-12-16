@@ -53,6 +53,7 @@ class Job:
     timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
     managed_profile: str = ""
     also: tuple = ()  # One job per other repository of a card that spans several (the grant's `also`).
+    reserved: bool = False  # A first start under the holder's own reservation: claimed already, never started.
 
     @property
     def repositories(self):
@@ -453,6 +454,12 @@ def attempt_rows(row):
     return [row, *(row.get("also") or {}).values()]
 
 
+def never_started(row):
+    """Whether a receipt shows that no worker of its holder ever started, in its repository or any
+    other one (`also`): claimed at most, never RUNNING."""
+    return all(r["status"] in {"CLAIMING", "CLAIMED"} for r in attempt_rows(row))
+
+
 def child_store(folder, job, repo):
     """Persist one other repository's row inside its holder's receipt."""
     def store(entry):
@@ -587,7 +594,11 @@ def authorize_refresh(args, permit, spec):
 
 
 def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
-    """Update only the task ref. Require exactly the original file delta on a newer destination."""
+    """Update only the task ref. Require exactly the original file delta on a newer destination.
+
+    Both deltas are read from the merge base: a path only the destination changed stays as the
+    destination has it, one both changed identically is already there, and the merge must add
+    exactly what the worker wrote everywhere else. A path both changed differently refuses."""
     branch = f"refs/heads/task/{spec.plan}/{spec.card}"
 
     def git(*args):
@@ -600,10 +611,35 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
         tree = git("merge-tree", "--write-tree", target, head)
     except subprocess.CalledProcessError:
         raise ValueError("merge conflict, inspect both branches before resolving") from None
+
     diff = ("diff", "--raw", "--no-abbrev", "--no-renames", "-z")
-    original = git(*diff, base, head)
-    if not original or original != git(*diff, target, tree):
-        raise ValueError("integration changes the worker delta, inspect shared paths")
+
+    def delta(*revisions):
+        """{path: (old mode, new mode, old sha, new sha, status)} of one raw diff between two trees."""
+        found, fields = {}, None
+        for token in git(*diff, *revisions).split("\0"):
+            if token.startswith(":"):
+                fields = token.split()[1:]
+            elif fields:
+                found[token], fields = tuple(fields), None
+        return found
+
+    worker, landed, merged = delta(base, head), delta(base, target), delta(target, tree)
+    shared, altered = [], sorted(set(merged) - set(worker))
+    for path, change in worker.items():
+        if path not in landed:  # Only the worker changed it: the merge must add exactly that change.
+            if merged.get(path) != change:
+                altered.append(path)
+        elif landed[path][1:] == change[1:]:  # Both wrote the same content: the destination has it already.
+            if path in merged:
+                altered.append(path)
+        else:
+            shared.append(path)
+    if not worker or altered:
+        raise ValueError("integration changes the worker delta, inspect shared paths: " + ", ".join(altered))
+    if shared:
+        raise ValueError("both sides changed " + ", ".join(sorted(shared))
+                         + ", inspect the shared paths before integrating")
     message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
     if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
         selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
@@ -1139,9 +1175,10 @@ def queue(args, permit=None, *, snapshot=None):
     if not dev._dev_split_active_plans(ws, plans)[0]:
         result["holds"].append("no active plan in this lane")
         return result
-    routes = {}
+    routes, ready = {}, []
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
+        ready.append((number, card))
         if permit is None:
             routes[str(number), card] = route
         # Otto collects each plan's review signals before allocating starts.
@@ -1178,7 +1215,16 @@ def queue(args, permit=None, *, snapshot=None):
     if result["mode"] != "programmatic":
         result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
         return result
-    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
+    if permit is not None and not permit["cards"] and permit.get("grant_ready") is not True and ready:
+        # An empty permit while READY cards wait is a lane fault, not a queue state (R70). Say so
+        # loudly; the pass itself still succeeds.
+        warning = f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): " + ", ".join(
+            f"{number}/{card}" for number, card in ready)
+        result["attention"].append(warning)
+        print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
+    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
+              reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
+                               result["attention"]) if permit is not None else ())
     if snapshot is not None:
         snapshot.limits = limits
     result["candidates"] = admissions(lines, *limits)
@@ -1212,11 +1258,52 @@ def landing_title(tasks_text, card):
 
 
 def landing_card(ws, number, card):
+    text = plan_tasks(ws, number)
+    return bool(text) and landing_title(text, card)
+
+
+def plan_tasks(ws, number):
+    """The tasks.md of plan `number` in this checkout, or None when the workspace has no such plan."""
     try:
         folder = dev._dev_project(ws, str(int(number)))
     except ValueError:
-        return False
-    return landing_title((Path(ws.root) / folder / "tasks.md").read_text(encoding="utf-8"), card)
+        return None
+    return (Path(ws.root) / folder / "tasks.md").read_text(encoding="utf-8")
+
+
+def card_route(ws, number, card):
+    """The card's Route cell (N, X or S) in its plan's tasks.md, as `task ready` admits it."""
+    text = plan_tasks(ws, number) or ""
+    row = next((r for r in dev._dev_rows(text) if r.task_id == card), None)
+    return row.route.strip().upper() if row else ""
+
+
+# A holder the board still holds that no start has acknowledged (`task ready --lane`, `task ready --free`).
+UNSTARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: none base: none state: unstarted act-on: \S+")
+
+
+def reserved_starts(permit, lines, ws, ember, plan, attention):
+    """(plan, card, admission) of each holder that never started and that its card's grant names
+    (`holder`): the pass then starts it under that reservation. `ember` is the lane's Ember switch:
+    the card keeps the admission its route gets as a new card, and a landing card stays with the
+    orchestrator."""
+    found = []
+    for line in lines:
+        m = UNSTARTED.fullmatch(line)
+        if not m or (plan and int(m[1]) != plan):
+            continue
+        grant = permit["cards"].get(f"{m[1]}/{m[2]}")
+        if not isinstance(grant, dict) or grant.get("holder") != m[3]:
+            continue
+        if landing_card(ws, m[1], m[2]):
+            note = f"LANDING [{m[1]}] {m[2]} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in attention:
+                attention.append(note)
+            continue
+        route = card_route(ws, m[1], m[2])
+        if route in ("N", "X", "S"):
+            found.append((m[1], m[2], "EMBER" if ember and route == "N" else "START"))
+    return found
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
@@ -1243,9 +1330,11 @@ def waiting_native(rows):
     return waiting
 
 
-def admissions(lines, plan, cap, per_tick, active=()):
+def admissions(lines, plan, cap, per_tick, active=(), reserved=()):
     # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
     # A None `cap` or `per_tick` is an uncapped lane (brief says no cap) and drops out of the minimum.
+    # `reserved` are first starts under holders the board already holds: each is counted in `busy`
+    # already, so it takes no free slot, only a per-tick start.
     holds = [line for line in lines if line.startswith("HELD ")]
     opened = [line for line in holds if any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES)]
     # A missing board acknowledgement cannot manufacture an extra slot.
@@ -1255,12 +1344,14 @@ def admissions(lines, plan, cap, per_tick, active=()):
         return []
     rooms = [room for room in (None if cap is None else cap - busy - resumes, per_tick) if room is not None]
     free = max(0, min(rooms)) if rooms else len(lines) + len(active) + 1
+    starts = per_tick if per_tick is not None else len(lines) + len(active) + 1
+    held = [c for c in reserved if not plan or int(c[0]) == plan][:starts]
     candidates = []
     for line in lines:
         m = re.fullmatch(r"ADMIT (EMBER|START) \[(\d+)\] ([A-Za-z0-9][A-Za-z0-9.-]*)", line)
         if m and (not plan or plan == int(m[2])):
             candidates.append((m[2], m[3], m[1]))
-    return candidates[:free]
+    return held + candidates[:max(0, min(free, starts - len(held)))]
 
 
 FREE_WINDOW_END = datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc)
@@ -1475,7 +1566,10 @@ def prepare(key, admission, permit, args):
             raise ValueError(f"local Codex does not advertise {model} at {effort}")
     clone = args.base_dir / spec.repo.split("/")[1]
     integrate = grant.get("integration") == "clean" and "base_sha" not in grant
-    retry = grant.get("retry_after")
+    retry, reserved = grant.get("retry_after"), grant.get("holder")
+    if retry is not None and reserved is not None:
+        raise ValueError("a grant names either retry_after (a released holder) or holder (a first start "
+                         "under an open reservation), not both")
     tip, base = start_point(grant, clone, spec, ctx, retry)
     board = dev._dev_board(ctx)
     chain = dev._dev_holder_chain(ctx, board, card)
@@ -1484,11 +1578,13 @@ def prepare(key, admission, permit, args):
         number = retry_number(ctx, board, key, chain, retry, args.state_dir)
         if retained(clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+    elif reserved is not None:
+        reserved_start(ctx, board, key, chain, reserved, args.state_dir)
     elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
     fork = fork_point(grant, clone, spec, tip, base, retry, integrate) if tip else ""
     ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
-    holder = f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
+    holder = reserved or f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
     children = []
     for subject, (repo, part) in zip(others, other_repositories(grant).items()):
         # Each other repository starts its own worker on its own task branch, under the same
@@ -1506,7 +1602,7 @@ def prepare(key, admission, permit, args):
                             child_fork, card_timeout(grant), permit.get("managed_profile", "")))
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
                proof_authority(permit, spec), config, key_env, modal_binding, tip, fork,
-               card_timeout(grant), permit.get("managed_profile", ""), tuple(children))
+               card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -1585,6 +1681,28 @@ def retry_number(ctx, board, key, chain, prior, state_dir):
             raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")
     numbers = [int(m[1]) for holder, _ in chain if (m := re.search(r"-e?(\d+)$", holder))]
     return max(numbers + [len(chain)]) + 1
+
+
+def reserved_start(ctx, board, key, chain, holder, state_dir):
+    """A first start under `holder`'s own reservation (the grant's `holder`): the card's last and
+    still-open holder on the board, one no worker of this state directory ever started, and no
+    earlier holder of the card still active. Everything else refuses as a retry would."""
+    plan, card = key.split("/")
+    if not isinstance(holder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", holder):
+        raise ValueError("holder must name the reserved holder, e.g. timeline-fit-136-SWN-5b-e1")
+    if not chain or chain[-1][0] != holder:
+        raise ValueError("holder must name the card's last holder on the board")
+    if dev._dev_open_reservation(ctx, board, card) != holder:
+        raise ValueError(f"the board no longer holds {card} for {holder}; claim it again before a first start")
+    states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
+                                    board_orchestrators(ctx), None)
+    if not any(s["card"] == card and s["holder"] == holder and s["state"] == "unstarted" for s in states):
+        raise ValueError(f"{holder} already started on the board; reconcile that attempt before any retry")
+    for row in receipts(state_dir):
+        if ((row["plan"], row["card"]) != (plan, card) or row["status"] not in ACTIVE
+                or row["holder"] == holder and never_started(row)):
+            continue
+        raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a first start")
 
 
 def retry_fork(clone, spec, tip, base):
@@ -1666,16 +1784,23 @@ def fast_forward(permit_digest):
 
 
 def claim(jobs, session, state_dir):
-    """One progress branch per pass. The board remains authoritative while the PR is open."""
+    """One progress branch per pass. The board remains authoritative while the PR is open.
+    A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass
+    only verifies that reservation, so a pass of such starts alone opens no progress PR."""
     def reserve(ws, branch):
         for job in jobs:
             s = job.spec
-            record(state_dir, job, "CLAIMING", progress=branch)
-            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
-            if not receipt.ok:
-                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+            record(state_dir, job, "CLAIMING", **({"progress": branch} if branch else {}))
+            if not job.reserved:
+                receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+                if not receipt.ok:
+                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
             check_holder(job)
-    return progress_pr(jobs, "reservations", reserve)
+    fresh = [job for job in jobs if not job.reserved]
+    if not fresh:
+        reserve(None, None)
+        return None
+    return progress_pr(fresh, "reservations", reserve)
 
 
 def progress_pr(jobs, change, transition):
@@ -2228,7 +2353,7 @@ def tick(args):
             return report
         # Every repository an active receipt wrote is reserved against later writers: a holder's
         # other repositories (`also`) as much as the first.
-        active = [dict(repo=r["repo"], paths=r["paths"])
+        active = [dict(repo=r["repo"], paths=r["paths"], holder=receipt["holder"])
                   for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
@@ -2241,8 +2366,11 @@ def tick(args):
             key = plan + "/" + card
             try:
                 job = prepare(key, target, permit, args)
-                if (folder / (job.holder + ".json")).exists():
+                if not job.reserved and (folder / (job.holder + ".json")).exists():
                     raise ValueError("prior receipt exists, reconcile before retry")
+                if job.reserved:
+                    # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
+                    active = [r for r in active if r["holder"] != job.holder]
                 if job.spec.lane != report["lane"]:
                     raise ValueError("plan points to a different lane")
                 if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
@@ -2275,9 +2403,11 @@ def tick(args):
             current_or_refresh(raw)
         check_permit(args, permit)
         try:
-            report["progress"] = claim(jobs, report["session"], folder)
+            progress = claim(jobs, report["session"], folder)
+            if progress:
+                report["progress"] = progress
             for job in jobs:
-                record(folder, job, "CLAIMED", progress=report["progress"])
+                record(folder, job, "CLAIMED", **({"progress": progress} if progress else {}))
         except Exception as exc:
             for job in jobs:
                 record(folder, job, "RECONCILE", reason=reason(exc))
