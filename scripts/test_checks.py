@@ -2,12 +2,14 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import astrid_dev
 import checks
@@ -836,6 +838,120 @@ class RetiredAgentSourcesTests(unittest.TestCase):
             (generated / "SKILL.md").write_text("Generated output.\n", encoding="utf-8")
             with patch.object(checks, "_catalog_ready", return_value=True):
                 self.assertEqual(checks._obsolete_sources(checks.Context(root)), [])
+
+
+class PackDispatchCheckTests(unittest.TestCase):
+    """`pack-pr-dispatch`: on 16 Dec 2026 Steerable Motion lost 14 of 42 cards to a brief whose venue
+    line named its pack repositories in prose and to plans recording no pack pin, while every check
+    passed and the lane saw only "nothing to start"."""
+    PIN = "1b18a647f70528076156d6b9867d4684bab0e148"
+    HEADER = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+              "| --- | --- | --- | --- | --- | --- |\n")
+    VENUE = "- **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks."
+    PACKS = "astrid-dev `main`, Steerable-Motion and poms_packs by pack PR"
+    CARDS = ("| RT-1 Stage a standalone workflow | N | R18-0 | poms_packs retake/pack.yaml | `python -m pytest -q tests/t.py` | [ ] |\n"
+             "| RT-3 Switch installed ownership | X | RT-1 | poms_packs retake/ and Steerable-Motion docs | `x` | [ ] waiting on RT-1 |\n"
+             "| RT-9 Landed and routed rows | N | — | poms_packs x | `x` | [x] landed |\n"
+             "| RT-8 Routed elsewhere | N | — | Steerable-Motion x | `x` | [~] routed to 91 |\n"
+             "| RT-7 Deferred | N | — | Steerable-Motion x | `x` | [ ] deferred to Release 19 |\n")
+
+    def setUp(self):
+        from types import SimpleNamespace
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        env = mock.patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"})
+        env.start()
+        self.addCleanup(env.stop)
+        # `_dev_context` reads a workspace's root and declared paths only.
+        workspace = SimpleNamespace(root=self.root, paths={"projects": self.root / "plans"})
+        load = mock.patch("otto.config.load_workspace", return_value=workspace)
+        load.start()
+        self.addCleanup(load.stop)
+        self.entry = next(entry for entry in checks.REGISTRY if entry.id == "pack-pr-dispatch")
+
+    def write(self, venue=VENUE, pins="", cards=CARDS, status="active"):
+        """A lane whose one plan routes two pack repositories by pack PR; `pins` is what its inputs.md
+        records beside the Run start."""
+        from test_lane_briefs import brief, plan_text
+        text = brief(lane="packs", releases="18", state="running", go="owner go", rows=(("90-pack", "18"),))
+        text = text.replace("astrid-dev `main` |", self.PACKS + " |")
+        if venue is not None:
+            text = text.replace("## Roles\n", f"## Roles\n\n{venue}\n")
+        brief_path = self.root / "releases/18/briefs/packs.md"
+        brief_path.parent.mkdir(parents=True, exist_ok=True)
+        brief_path.write_text(text, encoding="utf-8")
+        plan = self.root / "plans/90-pack"
+        plan.mkdir(parents=True, exist_ok=True)
+        (plan / "plan.md").write_text(plan_text(status), encoding="utf-8")
+        (plan / "inputs.md").write_text(
+            f"# Inputs\n\n**Run start:** Lane [packs](../../releases/18/briefs/packs.md): go.\n{pins}",
+            encoding="utf-8")
+        (plan / "tasks.md").write_text("# Tasks\n\n" + self.HEADER + cards, encoding="utf-8")
+
+    def errors(self):
+        return self.entry.run(checks.Context(self.root))
+
+    def test_registered_once_as_an_always_check(self):
+        entries = [entry for entry in checks.REGISTRY if entry.id == "pack-pr-dispatch"]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].trigger, "always")
+
+    def test_pinned_pack_cards_and_a_backticked_venue_line_pass(self):
+        self.write(pins=f"[pin](https://github.com/banodoco/Steerable-Motion/tree/{self.PIN})\n"
+                        f"| poms_packs | `{'d' * 40}` |\n")
+        self.assertEqual(self.errors(), [])
+        # A brief without the line is this check's silence: a card's explicit grant may record its venue.
+        self.write(venue=None, pins=f"[pin](https://github.com/banodoco/Steerable-Motion/tree/{self.PIN})\n"
+                                    f"| poms_packs | `{'d' * 40}` |\n")
+        self.assertEqual(self.errors(), [])
+
+    def test_an_open_card_naming_an_unpinned_pack_repository_fails_with_plan_card_and_fix(self):
+        self.write()
+        errors = self.errors()
+        self.assertEqual([error for error in errors if error.startswith("plans/90-pack/tasks.md")], [
+            "plans/90-pack/tasks.md: RT-1 names `poms_packs`, which the plan routes by pack PR, but "
+            "plans/90-pack/inputs.md records no single pinned revision for it, so a grant_ready pass refuses "
+            "the card; record one there: a link such as "
+            "https://github.com/banodoco/poms_packs/tree/<40-character commit>, or a table row "
+            "| poms_packs | `<40-character commit>` |",
+            "plans/90-pack/tasks.md: RT-3 names `Steerable-Motion`, `poms_packs`, which the plan routes by "
+            "pack PR, but plans/90-pack/inputs.md records no single pinned revision for them, so a grant_ready "
+            "pass refuses the card; record one for each there: a link such as "
+            "https://github.com/banodoco/steerable-motion/tree/<40-character commit>, or a table row "
+            "| Steerable-Motion | `<40-character commit>` |"])
+        # The same records pass once every open card's pack repository has its single pin.
+        self.write(pins=f"[pin](https://github.com/banodoco/Steerable-Motion/tree/{self.PIN})\n"
+                        f"| poms_packs | `{'d' * 40}` |\n")
+        self.assertEqual(self.errors(), [])
+        # Two pins of one repository are no single pin either.
+        self.write(cards=self.CARDS.split("\n")[0] + "\n",
+                   pins=f"[one](https://github.com/banodoco/poms_packs/tree/{'d' * 40}) "
+                        f"[two](https://github.com/banodoco/poms_packs/tree/{'e' * 40})\n")
+        self.assertEqual(len(self.errors()), 1)
+        # A done plan's cards are no cards to dispatch.
+        self.write(status="done")
+        self.assertEqual(self.errors(), [])
+
+    def test_a_venue_line_the_dispatcher_cannot_read_fails_naming_the_brief_and_its_fix(self):
+        # Steerable Motion's brief named its pack repositories in prose and a workflow file in backticks.
+        self.write(venue="- **Pack-PR proof venue:** the pack PR. Steerable-Motion and poms_packs have no "
+                         "release branch and no `focused-proof.yml` to dispatch.",
+                   pins=f"[pin](https://github.com/banodoco/Steerable-Motion/tree/{self.PIN})\n"
+                        f"| poms_packs | `{'d' * 40}` |\n")
+        self.assertEqual(self.errors(), [
+            "releases/18/briefs/packs.md: **Pack-PR proof venue:** names no repository the dispatcher can read "
+            "for Steerable-Motion and poms_packs, which Plan 90 routes by pack PR, so the dispatcher refuses "
+            "every card writing there (missing focused proof workflow or repository access); name each "
+            "repository in backticks on that Roles line, e.g. - **Pack-PR proof venue:** `Steerable-Motion` "
+            "and `poms_packs`, each proving on its own PR checks."])
+        # A repository the line leaves out is the lane's fault as much as one named unreadably.
+        self.write(venue="- **Pack-PR proof venue:** `poms_packs` proves on its own PR checks.",
+                   pins=f"[pin](https://github.com/banodoco/Steerable-Motion/tree/{self.PIN})\n"
+                        f"| poms_packs | `{'d' * 40}` |\n")
+        errors = self.errors()
+        self.assertEqual(len(errors), 1)
+        self.assertIn("names no repository the dispatcher can read for Steerable-Motion", errors[0])
 
 
 class GeneratedSkillsUntrackedTests(unittest.TestCase):

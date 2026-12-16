@@ -501,6 +501,84 @@ def _lane_briefs(context):
     return errors
 
 
+def _pack_card_closed(row):
+    """A row that is no card to dispatch: closed (`[x]`), routed elsewhere (`[~]`), declined, moved or
+    deferred to another plan or release (with or without its tick), or an observation carried to a
+    review (`_dev_task_ready_run` lists none of them)."""
+    progress = row.progress
+    after_tick = progress.partition("]")[2].strip() if progress.startswith("[") else progress
+    return (progress.startswith(("[x]", "[~]", "declined: ")) or progress == "Open"
+            or re.match(r"(?:moved|deferred) to\b", after_tick, re.I) is not None)
+
+
+def _listed(names):
+    """`a`, `a and b`, or `a, b and c`."""
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _pack_pr_dispatch(context):
+    """A lane's pack cards must be dispatchable before a pass refuses them (16 Dec 2026: Steerable
+    Motion lost 14 of 42 cards while every check passed): each repository a lane brief's plans route
+    by pack PR is read from the brief's **Pack-PR proof venue:** line, and each open card naming such
+    a repository belongs to a plan recording its pinned revision."""
+    from types import SimpleNamespace
+    import lifecycle
+    import task_dispatch as dispatch
+    from otto.config import load_workspace
+    from otto_dev import _dev_context
+    from ember_runner import pack_pr_route
+
+    root = context.root
+    try:
+        workspace = load_workspace(root, validate_registrations=False)
+    except (OSError, ValueError) as exc:
+        return [f"pack-pr dispatch: {exc}"]
+    errors, routed = [], {}
+    for path in sorted((root / PROJECTS).glob("*/plan.md")):
+        try:
+            ctx = _dev_context(workspace, SimpleNamespace(plan=path.parent.name))
+        except (ValueError, OSError):
+            continue  # An unreadable plan is another check's diagnostic.
+        route = pack_pr_route(ctx)
+        if ctx.fields["Status"] in lifecycle.terminal() or not route:
+            continue
+        if ctx.lane_path is not None:
+            routed.setdefault(ctx.lane_path.as_posix(), {})[ctx.number] = route
+        inputs = (ctx.path / "inputs.md").as_posix()
+        for row in ctx.rows:
+            if _pack_card_closed(row):
+                continue
+            unpinned = dispatch.unpinned_pack_repositories(ctx, row)
+            if unpinned:
+                names = ", ".join(f"`{route[repo]}`" for repo in unpinned)
+                errors.append(f"{(ctx.path / 'tasks.md').as_posix()}: {row.task_id} names {names}, which the plan routes "
+                               f"by pack PR, but {inputs} records no single pinned revision for "
+                               f"{'it' if len(unpinned) == 1 else 'them'}, so a grant_ready pass refuses the card; "
+                               f"{dispatch.pin_record(ctx, unpinned)}")
+    for path in sorted((root / RELEASES).glob("*/briefs/*.md")):
+        relative = path.relative_to(root).as_posix()
+        plans = routed.get(relative)
+        if not plans:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if not dispatch.venue_values(text):
+            continue
+        venues = dispatch.pack_pr_venues(text)
+        route = {repo: name for names in plans.values() for repo, name in names.items()}
+        missing = sorted(name for repo, name in route.items() if repo not in venues)
+        if missing:
+            numbers = _listed(str(number) for number in sorted(plans))
+            errors.append(f"{relative}: **Pack-PR proof venue:** names no repository the dispatcher can read for "
+                           f"{_listed(missing)}, which Plan{'s' if len(plans) != 1 else ''} {numbers} route"
+                           f"{'' if len(plans) != 1 else 's'} by pack PR, so "
+                           f"the dispatcher refuses every card writing there (missing focused proof workflow or "
+                           f"repository access); name each repository in backticks on that Roles line, e.g. "
+                           f"- **Pack-PR proof venue:** {_listed(f'`{name}`' for name in sorted(set(route.values())))}, "
+                           f"each proving on its own PR checks.")
+    return errors
+
+
 def _strategy_consistency(context):
     from check_docs import read, STRATEGY, strategy_errors
     root = context.root
@@ -908,6 +986,7 @@ REGISTRY: tuple[Check, ...] = (
     Check('review-limits', 'always', "Require every active plan's review rows to state a maximum and its Review rounds line to be agreed", _review_limits),
     Check('task-table-integrity', 'pr', "Require active and queued plans' task tables to be whole: no hidden, malformed or duplicate rows", _task_table_integrity),
     Check('lane-briefs', 'always', 'Validate lane briefs: shape, plans, releases, active lanes and Run start pointers', _lane_briefs),
+    Check('pack-pr-dispatch', 'always', "Require each pack-PR repository a lane routes to be read from its brief's proof venue line and pinned for every open card naming it", _pack_pr_dispatch),
     Check('strategy-consistency', 'always', 'Validate strategy structure and release kinds', _strategy_consistency),
     Check('catalog-paths', 'always', 'Validate catalog paths', _catalog_paths),
     Check('gap-structure', 'always', 'Validate gap structure', _gap_structure),

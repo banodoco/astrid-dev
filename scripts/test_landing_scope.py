@@ -88,6 +88,13 @@ class ScopeParsingTests(unittest.TestCase):
             None: ["CHANGELOG.md", "runtime_protocol/service.py"],
             "astrid-runtime": ["config/astrid-app.json", "tests/", "tests/fixtures/*.json"]})
 
+    def test_plain_repository_names_are_read_outside_backticks_only(self):
+        self.assertEqual(ls.plain_repositories("astrid-agent `a.py`; App prose, astrid-pinokio and VibeComfy; "
+                                              "`astrid-runtime`"),
+                         ["astrid-agent", "astrid-pinokio", "VibeComfy"])
+        self.assertEqual(ls.plain_repositories("astrid-dev#3031, astrid-app.json, astrid-runtime2 and VibeComfy2"), [])
+        self.assertEqual(ls.plain_repositories("VibeComfy then astrid-agent then VibeComfy"), ["VibeComfy", "astrid-agent"])
+
     def test_directory_and_glob_patterns(self):
         self.assertTrue(ls.in_scope("tests/a/b.py", ["tests/"]))
         self.assertTrue(ls.in_scope("tests/fixtures/x.json", ["tests/fixtures/*.json"]))
