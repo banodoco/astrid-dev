@@ -1083,13 +1083,13 @@ class TaskDispatchTests(unittest.TestCase):
             d.current_or_refresh(b"{}")
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
-        # A count that is not a number counts as none, with a warning: the checkout refreshes.
+        # A count that is not a number counts as none: the checkout refreshes. A pass warns once,
+        # where it first reads its count; this read, before a fast-forward, is quiet.
         d.os.environ[d.REFRESH_ENV] = "x"
         err = io.StringIO()
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
             d.current_or_refresh(b"{}")
-        warning, rerun = err.getvalue().splitlines()
-        self.assertEqual(warning, "ASTRID_DISPATCH_REFRESHES='x' is not a number of refreshes, counting 0")
+        rerun, = err.getvalue().splitlines()
         self.assertTrue(rerun.endswith(", rerunning (1/3)"), rerun)
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
         d.current()  # The rerun finds the checkout at main.
@@ -1201,6 +1201,32 @@ class TaskDispatchTests(unittest.TestCase):
         # The warning precedes the pass's own lines.
         self.assertEqual(err.getvalue().splitlines()[0],
                          "ASTRID_DISPATCH_REFRESHES='x' is not a number of refreshes, counting 0")
+
+    def test_a_negative_refresh_count_is_malformed(self):
+        """A count below 0 is malformed, like one that is not a number: it counts as none, with
+        one warning per pass. It used to pass as a number, so the fast-forward re-executed with `0`
+        and the rerun reported no controller although HEAD had moved."""
+        c = self.controller()
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        for raw in ("-1", "x"):
+            before, tip = c.head(), c.land()
+            d.os.environ[d.REFRESH_ENV] = raw
+            err = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                d.main()
+            self.assertEqual(err.getvalue().splitlines(), [
+                f"{d.REFRESH_ENV}={raw!r} is not a number of refreshes, counting 0",
+                f"controller fast-forwarded {before[:12]}..{tip[:12]}, rerunning (1/3)"])
+            self.assertEqual((c.head(), c.execs.call_args[0][2][d.REFRESH_ENV]), (tip, "1"))
+        # The rerun counts that fast-forward, so it reports the controller it ran on.
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        d.os.environ[d.REFRESH_ENV] = c.execs.call_args[0][2][d.REFRESH_ENV]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())["controller"]), (0, dict(head=c.head(), refreshed=1)))
 
     def test_dirty_diverged_ahead_detached_or_operator_checkouts_still_refuse(self):
         c = self.controller()

@@ -2099,16 +2099,22 @@ class RefreshDeferred(Exception):
     has pulled."""
 
 
-def refresh_count():
+def refresh_count(warn=True):
     """How many times this command has fast-forwarded its own checkout. Only the rerun sets
-    ASTRID_DISPATCH_REFRESHES. A value that is not a number counts as none, with a warning: the
-    scheduler's environment never fails a pass that has already run."""
+    ASTRID_DISPATCH_REFRESHES. A value that is not a number, or is below 0, counts as none, with a
+    warning: the scheduler's environment never fails a pass that has already run. A pass reads its
+    count first, in `main`, and warns there; the read before a fast-forward is quiet, so one pass
+    warns once."""
     done = os.environ.get(REFRESH_ENV, "0")
     try:
-        return int(done)
+        count = int(done)
     except ValueError:
+        count = -1
+    if count >= 0:
+        return count
+    if warn:
         print(f"{REFRESH_ENV}={done!r} is not a number of refreshes, counting 0", file=sys.stderr, flush=True)
-        return 0
+    return 0
 
 
 def refreshed(done):
@@ -2147,7 +2153,7 @@ def fast_forward(permit_digest):
     tip = dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")
     if not tip or tip == head:
         return
-    done = refresh_count()
+    done = refresh_count(warn=False)  # A pass already warned: it reads its count first.
     if done >= REFRESH_LIMIT:
         raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
     command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
@@ -2918,8 +2924,8 @@ def main():
         elif args.bind_proof:
             report = bind_proof(args)
         else:
-            # Read before the pass runs: a value that is not a number must not fail a pass that has
-            # already run.
+            # Read before the pass runs: a malformed value must not fail a pass that has already
+            # run, and a pass warns about it once, here.
             done = refresh_count()
             report = tick(args)
             report.update(refreshed(done))
