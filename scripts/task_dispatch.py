@@ -2099,12 +2099,23 @@ class RefreshDeferred(Exception):
     has pulled."""
 
 
-def refreshed():
+def refresh_count():
+    """How many times this command has fast-forwarded its own checkout. Only the rerun sets
+    ASTRID_DISPATCH_REFRESHES. A value that is not a number counts as none, with a warning: the
+    scheduler's environment never fails a pass that has already run."""
+    done = os.environ.get(REFRESH_ENV, "0")
+    try:
+        return int(done)
+    except ValueError:
+        print(f"{REFRESH_ENV}={done!r} is not a number of refreshes, counting 0", file=sys.stderr, flush=True)
+        return 0
+
+
+def refreshed(done):
     """What a pass reports when the dispatcher itself fast-forwarded its checkout onto new code:
     the HEAD it then ran on, and how many of its own fast-forwards it took. A scheduler that
     compares the checkout's HEAD before and after a pass takes `head` as its next snapshot. That
     change is the pass's own, made to origin main before anything was claimed: never a mismatch."""
-    done = int(os.environ.get(REFRESH_ENV, "0"))
     return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
 
 
@@ -2136,10 +2147,8 @@ def fast_forward(permit_digest):
     tip = dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")
     if not tip or tip == head:
         return
-    done = os.environ.get(REFRESH_ENV, "0")
-    if not done.isdigit():
-        raise ValueError(f"{REFRESH_ENV}={done!r} is not a number of refreshes")
-    if int(done) >= REFRESH_LIMIT:
+    done = refresh_count()
+    if done >= REFRESH_LIMIT:
         raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
     command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
     target = command("git", "rev-parse", "refs/remotes/origin/main")
@@ -2151,12 +2160,12 @@ def fast_forward(permit_digest):
     if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
         raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
     print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
-          f"({int(done) + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
+          f"({done + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
     sys.stdout.flush()
     # The same interpreter options, script and arguments. Only the refresh count changes.
     original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
     os.execve(sys.executable, [sys.executable, *original[1:]],
-              dict(os.environ, **{REFRESH_ENV: str(int(done) + 1), REFRESH_PERMIT_ENV: permit_digest}))
+              dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
 
 
 def claim(jobs, session, state_dir):
@@ -2892,6 +2901,7 @@ def main():
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
+    done = 0  # A pass reads its own refresh count first; one that fails below still reports it.
     try:
         if relaying:
             report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
@@ -2908,24 +2918,28 @@ def main():
         elif args.bind_proof:
             report = bind_proof(args)
         else:
+            # Read before the pass runs: a value that is not a number must not fail a pass that has
+            # already run.
+            done = refresh_count()
             report = tick(args)
-            report.update(refreshed())
+            report.update(refreshed(done))
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
                    or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
-        print(json.dumps({"deferred": "admission busy, retry next pass"}))
+        print(json.dumps({"deferred": "admission busy, retry next pass", **refreshed(done)}))
         # A bind is one explicit command: its caller must learn that it did not run.
         return 2 if args.bind_proof else 0
     except RefreshDeferred as exc:
         # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
         # pass: the next one retries, and the last complete pass record stays.
-        print(json.dumps({"deferred": str(exc), **refreshed()}))
+        print(json.dumps({"deferred": str(exc), **refreshed(done)}))
         return 0
     except Exception as exc:
-        report = {"error": reason(exc), "action": "reconcile before retry"}
+        # A failed pass names the checkout it ran on too, so a scheduler re-snapshots it as well.
+        report = {"error": reason(exc), "action": "reconcile before retry", **refreshed(done)}
         code = 2
     for line in refusal_lines(report.get("skipped", ())):
         print(line, file=sys.stderr, flush=True)
