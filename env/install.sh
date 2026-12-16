@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full multi-repository setup. Product-only installs use dev-setup.sh directly.
 set -euo pipefail
-unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY
+unset META_API_KEY MODAL_PROXY_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 dev="$(dirname "$here")"
 workspace="${ASTRID_WORKSPACE:-$(dirname "$dev")}"

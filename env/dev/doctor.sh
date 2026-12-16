@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local preflight. No inference, remote checks, workspace changes or service starts.
 set -euo pipefail
-unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL
+unset META_API_KEY MODAL_PROXY_TOKEN
 here="$(dirname -- "$(readlink -f -- "$0")")"
 workspace="${ASTRID_WORKSPACE:?missing workspace}"
 profile="${2:-${here##*/}}"

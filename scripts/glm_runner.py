@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one attempt on GLM or DeepSeek Flash via Modal through oh-my-pi (omp), inside a spend ceiling.
+"""Run one attempt on Modal through oh-my-pi (omp), inside a spend ceiling.
 
 One call is one attempt on one isolated worktree. The runner:
 
@@ -11,13 +11,9 @@ One call is one attempt on one isolated worktree. The runner:
 3. settles the reservation from the token usage the run reports, or marks it
    uncertain (which holds every later attempt until someone reconciles it).
 
-The endpoint and model come from ``GLM_BASE_URL`` and ``GLM_MODEL`` (or
-``--base-url`` / ``--model``); the ``deepseek-flash`` route preset (owner,
-16 Dec 2026) uses the same endpoint and key with its own model ID, so GLM
-stays the extra-hard route and DeepSeek Flash carries the cards Muse Ember
-can no longer start for free. The key is passed to omp by environment
-variable name only (``MODAL_PROXY_TOKEN``); it never appears in a file,
-argument or log written here.
+The defaults come from the same OMP catalog the Codex installer publishes.
+The key is passed to omp by environment variable name only
+(``MODAL_PROXY_TOKEN``). It never appears in a file, argument or log written here.
 
 The runner never commits, pushes, posts or retries. The caller (the
 orchestrator) checks scope, commits, proves and records the holder's result.
@@ -39,35 +35,32 @@ from dataclasses import dataclass
 from pathlib import Path
 
 KEY_ENV = "MODAL_PROXY_TOKEN"
-PROVIDER = "modal-glm"
-# USD per million tokens (Lead, 12 Dec 2026). Cached input is charged as input.
-INPUT_PER_M = 1.40
-OUTPUT_PER_M = 4.40
-# The DeepSeek Flash route (owner, 16 Dec 2026): same Modal endpoint and key
-# as GLM, its own model ID. No DeepSeek price is recorded in this repository
-# (agent-tests, Dec 2026), so its rates are provisional at the GLM rate, a
-# conservative upper bound, until the provider's bill records the real ones.
-DEEPSEEK_FLASH_MODEL_ID = "peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct"
-MANAGED_DEEPSEEK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+CATALOG = json.loads((Path(__file__).resolve().parents[1] / "env/codex/modal-models.json").read_text())["providers"]
 
 
 @dataclass(frozen=True)
 class Route:
     provider: str
-    display: str
     attempt_prefix: str
-    input_per_m: float
-    output_per_m: float
-    short: str  # Name used in the uncertain-charge hold message.
+    short: str
+
+    @property
+    def config(self) -> dict:
+        return CATALOG[self.provider]
+
+    @property
+    def model(self) -> dict:
+        model, = self.config["models"]
+        return model
 
 
 ROUTES = {
-    "glm": Route(PROVIDER, "GLM via Modal", "glm-", INPUT_PER_M, OUTPUT_PER_M, "GLM"),
-    "deepseek-flash": Route("modal-deepseek-flash", "DeepSeek V4.1 Flash via Modal",
-                            "deepseek-", INPUT_PER_M, OUTPUT_PER_M, "DeepSeek Flash"),
+    "glm": Route("modal", "glm-", "GLM"),
+    "deepseek-flash": Route("modal-deepseek", "deepseek-", "DeepSeek Flash"),
+    "kimi": Route("modal-kimi", "kimi-", "Kimi"),
+    "qwen4": Route("modal-qwen4", "qwen4-", "Qwen4"),
 }
-GLM_ROUTE = ROUTES["glm"]
-DEEPSEEK_FLASH_ROUTE = ROUTES["deepseek-flash"]
+MANAGED_DEEPSEEK_MODEL = ROUTES["deepseek-flash"].model["id"]
 
 
 def route_spec(route: str) -> Route:
@@ -75,6 +68,8 @@ def route_spec(route: str) -> Route:
         return ROUTES[route]
     except KeyError:
         raise ValueError(f"unknown route {route!r}; expected one of {', '.join(sorted(ROUTES))}") from None
+
+
 DEFAULT_RESERVE = 10.0
 DEFAULT_TIMEOUT = 45 * 60
 PASSTHROUGH_ENV = ("PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
@@ -159,14 +154,8 @@ def reconcile(ledger: Path, attempt_id: str, charge: float, note: str) -> None:
 
 def models_yaml(base_url: str, model: str, route: str = "glm") -> str:
     spec = route_spec(route)
-    # JSON is valid YAML, which avoids quoting surprises in URLs and IDs.
-    return json.dumps({"providers": {spec.provider: {
-        "baseUrl": base_url, "api": "openai-responses", "apiKey": KEY_ENV, "authHeader": True,
-        "models": [{"id": model, "name": spec.display, "reasoning": True,
-                    "contextWindow": 200000, "maxTokens": 32000,
-                    "cost": {"input": spec.input_per_m, "output": spec.output_per_m,
-                             "cacheRead": spec.input_per_m, "cacheWrite": spec.input_per_m}}],
-    }}}, indent=2) + "\n"
+    provider = dict(spec.config, baseUrl=base_url, models=[dict(spec.model, id=model)])
+    return json.dumps({"providers": {spec.provider: provider}}, indent=2) + "\n"
 
 
 @dataclass
@@ -210,9 +199,13 @@ def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
 
 
 def charge_for(usage: dict, route: str = "glm") -> float:
-    spec = route_spec(route)
-    inputs = usage["input"] + usage["cacheRead"] + usage["cacheWrite"]
-    return inputs * spec.input_per_m / 1e6 + usage["output"] * spec.output_per_m / 1e6
+    # Dispatch keeps the owner's conservative GLM rates until billing is reconciled.
+    if route in ("glm", "deepseek-flash"):
+        rates = ROUTES["glm"].model["cost"]
+        inputs = usage["input"] + usage["cacheRead"] + usage["cacheWrite"]
+        return (inputs * rates["input"] + usage["output"] * rates["output"]) / 1e6
+    rates = route_spec(route).model["cost"]
+    return sum(usage[key] * rates[key] for key in ("input", "output", "cacheRead", "cacheWrite")) / 1e6
 
 
 def require_token(route: str = "glm") -> None:
@@ -248,7 +241,8 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
             events_path.write_text(stdout)
         final_text, usage, models = parse_events(stdout.splitlines())
         # A timeout can cut off a turn whose tokens were billed but not reported.
-        charge = None if (usage is None or timed_out) else charge_for(usage, route)
+        mismatch = any(m not in (model, f"{spec.provider}/{model}") for m in models)
+        charge = None if usage is None or timed_out or mismatch else charge_for(usage, route)
         return RunResult(exit_code, final_text, usage, charge, models, timed_out)
     finally:
         shutil.rmtree(home, ignore_errors=True)
@@ -276,16 +270,12 @@ def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, time
     return attempt, result
 
 
-def default_base_url(route: str) -> str | None:
-    if route == "deepseek-flash":
-        return os.environ.get("DEEPSEEK_BASE_URL") or os.environ.get("GLM_BASE_URL")
-    return os.environ.get("GLM_BASE_URL")
+def default_base_url(route: str) -> str:
+    return route_spec(route).config["baseUrl"]
 
 
-def default_model(route: str) -> str | None:
-    if route == "deepseek-flash":
-        return os.environ.get("DEEPSEEK_MODEL") or DEEPSEEK_FLASH_MODEL_ID
-    return os.environ.get("GLM_MODEL")
+def default_model(route: str) -> str:
+    return route_spec(route).model["id"]
 
 
 # --- CLI --------------------------------------------------------------------
@@ -304,10 +294,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--output", type=Path, required=True, help="File for the final message")
     run.add_argument("--events", type=Path, help="File for the raw JSON event stream")
     run.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
-    run.add_argument("--route", choices=sorted(ROUTES), default="glm",
-                     help="Model route preset; --base-url/--model override it")
+    run.add_argument("--route", choices=sorted(ROUTES),
+                     help="Catalog route (default glm)")
     run.add_argument("--base-url", default=None)
-    run.add_argument("--model", default=None)
+    run.add_argument("--model", help="Catalog provider/id or model ID for the selected route")
     run.add_argument("--omp", default="omp")
 
     status = sub.add_parser("status", help="Print ledger totals")
@@ -328,13 +318,17 @@ def main(argv: list[str] | None = None) -> int:
         reconcile(args.ledger, args.attempt, args.charge, args.note)
         return 0
 
+    if args.model and not args.base_url:
+        matches = [key for key, spec in ROUTES.items()
+                   if args.model in (spec.model["id"], f"{spec.provider}/{spec.model['id']}")]
+        if len(matches) != 1 or (args.route and args.route != matches[0]):
+            parser.error("use an exact catalog model or provider/id matching the selected route")
+        args.route, args.model = matches[0], None
+    args.route = args.route or "glm"
     args.base_url = args.base_url or default_base_url(args.route)
     args.model = args.model or default_model(args.route)
     if not args.base_url or not args.model:
-        if args.route == "deepseek-flash":
-            parser.error("set GLM_BASE_URL and DEEPSEEK_MODEL (or --base-url and --model) "
-                         "for the deepseek-flash route")
-        parser.error("set GLM_BASE_URL and GLM_MODEL (or --base-url and --model)")
+        parser.error("missing endpoint or model ID in the Modal catalog")
     if not args.worktree.is_dir():
         parser.error(f"worktree {args.worktree} does not exist")
     prompt = args.prompt_file.read_text()
