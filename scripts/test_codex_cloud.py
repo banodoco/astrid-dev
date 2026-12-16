@@ -469,6 +469,46 @@ class AstridCloudTest(unittest.TestCase):
             self.assertEqual(json.loads(target.read_text()), data)
         self.assertNotIn("test-value-only", target.read_text())
 
+    def test_managed_omp_refreshes_restored_cloud_catalog_and_respects_isolation(self):
+        self._hook_fixture()
+        share = self.home / ".local/share/astrid-env"
+        codex = share / "codex"
+        codex.mkdir(parents=True)
+        for name in ("modal_catalog.py", "modal-models.json"):
+            shutil.copyfile(ENV / "codex" / name, codex / name)
+        (codex / "workspace").write_text(str(self.root) + "\n")
+        bun = share / "tools/omp/node_modules/@oven/bun-linux-x64/bin/bun"
+        bun.parent.mkdir(parents=True)
+        bun.write_text('#!/bin/bash\necho "${PI_CODING_AGENT_DIR:-unset}"\n')
+        bun.chmod(0o755)
+        launcher = self.home / ".local/bin/omp"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text(
+            '#!/usr/bin/env bash\n'
+            'root="$(dirname -- "$(readlink -f -- "$0")")/../share/astrid-env/tools/omp/node_modules"\n'
+            'exec "$root/@oven/bun-linux-x64/bin/bun" "$root/.bin/omp" "$@"\n'
+        )
+        launcher.chmod(0o755)
+        command = ["bash", ENV / "dev/install-tools.sh", "omp"]
+        subprocess.run(command, env=self.hook_env, check=True, capture_output=True)
+        target = self.root / "modal-omp/models.yml"
+        target.parent.mkdir()
+        target.write_text(json.dumps({"providers": {"modal-qwen-vl": {
+            "models": [{"id": "Qwen/Qwen3.8-Max-VL-Thinking"}]}}}))
+        invocation = [launcher, "models", "modal-qwen4"]
+        isolated = dict(self.hook_env, PI_CODING_AGENT_DIR="/isolated")
+        self.assertEqual(subprocess.check_output(invocation, env=isolated, text=True).strip(), "/isolated")
+        self.assertIn("modal-qwen-vl", json.loads(target.read_text())["providers"])
+        for _ in range(2):
+            self.assertEqual(subprocess.check_output(invocation, env=self.hook_env, text=True).strip(),
+                             str(target.parent))
+            self.assertEqual(json.loads(target.read_text()), json.loads((codex / "modal-models.json").read_text()))
+            target.unlink()
+        custom = "#!/bin/bash\necho custom\n"
+        launcher.write_text(custom)
+        subprocess.run(command, env=self.hook_env, check=True, capture_output=True)
+        self.assertEqual(launcher.read_text(), custom)
+
     def test_cloud_hook_records_missing_installer_but_skips_previews(self):
         self._hook_fixture()
         for arg in ("--help", "--dry-run"):

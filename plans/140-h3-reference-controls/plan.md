@@ -4,7 +4,7 @@
 
 **Goal:** Creators and agents can control each reference separately in Steerable Motion through a shared extension point, with RAMP and blend paired inputs through Context Smashing. Qualify the four removable defaults.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** steerable-motion-orchestrator
 

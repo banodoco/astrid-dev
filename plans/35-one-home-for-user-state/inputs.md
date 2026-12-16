@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The Release 17 carry covers S35-2a to 4b only. The [owner’s handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) and [Lead’s launch decision](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902) authorize the manager. Preserve the existing grants writer and the unresolved custody decisions.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits. The Release 17 carry covers S35-2a to 4b only. The [owner’s handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) and [Lead’s launch decision](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902) authorize the manager. Preserve the existing grants writer and the unresolved custody decisions. Release 18 custody of the carried rows is the [Lead RULING on carried-row custody](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7754774211) (16 Dec 2026): the fixes lane holds S35-2b3, S35-2dL, App and CLI, agent-green holds S35-4a1, portable-generation holds S35-4j and S35-4r, and timeline-format holds Export.
 
 
 ## Planning evidence
@@ -25,6 +25,8 @@
 ## Owner decisions
 
 The owner and Lead accepted the named carry and the managed-only Runtime custody ownership below. No live RunPod run or spend is authorized. [Owner handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) · [Release 17 limits](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413487073)
+
+- **Release 18 lane and carried-row custody (Lead, 16 Dec 2026, under the owner's standing permission):** the plan runs in Release 18's [fixes lane](../../releases/18/briefs/fixes.md), which holds S35-2b3, S35-2dL, App and CLI. Agent-green holds S35-4a1, portable-generation S35-4j and S35-4r, and timeline-format Export. Exact heads, holders, spent limits, holds, venues and paid bans are preserved, and nothing lands in `release/17/main`. [Lead RULING](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7754774211)
 
 ## Audit, 9 Nov 2026 (code-read, unverified)
 
