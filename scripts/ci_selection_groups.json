@@ -88,7 +88,10 @@
         "scripts/test_views.py",
         "scripts/test_vision_roadmap.py",
         "scripts/test_vision_subject.py",
-        "scripts/test_workspace.py"
+        "scripts/test_workspace.py",
+        "scripts/worker_replay/test_campaign.py",
+        "scripts/worker_replay/test_inference.py",
+        "scripts/worker_replay/test_replay.py"
       ],
       "always": true
     },
