@@ -228,6 +228,9 @@ def main(argv=None, *, root=ROOT, registry=None):
     mode = status.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Refresh the draft release's recorded plan status")
     mode.add_argument("--check", action="store_true", help="Check the draft snapshot is current")
+    mode.add_argument("--cards", action="store_true",
+                      help="List each lane's cards with Otto's verdict, blockers and chokepoints (live GitHub reads)")
+    mode.add_argument("--json", action="store_true", help="Print the --cards data as JSON")
     impact = commands.add_parser("impact", help="Describe affected proof in shadow mode (never skip checks)")
     impact.add_argument("--base")
     impact.add_argument("--candidate")
@@ -395,7 +398,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     if args.command == "release":
         from release_status import run
         try:
-            return run(Path(root), args.number, refresh=args.refresh, check=args.check)
+            return run(Path(root), args.number, refresh=args.refresh, check=args.check,
+                       cards=args.cards, as_json=args.json)
         except (ValueError, OSError) as exc:
             print(f"ERROR release status: {exc}")
             return 1

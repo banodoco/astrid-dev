@@ -1347,6 +1347,9 @@ def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
         return tuple(other for other in ctx.rows if other.task_id != row.task_id
                      and not other.task_id.startswith(row.task_id + "."))
     local, external = [], []
+    # With a `cross_plan` collector the cell is read to its end before an open cross-plan card
+    # refuses it (its edge is collected first); without one the refusal is immediate, as before.
+    waiting = []
 
     def cross_plan_rows(number, card):
         try:
@@ -1361,7 +1364,11 @@ def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
             message = (f"{row.task_id}: cross-plan dependency Plan {number} {card} "
                        "is missing, ambiguous or not closed")
             if len(matches) == 1:
-                raise _DevWaiting(message, f"Plan {number} {card}")
+                if cross_plan is None:
+                    raise _DevWaiting(message, f"Plan {number} {card}")
+                cross_plan.append((number, matches[0]))
+                waiting.append(_DevWaiting(message, f"Plan {number} {card}"))
+                return
             raise ValueError(message)
         if cross_plan is not None:
             cross_plan.append((number, matches[0]))
@@ -1452,6 +1459,8 @@ def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
                     _dev_task_row(ctx, clause)
             if left and ignored is not None:
                 ignored.append(" ".join(left))
+    if waiting:
+        raise waiting[0]
     # Resolve external evidence, not a fictional row. Review coverage also uses
     # this reader and must receive only actual local cards.
     for clause in external:

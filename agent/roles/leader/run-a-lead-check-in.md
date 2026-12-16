@@ -57,6 +57,7 @@ Use [the board and throughput tools](../../shared/workstreams/check-in.md#choose
 | Has progress reached main? | `python3 scripts/boards.py health <N> --only output,no-output --hours 6` checks git history for newly ticked cards. No-output looks back 24 h. Missing history can hide results. Use pulse and receipts for hour-of-start or acceptance. |
 | What is due to land? | `python3 scripts/release_owed.py <N> [--lane <name>]` checks local records. Confirm against live PRs. After cuts check `python3 scripts/release_branches.py check <N>`. Unverified ancestry is still unknown. |
 | Do records agree? | `python3 scripts/astrid_dev.py release status <N>` reconciles included plans. `--check` compares the Draft snapshot. `--refresh` writes it. Follow [reconciliation](../../shared/workstreams/release.md#reconcile-plan-status). |
+| Where is Release N stuck? | `python3 scripts/astrid_dev.py release status <N> --cards` lists every lane's State line and every plan's cards with Otto's verdict, `UNCLAIMED` and `DECISION-GATE` flags, chokepoints, cycles and totals. `--json` gives the same data to other tools. |
 | Who owns incoming work? | `python3 scripts/astrid_dev.py release contributions <N>` lists outside requests, owners and next steps. It defaults to 21 days. |
 
 ### Reply check
