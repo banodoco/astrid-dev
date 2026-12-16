@@ -38,11 +38,11 @@ Use the [existing renderer work](../128-pack-renderers-assembled/plan.md) and [p
 
 ## Sequence and readiness
 
-1. At lane intake, pin the current build and prepare fixtures alongside the existing Portable Generation queue. Reuse [47 IP1](../47-pack-stress-tests/tasks.md) for the installer baseline. It covers fixtures only.
-2. Keep the existing 128 sequence. Portable Generation owns RS1.3a and CR-9, subject to the outstanding product-fix decision. Timeline Fit owns CR-10 and review. Use the landed result after replay on the consumer branch. Keep [25 RT1](../25-cloud-assist-v1/tasks.md) free to proceed under its existing conditions.
-3. Prove a second trusted pack can own the world before moving the implementation. Join [142 PK-10 and PK-8](../142-pack-relationships/tasks.md) for staging and selection, then PK-2, PK-9 and PK-3 for CLI and Settings. Coordinate installer writers with 47. Repeat lifecycle checks using 47 IP3 cases on the joined build.
-4. Prove the manual preview and export path alongside the extraction. Reuse [128 CR-3, CR-3d, CR-5 and CR-6](../128-pack-renderers-assembled/tasks.md) and [125 EA-2f](../125-element-runtime-adapters/tasks.md). Exercise EA-2g and EA-2h automatic refresh when available. Coordinate missing shared functionality with its owners. Keep one clip request path and one cache policy across packs.
-5. Target the installed demo before final candidate qualification if those inputs land. Preserve the existing IP4, MIX and Q3 order. If a dependency misses the cut, report the exact missing proof to the Lead and carry the demo forward. A visibility toggle cannot satisfy removal.
+1. Prepare controls, the preview harness, the full-quality reference and the source example comparison at intake. Reuse [47 IP1 and IP3A](../47-pack-stress-tests/tasks.md). Withhold shared changes and verify preparation can still run.
+2. Follow the [Lead order](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7754774211). Portable Generation holds 128 RS1.3a and CR-9 pending the product decision. Timeline Fit owns CR-10 and review. Land 128 on Release 18 main before 125 pickup. Preserve the EA-2f holder. Replay each consumed revision after landing.
+3. Extract against the accepted runner, then stage both trusted packs through [142 PK-10 and PK-8](../142-pack-relationships/tasks.md). Record the selected owners, roots and digests on the installed host. Source discovery cannot replace that receipt.
+4. From that receipt, test inventory and preview independently. Reserve manual App quality and dimension display with Timeline Fit. Use [128 CR-3/3d/5/6](../128-pack-renderers-assembled/tasks.md) and [125 EA-2f](../125-element-runtime-adapters/tasks.md). Join automatic EA-2g/h only when available. Gate only the concurrent removal replay on 47 IP3. See [the task graph](tasks.md) for precise waits and writer boundaries.
+5. Join on one candidate before qualification if ready. Leave RT1, IP4, MIX and Q3 unchanged. Report missing evidence to the Lead if a dependency misses the cut.
 
 ## Interfaces and handoff
 
