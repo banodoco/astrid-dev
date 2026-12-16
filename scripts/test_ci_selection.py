@@ -964,6 +964,22 @@ class DeclaredInputCoverageTests(unittest.TestCase):
                               for path in snapshot.entries)]
         self.assertEqual(missing, [], f"unverified dependency patterns: {missing}")
 
+    def test_every_tracked_unittest_module_is_registered(self):
+        # The workspace-validation pre-flight refuses an unregistered module
+        # while the shards run. Guard the same inventory here.
+        root = Path(__file__).resolve().parents[1]
+        revision = selection._git(root, "rev-parse", "HEAD")
+        modules = selection.require_complete_inventory(root, revision)
+        self.assertTrue(modules)
+        self.assertEqual(selection.unmapped_modules(modules), [])
+
+    def test_unmapped_modules_reports_empty_group_membership(self):
+        self.assertEqual(selection.unmapped_modules({
+            "scripts/test_a.py": ["views"],
+            "scripts/test_b.py": [],
+            "scripts/test_c.py": ["views", "consumer"],
+        }), ["scripts/test_b.py"])
+
     def test_baseline_diff_change_retains_sweep_runtime_selection(self):
         snapshot = self.live_snapshot()
         declaration = json.loads(snapshot.blob(selection.DECLARATION, ""))
