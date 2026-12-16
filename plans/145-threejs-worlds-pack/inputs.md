@@ -22,6 +22,14 @@
 
 D1. The requested demonstration belongs with Portable Generation. The lane should escalate missed dependencies to the Release Lead before changing release scope. No new spend or retry authority is requested.
 
+D2. On 16 December the owner requested an editor action for a single lower-resolution clip preview and full-quality rendering on export. Exercise both live and rendered clips together. Use the existing Python fixture for this proof. A new third-party runtime is unnecessary.
+
+## Preview evidence
+
+- The [App CR-5 implementation](https://github.com/banodoco/astrid-app/blob/b2d3bebf81ea4a6fff7993fa0f871c51ac55e27f/src/tools/video-editor/compositions/VisualClip.tsx#L122-L147) offers Render clip and Render again. [Its client](https://github.com/banodoco/astrid-app/blob/b2d3bebf81ea4a6fff7993fa0f871c51ac55e27f/src/tools/video-editor/lib/clipCopyClient.ts) requests a saved clip. This is branch evidence. Confirm the installed candidate separately.
+- [CR-6 example](https://github.com/banodoco/astrid-agent/tree/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/tests/fixtures/renderer_packs/hello_renderer) supplies a transparent Python element with an editable color. [Focused checks](https://github.com/banodoco/astrid-dev/issues/3345#issuecomment-7537897933) left the joined editor proof open.
+- [Plan 125](../125-element-runtime-adapters/tasks.md) owns distinct preview quality and automatic refresh. Use the actual landed quality contract. Choose a test canvas larger than its preview and record both sizes. Verify resolution, quality, producer identity and source changes distinguish cache entries. Never turn a display resize into a renderer-quality claim.
+
 ## Source identities
 
 Inspection snapshots only. Refresh at intake and before each cross-lane handoff.
