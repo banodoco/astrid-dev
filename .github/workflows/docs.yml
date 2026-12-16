@@ -36,6 +36,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh run download 49705881952 --name dev-impact-1 -D "$RUNNER_TEMP/forced"
+          jq -e '.mode == "full" and .fallback_reasons == ["trusted base requires full"]' "$RUNNER_TEMP/forced/dev-impact.json"
+          echo "::notice::Hosted selector forgery forced full on run 49705881952"
+          # Exercise the new base classifier on a selector-only edit.
+          git show HEAD:scripts/ci_records_only.py > "$RUNNER_TEMP/base.py"
+          git read-tree HEAD
+          git restore --source=origin/main --staged scripts/ci_selection.py
+          tree="$(git write-tree)"
+          python3 -I "$RUNNER_TEMP/base.py" classify "$tree" HEAD | tee "$RUNNER_TEMP/result"
+          grep -Fx shadow_allowed=false "$RUNNER_TEMP/result"
+          grep -Fx records_only=false "$RUNNER_TEMP/result"
+          echo "::notice::Selector-only change forced full with new base"
           gh run download 49701053124 --pattern 'docs-shard-1-*' -D "$RUNNER_TEMP/real"
           python3 - <<'PY'
           import json, os, sys
