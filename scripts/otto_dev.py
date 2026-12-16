@@ -1568,10 +1568,9 @@ def _dev_earlier_boards(ctx, current):
 
 
 def _dev_marker_post(ctx, board, marker):
-    """The one post carrying `marker` as its own line for this plan, and the run of the board it
-    is on. The recorded board is read first; when it has none, the plan's earlier boards are, and
-    exactly one post among them all is required. A post on an earlier board carries that board's
-    own run, the one task close wrote it with."""
+    """The one post carrying `marker` as its own line for this plan, and the board carrying it.
+    The recorded board is read first; when it has none, the plan's earlier boards are, and exactly
+    one post among them all is required."""
     def carrying(issue):
         return [(item, issue) for item in _dev_comments(ctx, issue)
                 if marker in (item.get("body") or "").splitlines()]
@@ -1583,15 +1582,17 @@ def _dev_marker_post(ctx, board, marker):
     if len(found) != 1:
         raise ValueError("missing or ambiguous MERGED closure on the recorded board "
                          "or an earlier board of this plan")
-    return found[0][0], _dev_board_run(ctx.workspace, found[0][1])
+    return found[0]
 
 
-def _dev_merged_closure(ctx, board, row, merge):
-    """The one MERGED post task close wrote for `row` at `merge`, its closed lines, and the run of
-    the board carrying it: the recorded board's, or an earlier board's own when the plan changed
-    lanes after the close."""
+def _dev_merged_closure(ctx, board, row, merge, run):
+    """The one MERGED post task close wrote for `row` at `merge`, and its closed lines. `run` is the
+    recorded board's; a post on an earlier board, where the plan's close stayed when it changed
+    lanes, is read with that board's own run, the one task close wrote it with."""
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
-    item, run = _dev_marker_post(ctx, board, marker)
+    item, carrier = _dev_marker_post(ctx, board, marker)
+    if carrier is not board:
+        run = _dev_board_run(ctx.workspace, carrier)
     merged = _dev_dependency_message(item.get("body") or "", "MERGED")
     return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")], run
 
@@ -1601,7 +1602,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
     record and MERGED post agree, and the receipt it names exists."""
     if not _dev_pushes_nothing(row):
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
-    merged, closed, run = _dev_merged_closure(ctx, board, row, "proof-only")
+    merged, closed, run = _dev_merged_closure(ctx, board, row, "proof-only", run)
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, no branch \(nothing pushed\)")
@@ -1617,7 +1618,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
 def _dev_landed_dependency(ctx, row, board, run, repository, sha, branch, receipt, ready_link, claims):
     """A carried card counts as done on the verified prior release landing its close recorded."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed, run = _dev_merged_closure(ctx, board, row, identity)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, identity, run)
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, prior landing {re.escape(branch)}")
@@ -1635,7 +1636,7 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
                                    ready_link, claims):
     """An astrid-dev card counts as done on its merged records PR and green PR proof."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed, run = _dev_merged_closure(ctx, board, row, identity)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, identity, run)
     lines = merged.body.splitlines()
     head, pull = _dev_records_landing(ctx, row, repository, sha)
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
@@ -1689,7 +1690,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     if len(others) != also.count("also "):
         raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
 
-    merged, closed, run = _dev_merged_closure(ctx, board, row, merge)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, merge, run)
     lines = merged.body.splitlines()
     # A dependency asks whether the card landed: the proof, READY-PROOF and claims must match.
     # What follows the claims says how the branch was cleaned up ("branch deleted", "branch
@@ -1932,7 +1933,9 @@ def _dev_dependency_review(ctx, row, board, run):
     started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:
         raise ValueError("review dependency needs a recorded round and verdict")
-    item, run = _dev_verdict_post(ctx, board, verdict[2])
+    item, carrier = _dev_verdict_post(ctx, board, verdict[2])
+    if carrier is not board:
+        run = _dev_board_run(ctx.workspace, carrier)
     message = _dev_dependency_message(item.get("body") or "", verdict[1])
     marker = f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{used}:verdict -->"
     if (message.run != run or message.from_session != started[1]
@@ -2342,9 +2345,8 @@ def _dev_edit_comment(ctx, board, item, body):
 
 
 def _dev_verdict_post(ctx, board, link):
-    """The verdict post a review row's Progress links, and the run of the board carrying it: the
-    recorded board's, or a board the plan left when it changed lanes after its review, whose own
-    run the verdict was written with."""
+    """The verdict post a review row's Progress links, and the board carrying it: the recorded
+    board's, or a board the plan left when it changed lanes after its review."""
     hit = _DEV_COMMENT_LINK.fullmatch(link)
     named = board
     if hit and hit[1].casefold() == ctx.repository.casefold() and int(hit[2]) != board["number"]:
@@ -2354,7 +2356,7 @@ def _dev_verdict_post(ctx, board, link):
     if named is None:
         raise _DevProblem("evidence must link a comment on the recorded plan board",
                           "dispatcher: pass the link to the comment on this plan's board, then rerun")
-    return _dev_linked_comment(ctx, named, link), _dev_board_run(ctx.workspace, named)
+    return _dev_linked_comment(ctx, named, link), named
 
 
 def _dev_message_link(ctx, board, item):
@@ -6343,7 +6345,7 @@ def _dev_review_release_landing(workspace, ctx, board, row, merge, ranges):
     is on it and has the plan tip as a parent. Otherwise no range.
     """
     try:
-        _, closed = _dev_merged_closure(ctx, board, row, merge)
+        _, closed, _ = _dev_merged_closure(ctx, board, row, merge, _dev_board_run(workspace, board))
     except ValueError:
         return merge, []
     landed = _DEV_RELEASE_LANDING.search(closed[0]) if len(closed) == 1 else None
