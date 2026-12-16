@@ -14,4 +14,6 @@ Otherwise follow the [shared machine launch](../launch.md) using the [developmen
 - Run `astrid-cloud doctor` and `astrid-cloud status`. The shortcut selects the Codex installation even when another profile was installed later. Try `~/.local/bin/astrid-cloud` if needed.
 - When the shared procedure calls for installation, run `bash /workspace/astrid-dev/env/codex/install.sh` with the verified selection. Cloud skills live in `~/.agents/skills`.
 
+For Modal inference through OMP, use `PI_CODING_AGENT_DIR=/workspace/modal-omp` and the [installed model selectors](README.md#modal-models-in-omp). For Qwen use `--model modal-qwen4/Qwen/Qwen4-35B-A3B`. If a provider is missing, refresh the catalog from this checkout before trying another model.
+
 Use the shared [handoff after setup](../../agent/shared/workstreams/prepare-a-development-environment.md#after-setup) for role requests and other work.
