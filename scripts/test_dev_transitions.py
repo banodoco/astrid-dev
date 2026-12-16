@@ -393,6 +393,9 @@ if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.pat
     raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
 # A shared proof may cover different commits on the same task branch in two repositories.
 ref_repository = target.path.split("/git/ref/heads/")[0].removeprefix("/repos/")
+# The repository the caller asked about, before the alias below rewrites it.
+requested = re.match(r"/repos/([^/]+/[^/]+)/", target.path)
+requested_repository = requested[1] if requested else ""
 # A multi-repository plan: secondary refs, runs and comparisons come from the same scratch DAG.
 if not target.netloc and re.match(r"/repos/banodoco/astrid-(?:agent|app)/(git/refs?/heads/|actions/runs/|compare/|commits/)",
                                   target.path):
@@ -469,6 +472,10 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)) and method 
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "GET":
     import subprocess
 
+    # A commit SHA exists in one repository on GitHub, not in every aliased one.
+    owners = state.get("commit_repositories", {}).get(match[1])
+    if owners and requested_repository.casefold() not in {owner.casefold() for owner in owners}:
+        raise SystemExit("commit unavailable")
     resolved = subprocess.run(["git", "rev-list", "--parents", "-n", "1", match[1] + "^{commit}", "--"],
                               cwd=file.parent / "repo", text=True, capture_output=True)
     if resolved.returncode:
@@ -686,6 +693,134 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             workspace = SimpleNamespace(root=Path("."))
             self.assertEqual(otto_dev._dev_release_cut(workspace, ctx, self.REPOSITORY), "c" * 40)
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
+
+
+class DevPlanCompleteLandingTests(unittest.TestCase):
+    """Plan complete reads astrid-dev records on main and a product plan tip already on the release branch."""
+
+    DEV = "banodoco/astrid-dev"
+    AGENT = "banodoco/astrid-agent"
+    DEV_TIP = "1" * 40
+    AGENT_TIP = "2" * 40
+    RELEASE_TIP = "3" * 40
+    DEV_MERGE = "4" * 40
+    AGENT_MERGE = "5" * 40
+    PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
+
+    def complete(self, prs, *, dev_base="main", product_base="main", release_tip=RELEASE_TIP,
+                 contained=True, cut_contains=False):
+        """Run the plan-complete guard against a two-repository plan record.
+
+        The review row records both repositories; only astrid-dev holds closed
+        task merges, so the product repository's plan tip comes from the review
+        record alone.
+        """
+        import otto_dev
+        from unittest import mock
+
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
+            if pull:
+                repository = pull[1]
+                product = repository == self.AGENT
+                return {
+                    "merged": True,
+                    "merge_commit_sha": self.AGENT_MERGE if product else self.DEV_MERGE,
+                    "head": {"ref": "release/18/plan-137",
+                             "sha": self.AGENT_TIP if product else self.DEV_TIP,
+                             "repo": {"full_name": repository}},
+                    "base": {"ref": product_base if product else dev_base,
+                             "repo": {"full_name": repository}}}
+            if path.endswith("/git/ref/heads/release/18/main"):
+                if release_tip is None:
+                    raise ValueError("branch is gone")
+                return {"ref": "refs/heads/release/18/main",
+                        "object": {"type": "commit", "sha": release_tip}}
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                base = comparison[1] if contained else "9" * 40
+                return {"status": "ahead" if contained else "diverged",
+                        "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/137-demo"),
+            number=137, release=18, repository=self.DEV,
+            branch_record=("banodoco/astrid-dev: release/18/plan-137 into main; "
+                           "banodoco/astrid-agent: release/18/plan-137 into release/18/main"),
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=[SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        reviewed = [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
+        outcome = SimpleNamespace(error=None, calls=calls)
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 1, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record",
+                                  return_value=reviewed), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_cut_contains",
+                                  side_effect=lambda *_: cut_contains) as cut:
+            try:
+                _, _, plan, evidence = otto_dev._dev_complete_state(
+                    SimpleNamespace(root=Path(".")), SimpleNamespace(pr=list(prs)))
+            except ValueError as exc:
+                outcome.error = str(exc)
+            else:
+                outcome.plan, outcome.evidence = plan, evidence
+            outcome.cuts = cut.call_count
+        return outcome
+
+    def test_astrid_dev_records_land_on_main_whatever_the_recorded_cut(self):
+        # The recorded astrid-dev Cut at does not contain the merge, and the
+        # records repository never lands a plan PR on release/<N>/main.
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"])
+        self.assertIsNone(outcome.error)
+        self.assertEqual(outcome.cuts, 0)
+        self.assertIn(f"https://github.com/{self.DEV}/pull/4651", outcome.evidence)
+        self.assertIn("**Status:** done", outcome.plan)
+        self.assertIn(f"**Completion evidence:** {outcome.evidence}", outcome.plan)
+
+    def test_a_product_repository_without_a_plan_pr_needs_its_recorded_tip_on_the_release_branch(self):
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"])
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"https://github.com/{self.AGENT}/compare/{self.AGENT_TIP}...{self.RELEASE_TIP}",
+                      outcome.evidence)
+        self.assertIn(f"/repos/{self.AGENT}/git/ref/heads/release/18/main", outcome.calls)
+
+    def test_a_product_tip_off_the_release_branch_or_a_missing_release_branch_is_refused(self):
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], contained=False)
+        self.assertEqual(outcome.error,
+                         f"{self.AGENT}: R: reviewed head {self.AGENT_TIP} is not on release/18/main")
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], release_tip=None)
+        self.assertEqual(outcome.error,
+                         f"{self.AGENT}: no release/18/main holds the plan's work")
+
+    def test_the_records_repository_still_needs_its_merged_plan_pr(self):
+        outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
+                                product_base="release/18/main")
+        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+
+    def test_a_product_plan_pr_still_lands_on_the_release_branch(self):
+        prs = [f"https://github.com/{self.DEV}/pull/4651",
+               f"https://github.com/{self.AGENT}/pull/1042"]
+        self.assertIsNone(self.complete(prs, product_base="release/18/main").error)
+        outcome = self.complete(prs)
+        self.assertEqual(
+            outcome.error,
+            f"{self.AGENT}: plan PR is not merged from release/18/plan-137 into release/18/main")
+
+    def test_plan_landing_names_main_for_records_and_standalone_plans(self):
+        import otto_dev
+
+        ctx = SimpleNamespace(release=18, repository=self.DEV)
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.DEV, "release/18/plan-137"), "main")
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.AGENT, "release/18/plan-137"),
+                         "release/18/main")
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.AGENT, "project/137-demo"), "main")
 
 
 class DevRetainedScratchTests(unittest.TestCase):
@@ -7878,6 +8013,77 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("plan-complete", *self.completion_pr(25, fixed_merge, landed))
         self.assertEqual(self.state()["issues"][0]["state"], "closed")
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
+        self.check()
+
+    def test_completion_reads_dev_records_on_main_and_a_product_tip_on_the_release_branch(self):
+        # Plan 137's shape: the lane brief records a plan branch per repository,
+        # astrid-dev records land on main (agent/shared/pipeline.md) whatever the
+        # release record's Cut at says, and the product repository landed by
+        # direct merge with no plan PR at all.
+        import subprocess
+
+        self.define()
+        branch = f"release/17/plan-{self.plan}"
+        self.inputs.write_text(
+            self.inputs.read_text(encoding="utf-8").replace(
+                f"- **Release and landing:** {self.REPOSITORY}: {self.plan_branch} into main",
+                f"- **Release and landing:** {self.REPOSITORY}: {branch} into main; "
+                f"banodoco/astrid-agent: {branch} into release/17/main"),
+            encoding="utf-8")
+        self.plan_branch = branch
+        self.accepted("plan-ready", self.plan)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        state = self.state()
+        self.actions_job(state, "90001", merge)
+        self.set_state(state)
+        self.accepted("task-close", *self.close_args(
+            "D-1", ready, merge, f"https://github.com/{self.REPOSITORY}/actions/runs/90001"))
+
+        # The product repository's checkout carries the same scratch DAG.
+        agent = self.root.parent / "astrid-agent"
+        agent.mkdir()
+
+        def agent_git(*args):
+            result = subprocess.run(["git", *args], cwd=agent, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout.strip()
+
+        agent_git("init", "-q", "-b", "main")
+        agent_git("remote", "add", "origin", "https://github.com/banodoco/astrid-agent.git")
+        agent_git("fetch", "-q", str(self.root), "+refs/remotes/origin/*:refs/remotes/origin/*")
+        self.accepted("review-start", self.plan, "R", "--session", self.MANAGER,
+                      "--reviewer", self.REVIEWER, "--repository", self.REPOSITORY,
+                      "--base", self.base, "--head", merge,
+                      "--range", f"banodoco/astrid-agent={self.base}...{merge}={agent}")
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "accept-landing")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+
+        # The product plan tip is already on release/17/main; the recorded
+        # astrid-dev Cut at does not contain the records merge.
+        release_tip = self.git("commit-tree", self.git("rev-parse", f"{merge}^{{tree}}"),
+                               "-p", merge, "-m", "release 17 main")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", release_tip)
+        state = self.state()
+        state["commit_repositories"] = {merge: [self.REPOSITORY]}
+        state["pulls"]["4651"] = {
+            "merged": True, "merge_commit_sha": merge,
+            "head": {"ref": branch, "sha": merge, "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        self.accepted("plan-complete", self.plan, "--session", self.MANAGER,
+                      "--pr", f"https://github.com/{self.REPOSITORY}/pull/4651")
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
+        self.assertIn("**Status:** done", plan_text)
+        self.assertIn(f"**Completion evidence:** "
+                      f"https://github.com/banodoco/astrid-agent/compare/{merge}...{release_tip}; "
+                      f"https://github.com/{self.REPOSITORY}/pull/4651", plan_text)
         self.check()
 
     def test_combined_review_closes_dependent_row_from_recorded_source(self):

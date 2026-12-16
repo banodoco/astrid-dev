@@ -7220,6 +7220,38 @@ def _dev_plan_merged_into_release(ctx, repository, merge, plan_tip):
         isinstance(parent, dict) and parent.get("sha") == plan_tip for parent in parents)
 
 
+def _dev_plan_landing(ctx, repository, branch):
+    """The landing branch a plan PR in `repository` must name.
+
+    agent/shared/pipeline.md: pull requests go only into designated landing
+    branches — `release/<N>/main` in a product repository with release branches,
+    and `main` in astrid-dev, which holds the plan records. A plan whose
+    recorded branch is not a release branch (a standalone `project/<slug>` plan)
+    lands on `main` too. The release record's astrid-dev `release/<N>/main` rows
+    reserve names only, so they never receive a plan PR.
+    """
+    if not branch.startswith("release/") or repository.casefold() == ctx.repository.casefold():
+        return "main"
+    return f"release/{ctx.release}/main"
+
+
+def _dev_plan_contained_in_release(ctx, repository, sources):
+    """The plan's recorded work already sits on release/<N>/main, so no plan PR exists.
+
+    A product repository whose plan branch was merged straight into the release
+    branch records no plan PR: its recorded plan tip, and every earlier recorded
+    source, must be an ancestor of `release/<N>/main`. Returns that branch's tip.
+    """
+    tip = _dev_remote_tip(repository, f"release/{ctx.release}/main")
+    if not tip:
+        raise ValueError(f"{repository}: no release/{ctx.release}/main holds the plan's work")
+    for sha, description in sources.items():
+        if not _dev_dependency_ancestor(repository, sha, tip):
+            raise ValueError(f"{repository}: {description} {sha} is not on "
+                             f"release/{ctx.release}/main")
+    return tip
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -7271,7 +7303,7 @@ def _dev_complete_state(workspace, args):
             raise ValueError("name one merged plan PR per repository")
         seen.add(repository)
         branch = pairs[repository]
-        landing = f"release/{ctx.release}/main" if branch.startswith("release/") else "main"
+        landing = _dev_plan_landing(ctx, repository, branch)
         result = _dev_api("GET", f"/repos/{repository}/pulls/{hit[2]}")
         base = result.get("base") or {}
         head = result.get("head") or {}
@@ -7308,8 +7340,22 @@ def _dev_complete_state(workspace, args):
                     or comparison.get("status") != "ahead"):
                 raise ValueError(diagnostic)
         links.append(link)
-    if seen != set(pairs):
-        raise ValueError("missing merged plan PR for " + ", ".join(sorted(set(pairs) - seen)))
+    missing = sorted(set(pairs) - seen)
+    # astrid-dev holds the plan records: its PR lands on `main` and is still required.
+    unrecorded = [repository for repository in missing
+                  if not pairs[repository].startswith("release/")
+                  or repository == ctx.repository.casefold()]
+    if unrecorded:
+        raise ValueError("missing merged plan PR for " + ", ".join(unrecorded))
+    # A product repository whose plan branch was merged straight into the release
+    # branch records no plan PR; its recorded plan tip must already be on
+    # release/<N>/main.
+    for repository in missing:
+        if not required[repository]:
+            raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
+        tip = _dev_plan_contained_in_release(ctx, repository, required[repository])
+        links.append(f"https://github.com/{repository}/compare/"
+                     f"{next(reversed(required[repository]))}...{tip}")
     evidence = "; ".join(sorted(links))
     plan = _dev_replace_field(ctx.plan, "Status", "done")
     existing = _dev_field(ctx.plan, "Completion evidence")
