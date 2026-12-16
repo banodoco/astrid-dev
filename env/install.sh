@@ -111,7 +111,8 @@ stage=tools
 record running
 bash "$here/dev/install-tools.sh" "${tools[@]}"
 if [[ $profile == codex ]]; then
-  python3 "$here/codex/modal_catalog.py" "$workspace"
+  install -m 644 "$here"/codex/{modal_catalog.py,modal-models.json} "$base/"
+  python3 -I "$base/modal_catalog.py" "$workspace"
 fi
 stage=skills
 record running
