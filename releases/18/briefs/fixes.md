@@ -58,7 +58,9 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 - **Orchestrator:** accountable for Plans 135 and 30 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may verify-and-close an issue whose fixed check passes on the release branch, and split a row that spans repositories. It may route an owned or cause-class issue to its existing owner with a reason.
 - **Execution mode:** direct — the orchestrator holds the manager duties for Plans 135 and 30 itself; there is no separate manager.
-- **Plan boards:** Both plans report on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
+- **Plan board, Plan 30:** https://github.com/banodoco/astrid-dev/issues/4930
+- **Plan board, Plan 135:** https://github.com/banodoco/astrid-dev/issues/4931
+- **Plan boards:** task claims, reservations, receipts and MERGED markers go on each plan's board above; lane status stays on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
 - **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per [review](../../../agent/roles/manager/review.md), never an author of the work reviewed.
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run); the Lead for cross-lane and release decisions.
