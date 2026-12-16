@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -2599,12 +2600,40 @@ def pass_records(folder):
 
 
 def detached_passes(folder):
-    """Each pass record naming a detached pass that has not written its result, with that pass's `state`
-    (`alive`, `gone` or `unknown`). A detached pass records its own process under `detached` when it is
-    admitted and replaces the record when it ends, so a later reader verifies whether it still runs."""
-    return [dict(row, detached=dict(row["detached"], state=modal.liveness(row["detached"])))
+    """Each detached pass the pass records still name, with its `scope` and its `state` (`alive`, `gone` or
+    `unknown`). A detached pass adds itself to its record's `detached` when it is admitted and takes its own
+    entry out when it ends or defers. A pass that writes a result drops every entry that reads `gone`. One
+    listed here still runs, cannot be judged from this host, or died without writing a result: the next pass
+    on its scope reconciles its receipts, and that pass's result drops it."""
+    return [dict(entry, scope=row["scope"], state=modal.liveness(entry))
             for row in state_json(folder)
-            if isinstance(row, dict) and isinstance(row.get("scope"), str) and isinstance(row.get("detached"), dict)]
+            if isinstance(row, dict) and isinstance(row.get("scope"), str)
+            for entry in row.get("detached") or [] if isinstance(entry, dict)]
+
+
+@contextlib.contextmanager
+def record_lock(target):
+    """Held around each reading and rewriting of a pass record. Passes on one scope rewrite it from within the
+    admission lock and, once that is released, from outside it, and each keeps the detached passes the others
+    named."""
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with target.with_name(target.stem + ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def naming(record, entries):
+    """`record` naming the detached passes `entries`. A record naming none has no `detached` key."""
+    return dict(record, detached=entries) if entries else {k: v for k, v in record.items() if k != "detached"}
+
+
+def kept(entries, own=None, final=False):
+    """The detached passes a pass rewriting its record keeps naming: every one but its own (`own`) and, when
+    it writes a result (`final`), every one that does not read `gone`. That pass was admitted after a gone one
+    died, so it has reconciled that pass's receipts. One still running, or not to be judged from this host,
+    keeps its name for the next reader."""
+    return [entry for entry in entries
+            if entry != own and not (final and modal.liveness(entry) == modal.GONE)]
 
 
 def binding_path(folder, holder):
@@ -2920,11 +2949,14 @@ def tick(args):
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if getattr(args, "detached", False):
-            # A detached pass names its own process in its pass record as soon as it is admitted. The last
-            # complete result stays there until this pass writes its own, and `detached` goes with it.
+            # A detached pass adds itself to the ones its record names as soon as it is admitted. The last
+            # complete result and the passes still running stay there until a pass writes another result,
+            # which drops every entry that reads gone.
             target = pass_record(args)
-            previous = json.loads(target.read_text()) if target.exists() else {}
-            save(target, dict(previous, scope=target.stem, detached=modal.runner_identity()))
+            with record_lock(target):
+                previous = json.loads(target.read_text()) if target.exists() else {}
+                save(target, naming(dict(previous, scope=target.stem),
+                                   [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
         current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
@@ -3098,18 +3130,17 @@ def detach(args):
     passes = args.state_dir / "passes"
     passes.mkdir(mode=0o700, parents=True, exist_ok=True)
     log = passes / f"{pass_record(args).stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
-    # The same interpreter options, script and arguments. The script and each path argument that is relative
-    # are given again as absolute ones, since the pass runs from ROOT: argparse keeps an option's last value.
-    original = list(getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv])
-    script = next((i for i, token in enumerate(original[1:], 1) if not token.startswith("-")), None)
-    if script and not Path(original[script]).is_absolute() and Path(original[script]).is_file():
-        original[script] = str(Path.cwd() / original[script])
+    # The same interpreter options and arguments, with the script by absolute path. Each path argument that is
+    # relative is given again as an absolute one, since the pass runs from ROOT: argparse keeps an option's
+    # last value.
+    command = list(sys.argv[1:])
     for option, value in (("--execute", args.execute), ("--state-dir", args.state_dir), ("--base-dir", args.base_dir)):
         if not value.is_absolute():
-            original += [option, str(Path.cwd() / value)]
+            command += [option, str(Path.cwd() / value)]
     with open(log, "a", encoding="utf-8") as output:
-        child = subprocess.Popen([sys.executable, *original[1:], "--detached"], cwd=ROOT, stdin=subprocess.DEVNULL,
-                                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+        child = subprocess.Popen(modal.child_command(__file__, [*command, "--detached"]), cwd=ROOT,
+                                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
     print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
     return 0
 
@@ -3178,6 +3209,7 @@ def main():
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
     done = 0  # A pass reads its own refresh count first; one that fails below still reports it.
+    own = modal.runner_identity() if args.detached else None  # What a detached pass named at its admission.
     try:
         if relaying:
             report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
@@ -3219,10 +3251,12 @@ def main():
         # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
         # pass: the next one retries, and the last complete pass record stays.
         print(json.dumps({"deferred": str(exc), **refreshed(done)}))
-        if getattr(args, "detached", False):
-            # A detached pass that wrote no result leaves its record as the last complete pass's.
+        if own:
+            # A detached pass that wrote no result takes its own name out again and leaves the others.
             target = pass_record(args)
-            save(target, {k: v for k, v in json.loads(target.read_text()).items() if k != "detached"})
+            with record_lock(target):
+                previous = json.loads(target.read_text())
+                save(target, naming(previous, kept(previous.get("detached") or [], own)))
         return 0
     except Exception as exc:
         # A failed pass names the checkout it ran on too, so a scheduler re-snapshots it as well.
@@ -3231,11 +3265,17 @@ def main():
     for line in refusal_lines(report.get("skipped", ())):
         print(line, file=sys.stderr, flush=True)
     if args.execute:
+        # The pass wrote a result. The detached passes that still run, or cannot be judged from here, keep
+        # their names in the record; this pass's own and the ones that read gone go with it.
         target = pass_record(args)
-        save(target,
-             dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
-                  **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                            "integrations", "auto_granted", "recovered", "controller") if k in report}))
+        with record_lock(target):
+            previous = json.loads(target.read_text()) if target.exists() else {}
+            save(target, naming(
+                dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
+                     **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
+                                               "integrations", "auto_granted", "recovered", "controller")
+                        if k in report}),
+                kept(previous.get("detached") or [], own, final=True)))
     print(json.dumps(report, indent=2))
     return code
 

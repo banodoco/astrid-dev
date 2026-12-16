@@ -720,6 +720,26 @@ class GlmRunnerTests(unittest.TestCase):
         self.settled_detached(launched, "first")
         self.wait_for(lambda: self.gone(row["runner"]), "the detached runner outlived its attempt")
 
+    def test_a_detached_run_starts_its_runner_under_the_interpreters_options(self):
+        """A run started as `python3 -B -W ignore glm_runner.py … --detach` from the script's own directory
+        starts its runner under the same interpreter options and the script by absolute path, so the runner
+        holds from any working directory. Read from the runner's own command line while it runs."""
+        gate, worker, argv = self.detached(self.gated_omp(self.tmp / "gate-options", self.tmp / "worker-options.json"),
+                                           "options")
+        out = subprocess.run([sys.executable, "-B", "-W", "ignore", "glm_runner.py", *argv],
+                             cwd=SCRIPTS_DIR, capture_output=True, text=True, timeout=120)
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        launched = self.assert_detached(out.stdout, "options")
+        self.wait_for(worker.exists, "omp never started under the detached runner")
+        command = Path(f"/proc/{launched['pid']}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+        self.assertEqual(command[1:4], [b"-B", b"-W", b"ignore"])
+        self.assertEqual(command[4:], [str(SCRIPTS_DIR / "glm_runner.py").encode(),
+                                       *(arg.encode() for arg in argv), b"--detached"])
+        gate.touch()
+        self.settled_detached(launched, "options")
+        runner = next(row["runner"] for row in self.attempts().values() if row["label"] == "options")
+        self.wait_for(lambda: self.gone(runner), "the detached runner outlived its attempt")
+
     def test_a_detached_runner_survives_its_parents_process_group_being_killed(self):
         """A harness ends a tool call by killing the process group that ran it. A runner started with
         `--detach` is in a session of its own: killing that group, with the command that started the

@@ -545,6 +545,18 @@ def recover_command(ledger: Path, label: str = "") -> int:
 
 # --- CLI --------------------------------------------------------------------
 
+def child_command(script, args):
+    """The command that starts `script` again with `args` in a child process: this interpreter with the options
+    it was itself started with, then the script by absolute path, so the command holds from any working
+    directory. `sys.orig_argv` has those options before the script, and the script is followed there by exactly
+    what `sys.argv` holds: `python3 -W ignore script.py` gives `-W ignore`. An interpreter whose command line
+    does not end in `sys.argv` gives none."""
+    original = list(getattr(sys, "orig_argv", None) or [])
+    at = len(original) - len(sys.argv)  # Where in `original` the script is.
+    return [sys.executable, *(original[1:at] if 0 < at < len(original) else []),
+            str(Path(script).resolve()), *args]
+
+
 def detached_run(args, argv):
     """`--detach`: the same command again with `--detached`, in a session of its own with its output in a log
     beside the ledger. Returns at once with one JSON line naming the runner's PID and its log. The attempt
@@ -554,7 +566,7 @@ def detached_run(args, argv):
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}.log"
     with open(log, "a", encoding="utf-8") as output:
-        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *argv, "--detached"],
+        child = subprocess.Popen(child_command(__file__, [*argv, "--detached"]),
                                  stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                                  start_new_session=True)
     print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
