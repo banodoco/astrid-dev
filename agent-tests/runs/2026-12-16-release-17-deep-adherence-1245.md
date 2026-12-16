@@ -28,6 +28,10 @@ All 24 STATUS reports included flags and cursors. The Lead reported one escalati
 
 The Lead routed [normal worker settlement](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7771180532), [installed editor attachment](https://github.com/banodoco/astrid-dev/issues/3900#issuecomment-7771180516) and [frame evidence](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7771180552) to their existing owners. The earlier [comparison error](https://github.com/banodoco/astrid-dev/issues/4831#issuecomment-7764539122) is already with the Optimiser. No product or policy change.
 
+## Round 2
+
+After the window, all four ruling bodies matched GitHub readback. [Qualification acknowledged the interim label and returned a historical sample](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7771194723). The [follow-up](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7771210447) correctly leaves the current Linux cancellation window unmeasured. The other lane results and independent audit coverage remain outstanding.
+
 ## Owner questions
 
 A zero-cost replacement for Ember remains undecided. The owner retains publication and rollout decisions. Native Mac and Windows legs remain unqualified pending hardware.
