@@ -90,7 +90,7 @@ def managed_routes(permit):
     routes = permit.get("routes", {})
     if not isinstance(routes, dict) or any(
             route not in bindings or binding != bindings[route] for route, binding in routes.items()):
-        raise ValueError("managed routes must match modal-v1 and the local GLM_MODEL")
+        raise ValueError("managed routes must match modal-v1 and the GLM catalog entry")
     return bindings
 
 
@@ -1040,7 +1040,7 @@ def ember_route(timeout_seconds=None):
     try:
         free_window(timeout_seconds)
     except ValueError:
-        return DEEPSEEK_FLASH_PROVIDER, modal.DEEPSEEK_FLASH_MODEL_ID, None
+        return DEEPSEEK_FLASH_PROVIDER, modal.MANAGED_DEEPSEEK_MODEL, None
     return "muse", runner.DEFAULT_MODEL, None
 
 
@@ -1163,9 +1163,9 @@ def prepare(key, admission, permit, args):
                 raise ValueError("a native routes binding needs the parent's --native-parent pass")
             if "managed_profile" in permit and spec.route == "X":
                 if not runner.parent_binding_ok(model, effort):
-                    raise ValueError("set GLM_MODEL to the verified GLM-5.4 deployment ID")
+                    raise ValueError("invalid GLM-5.4 catalog entry")
                 if not modal.default_base_url("glm") or not os.environ.get(modal.KEY_ENV) or not shutil.which("omp"):
-                    raise ValueError("GLM-5.4 requires GLM_BASE_URL, MODAL_PROXY_TOKEN and omp on the supervising host")
+                    raise ValueError("GLM-5.4 requires a catalog endpoint, MODAL_PROXY_TOKEN and omp on the supervising host")
             provider = PARENT
         else:
             if getattr(args, "native_astra", None):
@@ -1186,7 +1186,7 @@ def prepare(key, admission, permit, args):
             if not os.environ.get(modal.KEY_ENV):
                 raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route")
             if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
-                raise ValueError("GLM_BASE_URL must be set for the DeepSeek Flash route")
+                raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
             ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
             reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
             if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):

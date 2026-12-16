@@ -24,14 +24,16 @@ mode = os.environ.get("FAKE_MODE", "ok")
 assert not sys.stdin.isatty()
 agent = Path(os.environ["PI_CODING_AGENT_DIR"])
 cfg = json.loads((agent / "models.yml").read_text())
-assert cfg["providers"]["modal-glm"]["apiKey"] == "MODAL_PROXY_TOKEN"
+provider, = cfg["providers"].values()
+assert provider["apiKey"] == "MODAL_PROXY_TOKEN"
+model, = provider["models"]
 Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
-    "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
+    "config": cfg, "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
 if mode == "sleep":
     time.sleep(30)
 usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
 def end(text, usage):
-    msg = {"role": "assistant", "model": "glm-test", "content": [{"type": "text", "text": text}]}
+    msg = {"role": "assistant", "model": "unexpected" if mode == "mismatch" else model["id"], "content": [{"type": "text", "text": text}]}
     if usage: msg["usage"] = usage
     print(json.dumps({"type": "message_end", "message": msg}))
 print(json.dumps({"type": "session", "id": "s"}))
@@ -45,12 +47,12 @@ import json, os, sys
 from pathlib import Path
 agent = Path(os.environ["PI_CODING_AGENT_DIR"])
 cfg = json.loads((agent / "models.yml").read_text())
-provider = cfg["providers"]["modal-deepseek-flash"]
+provider = cfg["providers"]["modal-deepseek"]
 assert provider["apiKey"] == "MODAL_PROXY_TOKEN"
-assert provider["models"][0]["name"] == "DeepSeek V4.1 Flash via Modal"
-assert provider["models"][0]["id"] == "peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct"
+assert provider["models"][0]["name"] == "DeepSeek V4.1 Flash 1214 (Modal)"
+assert provider["models"][0]["id"] == "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
-    "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
+    "config": cfg, "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
 usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
 msg = {"role": "assistant", "model": provider["models"][0]["id"],
        "content": [{"type": "text", "text": "OK"}], "usage": usage}
@@ -85,13 +87,12 @@ class GlmRunnerTests(unittest.TestCase):
 
     def run_cli(self, *extra, mode="ok", ceiling=100.0, route="glm"):
         os.environ["FAKE_MODE"] = mode
-        model = "glm-test" if route == "glm" else glm_runner.DEEPSEEK_FLASH_MODEL_ID
         omp = self.omp if route == "glm" else self.omp_ds
         return glm_runner.main([
             "run", "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
             "--ledger", str(self.ledger), "--ceiling", str(ceiling), "--label", "card-x1",
-            "--output", str(self.tmp / "final.txt"), "--base-url", "https://example.invalid/v1",
-            "--route", route, "--model", model, "--omp", str(omp), *extra])
+            "--output", str(self.tmp / "final.txt"), "--omp", str(omp),
+            *([] if route == "glm" else ["--route", route]), *extra])
 
     def totals(self):
         return glm_runner.ledger_totals(json.loads(self.ledger.read_text()))
@@ -105,8 +106,30 @@ class GlmRunnerTests(unittest.TestCase):
         seen = json.loads(self.seen.read_text())
         self.assertNotIn("UNRELATED_SECRET", seen["keys"])
         self.assertIn("MODAL_PROXY_TOKEN", seen["keys"])
-        self.assertIn("modal-glm/glm-test", seen["argv"])
+        self.assertIn("modal/zai-org/GLM-5.4", seen["argv"])
         self.assertFalse(Path(seen["home"]).exists(), "isolated HOME is removed")
+
+    def test_exact_catalog_selectors_use_matching_provider_and_cost(self):
+        for selector, expected in (("modal-qwen4/Qwen/Qwen4-35B-A3B", .001584),
+                                   ("modal-kimi/moonshotai/Kimi-K3.1-Pro", .0456)):
+            with self.subTest(selector=selector):
+                before = self.totals()["settled"] if self.ledger.exists() else 0
+                self.assertEqual(self.run_cli("--model", selector), 0)
+                seen = json.loads(self.seen.read_text())
+                self.assertIn(selector, seen["argv"])
+                name = selector.split("/", 1)[0]
+                self.assertEqual(seen["config"]["providers"], {name: glm_runner.CATALOG[name]})
+                self.assertAlmostEqual(self.totals()["settled"] - before, expected, places=6)
+
+    def test_unknown_selector_fails_before_reservation(self):
+        with self.assertRaises(SystemExit):
+            self.run_cli("--model", "modal-qwen4/unknown")
+        self.assertFalse(self.ledger.exists())
+        self.assertFalse(self.seen.exists())
+
+    def test_mismatch_holds_ledger(self):
+        self.assertEqual(self.run_cli(mode="mismatch"), 4)
+        self.assertEqual(len(self.totals()["uncertain"]), 1)
 
     def test_ceiling_refuses_before_launch(self):
         self.assertEqual(self.run_cli("--reserve", "10", ceiling=5.0), 3)
@@ -137,7 +160,7 @@ class GlmRunnerTests(unittest.TestCase):
         # One message: (1000+4000) input at the provisional 1.40/M + 2000 output at 4.40/M.
         self.assertAlmostEqual(self.totals()["settled"], 0.0158, places=6)
         seen = json.loads(self.seen.read_text())
-        self.assertIn(f"modal-deepseek-flash/{glm_runner.DEEPSEEK_FLASH_MODEL_ID}", seen["argv"])
+        self.assertIn(f"modal-deepseek/{glm_runner.MANAGED_DEEPSEEK_MODEL}", seen["argv"])
         attempt, = json.loads(self.ledger.read_text())["attempts"]
         self.assertTrue(attempt.startswith("deepseek-"), attempt)
         self.assertEqual((self.tmp / "final.txt").read_text(), "OK")
@@ -147,7 +170,7 @@ class GlmRunnerTests(unittest.TestCase):
             os.environ.pop("MODAL_PROXY_TOKEN", None)
             with self.assertRaisesRegex(RuntimeError, "MODAL_PROXY_TOKEN must be set"):
                 glm_runner.run_omp(self.worktree, "reply OK", "https://example.invalid/v1",
-                                   glm_runner.DEEPSEEK_FLASH_MODEL_ID, 10,
+                                   glm_runner.MANAGED_DEEPSEEK_MODEL, 10,
                                    omp=str(self.omp_ds), route="deepseek-flash")
         self.assertFalse(self.seen.exists())
 
@@ -155,7 +178,7 @@ class GlmRunnerTests(unittest.TestCase):
         def attempt():
             return glm_runner.run_with_ledger(
                 self.worktree, "reply OK", "https://example.invalid/v1",
-                glm_runner.DEEPSEEK_FLASH_MODEL_ID, 10, self.ledger, 100.0, 10.0, "card-x1",
+                glm_runner.MANAGED_DEEPSEEK_MODEL, 10, self.ledger, 100.0, 10.0, "card-x1",
                 route="deepseek-flash", omp=str(self.omp_ds))
 
         with mock.patch.dict(os.environ):

@@ -563,7 +563,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.ember_route(3600), ("muse", d.runner.DEFAULT_MODEL, None))
         clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
         self.assertEqual(d.ember_route(), (d.DEEPSEEK_FLASH_PROVIDER,
-                                           d.modal.DEEPSEEK_FLASH_MODEL_ID, None))
+                                           d.modal.MANAGED_DEEPSEEK_MODEL, None))
 
     def test_managed_n_uses_versioned_omp_even_without_ember_and_refuses_substitution(self):
         self.prepared("N")
@@ -572,7 +572,7 @@ class TaskDispatchTests(unittest.TestCase):
         n = dict(model="deepseek-ai/DeepSeek-V4.1-Flash-1214", effort="default", transport="cli")
         permit = dict(self.permit, managed_profile="modal-v1", deepseek_ceiling=50, routes={"N": n})
         del permit["astra"]
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture", "GLM_BASE_URL": "https://example.invalid"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
             job = d.prepare("125/RS1.18", "START", permit, self.args)
             self.assertEqual((job.provider, job.model, job.modal_binding["ceiling"]),
                              ("deepseek-flash", n["model"], 50))
@@ -580,7 +580,7 @@ class TaskDispatchTests(unittest.TestCase):
             row = d.record(self.args.state_dir, job, "CLAIMED")
             d.check_managed_receipt(permit, job.spec, row)
             for other in (dict(row, provider="muse"), dict(row, transport="native"),
-                          dict(row, model=d.modal.DEEPSEEK_FLASH_MODEL_ID)):
+                          dict(row, model="unversioned")):
                 with self.assertRaisesRegex(ValueError, "managed route changed"):
                     d.check_managed_receipt(permit, job.spec, other)
             with self.assertRaisesRegex(ValueError, "profile changed"):
@@ -591,7 +591,7 @@ class TaskDispatchTests(unittest.TestCase):
                 d.prepare("125/RS1.18", "START", dict(permit, deepseek_ceiling=None), self.args)
             for bad in (dict(permit, managed_profile="unknown"), dict(permit, managed_profile=None),
                         dict(permit, astra_transport="cli"), dict(permit, astra="gpt-6-astra"),
-                        dict(permit, routes={"N": dict(n, model=d.modal.DEEPSEEK_FLASH_MODEL_ID)}),
+                        dict(permit, routes={"N": dict(n, model="unversioned")}),
                         dict(permit, routes={"S": dict(d.MANAGED_ASTRA, effort="xhigh")})):
                 with self.assertRaises(ValueError):
                     d.prepare("125/RS1.18", "EMBER", bad, self.args)
@@ -605,10 +605,10 @@ class TaskDispatchTests(unittest.TestCase):
         binding = dict(transport="native", model="fixture-glm-5.4", effort="default")
         permit = dict(self.permit, managed_profile="modal-v1", routes={"X": binding})
         del permit["astra"]
-        with patch.dict(d.os.environ, {"GLM_MODEL": "other"}):
-            with self.assertRaisesRegex(ValueError, "GLM_MODEL"):
+        with patch.dict(d.os.environ):
+            with self.assertRaisesRegex(ValueError, "GLM catalog entry"):
                 d.prepare("125/RS1.18", "START", permit, self.args)
-            d.os.environ["GLM_MODEL"] = binding["model"]
+            binding["model"] = d.modal.default_model("glm")
             with self.assertRaisesRegex(ValueError, "--native-parent"):
                 d.prepare("125/RS1.18", "START", permit, self.args)
             self.args.native_parent = True
@@ -627,11 +627,10 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "free_window",
                   side_effect=ValueError("Ember free window exhausted, new owner decision required"))
         permit = dict(self.permit, deepseek_ceiling=50)
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
-                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
             job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
         self.assertEqual((job.provider, job.model, job.effort),
-                         (d.DEEPSEEK_FLASH_PROVIDER, d.modal.DEEPSEEK_FLASH_MODEL_ID, None))
+                         (d.DEEPSEEK_FLASH_PROVIDER, d.modal.MANAGED_DEEPSEEK_MODEL, None))
         self.assertEqual(job.modal_binding["ceiling"], 50.0)
         self.assertTrue(job.modal_binding["ledger"].endswith("deepseek-flash-ledger.json"))
         self.assertNotIn("sentinel", json.dumps(job.modal_binding))
@@ -646,8 +645,7 @@ class TaskDispatchTests(unittest.TestCase):
             d.os.environ.pop("MODAL_PROXY_TOKEN", None)
             with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set for the DeepSeek Flash route"):
                 d.prepare("125/RS1.18", "EMBER", permit, self.args)
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
-                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
             with self.assertRaisesRegex(ValueError, "deepseek_ceiling"):
                 d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
@@ -656,7 +654,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.shutil, "which", "/bin/omp")
         self.stub(d, "free_window",
                   side_effect=ValueError("Ember free window exhausted, new owner decision required"))
-        env = {"MODAL_PROXY_TOKEN": "sentinel", "GLM_BASE_URL": "https://example.invalid/v1"}
+        env = {"MODAL_PROXY_TOKEN": "sentinel"}
         # json.loads accepts NaN/Infinity, so a permit can carry them as floats.
         for permit in (dict(self.permit, deepseek_ceiling=float("nan")),
                        dict(self.permit, deepseek_ceiling=float("inf")),
@@ -675,9 +673,8 @@ class TaskDispatchTests(unittest.TestCase):
                   side_effect=ValueError("Ember free window exhausted, new owner decision required"))
         permit = dict(self.permit, deepseek_ceiling=50)
         with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
-            d.os.environ.pop("GLM_BASE_URL", None)
-            d.os.environ.pop("DEEPSEEK_BASE_URL", None)
-            with self.assertRaisesRegex(ValueError, "GLM_BASE_URL must be set for the DeepSeek Flash route"):
+            self.stub(d.modal, "default_base_url", None)
+            with self.assertRaisesRegex(ValueError, "missing catalog endpoint for the DeepSeek Flash route"):
                 d.prepare("125/RS1.18", "EMBER", permit, self.args)
 
     def test_deepseek_route_without_omp_names_omp(self):
@@ -686,8 +683,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "free_window",
                   side_effect=ValueError("Ember free window exhausted, new owner decision required"))
         permit = dict(self.permit, deepseek_ceiling=50)
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
-                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
             with self.assertRaises(ValueError) as caught:
                 d.prepare("125/RS1.18", "EMBER", permit, self.args)
         self.assertIn("omp is unavailable", str(caught.exception))

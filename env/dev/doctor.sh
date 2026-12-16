@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local preflight. No inference, remote checks, workspace changes or service starts.
 set -euo pipefail
-unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL
+unset META_API_KEY MODAL_PROXY_TOKEN
 here="$(dirname -- "$(readlink -f -- "$0")")"
 workspace="${ASTRID_WORKSPACE:?missing workspace}"
 profile="${2:-${here##*/}}"
@@ -30,6 +30,14 @@ for name in astrid-dev-{start,leader,orchestrator,manager,worker,release,prepare
   check "$name on disk" test -s "$skills/$name/SKILL.md"
 done
 otto="$workspace/otto/dev"
+if [[ $profile == codex ]]; then
+  check 'Installed Modal providers match Astrid' "$workflow" -c '
+import json,sys
+from pathlib import Path
+expected,actual = (json.loads(Path(path).read_text())["providers"] for path in sys.argv[1:])
+sys.exit(any(actual.get(key) != provider for key,provider in expected.items()))
+' "$dev/env/codex/modal-models.json" "$workspace/modal-omp/models.yml"
+fi
 check 'Astrid skill source' test "$skills/astrid-dev-start/repo" -ef "$dev"
 check 'Otto skill source' test "$skills/otto-dev-start/repo" -ef "$otto"
 check 'Contribution guidance' test -s "$dev/agent/shared/workstreams/release-contribution.md"

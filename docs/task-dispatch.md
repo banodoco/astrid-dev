@@ -88,7 +88,7 @@ Use the [supervised first pass](#prepare-a-supervised-first-pass) with the follo
 | Route | Requested model and effort | Transport |
 | --- | --- | --- |
 | N | `deepseek-ai/DeepSeek-V4.1-Flash-1214`, `default` | `cli` via OMP and Modal |
-| X | GLM-5.4 via Modal, exact private `GLM_MODEL`, `default` | `native` via the supervising parent |
+| X | GLM-5.4 via Modal, exact catalog model ID, `default` | `native` via the supervising parent |
 | S | `gpt-6.3-astra`, `high` | `native` via the supervising parent |
 
 Preflight the ordinary pass for N and the `--native-parent` pass for X and S using the same permit and state. N requires the [Modal setup and ledger](glm-runner.md) even during a free Ember window. Verify the deployment accepts the exact versioned ID. Missing or conflicting OMP model evidence blocks the result. A preflight, ACK or waiting handoff records a request. None proves a provider ran.
@@ -101,7 +101,7 @@ Every review requires a fresh independent read-only `gpt-6.3-astra` at `high` ef
 
 ## DeepSeek Flash after the Ember free window
 
-When the Muse Ember free window no longer fits a new `N` card's full granted runtime (the window ends 16 Dec 2026 07:59 UTC; with the minimum 45-minute budget the last Muse start is 07:14 UTC), the dispatcher prepares that card on DeepSeek V4.1 Flash instead of refusing it (owner, 16 Dec 2026). Only cards whose route already allows a Muse/Ember-class worker (`N` admitted as `EMBER`) switch; a card bound to GLM or another route is unchanged, and a running Muse attempt is never switched. The preset is `scripts/glm_runner.py --route deepseek-flash`: the same Modal endpoint as GLM (`$GLM_BASE_URL`) and key (`MODAL_PROXY_TOKEN`, by name only), with the ledger reserve, ceiling and uncertain-charge hold applied before launch. The permit must set `deepseek_ceiling` (USD; optional `deepseek_reserve`, default USD 10); without a ceiling, without `MODAL_PROXY_TOKEN` or `GLM_BASE_URL` in the dispatcher's environment, or with a non-finite ceiling or reserve, preparation fails closed with a clear message and nothing is spent. The host needs `omp` on PATH. DeepSeek's price is provisional at the GLM rate until the provider's bill records the real one. See [the GLM runner](glm-runner.md).
+When the Muse Ember free window no longer fits a new `N` card's full granted runtime (the window ends 16 Dec 2026 07:59 UTC; with the minimum 45-minute budget the last Muse start is 07:14 UTC), the dispatcher prepares that card on DeepSeek V4.1 Flash instead of refusing it (owner, 16 Dec 2026). Only cards whose route already allows a Muse/Ember-class worker (`N` admitted as `EMBER`) switch; a card bound to GLM or another route is unchanged, and a running Muse attempt is never switched. The preset is `scripts/glm_runner.py --route deepseek-flash`: the [catalog](../env/codex/modal-models.json) DeepSeek endpoint and the shared key (`MODAL_PROXY_TOKEN`, by name only), with the ledger reserve, ceiling and uncertain-charge hold applied before launch. The permit must set `deepseek_ceiling` (USD; optional `deepseek_reserve`, default USD 10); without a ceiling, without the catalog endpoint or `MODAL_PROXY_TOKEN`, or with a non-finite ceiling or reserve, preparation fails closed with a clear message and nothing is spent. The host needs `omp` on PATH. DeepSeek's price is provisional at the GLM rate until the provider's bill records the real one. See [the GLM runner](glm-runner.md).
 
 ## Bind X and S per route
 
