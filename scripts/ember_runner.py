@@ -25,6 +25,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import glm_runner as modal  # noqa: E402
 from workspace import ROOT, get_workspace  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
@@ -870,7 +871,8 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
-    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex"}.get(provider, "supervised native")
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
+              "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
     trailer = "Return" if native else "Put them on your last commit as"
@@ -1200,6 +1202,34 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
                   f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
 
 
+def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
+                        timeout: int, events_path: Path) -> tuple[int | None, str]:
+    """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
+
+    Returns (exit code, final text). Every guard of ``scripts/glm_runner.py``
+    applies: the reserve refuses before launch, a missing key or endpoint
+    fails closed with nothing spent, and an uncertain charge blocks the card
+    until the ledger is reconciled.
+    """
+    base_url = binding.get("base_url") or modal.default_base_url("deepseek-flash")
+    if not base_url:
+        raise _WorkerBlocked("GLM_BASE_URL is not set for the DeepSeek Flash route")
+    try:
+        _, result = modal.run_with_ledger(
+            worktree, prompt_text, base_url, modal.DEEPSEEK_FLASH_MODEL_ID, timeout,
+            Path(binding["ledger"]), float(binding["ceiling"]),
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder,
+            route="deepseek-flash", events_path=events_path)
+    except modal.LedgerRefused as exc:
+        raise _WorkerBlocked(f"DeepSeek Flash ledger refused: {exc}") from exc
+    except RuntimeError as exc:
+        raise _WorkerBlocked(str(exc)) from exc
+    if result.charge is None:
+        raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
+                             "before the next attempt")
+    return result.exit_code, result.final_text
+
+
 def run_card(
     *,
     root: Path,
@@ -1212,6 +1242,7 @@ def run_card(
     muse_cli_login: bool = False,
     native_handoff: Callable[[Path, Path, float], str] | None = None,
     codex_binding: dict | None = None,
+    modal_binding: dict | None = None,
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -1240,6 +1271,13 @@ def run_card(
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "deepseek-flash":
+        # The post-free-window Ember-class route (owner, 16 Dec 2026): an N card
+        # on DeepSeek Flash via Modal through OMP, inside its spend ledger.
+        if (spec.route != "N" or model != modal.DEEPSEEK_FLASH_MODEL_ID or effort is not None
+                or native_handoff or not modal_binding
+                or "ledger" not in modal_binding or "ceiling" not in modal_binding):
+            raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
     elif provider == "codex" and codex_binding:
         # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
         if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
@@ -1309,7 +1347,7 @@ def run_card(
                                           start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
-        if provider in {"codex", PARENT_PROVIDER} and allowed_paths:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
@@ -1327,6 +1365,8 @@ def run_card(
                     raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
                 cmd.append("--api-key-stdin")
                 stdin = os.environ["META_API_KEY"] + "\n"
+        elif provider == "deepseek-flash":
+            pass  # Runs through the Modal OMP harness below, not a local CLI.
         elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
@@ -1350,6 +1390,14 @@ def run_card(
             if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
                 raise _WorkerBlocked("native worker changed Git history")
             response.write_text(message, encoding="utf-8")
+        elif provider == "deepseek-flash":
+            exit_code, final_text = _run_deepseek_flash(
+                worktree_path, prompt_file.read_text(encoding="utf-8"), holder, modal_binding,
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl")
+            response.write_text(final_text, encoding="utf-8")
+            steps = 1 if final_text else 0
+            if exit_code:
+                raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
         else:
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
@@ -1387,11 +1435,11 @@ def run_card(
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
-        if provider in {"codex", PARENT_PROVIDER} and head_sha == base_sha:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
-        if (provider == "muse" and head_sha == base_sha
+        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
                 and _run([*git, "status", "--porcelain"]).stdout
                 and _controller_commit(worktree_path, spec, allowed_paths)):
             # The worker finished cleanly (errors and timeouts raised above) but did not commit.

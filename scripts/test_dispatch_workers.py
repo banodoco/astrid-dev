@@ -74,6 +74,18 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertFalse(self.trees.exists())
 
+    def test_deepseek_flash_requires_n_card_preset_model_and_ledger(self):
+        binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
+        for route, kwargs in (
+                ("X", dict(provider="deepseek-flash", model=runner.modal.DEEPSEEK_FLASH_MODEL_ID,
+                           modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model="other-model", modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model=runner.modal.DEEPSEEK_FLASH_MODEL_ID))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+
     def test_worker_keeps_host_network_configuration(self):
         with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid", "no_proxy": "localhost"}):
             for provider in ("codex", "muse"):
