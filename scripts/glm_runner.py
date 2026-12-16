@@ -289,7 +289,7 @@ def open_attempts(data: dict, ledger: Path, label: str = "") -> dict[str, str]:
     one, whose runner and named worker are both gone, may settle at its reserve (`recover_dead`); one
     whose worker is not named is unknown, since omp may run under it."""
     return {attempt_id: attempt_liveness(row) for attempt_id, row in data.get("attempts", {}).items()
-            if row["state"] in ("reserved", "uncertain") and (not label or row.get("label") == label)
+            if row.get("state") in ("reserved", "uncertain") and (not label or row.get("label") == label)
             and not exit_record(ledger, attempt_id).exists()}
 
 
