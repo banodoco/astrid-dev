@@ -7,7 +7,7 @@ skill: true
 
 ## When to use
 
-Whenever you open a pull request against astrid-dev `main` for your own work: a plan, task or record update, evidence, a release brief, a docs fix, or a change to `agent/`, `scripts/` or `templates/`. Someone else's pull request goes through [Merge](merge.md). Product repositories land through their release branches ([Release](release.md#how-a-release-runs)).
+Whenever you open a pull request against astrid-dev `main` for your own work: a plan, task or record update, evidence, a release brief, a docs fix, or a change to `agent/`, `scripts/` or `templates/`. Someone else's pull request goes through [Merge](merge.md). Product repositories land through their release branches, continuously ([Release](release.md#land-continuously)).
 
 ## Outcome
 
@@ -47,7 +47,7 @@ To stop a planning PR merging, add the `hold` label, or put `Owner decision need
 
 ### Record plan completion
 
-After the authorized plan PR has actually merged into its recorded landing branch in each repository (a plan PR merged into `main` before that repository's `release/<N>/main` was cut also counts, when the release's recorded Cut at contains its merge commit), and every card and required review is closed, the accountable manager outside a lane or the lane orchestrator runs `plan complete` (see [workflow commands](../../../docs/workflow-transitions.md)). It records `Status: done`, links the merged PR evidence, refreshes the catalog, posts closing STATUS and closes the plan board. The Lead ensures this is done by the accountable role, not by a worker or reviewer. It does not merge PRs, run qualification or grant publication authority. A release-less dev-only project keeps its existing authorized completion record path; the shipped command requires release placement.
+After the authorized plan PR has actually merged into its recorded landing branch in each repository, and every card and required review is closed, the accountable manager outside a lane or the lane orchestrator runs `plan complete` (see [workflow commands](../../../docs/workflow-transitions.md)). The recorded landing branch is `main` in astrid-dev, whose `release/<N>/main` rows reserve names only, and `release/<N>/main` in a product repository with release branches; a plan PR merged into `main` before that branch was cut also counts, when the release's recorded Cut at contains its merge commit. A product repository that merged its plan branch straight into `release/<N>/main` records no plan PR: its recorded plan tip already on that branch is the evidence. It records `Status: done`, links the merged PR evidence, refreshes the catalog, posts closing STATUS and closes the plan board. The Lead ensures this is done by the accountable role, not by a worker or reviewer. It does not merge PRs, run qualification or grant publication authority. A release-less dev-only project keeps its existing authorized completion record path; the shipped command requires release placement.
 
 ### Leave nothing behind
 

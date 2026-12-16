@@ -1,6 +1,7 @@
 """Lane-brief check: one injected-failure test per contract §5 failure, and the real h3 brief passes."""
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import checks
@@ -16,8 +17,9 @@ def plan_text(status="queued"):
     return "# Plan\n\n" + "\n\n".join(f"**{key}:** {value}" for key, value in fields.items()) + "\n"
 
 
-def release_text(number, lines):
-    return (f"# Release {number} — Fixture\n\n**Release:** {number}\n**State:** Draft\n**Kind:** minor\n\n"
+def release_text(number, lines, opened=True):
+    header = "**Release lead:** fixture-lead\n**Opened:** 1 Dec 2026, owner\n" if opened else "**Release lead:** not yet named\n**Opened:** not yet\n"
+    return (f"# Release {number} — Fixture\n\n**Release:** {number}\n**State:** Draft\n**Kind:** minor\n{header}\n"
             "## Highlight\n\nFixture.\n\n## Intent\n\nFixture.\n\n## Approach\n\nFixture.\n\n"
             f"## Included plans\n\n{lines}\n\n## Publication\n\nFixture.\n")
 
@@ -93,7 +95,7 @@ Read `python3 scripts/astrid_dev.py release status {releases.split(',')[0]}`.
 """
 
 
-def make_root(root, briefs, included=None, run_starts=None):
+def make_root(root, briefs, included=None, run_starts=None, unopened=()):
     """Write plans, releases and briefs. `briefs` maps root-relative paths to text."""
     included = {16: ["66-alpha", "67-beta"], 17: ["68-gamma"]} if included is None else included
     for folder in ("66-alpha", "67-beta", "68-gamma"):
@@ -105,7 +107,7 @@ def make_root(root, briefs, included=None, run_starts=None):
         lines = "\n".join(f"- [Plan {folder[:2]}](../plans/{folder}/plan.md) — Fixture plan {folder}."
                           for folder in folders) or "None yet"
         (root / "releases").mkdir(exist_ok=True)
-        (root / "releases" / f"{number}.md").write_text(release_text(number, lines), encoding="utf-8")
+        (root / "releases" / f"{number}.md").write_text(release_text(number, lines, number not in unopened), encoding="utf-8")
     for relative, text in briefs.items():
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -133,6 +135,19 @@ class LaneBriefCheckTests(unittest.TestCase):
             root = Path(directory)
             make_root(root, {"releases/16/briefs/alpha.md": brief()})
             self.assertEqual(lane_errors(root), [])
+
+    def test_launch_message_survives_copying_without_the_surrounding_page(self):
+        path = "releases/16/briefs/alpha.md"
+        for wrong in ("releases/17/briefs/alpha.md", "releases/16/briefs/other.md", path + ".bak", "this lane"):
+            with self.subTest(wrong=wrong):
+                text = brief().replace(path, wrong).replace("## Launch", f"## Launch\n\nRead {path}.")
+                assert_reports(self, lane_brief(text, path)["errors"], ("Launch", path))
+        for old, new, error in (
+            ("astrid-dev-orchestrator", "astrid-dev-manager", "astrid-dev-orchestrator"),
+            ("signing lead.", "signing lead.\nRemember:\n- Two chats per tick.", "role reminder"),
+        ):
+            with self.subTest(change=new):
+                assert_reports(self, lane_brief(brief().replace(old, new), path)["errors"], ("Launch", error))
 
     def test_failure_1_missing_field_or_placeholder(self):
         good = brief()
@@ -275,6 +290,43 @@ class LaneBriefCheckTests(unittest.TestCase):
             make_root(root, {"releases/16/briefs/alpha.md": started}, run_starts={"66-alpha": pointer})
             self.assertEqual(lane_errors(root), [])
 
+    def test_releases_before_the_opened_record_are_exempt(self):
+        pointer = {"66-alpha": "**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md): the brief records the go.\n"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": brief(state="running", go="owner go 1 Dec 2026")},
+                      run_starts=pointer, unopened=(16,))
+            self.assertLess(16, checks.OPENED_RECORD_FROM)
+            self.assertEqual(lane_errors(root), [])
+
+    @mock.patch.object(checks, "OPENED_RECORD_FROM", 0)
+    def test_failure_7_lane_runs_only_in_an_opened_release(self):
+        pointer = {"66-alpha": "**Run start:** Lane [alpha](../../releases/16/briefs/alpha.md): the brief records the go.\n"}
+        started = brief(state="running", go="owner go 1 Dec 2026")
+        with self.subTest(case="release not opened"), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": started}, run_starts=pointer, unopened=(16,))
+            assert_reports(self, lane_errors(root), ("Release 16 has not opened", "**Release lead:**", "**Opened:**"))
+        with self.subTest(case="continuing release not opened"), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": brief(releases="16, continuing in 17", state="paused",
+                                                                    go="owner go 1 Dec 2026")},
+                      run_starts=pointer, unopened=(17,))
+            errors = lane_errors(root)
+            assert_reports(self, errors, ("Release 17 has not opened",))
+            self.assertFalse(any("Release 16 has not opened" in line for line in errors))
+        with self.subTest(case="prepared lane may wait in an unopened release"), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": brief()}, unopened=(16,))
+            self.assertEqual(lane_errors(root), [])
+        with self.subTest(case="Final release needs no Opened line"), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {"releases/16/briefs/alpha.md": started}, run_starts=pointer, unopened=(16,))
+            release = root / "releases/16.md"
+            release.write_text(release.read_text(encoding="utf-8").replace("**State:** Draft", "**State:** Final"),
+                               encoding="utf-8")
+            self.assertEqual(lane_errors(root), [])
+
     def test_only_lane_marked_files_under_releases_are_briefs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -290,9 +342,26 @@ class LaneBriefCheckTests(unittest.TestCase):
         for path, brief in briefs.items():
             self.assertEqual(brief["errors"], [], path)
         parsed = briefs["releases/16/briefs/h3.md"]
-        self.assertEqual((parsed["errors"], parsed["releases"]), ([], [16, 17]))
+        self.assertEqual((parsed["errors"], parsed["releases"]), ([], [16, 17, 18]))
         self.assertIn(parsed["state"], ("prepared", "running", "paused", "done"))
         self.assertEqual(lane_errors(ROOT), [])
+
+    def test_release_18_dispatcher_briefs_state_no_cap(self):
+        # Owner, 16 Dec 2026: no per-lane cap on open writers or new starts for any Release 18 lane.
+        from otto_dev import _dev_lane_ember, _dev_lane_limits
+
+        for name in ("timeline-format", "portable-generation", "steerable-motion", "timeline-fit"):
+            text = (ROOT / f"releases/18/briefs/{name}.md").read_text(encoding="utf-8")
+            _, cap, per_tick, _ = _dev_lane_limits(text)
+            self.assertEqual((cap, per_tick), (None, None), name)
+            self.assertNotIn("at most", text.split("**Dispatcher:**")[1].split("\n")[0]
+                             if "**Dispatcher:**" in text else
+                             text.split("**Deployer:**")[1].split("\n")[0], name)
+        for name in ("timeline-format", "portable-generation", "steerable-motion", "timeline-fit"):
+            text = (ROOT / f"releases/18/briefs/{name}.md").read_text(encoding="utf-8")
+            ember, ember_cap = _dev_lane_ember(text)
+            self.assertTrue(ember, name)
+            self.assertIsNone(ember_cap, name)
 
 
 class RunStartPointerTests(unittest.TestCase):

@@ -4,13 +4,13 @@
 
 **Goal:** The oversized execution host is mapped, its behaviour is pinned by tests, it can no longer grow, and one measured move out of it shows what splitting it into modules will cost.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** unassigned — the Release 18 Lead assigns it when the deferred scope opens
 
 **Estimate:** to be re-estimated when the deferred scope opens, from the landed slice
 
-**Waiting on:** the owner's fresh go after Release 17; preserve the landed characterization, then refresh the map and behavior-pinning tests. The next measured move is Plan 83's EX-4.
+**Waiting on:** a later 0.2 release (owner back-burnered it from Release 18, 12 Dec 2026); preserve the landed characterization, then refresh the map and behavior-pinning tests after Plan 32 lands. The next measured move is Plan 83's EX-4.
 
 **Vision role:** Foundational enabler — clarifies execution modules while preserving existing behavior.
 

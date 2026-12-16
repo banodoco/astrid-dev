@@ -1,0 +1,2059 @@
+"""One Astrid programmatic dispatcher pass. Preview by default. See docs/task-dispatch.md."""
+from __future__ import annotations
+
+import argparse
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
+import hashlib
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+import uuid
+
+from otto.config import load_workspace
+from otto.transitions import invoke
+
+import ember_runner as runner
+import glm_runner as modal
+import otto_dev as dev
+from records import lane_brief, lane_dispatcher, section
+
+lane_deployer = lane_dispatcher
+from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
+
+
+@dataclass(frozen=True)
+class Job:
+    spec: runner.CardSpec
+    holder: str
+    provider: str
+    model: str
+    effort: str | None
+    paths: tuple[str, ...]
+    expected_base: str = ""
+    native: bool = False
+    integrate: bool = False
+    authority: str = ""
+    codex_config: str = ""
+    key_env: str = ""
+    modal_binding: dict | None = None  # DeepSeek Flash spend ledger for an N card.
+    retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
+    fork_base: str = ""  # Where that preserved branch joins the destination.
+    timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
+    managed_profile: str = ""
+
+
+PARENT = runner.PARENT_PROVIDER
+TRANSPORTS = ("cli", "native")
+MANAGED_PROFILE = runner.MANAGED_PROFILE
+DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
+DEEPSEEK_LEDGER = "deepseek-flash-ledger.json"
+MANAGED_ASTRA = dict(transport="native", model="gpt-6.3-astra", effort="high")
+
+
+TIMEOUT_MINUTES = (10, 240)
+
+
+def card_timeout(grant):
+    """The worker budget a permit grants one card, `timeout_minutes` (10 to 240), in seconds.
+    Absent means the runner's default. Anything else refuses, so a typo never runs unbounded."""
+    minutes = grant.get("timeout_minutes")
+    if minutes is None:
+        return None
+    if type(minutes) is not int or not TIMEOUT_MINUTES[0] <= minutes <= TIMEOUT_MINUTES[1]:
+        raise ValueError(f"timeout_minutes must be a whole number from {TIMEOUT_MINUTES[0]} to {TIMEOUT_MINUTES[1]}")
+    return minutes * 60
+
+
+def managed_routes(permit):
+    """Resolve the opt-in profile. The deployment ID for GLM is local to the supervising host."""
+    if permit["managed_profile"] != MANAGED_PROFILE:
+        raise ValueError("unknown managed_profile")
+    if "astra" in permit or "astra_transport" in permit:
+        raise ValueError("remove legacy astra and astra_transport from a managed permit")
+    bindings = {
+        "N": dict(transport="cli", model=modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+        "X": dict(transport="native", model=modal.default_model("glm"), effort="default"),
+        "S": MANAGED_ASTRA.copy(),
+    }
+    routes = permit.get("routes", {})
+    if not isinstance(routes, dict) or any(
+            route not in bindings or binding != bindings[route] for route, binding in routes.items()):
+        raise ValueError("managed routes must match modal-v1 and the GLM catalog entry")
+    return bindings
+
+
+def route_binding(permit, route):
+    """A per-route binding from the permit's `routes`, or None for the shared `astra` binding."""
+    if "managed_profile" in permit:
+        if route not in ("N", "X", "S"):
+            raise ValueError("unsupported managed author route")
+        return managed_routes(permit)[route]
+    return (permit.get("routes") or {}).get(route)
+
+
+def transport(permit, route):
+    binding = route_binding(permit, route)
+    if binding is not None:
+        return binding["transport"]
+    shared = permit.get("astra_transport", "cli")
+    return shared.get(route, "cli") if isinstance(shared, dict) else shared
+
+
+def lane_of(permit, route, args):
+    """Which pass takes this X/S route: cli (ordinary), astra (--native-astra) or parent (--native-parent)."""
+    if transport(permit, route) == "cli":
+        return "cli"
+    return "parent" if route_binding(permit, route) is not None else "astra"
+
+
+def check_routes(permit):
+    # Each binding names its exact model and effort. Python cannot verify a native author's model.
+    if "managed_profile" in permit:
+        managed_routes(permit)
+        return
+    routes, shared = permit.get("routes", {}), permit.get("astra_transport", "cli")
+    if not (shared in TRANSPORTS or isinstance(shared, dict) and all(
+            r in ("X", "S") and t in TRANSPORTS for r, t in shared.items())):
+        raise ValueError("astra_transport is cli or native, or a map of X and S to one of them")
+    if not isinstance(routes, dict):
+        raise ValueError("routes binds only X or S")
+    for route, b in routes.items():
+        keys = {"transport", "model", "effort"} | ({"codex_config", "key_env"} if isinstance(b, dict)
+                                                    and b.get("transport") == "cli" else set())
+        if (route not in ("X", "S") or not isinstance(b, dict) or b.get("transport") not in TRANSPORTS
+                or not {"transport", "model", "effort"} <= set(b) <= keys
+                or not runner.parent_binding_ok(b["model"], b["effort"])
+                or b["transport"] == "cli" and "codex_config" not in b):
+            raise ValueError("routes binds only X or S to a transport, exact model and effort, "
+                             "and a cli route to its codex_config")
+
+
+def context(plan):
+    ws = load_workspace(ROOT, validate_registrations=False)
+    return dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
+
+
+def plan_dispatcher(ctx):
+    """The Dispatcher line that deploys this plan, exactly where otto_dev grants its session the
+    dispatcher role: the plan's own lane brief when that line lists the plan, or, for a plan with
+    no lane of its own, the one lane brief whose Dispatcher line lists it
+    (`_dev_outside_dispatcher`). None otherwise. Two lane briefs listing a lane-less plan raise
+    as ambiguous."""
+    if dev._dev_dispatcher_plan(ctx):
+        return dev._dev_dispatcher(ctx)
+    return None if ctx.lane else dev._dev_outside_dispatcher(ctx)
+
+
+def plan_dispatched(ctx):
+    return bool(dev._dev_dispatcher_plan(ctx) or not ctx.lane and dev._dev_outside_dispatcher(ctx))
+
+
+def dispatch_brief(ctx):
+    """(path, text) of the lane brief the plan is dispatched under, or None."""
+    if ctx.lane:
+        return ctx.lane_path.as_posix(), ctx.lane_text
+    found = dev._dev_outside_brief(ctx)
+    return found[:2] if found else None
+
+
+def board_orchestrators(ctx):
+    """Who may stop or resume a holder on the plan board, as `_dev_plan_holders` reads it: a plan
+    with no lane of its own also counts its manager."""
+    found = dev._dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    if dev._dev_dispatcher_plan(ctx):
+        return found
+    return found | dev._dev_role_ids(ctx.workspace, ctx, "manager")
+
+
+def direct_landing(ctx):
+    """`release/<N>/main` when the plan records no plan branch and its branch record (Plans and
+    order, or Run start's Release and landing) names its own release's main branch (Plan 124).
+    Such a card branches `task/<plan>/<card>` from that tip and proves there; the orchestrator
+    lands it by its own PR and closes it with `task close --pr` (`_dev_direct_main_landing`).
+    None for any plan with a plan branch; other branch-record faults still raise."""
+    try:
+        dev._dev_branch_pairs(ctx)
+        return None
+    except ValueError as exc:
+        if "not explicitly recorded" not in str(exc):
+            raise
+    branch = f"release/{ctx.release}/main"
+    # Otto keeps only the first clause of Release and landing as the branch record; read it whole.
+    landing = re.search(r"\*\*Release and landing:\*\*([^\n]*?)(?=\s\*\*[A-Z][\w ]*:\*\*|\n|$)",
+                        getattr(ctx, "inputs", "") or "")
+    record = f"{ctx.branch_record or ''} {landing[1] if landing else ''}".replace("\x60", "")
+    return branch if re.search(rf"(?<![\w/-]){re.escape(branch)}(?![\w/-])", record) else None
+
+
+def direct_pairs(ctx, card, repo, branch):
+    """The code repositories a direct-landing card may write, each landing on `branch`: those the
+    card names, plus the permit's repository. An astrid-dev records card has no such landing."""
+    owner = ctx.repository.split("/")[0].casefold()
+    names = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    if repo:
+        names.add(repo.split("/")[-1].casefold())
+    return {f"{owner}/{name}": branch for name in names - {"astrid-dev"}}
+
+
+def direct_main(spec):
+    """Whether this card lands directly on its release's main branch instead of a plan branch."""
+    return re.fullmatch(r"release/\d+/main", spec.plan_branch) is not None
+
+
+def pack_pr_landing(ctx, repo):
+    """The pinned revision `repo` is recorded at for this plan's pack-PR route, or None.
+
+    The branch record names the pack repositories reached by pack PR (no release branch,
+    staged in isolation); the plan, its inputs or the lane brief pins each one's revision.
+    Both records are the plan's own (`runner.pack_pr_pins`), so a repository the plan does
+    not record that way, or records without a single pin, gets no landing here."""
+    if not repo:
+        return None
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return runner.pack_pr_pins(ctx).get(key.casefold())
+
+
+def pack_pairs(ctx, card, repo, pin):
+    """The one repository a pack-PR card may write, branched `task/<plan>/<card>` from its pin.
+    Nothing else is writable: no plan-branch repository joins a pack card's pairs."""
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return {key.casefold(): pin}
+
+
+def pack_pr(spec):
+    """Whether this card lands by draft pack PR from its recorded pin, never by merge."""
+    return getattr(spec, "landing", "") == "pack-pr"
+
+
+def card_spec(plan, card, repo, ctx=None):
+    """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
+    orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
+    on its release's main branch (`direct_landing`) takes that branch as its destination; a card
+    naming a repository the plan records only by pack PR (`pack_pr_landing`) takes that
+    repository at its recorded pin, landing as a draft PR only. Any other target still refuses."""
+    try:
+        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo)
+    except ValueError as exc:
+        if "target disagrees" in str(exc):
+            pack_ctx = ctx or context(plan)
+            pin = pack_pr_landing(pack_ctx, repo)
+            if not pin:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=pack_pairs(pack_ctx, card, repo, pin))
+            if not pack_pr(spec):
+                spec = replace(spec, plan_branch=pin, pinned_sha=pin, landing="pack-pr")
+        elif "not explicitly recorded" in str(exc):
+            ctx = ctx or context(plan)
+            branch = direct_landing(ctx)
+            if not branch:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=direct_pairs(ctx, card, repo, branch))
+        else:
+            raise
+    if spec.brief_path:
+        return spec
+    found = dev._dev_outside_brief(ctx or context(plan))
+    if not found:
+        return spec
+    path, text, _ = found
+    return replace(spec, brief_path=path, lane=runner._extract_lane_name(text, path),
+                   orchestrator=runner._extract_orchestrator(text))
+
+
+def reservation(job):
+    spec = job.spec
+    ctx = context(spec.plan)
+    board = dev._dev_board(ctx)
+    lane = ctx.lane
+    if not lane:
+        # A plan with no lane of its own runs under the lane brief that dispatches it.
+        found = dispatch_brief(ctx)
+        lane = lane_brief(found[1], found[0]) if found else None
+    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active" or not lane
+            or lane["state"] != "running" or lane["lane"] != spec.lane
+            or dev._dev_open_reservation(ctx, board, spec.card) != job.holder):
+        raise ValueError(f"{job.holder}: no matching active reservation")
+    return ctx, board
+
+
+def check_holder(job, *, proof=None):
+    ctx, board = reservation(job)
+    if proof is None:
+        return
+    # A reservation remains open after BLOCKED, HOLD and READY-PROOF.
+    # Only the original acknowledged author can make this handoff.
+    spec = job.spec
+    task = dev._dev_task_row(ctx, spec.card)
+    named = dev._DEV_HOLDER.search(task.progress)
+    if dev._DEV_RECORDED_HOLD.match(task.progress):
+        raise ValueError("recorded task hold, verify before proof")
+    if (not plan_dispatched(ctx) or (named and named[1] != job.holder)
+            or dev._dev_board_run(ctx.workspace, board) != spec.run_id
+            or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
+        raise ValueError("dispatcher, board or original reservation changed")
+    posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
+    states = dev._dev_holder_states(posts, ctx.number, board_orchestrators(ctx),
+                                    None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
+    state = next((s for s in states if s["card"] == spec.card and s["holder"] == job.holder), None)
+    if not state or state["resume"] or state["base"] != proof["worker_base"]:
+        raise ValueError("board no longer has the original active holder and base")
+    if proof["status"] == "PUBLISHING":
+        matched = [p for p in posts if p["body"].strip() == proof["post"].strip()]
+        expected = "proof" if proof["publication"] == "READY-PROOF" else "blocked"
+        if len(matched) == 1 and state["state"] == expected and state["ref"] == matched[0]["id"]:
+            return f"{spec.board_url}#issuecomment-{state['ref']}"
+        raise ValueError("uncertain publication, inspect the original board message before retrying")
+    if state["state"] not in {"active", "nudged"}:
+        raise ValueError("board stop or hold, verify before proof")
+    dev._dev_check_dependencies(ctx, task)
+
+
+def acknowledge(job, base_sha):
+    ctx, board = reservation(job)
+    # The plan's own lane dispatcher, or the one that dispatches a plan with no lane of its own.
+    actor = (dev._dev_dispatcher(ctx) or dev._dev_outside_dispatcher(ctx))["session"]
+    reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
+    tag = f"<!-- dispatch:{job.holder}:{reply} -->"
+    label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
+             else "ember" if job.provider == "muse"
+             else "deepseek-flash" if job.provider == DEEPSEEK_FLASH_PROVIDER else "codex")
+    # A handoff is a request, not observed provider evidence. Keep deployment IDs private.
+    model = job.model
+    if job.managed_profile:
+        model = ("GLM-5.4 via Modal" if job.spec.route == "X" else model) + " (requested)"
+    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {model}"
+    if job.provider == PARENT:
+        body += f"\neffort: {job.effort}"
+    effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
+                           "ACK", body, tag, role="dispatcher", reply_to=reply)
+    if effect.needed():
+        effect.apply()
+
+
+def record(state_dir, job, status, **fields):
+    """Atomic handoff for a polling parent. No provider transcript or process environment."""
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    spec = job.spec
+    target = state_dir / (job.holder + ".json")
+    if target.exists():
+        previous = json.loads(target.read_text())
+        for key in ("progress", "base_sha", "native_agent"):
+            if key in previous:
+                fields.setdefault(key, previous[key])
+    entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
+                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status, plan_branch=spec.plan_branch,
+                 model=job.model, effort=job.effort, claims_left=spec.claims_left,
+                 transport="native" if job.native else "cli", provider=job.provider,
+                 updated=datetime.now(timezone.utc).isoformat(),
+                 **fields)
+    if job.managed_profile:
+        entry["managed_profile"] = job.managed_profile
+    if status in {"RECONCILE", "BLOCKED"}:
+        entry.update(escalate_to=spec.orchestrator)
+        entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
+    save(target, entry)
+    return entry
+
+
+def save(target, entry):
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as f:
+        json.dump(entry, f)
+    os.replace(f.name, target)
+
+
+def reason(exc):
+    if isinstance(exc, runner.ProofError):
+        return str(exc)[:320]
+    if isinstance(exc, subprocess.CalledProcessError):
+        return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "external command timed out"
+    return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
+
+
+def relay(state_dir, holder, agent, message=None):
+    """Take a prompt once, then return that named agent's final answer once."""
+    matches = [r for r in receipts(state_dir) if r["holder"] == holder and r["status"] == "RUNNING"
+               and r.get("transport") == "native" and r.get("prompt")]
+    if len(matches) != 1 or not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
+        raise ValueError("need a waiting native holder and a unique --agent name")
+    row, = matches
+    os.kill(row["dispatcher_pid"], 0)  # liveness check only
+    prompt = Path(row["prompt"])
+    owner = prompt.with_name("author.txt")
+    if message is None:
+        with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+            f.write(agent)
+        os.link(f.name, owner)
+        return dict(row, native_agent=agent, instructions=prompt.read_text())
+    if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
+        raise ValueError("wrong agent, empty or oversized final message")
+    with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+        f.write(message)
+    os.link(f.name, prompt.with_name("answer.txt"))
+    return dict(holder=holder, native_agent=agent, submitted=True)
+
+
+def native_reply(job, state_dir, prompt, worktree, deadline):
+    """One trusted, same-host Codex parent relays a fresh subagent's final message."""
+    reply = prompt.with_name("answer.txt")
+    owner = prompt.with_name("author.txt")
+    agent = None
+    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid(),
+           waiting_since=datetime.now(timezone.utc).isoformat())
+    while time.monotonic() < deadline:
+        if agent is None and owner.exists():
+            agent = owner.read_text()
+            record(state_dir, job, "RUNNING", native_agent=agent, worktree=str(worktree),
+                   prompt=str(prompt), dispatcher_pid=os.getpid())
+        if agent and reply.exists():
+            record(state_dir, job, "RUNNING", worktree=str(worktree))
+            return reply.read_text()
+        time.sleep(1)
+    raise ValueError("native handoff expired, check the parent and worker before recovery")
+
+
+def check_permit(args, permit):
+    source = (getattr(args, "permit", None) or getattr(args, "execute", None)
+              or getattr(args, "preflight", None))
+    if (source is None or json.loads(source.read_text()) != permit
+            or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+        raise ValueError("permission changed or expired")
+
+
+def validate_permit(permit, report):
+    """Session, brief, activation and expiry must match the lane being dispatched."""
+    try:
+        expired = datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        expired = True
+    if (permit.get("session") != report.get("session")
+            or permit.get("brief_sha256") != report.get("brief_sha256")
+            or not permit.get("activation") or expired):
+        raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
+
+
+def authorize_refresh(args, permit, spec):
+    # The reservation PR can advance main. Check the actual brief, not the controller SHA.
+    check_permit(args, permit)
+    data = command("gh", "api", f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main",
+                   "--jq", ".content")
+    if hashlib.sha256(base64.b64decode(data)).hexdigest() != permit["brief_sha256"]:
+        raise ValueError("lane brief changed, verify authority before integration")
+
+
+def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
+    """Update only the task ref. Require exactly the original file delta on a newer destination."""
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+
+    def git(*args):
+        return command("git", *args, cwd=clone)
+
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    if git("merge-base", base, target) != base or git("merge-base", target, head) != base:
+        raise ValueError("destination was rewritten or has unexpected shared history")
+    try:
+        tree = git("merge-tree", "--write-tree", target, head)
+    except subprocess.CalledProcessError:
+        raise ValueError("merge conflict, inspect both branches before resolving") from None
+    diff = ("diff", "--raw", "--no-abbrev", "--no-renames", "-z")
+    original = git(*diff, base, head)
+    if not original or original != git(*diff, target, tree):
+        raise ValueError("integration changes the worker delta, inspect shared paths")
+    message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
+    if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
+        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors)
+        message += f"\n\nProof: {selectors}"
+    merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
+    guard()
+    refresh = None
+    if runner.records_proof_route(spec.repo):
+        pr = runner.find_records_pr(spec.repo, branch.removeprefix("refs/heads/"), head, time.monotonic() + 30)
+        if expected_pr is not None and (not pr or pr["number"] != expected_pr):
+            raise ValueError("records PR changed before integration")
+        if pr:
+            if pr.get("draft") is not True:
+                raise ValueError("records PR is no longer a draft")
+            # GitHub can retain the original PR base. Check the actual destination independently below.
+            refresh = runner.RecordsRefresh(pr["number"], head, pr["base"]["sha"])
+    if remote_base(clone, spec, head) != target:
+        raise ValueError("destination advanced again before integration")
+    # Compare-and-swap only. The previous tip is always the second parent.
+    git("push", f"--force-with-lease={branch}:{head}", "origin", f"{merge}:{branch}")
+    return merge, refresh
+
+
+def prove_current(job, clone, base, head, prove, *, authorize):
+    """One clean refresh per worker, within its original proof deadline."""
+    def guard():
+        authorize()
+        check_holder(job)
+
+    original = head
+    refresh = None
+    result = {}
+    try:
+        while True:
+            target = remote_base(clone, job.spec, head)
+            if target != base:
+                if head != original:
+                    raise ValueError("destination advanced twice, coordinate the next landing")
+                head, refresh = clean_forward(clone, job.spec, base, head, target, guard,
+                                              expected_pr=result.get("records_pr"))
+                base = target
+            result = prove(base, head, refresh=refresh)
+            if (result["status"] != "READY-PROOF"
+                    and "records PR changed during proof" not in result.get("reason", "")):
+                break
+            if remote_base(clone, job.spec, head) == base:
+                break
+        return dict(result, worker_sha=original)
+    except Exception as exc:
+        return dict(result, status="RECONCILE", reason=reason(exc), worker_sha=original,
+                    base_sha=base, head_sha=head)
+
+
+PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
+PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
+
+
+def proof_authority(permit, spec):
+    # Other cards and permit renewals may change between passes.
+    grant = permit["cards"][f"{spec.plan}/{spec.card}"]
+    identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
+    if "managed_profile" in permit:
+        identity.extend(["managed_profile", permit["managed_profile"]])
+    binding = route_binding(permit, spec.route)
+    if binding is not None:
+        identity.extend(["routes", binding])
+    elif spec.route in ("X", "S"):
+        identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def check_managed_receipt(permit, spec, row):
+    """Keep the original author binding through proof recovery and acceptance."""
+    if "managed_profile" not in permit and "managed_profile" not in row:
+        return
+    if row.get("managed_profile") != MANAGED_PROFILE or permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("managed profile changed since the original attempt")
+    binding = route_binding(permit, spec.route)
+    provider = DEEPSEEK_FLASH_PROVIDER if spec.route == "N" else PARENT
+    effort = None if spec.route == "N" else binding["effort"]
+    if (row.get("provider"), row.get("model"), row.get("effort"), row.get("transport")) != (
+            provider, binding["model"], effort, binding["transport"]):
+        raise ValueError("managed route changed since the original attempt")
+
+
+def proof_step(job, folder, clone, row, authorize, *, initial=False):
+    """Run at most one poll per dispatched head, under the holder lock."""
+    spec, branch = job.spec, row["branch"]
+    target = folder / (job.holder + ".json")
+    recovering_post = row["status"] == "PUBLISHING"
+
+    def persist(status, **changes):
+        candidate = dict(row, **changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, candidate)
+        row.update(candidate)
+        return row
+
+    def reconcile(message):
+        return persist("RECONCILE", reason=message, escalate_to=spec.orchestrator,
+                       action="Check the original dispatch, board, holder and remote heads before retrying.")
+
+    def guard():
+        authorize()
+        return check_holder(job, proof=row)
+
+    def destination():
+        return remote_base(clone, spec, row["head_sha"])
+
+    def check_deadline():
+        if datetime.now(timezone.utc) >= datetime.fromisoformat(row["proof_deadline"]):
+            raise ValueError(f"hosted proof overdue, inspect {row.get('run_url') or row['workflow']}")
+
+    try:
+        if row["status"] == "DISPATCHING":
+            return reconcile("dispatch outcome unknown, locate the original run before retrying")
+        if recovering_post:
+            comment = guard()  # Read back the exact message. Never replay a possibly delivered post.
+            if not comment or destination() != row["base_sha"]:
+                raise ValueError("publication or destination changed, inspect the board")
+            return persist(row["publication"], comment=comment)
+
+        # A pushed author tip can be refreshed before its first dispatch.
+        # Once dispatched, finish checking that exact run before any clean merge.
+        dispatch = initial
+        green = False
+        while True:
+            check_deadline()
+            guard()
+            base, head = row["base_sha"], row["head_sha"]
+            tip = destination()
+            if tip != base and (dispatch or green):
+                if not job.integrate:
+                    raise ValueError("base advanced during proof, integrate and retest")
+                if head != row["worker_sha"]:
+                    raise ValueError("destination advanced twice, coordinate the next landing")
+                head, _ = clean_forward(clone, spec, base, head, tip, guard)
+                if row.get("run_id"):
+                    row["worker_run"] = row["run_id"]
+                row.update(base_sha=tip, head_sha=head, run_id=None, run_url=None)
+                dispatch = True
+                green = False
+                continue
+            if dispatch and runner.automatic_focus(spec.repo, branch):
+                # The push has already requested proof. Save the exact lookup before
+                # reading Actions, including when a legacy receipt advances to a merge.
+                row.pop("worktree", None)
+                persist("PROOF_PENDING", attempt=uuid.uuid4().hex, proof_event="push",
+                        proof_state="listing", run_id=None, run_url=None)
+                dispatch = False
+            if row.get("proof_state") == "listing":
+                try:
+                    run_id = runner.push_focus(spec.repo, branch, head, row["selectors"],
+                                               time.monotonic() + 30, wait=False)
+                except (runner.ProofUnavailable, OSError):
+                    return row
+                if run_id is None:
+                    return row
+                persist("PROOF_PENDING", proof_state="active", run_id=run_id,
+                        run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+            elif dispatch:
+                persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
+                try:
+                    run_id = runner.dispatch_focus(spec.repo, branch, row["selectors"], time.monotonic() + 30)
+                except Exception as exc:
+                    return reconcile("dispatch outcome unknown: " + reason(exc))
+                row.pop("worktree", None)
+                persist("PROOF_PENDING", run_id=run_id, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+                dispatch = False
+
+            failure = ""
+            try:
+                if not runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
+                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"],
+                                          event=row.get("proof_event", "workflow_dispatch")):
+                    return persist("PROOF_PENDING", proof_state="active")
+            except runner.ProofFailed as exc:
+                failure = reason(exc)
+            except (runner.ProofUnavailable, KeyError, TypeError, AttributeError, OSError):
+                return persist("PROOF_PENDING", proof_state="unavailable")
+            if destination() == base:
+                break
+            if failure:
+                row["proof_state"] = "failure"
+                return reconcile(f"{failure} on the original tip, destination moved")
+            green = True
+
+        result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+
+        def before_post(_):
+            check_deadline()
+            guard()
+            if destination() != base:
+                raise ValueError("destination changed before publication")
+            persist("PUBLISHING", publication=result["status"], post=result["post"],
+                    proof_state="failure" if failure else "success")
+
+        sent = runner.publish_result(spec, result, False, before_post)
+        if sent["status"] == "RECONCILE":
+            return reconcile(sent["reason"])
+        if not sent.get("comment"):
+            return row  # PUBLISHING. A timeout or missing URL is not permission to resend.
+        if failure:
+            row.update(reason=failure, escalate_to=spec.orchestrator, action="Inspect the failed run before retrying.")
+        return persist(sent["status"], comment=sent["comment"])
+    except Exception as exc:
+        if row["status"] == "PUBLISHING" and not recovering_post:
+            raise  # Leave the durable publication intent for the next pass.
+        return reconcile(reason(exc))
+
+
+def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
+    """A reservation survives a crash. Never turn a lost reply into another writer."""
+    spec = job.spec
+    clone = base_dir / spec.repo.split("/")[1]
+
+    tip = job.retry_tip or None
+
+    def start(sha):
+        if job.expected_base and (sha != (job.retry_tip or job.expected_base)
+                                  or remote_base(clone, spec, tip) != job.expected_base):
+            raise ValueError("base changed or a previous task branch exists")
+        if job.provider == "muse" and job.expected_base:
+            free_window(job.timeout_seconds)
+        acknowledge(job, sha)
+        record(state_dir, job, "RUNNING", base_sha=sha)
+    def guard_push():
+        check_holder(job)
+        if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
+            raise ValueError("base changed before push")
+
+    def handoff(base, head, selectors, worktree):
+        # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
+        # refresh compare the destination with the point where that branch joins it.
+        retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
+        with (state_dir / (job.holder + ".proof.lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head,
+                         base_sha=job.fork_base or base, **retry,
+                         head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
+                         workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
+                         proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
+                         authority=job.authority, worktree=str(worktree))
+            return proof_step(job, state_dir, clone, row, authorize, initial=True)
+
+    def guard_post(result):
+        check_holder(job)
+        if (job.expected_base and result["status"] == "READY-PROOF"
+                and remote_base(clone, spec, result["head_sha"]) != (result["base_sha"] if job.integrate else job.expected_base)):
+            raise ValueError("base advanced during proof, integrate and retest")
+
+    try:
+        check_holder(job)
+        options = {}
+        if job.integrate:
+            options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
+                                                                  authorize=authorize)
+        if job.native:
+            options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
+        if job.managed_profile:
+            options["managed_profile"] = job.managed_profile
+        if job.codex_config:
+            options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
+        if job.modal_binding:
+            options["modal_binding"] = dict(job.modal_binding)
+        if job.retry_tip:
+            options["task_tip"] = job.retry_tip
+        if job.timeout_seconds:
+            options["timeout_seconds"] = job.timeout_seconds
+        result = runner.run_card(
+            root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
+            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
+            muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
+            before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
+            base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
+        if "authority" in result:
+            return result  # The handoff already persisted this receipt under the holder lock.
+        status = "RECONCILE" if result.get("post_failed") else result["status"]
+        return record(state_dir, job, status, **{
+            k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
+                                    "run_url", "proof_event", "records_pr", "run_ids", "post_failed", "comment")
+            if k in result})
+    except Exception as exc:
+        target = state_dir / (job.holder + ".json")
+        if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
+            raise
+        return record(state_dir, job, "RECONCILE", reason=reason(exc),
+                      action="Check the reservation, worker, retained workspace and remote head before release.")
+
+
+def scope(args):
+    if args.plan is not None:
+        found = dispatch_brief(context(args.plan))
+        if not found:
+            raise ValueError("this plan has no lane dispatcher")
+        path = Path(found[0])
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
+            raise ValueError("expected one lane name")
+        releases = ROOT / get_workspace().relative_path("releases")
+        matches = list(releases.glob(f"*/briefs/{args.lane}.md"))
+        if len(matches) != 1:
+            raise ValueError("expected one lane brief")
+        path = matches[0].relative_to(ROOT)
+    text = (ROOT / path).read_text(encoding="utf-8")
+    brief = lane_brief(text, path.as_posix())
+    if brief["errors"]:
+        raise ValueError(", ".join(brief["errors"]))
+    # The release owning this brief controls admission. A later continuing
+    # release can be paused while work in the original release continues.
+    master = path.parent.parent.with_suffix(".md")
+    header = re.split(r"^## ", (ROOT / master).read_text(encoding="utf-8"), maxsplit=1, flags=re.M)[0]
+    if re.search(r"^\*\*Paused:\*\*", header, re.M):
+        brief["release_hold"] = f"Release {master.stem} paused. Check {master} before resuming."
+    return path, text, brief
+
+
+def dispatch_mode(text, dispatcher):
+    roles = section(text, "Roles", missing="none") or ""
+    settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
+    if settings and (settings not in (["on"], ["off"]) or not dispatcher):
+        raise ValueError("ambiguous programmatic dispatch setting or missing named dispatcher")
+    if not dispatcher:
+        return "plan managers"
+    return "programmatic" if settings == ["on"] else "chat dispatcher"
+
+
+def inspect_scope(args):
+    """Local orientation only. A brief describes configuration, never a live process."""
+    path, text, brief = scope(args)
+    dispatcher = lane_dispatcher(text)
+    mode = dispatch_mode(text, dispatcher)
+    plans = sorted(dispatcher["plans"]) if dispatcher else []
+    lane = brief["lane"]
+    keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
+    passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
+    latest = max(passes, key=lambda p: p["finished"], default={})
+    held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
+    if brief.get("release_hold"):
+        action = brief["release_hold"] + " Standby. Do not start workers or timers."
+    elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+        action = "Standby. Do not start workers or timers."
+    elif args.plan and dispatcher and args.plan not in plans:
+        action = "Outside the dispatcher's plans. Check the plan assignment."
+    elif mode == "programmatic":
+        action = "Verify activation and scheduler on the worker host. Reconcile receipts and boards before admission."
+    elif mode == "chat dispatcher":
+        action = "Use the chat check-in. Keep programmatic dispatch off."
+    else:
+        action = "Follow the manager assignments in the brief."
+    session = dispatcher["session"] if dispatcher else None
+    return dict(lane=lane, mode=mode, state=brief["state"], go=brief["go"], next_action=action,
+                brief=path.as_posix(), dispatcher=session, dispatcher_plans=plans,
+                # Legacy keys with the same values, kept until external readers move.
+                deployer=session, deployer_plans=plans,
+                selected_plan=args.plan, state_dir=str(args.state_dir),
+                last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
+                unresolved_local_holders=held, scheduler="not verified by local inspection",
+                waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
+
+
+def preview_handoffs(candidates, routes, local, *, managed=False):
+    """Explain only the final shortlist. A START line alone cannot identify the route."""
+    prior = {(r["plan"], r["card"]) for r in local}
+    for plan, card, admission in candidates:
+        route = routes[plan, card]
+        if (plan, card) in prior:
+            action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
+                      "A permitted retry names the released holder in the grant's retry_after.")
+        elif managed:
+            action = ("Preflight modal-v1 for DeepSeek V4.1 Flash 1214 via Modal."
+                      if route == "N" else "Preflight modal-v1 with the supervising --native-parent pass.")
+        elif route == "N" and admission == "EMBER":
+            action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "After the Muse free window ends, new N starts use the DeepSeek Flash route.")
+        elif route in ("X", "S") and admission == "START":
+            action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "Native Astra requires the supervising parent to include --native-astra MODEL. "
+                      "A native routes binding becomes a waiting handoff in the parent's --native-parent pass.")
+        else:
+            action = "Dispatcher must reconcile the route and provider before dispatch."
+        yield dict(task=f"{plan}/{card}", route=route, next_action=action)
+
+
+def queue(args, permit=None, *, snapshot=None):
+    path, text, brief = scope(args)
+    dispatcher = lane_dispatcher(text)
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
+                  holds=[], skipped=[], attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+    if permit is None:
+        result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
+    if brief.get("release_hold"):
+        result["holds"].append(brief["release_hold"])
+        return result
+    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+        result["holds"].append("lane has no current go")
+        return result
+    if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
+        raise ValueError("scope is outside the named dispatcher's plans")
+    roles = section(text, "Roles", missing="none") or ""
+    profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", roles)
+    if profiles and profiles != [MANAGED_PROFILE]:
+        raise ValueError("unknown or duplicate managed profile in lane Roles")
+    if profiles and permit is not None and permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("this lane requires a modal-v1 permit")
+    if permit is not None:
+        check_routes(permit)
+    managed = bool(profiles or permit and "managed_profile" in permit)
+    if managed:
+        result.update(managed_profile=MANAGED_PROFILE,
+                      review=dict(**MANAGED_ASTRA, independent=True, launch=False))
+    first = permit.get("first") if permit else None
+    if first is not None and (not isinstance(first, str) or first not in permit["cards"]
+            or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
+        raise ValueError("first must name a permitted card in this lane")
+    plans, cap, per_tick, _ = dev._dev_lane_limits(text)
+    ws = load_workspace(ROOT, validate_registrations=False)
+    if not dev._dev_split_active_plans(ws, plans)[0]:
+        result["holds"].append("no active plan in this lane")
+        return result
+    routes = {}
+    # Always read the entire lane for capacity. A project filter narrows only new work.
+    def eligible(number, card, route):
+        if permit is None:
+            routes[str(number), card] = route
+        # Otto collects each plan's review signals before allocating starts.
+        # Each pass takes only its own transport: ordinary passes the CLI routes,
+        # --native-astra the shared native Astra routes, --native-parent the native routes bindings.
+        native = ("parent" if getattr(args, "native_parent", False)
+                  else "astra" if getattr(args, "native_astra", None) else "cli")
+        if native != "cli" and route not in ("X", "S"):
+            return False
+        if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
+            return False
+        if managed and dev._DEV_REVIEW.fullmatch(card):
+            return False
+        if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
+            return False
+        if landing_card(ws, number, card):
+            # Landings (forward-merge, landing PR, by-id comparison) stay with the orchestrator.
+            note = f"LANDING [{number}] {card} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in result["attention"]:
+                result["attention"].append(note)
+            return False
+        return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
+                and (permit is None or f"{number}/{card}" in permit["cards"]))
+
+    local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
+    active = [r for r in local if r["status"] in ACTIVE]
+    lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
+        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+        proof_holders={(int(r["plan"]), r["holder"]) for r in active
+                       if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
+        dispatch_snapshot=snapshot))
+    result.update(lines=lines, session=dispatcher["session"])
+    if result["mode"] != "programmatic":
+        result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
+        return result
+    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
+    if snapshot is not None:
+        snapshot.limits = limits
+    result["candidates"] = admissions(lines, *limits)
+    if first and not any(first == f"{p}/{c}" for p, c, _ in result["candidates"]):
+        result["attention"].append(f"PRIORITY {first} not admitted, check scope, dependencies and capacity")
+    for line in result["attention"]:
+        match = re.match(r"REVIEW \[(\d+)\] (.+)", line)
+        if match and "verdict:" not in line:
+            result["candidates"] = [c for c in result["candidates"] if c[0] != match[1]]
+            result["holds"].append(f"Plan {match[1]} awaits independent review")
+    if permit is None:
+        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local,
+                                                              managed=managed))
+        result["preview"]["waiting_native"] = waiting_native(local)
+    return result
+
+
+# A landing card's outcome starts "Land ..." or "Partially land ..." after its id
+# (LAND-1, 38-LAND, 90-LAND, LAND-09P). Fix cards named after a landing, such as
+# LAND-0 and LAND-0b ("Fix ... before LAND"), are ordinary work and stay dispatchable.
+LANDING_TITLE = re.compile(r"(?:partially\s+)?land\b", re.IGNORECASE)
+
+
+def landing_title(tasks_text, card):
+    """True when `card`'s row outcome, after its id, starts "Land" or "Partially land"."""
+    for row in dev._dev_rows(tasks_text):
+        if row.task_id == card:
+            title = row.outcome[len(card):].strip() if row.outcome.startswith(card) else row.outcome
+            return bool(LANDING_TITLE.match(title))
+    return False
+
+
+def landing_card(ws, number, card):
+    try:
+        folder = dev._dev_project(ws, str(int(number)))
+    except ValueError:
+        return False
+    return landing_title((Path(ws.root) / folder / "tasks.md").read_text(encoding="utf-8"), card)
+
+
+ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
+
+
+NATIVE_WAIT_ALERT = timedelta(minutes=15)
+
+
+def waiting_native(rows):
+    """Native handoffs whose prompt no agent has taken yet, with how long each has waited. The
+    orchestrator takes each at once; `overdue` marks one left longer than NATIVE_WAIT_ALERT."""
+    now = datetime.now(timezone.utc)
+    waiting = []
+    for r in rows:
+        if r["status"] != "RUNNING" or r.get("transport") != "native" or not r.get("prompt") or r.get("native_agent"):
+            continue
+        entry = {k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
+        # Receipts written before `waiting_since` existed date the handoff by their last update.
+        since = r.get("waiting_since") or r.get("updated")
+        age = now - datetime.fromisoformat(since) if since else None
+        entry.update(waiting_since=since, age_minutes=None if age is None else max(0, int(age.total_seconds() // 60)),
+                     overdue=age is not None and age >= NATIVE_WAIT_ALERT)
+        waiting.append(entry)
+    return waiting
+
+
+def admissions(lines, plan, cap, per_tick, active=()):
+    # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
+    # A None `cap` or `per_tick` is an uncapped lane (brief says no cap) and drops out of the minimum.
+    holds = [line for line in lines if line.startswith("HELD ")]
+    opened = [line for line in holds if any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES)]
+    # A missing board acknowledgement cannot manufacture an extra slot.
+    busy = len(opened) + sum(not any(f" by {r['holder']} chat:" in line for line in opened) for r in active)
+    resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
+    if any(line.startswith("CHECK ") and "RESERVATION" in line for line in lines):
+        return []
+    rooms = [room for room in (None if cap is None else cap - busy - resumes, per_tick) if room is not None]
+    free = max(0, min(rooms)) if rooms else len(lines) + len(active) + 1
+    candidates = []
+    for line in lines:
+        m = re.fullmatch(r"ADMIT (EMBER|START) \[(\d+)\] ([A-Za-z0-9][A-Za-z0-9.-]*)", line)
+        if m and (not plan or plan == int(m[2])):
+            candidates.append((m[2], m[3], m[1]))
+    return candidates[:free]
+
+
+FREE_WINDOW_END = datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc)
+
+
+def free_window(timeout_seconds=None):
+    # Keep the entire maximum worker runtime inside the recorded Standard window.
+    budget = timedelta(seconds=max(45 * 60, timeout_seconds or 0))
+    if datetime.now(timezone.utc) + budget >= FREE_WINDOW_END:
+        raise ValueError("Ember free window exhausted, new owner decision required")
+
+
+def ember_route(timeout_seconds=None):
+    """The worker route for an Ember-class (N) card: Muse Ember while its free
+    window still fits the whole granted runtime, otherwise DeepSeek V4.1 Flash
+    on Modal (owner, 16 Dec 2026). Only called for cards whose route already
+    allows a Muse/Ember-class worker; GLM-bound and other routes never come
+    here. ``free_window`` keeps the single cutoff predicate."""
+    try:
+        free_window(timeout_seconds)
+    except ValueError:
+        return DEEPSEEK_FLASH_PROVIDER, modal.MANAGED_DEEPSEEK_MODEL, None
+    return "muse", runner.DEFAULT_MODEL, None
+
+
+def remote_base(clone, spec, pushed_head=None):
+    if (not clone.is_dir() or repository_identity(clone) != spec.repo
+            or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
+                                        cwd=clone)) != spec.repo):
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+    base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
+    branch = f"task/{spec.plan}/{spec.card}"
+    if re.fullmatch(r"[0-9a-f]{40}", base):
+        # A pack-PR card's base is its recorded pin, a commit rather than a branch ref:
+        # only the task branch's absence (or exact pushed head) is remotely checkable here.
+        refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone)
+        if pushed_head:
+            if refs.strip() != f"{pushed_head}\trefs/heads/{branch}":
+                raise ValueError("remote task head changed during proof")
+        elif refs.strip():
+            raise ValueError("base missing or remote task branch already exists")
+        return base
+    refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{base}",
+                   f"refs/heads/{branch}", cwd=clone)
+    if pushed_head:
+        lines = refs.splitlines()
+        task = f"{pushed_head}\trefs/heads/{branch}"
+        if task not in lines:
+            raise ValueError("remote task head changed during proof")
+        lines.remove(task)
+        refs = "\n".join(lines)
+    match = re.fullmatch(r"([0-9a-f]{40})\s+refs/heads/" + re.escape(base), refs)
+    if not match:
+        raise ValueError("base missing or remote task branch already exists")
+    return match[1]
+
+
+def upstream_landings(source, dependency, repo):
+    """Resolve the actual changes required from another plan, if any."""
+    if dependency is None:
+        # A whole-plan dependency has no card receipt. Use only its recorded
+        # branch in this repository. Do not infer a release or project ref.
+        branch = dev._dev_branch_pairs(source).get(repo)
+        if not branch:
+            return ()
+        tip = dev._dev_remote_tip(repo, branch)
+        if not tip:
+            raise ValueError(f"cannot resolve {repo}:{branch}")
+        return ((repo, tip),)
+    if (not dev._DEV_REVIEW.fullmatch(dependency.task_id)
+            and "READY-PROOF" not in dependency.progress
+            and len(dev._dev_legacy_candidates(dependency.progress)) == 1):
+        sha = dev._dev_legacy_merge(source, dependency)
+        repository, _ = dev._dev_merge_repository(source, sha)
+        return ((repository, sha),)
+    board = dev._dev_board(source)
+    run = dev._dev_board_run(source.workspace, board)
+    if dev._DEV_REVIEW.fullmatch(dependency.task_id):
+        dev._dev_dependency_review(source, dependency, board, run)
+        return ()
+    return dev._dev_dependency_merge(source, dependency, board, run)
+
+
+def check_upstream(ctx, spec, base):
+    # A closed task in another plan can be absent from this plan's branch.
+    # Check the immutable landing against the same SHA the worker must start on.
+    dependencies = []
+    dev._dev_dependencies(ctx, dev._dev_task_row(ctx, spec.card), cross_plan=dependencies)
+    for number, dependency in dependencies:
+        label = f"Plan {number}" + (f" {dependency.task_id}" if dependency else "")
+        try:
+            for repo, sha in upstream_landings(context(number), dependency, spec.repo):
+                if repo.casefold() == spec.repo and not dev._dev_dependency_ancestor(spec.repo, sha, base):
+                    raise ValueError(f"integrate {repo}@{sha} into the destination before dispatch")
+        except ValueError as exc:
+            raise ValueError(f"unverified dependency {label}: {exc}") from exc
+
+
+def prepare(key, admission, permit, args):
+    plan, card = key.split("/")
+    if "managed_profile" in permit:
+        check_routes(permit)
+        if dev._DEV_REVIEW.fullmatch(card):
+            raise ValueError("independent gpt-6.3-astra high review requires a separate review grant")
+    ctx = context(plan)
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
+        raise ValueError("different plan dispatcher")
+    grant = permit["cards"][key]
+    if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
+        raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
+    paths = grant["paths"]
+    if not isinstance(paths, list) or not paths or any(
+            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
+            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
+        raise ValueError("supply literal repository-relative file or directory paths")
+    spec = card_spec(plan, card, grant["repo"], ctx)
+    claims = grant.get("claims_left")
+    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
+        raise ValueError("state what the hosted tests leave unproved in claims_left")
+    spec = replace(spec, claims_left=claims)
+    if spec.orchestrator == "all":
+        raise ValueError("missing orchestrator identity")
+    if not runner.records_proof_route(spec.repo):
+        if not runner.extract_proof_selectors("", spec.proof, spec.repo):
+            raise ValueError("record focused test selectors on the card before dispatch")
+        workflow = runner.DEFAULT_PROOF_WORKFLOW
+        if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
+            raise ValueError("missing focused proof workflow or repository access")
+    binding = route_binding(permit, spec.route)
+    parent = bool(getattr(args, "native_parent", False))
+    config = key_env = ""
+    modal_binding = None
+    if parent and (binding is None or binding["transport"] != "native"):
+        raise ValueError("the --native-parent pass takes only native routes bindings")
+    if binding is not None and spec.route in ("X", "S"):
+        if admission != "START":
+            raise ValueError("unsupported route or provider mismatch")
+        model, effort = binding["model"], binding["effort"]
+        if binding["transport"] == "native":
+            if not parent or getattr(args, "native_astra", None):
+                raise ValueError("a native routes binding needs the parent's --native-parent pass")
+            if "managed_profile" in permit and spec.route == "X":
+                if not runner.parent_binding_ok(model, effort):
+                    raise ValueError("invalid GLM-5.4 catalog entry")
+                if not modal.default_base_url("glm") or not os.environ.get(modal.KEY_ENV) or not shutil.which("omp"):
+                    raise ValueError("GLM-5.4 requires a catalog endpoint, MODAL_PROXY_TOKEN and omp on the supervising host")
+            provider = PARENT
+        else:
+            if getattr(args, "native_astra", None):
+                raise ValueError("a cli routes binding runs in ordinary passes")
+            provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
+            runner.check_codex_config(config, key_env)
+    elif spec.route == "N" and (admission == "EMBER" or "managed_profile" in permit and admission == "START"):
+        # Managed N never falls back to Ember. Preserve Otto's admission and
+        # every existing ledger guard, including the uncertain-charge hold.
+        if "managed_profile" in permit:
+            provider, model, effort = DEEPSEEK_FLASH_PROVIDER, binding["model"], None
+        else:
+            provider, model, effort = ember_route(card_timeout(grant))
+        if provider == "muse":
+            if not args.muse_cli_login and not os.getenv("META_API_KEY"):
+                raise ValueError("Muse environment missing, verify approved login first")
+        else:
+            if not os.environ.get(modal.KEY_ENV):
+                raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route")
+            if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
+                raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
+            ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
+            reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
+            if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):
+                raise ValueError("the DeepSeek Flash route needs a spend ceiling: set "
+                                 "deepseek_ceiling (USD) in the permit before preflight")
+            try:
+                ceiling, reserve = float(ceiling), float(reserve)
+            except (TypeError, ValueError):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be USD amounts") from None
+            if not math.isfinite(ceiling) or not math.isfinite(reserve):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be finite USD amounts")
+            if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
+                raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
+            ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
+            modal_binding = {"ledger": str(ledger), "ceiling": ceiling, "reserve": reserve}
+    elif spec.route in ("X", "S") and admission == "START":
+        provider, model = "codex", permit["astra"]
+        effort = "high" if spec.route == "X" else "xhigh"
+        if not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model):
+            raise ValueError("expected an explicit Astra model ID")
+    else:
+        raise ValueError("unsupported route or provider mismatch")
+    native = bool(getattr(args, "native_astra", None)) or provider == PARENT
+    if provider != PARENT and native and (provider != "codex" or transport(permit, spec.route) != "native"
+                                          or binding is not None or args.native_astra != model):
+        raise ValueError("native handoff requires an approved matching Astra model and transport")
+    if provider == "codex" and not native and transport(permit, spec.route) != "cli":
+        raise ValueError("this permit does not allow the Codex CLI")
+    binary = "omp" if provider == DEEPSEEK_FLASH_PROVIDER else provider
+    if not native and not shutil.which(binary):
+        if provider == DEEPSEEK_FLASH_PROVIDER:
+            raise ValueError("omp is unavailable (required for the DeepSeek Flash route)")
+        raise ValueError(f"{provider} is unavailable")
+    if provider == "codex" and not native and binding is None:
+        models = json.loads(command("codex", "debug", "models"))["models"]
+        if not any(m["slug"] == model and any(level["effort"] == effort for level in
+                                             m["supported_reasoning_levels"]) for m in models):
+            raise ValueError(f"local Codex does not advertise {model} at {effort}")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    integrate = grant.get("integration") == "clean" and "base_sha" not in grant
+    retry = grant.get("retry_after")
+    start = grant.get("start_tip")
+    tip = fork = ""
+    if start is not None and retry is not None:
+        raise ValueError("grant start_tip or retry_after, not both")
+    if start is not None:
+        # A first attempt that continues merge plumbing the Lead or orchestrator pushed.
+        if not isinstance(start, str) or not re.fullmatch(r"[0-9a-f]{40}", start):
+            raise ValueError("start_tip must be the full sha of the pushed task branch head")
+        tip = remote_task_tip(clone, spec)
+        if tip != start:
+            raise ValueError("start_tip must equal the pushed task branch head")
+        base = remote_base(clone, spec, tip)
+    elif retry is None:
+        base = remote_base(clone, spec)
+    else:
+        # A preserved task branch is the retry's starting point. Without one it starts fresh.
+        tip = remote_task_tip(clone, spec)
+        base = remote_base(clone, spec, tip or None)
+    if grant.get("base_sha", base) != base:
+        raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
+    check_upstream(ctx, spec, base)
+    board = dev._dev_board(ctx)
+    chain = dev._dev_holder_chain(ctx, board, card)
+    number = 1
+    if retry is not None:
+        number = retry_number(ctx, board, key, chain, retry, args.state_dir)
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
+                          cwd=clone, capture_output=True, timeout=120).returncode == 0:
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+        if tip:
+            fork = retry_fork(clone, spec, tip, base)
+            if fork != base and not integrate:
+                raise ValueError("preserved task branch predates the destination, "
+                                 "grant integration clean or integrate it before the retry")
+    elif chain:
+        raise ValueError("previous attempt exists, parent must reconcile retry")
+    if start is not None:
+        fork = retry_fork(clone, spec, tip, base)
+        if fork != base and not integrate:
+            raise ValueError("start_tip predates the destination, "
+                             "grant integration clean or merge the destination into it first")
+    ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
+    holder = f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
+    return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
+               proof_authority(permit, spec), config, key_env, modal_binding, tip, fork if tip else "",
+               card_timeout(grant), permit.get("managed_profile", ""))
+
+
+def remote_task_tip(clone, spec):
+    """The task branch a previous attempt pushed, or "" when it has none."""
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+    refs = command("git", "ls-remote", "--heads", "origin", branch, cwd=clone)
+    if not refs:
+        return ""
+    match = re.fullmatch(r"([0-9a-f]{40})\s+" + re.escape(branch), refs)
+    if not match:
+        raise ValueError("ambiguous remote task branch")
+    return match[1]
+
+
+def retry_number(ctx, board, key, chain, prior, state_dir):
+    """One supervised attempt after `prior`, the board's last holder, has stopped and been released."""
+    plan, card = key.split("/")
+    if not isinstance(prior, str) or not chain or chain[-1][0] != prior:
+        raise ValueError("retry_after must name the card's last holder on the board")
+    if dev._dev_open_reservation(ctx, board, card) is not None:
+        raise ValueError(f"release {prior} on the board before a retry")
+    for row in receipts(state_dir):
+        if (row["plan"], row["card"]) == (plan, card) and row["status"] in ACTIVE:
+            raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")
+    numbers = [int(m[1]) for holder, _ in chain if (m := re.search(r"-e?(\d+)$", holder))]
+    return max(numbers + [len(chain)]) + 1
+
+
+def retry_fork(clone, spec, tip, base):
+    """Where the preserved task branch joins the current destination."""
+    branch = f"task/{spec.plan}/{spec.card}"
+    target = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+            f"+refs/heads/{target}:refs/remotes/origin/{target}", cwd=clone)
+    if command("git", "rev-parse", f"refs/remotes/origin/{branch}", cwd=clone) != tip:
+        raise ValueError("preserved task branch moved, verify it before a retry")
+    return command("git", "merge-base", tip, base, cwd=clone)
+
+
+def command(*argv, cwd=None):
+    return subprocess.run(argv, cwd=cwd or ROOT, check=True, capture_output=True, text=True,
+                          timeout=120).stdout.strip()
+
+
+def current():
+    # A dedicated checkout. Never update or reset an operator's working directory.
+    if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain")
+            or command("git", "rev-parse", "HEAD") != dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")):
+        raise ValueError("run in a clean astrid-dev checkout at the current main SHA")
+
+
+REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
+REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
+REFRESH_LIMIT = 3
+
+
+def current_or_refresh(permit_bytes):
+    """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
+    origin/main is fast-forwarded and the same command runs again on the new code. Every other
+    state still refuses. The rerun carries the permit's digest: a permit changed in between
+    refuses, and the new code checks the brief hash again."""
+    digest = hashlib.sha256(permit_bytes).hexdigest()
+    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
+        raise ValueError("permission changed or expired")
+    try:
+        current()
+    except ValueError:
+        fast_forward(digest)  # Replaces this process when it can refresh.
+        raise
+
+
+def fast_forward(permit_digest):
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    # The same refusals as `current`: an operator's directory, another repository or a dirty tree.
+    if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain")
+            or git("symbolic-ref", "--quiet", "HEAD").stdout.strip() != "refs/heads/main"):
+        return
+    head = command("git", "rev-parse", "HEAD")
+    tip = dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")
+    if not tip or tip == head:
+        return
+    done = os.environ.get(REFRESH_ENV, "0")
+    if not done.isdigit() or int(done) >= REFRESH_LIMIT:
+        raise ValueError(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    target = command("git", "rev-parse", "refs/remotes/origin/main")
+    # Strictly behind: the checkout and the main tip just read are both in the fetched main.
+    if (target == head or git("merge-base", "--is-ancestor", head, target).returncode
+            or git("merge-base", "--is-ancestor", tip, target).returncode):
+        return
+    command("git", "merge", "--ff-only", "--quiet", target)
+    if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
+        raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
+          f"({int(done) + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    # The same interpreter options, script and arguments. Only the refresh count changes.
+    original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
+    os.execve(sys.executable, [sys.executable, *original[1:]],
+              dict(os.environ, **{REFRESH_ENV: str(int(done) + 1), REFRESH_PERMIT_ENV: permit_digest}))
+
+
+def claim(jobs, session, state_dir):
+    """One progress branch per pass. The board remains authoritative while the PR is open."""
+    def reserve(ws, branch):
+        for job in jobs:
+            s = job.spec
+            record(state_dir, job, "CLAIMING", progress=branch)
+            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+            if not receipt.ok:
+                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+            check_holder(job)
+    return progress_pr(jobs, "reservations", reserve)
+
+
+def progress_pr(jobs, change, transition):
+    branch = f"progress/{jobs[0].spec.lane}-{uuid.uuid4().hex[:12]}"
+    repo = runner.RECORDS_PROOF_REPO
+    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
+        path = Path(tmp) / "records"
+        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
+        command("git", "switch", "-c", branch, cwd=path)
+        ws = load_workspace(path, validate_registrations=False)
+        transition(ws, branch)
+        files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
+        command("git", "add", "--", *sorted(files), cwd=path)
+        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task {change}", cwd=path)
+        command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
+        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
+        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                       "-f", f"head={branch}", "-f", f"title=Record {jobs[0].spec.lane} {change}", "-f",
+                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
+                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
+                       "--jq", ".html_url", cwd=path)
+
+
+def accept_product(args, permit, row, grant, persist):
+    """One bounded step. No waiting on a workflow while holding admission."""
+    plan, card, head = row["plan"], row["card"], row["head_sha"]
+    spec = card_spec(plan, card, grant["repo"])
+    check_managed_receipt(permit, spec, row)
+    if direct_main(spec):
+        raise ValueError(f"lands directly on {spec.plan_branch}: the orchestrator opens its PR into "
+                         "that branch and closes it with task close --pr, never task accept")
+    if pack_pr(spec):
+        raise ValueError(f"lands by pack PR from pinned {spec.pinned_sha}: draft PR only, "
+                         "never task accept, merge or push the default branch")
+    branch = f"task/{plan}/{card}"
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
+            or spec.plan_branch != row.get("plan_branch") or spec.board_url != row["board"]
+            or grant["paths"] != row["paths"] or grant.get("integration") != "clean"
+            or grant["accept_sha"] != head or not re.fullmatch("[0-9a-f]{40}", head)
+            or not selectors or selectors.split() != row["selectors"].split()
+            or grant["claims_left"] != row["claims_left"] or row["claims_left"].casefold() != "none"):
+        raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
+    job = SimpleNamespace(spec=spec, holder=row["holder"])
+    ctx, board = reservation(job)
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
+        raise ValueError("wrong dispatcher for task acceptance")
+    states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
+                                    board_orchestrators(ctx), None)
+    if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
+               and row["comment"] == f"{spec.board_url}#issuecomment-{s['ref']}" for s in states):
+        raise ValueError("the board no longer awaits this exact proof")
+    task = dev._dev_task_row(ctx, card)
+    holder = dev._DEV_HOLDER.search(task.progress)
+    if not holder:
+        return "waiting for reservation progress on main"
+    if holder[1] != job.holder:
+        raise ValueError("progress and board holders disagree")
+    dev._dev_check_dependencies(ctx, task)
+    _, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
+    if (dev._dev_author(message) != job.holder or (proof[1], proof[2], proof[3]) != (spec.repo, branch, head)
+            or proof[5].strip().casefold() != "none"
+            or proof[4].strip() != f"{row['selectors']} ({row['run_url']})"
+            or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+        raise ValueError("board proof differs from worker receipt")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    tip = row.get("forward_sha", head)
+    base = remote_base(clone, spec, tip)
+    if grant.get("base_sha", base) != base or row.get("forward_base", base) != base:
+        raise ValueError("pinned base or pending integration moved")
+    check_upstream(ctx, spec, base)
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    # Receipts written before automatic discovery always identified a manual dispatch.
+    if not runner.focus_green(spec.repo, branch, head, selectors, row["run_id"], deadline, path,
+                              run_attempt=1, event=row.get("proof_event", "workflow_dispatch")):
+        return "original proof still running"
+    argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
+
+    def guard():
+        current()
+        check_permit(args, permit)
+        check_holder(job)
+
+    if "forward_sha" in row:
+        event = row.get("forward_event", "workflow_dispatch")
+        run = row["forward_run"]
+        stalled = datetime.now(timezone.utc) - datetime.fromisoformat(row["updated"]) > timedelta(minutes=45)
+        if event == "push" and run is None:
+            # One listing per pass. Do not sleep under admission or push the merge again.
+            run = runner.push_focus(spec.repo, branch, tip, selectors, deadline, wait=False)
+            if run is not None:
+                persist(forward_run=run)
+        if run is None or not runner.focus_green(spec.repo, branch, tip, selectors, run, deadline, path,
+                                                 run_attempt=1, event=event):
+            if stalled:
+                raise ValueError("integration proof stalled, inspect the hosted run")
+            return "waiting for integration proof"
+        argv.extend(["--forward-merge", tip, "--forward-run", str(run)])
+    elif base != row["base_sha"]:
+        if "base_sha" in grant:
+            raise ValueError("cannot move a pinned proof")
+        if not args.execute:
+            return "proposed integration and focused rerun"
+        persist(status="INTEGRATING", forward_base=base)
+        tip, _ = clean_forward(clone, spec, row["base_sha"], head, base, guard)
+        persist(forward_sha=tip)
+        if runner.automatic_focus(spec.repo, branch):
+            persist(status="PROVING", forward_event="push", forward_run=None)
+        else:
+            run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
+            persist(status="PROVING", forward_run=run)
+        return "waiting for integration proof"
+    if not args.execute:
+        return "proposed acceptance, revalidate at execution"
+    guard()
+    if remote_base(clone, spec, tip) != base:
+        raise ValueError("destination changed before acceptance")
+    persist(status="INTEGRATING")
+
+    def accept(ws, progress_branch):
+        persist(closure_branch=progress_branch)
+        outcome = invoke(ws, "task-accept", argv)
+        if not outcome.ok:
+            raise ValueError("task accept refused: " + outcome.render()[-240:])
+    pr = progress_pr([job], "acceptance", accept)
+    persist(status="ACCEPTED", landing=tip, closure_pr=pr)
+    return "accepted, confirm closure PR lands"
+
+
+def integrate_ready(args, permit, report):
+    """One card per plan at a time. Persist intent before non-repeatable writes."""
+    entries = []
+    rows = receipts(args.state_dir)
+    bindings = {r["holder"]: read_binding(args.state_dir, r) for r in rows}
+    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"
+            or bindings[r["holder"]] and bindings[r["holder"]].get("status") == "INTEGRATING"}
+    for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+        row, binding = bound_row(args.state_dir, receipt)
+        key = f"{row['plan']}/{row['card']}"
+        grant = permit["cards"].get(key, {})
+        if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
+                or "accept_sha" not in grant or row["status"] not in {"READY-PROOF", "PROVING"}
+                or row["plan"] in busy):
+            continue
+        busy.add(row["plan"])
+        if any(s.startswith(f"REVIEW [{row['plan']}] ") for s in report["attention"]):
+            entries.append(f"{key}: orchestrator: independent review due")
+            continue
+
+        def persist(**changes):
+            row.update(changes, updated=datetime.now(timezone.utc).isoformat())
+            if binding is None:
+                save(args.state_dir / (row["holder"] + ".json"), row)
+            else:
+                binding.update(changes, status=row["status"], updated=row["updated"])
+                save(binding_path(args.state_dir, row["holder"]), binding)
+
+        try:
+            action = accept_product(args, permit, row, grant, persist)
+        except Exception as exc:
+            action = "orchestrator: reconcile holder, remote heads, proof and progress before retry"
+            if args.execute:
+                persist(status="RECONCILE", reason=reason(exc), action=action, escalate_to="orchestrator")
+            action += f" ({reason(exc)})"
+        entries.append(f"{key}: {action}")
+    return entries
+
+
+def overlaps(a, b):
+    return any(Path(x) == Path(y) or Path(x) in Path(y).parents or Path(y) in Path(x).parents
+               for x in a for y in b)
+
+
+def receipts(folder):
+    # `<holder>.binding.json` sidecars (bound_proof) are read through read_binding, never as receipts.
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))
+            if p.name != DEEPSEEK_LEDGER and not p.name.endswith(".binding.json")]
+
+
+def binding_path(folder, holder):
+    return folder / (holder + ".binding.json")
+
+
+def read_binding(folder, row):
+    """The binding sidecar of one RECONCILE receipt, when it still describes exactly those bytes."""
+    target = binding_path(folder, row["holder"])
+    if row["status"] != "RECONCILE" or not target.exists():
+        return None
+    try:
+        binding = json.loads(target.read_text())
+        digest = hashlib.sha256((folder / (row["holder"] + ".json")).read_bytes()).hexdigest()
+        valid = (binding.get("receipt_sha256") == digest and binding.get("holder") == row["holder"]
+                 and all(binding.get(k) == row.get(k) for k in ("plan", "card", "repo", "head_sha", "base_sha"))
+                 and all(binding.get(k) for k in ("status", "run_id", "run_url", "proof_event", "selectors")))
+    except (OSError, ValueError, AttributeError):
+        return None
+    return binding if valid else None
+
+
+BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
+# What acceptance persists into the binding, read back as the row's own later fields.
+BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
+                  "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
+
+
+def bound_row(folder, row):
+    """A RECONCILE receipt whose binding has published reads as that proof, run and comment included,
+    at the status and with the integration progress the binding last persisted. The receipt's own
+    bytes are never rewritten; later acceptance persists into the binding."""
+    binding = read_binding(folder, row)
+    if not binding or binding.get("status") not in BINDING_STATES or not binding.get("comment"):
+        return row, None
+    return dict(row, **{k: binding[k] for k in BINDING_FIELDS if k in binding}), binding
+
+
+def resume_proof(args, permit, holder):
+    """Rebuild only the guarded proof, without provider checks or another admission."""
+    folder = args.state_dir
+    with (folder / (holder + ".proof.lock")).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return  # The worker is still persisting its initial poll.
+        row = json.loads((folder / (holder + ".json")).read_text())
+        if row["status"] not in PROOF_STATES:
+            return
+        key = f"{row['plan']}/{row['card']}"
+        grant = permit["cards"].get(key)
+        if not grant or "accept_sha" in grant:
+            raise ValueError("need the original proof grant")
+        spec = replace(card_spec(row["plan"], row["card"], grant["repo"]), claims_left=grant["claims_left"])
+        check_managed_receipt(permit, spec, row)
+        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
+                or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
+                or spec.plan_branch != row["plan_branch"] or grant["paths"] != row["paths"]
+                or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{key}"
+                or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+                or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
+                or grant.get("base_sha", row.get("fork_base", row["worker_base"]))
+                != row.get("fork_base", row["worker_base"])):
+            raise ValueError("original authority, card or proof scope changed")
+        if row.get("proof_state") == "listing":
+            if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
+                    or not runner.automatic_focus(spec.repo, row["branch"])
+                    or row["run_id"] is not None or row["run_url"] is not None):
+                raise ValueError("inconsistent automatic proof lookup")
+        elif row["status"] != "DISPATCHING" and (
+                type(row["run_id"]) is not int or row["run_id"] <= 0
+                or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+            raise ValueError("missing or inconsistent dispatch receipt")
+        job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"),
+                  row["model"], row["effort"],
+                  tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
+                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
+        return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
+                          lambda: authorize_refresh(args, permit, spec))
+
+
+def trailer_node_ids(trailer):
+    """Test node ids on a pushed `Proof:` trailer: one per line, or several simple ones
+    space-separated (`focused-proof.py`'s rule). Whole-file selectors are left out."""
+    ids = []
+    for line in trailer.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if all("::" in w for w in words):
+            ids.extend(words)
+        elif "::" in words[0]:
+            ids.append(line.strip())  # One node id whose parameters hold spaces.
+        else:
+            ids.extend(w for w in words if "::" in w)
+    return ids
+
+
+def junit_node_ids(cases, selectors):
+    """The pytest node id of each JUnit testcase. pytest's xunit `classname` is the dotted module
+    path followed by its classes; the module is whichever selector file it names."""
+    files = {s.split("::")[0] for s in selectors.split()}
+    ids = []
+    for classname, name in cases:
+        parts = (classname or "").split(".") + [name or ""]
+        ids.append(next((file + "::" + "::".join(parts[i:]) for i in range(1, len(parts))
+                         if (file := "/".join(parts[:i]) + ".py") in files), None))
+    return ids
+
+
+def check_proof_results(results, selectors, expected, detail):
+    """The hosted proof ran exactly the card's pytest selectors: every expected test id is on a
+    PASSED line and in the JUnit report, each JUnit case passed, and each selector's pytest summary
+    counts passes only (warnings aside), so nothing was skipped, deselected or xfailed."""
+    passed = results["passed"]
+    counts = [re.fullmatch(r"(\d+) passed(?:, (\d+) warnings?)?", s) for s in results["summaries"]]
+    if results["unpassed"] or results["cases"] != len(passed):
+        raise ValueError(f"proof job has skipped, failed or unreported tests ({results['cases']} cases)")
+    if len(counts) != len(selectors.split()) or not all(counts) or sum(int(m[1]) for m in counts) != len(passed):
+        raise ValueError(f"proof job summaries are not passes only: {results['summaries']}")
+    for selector in selectors.split():
+        if "::" in selector:
+            if selector not in passed:
+                raise ValueError(f"proof job did not pass {selector}")
+        elif not passed or any(not node.startswith(selector + "::") for node in passed):
+            raise ValueError(f"proof job ran tests outside the whole-file selector {selector}")
+    missing = [node for node in expected if node not in passed]
+    if missing:
+        raise ValueError("proof job did not pass the pushed trailer's " + ", ".join(missing))
+    # Captured output printed under `-rA` can forge a PASSED line; the JUnit report cannot.
+    junit = junit_node_ids(detail["cases"], selectors)
+    missing = [node for node in expected if node not in junit]
+    if missing:
+        raise ValueError("proof report lacks the pushed trailer's " + ", ".join(missing))
+    unlogged = sorted(n for n in set(junit) if n is None or n not in passed)
+    if unlogged:
+        raise ValueError("proof report has cases outside the selectors or the log's PASSED lines: "
+                         + ", ".join(map(str, unlogged)))
+
+
+def bind_proof(args):
+    """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
+    publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
+    folder = args.state_dir
+    key = args.bind_proof
+    plan, _, card = key.partition("/")
+    if not plan.isdigit() or not card or "/" in card:
+        raise ValueError("expected --bind-proof <plan>/<card>")
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "admission.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        permit = json.loads(args.permit.read_text())
+        if (not permit.get("activation") or not permit.get("session")
+                or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+            raise ValueError("need the original dispatcher session, activation reference and unexpired permission")
+        rows = [r for r in receipts(folder) if f"{r['plan']}/{r['card']}" == f"{plan}/{card}"]
+        if len(rows) != 1 or not args.holder or rows[0]["holder"] != args.holder:
+            raise ValueError(f"need the single receipt for {plan}/{card} and its own --holder")
+        row, = rows
+        with (folder / (args.holder + ".proof.lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            check_permit(args, permit)
+            return bind_step(args, permit, row)
+
+
+def bind_step(args, permit, row):
+    """Eligibility is all reads. Only a proof that passes every check writes, and only the sidecar."""
+    folder = args.state_dir
+    plan, card, holder = row["plan"], row["card"], row["holder"]
+    key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
+    if row["status"] != "RECONCILE":
+        raise ValueError(f"receipt is {row['status']}, only RECONCILE binds an external proof")
+    run_id, head, base = args.run_id, row.get("head_sha"), row.get("base_sha")
+    grant = permit["cards"].get(key)
+    if not grant or "accept_sha" in grant:
+        raise ValueError("need the original proof grant")
+    spec = replace(card_spec(plan, card, grant["repo"]), claims_left=grant["claims_left"])
+    check_managed_receipt(permit, spec, row)
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (type(run_id) is not int or run_id <= 0):
+        raise ValueError("need the hosted run id")
+    if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row["plan_branch"]
+            or spec.board_url != row["board"] or grant["paths"] != row["paths"]
+            or row["claims_left"] != spec.claims_left or not selectors
+            or not re.fullmatch("[0-9a-f]{40}", head or "") or not re.fullmatch("[0-9a-f]{40}", base or "")
+            or grant.get("base_sha", base) != base):
+        raise ValueError("receipt and card disagree on repository, scope, pinned base or selectors")
+    target = binding_path(folder, holder)
+    digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    binding = json.loads(target.read_text()) if target.exists() else None
+    if binding is not None and (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id):
+        raise ValueError("a binding for another run or receipt state already exists for this attempt")
+    if binding is not None and binding["status"] not in {"BOUND", "PUBLISHING", "READY-PROOF"}:
+        raise ValueError(f"binding already {binding['status']}: {binding.get('comment') or binding.get('reason', '')}")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"), row["model"],
+              row["effort"], tuple(row["paths"]), base, row["transport"] == "native", False, row.get("authority", ""))
+    proof = dict(row, worker_base=base, worker_sha=row.get("worker_sha", head))
+
+    def guard(published=None):
+        dispatcher = plan_dispatcher(reservation(job)[0])
+        if not dispatcher or dispatcher["session"] != permit["session"]:
+            raise ValueError("wrong dispatcher for binding an external proof")
+        authorize_refresh(args, permit, spec)
+        if published is not None:
+            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
+                                                publication=published["publication"]))
+        return check_holder(job, proof=proof)
+
+    def save_binding(status, **changes):
+        binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, binding)
+        return {k: binding[k] for k in ("holder", "status", "run_id", "run_url", "comment") if k in binding}
+
+    if binding is not None and binding["status"] in {"PUBLISHING", "READY-PROOF"}:
+        # Read back the exact message. Never replay a possibly delivered post.
+        comment = guard(binding)
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("publication or destination changed, inspect the board")
+        if binding["status"] == "READY-PROOF":
+            raise ValueError(f"already bound and published: {comment}")
+        return save_binding("READY-PROOF", comment=comment)  # Interrupted after the post landed.
+
+    if remote_base(clone, spec, head) != base:
+        raise ValueError("destination moved since the attempt; only an exact-head proof binds")
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path,
+                              run_attempt=1, event="workflow_dispatch"):
+        raise ValueError(f"hosted proof {run_id} has not completed")
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
+    detail = {}
+    results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
+                        detail)
+    # The run object normally omits `inputs`: the proof itself must name exactly the card's selectors.
+    recorded = runner.proven_selectors(detail, head)
+    if not recorded or recorded.split() != selectors.split():
+        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding, focused-proof "
+                         f"step and pytest commands record {recorded!r}")
+    guard()
+    if binding is None:
+        binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,
+                       card=card, lane=spec.lane, holder=holder, repo=spec.repo, branch=branch,
+                       base_sha=base, head_sha=head, selectors=selectors, workflow=path,
+                       proof_event="workflow_dispatch", run_id=run_id, run_attempt=1,
+                       run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                       tests=len(results["passed"]), bound_at=datetime.now(timezone.utc).isoformat())
+        save_binding("BOUND")
+    report = {k: binding[k] for k in ("holder", "status", "run_id", "run_url") if k in binding}
+    result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+
+    def before_post(_):
+        guard()
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("destination changed before publication")
+        save_binding("PUBLISHING", publication=result["status"], post=result["post"])
+
+    sent = runner.publish_result(spec, result, False, before_post)
+    if sent["status"] == "RECONCILE":
+        raise ValueError("proof not published: " + sent["reason"])
+    if not sent.get("comment"):
+        return dict(report, status="PUBLISHING")  # A timeout or missing URL is not permission to resend.
+    return save_binding("READY-PROOF", comment=sent["comment"])
+
+
+def tick(args):
+    if not args.execute and not getattr(args, "preflight", None):
+        return queue(args)
+    folder = args.state_dir
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "admission.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        raw = (args.execute or args.preflight).read_bytes()
+        current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        permit = json.loads(raw)
+        snapshot = SimpleNamespace()
+        report = queue(args, permit, snapshot=snapshot)
+        accepting = any("accept_sha" in g for g in permit["cards"].values())
+        pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
+                   and r["status"] in PROOF_STATES and f"{r['plan']}/{r['card']}" in permit["cards"]
+                   and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
+        if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
+                                             and report.get("session")):
+            if report.get("mode") == "programmatic" and report.get("session"):
+                # An empty queue is still an admitted pass: check the permit before
+                # reporting that nothing started. Holds returned before a session
+                # exists (paused, no go, no active plan) keep their hold untouched.
+                validate_permit(permit, report)
+                check_routes(permit)
+                check_permit(args, permit)
+                report["permit"] = "checked"
+                report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
+            return report
+        validate_permit(permit, report)
+        report["permit"] = "checked"
+        proofs, holds = [], []
+        for row in pending:
+            key = f"{row['plan']}/{row['card']}"
+            try:
+                if any(s.startswith(f"REVIEW [{row['plan']}] ") and "verdict:" not in s
+                       for s in report["attention"]):
+                    raise ValueError("independent review due")
+                result = resume_proof(args, permit, row["holder"])
+                if result:
+                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment")
+                                   if k in result})
+                    if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
+                        holds.append(f"{key}: {result.get('reason', result['status'])}")
+            except Exception as exc:
+                holds.append(f"{key}: {reason(exc)}")
+        integrations = integrate_ready(args, permit, report) if accepting else []
+        if args.execute and (integrations or any(p["status"] != "PROOF_PENDING" for p in proofs)):
+            report = queue(args, permit, snapshot=snapshot)
+        if proofs:
+            report["proofs"] = proofs
+        if integrations:
+            report["integrations"] = integrations
+            holds.extend(x for x in integrations if "orchestrator:" in x)
+        report["holds"].extend(holds)
+        if not report["candidates"]:
+            return report
+        active = [r for r in receipts(folder) if r["status"] in ACTIVE]
+        jobs = []
+        excluded = set()
+        # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
+        # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
+        limit = getattr(args, "limit", None)
+        while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
+                              len(report["candidates"])):
+            plan, card, target = report["candidates"][len(jobs)]
+            key = plan + "/" + card
+            try:
+                job = prepare(key, target, permit, args)
+                if (folder / (job.holder + ".json")).exists():
+                    raise ValueError("prior receipt exists, reconcile before retry")
+                if job.spec.lane != report["lane"]:
+                    raise ValueError("plan points to a different lane")
+                if any(r["repo"] == job.spec.repo and overlaps(r["paths"], job.paths) for r in active):
+                    raise ValueError("reserved path overlap")
+                jobs.append(job)
+                active.append(dict(repo=job.spec.repo, paths=job.paths))
+            except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
+                # One card's refusal is not a failed pass: the other cards still start, and the
+                # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
+                report["skipped"].append(dict(task=key, reason=reason(exc)))
+                if not hasattr(snapshot, "select"):
+                    break
+                # Only the failed card and later slots can change. Keep the prepared prefix.
+                excluded.add(key)
+                report["lines"] = snapshot.select(excluded)
+                report["candidates"] = admissions(report["lines"], *snapshot.limits)
+        if not args.execute or not jobs:
+            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
+                                       transport="native" if j.native else "cli",
+                                       repo=j.spec.repo, destination=j.spec.plan_branch, base=j.expected_base,
+                                       clean_refresh=j.integrate) for j in jobs]
+            return report
+        if pending or integrations:
+            # A resumed proof or acceptance may already have posted or pushed. Never rerun those
+            # steps: a moved main defers new admissions to the next pass.
+            try:
+                current()
+            except ValueError as exc:
+                report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
+                return report
+        else:
+            current_or_refresh(raw)
+        check_permit(args, permit)
+        try:
+            report["progress"] = claim(jobs, report["session"], folder)
+            for job in jobs:
+                record(folder, job, "CLAIMED", progress=report["progress"])
+        except Exception as exc:
+            for job in jobs:
+                record(folder, job, "RECONCILE", reason=reason(exc))
+            raise
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        report["results"] = list(pool.map(lambda j: run_one(j, folder, args.base_dir,
+                                                            muse_cli_login=args.muse_cli_login,
+                                                            authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
+    return report
+
+
+def _positive_int(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("--limit takes a positive whole number")
+    return value
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    scope_args = parser.add_mutually_exclusive_group(required=True)
+    scope_args.add_argument("--lane")
+    scope_args.add_argument("--plan", type=int)
+    scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    scope_args.add_argument("--bind-proof", metavar="PLAN/CARD",
+                            help="bind one RECONCILE receipt to an exact-head hosted proof run and publish it once")
+    scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
+    scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
+    parser.add_argument("--agent", help="fresh native subagent name for take/reply")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
+    mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
+    mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
+    parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
+                        help="new starts this pass; omitted dispatches every eligible card "
+                             "(timer pass), use --limit 1 for a supervised first pass")
+    parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
+    parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
+    parser.add_argument("--muse-cli-login", action="store_true")
+    parser.add_argument("--native-astra", metavar="MODEL",
+                        help="live Codex parent available for X/S subagents on this host")
+    parser.add_argument("--native-parent", action="store_true",
+                        help="live supervising parent on this host for the permit's native routes bindings")
+    parser.add_argument("--run-id", type=int, metavar="ID", help="hosted focused-proof run for --bind-proof")
+    parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
+    parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
+                        help="the card's original proof grant, for --bind-proof")
+    args = parser.parse_args()
+    if args.bind_proof:
+        if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
+            parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
+        if args.execute or args.preflight:
+            parser.error("--bind-proof is its own command, never combined with --execute or --preflight")
+    elif args.run_id is not None or args.holder is not None or args.permit is not None:
+        parser.error("--run-id, --holder and --permit belong to --bind-proof")
+    relaying = args.take_native is not None or args.reply_native is not None
+    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
+                     or args.native_parent):
+        parser.error("take/reply cannot launch a pass")
+    if relaying != bool(args.agent):
+        parser.error("use --agent with --take-native or --reply-native")
+    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect or args.bind_proof):
+        parser.error("--native-astra requires a model and a lane or plan pass")
+    if args.status and (args.execute or args.preflight or args.inspect):
+        parser.error("--status only reads local state")
+    if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
+        parser.error("--native-parent requires a lane or plan pass without --native-astra")
+    if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
+        parser.error("expected a lane name")
+    passes = args.state_dir / "passes"
+    try:
+        if relaying:
+            report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
+                           None if args.take_native else sys.stdin.read(8193))
+        elif args.status:
+            rows = receipts(args.state_dir)
+            for row in rows:
+                binding = read_binding(args.state_dir, row)
+                if binding:
+                    row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
+            report = {"passes": receipts(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
+        elif args.inspect:
+            report = inspect_scope(args)
+        elif args.bind_proof:
+            report = bind_proof(args)
+        else:
+            report = tick(args)
+        code = int(bool((args.execute or args.preflight) and report.get("holds"))
+                   or (args.bind_proof and report.get("status") != "READY-PROOF")
+                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
+    except BlockingIOError:
+        # A colliding timer may retry on its next slot. Never overwrite the
+        # last complete pass with this non-admission.
+        print(json.dumps({"deferred": "admission busy, retry next pass"}))
+        # A bind is one explicit command: its caller must learn that it did not run.
+        return 2 if args.bind_proof else 0
+    except Exception as exc:
+        report = {"error": reason(exc), "action": "reconcile before retry"}
+        code = 2
+    if args.execute:
+        name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
+        save(passes / (name + ".json"),
+             dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
+                  **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
+                                            "integrations") if k in report}))
+    print(json.dumps(report, indent=2))
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -348,6 +348,12 @@ def run_post(args) -> int:
         print(f"refused: the post would not parse ({exc}); nothing was posted", file=sys.stderr)
         return 1
     if args.dry_run:
+        # Advice on the preview only. Never change a post or advance a cursor here.
+        if args.type == "STATUS" and identity["name"].endswith(("-lead", "-orchestrator")):
+            if not re.search(r"(?mi)^flags:\s*raised\s+\d+", text):
+                print("Check flags: include numeric counts even on a quiet hour.", file=sys.stderr)
+            if not re.search(r"(?mi)^cursor:[^\n]*#?\d+[ \t]*[=:/][ \t]*\d+\b", text):
+                print("Check cursor: include each board and last read comment ID, e.g. #9200=90.", file=sys.stderr)
         print(body)
         return 0
     try:

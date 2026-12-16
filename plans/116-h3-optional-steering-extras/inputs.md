@@ -32,4 +32,4 @@
 ## References
 
 - [Plan 67 tasks](../67-h3-community-steering/tasks.md) and [inputs](../67-h3-community-steering/inputs.md), the source of every card.
-- [H3 lane brief](../../releases/16/briefs/h3.md) and the board [#2090](https://github.com/banodoco/astrid-dev/issues/2090).
+- [H3 lane brief](../../releases/16/briefs/h3.md) and the board [#3900](https://github.com/banodoco/astrid-dev/issues/3900).

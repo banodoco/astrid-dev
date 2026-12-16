@@ -8,7 +8,24 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from auto_merge import eligibility_reason, main
+from auto_merge import eligibility_reason, main, required_checks_reason
+
+ROOT = Path(__file__).resolve().parents[1]
+SHA = "a" * 40
+RULES = [{"type": "pull_request"}, {"type": "required_status_checks", "parameters": {"required_status_checks": [
+    {"context": "documentation", "integration_id": 15368}, {"context": "legacy-status"}]}}]
+
+
+def check_run(name, conclusion="success", status="completed", app=15368, started="2026-12-08T10:00:00Z", id=1):
+    return {"id": id, "name": name, "head_sha": SHA, "status": status, "conclusion": conclusion,
+            "started_at": started, "app": {"id": app}}
+
+
+def check_pages(*runs):
+    return [{"total_count": len(runs), "check_runs": list(runs)}]
+
+
+GREEN_STATUS = {"sha": SHA, "statuses": [{"context": "legacy-status", "state": "success"}]}
 
 
 class EligibilityTests(unittest.TestCase):
@@ -294,6 +311,100 @@ class JsonInputTests(unittest.TestCase):
         self.assertEqual(self.decide(approach), "eligible")
         missing_patch = [[{"filename": "releases/13.md"}]]
         self.assertEqual(self.decide(missing_patch), "release brief patch unavailable")
+
+
+class RequiredChecksTests(unittest.TestCase):
+    def test_all_required_checks_green_on_the_sha(self):
+        self.assertIsNone(required_checks_reason(RULES, check_pages(check_run("documentation")), GREEN_STATUS, SHA))
+
+    def test_latest_rerun_decides(self):
+        failed = check_run("documentation", "failure", started="2026-12-08T09:00:00Z", id=1)
+        passed = check_run("documentation", started="2026-12-08T10:00:00Z", id=2)
+        self.assertIsNone(required_checks_reason(RULES, check_pages(failed, passed), GREEN_STATUS, SHA))
+        self.assertIsNotNone(required_checks_reason(RULES, check_pages(
+            check_run("documentation", started="2026-12-08T09:00:00Z", id=1),
+            check_run("documentation", None, "in_progress", started="2026-12-08T10:00:00Z", id=2)), GREEN_STATUS, SHA))
+
+    def test_not_green(self):
+        for runs, status, sha in (
+            (check_pages(check_run("documentation", "failure")), GREEN_STATUS, SHA),
+            (check_pages(check_run("documentation", "neutral")), GREEN_STATUS, SHA),
+            (check_pages(check_run("documentation", None, "queued")), GREEN_STATUS, SHA),
+            (check_pages(check_run("documentation", app=1)), GREEN_STATUS, SHA),
+            (check_pages(), GREEN_STATUS, SHA),
+            (check_pages(check_run("documentation")), {"sha": SHA, "statuses": []}, SHA),
+            (check_pages(check_run("documentation")), {"sha": "b" * 40, "statuses": GREEN_STATUS["statuses"]}, SHA),
+            (check_pages(check_run("documentation")), GREEN_STATUS, "b" * 40),
+            (check_pages(check_run("documentation")), GREEN_STATUS, None),
+            ([{"total_count": 2, "check_runs": [check_run("documentation")]}], GREEN_STATUS, SHA),
+        ):
+            with self.subTest(runs=runs, status=status, sha=sha):
+                self.assertIsNotNone(required_checks_reason(RULES, runs, status, sha))
+
+    def test_no_required_checks_is_not_green(self):
+        self.assertEqual(required_checks_reason([{"type": "pull_request"}], check_pages(), GREEN_STATUS, SHA),
+                         "no required status checks")
+
+
+class DirectMergeWorkflowTests(unittest.TestCase):
+    """Checks finished before eligibility: the workflow merges the pinned head directly."""
+
+    def run_workflow(self, runs):
+        import os
+        import subprocess
+        import textwrap
+
+        from workspace import get_workspace
+
+        workflow = (ROOT / ".github/workflows/auto-merge.yml").read_text(encoding="utf-8")
+        script = textwrap.dedent(workflow.split("        run: |\n", 1)[1])
+        path = (get_workspace().relative_path("projects") / "121-example" / "tasks.md").as_posix()
+        user = {"id": 123, "login": "trusted"}
+        pr = {"number": 1, "user": user, "state": "open", "node_id": "PR_TEST", "draft": False,
+              "author_association": "CONTRIBUTOR", "labels": [], "body": "", "changed_files": 1,
+              "auto_merge": None, "head": {"sha": SHA}, "base": {"sha": "b" * 40, "ref": "main"},
+              "updated_at": "2026-12-08T10:00:00Z"}
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for name, value in (("pr", pr), ("files", [[{"filename": path, "status": "modified"}]]),
+                                ("permission", {"permission": "write", "user": user}), ("rules", RULES),
+                                ("runs", runs), ("status", GREEN_STATUS)):
+                (directory / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
+            stub = directory / "gh"
+            stub.write_text("""#!/bin/sh
+case "$*" in
+  *graphql*) exit 1 ;;
+  *"-X PUT"*) printf '%s\\n' "$*" > "$RUNNER_TEMP/merged"; printf '{}' ;;
+  *collaborators*) cat "$RUNNER_TEMP/permission.json" ;;
+  *rules/branches/main*) cat "$RUNNER_TEMP/rules.json" ;;
+  *commits/*/check-runs*) cat "$RUNNER_TEMP/runs.json" ;;
+  *commits/*/status*) cat "$RUNNER_TEMP/status.json" ;;
+  *pulls/*/files*) cat "$RUNNER_TEMP/files.json" ;;
+  *pulls/*) cat "$RUNNER_TEMP/pr.json" ;;
+  *) exit 2 ;;
+esac
+""", encoding="utf-8")
+            stub.chmod(0o755)
+            env = {**os.environ, "PATH": temp + os.pathsep + os.environ["PATH"], "RUNNER_TEMP": temp,
+                   "PR_NUMBER": "1", "GITHUB_REPOSITORY": "org/repo", "APP_SLUG": "automerge",
+                   "CHECKS_TOKEN": "read-only"}
+            result = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True)
+            merged = directory / "merged"
+            return result, merged.read_text(encoding="utf-8") if merged.exists() else None
+
+    def test_eligible_after_green_checks_merges_the_pinned_head(self):
+        result, merged = self.run_workflow(check_pages(check_run("documentation")))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIsNotNone(merged, result.stdout + result.stderr)
+        self.assertIn("repos/org/repo/pulls/1/merge", merged)
+        self.assertIn(f"sha={SHA}", merged)
+        self.assertIn("merge_method=squash", merged)
+
+    def test_eligible_with_unfinished_checks_does_not_merge(self):
+        result, merged = self.run_workflow(check_pages(check_run("documentation", None, "in_progress")))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIsNone(merged)
+        self.assertIn("did not merge directly: required check documentation is not green", result.stdout)
 
 
 if __name__ == "__main__":

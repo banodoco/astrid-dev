@@ -1,0 +1,237 @@
+# Dispatch one batch of task cards
+
+Use `scripts/task_dispatch.py` from an astrid-dev checkout with [Otto installed](workflow-transitions.md). One process handles one pass and exits. Otto owns the cards, dependencies, reservations, reviews and closures. Local files describe the permitted batch and record what happened. They never authorize a release.
+
+## Inspect without starting
+
+```sh
+python3 scripts/task_dispatch.py --inspect --lane timeline-format
+python3 scripts/task_dispatch.py --lane timeline-format
+python3 scripts/task_dispatch.py --plan 102
+python3 scripts/task_dispatch.py --status
+```
+
+On current main, `--inspect` shows local configuration, plans, go and next action. A **Paused** header on the release owning the brief overrides a running lane for both lane and plan admission. Inspect reports standby. Preview, preflight and execution return a hold. Check narrower restrictions, host and scheduler separately. Empty local state cannot prove inactivity.
+
+**Preview starts zero workers and checks no permit.** Running lanes read live boards. `ADMIT` shows possibilities. Read `preview.handoffs` for the shortlist. For [managed projects](#managed-projects), N uses DeepSeek and the supervising parent takes X and S. Otherwise follow the lane's approved routes. Compare `--status` and boards before retrying. Reconcile existing holders. For unclaimed work, name who will preflight or report the blocker and next check.
+
+Only running lanes with a named dispatcher and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing dispatcher. A plan with no lane of its own, such as Plan 124, is dispatched by the one lane brief whose Dispatcher line lists it, as Otto grants that session the dispatcher role. `--plan`, preflight, execution, proof and acceptance then use that lane, brief and orchestrator. If two lane briefs list the plan, every step refuses as ambiguous. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
+
+## Prepare a supervised first pass
+
+For [managed projects](#managed-projects), use the profile's model checks and permit fields in steps 3 and 4.
+
+1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named dispatcher, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
+2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
+3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The programmatic dispatcher checks the full granted worker timeout at preparation and start, with a minimum 45-minute buffer before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. Once the window no longer fits, new N starts use the DeepSeek Flash route instead (below); that owner-ruled switch is the only automatic substitution. For X and S follow the brief’s [explicit route bindings](#bind-x-and-s-per-route) first. Only the shared Astra defaults require high and xhigh respectively. Confirm both in `codex debug models` for CLI workers or use the [native parent handoff](#use-native-codex-subagents). A model listing cannot establish quota or sign-in. Keep credentials out of permits and logs.
+4. Save an expiring local permit outside the checkout. Copy the brief hash from preview. The following example is deliberately inactive. Specify literal repository-relative files or directories for each approved card. Declare any proof still owed after hosted tests in `claims_left`. Use `none` only if that test covers the entire claim. A card that already had a holder also needs [`retry_after`](#retry-a-released-attempt).
+
+```json
+{
+  "session": "timeline-format-deployer-manager",
+  "brief_sha256": "<current preview hash>",
+  "activation": "<confirmed activation reference>",
+  "expires": "2000-01-01T00:00:00Z",
+  "astra": "gpt-6.3-astra",
+  "cards": {
+    "129/OCD-1": {
+      "repo": "banodoco/astrid-dev",
+      "paths": ["plans/129-open-creative-documents/evidence/ocd-1.md"],
+      "claims_left": "independent inspection of the pinned baseline"
+    }
+  }
+}
+```
+
+Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --execute "$PERMIT" --limit 1
+```
+
+Preflight creates local state as needed, takes the admission lock and may fast-forward a clean dedicated main. It never claims, posts or runs a model. An empty queue can return before the permit checks. Verify the intended candidate and target. Execution reserves through Otto, pushes a progress branch with the changed task records, opens its PR, verifies the holder and acknowledges the base before launch. The runner gives each author a new worktree and checks every outgoing commit against the permitted paths. Worktrees isolate edits. They do not sandbox a process with host access. Use a dedicated host for unattended Muse execution.
+
+A product card needs explicit focused test selectors on the row and a supported hosted workflow. A records card needs a draft PR against main and the documentation checks on that PR. The runner reports the exact tested head and preserves the outstanding claims. Joined builds, visual acceptance, installed behavior, live data and independent review need their own evidence. The parent must check the actual evidence before accepting anything.
+
+## Use native Codex subagents
+
+Use this route when a trusted Codex parent with permission to delegate is active on the worker host. The parent checks its available models, efforts and free subagent slots before reserving. Python cannot launch chat subagents or verify the model the parent actually used. Do not schedule this pass unattended.
+
+Set `"astra_transport": "native"` beside `"astra"` in the permit. Ordinary timer passes with that permit skip X and S. The parent's `--native-astra` pass selects only X and S. Both share the same state directory, task reservations and capacity. Reserve a slot for a due independent review before taking more authors.
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1
+```
+
+Keep the second process alive through the handoff. Use its `--state-dir` in a second terminal on that host. Act immediately on a RUNNING receipt with a prompt. The default 45 minutes covers the author and local tests. [Hosted product proof](#follow-hosted-product-proof) has its own clock.
+
+```sh
+python3 scripts/task_dispatch.py --status
+python3 scripts/task_dispatch.py --take-native "$HOLDER" --agent "$NAME"
+python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"
+```
+
+1. Choose a fresh short agent name. Take the prompt once. If already taken, check the existing agent with the original parent.
+2. Between take and reply, use the parent’s native subagent tool with a fresh context, that name, the returned model and effort. Send the exact instructions and absolute worktree path. Confirm the base. The agent edits only permitted files, runs the checks and leaves Git metadata alone.
+3. After the agent stops, relay its final message verbatim through stdin. Success requires one `COMMIT <file>` line per changed file followed by `Proof: <selectors>`. A failure report cannot authorize a commit. Submission only acknowledges delivery. Read the original process result and the board for proof. On a missing response or interrupted handoff preserve the worktree and reconcile before replacing the worker.
+
+For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
+
+## Managed projects
+
+For new managed projects, record `- **Managed profile:** modal-v1` in the lane's Roles in place of the Ember switch. Keep the approved dispatcher, programmatic dispatch setting and shared limits. The profile does not activate a lane. A marked lane rejects a permit without the profile. Existing assignments and permits stay on their recorded routes.
+
+Use the [supervised first pass](#prepare-a-supervised-first-pass) with the following changes. Replace `astra` and `astra_transport` in the local permit with `"managed_profile": "modal-v1"`. Set `deepseek_ceiling` to the approved USD amount for N and optionally set `deepseek_reserve`. Retain the brief hash, activation, expiry and card grants. Omit `routes` to use these bindings. Explicit entries must match them exactly.
+
+| Route | Requested model and effort | Transport |
+| --- | --- | --- |
+| N | `deepseek-ai/DeepSeek-V4.1-Flash-1214`, `default` | `cli` via OMP and Modal |
+| X | GLM-5.4 via Modal, exact catalog model ID, `default` | `native` via the supervising parent |
+| S | `gpt-6.3-astra`, `high` | `native` via the supervising parent |
+
+Preflight the ordinary pass for N and the `--native-parent` pass for X and S using the same permit and state. N requires the [Modal setup and ledger](glm-runner.md) even during a free Ember window. Verify the deployment accepts the exact versioned ID. Missing or conflicting OMP model evidence blocks the result. A preflight, ACK or waiting handoff records a request. None proves a provider ran.
+
+For X, verify the local deployment serves GLM-5.4. Take the handoff and pass the supplied worktree, prompt and holder to the [GLM runner](glm-runner.md) with the authorized ledger and ceiling. For S, take the handoff and start a fresh native Astra high author. Verify the returned model and identity before relaying the final reply. Hold any mismatch or uncertain charge.
+
+X and S retain hard decisions, integration and proof. Delegate most separable work to the versioned N model through the supervising parent, using `glm_runner.py run --route deepseek-flash --model deepseek-ai/DeepSeek-V4.1-Flash-1214` with the approved ledger and one bounded assignment per helper. Keep disjoint scope under the existing holder and budget. Record parent and child IDs, observed models and proof privately. Stop on missing authority or capacity. Never substitute another model.
+
+Every review requires a fresh independent read-only `gpt-6.3-astra` at `high` effort, including R and RS rows marked N for evidence. The report's `review` field never grants a launch. Use the [review procedure](../agent/roles/manager/review.md) and its separate authorization.
+
+## DeepSeek Flash after the Ember free window
+
+When the Muse Ember free window no longer fits a new `N` card's full granted runtime (the window ends 16 Dec 2026 07:59 UTC; with the minimum 45-minute budget the last Muse start is 07:14 UTC), the dispatcher prepares that card on DeepSeek V4.1 Flash instead of refusing it (owner, 16 Dec 2026). Only cards whose route already allows a Muse/Ember-class worker (`N` admitted as `EMBER`) switch; a card bound to GLM or another route is unchanged, and a running Muse attempt is never switched. The preset is `scripts/glm_runner.py --route deepseek-flash`: the [catalog](../env/codex/modal-models.json) DeepSeek endpoint and the shared key (`MODAL_PROXY_TOKEN`, by name only), with the ledger reserve, ceiling and uncertain-charge hold applied before launch. The permit must set `deepseek_ceiling` (USD; optional `deepseek_reserve`, default USD 10); without a ceiling, without the catalog endpoint or `MODAL_PROXY_TOKEN`, or with a non-finite ceiling or reserve, preparation fails closed with a clear message and nothing is spent. The host needs `omp` on PATH. DeepSeek's price is provisional at the GLM rate until the provider's bill records the real one. See [the GLM runner](glm-runner.md).
+
+## Bind X and S per route
+
+Use this when a lane binds X or S to a model other than Astra. Examples are GLM through a private Codex provider, or a fresh Claude subagent run by the supervising parent. Add `routes` beside `cards` in the permit, with placeholders replaced. A bound route ignores `astra` and `astra_transport`. Unbound routes keep the shared Astra binding, and `astra_transport` may also be a map such as `{"X": "cli", "S": "native"}`.
+
+```json
+"routes": {
+  "X": {"transport": "cli", "model": "<exact X model ID>", "effort": "<effort>",
+        "codex_config": "<absolute path to a private config.toml>", "key_env": "<KEY VARIABLE NAME>"},
+  "S": {"transport": "native", "model": "<exact S model ID>", "effort": "<effort>"}
+}
+```
+
+- **cli.** Ordinary passes run `codex exec` with that model and effort and a private `CODEX_HOME` holding a copy of `codex_config`. Use the same config as the [Codex unit runner](../agent/shared/workstreams/codex-in-claude-cloud.md#running-release-17-x-units-under-keep-alive). The config must be `chmod 600` and select a provider with a `base_url` whose `env_key` equals `key_env`. It must hold no credential. The worker gets that one variable by name from the dispatcher's environment, and its shell commands see only an allowlist without it. The key never enters argv, the permit, receipts or posts. `codex debug models` cannot list a private provider's model, so it is not checked. Preflight checks the config and that the variable is set.
+- **native.** Only the supervising parent's `--native-parent` pass takes these cards. Each becomes a RUNNING receipt with a prompt. `--status`, `--inspect` and preview list it under `waiting_native` until an agent takes it, with `waiting_since`, `age_minutes` and `overdue`, which is true after 15 minutes. Its ACK names `chat: parent-native:<holder>`, the model and the effort. Python cannot verify the model, so the parent starts a fresh author with exactly that binding and records its agent ID. Take, launch and reply exactly as for [native Codex subagents](#use-native-codex-subagents), giving the author the instructions and the absolute worktree path.
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --native-parent --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --native-parent --execute "$PERMIT" --limit 1
+```
+
+### From a Claude Code cloud session
+
+The [cloud session](../agent/shared/workstreams/run-in-claude-code-cloud.md) is both the host and the parent. It keeps:
+- a dedicated clean astrid-dev clone at main;
+- base clones under `~/ember/base`;
+- one state directory, such as `~/ember/state`;
+- the provider keys in its environment.
+
+The container is temporary. A reclaim kills a running pass and its handoff, and empties local state. After any restart, reconcile from boards, task branches and progress PRs.
+
+Run the following at each wake, and whenever a pass you started exits:
+
+```sh
+git -C "$CONTROLLER" pull -q --ff-only origin main
+cd "$CONTROLLER"
+python3 scripts/task_dispatch.py --status --state-dir "$STATE"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --preflight "$PERMIT"
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-parent --preflight "$PERMIT"
+```
+
+1. **Start the passes.** Run the ordinary pass (N and cli X) and the `--native-parent` pass (native S) separately, each with `--execute "$PERMIT"` and no `--limit`, so each dispatches every eligible card (the supervised first pass above used `--limit 1`). Start each with the Bash tool's `run_in_background` and a timeout of 7200000, so that its exit wakes the session.
+2. **Take each waiting handoff.** The orchestrator takes every `waiting_native` entry in `--status` at once with `--take-native "$HOLDER" --agent "$NAME"`. It keeps a background watch on `--status` for as long as a `--native-parent` pass runs, so that a new handoff is taken within minutes, not at the next wake. Run the author on the bound model with the returned instructions and worktree. Then relay its final message with `--reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"`. An entry with `overdue: true` has waited over 15 minutes. The Lead may then ask the orchestrator why.
+
+## Parent check every 30 minutes
+
+Use the brief’s approved cadence when it overrides this default. For a 15-minute parent see [Deploy native Astra subagents](../agent/roles/dispatcher/native-astra.md).
+
+Once activated, a scheduler can repeat the command per lane at staggered intervals within the brief. The supervised first pass starts one card (`--limit 1`); a timer or repeat pass omits `--limit` and dispatches every eligible card the permit and lane brief admit (Release 18 lanes state no cap, owner, 16 Dec 2026). `--limit N` still bounds a pass to N starts when an operator wants a smaller batch. The shared Ember provider limit (150 requests a minute, [run contract](../agent/shared/run-contract.md#muse-ember-route-for-n)) still applies across lanes; this dispatcher does not pace starts against it, so a provider refusal surfaces as a failed start for the orchestrator to route, not as a queued retry. Stop the timer to stop new admissions. No timer is installed by the script. A card the pass cannot prepare, for example one whose repository has no focused proof workflow, is listed under `skipped` with its exact reason, and the other cards still start. Exit 0 means the pass completed or there was no work, skipped cards included, 1 indicates a hold or failed result, and 2 an error. Monitor the scheduler too. A dead host cannot report its own outage.
+
+A lane never pauses or disables its scheduled check-in — the parent wake and the dispatcher automation under it. Only the owner or the Lead does. Whatever happens at a wake, the lane reports it and goes back to its scheduled check-in: a refused card is skipped and the rest dispatch, and an empty queue, a missed or unevidenced tick, a brief-hash change or a failed pass is recorded in the next report. On a pass-level failure — permit invalid or expired, wrong session, release Paused, state or lock corruption, or an unsafe route — the lane starts nothing on that route, posts TOOL-FAULT or REQUEST to the Lead once, and rechecks at every wake until it clears (Lead, 16 Dec 2026).
+
+Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A busy admission lock defers to the next pass without overwriting the last completed receipt.
+
+## Follow hosted product proof
+
+After a product push, check `--status`. Keep the original holder, grant and state directory. A PROOF_PENDING receipt identifies the exact commit. For automatic Agent proof, `proof_state: listing` means the controller is waiting for GitHub to list the push run. Once it finds a unique match, it saves the run ID and checks only that run. Repeat the authorized `--execute` pass with that card in the permit, even with no new candidates. Read `proofs` for updates. Ordinary passes can check a native proof without launching an author. Other disjoint work can proceed. A successful pass can leave proof pending.
+
+Allow 210 minutes from the original proof handoff, including queue time. An unavailable status is inconclusive. Before acting on a stalled DISPATCHING or PUBLISHING receipt, check the original workflow and board for an existing run or post. Never retry a dispatch or send another author because a local wait ended. Reconcile uncertain, stale, cancelled or overdue runs with the orchestrator. Inspect a confirmed failure before assigning a repair.
+
+READY-PROOF still requires verification and acceptance. Records PRs, standalone runners and [forward merges](#integrate-clean-changes) retain their own proof paths.
+
+## Recover a timer or transfer hosts
+
+Pause old timers first. Use the same `--state-dir` as the scheduler for every status, preview and preflight. Compare each CLAIMING, CLAIMED, stale RUNNING and RECONCILE record with its individual board reservation, the progress branch and PR, the original process and `git worktree list` in the relevant base clone. A partial batch can leave receipts for cards that never acquired a reservation. Resolve missing or superseded posts and PRs before archiving the matching receipt. Release only confirmed stopped holders with `--expected-holder`. Establish one active host before resuming timers.
+
+### Retry a released attempt
+
+A card with an earlier holder is refused until the permit names a retry. After the holder is stopped and released and its receipt reconciled, add `"retry_after": "<that holder>"` to the card's grant. The next pass then admits one attempt with the next holder number, for example `-2` after `-1`. Native S and other route bindings work the same way. Admission refuses when:
+
+- the named holder is not the last on the board, or its reservation is still open;
+- any receipt for the card in the state directory is still active, RECONCILE included. Archive it first;
+- the base clone still has a local task branch. Recover its worktree first.
+
+Keep the grant, `retry_after` included, unchanged while that attempt's proof is pending, because the proof receipt is bound to it. The new attempt starts on the preserved task branch tip and replaces only that tip. Without a pushed branch it starts on the destination. If the destination has moved past the preserved branch, also grant `"integration": "clean"` or integrate the branch first. A grant naming a holder that is no longer last admits nothing, so each grant allows one attempt.
+
+### Bind a separate exact-head proof
+
+When a worker's push was refused after the branch was pushed, for example because its `Proof:` trailer listed test ids where the card names a whole file, its receipt stays RECONCILE with no run id. If the lane then dispatches `focused-proof.yml` by hand on that exact task branch, bind that run instead of retrying the worker:
+
+```sh
+python3 scripts/task_dispatch.py --bind-proof <plan>/<card> --run-id <run id> --holder <holder> \
+  --permit <the permit holding the card's original grant>
+```
+
+The command takes the admission and holder locks like a pass, then checks everything before it writes anything: the receipt is RECONCILE with the given holder, head and base; the remote task branch still points at the receipt's head and the destination at its base; the run is `banodoco/astrid-agent`'s `.github/workflows/focused-proof.yml`, `workflow_dispatch`, attempt 1, successful, on that branch and head, and that the proof itself ran the card's exact selector: the run object normally omits its inputs, so the artifact's `source-binding.json` must name that head and those selectors, the job log's pytest command must, or, for the stock workflow's `focused-proof.py` step, the log must show that step's `PROOF_SELECTORS` once with an empty `PROOF_DESELECT`, followed by `Running` those same selectors; a record naming another head, a deselected test or sources that disagree refuse the bind. The proof job's JUnit artifact and pytest summary must also show every test passed with nothing skipped, deselected, xfailed or failed (warnings are allowed), including each test id on the pushed commit's trailer, and each id must be in the JUnit report, not only on a log line. A busy lock exits nonzero with `deferred`. The receipt is never rewritten: the result is a `<holder>.binding.json` sidecar next to it, holding the receipt's SHA-256, the run, head, base, holder, selector and time. The holder's READY-PROOF is then posted once, with the binding marked `PUBLISHING` before the post, exactly as a pass does. Rerun the same command after an interruption: it reads the original post back and never posts twice; a second bind once the proof is published is refused. A different run id is refused.
+
+Acceptance is unchanged: after inspection, add `"accept_sha"` to the same grant and run a normal pass. The pass reads the binding when the receipt is RECONCILE and its binding is published, revalidates the same run, and records INTEGRATING, ACCEPTED or RECONCILE in the binding. `--status` shows each binding beside its receipt.
+
+## Build from the current destination
+
+Use a dedicated main checkout. Before each pass fast-forward it with `git pull --ff-only origin main` from clean main, then invoke the script from that updated checkout. If main moves again before the pass claims, posts or launches anything, the dispatcher fast-forwards the clean `main` checkout and reruns the same command on the new code. It does this at most three times per command, counted in `ASTRID_DISPATCH_REFRESHES`. A dirty, detached or diverged checkout is still refused, as is one named by `ASTRID_DEV_REPOSITORY`. The rerun carries the permit's SHA-256 and refuses a changed permit. The new code checks the brief hash again, so a brief changed on main refuses until the permit is renewed. Once a pass has resumed a proof or acceptance, a moved main instead defers new admissions to the next pass as a hold. Avoid changing the checkout underneath a running process. Use a separate clean controller per concurrent timer and the same state directory and base clones.
+
+Records use the current astrid-dev main. Product work uses the recorded plan branch. A plan that records no plan branch, but whose Release and landing names its release's main branch, lands directly. Plan 124's record is "product release branches `release/17/main`". Its card starts `task/<plan>/<card>` from the current `release/<N>/main` tip in the repository the card and permit name, and proves on that task branch. The dispatcher merges nothing and never runs `task accept` for it. The orchestrator opens the card's own PR into `release/<N>/main` and closes it with `task close --pr`. A repository the plan's branch record reaches only "by pack PR" has no plan branch: its card starts `task/<plan>/<card>` from the plan's recorded pinned revision in an isolated checkout of that pack repository, and lands as a draft PR only — the dispatcher never merges it, pushes its default branch, or runs `task accept` for it. A pack repository the plan does not record that way, or records without a single pinned revision, is still refused. An astrid-dev records card or a card naming two repositories is still refused. The programmatic dispatcher checks the remote SHA before reserving, at launch, before push and against the tested head before reporting proof. For a reviewed pin add `"base_sha": "<40 hex characters>"` to that card’s grant. A changed pin requires a decision. Without a clean integration grant, a moving target during an attempt leaves a reconciliation receipt. Recover the branch, integrate against the current destination and retest. Never force-push over a sibling. Dependent work waits for accepted landing evidence. A card selected in the same batch cannot supply that evidence.
+
+For dependencies across projects, verify the upstream landing is present on the consuming branch. The programmatic dispatcher checks known same-repository landing ancestry. A checked box alone cannot prove this. For cross-repository interfaces, record the accepted pins and verify the joined result separately.
+
+## Integrate clean changes
+
+Automate steps with one verifiable outcome. Escalate when choosing a version, changing scope or judging evidence. The orchestrator delegates this per card within its existing authority. No extra daemon, agent or merge queue is needed. Old permits keep their previous behavior.
+
+1. To let a card follow its destination, grant `"integration": "clean"` before launch. Confirm `clean_refresh` in preflight. This authorizes one refresh and another hosted run if a sibling lands during editing or proof. A `base_sha` pin disables refresh. The destination must descend from the starting base. The merge must preserve the exact changes, modes and blob IDs relative to the new destination. A competing writer cannot be overwritten.
+2. On READY-PROOF, perform [the outcome, diff and evidence checks](../agent/shared/workstreams/close-task.md#steps). For an authorized single-product card with no outstanding claims or review gate, add `"accept_sha": "<full READY-PROOF head_sha>"` to that same grant after inspection. This approves that exact change and a clean forward merge with identical changes. Keep this field out of new worker grants. For example, the following is a completed card’s grant inside `cards`, with placeholders to replace.
+
+   ```json
+   {
+     "repo": "banodoco/astrid-agent",
+     "paths": ["src/example.py", "tests/test_example.py"],
+     "claims_left": "none",
+     "integration": "clean",
+     "accept_sha": "<inspected 40-character proof SHA>"
+   }
+   ```
+
+3. Use the same `--plan` or `--lane` with `--preflight`, then `--execute`. Each pass processes up to one approved proof per plan before selecting new authors, even with zero free author slots. It waits for the reservation on main. If the destination moved after inspection, the tool pushes a clean merge to the task branch. On `banodoco/astrid-agent`, the stock `focused-proof.yml` runs automatically on each `task/**` push. The worker and merge commits must each carry a single matching `Proof:` trailer. In PROVING, later passes look for one push run on that exact branch and SHA, then check its recorded ID. Other product routes keep the dispatch receipt. Never dispatch a replacement for a delayed listing. Green proof on the exact candidate goes through Otto’s `task accept`, including `--forward-merge` and `--forward-run` when needed. ACCEPTED includes the landing and closure PR. Confirm the progress PR lands, then retire the grant. Readiness is recomputed from Otto after integration. Explicit waits stay in force.
+4. Read `integrations`, `holds`, `skipped` and `--status` at each check-in. A stale INTEGRATING receipt can mean a push, dispatch or acceptance already happened. Reconcile with the remote and board before restarting. RECONCILE or BLOCKED gives the next owner and action. Check the original and forward SHAs and runs, reservation and closure branch. Resolve conflicting edits, red proof, a second move, or a stalled run with the orchestrator. Never mint a ruling from a green run.
+
+Records refresh only on task branches. Keep their PRs in draft for inspection and follow [Land](../agent/shared/workstreams/land.md). Never set `accept_sha` for records, multi-repository work, a reviewed tree that must stay fixed or a decision reserved to another role. This mechanism cannot merge release branches or publish a release.
+
+## Give one repair the next slot
+
+Add `"first": "129/OCD-1"` at the permit’s top level to promote an already listed card. The normal order stays intact for other cards. Waiting replies keep precedence. Inspect `attention` if the repair cannot be admitted. To create a new repair use the [orchestrator procedure](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The permit never creates scope or closes a dependency.
+
+The runner removes clean worktrees and local task refs after pushing. Recover dirty or unpushed work before removing its worktree. Keep shared clones and caches. Archive reconciled receipts outside the state directory when the board and task record agree. When a failure repeats across projects, link both examples in a single workflow issue and add a regression test.
+
+## Offline verification
+
+```sh
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind
+```
+
+The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.

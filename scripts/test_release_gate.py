@@ -8,9 +8,46 @@ import unittest
 from unittest.mock import patch
 
 import release_gate
+import release_record
 
 
 FIXTURE = Path(__file__).parent / "fixtures/release-gate/responses.json"
+
+
+class ManifestEqualityTests(unittest.TestCase):
+    def test_equivalent_numeric_spellings(self):
+        expected = {"release": 1, "nested": [0.0, {"number": 2, "flag": True}]}
+        for raw in (
+            '{"nested":[-0,{"flag":true,"number":2e0}],"release":1.0}',
+            '{"release":1e0,"nested":[0,{"number":2.00,"flag":true}]}',
+        ):
+            with self.subTest(raw=raw):
+                release_record._require_manifest(raw, expected, "App")
+
+    def test_boolean_substitution_and_unequal_numbers(self):
+        for raw, expected in (
+            ('{"nested":[true]}', {"nested": [1]}),
+            ('{"nested":[1.0]}', {"nested": [True]}),
+            ('{"nested":{"flag":false}}', {"nested": {"flag": 0}}),
+            ('{"nested":{"flag":0}}', {"nested": {"flag": False}}),
+            ('{"release":1.5}', {"release": 1}),
+            ('{"nested":[2]}', {"nested": [1.0]}),
+            ('{"nested":[1,2]}', {"nested": [1]}),
+            ('{"release":"1"}', {"release": 1}),
+            ('{"release":1,"extra":null}', {"release": 1}),
+        ):
+            with self.subTest(raw=raw, expected=expected):
+                with self.assertRaisesRegex(ValueError, "App manifest differs from render"):
+                    release_record._require_manifest(raw, expected, "App")
+
+    def test_duplicate_keys_are_refused_even_when_values_match(self):
+        for raw, expected in (
+            ('{"release":1,"release":1.0}', {"release": 1}),
+            ('{"nested":{"number":2,"number":2}}', {"nested": {"number": 2}}),
+        ):
+            with self.subTest(raw=raw):
+                with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+                    release_record._require_manifest(raw, expected, "App")
 
 
 class ApprovalTests(unittest.TestCase):

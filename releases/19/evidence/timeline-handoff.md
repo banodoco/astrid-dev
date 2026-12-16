@@ -1,0 +1,12 @@
+# Sense check — Both lanes and the release boundary
+
+**Verdict:** ACCEPT for prepared planning, 11 Dec 2026. No blocking findings. The build can finish independently. Both product plans consume the same OCD-12 package and exchange staged candidates without a circular completion dependency.
+
+A fresh GPT-6.3 Astra subagent reviewed the [proposal](https://github.com/banodoco/astrid-dev/commit/5bd89aea1db18539113310f0b97dd2313579dc4e) against [main at the planning baseline](https://github.com/banodoco/astrid-dev/commit/373d248fbb6457a37170905d624946ec2943c866) under the [sense-check procedure](../../../agent/shared/workstreams/sense-check.md). Locations below refer to that proposal. The planner checked each finding against the sources and recorded the following dispositions. This review grants no readiness, run, migration or publication authority.
+
+| # | Finding and impact | Blocking | Disposition |
+| --- | --- | --- | --- |
+| 1 | [130-adopt-open-timeline-format/tasks.md 28](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/130-adopt-open-timeline-format/tasks.md#L28) — Requiring live pilot results before plan completion would make the release depend on its own rollout. | No | Adopted. Require a pilot plan and rehearsal evidence. The Lead adds later live evidence. |
+| 2 | [briefs/timeline-integration.md 26](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/releases/19/briefs/timeline-integration.md#L26) — A reviewed interface design alone cannot prove operational readiness under Plan 100. | No | Adopted. Distinguish TE-1 reference work from activation. Require the NF-5 disposition and independent client and worker proof before activation. |
+| 3 | [130-adopt-open-timeline-format/integration.md 12](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/130-adopt-open-timeline-format/integration.md#L12) — Naming only TE-4 could omit the Agent and Runtime side of the staged handoff. | No | Adopted. Name both TE-4a and TE-4 as consumers of the same AOT-4/5 pins. |
+| 4 | [102-one-timeline-engine/inputs.md 33](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/102-one-timeline-engine/inputs.md#L33) — The stale release assignment could obscure responsibility. | No | Adopted. The inputs and plan now record Release 19 while keeping bases and authority pending. This overlaps integration finding 4. |

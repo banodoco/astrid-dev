@@ -31,7 +31,7 @@ Terms follow the [glossary](../glossary.md).
 
 ## The answer
 
-You, the **planner** (an administrator: gather evidence, write the task cards, and send consequential judgment to the advisor), produce an agreed, testable end state and tasks another agent can run. An orchestrator may also plan a project itself before farming it out.
+Use this procedure to produce an agreed, testable end state and tasks another agent can run. The [Planner](../../roles/planner.md#taking-this-role) can own planning across projects and revisit the result when facts change. An orchestrator may also plan a project itself before farming it out.
 
 1. **Projects are for new, separately useful outcomes** with their own priority, owner and completion proof. Bugs, small fixes and maintenance normally go in issues; existing project tasks use their accepted plan. Read the [aspirations of its gaps](../../../docs/contribution-workflow.md#define-or-reassess-a-vision-gap). Write a [loop plan](../glossary.md) only when the end state is clear but the tasks can't be known until a live round measures them; [how it runs](../../roles/manager/live-loop.md). Write a [sweep plan](../glossary.md) when the work is many known fixes, each with its own failing check.
 2. **Planning authorizes no execution or release** ([run contract](../run-contract.md#scope-source-identity-and-state)), and performs no product testing unless specifically requested; planning-document PRs still run relevant doc validators and focused unit tests ([checks](../run-contract.md#checks-and-failure-repair)).
@@ -39,13 +39,28 @@ You, the **planner** (an administrator: gather evidence, write the task cards, a
 
 ## Steps
 
-1. **Start from [`strategy.md`](../../../strategy.md),** to understand the current direction ([hierarchy](../../../docs/contribution-workflow.md#review-the-strategy)), then **find prior art** in affected source, issues, [plans](../../../plans/index.md), [gaps](../../../vision/README.md) and, where relevant, outside approaches. Trace input → actual implementation → user-visible result, noting useful source revisions, reuse, negative findings and uncertainties. Delegate bounded research when helpful, but no broad audit without a decision it could change.
+1. **Start from [`strategy.md`](../../../strategy.md),** to understand the current direction ([hierarchy](../../../docs/contribution-workflow.md#review-the-strategy)), then **find prior art** in affected source, issues, [plans](../../../plans/index.md), [gaps](../../../vision/README.md) and [look for reusable open source](#find-reusable-open-source) when it could change the approach. Trace input → actual implementation → user-visible result, noting useful source revisions, reuse, negative findings and uncertainties. Delegate bounded research when helpful, but no broad audit without a decision it could change.
 2. **Pick the smallest complete result.** Compare reusing or extending a pack, adding one, changing core and, when relevant, doing less or nothing. Prefer an existing plan or gap to a new entry. Justify placement and tradeoffs from evidence, not architectural preference. When the gap has a route to closure, place the plan in it with the [Gap](gap.md) skill, and add the plan's `Contributes to closure:` line.
-3. **Challenge in proportion to consequence.** For material architecture, an expensive or hard-to-reverse decision, or a table case below, an independent critique is **required before you seek greenlight**: run a [sense check](sense-check.md) on the written plan and tasks, looking for real removals, consolidation and reuse, with your claims checked against the code rather than your summary. Record its findings and what you accepted, rejected or left to the owner. A simple bounded project needs only a concise alternatives review and a reason to skip the critique.
+3. **Size the challenge.** For material architecture, expensive or hard-to-reverse decisions or a required case below, obtain an independent [sense check](sense-check.md) of the written plan and tasks before seeking greenlight. Otherwise ask what a fresh reader might materially change. Choose **None** for settled bounded work, **Narrow** for one question, **Standard** for interacting decisions or **Deep** for foundational uncertainty. Scope never waives a required verdict. Record the question and [capability](../run-contract.md#planning-evidence) in the existing Challenge entry. Use `Reviewed —` with a report link for formal critique or `Not needed —` with alternatives and reason when none is required, including any bounded evidence. Always [check cards](sense-check.md#card-check).
 4. **Agree the outcome.** Present the real options (as many as the owner needs; ten is a useful technique, not a quota), their user-facing tradeoffs and a testable end state. When the change is complex, or the owner has to picture it to decide, [offer ten vivid statements](#ten-vivid-statements).
 5. **Write a compact handoff,** one home per fact: [`inputs.md`](../../../templates/project/inputs.md) for source evidence, alternatives, challenge decision, approval and uncertainty; [`plan.md`](../../../templates/project/plan.md) for outcome, scope, sequence and completion; [`tasks.md`](../../../templates/project/tasks.md) for assignments and focused proof ([rules below](#write-the-task-list)). Create a new draft using `plan new <slug>` (see [workflow commands](../../../docs/workflow-transitions.md)), which chooses the next number, writes the three templates and refreshes the catalog; then fill the documents. **The three templates are the one definition of each file's sections and fields:** keep their headings exactly, and do not take the shape from another plan, this skill or any other document. A PR that adds a new pack is checked against them; an existing pack, renamed or not, is never checked. Link detailed work only for a distinct use.
 6. **Seek greenlight.** A contributor may [open an idea issue](../../../docs/contribution-workflow.md#propose-and-greenlight-new-work) without permission. A maintainer-reviewed **scope PR** greenlights new scope by recording the owner's actual decision in `inputs.md` and adding the plan with `**Status:** queued`. Leave a new plan out of [`plans/priority.md`](../../../plans/priority.md). A line there only moves a plan above others; the owner or the orchestrator adds it, and you may recommend it in `inputs.md`.
 7. **Open decisions inside an already queued plan are not a reason to hold its planning PR.** Resolve them before the affected work starts. A planning PR can merge by itself once checks pass. Use draft status, the `hold` label or the exact phrase `Owner decision needed` only if that PR itself would accept new scope, grant run authority, place a plan in a release or change priority. Run the unit tests as well as the check before pushing ([rules and checks](../../../docs/contribution-workflow.md#write-or-improve-documentation)).
+
+## Find reusable open source
+
+After checking Astrid, ask whether someone outside it is likely to have solved a reusable part. Skip the external search for a purely local convention or a settled choice. A custom workflow can still contain a common algorithm, adapter or test fixture.
+
+1. **Name what would change the design.** Use public terms for the input, transformation, output and ecosystem. Keep private details out of queries. Follow supplied links first.
+2. **Actually search** when reuse could change the decision. Use repository search or the relevant package or extension registry. For example, replace the terms in this read-only query.
+
+   ```sh
+   gh api -X GET search/repositories -f q='ComfyUI frame interpolation in:name,description archived:false' -f per_page=5 --jq '.items[].html_url'
+   ```
+
+   If results are thin, change vocabulary (e.g. optical flow or RIFE), drop the framework name or follow a promising dependency to its upstream. Stop when another result is unlikely to change the decision. If access fails, record the gap and next lookup.
+3. **Inspect the best fit at a revision.** Trace the entry point, implementation and tests. Check compatibility, maintenance, dependencies and terms for code, weights and assets separately. Distinguish using a package, adapting a part, learning from its design and building locally. Leave uncertain permissions unresolved. Discovery grants no installation or redistribution rights.
+4. **Return a decision** in `inputs.md` Prior art and Approach. Cite the source and revision, reusable part, remaining Astrid work, decisive limitation and smallest proof. For a meaningful negative result, name the terms, sources and reason candidates fell short. Skip a separate report unless the evidence warrants one.
 
 ## Ten vivid statements
 
@@ -74,14 +89,19 @@ Each step below earns its cost only under its condition; skip it otherwise. Each
 | Ambiguity pass by N helpers per task group, resolving from code and listing only real owner decisions | other agents will execute the tasks, or any task is X, S or T |
 | Record owner decisions in `inputs.md` and enforce them with a test | a later merge could silently undo the decision |
 
+## Trace ownership across a handoff
+
+When correctness depends on a resource outliving its caller or ownership crossing components, map each supported path in existing planning evidence before committing to a design. Cite pinned source and tests. Name who creates the resource, who can observe completion, what proof survives interruption or rollback, and who can safely retry or replace it. Trace loss of either party at each handoff through the next attempt.
+
+Compare each test's setup and expected result with the supported path. If the only witness is gone, show an equivalent supported path with a surviving witness or isolate the exact guarantee for owner decision. Preserve success and refusal cases. Block only work that assumes the missing proof.
+
 ## Write the task list
 
-In the [tasks template](../../../templates/project/tasks.md), every task has a **scope** (the paths, and any shared surface or contract, it may change; a path includes its own tests, wherever they live) and:
+Use the [tasks template](../../../templates/project/tasks.md). Name writable paths, shared contracts and affected tests. Include `path:symbol` for partial files.
 
-- **Scope detail:** name the functions or classes too (`path:symbol`) when the task changes only part of a file.
-- **A route:** `N`, `X`, `S` or `T`, as the [run contract](../run-contract.md#routing-and-bindings) defines them. Use `S` where correctness needs the deepest reasoning (a protocol never run end to end, security, data safety, migration). Split taste out of larger tasks, so the functional change is `N`, `X` or `S` and the wording or polish is its own small `T` task.
-- **Dependencies,** only where one task needs another's result, or both change the same function, class or contract. Sharing a file is not a dependency: tasks that change different functions in one file run in parallel, with a merge order. The same applies across other active projects. If a shared surface needs one model first, consult the advisor.
-- **The critical path:** state it in `tasks.md`, and keep it as short as the work allows. Chain tasks only where the rule above requires it.
+- [Assess task difficulty](assess-task-difficulty.md) for each build row and use the [run’s model bindings](../run-contract.md#routing-and-bindings). [Choose review coverage](#choose-review-coverage) for the plan as a whole.
+- **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Separate preparation that can start now from shared edits and landing. Name the first consumer that needs each result, the shared writer and the revision needed at the join. Consult the advisor if the model is unsettled.
+- **Keep only real dependencies.** Within and across plans, order cards only where one consumes another’s result, both change a function, class or contract, or a review or decision gates work. Treat capacity and file contention as scheduling constraints. For [programmatic dispatch](../../../docs/task-dispatch.md), give parallel writers disjoint paths including tests, evidence and manifests. Narrow directory permits where possible. Serialize overlapping paths even for different functions.
 - **Before implementation:** its actual base and dependency revisions, exact focused checks and authority.
 - **One whole table:** every row has its own bare id; notes, phase headings, history and review findings beyond their `R<round>.<n>` rows go below the table, and no cell holds a `|`, as the [tasks template](../../../templates/project/tasks.md) says.
 - **A deliberate base.** The default base is the release branch, `release/<NN>/main`. Question it before you accept it.
@@ -96,10 +116,10 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
 - **A test inventory and focused proofs.** `tasks.md` names the existing tests the plan affects (its test inventory) and, for each task, the exact test files that prove it. The manager's local baseline runs only these.
 - **Narrow proof on cards, breadth at the release.** A card's focused proof is its own tests on one venue. A claim that needs another operating system, real hardware, a full suite or a joined run across repositories is not a task's proof: name it in `claims left:` and give it a row in the release's qualification plan ([who proves what](../pipeline.md#who-proves-what)). A card that cannot be proved narrowly is too big: split it.
 - **Proofs run on inputs any session can rebuild.** A card's proof uses a generated fixture or a structure-only export (no media), never the owner's own project or media. When a real project surfaces a bug, record its shape: add a minimal reproduction to the fixture builder and file an issue, so the fix is proved and guarded on the fixture; a workaround made in the real project is the owner's to undo, not a card.
-- **A card its runner can decide alone.** Whoever runs a card should never have to ask what the plan could have settled. The plan does three things for each card:
-  - It checks every fact the card names (a command, flag, field, mode, file, anchor) against the source at its pinned revision. A finding from a review or sense check is evidence to check, not source to copy.
-  - It names the default for each judgment the card leaves open.
-  - It leaves to its runner what the [who-decides table](../run-contract.md#who-answers-for-a-run) gives the runner's level.
+- **A card its runner can decide alone.** Settle these points before dispatch.
+  - Check every fact the card names (a command, flag, field, mode, file, anchor) against the source at its pinned revision. A finding from a review or sense check is evidence to check, not source to copy.
+  - Name the default for each judgment the card leaves open.
+  - Leave to the runner what the [who-decides table](../run-contract.md#who-answers-for-a-run) gives the runner's level.
 
   When a card still meets contradicting source, its runner corrects the card to keep its outcome and records the change, by the [flags workstream](flags.md#raising-a-flag).
 - **A card's proof is evidence, not a review.** Tests, a measurement, a render or a read-back; never "an independent review". Reviews live only in the `R` row and any agreed `RS` stop, and a per-card high-judgment review follows the [run contract's per-card rule](../run-contract.md#review-and-promotion-boundaries).
@@ -112,9 +132,9 @@ In the [tasks template](../../../templates/project/tasks.md), every task has a *
 
   Add a missing script there, not in the plan folder.
 
-The run contract defines each route; the same table applies to every task's route:
+## Choose review coverage
 
-See [routing and bindings](../run-contract.md#routing-and-bindings) in the run contract.
+**Price each review before reading the proposed schedule.** Start with required safeguards. What specific defect could a reviewer expose at that point? Compare added serial delay with likely rework in elapsed time and effort. Try a fixture or author experiment first. Consolidate duplicate checks, gate only dependent work and keep independent preparation moving. Record the result in Review rounds and the affected rows.
 
 **Suggest reviews only where they earn their cost.** State your recommendation in every plan, including when it is none; don't wait to be asked. Choose each review from what the plan needs (its load-bearing parts and its end), never from a card's route: the route labels `N`, `X` and `S` set only the model and effort that do the card, and a hard card is not a reason for a review.
 
@@ -127,4 +147,5 @@ See [routing and bindings](../run-contract.md#routing-and-bindings) in the run c
 - A defined project needs real prior-art findings, an explained reuse decision, a traceable owner choice and meaningful completion evidence; a consequential design also needs critique or an explicit unresolved blocker.
 - A plan is not Ready while `inputs.md` Review rounds is Pending: the owner, or the Lead under delegation, agrees the number first. A [check](../../../scripts/checks.py) enforces this and the maxima for active plans.
 - Don't make the agent fabricate evidence, or add heavy ritual to a simple decision.
+- **Cards are ready by default.** Before `plan ready`, every open card passes the [card check](sense-check.md#card-check), or its row records why it waits. Fix gaps the planner can settle.
 - Once the owner (or delegated Lead) has accepted the scope and review budget and the required authority and test inventory are recorded, run `plan ready <plan>`. It checks the three documents, writes the dated Readiness checklist and source fingerprint in `inputs.md`, and leaves Status `queued`. Re-run after a source change invalidates that fingerprint before claim. A passing command records readiness; it does not approve scope or start execution.

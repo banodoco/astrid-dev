@@ -12,19 +12,19 @@ Astrid aims to help individuals and the community as a whole pursue artistic wor
 
 Pillars and principles follow [one authoring template](templates/subject.md): a statement, short explanation, and expandable aspirations.
 
-### [A Tool for Artistic Ambition](pillars/artistic-ambition.md)
+### [Artistic Ambition](pillars/artistic-ambition.md)
 
 Astrid is designed to support serious, sustained artistic practice.
 
-### [Agent-Powered Liquid Software](pillars/liquid-software.md)
+### [Molten Software](pillars/liquid-software.md)
 
-Tools should adapt to creative work as people and agents create together.
+Software should be something we shape as we work.
 
-### [Intelligence That Compounds](pillars/compounding-intelligence.md)
+### [Compounding Intelligence](pillars/compounding-intelligence.md)
 
 What anyone learns should become something everyone can build on.
 
-### [A Shared Creative Endeavor](pillars/shared-endeavour.md)
+### [A Shared Endeavor](pillars/shared-endeavour.md)
 
 We want to create the conditions for the community to do more together.
 
@@ -46,7 +46,7 @@ Creators have the final say over their creative environments.
 
 Your agents handle technical work so you can focus on art.
 
-## Gaps — 23 assessed outcomes
+## Gaps — 24 assessed outcomes
 
 Each gap describes a result that remains independently verifiable even if its proposed implementation changes. Follow its link for the full current assessment, sources and closure evidence. Project completion never closes a gap automatically.
 
@@ -73,6 +73,7 @@ Each gap describes a result that remains independently verifiable even if its pr
 - **[LS-004 — A creative ecosystem across modalities isn't yet established](gaps/LS-004-cross-modal-foundations.md)** — Open. On documented supported setups, creators and agents successfully make real work using video plus at least two non-video modality foundations, with preserved files and project control.
 - **[LS-005 — Agents can't yet reliably create and maintain their own tools](gaps/LS-005-agent-managed-tools.md)** — Open. For a real creative task, an agent creates or adapts a narrow tool, tests it, shows its source and permissions, and requests approval to activate it.
 - **[LS-006 — The creative foundation is not yet independent of its clients and creative environments](gaps/LS-006-independent-creative-foundation.md)** — Open. - E1 — A separately implemented client and worker use documented, versioned contracts without private implementation imports, and read the same project and task receipts as the supported SDKs; unknown versions, stale writes and unauthorized operations are refused.
+- **[LS-007 — Creative work is not yet a portable, independently extensible document](gaps/LS-007-open-creative-documents.md)** — Open. - E1 — An independently implemented tool reads and edits a complex timeline using a documented, versioned interchange contract, and Astrid reopens it without losing authored structure, stable identities, extension fields, timing, layering, intent or alternatives.
 
 ## Projects and participation
 

@@ -1,0 +1,2 @@
+tests/ci/test_focused_runtime_binding.py::HostedBindingTests::test_actual_checkout_and_import_identities
+tests/ci/test_focused_runtime_binding.py::HostedBindingTests::test_wrong_import_origin_refuses_before_tests

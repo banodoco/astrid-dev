@@ -6,19 +6,21 @@
 
 **Goal:** One H3 request can run several sampling passes, with the frame and audio transforms between them, so de-rope, edit-then-extend, refine and repair are single, exact, explainable jobs.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** 01a257d2-96ea-7000-913a-a4cb5b862afd
 
-**Estimate:** 15–23 days (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
+**Estimate:** 15.5–23.5 days including the existing closing review (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
 
-**Waiting on:** Plan 66's extension contract, socket assembly and test kit (CC-13a, CC-13b, CC-14); Plan 70's arrangements and time map; Plan 67's combined stacking proof (CS-13). All are in Release 16.
+**Waiting on:** Plan 66's extension contract, socket assembly and test kit (CC-13a, CC-13b, CC-14); Plan 70's arrangements and time map; Plan 67's combined stacking proof (CS-13). HP-4 and HP-7 also consume [Plan 116 CS-14](../116-h3-optional-steering-extras/tasks.md).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
 **Vision gaps:** [F-003 — Creative execution isn't yet dependable end to end](../../vision/gaps/F-003-creative-execution.md) (primary).
 
 ## Outcome and scope
+
+[The route check](evidence/card-check.md) keeps the shared clock decision separate from implementation.
 
 Plan 66 gives every H3 job a `passes[]` list and executes one pass. This plan executes several. Each pass has:
 - an `init`: empty, or an earlier pass's output after declared media transforms;
@@ -37,6 +39,14 @@ Plan 66 gives every H3 job a `passes[]` list and executes one pass. This plan ex
 - **Proof pack: MAINodes de-rope.** Jerk Oracle runs as an action after the base pass; Time Smear is a media transform that emits the time map; Exact Recover inverts it exactly, and Audio Recover softly; the second pass declares `denoise.start`.
 - **Recipes** for de-rope, edit-then-extend, refine, and Dials time curves carried correctly across passes.
 
+### Pass boundaries and reusable output
+
+Select admitted contributions separately for each pass. Resolve shared settings first and explicit pass overrides second. Inherit no provider implicitly. Validate references, clocks and conflicting writes per pass before execution. Preserve the existing single-pass result when no overrides are present.
+
+Describe input and output width, height, frame count, frame rate, audio presence, sample rate and selected time range. Check a transform’s declared changes before execution and measure the result. Initially reject spatial changes that lack a supported canvas and preservation policy. Keep exact picture and sample claims tied to the source. Accept bounded workload declarations from providers and show the total before consent.
+
+Publish the verified final media identity, selected range, measured properties and receipt through existing Astrid media operations. An independent workflow must be able to read it without graph internals. [Plan 144](../144-composable-processing/plan.md) also accepts existing takes and imports. Neither plan waits for the other. De-rope remains this plan’s proof. No new pass registry or arbitrary graph callbacks.
+
 **Not in this plan:**
 - a separate SIGMAS or NOISE socket (passes declare `denoise.start`);
 - a VAE or decode socket;
@@ -52,7 +62,7 @@ Plan 66 gives every H3 job a `passes[]` list and executes one pass. This plan ex
 
 ## Sequence and readiness
 
-Start after Plan 66 CC-13 and CC-14, Plan 70's arrangements and Plan 67 CS-13 have landed on the Release 17 base. [Tasks](tasks.md) run the pass record first, then the media socket and the time map in parallel. Budget, provenance and `repeat` follow, and the de-rope proof pack and recipes come last. Recording this plan does not authorize implementation.
+Start after Plan 66 CC-13 and CC-14, Plan 70's arrangements and Plan 67 CS-13 have landed on the Release 17 base. [Tasks](tasks.md) run the pass record first, then the media socket and clock decisions in parallel. HP-10 implements the HP-4 examples. Confirm CS-14 before work that consumes it. Budget, provenance and `repeat` follow, and the de-rope proof pack and recipes come last. Recording this plan does not authorize implementation.
 
 ## Interfaces and handoff
 
@@ -69,9 +79,10 @@ Start after Plan 66 CC-13 and CC-14, Plan 70's arrangements and Plan 67 CS-13 ha
 ## Completion
 
 CPU tests prove each of these:
+- Two distinct provider selections stay isolated. A fresh reader can use the verified output and its selected range without the generation graph. An unsupported canvas change fails before claim.
 - A two-pass job (generate, then re-denoise from `denoise.start` 0.55) runs from one request, with per-pass seeds and inputs in the receipt.
 - A de-rope job stretches, re-denoises and recovers with the pinned MAINodes nodes. The recovered video has the real delivered length, kept frames are byte-exact against the source, and recovered audio is labelled soft.
-- A wrong inverse length, a media transform without a time-map declaration, and a pass over its consented budget are each refused before claim.
+- Reject a declared inverse with the wrong length, a missing time map or a budget violation before claim. Check measured maps before the next sampler and reject a wrong recovered length before publication.
 - A Dials time curve lands at the same real-time moment in both passes.
 - Edit-then-extend, refused in Release 16, compiles as one two-pass request.
 

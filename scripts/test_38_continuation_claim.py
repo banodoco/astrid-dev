@@ -24,7 +24,7 @@ class ContinuationClaimTests(unittest.TestCase):
              patch.object(dev, "_dev_check_dependencies"), \
              patch.object(dev, "_dev_38_main_progress", return_value=canonical), \
              patch.object(dev, "_dev_reservation_problems", return_value=[]), \
-             patch.object(dev, "_dev_released_holder_problems", return_value=[]), \
+             patch.object(dev, "_dev_plan_closures", return_value={}), \
              patch.object(dev, "_dev_38_source_evidence") as source:
             result = dev._dev_task_claim_guard(None, SimpleNamespace(card=row.task_id, holder=holder))
             return result, source.call_args
@@ -168,6 +168,7 @@ class ContinuationClaimTests(unittest.TestCase):
                      patch.object(dev, "_dev_task_row", return_value=task), \
                      patch.object(dev, "_dev_board", return_value={"number": 2693}), \
                      patch.object(dev, "_dev_38_main_progress", return_value=claimed), \
+                     patch.object(dev, "_dev_comments", return_value=[]), \
                      patch.object(dev, "_dev_post", return_value="one-post") as post:
                     effects = dev._dev_task_claim_effects(SimpleNamespace(root=root),
                         SimpleNamespace(card=card, session="manager", holder="author-a"))
@@ -252,6 +253,25 @@ class ContinuationClaimTests(unittest.TestCase):
             self.assertTrue(dev._dev_closed(target, self.ctx))
             self.assertTrue(carry.MARKER.fullmatch(progress))
             self.assertFalse(dev._dev_closed(self.row(card), self.ctx))
+
+    def test_retained_prefix_is_only_for_completed_historical_continuations(self):
+        for card in dev._DEV_38_CONTINUATIONS:
+            original = self.row(card).progress
+            held = original + "; holder: author-a"
+            close = ("; [x] merged " + "a" * 40 + "; READY-PROOF https://example.test/ready"
+                     + "; proof https://example.test/proof; claims left: none")
+            retained = "Retained in " + held
+            target = self.row(card, retained + close)
+            with self.subTest(card=card):
+                self.assertTrue(dev._dev_closed(target, self.ctx))
+                self.assertEqual(dev._dev_38_continuation_state(target),
+                                 (retained.split("; holder:")[0], "author-a", close[2:]))
+                self.assertFalse(carry.MOVED.match(target.progress))
+            for invalid in ("Retained in " + original, retained, "Retained in " + original + close,
+                            "Retained in " + target.progress, target.progress + "; holder: b",
+                            target.progress + close, target.progress.replace("Release 17", "Release 18")):
+                with self.subTest(card=card, invalid=invalid), self.assertRaises(ValueError):
+                    dev._dev_closed(self.row(card, invalid), self.ctx)
 
     def test_other_plan_is_not_the_exception(self):
         row = self.row("38-02")

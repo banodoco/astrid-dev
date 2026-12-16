@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plans/91-agent-main-green/tools/card.schema.json",
+  "title": "Plan 91 worker card",
+  "description": "One card for one worker attempt (muse_card.py builds the prompt from it with card_prompt.py). card_prompt.validate_card enforces the same rules without a jsonschema dependency.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["card", "goal", "kind", "cause", "ids", "scope"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "card": {
+      "description": "Card id as on the ledger, e.g. AG-A10 or AG-C17. Names the branch task/91/<card>.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9.-]{0,40}$"
+    },
+    "mode": {
+      "description": "fix: edit, prove locally, report. diagnose: read-only; report cause, kind, evidence, proposed fix.",
+      "enum": ["fix", "diagnose"],
+      "default": "fix"
+    },
+    "goal": {"description": "One sentence: what is true when the card is done.", "type": "string", "minLength": 1},
+    "kind": {
+      "description": "Triage rule 2, first reading. The worker confirms or corrects it.",
+      "enum": ["env", "stale-test", "retired", "redundant", "product-bug", "flaky", "unknown"]
+    },
+    "cause": {"description": "The cause hypothesis, with file:line where known.", "type": "string", "minLength": 1},
+    "ids": {
+      "description": "Failing pytest node ids, re-measured on the plan branch. A string is in the card's `job`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {"type": "string", "minLength": 1},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {"id": {"type": "string", "minLength": 1}, "job": {"enum": ["ci", "lanes"]}}
+          }
+        ]
+      }
+    },
+    "job": {
+      "description": "Workflow the string ids fail in. lanes ids run with -m \"integration and not opt_in and not app_checkout\".",
+      "enum": ["ci", "lanes"],
+      "default": "ci"
+    },
+    "scope": {
+      "description": "Allowed path globs (fnmatch, * crosses /), the same list passed to verify_card.py --scope.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "evidence": {"description": "First-failure lines or log excerpt (at most about 50 lines per id).", "type": "string"},
+    "source": {
+      "description": "Required for a stale-test fix card: the PR, plan task, brief line or contract rule that states the new behaviour and postdates the test's last change.",
+      "type": "string"
+    },
+    "notes": {"description": "Extra card-specific instructions or don'ts.", "type": "array", "items": {"type": "string"}},
+    "base": {"description": "Plan-branch commit the worktree was cut from.", "type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "size": {"description": "Estimate in engineering days (rule 6: stop at twice the size).", "type": "number"},
+    "max_steps": {"description": "Muse --max-model-steps for this card (default 80).", "type": "integer", "minimum": 1, "maximum": 500}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"kind": {"const": "stale-test"}, "mode": {"const": "fix"}},
+        "required": ["kind"]
+      },
+      "then": {"required": ["source"]}
+    }
+  ]
+}

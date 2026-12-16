@@ -3,6 +3,7 @@ import contextlib
 import io
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from release_status import progress, report, run, snapshot, validate_change
@@ -70,6 +71,21 @@ class ReleaseStatusTests(unittest.TestCase):
     def test_progress_only_task_tables(self):
         self.assertEqual(progress(TASKS), ({"ticked": 1, "open": 1, "other": 1}, ["T2", "T3"]))
         self.assertEqual(progress("no table"), (None, []))
+
+    def test_progress_includes_owned_continuations_without_counting_other_tables(self):
+        text = TASKS + """
+| Task / owner | Depends on | Outcome and focused proof | Progress |
+| --- | --- | --- | --- |
+| P1-C1 Definitions / Plan 38 manager | 38 | Proof | [ ] |
+| P1-S Recovery / Plan 116 manager | 93 | Proof | [ ] |
+
+| Task / owner | Notes | Progress |
+| --- | --- | --- |
+| Info | example | [ ] |
+"""
+        self.assertEqual(progress(text), (
+            {"ticked": 1, "open": 3, "other": 1}, ["T2", "T3", "P1-C1", "P1-S"]
+        ))
 
     def test_progress_uses_otto_rows_with_legacy_final_cell_counts(self):
         text = (
@@ -189,3 +205,209 @@ class ReleaseStatusTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CARDS_PLAN = """# Example
+
+**Project:** Example
+**Goal:** A goal
+**Status:** {status}
+**Owner:** Manager
+**Estimate:** 2
+**Waiting on:** A manager
+"""
+CARDS_HEADER = """# Tasks
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+"""
+
+
+def cards_tasks(*rows):
+    return CARDS_HEADER + "".join(f"| {row} |\n" for row in rows)
+
+
+class ReleaseCardsTests(unittest.TestCase):
+    """`release status --cards` with Otto's plan and board reads replaced: no network."""
+    LANE = ("# Lane brief — alpha\n\n**Lane:** alpha\n**Releases:** 15\n"
+            "**State:** running — one inventory only\n**Go:** owner\n**Orchestrator:** `alpha`\n"
+            "**Reviewer:** `rev`\n**Board:** #1\n\n## Plans and order\n\n"
+            "| Plan | Release | Starts when | Branches |\n| --- | --- | --- | --- |\n"
+            "| [Plan 40](../../../plans/40-example/plan.md) | 15 | Now | demo `main` |\n"
+            "| [Plan 41](../../../plans/41-other/plan.md) | 15 | Now | demo `main` |\n\n## Roles\n\n"
+            "- **Dispatcher:** `alpha-deployer`. Plans: 40, 41.\n")
+    ROWS = {
+        "active": [
+            "A-1 first | N | — | scope | proof | [x] merged",
+            "A-2 second | N | none | scope | proof | [ ]",
+            "A-3 third | N | A-2; the owner's go | scope | proof | [ ] waiting on the owner's go",
+            "A-4 fourth | N | A-3, A-2 | scope | proof | [ ]",
+            "A-5 fifth | N | Plan 41 B-1, A-2 and | scope | proof | [ ]"],
+        "queued": [
+            "B-1 start | N | [Lane activation](x); checked by hand (Lead, 2026-12-16: go) | s | p | [ ]",
+            "B-2 next | N | [Lane activation](x); release resume or | s | p | [ ]",
+            "B-3 last | N | Plan 40 A-1 | s | p | [ ] waiting on A-1"],
+        "cycle": [
+            "C-1 one | N | C-2 | s | p | [ ]",
+            "C-2 two | N | C-1 | s | p | [ ]",
+            "C-3 three | N | C-1 | s | p | [ ]"],
+    }
+    VERDICTS = ["READY A-2", "WAITING A-3 on the owner's go", "WAITING A-4 on A-3, A-2",
+                "WAITING A-5 on Plan 41 B-1", "1 ready, 0 held, 3 waiting, 0 to check"]
+
+    def setUp(self):
+        import release_status
+        from unittest import mock
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.brief = BRIEF.replace(
+            "## Branches",
+            "- [Plan 41](../plans/41-other/plan.md) — Other\n"
+            "- [Plan 42](../plans/42-third/plan.md) — Third\n\n## Branches")
+        (self.root / "releases").mkdir()
+        (self.root / "releases/15/briefs").mkdir(parents=True)
+        (self.root / "releases/15/briefs/alpha.md").write_text(self.LANE, encoding="utf-8")
+        (self.root / "releases/15.md").write_text(self.brief, encoding="utf-8")
+        for number, slug, status in (("40", "example", "active"), ("41", "other", "queued"), ("42", "third", "active")):
+            folder = self.root / f"plans/{number}-{slug}"
+            folder.mkdir(parents=True)
+            (folder / "plan.md").write_text(CARDS_PLAN.format(status=status), encoding="utf-8")
+            (folder / "tasks.md").write_text(
+                cards_tasks(*self.ROWS[{"40": "active", "41": "queued", "42": "cycle"}[number]]), encoding="utf-8")
+        self.workspace = SimpleNamespace(root=self.root, paths={"projects": self.root / "plans"})
+        self.contexts = {}
+
+        def context(workspace, folder):
+            from otto.templates import read_task_rows
+            from otto_dev import _DEV_TASK_HEADER
+
+            if folder not in self.contexts:
+                path = self.root / "plans" / folder
+                self.contexts[folder] = SimpleNamespace(
+                    workspace=workspace, path=path, number=int(folder.split("-")[0]), release=15,
+                    repository="example/demo", rows=read_task_rows((path / "tasks.md").read_text(encoding="utf-8"), _DEV_TASK_HEADER))
+            return self.contexts[folder]
+
+        def board(ctx):
+            if ctx.number == 42:
+                raise ValueError("gh api GET issue=9 failed http=none exit=4")
+            return []
+
+        def verdicts(workspace, args):
+            self.assertEqual(args.posts, [])
+            return self.VERDICTS
+
+        for name, replacement in (("_workspace", lambda root: self.workspace), ("_context", context),
+                                  ("_board_posts", board), ("_verdicts", verdicts)):
+            patcher = mock.patch.object(release_status, name, replacement)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.rs = release_status
+        self.data = self.rs.cards_data(self.workspace, self.root, 15, self.brief)
+        self.plan = {entry["number"]: entry for entry in self.data["plans"]}
+
+    def test_lane_mode_and_verbatim_state(self):
+        self.assertEqual(self.data["lanes"], [{"lane": "alpha", "brief": "releases/15/briefs/alpha.md",
+                                               "mode": "dispatcher", "state": "**State:** running — one inventory only",
+                                               "plans": [40, 41]}])
+        self.assertEqual(self.plan[42]["lane"], "")
+        self.assertEqual(self.rs.lane_records(self.root, 15)["alpha"]["plans"], {"40-example": True, "41-other": True})
+        direct = self.root / "releases/15/briefs/beta.md"
+        direct.write_text(self.LANE.replace("alpha", "beta").replace(
+            "- **Dispatcher:** `beta-deployer`. Plans: 40, 41.\n",
+            "- **Execution mode:** direct — the orchestrator dispatches itself.\n"), encoding="utf-8")
+        # A brief with neither line is a lane of no recorded mode.
+        (self.root / "releases/15/briefs/gamma.md").write_text(
+            self.LANE.replace("alpha", "gamma").replace("- **Dispatcher:** `gamma-deployer`. Plans: 40, 41.\n", ""),
+            encoding="utf-8")
+        modes = {name: record["mode"] for name, record in self.rs.lane_records(self.root, 15).items()}
+        self.assertEqual(modes, {"alpha": "dispatcher", "beta": "direct", "gamma": "none"})
+        self.assertIn("### Lane alpha — dispatcher\nreleases/15/briefs/alpha.md\n**State:** running — one inventory only\n",
+                      self.rs.render_cards(self.data))
+
+    def test_inactive_plan_lists_no_card_and_its_unconfirmed_prose(self):
+        queued = self.plan[41]
+        self.assertEqual([card["card"] for card in queued["cards"]], ["B-2"])
+        self.assertEqual(queued["cards"][0]["flags"], ["DECISION-GATE"])
+        self.assertIn("[Lane activation]", queued["cards"][0]["prose"])
+        body = self.rs.render_cards(self.data)
+        self.assertIn("#### Plan 41 — queued — 0 done, 3 not done\n"
+                      "PLAN NOT ACTIVE (queued): no card can be listed; needs `plan claim`\n"
+                      "DECISION-GATE  B-2 (no verdict: plan not active) — unconfirmed prose: [Lane activation]; release resume or\n",
+                      body)
+
+    def test_unclaimed_and_decision_gate_flags(self):
+        cards = {card["card"]: card for card in self.plan[40]["cards"]}
+        self.assertEqual(cards["A-2"]["flags"], ["UNCLAIMED"])
+        self.assertEqual((cards["A-3"]["flags"], cards["A-3"]["prose"]), (["DECISION-GATE"], "the owner's go"))
+        self.assertEqual(cards["A-4"]["flags"], [])  # it waits on open cards A-3 and A-2
+        self.assertEqual(cards["A-5"]["flags"], [])  # the open cross-plan card B-1 keeps it waiting
+        self.assertEqual(cards["A-4"]["reason"], "on A-3, A-2")
+        self.assertEqual(self.plan[40]["unlisted"], [])
+        self.assertIn("UNCLAIMED  READY A-2\n", self.rs.render_cards(self.data))
+        self.assertIn("DECISION-GATE  WAITING A-3 on the owner's go — unconfirmed prose: the owner's go\n",
+                      self.rs.render_cards(self.data))
+
+    def test_decision_gate_skips_whole_plan_dependency(self):
+        # A whole-plan dependency comes back as (number, None): Otto has checked that plan is done.
+        from unittest import mock
+        def deps(ctx, row, prose=None, cross_plan=None):
+            cross_plan.append(("29", None))
+            prose.append("the owner's go")
+            return []
+        row = SimpleNamespace(task_id="A-9", depends_on="Plan 29; the owner's go", progress="[ ]")
+        with mock.patch.object(self.rs, "_dependencies", deps):
+            self.assertEqual(self.rs._decision_gate(SimpleNamespace(), row, {}), "the owner's go")
+
+    def test_failed_board_read_is_unknown_not_empty(self):
+        self.assertEqual(self.plan[42]["cards"], [])
+        self.assertEqual(self.plan[42]["error"], "UNKNOWN: ValueError: gh api GET issue=9 failed http=none exit=4")
+        self.assertIn("#### Plan 42 — active — 0 done, 3 not done\n"
+                      "UNKNOWN: ValueError: gh api GET issue=9 failed http=none exit=4\n", self.rs.render_cards(self.data))
+        self.assertEqual(self.plan[40]["error"], None)
+
+    def test_chokepoints_cross_plan_edges_and_cycle(self):
+        ranking = {item["card"]: (item["dependents"], item["direct"]) for item in self.data["chokepoints"]}
+        self.assertEqual(ranking["Plan 42 C-1"], (2, 2))
+        self.assertEqual(ranking["Plan 42 C-2"], (2, 1))
+        self.assertEqual(ranking["Plan 41 B-1"], (1, 1))  # Plan 40 A-5 waits on it across plans
+        self.assertEqual(ranking["Plan 40 A-2"], (2, 2))  # A-4, and A-5 after its cross-plan clause
+        self.assertNotIn("Plan 40 A-1", ranking)  # done
+        self.assertEqual(self.data["cycles"], [["Plan 42 C-1", "Plan 42 C-2", "Plan 42 C-1"]])
+        self.assertEqual(self.data["unreadable"], [])
+        body = self.rs.render_cards(self.data)
+        self.assertIn("Plan 42 C-1: 2 cards wait on it (2 directly)", body)
+        self.assertIn("- Plan 42 C-1 -> Plan 42 C-2 -> Plan 42 C-1", body)
+        self.assertEqual(self.rs.chokepoints([], set()), ([], []))
+
+    def test_totals_per_lane_and_plan(self):
+        self.assertEqual([(p["lane"], p["done"], p["not_done"]) for p in self.data["plans"]],
+                         [("alpha", 1, 4), ("alpha", 0, 3), ("", 0, 3)])
+        body = self.rs.render_cards(self.data)
+        self.assertIn("| alpha | 2 | 1 | 7 | 12% |", body)
+        self.assertIn("| (no lane) | 1 | 0 | 3 | 0% |", body)
+        self.assertIn("| Release 15 | 3 | 1 | 10 | 9% |", body)
+        self.assertIn("| Plan 41 | alpha | queued | 0 | 3 |", body)
+
+    def test_command_prints_cards_and_json_and_refuses_final(self):
+        import json
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run(self.root, 15, cards=True), 0)
+        text = out.getvalue()
+        self.assertTrue(text.index("[Plan 40](../plans/40-example/plan.md)") < text.index("## Cards") < text.index("### Reconciliation prompts"))
+        self.assertIn("### Chokepoints", text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run(self.root, 15, as_json=True), 0)
+        data = json.loads(out.getvalue())
+        self.assertEqual([p["number"] for p in data["plans"]], [40, 41, 42])
+        self.assertEqual(data["chokepoints"][0]["card"], "Plan 40 A-2")
+        self.assertEqual(sorted(data), ["chokepoints", "cycles", "lanes", "plans", "read_at", "release", "title", "unreadable"])
+        final = self.brief.replace("**State:** Draft", "**State:** Final")
+        (self.root / "releases/15.md").write_text(final, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "historical"):
+            run(self.root, 15, cards=True)

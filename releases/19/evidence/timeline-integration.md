@@ -1,0 +1,12 @@
+# Sense check — Release 19 product integration
+
+**Verdict:** ACCEPT for prepared planning, 11 Dec 2026. No blocking findings. Staging AOT-4/5 before the editing work and returning reviewed TE-5 before AOT-6 avoids a cycle. Runtime retains commit authority.
+
+A fresh GPT-6.3 Astra subagent reviewed the [proposal](https://github.com/banodoco/astrid-dev/commit/5bd89aea1db18539113310f0b97dd2313579dc4e) against [main at the planning baseline](https://github.com/banodoco/astrid-dev/commit/373d248fbb6457a37170905d624946ec2943c866) under the [sense-check procedure](../../../agent/shared/workstreams/sense-check.md). Locations below refer to that proposal. The planner checked each finding against the sources and recorded the following dispositions. This review grants no readiness, run, migration or publication authority.
+
+| # | Finding and impact | Blocking | Disposition |
+| --- | --- | --- | --- |
+| 1 | [briefs/timeline-integration.md 21–26](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/releases/19/briefs/timeline-integration.md#L21-L26) — A temporary combined test can conceal an absent adapter on the 102 branch. | No | Adopted. Record overlap decisions in both inputs. Use independent bases for disjoint surfaces and stack shared work on the pinned 130 stage. Recheck after forwarding. |
+| 2 | [130-adopt-open-timeline-format/tasks.md 23–27](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/130-adopt-open-timeline-format/tasks.md#L23-L27) — Reproducible card fixtures cannot prove project continuity on real material. | No | Adopted. Assign the real-copy check to the Release Qualifier and require AOT-6 to link the proof or state the outstanding claim. |
+| 3 | [130-adopt-open-timeline-format/integration.md 36](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/130-adopt-open-timeline-format/integration.md#L36) — Preserving new revisions cannot demonstrate compatibility with the previous installed version. | No | Adopted. Add the product rollback, old Runtime reopen and edit, then re-update journey to Release 19 qualification. |
+| 4 | [102-one-timeline-engine/plan.md 43](https://github.com/banodoco/astrid-dev/blob/5bd89aea1db18539113310f0b97dd2313579dc4e/plans/102-one-timeline-engine/plan.md#L43) — Old plan and inputs wording contradicted the assigned release and could start TE-2 too early. | No | Adopted. Reconcile Release 19 placement in both files and make the AOT-3 dependency explicit. |

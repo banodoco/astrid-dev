@@ -1,5 +1,7 @@
 # ComfyUI Desktop and existing environments
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-93 62e8b4aa84faa631ca89e031b0604a61cb1a0287. Keep the Windows and tester gates. The incomplete review has used 1/1.
+
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
 
 **Project:** ComfyUI Desktop and existing environments
@@ -12,7 +14,7 @@
 
 **Estimate:** 5–7 engineering days: the readiness ladder 2, existing-install rungs and next steps 2–3, wording 0.5, review 0.5–1, all on CPU. The installed Desktop witness is later work.
 
-**Waiting on:** the owner's decisions D2–D5 in [inputs.md](inputs.md#owner-decisions) and the Run start; Release 16's base for the branch.
+**Waiting on:** CD-5's installed Desktop tester report through #1952 and CD-0L's real Windows Desktop venue through #2414; the dependable orchestrator supplies the served build and records both witnesses. Final R remains incomplete.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

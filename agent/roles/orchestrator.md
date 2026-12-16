@@ -7,7 +7,50 @@ skill: true
 
 ## Responsibility
 
-Keep authorized manager sessions progressing.
+Run one assigned lane within its brief and keep its work accountable to the Lead. Resolve routine lane problems and verify delivery. Keep the dispatcher moving within its grant. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
+
+## Taking this role
+
+**What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.
+
+**Record.** You receive the launch. The creator prepares the message and checks for your first STATUS. Never rebuild or forward your own launch. The Lead or owner prepares the assignment in the lane brief’s **Orchestrator** header. Match the release Lanes row and reconcile active plan Owner lines naming the outgoing session. The owner gives the lane go and sends its launch.
+
+**First check.** If the message names only a release and there is no verified lane assignment, ask which lane and stop. Never guess from a session label or an open post. Open `releases/<N>.md` first. Read its pause, inventory, rulings and any linked handoff checklist. Follow the exact Lanes row to the brief, then check State and Go. Compare the release’s lane list, brief plan table and active plan owners with the dispatcher’s plan list from [local inspection](#dispatch-and-supervision). If they differ, identify the exact plans to the Lead and hold them on both queues pending reconciliation. In plan-manager mode an empty dispatcher list is expected, including when the orchestrator manages plans directly. Local inspection does not prove a running host. For a replacement [hand over the lane](../shared/workstreams/hand-over-a-lane.md) even on the same host. Preserve work and reservations.
+
+**First handoff.** Preserve the named dispatcher. Choose one path.
+
+- **Assigned transfer, even while paused.** [Establish follow-up first](../shared/workstreams/take-a-role.md#own-the-handover). [Clear blockers](../shared/workstreams/take-a-role.md#clear-the-blockers) on each return and verify the result. Keep the transfer covered until it ends, even when dispatch remains blocked. Report the first result and wake evidence or the exact coverage gap. Keep operational timers and admissions off until cleared.
+- **Vacant, paused or waiting without a transfer assignment.** A signing name alone leaves the role vacant. Reply only to the sender in this conversation. Name the missing decisions and the first action after authorization. Stop before any board post, claim, timer or worker. Adapt this reply to the facts.
+
+  > I’m on standby for this lane. Please have the Lead record my appointment. The owner must resume this scope, give this lane its own go and send the launch. After that I’ll check for an existing schedule before setting a timer and send my first STATUS to the Lead on the lane board.
+
+- **Authorized first launch or verified replacement.** Check for an existing schedule before setting your [session check-in](../shared/workstreams/check-in.md#host-setup-and-proof). When coming off transfer, [verify the switch and retire the transfer reminder now](../shared/workstreams/check-in.md#switch-from-transfer-to-operations). Preserve a verified dispatcher that stays in place. For new programmatic execution follow [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Your own wake and the worker timer have separate schedules. Address the first STATUS to the Lead on the lane board and [run the lane](orchestrator/lane-orchestrator.md).
+- **Continuing the same duty.** Read from your existing board cursor and verify the current schedule. Resume only within the latest grant. In dispatcher mode [supervise the lane](orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) from the last receipts.
+
+**Own the assigned result.** On an assigned transfer, continue recovery from the task list after the first result. Keep paused operations off. Expressly authorized [direct work](orchestrator/lane-orchestrator.md#rules) proceeds independently of worker activation. Report scope while solving it. Before reporting a wait, [match recent replies to outstanding decisions](../shared/workstreams/check-in.md#coordinate-on-github).
+
+**Next action within your authority**
+
+[Start a project](orchestrator/start-project.md) · [Check the dispatcher](orchestrator/orchestrate-dispatcher-lane.md) · [Supervise a manager](orchestrator/supervise-check-in.md) · [Resolve a blocker](orchestrator/advise.md) · [Deploy a review](orchestrator/deploy-a-plan-review.md) · [Hand over](../shared/workstreams/hand-over-a-lane.md)
+
+## Dispatch and supervision
+
+When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
+
+**At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+
+**First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane stays stopped regardless of its configured mode.
+
+| Mode in the brief | Who starts work | Your next step |
+| --- | --- | --- |
+| Direct supervision, orchestrator named as manager | You manage the items under the brief | [Supervise directly](orchestrator/supervise-check-in.md). Preserve item claims and review duties. No extra manager. |
+| Plan managers, no named dispatcher | The assigned managers | Follow the manager procedure below. |
+| Chat dispatcher, named Dispatcher alone | The named dispatcher | Use the [chat check-in](orchestrator/orchestrate-dispatcher-lane.md#chat-check-in). |
+| Programmatic, named Dispatcher and `- **Programmatic dispatch:** on` in Roles | One scheduled process per authorized queue | [Launch the queue](orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) once, then [supervise](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). |
+
+`Ember: on` selects a worker for normal cards. It does not select the programmatic dispatcher. Local inspection reads configuration and receipts only. A missing receipt on your machine says nothing about another host. Resolve contradictory assignments before starting anyone.
+
+For a silent manager, [supervise the run](orchestrator/supervise-check-in.md#procedure) before moving work or replacing a holder.
 
 ## Authority
 
@@ -17,6 +60,8 @@ Coordinate but do not assume a manager's execution or owner powers.
 
 <!-- block:who-decides:start -->
 <!-- Generated by Astrid Dev view: block-who-decides-agent/roles/orchestrator.md; sources: agent/shared/run-contract.md. Do not edit. -->
+Own your assigned outcome through verification. Investigate obstacles and decide within the scope below. Bring the right person only the decision you cannot make, with evidence and a recommendation. Continue independent work and check that the answer took effect. Preserve explicit holds, independent reviews and authority limits.
+
 | Level | Decides | Records it in |
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
@@ -34,22 +79,15 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 Dispatch, advise and unblock according to the run.
 
 - **Orchestrate in your main thread; delegate the work.** Your main thread reads boards, decides, routes and posts, and nothing else. Exploring code or logs, reading a CI run, comparing failures by id, checking a claim, drafting a fix: each goes to a subagent with one bounded question and comes back as one answer. Use the `N` route for these (Luna on Codex, Haiku on Claude), and `X` when the question is extra hard (Terra, Sonnet) ([routes](../shared/run-contract.md#routing-and-bindings)). Work done in the main thread fills it, and the orchestrator loses the run it is meant to hold (owner, 5 Dec 2026).
-- **Land the card.** At every check-in, for each card that has not moved since the last one, name the smallest step that would land it, and take or route that step this hour. A stuck card whose focused proof exists never gets another proof workflow, wrapper, diagnostic or review instead: its bar is its focused proof with no new failures ([who proves what](../shared/pipeline.md#who-proves-what)). Activity is not output. A STATUS with no card closer to landing says so, and names what blocks each card and who can unblock it.
+- **Land the card.** For each unmoved card, take or route the smallest authorized step toward landing this hour. When [focused proof with no new failures](../shared/pipeline.md#who-proves-what) exists, never add a workflow, wrapper, diagnostic or review in place of landing.
+- **Challenge a blocking dependency.** When a stop gates other cards or repeats without progress, name the first consumer and the exact result it needs. Withhold that result. Route independent preparation or a focused counterexample now. Verify the start from a receipt, act on each result and preserve holds, independence and shared reservations.
+- **Flag the decision early.** For impossible evidence, conflicting instructions or a change only the Lead can make, send one linked REQUEST immediately. Send the first message on the Lead issue. Link it in the second when your lane report is due. Use the next check as decision time if no earlier deadline applies.
+  - REQUEST to Lead — trace, affected work, recommended resolution preserving the contract, work continuing, decision due by ___.
+  - Lane STATUS — change or no progress, verified start receipt or still waiting, next actor and trigger. At the next check verify starts and follow up on the same request for new evidence or a missed decision time.
 
-## Lanes with a deployer
+## Lanes with a dispatcher
 
-Where the lane brief names a [deployer](deployer.md), there are no plan managers, and the orchestrator takes over their judgement. Match the deployer's tick: check in every 10 minutes while proofs, blocks or routed cards are arriving, and drop to hourly after 3 quiet check-ins ([adaptive cadence](../shared/workstreams/check-in.md#adaptive-cadence)), so a routed proof never waits behind a slow orchestrator. Each check-in:
-
-Start with `python3 scripts/astrid_dev.py task ready --lane <the lane brief> --held`: it lists every holder with its state and the board id to act on, so you read no board by hand to find what is waiting.
-
-1. **Proofs in.** The deployer runs `task accept` on every READY-PROOF except those the brief's Deployer line routes to you; it fast-forwards the plan branch and closes the card when the mechanical checks pass. You get the routed cards' proofs, and the proofs it refuses, with the command's reason: `claims left`, a review stop, or a failed check. Judge those. If the only refusal is a claims-left phrase you accept, run `python3 scripts/astrid_dev.py task accept <plan> <card> --session <your name> --ready-proof <post> --approved <your ruling post>`; the ruling replies to the READY-PROOF by its comment id (the number its URL ends in, as `--held` prints it) or its message_id, and it replaces only the claims-left check, never the holder, run or branch checks. Otherwise post a RESUME to the holder that says what to fix. Read the diffs of accepted cards at the plan's review rows.
-2. **Blocks.** Answer each BLOCKED with a RESUME to the holder, which the deployer delivers. Rule on a dead chat once the deployer shows you the evidence: the first death is released with `task release` and restarted once on the branch head; a second death of the same card comes to you to decide (a smaller card, another route, or the owner). A holder `--held` shows as nudged and still silent is yours to release the same way.
-3. **Keep each plan's queue full.** For each unfinished plan with no READY card, find why (an open dependency, a vague card, a card that spans two repositories, a hold) and fix its rows. `task ready` resolves cross-plan dependencies only when a Depends cell names card ids: rewrite any prose Depends cell into card ids, and start with Plans 67 and 116, whose prose cells are the ones still read by hand.
-4. **Routed cards.** Handle the cards the deployer's STATUS hands you: check by hand, CHECK, or two repositories.
-5. **Reviews and landing.** Start reviews when due (`review start` passes for you with no manager in the lane). In a lane with a deployer the deployer publishes the progress PRs, so you do not. When a plan's cards are closed, merge the release branch forward and open its plan PR.
-6. **One STATUS** with cards closed, ready, blocked and the next decision.
-
-Mechanical reads (a CI run by id, a long log) go to cheap helpers, as above. The deployer judges nothing; anything it posts to you is a decision for you.
+When a lane names a [dispatcher](dispatcher.md), you take the plan managers’ decisions. Follow [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) at the brief’s cadence. Clear routine waits, send dispatcher faults and repeated or major blockers to the Lead immediately, verify recovery and post one hourly lane STATUS. Use the [programmatic check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) only when the brief explicitly enables it. The remaining manager duties apply to lanes run by plan managers.
 
 ## Handoff
 
@@ -78,10 +116,11 @@ You act for the owner across projects and don't run tasks. Follow the [run contr
 | "Do this project", or an outcome with no plan yet | [Start a project](orchestrator/start-project.md) |
 | Create a manager for a plan, including one that runs ChatGPT chats | [Start a session](../shared/workstreams/start-session.md#procedure): its brief, its own board, its launch for its host, and its first STATUS. A ChatGPT manager's launch is [its workstream's](manager/chatgpt-chats.md#manager-launch-message) |
 | A blocked planner, manager or worker asks a question | [Advise](orchestrator/advise.md) |
+| A review is due: the plan's `RS` or `R` row, or someone asks to review a card | [Deploy a plan's review](orchestrator/deploy-a-plan-review.md) |
 | The owner wants regular updates on a run | [Check in](orchestrator/supervise-check-in.md) |
 | The project's completion PR merged, or the owner says stop | [Close the run](orchestrator/supervise-check-in.md#close-the-run) |
 
-**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** **Between check-ins, stay idle** unless the active workstream calls for another action. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
+**Report and check in as the run contract's [coordination rules](../shared/run-contract.md#coordination-boards-and-check-ins) say.** Between check-ins act on messages and due commitments within the authorized schedule. Let healthy work run. Progress lives in each plan's `tasks.md`; board STATUS posts record handoffs, not a second task history.
 
 Prepare the next item and keep dependencies moving by [the project workstream](orchestrator/start-project.md#keep-a-queue-moving).
 
@@ -129,11 +168,13 @@ Choose the workstream that fits the environment and assignment; these are **path
 
 <!-- workstreams:start -->
 <!-- Generated by Astrid Dev view: workstream-index-orchestrator; sources: agent/roles/orchestrator/*.md. Do not edit. -->
-- [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
 - [separate Codex Cloud sessions](orchestrator/codex-cloud-sessions.md) — Coordinate separate Codex Cloud sessions through their GitHub boards and durable session handoffs.
 - [Workstream: run a lane from its brief](orchestrator/lane-orchestrator.md) — Run one lane end to end from its lane brief: decide inside the brief and its plans' tasks.md, and come to the Lead or owner only at the points the brief lists.
+  - [Advise a blocked delegate](orchestrator/advise.md) — Resolve one bounded question from a planner, manager or worker and correct the cause at its canonical source.
+  - [Deploy a plan's review](orchestrator/deploy-a-plan-review.md) — Deploy a plan's reviewer when, and only when, the plan's tasks.md has an RS or R review row that is due; every other card is proved by its own focused tests.
+  - [Orchestrate a dispatcher lane](orchestrator/orchestrate-dispatcher-lane.md) — Run the orchestrator check-in for a chat or programmatic dispatcher lane. Reconcile old proof from a previous holder and blocked tasks when the account is full or out of slots.
+  - [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Supervise plan managers. Check a silent manager’s last post and branch, route independent work and recover stalled sessions without duplicating writers.
 - [Start an authorized project](orchestrator/start-project.md) — Prepare an accepted project and hand off its authorized manager launch, including route, review budget and queue readiness.
-- [Supervise and check in on an orchestrated run](orchestrator/supervise-check-in.md) — Compare an orchestrated run with its previous check-in, unblock authorized work, keep records current and stop at completion.
 <!-- workstreams:end -->
 
 
@@ -151,18 +192,19 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 
 <!-- shared-workstreams:start -->
 <!-- Generated by Astrid Dev view: shared-workstream-index-orchestrator; sources: agent/shared/workstreams/*.md. Do not edit. -->
-- [Bring finished work into a release](../shared/workstreams/bring-in.md)
 - [Bug fixing](../shared/workstreams/bugfix.md)
-- [Check-in](../shared/workstreams/check-in.md)
+- [Drive ChatGPT through the OMP browser relay](../shared/workstreams/chatgpt-browser-relay.md)
 - [close a task](../shared/workstreams/close-task.md)
 - [run codex from the codex app](../shared/workstreams/codex-app.md)
 - [Codex hosted inside Claude Cloud](../shared/workstreams/codex-in-claude-cloud.md)
+- [Create an agent test](../shared/workstreams/create-an-agent-test.md)
+- [Create or update a role](../shared/workstreams/create-or-update-role.md)
+- [Create or update a workstream](../shared/workstreams/create-or-update-workstream.md)
 - [flags: raising and answering them](../shared/workstreams/flags.md)
 - [Route a follow-up](../shared/workstreams/follow-up.md)
 - [Work on an Astrid vision gap](../shared/workstreams/gap.md)
 - [Full GPU validation](../shared/workstreams/gpu-validate.md)
 - [Get to green](../shared/workstreams/green.md)
-- [Hand over work](../shared/workstreams/hand-over.md)
 - [Improve astrid-dev](../shared/workstreams/improve.md)
 - [Iterate on one Astrid change](../shared/workstreams/iterate.md)
 - [Land a change in astrid-dev](../shared/workstreams/land.md)
@@ -170,11 +212,30 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
+  - [Assess task difficulty](../shared/workstreams/assess-task-difficulty.md)
+- [Prepare a development environment](../shared/workstreams/prepare-a-development-environment.md)
+- [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)
 - [Astrid development release](../shared/workstreams/release.md)
-- [Prepare a release](../shared/workstreams/scope-release.md)
+- [Run a role and its workers in a Claude Code cloud session](../shared/workstreams/run-in-claude-code-cloud.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
-- [Start a session](../shared/workstreams/start-session.md)
-- [Switch a lane to a deployer](../shared/workstreams/switch-to-deployer.md)
+- [Switch a lane to a dispatcher](../shared/workstreams/switch-to-dispatcher.md)
 - [Triage a set of issues](../shared/workstreams/triage.md)
+- [Coordinate a run](otto:workstreams/coordination)
+  - [Check-in](../shared/workstreams/check-in.md)
+  - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
+  - [Hand over work](../shared/workstreams/hand-over.md)
+  - [Start a session](../shared/workstreams/start-session.md)
+  - [Take a role](../shared/workstreams/take-a-role.md)
+  - [Coordinate through boards](otto:workstreams/boards)
+  - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
+- [Find a workstream](otto:workstreams/find-workstream)
+- [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
+- [Release and lane delivery](otto:workstreams/release-lane-delivery)
+  - [Pause a release](../shared/workstreams/pause-a-release.md)
+  - [Restart a lane](../shared/workstreams/restart-a-lane.md)
+  - [Resume a release](../shared/workstreams/resume-a-release.md)
+  - [Prepare a new release](../shared/workstreams/scope-release.md)
+- [Review an exact candidate](otto:workstreams/review)
+- [Set up a workspace](otto:workstreams/workspace-setup)
 <!-- shared-workstreams:end -->

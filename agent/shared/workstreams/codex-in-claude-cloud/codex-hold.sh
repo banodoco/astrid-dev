@@ -7,7 +7,7 @@
 #     restart kills every process, the runner included); the runner resumes the same Codex session;
 #   - exits to wake the host when the run board (named in <run-dir>/board, written by the runner) has a
 #     new post addressed to the host that needs action (any type but STATUS and ACK), printing every
-#     new post, or when a run reaches done, blocked, gave-up or waiting.
+#     new post, or when a run reaches done, blocked, gave-up, waiting or uncertain.
 #     <run-dir>/host.cursor records the last board post it printed, so nothing is shown twice or missed
 #     between re-arms. The board is the only channel; nothing is exchanged through files.
 # A worker restart kills this script too. Only the server-side scheduled check-in survives a
@@ -26,7 +26,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
     s=$(cat "$RUN/status" 2>/dev/null)
     # Wake only on a change: a run that was already waiting when this started stays quiet until it moves.
     if [ "$s" != "${first[$RUN]}" ]; then case "$s" in
-      done|blocked|gave-up|waiting)
+      done|blocked|gave-up|waiting|uncertain)
         echo "RUN $RUN STATUS=$s"; tail -n 40 "$RUN/result.md" 2>/dev/null; exit 0 ;;
     esac; fi
     if read -r REPO ISSUE HOST ME < "$RUN/board" 2>/dev/null; then
@@ -40,7 +40,11 @@ while [ "$(date +%s)" -lt "$end" ]; do
     # A waiting runner must also be alive: it is what resumes Codex when the host replies on the board.
     if { [ "$s" = running ] || [ "$s" = waiting ]; } && [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && [ -f "$RUN/runner.args" ]; then
       restarts[$RUN]=$(( ${restarts[$RUN]:-0} + 1 ))
-      if [ "${restarts[$RUN]}" -gt 3 ]; then echo "RESTART FAILED ($RUN): runner keeps dying; see codex.log"; exit 4; fi
+      if [ "${restarts[$RUN]}" -gt 3 ]; then
+        # A worker unit is never left looking alive: it ends uncertain, and is not started again.
+        [ -s "$RUN/unit" ] && { echo uncertain > "$RUN/status"; echo "$(date -u +%FT%TZ) its runner died again after 3 restarts" >> "$RUN/uncertain"; }
+        echo "RESTART FAILED ($RUN): runner keeps dying; see codex.log"; exit 4
+      fi
       echo "$(date -u +%FT%TZ) runner $pid gone; restarting (${restarts[$RUN]}/3)" | tee -a "$RUN/hold.log"
       # runner.args and runner.env hold %q-quoted values that the runner wrote itself.
       ( eval "export $(cat "$RUN/runner.env" 2>/dev/null)"; eval "set -- $(cat "$RUN/runner.args")"

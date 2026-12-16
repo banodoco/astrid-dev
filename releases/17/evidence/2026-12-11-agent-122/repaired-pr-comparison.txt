@@ -1,0 +1,45 @@
+proof run 48907494623 (CI, 296f8869)
+base run  48770648105 (fc7f5221): given with --base
+
+new (0): regressions 0, no baseline 0
+already failing (90), first 20:
+  tests/core/execution/test_bug14_settlement_liveness.py::test_conflict_fails_exact_owner_without_conflicting_evidence
+  tests/core/execution/test_fail_closed_g28.py::test_stalled_stage_deadline_publishes_before_stage_returns[settlement]
+  tests/core/execution/test_generic_host_actions_v3.py::test_python_action_receives_original_host_bridge_before_import
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_iteration_video_host_wiring_retains_exact_media_and_normal_submission
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_iteration_video_logical_key_preserved_at_wire_boundary
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[cancelled]
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[lease]
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[source]
+  tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_uses_current_attempt_receipts_and_private_provenance
+  tests/core/execution/test_generic_host_verified_preparation_gr03.py::test_private_dispatch_freezes_real_installed_producer_recipe
+  tests/core/execution/test_host_cleanup_ack_barrier.py::test_native_exec_changes_token_without_changing_process_lifetime
+  tests/core/execution/test_host_cleanup_ack_barrier.py::test_real_private_peer_delayed_cleanup_ack_before_exit
+  tests/core/execution/test_platform_boundary.py::test_agent_native_process_and_lock_boundary
+  tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[None--m]
+  tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[changed_hook--m]
+  tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_hook--m]
+  tests/core/execution/test_private_network_command.py::test_private_leaf_command_installs_network_before_pack_code[missing_policy--m]
+  tests/core/execution/test_runtime_orchestrator_custody_d40.py::test_capture_survives_last_check_to_import_mutation
+  tests/core/execution/test_runtime_orchestrator_custody_d40.py::test_existing_orchestrator_invocation_uses_owner_capture
+  tests/core/execution/test_runtime_orchestrator_custody_d40.py::test_owner_grant_for_wrong_definition_is_refused_before_execution
+fixed (0)
+missing (16):
+  tests/core/generation/test_listing.py::test_catalog_has_no_duplicate_entries  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_cloud_presence_only_json_and_filter  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_cloud_readiness_checks_names_without_reading_credentials[cloud-FAL_KEY]  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_cloud_readiness_checks_names_without_reading_credentials[wavespeed-WAVESPEED_API_KEY]  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_declared_qualified_synthetic_action_is_retained  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_gateway_and_console_dispatch  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_kind_filter_rejects_unknown_value  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_many_missing_model_rows_on_one_attached_target_read_the_folder_list_once  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_probe_failure_keeps_target_without_echoing_endpoint_error  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_qualified_fake_model_remains_available  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_real_registry_consumes_availability_and_cloud  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_stale_direct_image_aliases_are_not_represented_as_resolved_turbo  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_text_and_json_listings_are_deterministic  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_unavailable_and_fixture_declarations  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_unknown_model_roles_fail_closed_without_claiming_readiness  [unit shard 1 / 8 (ubuntu-latest)]
+  tests/core/generation/test_listing.py::test_wan_catalog_rows_and_animate_actions_are_unavailable  [unit shard 1 / 8 (ubuntu-latest)]
+
+ci compare: proof 48907494623 vs base 48770648105 (fc7f5221, given with --base): new 0, already failing 90, fixed 0, missing 16

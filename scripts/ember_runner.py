@@ -1,0 +1,1753 @@
+#!/usr/bin/env python3
+"""Headless Muse Ember and Codex Astra worker runner for astrid-dev dispatcher lanes."""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+import zipfile
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import glm_runner as modal  # noqa: E402
+from workspace import ROOT, get_workspace  # noqa: E402
+
+DEFAULT_MODEL = "muse-ember-1.1"
+DEFAULT_MAX_STEPS = 80
+DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
+# A supervising parent on this host (for example a cloud orchestrator) runs the author itself
+# and relays its final message through the native handoff. Its exact binding comes from the permit.
+PARENT_PROVIDER = "parent"
+MANAGED_PROFILE = "modal-v1"
+_PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
+_PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
+
+
+def parent_binding_ok(model, effort) -> bool:
+    return (isinstance(model, str) and _PARENT_MODEL.fullmatch(model) is not None
+            and isinstance(effort, str) and _PARENT_EFFORT.fullmatch(effort) is not None)
+
+
+_KEY_ENV = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+# Names a bound Codex worker may see, beside its provider key. Its shell commands see only these.
+CODEX_COMMAND_ENV = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+                     "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
+                     "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                     "XDG_CACHE_HOME", "UV_CACHE_DIR", "pnpm_config_store_dir", "npm_config_store_dir")
+
+
+def check_codex_config(config: str, key_env: str = "") -> None:
+    """A bound Codex route's config.toml: private, outside any checkout, with its key named and never held."""
+    import tomllib
+    path = Path(config)
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError("codex_config must be an absolute path to an existing config.toml")
+    if path.stat().st_mode & 0o077:
+        raise ValueError("codex_config must be private (chmod 600)")
+    if key_env and (not _KEY_ENV.fullmatch(key_env) or key_env in {"GH_TOKEN", "GITHUB_TOKEN", "META_API_KEY"}):
+        raise ValueError("key_env must name the provider key variable")
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    provider = data.get("model_provider")
+    table = (data.get("model_providers") or {}).get(provider) if isinstance(provider, str) else None
+    if not isinstance(table, dict) or not table.get("base_url"):
+        raise ValueError("codex_config must select a model_provider with a base_url")
+    held = [k for k in table if re.search(r"token|bearer|secret|api_?key|password", k, re.I) and k != "env_key"]
+    if held or "http_headers" in table or table.get("env_key", "") != key_env:
+        raise ValueError("codex_config must read its key from key_env only and hold no credential")
+    if key_env and not os.environ.get(key_env):
+        raise ValueError(f"{key_env} is not set for the Codex worker")
+DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
+DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
+DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
+RECORDS_PROOF_REPO = "banodoco/astrid-dev"
+PROOF_JOB = "proof"
+# Agent PR #792 runs that workflow's one job definition as two matrix jobs, `proof (<part>)`, each
+# uploading `focused-proof-<part>-<run>-<attempt>`. Together, and only together, they are the proof.
+PROOF_PARTS = ("main", "remote")
+# The own-job files of Agent PR #792's `OWN_JOB_FILES`: the `remote` part runs only selectors from
+# these files and `main` runs every other selector. This reader mirrors that split, so a part that
+# ran the other part's share is refused even when the two parts together cover the trailer.
+PROOF_OWN_JOB_FILES = ("tests/integrations/test_remote_machine_cpu.py",)
+# A records PR proves through the job that carries the documentation-tests shard, inside
+# this workflow. The run is named after the workflow ("Documentation integrity"), so
+# matching a run name finds nothing; the job's own verdict is the proof (Lead, 10 Dec 2026).
+RECORDS_PROOF_WORKFLOW = ".github/workflows/docs.yml"
+RECORDS_PROOF_JOB = "documentation-tests"
+# A records card's branch starts at main, because its records PR targets main; a stale plan
+# head makes a conflicting PR, and a conflicting PR runs no workflow at all.
+RECORDS_PROOF_BASE_REF = "origin/main"
+
+_PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
+_SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
+
+
+@dataclass(frozen=True)
+class CardSpec:
+    plan: str
+    card: str
+    outcome: str
+    scope: str
+    proof: str
+    route: str
+    repo: str
+    plan_branch: str
+    board_number: int
+    board_url: str
+    brief_path: str
+    lane: str
+    orchestrator: str
+    run_id: str
+    claims_left: str = "none"
+    # A pack-PR card (below) branches from its recorded pinned revision instead of a
+    # plan branch, and lands as a draft PR only. Empty on every other route.
+    pinned_sha: str = ""
+    landing: str = ""
+
+    @property
+    def pack_pr(self) -> bool:
+        return self.landing == "pack-pr"
+
+    @property
+    def task_branch(self) -> str:
+        return f"task/{self.plan}/{self.card}"
+
+
+def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+         input_text: str | None = None, check: bool = True,
+         timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        input=input_text,
+        text=True,
+        capture_output=True,
+        check=check,
+        timeout=timeout,
+    )
+
+
+def proof_workflow_path(repo: str, workflow: str, *, timeout: float = 30) -> str | None:
+    """Return the proof workflow's path when the repository can dispatch it, else None."""
+    result = _run(
+        ["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}", "--jq", ".path"],
+        check=False, timeout=timeout,
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def records_proof_route(repo: str) -> bool:
+    """True when this repository proves on its records PR, not on a dispatched workflow.
+
+    A card in banodoco/astrid-dev has no focused-proof.yml to dispatch; per the Lead's
+    venue ruling it proves through its records PR's documentation-tests shard.
+    """
+    return repo == RECORDS_PROOF_REPO
+
+
+def records_start_ref(repo: str, plan_branch: str) -> str:
+    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise.
+    A pack-PR card records its pinned revision in place of a plan branch, so a full SHA
+    there is itself the start ref, never an `origin/<sha>` branch."""
+    if re.fullmatch(r"[0-9a-f]{40}", plan_branch or ""):
+        return plan_branch
+    return RECORDS_PROOF_BASE_REF if records_proof_route(repo) else f"origin/{plan_branch}"
+
+
+class ProofError(Exception):
+    """The hosted proof could not be tied to the requested work."""
+
+
+def proof_job_names(jobs, run_id, job_name=PROOF_JOB):
+    """The proof job names a run holds, in `PROOF_PARTS` order: exactly `job_name`, or exactly
+    `job_name (<part>)` for every part. Nothing, one part alone, a repeated part or any other proof
+    job is a mixed or partial shape and is refused."""
+    parted = [f"{job_name} ({part})" for part in PROOF_PARTS]
+    names = sorted(j["name"] for j in jobs
+                   if j["name"] == job_name or j["name"].startswith(job_name + " ("))
+    if not names:
+        raise ProofError(f"run {run_id} is missing the proof job")
+    if names != [job_name] and names != parted:
+        raise ProofError(f"run {run_id} has a mixed or partial proof job set: {', '.join(names)}")
+    return names
+
+
+class ProofUnavailable(ProofError):
+    """A read failed. This says nothing about the test result."""
+
+
+class ProofFailed(ProofError):
+    """The exact dispatched workflow completed with a failure."""
+
+
+def _remaining(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ProofUnavailable("hosted proof timed out")
+    return remaining
+
+
+def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
+    cmd = ["gh", "api", f"repos/{repo}/{endpoint}"]
+    if payload is not None:
+        cmd += ["--method", "POST", "--input", "-"]
+    try:
+        result = _run(cmd, check=False, timeout=_remaining(deadline),
+                      input_text=json.dumps(payload) if payload is not None else None)
+        if result.returncode:
+            raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+        return json.loads(result.stdout)
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    except json.JSONDecodeError as exc:
+        raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
+
+
+def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    # Leave inputs.ref unset so checkout uses the dispatch event SHA.
+    # The returned ID binds our selectors even when Actions omits inputs.
+    receipt = _proof_api(repo, f"actions/workflows/{proof_workflow}/dispatches", deadline,
+                         payload={"ref": task_branch, "inputs": {"selectors": selectors},
+                                  "return_run_details": True})
+    if type(receipt.get("workflow_run_id")) is not int or receipt["workflow_run_id"] <= 0:
+        raise ProofError("dispatch returned no workflow run ID")
+    run_id = receipt["workflow_run_id"]
+    return run_id
+
+
+def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
+    return (repo == "banodoco/astrid-agent" and task_branch.startswith("task/")
+            and proof_workflow == DEFAULT_PROOF_WORKFLOW)
+
+
+def check_push_trailer(message, selectors):
+    """Match the stock Agent workflow's git trailer parser, without a card fallback."""
+    parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
+    values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
+    if (parsed.returncode or not selectors or values != [selectors]
+            or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
+        raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+
+
+def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event):
+    if (type(run_id) is not int or run_id <= 0 or type(info["id"]) is not int
+            or info["id"] != run_id or info["repository"]["full_name"] != repo
+            or info["path"] != path or info["event"] != event
+            or info["head_branch"] != task_branch or info["head_sha"] != head_sha):
+        raise ProofError(f"run {run_id} does not match expected workflow and head")
+    if event == "push":
+        if (not automatic_focus(repo, task_branch) or path != f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+                or info["head_commit"]["id"] != head_sha or info.get("inputs")):
+            raise ProofError(f"run {run_id} does not match the automatic Agent proof")
+        check_push_trailer(info["head_commit"]["message"], selectors)
+    elif event != "workflow_dispatch":
+        raise ProofError("unexpected proof event")
+    elif "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
+        raise ProofError(f"run {run_id} has different proof inputs")
+
+
+def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
+    """Discover the unique automatic proof. Only an empty listing may lag the push."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"event": "push", "branch": task_branch, "head_sha": head_sha})
+    endpoint = f"actions/workflows/{DEFAULT_PROOF_WORKFLOW}/runs?{query}"
+    for remaining in range(6 if wait else 0, -1, -1):
+        page = _proof_api(repo, endpoint, deadline)
+        runs = page["workflow_runs"]
+        if (not isinstance(runs, list) or type(page["total_count"]) is not int
+                or page["total_count"] != len(runs) or len(runs) > 1):
+            raise ProofError("could not identify a unique automatic Agent proof")
+        if runs:
+            run_id = runs[0]["id"]
+            _check_focus(runs[0], repo, task_branch, head_sha, selectors, run_id,
+                         f".github/workflows/{DEFAULT_PROOF_WORKFLOW}", "push")
+            return run_id
+        if not wait:
+            return None
+        if remaining:
+            time.sleep(min(5, _remaining(deadline)))
+    raise ProofError("no automatic Agent proof found for the pushed head")
+
+
+def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *,
+                event="workflow_dispatch", run_attempt=None):
+    info = _proof_api(repo, f"actions/runs/{run_id}", deadline)
+    _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event)
+    if run_attempt is not None and info["run_attempt"] != run_attempt:
+        raise ProofError(f"run {run_id} changed attempt")
+    if info["status"] == "completed":
+        conclusion = info["conclusion"]
+        if conclusion == "failure":
+            raise ProofFailed("hosted proof failure")
+        if conclusion != "success":
+            raise ProofError(f"hosted proof {conclusion}")
+        if run_attempt is not None:
+            data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+            jobs = data["jobs"]
+            if not jobs or len(jobs) != data["total_count"]:
+                raise ProofUnavailable(f"run {run_id} has incomplete job metadata")
+            if repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}":
+                proof_job_names(jobs, run_id)
+            if any(j["run_id"] != run_id or j["head_sha"] != head_sha or j["run_attempt"] != run_attempt
+                   or j["status"] != "completed" or j["conclusion"] != "success" for j in jobs):
+                raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
+        return True
+    if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
+        raise ProofUnavailable(f"run {run_id} has unknown status")
+    return False
+
+
+def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
+    """Bytes of one GitHub API download: an artifact archive or a job log."""
+    try:
+        result = subprocess.run(["gh", "api", f"repos/{repo}/{endpoint}"], capture_output=True,
+                                timeout=_remaining(deadline))
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    if result.returncode:
+        raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+    return result.stdout
+
+
+# Job log lines carry a timestamp; pytest's `-rA` short summary and final counts follow it.
+_LOG_STAMP = r"(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?"
+_STAMPED_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z (.*)")
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_PASSED_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"PASSED (tests/\S+)[ \t]*$")
+# The final counts, with or without pytest's `=` borders: `11 passed, 1 warning in 86.11s (0:01:26)`.
+_COUNT = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
+_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:=+ )?(" + _COUNT + r"(?:, " + _COUNT + r")*)"
+                           r" in [\d.]+s(?: \(\d+:\d\d:\d\d\))?(?: =+)?[\t ]*$")
+_PYTEST_COMMAND = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:##\[group\]Run )?(?:\S+ )*?"
+                             r"(?:python[\d.]* -m |uv run )?pytest (.*?)\s*$")
+_ENV_ENTRY = re.compile(r"  ([A-Za-z_][A-Za-z0-9_]*): ?(.*)")
+
+
+def pytest_selectors(log):
+    """The selectors of every `pytest` command the job log shows: the step's `Run` line or the
+    command itself. Options and their values are left out."""
+    commands = []
+    for line in _PYTEST_COMMAND.findall(log):
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        commands.append([w for w in words if not w.startswith("-")
+                          and ("/" in w or "::" in w or w.endswith(".py"))])
+    return commands
+
+
+def _log_lines(log):
+    """The job log as lines without ANSI escapes or the timestamp each line carries."""
+    return [_STAMPED_LINE.sub(r"\1", line) for line in _ANSI.sub("", log).splitlines()]
+
+
+def _focused_selectors(log, part=None):
+    """The `PROOF_SELECTORS` of each `focused-proof.py` step the job log shows, proven by that step
+    alone: its `env:` block names them exactly once, its `PROOF_DESELECT` is empty, and the first
+    line after the step's `##[endgroup]` is `Running <the same selectors>`. A step that breaks one
+    of these is refused here.
+
+    A part's job (`part`, Agent PR #792) records the run's whole selector list the same way but
+    runs only its own share: its `env:` names that part, and it prints `Running <selector>` as each
+    of its selectors starts, or that it has nothing to run. Those lines, each one of the recorded
+    list and none twice, are what the step proves it ran.
+
+    Returns `(proven, agent_shas, inputs)`: `proven` is the selectors each step proves it ran, or
+    None when no step records selectors; `agent_shas` holds each step's `FOCUSED_AGENT_SHA` (None
+    when it records none); `inputs` holds what each step's `env:` recorded."""
+    proven = []
+    agent_shas = []
+    inputs = []
+    lines = _log_lines(log)
+    for n, line in enumerate(lines):
+        if not line.startswith("##[group]Run ") or "focused-proof.py" not in line:
+            continue
+        end = next((i for i in range(n + 1, len(lines)) if lines[i] == "##[endgroup]"), None)
+        if end is None:
+            raise ProofError("the focused-proof step's ##[group] never closes")
+        env = lines[n + 1:end]
+        env = env[env.index("env:") + 1:] if "env:" in env else []
+        entries = [m.groups() for entry in env if (m := _ENV_ENTRY.match(entry))]
+        recorded = [value.split() for name, value in entries if name == "PROOF_SELECTORS"]
+        if not recorded:
+            continue
+        if len(recorded) != 1:
+            raise ProofError("the focused-proof step's env names PROOF_SELECTORS more than once")
+        wanted, = recorded
+        deselect = [value.strip() for name, value in entries if name == "PROOF_DESELECT"]
+        if len(deselect) != 1:
+            raise ProofError("the focused-proof step's env does not record one PROOF_DESELECT")
+        if deselect[0]:
+            raise ProofError(f"the focused-proof step deselected {deselect[0]}: "
+                             f"{' '.join(wanted)} was not proven as a whole")
+        recorded_sha = {value.strip() for name, value in entries
+                        if name == "FOCUSED_AGENT_SHA" and value.strip()}
+        if len(recorded_sha) > 1:
+            raise ProofError("the focused-proof step's env names conflicting FOCUSED_AGENT_SHA values")
+        shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
+        if part is None:
+            if shown != "Running " + " ".join(wanted):
+                raise ProofError(f"the line after the focused-proof step is {shown!r}, "
+                                 f"not 'Running {' '.join(wanted)}'")
+            proven.append(wanted)
+        else:
+            if not wanted:
+                raise ProofError(f"the focused-proof step of part {part!r} records no selectors")
+            step_parts = [value.strip() for name, value in entries if name == "FOCUSED_PART"]
+            if step_parts != [part]:
+                raise ProofError(f"the focused-proof step's env does not record this job's part {part!r}")
+            stop = next((i for i in range(end + 1, len(lines)) if lines[i].startswith("##[group]Run ")),
+                        len(lines))
+            ran = [line[len("Running "):] for line in lines[end + 1:stop] if line.startswith("Running ")]
+            idle = f"focused proof: no selector for part {part!r}; nothing to run"
+            if shown != idle and (not ran or shown != "Running " + ran[0]):
+                raise ProofError(f"the line after the focused-proof step of part {part!r} is {shown!r}, "
+                                 f"not 'Running <one of its selectors>' or {idle!r}")
+            if shown == idle and ran:
+                raise ProofError(f"the focused-proof step of part {part!r} said it has nothing to run "
+                                 f"but printed {' '.join(ran)}")
+            if len(set(ran)) != len(ran) or any(selector not in wanted for selector in ran):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            own = [selector.split("::")[0] in PROOF_OWN_JOB_FILES for selector in ran]
+            if (part == "remote" and not all(own)) or (part == "main" and any(own)):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            proven.append(ran)
+        agent_shas.append(recorded_sha.pop() if recorded_sha else None)
+        inputs.append(wanted)
+    return (proven or None), agent_shas, inputs
+
+
+def focused_selectors(log):
+    """`_focused_selectors(log)` without the inputs: `(proven, agent_shas)`."""
+    proven, agent_shas, _ = _focused_selectors(log)
+    return proven, agent_shas
+
+
+def _job_results(repo, run_id, deadline, job, name, artifacts, detail, *, part=None):
+    """What one proof job recorded, from its unique unexpired `name` artifact and its log. The job
+    is one part of a two-part run when `part` is given: then its `focused-proof.py` step must
+    record that part, and each selector it ran must show one pytest summary line, so a pytest
+    process the runner lost (astrid-dev#4565) is a missing count, not a pass."""
+    found = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
+    if len(found) != 1:
+        raise ProofUnavailable(f"run {run_id} has no unique {name} artifact")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(_proof_download(repo, f"actions/artifacts/{found[0]['id']}/zip", deadline)))
+        cases = [case for member in archive.namelist() if member.endswith(".xml")
+                 for case in ET.fromstring(archive.read(member)).iter("testcase")]
+        record = next((m for m in archive.namelist() if m.rsplit("/", 1)[-1] == "source-binding.json"), None)
+        source_binding = json.loads(archive.read(record)) if record and detail is not None else None
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as exc:
+        raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
+    log = _ANSI.sub("", _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline)
+                    .decode("utf-8", "replace"))
+    passed = _PASSED_LINE.findall(log)
+    summaries = _SUMMARY_LINE.findall(log)
+    if detail is not None or part is not None:
+        focused, focused_agent_shas, inputs = _focused_selectors(log, part)
+        if part is not None:
+            # A part that records no focused-proof step (or more than one) proves nothing on its
+            # own; the other part covering the trailer does not rescue it. The single shape keeps
+            # its existing checks downstream and is not held to this per-job count.
+            if len(inputs) != 1:
+                raise ProofError(f"proof job {job['name']} does not record exactly one "
+                                 f"focused-proof step")
+            if len(summaries) != len(focused[0]):
+                raise ProofError(f"proof job {job['name']} ran {len(focused[0])} selector(s) "
+                                 f"but its log shows {len(summaries)} pytest summaries")
+    if detail is not None:
+        detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
+                      source_binding=source_binding, commands=pytest_selectors(log),
+                      focused=focused, focused_agent_shas=focused_agent_shas,
+                      focused_input=inputs[0] if inputs else None)
+    return dict(cases=len(cases),
+                unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
+                             for case in cases),
+                passed=passed, summaries=summaries)
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
+    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
+    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
+    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
+    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
+    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
+    `source_binding` (the artifact's `source-binding.json`, or None), `commands` (the selectors of
+    each pytest command in the log), `focused` (the selectors of each proven `focused-proof.py`
+    step, or None) and `focused_agent_shas` (that step's `FOCUSED_AGENT_SHA` per proven step).
+
+    A two-part run (Agent PR #792: jobs `proof (main)` and `proof (remote)`, artifacts
+    `focused-proof-<part>-<run>-<attempt>`) reads every part its own way and refuses a mixed or
+    partial shape. Each part must prove itself; the union of the parts is the proof, and `detail`
+    also receives `parts` (each part's own detail dict) and `focused_order` (the selectors the run
+    recorded, which order the union)."""
+    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+    names = proof_job_names(data["jobs"], run_id, job_name)
+    jobs = [next(j for j in data["jobs"] if j["name"] == name) for name in names]
+    if any(type(job.get("id")) is not int for job in jobs):
+        raise ProofError(f"run {run_id} is missing the proof job")
+    parted = names != [job_name]
+    if parted and any(job.get("status") != "completed" or job.get("conclusion") != "success"
+                      or job.get("run_id") != run_id or job.get("run_attempt") != run_attempt
+                      for job in jobs):
+        raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
+    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+    expected = ({f"focused-proof-{part}-{run_id}-{run_attempt}" for part in PROOF_PARTS} if parted
+                else {f"focused-proof-{run_id}-{run_attempt}"})
+    unexpected = [a["name"] for a in artifacts if not a.get("expired")
+                  and isinstance(a.get("name"), str) and a["name"].startswith("focused-proof-")
+                  and a["name"].endswith(f"-{run_id}-{run_attempt}") and a["name"] not in expected]
+    if unexpected:
+        raise ProofError(f"run {run_id} has an unexpected proof artifact {unexpected[0]}")
+    if not parted:
+        return _job_results(repo, run_id, deadline, jobs[0], f"focused-proof-{run_id}-{run_attempt}",
+                           artifacts, detail)
+    parts, results = [], []
+    for job, name in zip(jobs, names):
+        part = name[len(job_name) + 2:-1]
+        piece = {}
+        results.append(_job_results(repo, run_id, deadline, job, f"focused-proof-{part}-{run_id}-{run_attempt}",
+                                   artifacts, piece, part=part))
+        parts.append(piece)
+    if detail is not None:
+        if any(not piece["focused_input"] for piece in parts):
+            raise ProofError("a proof part does not record the run's selectors")
+        orders = {tuple(piece["focused_input"]) for piece in parts if piece["focused_input"]}
+        if len(orders) > 1:
+            raise ProofError(f"the proof's parts record different selectors: "
+                             f"{' '.join(sorted(' '.join(o) for o in orders))}")
+        detail.update(cases=[case for piece in parts for case in piece["cases"]],
+                      source_binding=None,
+                      commands=[command for piece in parts for command in piece["commands"]],
+                      focused=[step for piece in parts for step in piece["focused"] or []],
+                      focused_agent_shas=[sha for piece in parts for sha in piece["focused_agent_shas"]],
+                      focused_order=list(orders.pop()) if orders else None, parts=parts)
+    return dict(cases=sum(r["cases"] for r in results),
+                unpassed=sum(r["unpassed"] for r in results),
+                passed=[node for r in results for node in r["passed"]],
+                summaries=[line for r in results for line in r["summaries"]])
+
+
+def _source_binding_heads(record):
+    """The agent heads a `source-binding.json` record names, in its top-level keys or under
+    `checkouts.agent`; empty when it is not an object or names none."""
+    if not isinstance(record, dict):
+        return set()
+    checkouts = record.get("checkouts")
+    agent = checkouts.get("agent") if isinstance(checkouts, dict) else None
+    agent = agent if isinstance(agent, dict) else {}
+    named = {record[k] for k in ("head_sha", "sha", "head") if isinstance(record.get(k), str)}
+    named |= {agent[k] for k in ("head", "expected") if isinstance(agent.get(k), str)}
+    return named
+
+
+def _recorded_selectors(record, head):
+    """The selectors the artifact's `source-binding.json` records for exactly `head`, else None.
+    A record naming any other agent head, in its top-level keys or under `checkouts.agent`, is
+    refused: whatever it proves, it is not this head."""
+    named = _source_binding_heads(record)
+    if any(sha != head for sha in named):
+        raise ProofError(f"the proof's source-binding.json names agent head {' '.join(sorted(named))}, "
+                         f"not {head}")
+    if not named:
+        return None
+    selectors = record.get("selectors")
+    if isinstance(selectors, list) and all(isinstance(s, str) for s in selectors):
+        return " ".join(selectors) or None
+    if isinstance(selectors, str) and selectors.strip():
+        return selectors
+    return None
+
+
+def _focused_steps(detail):
+    """(selector lists, agent shas) of the focused-proof steps a detail dict records: the selectors
+    per step, and that step's `FOCUSED_AGENT_SHA` per step (None when it records none)."""
+    steps = detail.get("focused") or []
+    selector_lists, step_shas = [], []
+    for step in steps:
+        sha = None
+        if isinstance(step, dict):
+            selectors = step.get("selectors") or step.get("selector") or []
+            sha = step.get("focused_agent_sha") or step.get("agent_sha") or step.get("sha")
+        elif isinstance(step, tuple) and len(step) == 2 and isinstance(step[0], (list, tuple)):
+            selectors, sha = step
+        else:
+            selectors = step
+        if isinstance(selectors, str):
+            selectors = selectors.split()
+        selector_lists.append(list(selectors or []))
+        step_shas.append(sha.strip() if isinstance(sha, str) and sha.strip() else None)
+    for key in ("focused_agent_shas", "focused_agent_sha", "agent_shas", "focused_shas"):
+        if detail.get(key) is not None:
+            raw = detail[key]
+            values = [raw] if isinstance(raw, str) else list(raw)
+            return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in values]
+    recorded = getattr(steps, "agent_shas", None) or getattr(steps, "focused_agent_shas", None)
+    if recorded is not None:
+        return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in recorded]
+    return selector_lists, step_shas
+
+
+def proven_selectors(detail, head):
+    """The selectors a proof run itself recorded, as the card's own whitespace-joined string. Each
+    source records them on its own: the artifact's `source-binding.json` when it names exactly
+    `head`, the job log's proven `focused-proof.py` steps and every pytest command in the log.
+    None when no source records anything; sources that disagree are refused. The proof must also
+    record the agent head it tested: either its `source-binding.json` names exactly `head`, or
+    every proven focused-proof step's `FOCUSED_AGENT_SHA` is `head`. A step recording any other
+    head, or a proof recording no head at all (pytest commands alone prove no head), is refused.
+
+    A two-part proof (`parts`, Agent PR #792) proves each part this way on its own; the parts,
+    none running a selector twice, together are the proof, in the order the run recorded them."""
+    parts = detail.get("parts")
+    if parts is not None:
+        if len(parts) != len(PROOF_PARTS):
+            raise ProofError(f"the proof has {len(parts)} part(s), not the two parts "
+                             f"{' '.join(PROOF_PARTS)}")
+        proven = [p for p in (proven_selectors(piece, head) for piece in parts) if p]
+        ran = [selector for p in proven for selector in p.split()]
+        if len(set(ran)) != len(ran):
+            raise ProofError("the proof's parts both ran " + " ".join(sorted(
+                s for s in set(ran) if ran.count(s) > 1)))
+        order = detail.get("focused_order") or ran
+        return " ".join(s for s in order if s in ran) or None
+    commands = detail.get("commands") or []
+    focused_lists, focused_shas = _focused_steps(detail)
+    named = _source_binding_heads(detail.get("source_binding"))
+    sources = [_recorded_selectors(detail.get("source_binding"), head),
+               " ".join(s for command in commands for s in command) or None,
+               " ".join(s for step in focused_lists for s in step) or None]
+    wrong = sorted({sha for sha in focused_shas if sha and sha != head})
+    if wrong:
+        raise ProofError(f"the proof records no agent head {head}: its focused-proof step records "
+                         f"agent head {' '.join(wrong)}")
+    recorded = {tuple(s.split()) for s in sources if s}
+    if len(recorded) > 1:
+        raise ProofError(f"the proof's source-binding, focused-proof step and pytest commands disagree: "
+                         f"{sorted(' '.join(s) for s in recorded)}")
+    if named != {head} and not (focused_shas and all(sha == head for sha in focused_shas)):
+        raise ProofError(f"the proof records no agent head {head}: neither its source-binding.json "
+                         f"nor a focused-proof step's FOCUSED_AGENT_SHA names it")
+    return " ".join(recorded.pop()) if recorded else None
+
+
+@dataclass(frozen=True)
+class RecordsRefresh:
+    number: int
+    previous_head: str
+    pr_base: str
+
+
+def find_records_pr(repo: str, branch: str, head_sha: str, deadline: float, *,
+                    refresh: RecordsRefresh | None = None) -> dict | None:
+    """Only a just-refreshed draft may briefly report its exact pre-push head."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"head": f"{repo.split('/')[0]}:{branch}", "base": "main", "state": "open"})
+    # Six five-second waits, with up to 15 seconds of additional API time.
+    retries = 6 if refresh else 0
+    if refresh:
+        deadline = min(deadline, time.monotonic() + 45)
+    for remaining in range(retries, -1, -1):
+        pulls = _proof_api(repo, f"pulls?{query}", deadline)
+        if pulls == [] and not refresh:
+            return None
+        if not isinstance(pulls, list) or len(pulls) != 1:
+            raise ProofError("could not identify a unique open records PR")
+        pr = pulls[0]
+        if (type(pr.get("number")) is not int or pr["state"] != "open"
+                or pr["head"]["repo"]["full_name"] != repo or pr["head"]["ref"] != branch
+                or pr["base"]["ref"] != "main" or not pr["base"]["sha"]):
+            break
+        if refresh and (pr["number"] != refresh.number or pr.get("draft") is not True
+                        or pr["base"]["sha"] != refresh.pr_base):
+            break
+        if pr["head"]["sha"] == head_sha:
+            return pr
+        if not refresh or pr["head"]["sha"] != refresh.previous_head or not remaining:
+            break
+        time.sleep(min(5, _remaining(deadline)))
+    raise ProofError(f"records PR does not match {branch} at {head_sha} targeting main")
+
+
+def _records_run(repo: str, pr: dict, deadline: float) -> dict | None:
+    """Only the newest run for this PR and candidate can prove it."""
+    head, base = pr["head"], pr["base"]
+    workflow = Path(RECORDS_PROOF_WORKFLOW).name
+    endpoint = f"actions/workflows/{workflow}/runs?event=pull_request&head_sha={head['sha']}"
+    runs = _proof_api(repo, endpoint, deadline)["workflow_runs"]
+    for run in sorted(runs, key=lambda row: row["id"], reverse=True):
+        if (run["event"] == "pull_request" and run["path"] == RECORDS_PROOF_WORKFLOW
+                and run["head_sha"] == head["sha"] and run["head_branch"] == head["ref"]
+                and any(p["number"] == pr["number"] and p["head"]["sha"] == head["sha"]
+                        and p["base"]["sha"] == base["sha"] for p in run["pull_requests"])):
+            return run
+    return None
+
+
+def _check_records_jobs(run: dict, jobs: list[dict]) -> None:
+    from ci_shards import SHARDS
+
+    # docs.yml's aggregate checks that every shard used the same merge tree,
+    # attempt and full test census. A records-only skip is not a test pass.
+    prefix = f"run {run['id']} {RECORDS_PROOF_JOB}"
+    shards = [j for j in jobs if j["name"].startswith(RECORDS_PROOF_JOB)]
+    names = sorted(j["name"] for j in shards)
+    for job in shards:
+        if job["status"] != "completed" or job["conclusion"] != "success":
+            raise ProofError(f"{prefix} {job['conclusion']} ({job['name']})")
+    legacy = names == [RECORDS_PROOF_JOB]
+    if not legacy and names != sorted(f"{RECORDS_PROOF_JOB} ({i})" for i in range(SHARDS)):
+        raise ProofError(f"{prefix} needs exactly shards 0 through {SHARDS - 1}")
+    aggregate = [j for j in jobs if j["name"] == "documentation"]
+    if (aggregate or not legacy) and (len(aggregate) != 1 or aggregate[0]["status"] != "completed"
+                                      or aggregate[0]["conclusion"] != "success"):
+        raise ProofError(f"{prefix} has no green documentation aggregate")
+    if run["status"] != "completed" or run["conclusion"] != "success":
+        raise ProofError(f"{prefix} workflow {run['conclusion']}")
+
+
+def prove_on_records_pr(
+    spec: CardSpec,
+    holder: str,
+    task_branch: str,
+    head_sha: str,
+    selectors: str,
+    *,
+    no_post: bool,
+    poll_interval: int,
+    deadline: float,
+    steps: int,
+    base_sha: str,
+    start_time: float,
+    create_records_pr: bool = False,
+    refresh: RecordsRefresh | None = None,
+    before_post: Callable[[dict], None] | None = None,
+) -> dict:
+    """Verify one complete records PR run for the exact pushed head."""
+    pr = run = None
+    reason = ""
+    try:
+        pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
+        if pr is None and create_records_pr and not refresh:
+            _proof_api(spec.repo, "pulls", deadline, payload={
+                "head": task_branch, "base": "main", "draft": True,
+                "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            pr = find_records_pr(spec.repo, task_branch, head_sha, deadline)
+        if pr is None:
+            raise ProofError(f"no records PR for {task_branch} at {head_sha}; open a draft against main")
+        while True:
+            run = _records_run(spec.repo, pr, deadline)
+            if run and run["status"] == "completed":
+                break
+            time.sleep(min(max(1, poll_interval), _remaining(deadline)))
+        jobs = _proof_api(spec.repo, f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs", deadline)
+        if jobs.get("total_count", len(jobs["jobs"])) != len(jobs["jobs"]):
+            raise ProofError("incomplete records workflow job list")
+        _check_records_jobs(run, jobs["jobs"])
+        current = find_records_pr(spec.repo, task_branch, head_sha, deadline)
+        if (not current or current["number"] != pr["number"]
+                or current["base"]["sha"] != pr["base"]["sha"]
+                or (refresh and current.get("draft") is not True)):
+            raise ProofError("records PR changed during proof")
+    except ProofError as exc:
+        reason = str(exc)
+    except (KeyError, TypeError, AttributeError):
+        reason = "incomplete GitHub records proof metadata"
+
+    if reason:
+        kind = "BLOCKED"
+        if pr:
+            reason = f"records PR #{pr['number']} not green: {reason}"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify the records PR and its documentation-tests for {task_branch} at {head_sha}\n"
+                f"recommendation: inspect the PR before retrying proof\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = (f"READY-PROOF {spec.repo} {task_branch} {head_sha} {selectors or spec.proof} "
+                f"(records PR #{pr['number']}; documentation-tests green: run {run['id']}) "
+                f"claims left: {spec.claims_left}")
+
+    post_text = format_board_post(spec, holder, kind, body)
+    result = {"status": kind, "steps": steps, "base_sha": base_sha, "head_sha": head_sha,
+              "selectors": selectors, "records_pr": pr["number"] if pr else None,
+              "run_ids": [run["id"]] if run else [],
+              "elapsed_seconds": round(time.monotonic() - start_time, 1), "post": post_text}
+    if reason:
+        result["reason"] = reason
+    return publish_result(spec, result, no_post, before_post)
+
+
+_PACK_ROUTE = re.compile(
+    r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?"
+    r"(?:\s*,\s*[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?|\s+and\s+[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)*)"
+    r"\s+by\s+pack\s+PR", re.I)
+
+
+def _ctx_text(ctx, name: str) -> str:
+    value = getattr(ctx, name, "")
+    return value if isinstance(value, str) else ""
+
+
+def pack_pr_pins(ctx) -> dict[str, str]:
+    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
+
+    Both halves must be recorded for this plan, and both fail closed: the repository name in
+    the branch record's `by pack PR` route (the lane brief's Branches cell, as
+    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
+    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
+    repository the record does not name, is omitted, so the caller still refuses it."""
+    owner = _ctx_text(ctx, "repository").split("/")[0]
+    if not owner:
+        return {}
+    names = {}
+    for match in _PACK_ROUTE.finditer(_ctx_text(ctx, "branch_record")):
+        for piece in re.split(r"\s*,\s*|\s+and\s+", match.group(1), flags=re.I):
+            token = piece.strip()
+            if not token:
+                continue
+            repo = token if "/" in token else f"{owner}/{token}"
+            names[repo.casefold()] = repo.rsplit("/", 1)[-1]
+    texts = [_ctx_text(ctx, name) for name in ("inputs", "plan", "lane_text")]
+    pins = {}
+    for repo, name in names.items():
+        found = set()
+        for text in texts:
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"github\.com/{re.escape(repo)}/(?:tree|blob)/([0-9a-f]{{40}})\b", text, re.I))
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"\|\s*`?{re.escape(name)}`?\s*\|\s*`([0-9a-f]{{40}})`", text, re.I))
+        if len(found) == 1:
+            pins[repo] = found.pop()
+    return pins
+
+
+def resolve_target(pairs: dict[str, str], named: set[str], override: str | None) -> str:
+    """Choose one recorded repository. An input or proof mention is not a write grant."""
+    if len(named) > 1:
+        raise ValueError("multi-repository card requires the orchestrator")
+    if override:
+        repo = override if "/" in override else f"banodoco/{override}"
+    elif named:
+        repo = "banodoco/" + next(iter(named))
+    elif len(pairs) == 1:
+        repo = next(iter(pairs))
+    else:
+        raise ValueError("ambiguous repository: specify a recorded target")
+    if repo.casefold() not in pairs or (named and repo.split("/")[-1] not in named):
+        raise ValueError("target disagrees with the card or its recorded plan branches")
+    return repo.casefold()
+
+
+def _extract_orchestrator(brief_text: str | None) -> str:
+    if brief_text:
+        m = re.search(r"mailbox\s+`([^`]+)`|\*\*Orchestrator:\*\*[^\n]*?(?:signing|sign-off)\s+`([^`]+)`", brief_text)
+        if m:
+            return m[1] or m[2]
+    return "all"
+
+
+def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
+    if brief_text:
+        m = re.search(r"^\*\*Lane:\*\*\s*(\S+)", brief_text, re.M)
+        if m:
+            return m[1]
+    return Path(brief_path).stem
+
+
+def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
+                   repo_override: str | None = None, branch_override: str | None = None,
+                   pairs: dict[str, str] | None = None) -> CardSpec:
+    """`pairs` replaces the plan's recorded repository/plan-branch pairs, for a caller that has
+    checked another recorded landing (the dispatcher's direct release-main landing)."""
+    import otto_dev
+    from types import SimpleNamespace
+    from records import source_repository
+
+    from otto.config import load_workspace
+    ws = load_workspace(root, validate_registrations=False)
+    ctx = otto_dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
+    row = otto_dev._dev_task_row(ctx, card)
+    board = otto_dev._dev_board(ctx)
+    # _dev_board returns the whole issue dict; the spec (and gh issue comment) need the number.
+    board_number = board["number"] if isinstance(board, dict) else board
+    planning_repo = source_repository(root) or "banodoco/astrid-dev"
+    board_url = f"https://github.com/{planning_repo}/issues/{board_number}"
+
+    brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
+    brief_text = getattr(ctx, "lane_text", None)
+    pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
+    named = otto_dev._dev_card_repositories(row)
+    pinned_sha = landing = ""
+    try:
+        repo = resolve_target(pairs, named, repo_override)
+    except ValueError as exc:
+        if "target disagrees" not in str(exc):
+            raise
+        # A repository the plan records no plan branch for may still be its recorded
+        # pack-PR repository, branched from its recorded pin (see `pack_pr_pins`).
+        pins = pack_pr_pins(ctx)
+        owner = _ctx_text(ctx, "repository").split("/")[0]
+        if repo_override:
+            candidates = [repo_override if "/" in repo_override else f"{owner}/{repo_override}"]
+        else:
+            candidates = [f"{owner}/{name}" for name in named]
+        found = [c.casefold() for c in candidates if c.casefold() in pins]
+        if len(found) != 1:
+            raise
+        pairs = {found[0]: pins[found[0]]}
+        repo = resolve_target(pairs, named, repo_override)
+        pinned_sha, landing = pairs[repo], "pack-pr"
+    plan_branch = pairs[repo]
+    orchestrator = _extract_orchestrator(brief_text)
+    lane_name = _extract_lane_name(brief_text, brief_path)
+    run_id = (otto_dev._dev_board_run(ws, board) if isinstance(board, dict) and board.get("body")
+              else getattr(ctx, "run_id", None) or f"r{ctx.release}-p{plan}")
+
+    return CardSpec(
+        plan=str(plan),
+        card=card,
+        outcome=row.outcome,
+        scope=row.scope,
+        proof=row.proof,
+        route=row.route.strip(),
+        repo=repo,
+        plan_branch=plan_branch,
+        board_number=board_number,
+        board_url=board_url,
+        brief_path=brief_path,
+        lane=lane_name,
+        orchestrator=orchestrator,
+        run_id=run_id,
+        pinned_sha=pinned_sha,
+        landing=landing,
+    )
+
+
+# Long marked integration suites can outlast a worker's command limit; hosted proof runs them.
+INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integration`; for each `-m integration` "
+                          "command run just `--collect-only -q` on its files. Hosted proof runs the full "
+                          "integration suites on your pushed commit. Commit before you finish. ")
+
+
+def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
+                             plan_folder: str, *, provider: str = "muse",
+                             start_ref: str | None = None, native: bool = False) -> str:
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
+              "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
+    instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
+                   if native else f"Commit on {task_branch}, cut from that SHA.")
+    trailer = "Return" if native else "Put them on your last commit as"
+    return (
+        f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
+        f"created by dispatcher {spec.lane}-deployer-manager. "
+        f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
+        f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
+        f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
+        f"Outcome: {spec.outcome}. "
+        f"May touch: {spec.scope}, and the fixtures its tests pin to. Must not touch: anything else.\n"
+        f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
+        f"{instruction} Open no pull request.\n"
+        f"Focused tests: {spec.proof}. Run them in this workspace first. "
+        f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
+        f"{trailer} a trailer line, `Proof: <selectors>` "
+        f"(space-separated pytest node ids or Vitest files).\n"
+        f"Board: {spec.board_url} (to: {spec.orchestrator}). "
+        f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
+        f"posts READY-PROOF or BLOCKED when you finish, "
+        + (
+            f"proving on the records PR opened for {task_branch}: its documentation-tests shards "
+            f"are the venue, so a local pass is not the proof.\n"
+            if records_proof_route(spec.repo)
+            else f"on the draft pack PR opened for {task_branch} from the pinned {spec.pinned_sha}: "
+                 f"draft PR only, never merge it yourself and never push the default branch.\n"
+            if getattr(spec, "landing", "") == "pack-pr"
+            else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
+        )
+        + f"Decide yourself anything inside May touch that keeps every existing assertion. "
+        f"Then stop. Do not merge, tick tasks.md or start another task.\n"
+    )
+
+
+def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
+    m = _PROOF_TRAILER_RE.search(commit_msg)
+    if m and m[1].strip():
+        return m[1].strip()
+    found = _SELECTOR_RE.findall(card_proof)
+    if found:
+        normalized = []
+        for sel in found:
+            if repo.endswith("astrid-agent") and sel.startswith("test_") and "/" not in sel:
+                normalized.append(f"tests/packs/h3_av/{sel}")
+            else:
+                normalized.append(sel)
+        return " ".join(dict.fromkeys(normalized))
+    return ""
+
+
+def parse_muse_json_steps(stdout: str) -> int:
+    usage_calls = 0
+    proposed = 0
+    legacy_steps = 0
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        ptype = event.get("payload_type", "")
+        payload = event.get("payload") or {}
+        if ptype == "run.usage":
+            usage_calls = max(usage_calls, int(payload.get("completed_calls") or payload.get("calls") or 0))
+        elif ptype == "task.lifecycle.proposed":
+            proposed += 1
+        elif str(event.get("type", "")).lower() in ("step_start", "model_step", "turn_start"):
+            legacy_steps += 1
+    return usage_calls or proposed or legacy_steps
+
+
+def parse_muse_terminal_reason(stdout: str) -> str:
+    for line in reversed(stdout.splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("payload_type") == "run.terminal.failed":
+            reason = (event.get("payload") or {}).get("reason")
+            if reason:
+                return str(reason)
+    return ""
+
+
+def format_board_post(spec: CardSpec, holder: str, kind: str, body: str) -> str:
+    msg_id = f"{holder}-{uuid.uuid4().hex[:8]}"
+    return (
+        f"run: {spec.run_id}\n"
+        f"message_id: {msg_id}\n"
+        f"from: worker\n"
+        f"from_session: {holder}\n"
+        f"to: orchestrator\n"
+        f"to_session: {spec.orchestrator}\n"
+        f"type: {kind}\n"
+        f"reply_to: none\n\n"
+        f"{body}\n"
+    )
+
+
+def publish_result(spec, result, no_post, before_post):
+    if not no_post:
+        if before_post:
+            try:
+                before_post(result)
+            except Exception:
+                # The branch may already be pushed. Preserve the proof IDs
+                # and both SHAs without publishing an obsolete success.
+                return dict(result, status="RECONCILE",
+                            reason="verify reservation, base and tested head before posting")
+        try:
+            comment = _run(["gh", "issue", "comment", str(spec.board_number), "--repo", RECORDS_PROOF_REPO,
+                            "--body-file", "-"], input_text=result["post"], timeout=30)
+            if comment.stdout and comment.stdout.strip().startswith(spec.board_url + "#issuecomment-"):
+                result["comment"] = comment.stdout.strip()
+        except subprocess.TimeoutExpired:
+            # A timed-out post may have arrived. Never send a contradictory BLOCKED, and never post twice.
+            result["post_failed"] = True
+        except (OSError, subprocess.SubprocessError):
+            # `gh issue comment` is porcelain and is refused in Claude Code cloud sessions (REST only):
+            # post the same body through the REST comments endpoint instead.
+            try:
+                url = _post_comment_rest(spec, result["post"])
+                if url:
+                    result["comment"] = url
+            except (OSError, subprocess.SubprocessError):
+                result["post_failed"] = True
+        if result.get("post_failed"):
+            # Keep the holder-signed post. Posting it by hand under the orchestrator's name makes
+            # `task accept` refuse it (the READY-PROOF author must be the holder), which forced
+            # release-and-re-claim workarounds (12-13 Dec 2026). `ember_runner.py repost` sends this exact body.
+            try:
+                result["post_file"] = str(save_unposted(spec, result["post"]))
+            except OSError:
+                pass
+    return result
+
+
+UNPOSTED_DIR = DEFAULT_CACHE_DIR / "unposted"
+_MESSAGE_ID_RE = re.compile(r"(?m)^message_id: (\S+)$")
+
+
+def save_unposted(spec, post: str, directory: Path | None = None) -> Path:
+    """Save a board post whose delivery failed or is uncertain, with its board, for `repost`."""
+    directory = directory or UNPOSTED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    found = _MESSAGE_ID_RE.search(post)
+    name = found[1] if found else uuid.uuid4().hex
+    path = directory / f"{name}.json"
+    path.write_text(json.dumps({"board_number": spec.board_number, "board_url": spec.board_url,
+                                "saved_at": int(time.time()), "post": post}, indent=2))
+    return path
+
+
+def _board_has_message(board_number: int, message_id: str, since_epoch: int) -> str:
+    """The URL of a board comment already carrying `message_id`, or "" (a timed-out post may have arrived)."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(0, since_epoch - 3600)))
+    listed = _run(["gh", "api", "--paginate",
+                   f"repos/{RECORDS_PROOF_REPO}/issues/{board_number}/comments?per_page=100&since={since}",
+                   "--jq", f'.[] | select(.body | contains("message_id: {message_id}\\n")) | .html_url'],
+                  timeout=120)
+    return next((line.strip() for line in (listed.stdout or "").splitlines() if line.strip()), "")
+
+
+def repost(path: Path) -> tuple[int, str]:
+    """Post a saved, holder-signed board message once. Returns (exit code, message)."""
+    saved = json.loads(Path(path).read_text())
+    post, board_number, board_url = saved["post"], int(saved["board_number"]), saved["board_url"]
+    found = _MESSAGE_ID_RE.search(post)
+    if not found:
+        return 2, f"{path}: no message_id header; refusing to post an unsigned body"
+    already = _board_has_message(board_number, found[1], int(saved.get("saved_at") or 0))
+    if already:
+        return 0, f"already posted: {already}"
+    spec = type("Spec", (), {"board_number": board_number, "board_url": board_url})()
+    url = _post_comment_rest(spec, post)
+    if not url:
+        return 1, "post failed; the file is kept, try again"
+    Path(path).rename(Path(path).with_suffix(".posted.json"))
+    return 0, f"posted: {url}"
+
+
+def _post_comment_rest(spec, body: str) -> str:
+    """Post one board comment with the REST API (`gh api`), for sessions where `gh issue comment` is refused."""
+    payload = json.dumps({"body": body})
+    posted = _run(["gh", "api", "--method", "POST", f"repos/{RECORDS_PROOF_REPO}/issues/{spec.board_number}/comments",
+                   "--input", "-", "--jq", ".html_url"], input_text=payload, timeout=30)
+    url = (posted.stdout or "").strip()
+    return url if url.startswith(spec.board_url + "#issuecomment-") else ""
+
+
+def focus_result(spec, holder, branch, base, head, selectors, run_id, reason="", workflow=DEFAULT_PROOF_WORKFLOW):
+    url = f"https://github.com/{spec.repo}/actions/runs/{run_id}" if run_id else None
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify proof for {spec.repo} {branch} at {head}\n"
+                f"recommendation: inspect {url or workflow} before retrying\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = f"READY-PROOF {spec.repo} {branch} {head} {selectors} ({url}) claims left: {spec.claims_left}"
+    return dict(status=kind, base_sha=base, head_sha=head, run_id=run_id, run_url=url, selectors=selectors,
+                post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
+
+
+class _WorkerBlocked(Exception):
+    """A safe, local reason for refusing to publish the worker's result."""
+
+
+def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
+    if allowed and any(not any(p == a or p.startswith(a + "/") for a in allowed) for p in paths):
+        raise _WorkerBlocked("worker changed a path outside the authorized scope")
+
+
+def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
+                            allowed: tuple[str, ...]) -> None:
+    """Codex workspace-write can edit files but may have read-only Git metadata."""
+    if not allowed or not response.is_file() or response.stat().st_size > 8192:
+        return
+    lines = response.read_text(encoding="utf-8").strip().splitlines()
+    if len(lines) < 2 or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
+        return
+    paths = []
+    for line in lines[:-1]:
+        match = re.fullmatch(r"COMMIT ([\w.][\w./ @+-]*)", line)
+        if not match or any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
+            return
+        if (worktree / match[1]).is_dir():
+            return
+        paths.append(match[1])
+    _check_scope(paths, allowed)
+    _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
+    _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
+          "-m", lines[-1], "--", *paths], cwd=worktree)
+
+
+CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
+
+
+def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...]) -> bool:
+    """Commit in-scope edits a Muse worker left uncommitted after a clean finish.
+
+    Commits only when every changed, added or deleted path is inside the card's
+    allowed paths and the card names its focused selectors. Otherwise the index
+    is left unchanged and the caller reports BLOCKED as before.
+    """
+    if not allowed:
+        return False
+    selectors = extract_proof_selectors("", spec.proof, spec.repo)
+    if not selectors:
+        return False
+    _run(["git", "add", "--all"], cwd=worktree)
+    staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
+    paths = [p for p in staged.stdout.split("\0") if p]
+    try:
+        if not paths:
+            raise _WorkerBlocked("worker left no changes")
+        _check_scope(paths, allowed)
+    except _WorkerBlocked:
+        _run(["git", "reset", "-q"], cwd=worktree)
+        return False
+    _run(["git", "commit", "-q", "-m", f"{spec.card} ({spec.plan})", "-m", f"Proof: {selectors}"],
+         cwd=worktree)
+    return True
+
+
+def _note_controller_commit(result: dict) -> dict:
+    result = dict(result, controller_commit=CONTROLLER_COMMIT_NOTE)
+    if result.get("post"):
+        result["post"] = result["post"].rstrip("\n") + f"\nnote: {CONTROLLER_COMMIT_NOTE}\n"
+    return result
+
+
+def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False) -> dict[str, str]:
+    """Minimal worker environment. HOME is a fresh empty directory unless keep_host_home."""
+    keys = {"HOME", "USER", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR",
+            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+            "NODE_EXTRA_CA_CERTS"}
+    keys.add("CODEX_HOME" if provider == "codex" else "MUSE_HOME")
+    env = {key: os.environ[key] for key in keys if key in os.environ}
+    if not keep_host_home:
+        # A fresh, empty HOME keeps the operator's personal skills, agent config and
+        # login stores (for example ~/.claude/skills) out of the author's context.
+        host_home = Path(os.environ.get("HOME") or Path.home())
+        if provider == "codex":
+            env["CODEX_HOME"] = os.environ.get("CODEX_HOME") or str(host_home / ".codex")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        clean = Path(tempfile.mkdtemp(prefix="worker-home-", dir=cache_dir))
+        env["HOME"] = str(clean)
+        env["XDG_CONFIG_HOME"] = str(clean / ".config")
+        env["XDG_DATA_HOME"] = str(clean / ".local" / "share")
+    env["UV_CACHE_DIR"] = str(cache_dir / "uv")
+    env["pnpm_config_store_dir"] = str(cache_dir / "pnpm-store")
+    env["npm_config_store_dir"] = str(cache_dir / "pnpm-store")
+    return env
+
+
+def run_ember_card(**kwargs) -> dict:
+    """Compatibility entry point for the existing Ember CLI and callers."""
+    if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
+        raise RuntimeError("META_API_KEY must be set in the environment (Standard mode)")
+    return run_card(provider="muse", model=DEFAULT_MODEL, **kwargs)
+
+
+def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -> None:
+    """Serialize remote-tracking ref updates across workers sharing a clone."""
+    common = _run([*base_git, "rev-parse", "--path-format=absolute", "--git-common-dir"])
+    with (Path(common.stdout.strip()) / "ember-fetch.lock").open("a") as lock:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise _WorkerBlocked("fetch timed out")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                time.sleep(min(0.05, remaining))
+        _run([*base_git, "fetch", "origin"], timeout=remaining)
+        if plan_branch and not re.fullmatch(r"[0-9a-f]{40}", plan_branch):
+            # A single-branch or shallow base clone does not track the plan branch by default: fetch it
+            # with an explicit refspec so `origin/<plan branch>` exists as the start ref. A pack-PR
+            # pin is a commit the plain fetch already reaches, never a branch of its own.
+            remaining = max(deadline - time.monotonic(), 1.0)
+            _run([*base_git, "fetch", "origin",
+                  f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
+
+
+def _fetch_card_origin(base_git: list[str], deadline: float, spec: CardSpec) -> None:
+    """Records cards start from main; product cards must fetch their plan branch."""
+    _fetch_origin(base_git, deadline, "" if records_proof_route(spec.repo) else spec.plan_branch)
+
+
+def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
+                        timeout: int, events_path: Path, *, model: str) -> tuple[int | None, str]:
+    """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
+
+    Returns (exit code, final text). Every guard of ``scripts/glm_runner.py``
+    applies: the reserve refuses before launch, a missing key or endpoint
+    fails closed with nothing spent, and an uncertain charge blocks the card
+    until the ledger is reconciled.
+    """
+    base_url = binding.get("base_url") or modal.default_base_url("deepseek-flash")
+    if not base_url:
+        raise _WorkerBlocked("missing catalog endpoint for the DeepSeek Flash route")
+    try:
+        _, result = modal.run_with_ledger(
+            worktree, prompt_text, base_url, model, timeout,
+            Path(binding["ledger"]), float(binding["ceiling"]),
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder,
+            route="deepseek-flash", events_path=events_path)
+    except modal.LedgerRefused as exc:
+        raise _WorkerBlocked(f"DeepSeek Flash ledger refused: {exc}") from exc
+    except RuntimeError as exc:
+        raise _WorkerBlocked(str(exc)) from exc
+    if result.charge is None:
+        raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
+                             "before the next attempt")
+    if model == modal.MANAGED_DEEPSEEK_MODEL and result.models != [model]:
+        raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
+    return result.exit_code, result.final_text
+
+
+def run_card(
+    *,
+    root: Path,
+    plan: str,
+    card: str,
+    holder: str,
+    provider: str,
+    model: str,
+    effort: str | None = None,
+    muse_cli_login: bool = False,
+    native_handoff: Callable[[Path, Path, float], str] | None = None,
+    codex_binding: dict | None = None,
+    modal_binding: dict | None = None,
+    managed_profile: str = "",
+    spec: CardSpec | None = None,
+    allowed_paths: tuple[str, ...] = (),
+    on_start: Callable[[str], None] | None = None,
+    integrate: Callable | None = None,
+    focused_handoff: Callable | None = None,
+    before_push: Callable[[], None] | None = None,
+    before_post: Callable[[dict], None] | None = None,
+    task_tip: str = "",
+    create_records_pr: bool = False,
+    lane: str | None = None,
+    branch: str | None = None,
+    base_ref: str | None = None,
+    repo: str | None = None,
+    max_steps: int = DEFAULT_MAX_STEPS,
+    base_dir: Path = DEFAULT_BASE_DIR,
+    worktree_dir: Path = DEFAULT_WORKTREE_DIR,
+    cache_dir: Path = DEFAULT_CACHE_DIR,
+    proof_workflow: str = DEFAULT_PROOF_WORKFLOW,
+    poll_interval: int = 15,
+    timeout_seconds: int = 2700,
+    no_post: bool = False,
+) -> dict:
+    spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
+    if (str(plan), card) != (spec.plan, spec.card):
+        raise ValueError("resolved card does not match request")
+    if managed_profile:
+        if managed_profile != MANAGED_PROFILE or not (
+                spec.route == "N" and provider == "deepseek-flash"
+                or spec.route == "X" and provider == PARENT_PROVIDER and effort == "default"
+                and model == modal.default_model("glm")
+                or spec.route == "S" and provider == PARENT_PROVIDER
+                and (model, effort) == ("gpt-6.3-astra", "high")):
+            raise ValueError("worker disagrees with managed profile")
+    if provider == "muse":
+        if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
+            raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "deepseek-flash":
+        expected_model = modal.MANAGED_DEEPSEEK_MODEL
+        if (spec.route != "N" or model != expected_model or effort is not None
+                or native_handoff or not modal_binding
+                or "ledger" not in modal_binding or "ceiling" not in modal_binding):
+            raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
+        # Fail before checkout or the start acknowledgement when the route
+        # cannot spend: a missing key or endpoint reserves and spends nothing.
+        if not os.environ.get(modal.KEY_ENV):
+            raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
+                             "the attempt fails closed and nothing is spent")
+        if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
+            raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
+    elif provider == "codex" and codex_binding:
+        # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
+        if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a bound Codex route requires an X or S card and an exact model and effort")
+        check_codex_config(codex_binding["config"], codex_binding.get("key_env", ""))
+    elif provider == "codex":
+        if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
+                or effort not in {"high", "xhigh"}):
+            raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+    elif provider == PARENT_PROVIDER:
+        if spec.route not in {"X", "S"} or not native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a parent route requires an X or S card, an exact binding and a native handoff")
+    else:
+        raise ValueError("unknown worker provider")
+    allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
+    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or not allowed_paths):
+        raise ValueError("native handoff requires a scoped Codex author")
+    if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
+           for p in allowed_paths):
+        raise ValueError("allowed paths must be repository-relative")
+    task_branch = branch or f"task/{spec.plan}/{spec.card}"
+    repo_short = spec.repo.split("/", 1)[-1]
+    base_repo = base_dir / repo_short
+    if not base_repo.is_dir():
+        raise FileNotFoundError(f"Base clone not found: {base_repo}")
+
+    plan_folders = sorted(p for p in get_workspace(root).paths["projects"].glob("*-*")
+                          if p.name.split("-", 1)[0].lstrip("0") == spec.plan.lstrip("0"))
+    plan_folder = plan_folders[0].name if plan_folders else f"{spec.plan}-plan"
+
+    worktree_dir.mkdir(parents=True, exist_ok=True)
+    worktree_path = worktree_dir.resolve() / f"{repo_short}-{uuid.uuid4().hex}"
+    prompt_dir = Path(tempfile.mkdtemp(prefix="worker-prompt-"))
+    prompt_file = prompt_dir / "start.txt"
+    response = prompt_dir / "response.txt"
+    base_git = ["git", "-C", str(base_repo)]
+    git = ["git", "-C", str(worktree_path)]
+    start_time = time.monotonic()
+    stage = "fetch"
+    base_sha = head_sha = ""
+    created = pushed = awaiting_agent = retain = False
+    steps = 0
+    try:
+        _fetch_card_origin(base_git, start_time + timeout_seconds, spec)
+        if task_tip:
+            # A supervised retry continues the preserved task branch from its exact tip.
+            _run([*base_git, "fetch", "origin", f"+refs/heads/{task_branch}:refs/remotes/origin/{task_branch}"],
+                 timeout=max(start_time + timeout_seconds - time.monotonic(), 1.0))
+        has_remote = _run(
+            [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
+            check=False,
+        ).returncode == 0
+        if task_tip and (base_ref or not has_remote or _run(
+                [*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"]).stdout.strip() != task_tip):
+            raise _WorkerBlocked("preserved task branch moved before the retry started")
+        start_ref = base_ref or (
+            f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
+        stage = "worktree creation (check for an existing local task branch)"
+        # Never checkout over another writer or reset a branch retained for recovery.
+        _run([*base_git, "worktree", "add", "--no-track", "-b", task_branch,
+              str(worktree_path), start_ref])
+        created = True
+        base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+
+        prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
+                                          provider="codex-bound" if codex_binding else provider,
+                                          start_ref=start_ref, native=bool(native_handoff))
+        if allowed_paths:
+            prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+        if managed_profile and spec.route in ("X", "S"):
+            prompt += (
+                f"Managed {spec.route} author. Keep the hard decisions, integration and final proof. "
+                f"Delegate most separable work to {modal.MANAGED_DEEPSEEK_MODEL} via Modal through "
+                "the supervising parent. Use only approved helper capacity and ledger reservations. "
+                "Give each helper a bounded, disjoint assignment inside this grant. "
+                "No extra task holder, push, review or further delegation. Record parent and child IDs, "
+                "observed models, scope and proof with the supervisor before the final reply. "
+                "If unavailable, report the hold to the supervisor. Never substitute another model.\n")
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
+            prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
+            prompt += (" a controller commit only on success. Reply with "
+                       "one COMMIT <repo-relative file> line per changed file, then a single "
+                       "Proof: <selectors> line, and nothing else. Do not list directories.\n")
+        prompt_file.write_text(prompt, encoding="utf-8")
+        stage = f"{provider} exec"
+        if provider == "muse":
+            cmd = ["muse", "exec", "--provider", "meta", "--model", model,
+                   "--contributor-mode", "off", "--prompt-file", str(prompt_file),
+                   "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
+                   "--json", "--yolo"]
+            stdin = ""
+            if not muse_cli_login:
+                if not os.environ.get("META_API_KEY"):
+                    raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
+                cmd.append("--api-key-stdin")
+                stdin = os.environ["META_API_KEY"] + "\n"
+        elif provider == "deepseek-flash":
+            pass  # Runs through the Modal OMP harness below, not a local CLI.
+        elif not native_handoff:
+            cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
+                   "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+            if codex_binding:
+                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
+            stdin = prompt_file.read_text(encoding="utf-8")
+        if on_start:
+            stage = "start acknowledgement"
+            on_start(base_sha)
+            stage = f"{provider} exec"
+        if native_handoff:
+            awaiting_agent = True
+            try:
+                message = native_handoff(prompt_file, worktree_path, start_time + timeout_seconds)
+            except Exception:
+                return dict(status="RECONCILE", reason="native reply missing or invalid, verify worker stopped",
+                            base_sha=base_sha, worktree=str(worktree_path))
+            awaiting_agent = False
+            if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
+                raise _WorkerBlocked("native worker changed Git history")
+            response.write_text(message, encoding="utf-8")
+        elif provider == "deepseek-flash":
+            exit_code, final_text = _run_deepseek_flash(
+                worktree_path, prompt_file.read_text(encoding="utf-8"), holder, modal_binding,
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl", model=model)
+            response.write_text(final_text, encoding="utf-8")
+            steps = 1 if final_text else 0
+            if exit_code:
+                raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
+        else:
+            # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
+            worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
+            try:
+                if codex_binding:
+                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
+                    # environment only, by name from the permit, never in argv, files or logs.
+                    home = Path(worker_env["HOME"]) / ".codex"
+                    home.mkdir(mode=0o700)
+                    shutil.copyfile(codex_binding["config"], home / "config.toml")
+                    (home / "config.toml").chmod(0o600)
+                    worker_env["CODEX_HOME"] = str(home)
+                    key_env = codex_binding.get("key_env")
+                    if key_env:
+                        if not os.environ.get(key_env):
+                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                        worker_env[key_env] = os.environ[key_env]
+                proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
+                                      input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+            finally:
+                if worker_env.get("HOME") != os.environ.get("HOME"):
+                    shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+            if provider == "muse":
+                steps = parse_muse_json_steps(proc.stdout)
+            else:
+                steps = sum('"turn.completed"' in line for line in proc.stdout.splitlines())
+            if proc.returncode or (provider == "muse" and parse_muse_terminal_reason(proc.stdout)):
+                # Surface a launch failure without relaying private provider diagnostics.
+                if provider == "codex" and not steps and re.search(
+                        r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
+                    raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
+                raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
+
+        stage = "checking worker changes"
+        head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
+            raise _WorkerBlocked("worker switched branches")
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha:
+            _commit_requested_files(worktree_path, response, spec, allowed_paths)
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        controller_committed = False
+        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
+                and _run([*git, "status", "--porcelain"]).stdout
+                and _controller_commit(worktree_path, spec, allowed_paths)):
+            # The worker finished cleanly (errors and timeouts raised above) but did not commit.
+            controller_committed = True
+            head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        if head_sha == base_sha or _run([*git, "status", "--porcelain"]).stdout:
+            raise _WorkerBlocked("worker left no new commit or has uncommitted changes")
+        _run([*git, "merge-base", "--is-ancestor", base_sha, head_sha])
+        if allowed_paths:
+            # A push publishes the whole history, including later-reverted changes.
+            changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
+                            "--name-only", "-z", f"{base_sha}..{head_sha}"])
+            _check_scope(changed.stdout.rstrip("\0").split("\0"), allowed_paths)
+        commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
+        if before_push:
+            stage = "rechecking reservation"
+            try:
+                before_push()
+            except Exception:
+                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
+                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
+        stage = "push"
+        # An empty expected value makes creation atomic. Even a competing
+        # branch that points at our own base must not be fast-forwarded.
+        # A retry replaces only the exact preserved tip it started from.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:{task_tip}"] if before_push else []
+        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
+        pushed = True
+        stage = "proof or reporting"
+        selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
+
+        deadline = start_time + timeout_seconds
+        stage = "board post"
+
+        event = "push" if automatic_focus(spec.repo, task_branch, proof_workflow) else "workflow_dispatch"
+
+        def verify_selectors():
+            expected = extract_proof_selectors("", spec.proof, spec.repo)
+            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+                    or (expected and selectors.split() != expected.split())):
+                raise ProofError("missing focused selectors or Proof trailer differs from the card")
+            if event == "push":
+                check_push_trailer(commit_msg, expected or selectors)
+
+        if focused_handoff and not records_proof_route(spec.repo):
+            # The dispatcher owns publication after this point. Keep the checkout
+            # until it confirms ownership and the exact remote tip.
+            retain = True
+            try:
+                verify_selectors()
+            except ProofError as exc:
+                return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
+                            worktree=str(worktree_path))
+            result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
+            retain = "worktree" in result
+            return _note_controller_commit(result) if controller_committed else result
+
+        def prove(base_sha, head_sha, *, refresh=None):
+            if records_proof_route(spec.repo):
+                return prove_on_records_pr(spec, holder, task_branch, head_sha, selectors,
+                                           no_post=True, poll_interval=poll_interval,
+                                           deadline=deadline, steps=steps, base_sha=base_sha,
+                                           start_time=start_time, create_records_pr=create_records_pr,
+                                           refresh=refresh, before_post=before_post)
+
+            run_id = conclusion = None
+            reason = ""
+            try:
+                path = proof_workflow_path(spec.repo, proof_workflow, timeout=_remaining(deadline))
+                if path != f".github/workflows/{proof_workflow}":
+                    raise ProofError(f"{spec.repo} has no {proof_workflow} to dispatch or lookup failed")
+                verify_selectors()
+                if event == "push":
+                    run_id = push_focus(spec.repo, task_branch, head_sha, selectors, deadline)
+                else:
+                    run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
+                while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path, event=event):
+                    time.sleep(min(max(1, poll_interval), _remaining(deadline)))
+                conclusion = "success"
+            except ProofError as exc:
+                reason = str(exc)
+            except (KeyError, TypeError, AttributeError):
+                reason = "incomplete GitHub proof metadata"
+
+            return dict(focus_result(spec, holder, task_branch, base_sha, head_sha, selectors,
+                                     run_id, reason, proof_workflow),
+                        proof_event=event, steps=steps, conclusion=conclusion,
+                        elapsed_seconds=round(time.monotonic() - start_time, 1))
+
+        result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        if controller_committed:
+            result = _note_controller_commit(result)
+        if result["status"] == "RECONCILE":
+            return result
+        return publish_result(spec, result, no_post, before_post)
+    except _WorkerBlocked as exc:
+        reason = str(exc)
+    except subprocess.TimeoutExpired:
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        reason = f"{stage} timed out"
+    except (subprocess.CalledProcessError, OSError, UnicodeError):
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        # Keep worker output, command arguments and environment out of public posts.
+        reason = f"{stage} failed"
+    finally:
+        shutil.rmtree(prompt_dir, ignore_errors=True)
+        if created and base_sha and not awaiting_agent and not retain:
+            safe_head = head_sha if pushed else base_sha
+            current = _run([*git, "rev-parse", "HEAD"], check=False)
+            head_sha = current.stdout.strip()
+            # A non-forced removal also protects uncommitted and untracked work.
+            if head_sha == safe_head and not _run(
+                    [*base_git, "worktree", "remove", str(worktree_path)], check=False).returncode:
+                _run([*base_git, "update-ref", "-d", f"refs/heads/{task_branch}", safe_head],
+                     check=False)
+
+    if pushed:
+        reason += f" ({task_branch} pushed at {head_sha})"
+    body = (f"BLOCKED {spec.card} {reason}\n"
+            f"decision: inspect {task_branch} before retrying {spec.card}\n"
+            f"recommendation: keep the assigned route and recover any unpushed work\n"
+            f"continuing work: none")
+    post_text = format_board_post(spec, holder, "BLOCKED", body)
+    result = {"status": "BLOCKED", "reason": reason, "steps": steps, "head_sha": head_sha,
+              "base_sha": base_sha, "elapsed_seconds": round(time.monotonic() - start_time, 1),
+              "post": post_text}
+    if created and worktree_path.exists():
+        result["worktree"] = str(worktree_path)
+    return publish_result(spec, result, no_post, before_post)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["repost"]:
+        reposter = argparse.ArgumentParser(prog="ember_runner.py repost",
+                                           description="Post a saved holder-signed board message once.")
+        reposter.add_argument("post_file", type=Path)
+        code, message = repost(reposter.parse_args(argv[1:]).post_file)
+        print(message, file=sys.stderr if code else sys.stdout)
+        return code
+    parser = argparse.ArgumentParser(description="Run one astrid-dev card in a headless Muse Ember worker.")
+    parser.add_argument("plan", help="Plan number (e.g. 126)")
+    parser.add_argument("card", help="Card id (e.g. TS-2)")
+    parser.add_argument("--holder", required=True, help="Holder name (e.g. h3-TS-2-e1)")
+    parser.add_argument("--lane", help="Lane brief name or path")
+    parser.add_argument("--branch", help="Task branch override (default: task/<plan>/<card>)")
+    parser.add_argument("--base-ref", help="Base ref override (default: origin/<plan_branch>)")
+    parser.add_argument("--repo", help="Repository override (e.g. banodoco/astrid-agent)")
+    parser.add_argument("--max-steps", type=int, default=DEFAULT_MAX_STEPS)
+    parser.add_argument("--base-dir", type=Path, default=DEFAULT_BASE_DIR)
+    parser.add_argument("--worktree-dir", type=Path, default=DEFAULT_WORKTREE_DIR)
+    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
+    parser.add_argument("--proof-workflow", default=DEFAULT_PROOF_WORKFLOW)
+    parser.add_argument("--poll-interval", type=int, default=15)
+    parser.add_argument("--timeout-seconds", type=int, default=2700)
+    parser.add_argument("--no-post", action="store_true", help="Skip board posts only. Still runs and pushes.")
+    parser.add_argument("--create-records-pr", action="store_true", help="Open a records PR for proof")
+    parser.add_argument("--muse-cli-login", action="store_true", help="Use Muse's stored CLI login")
+    args = parser.parse_args(argv)
+
+    result = run_ember_card(
+        root=ROOT,
+        plan=args.plan,
+        card=args.card,
+        holder=args.holder,
+        lane=args.lane,
+        branch=args.branch,
+        base_ref=args.base_ref,
+        repo=args.repo,
+        max_steps=args.max_steps,
+        base_dir=args.base_dir,
+        worktree_dir=args.worktree_dir,
+        cache_dir=args.cache_dir,
+        proof_workflow=args.proof_workflow,
+        poll_interval=args.poll_interval,
+        timeout_seconds=args.timeout_seconds,
+        no_post=args.no_post,
+        create_records_pr=args.create_records_pr,
+        muse_cli_login=args.muse_cli_login,
+    )
+    print(json.dumps({k: v for k, v in result.items() if k != "post"}, indent=2))
+    if result.get("post_failed"):
+        hint = (f"run `scripts/ember_runner.py repost {result['post_file']}`" if result.get("post_file")
+                else "post the saved holder-signed body; do not re-sign it under your own name")
+        print(f"ember_runner: the board post failed; the proof and branch are intact: {hint}", file=sys.stderr)
+    # A green proof whose only failure was the board post is not a failed card: the JSON carries post_failed.
+    return 0 if result["status"] == "READY-PROOF" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

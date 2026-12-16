@@ -3,10 +3,10 @@
 **Lane:** <lane>
 **Releases:** <N>, continuing in <M>
 **State:** <prepared, running, paused or done>; <one line of note>
-**Go:** <Pending while prepared; otherwise the owner's go: date, the owner, and a link to where the owner gave it>
-**Orchestrator:** route <X or S>; session <session id, once started>
-**Reviewer:** each plan's manager starts one per review, by the [review workstream](../../agent/roles/manager/review.md); name the high-judgment route for this lane's tools
-**Board:** `board: lane <lane>`, the orchestrator's board, linked once opened; each plan's manager has its own `board: lane <lane> plan <PP>`, linked in Roles
+**Go:** <Pending while prepared. Once authorised use `Owner, <date>, <link to the owner's go>`.>
+**Orchestrator:** route <X or S>; session <session id, once started>, signing `<lane>-orchestrator`
+**Reviewer:** <independent high-judgment route and who requests each review>
+**Board:** `board: lane <lane>`, the orchestrator's board, linked once opened. Link each plan board in Roles.
 
 This brief is the orchestrator's master document ([orchestrator](../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
@@ -20,6 +20,8 @@ This brief is the orchestrator's master document ([orchestrator](../../agent/rol
 | --- | --- | --- | --- |
 | <PP> <title>, `plans/<PP>-<slug>/plan.md` | <N> | <Now, or the joins: the units that must merge first> | <repository and branch `release/<N>/plan-<PP>`, at `<SHA>`, with its base> |
 
+<Name the independent first starts and critical handoffs. For each join give the artifact, first consumer and focused replay. Link the [lane rehearsal](../../agent/shared/workstreams/sense-check.md#rehearse-a-lane) and any [early work ruling](../../agent/shared/workstreams/scope-release.md#decide-what-can-start-early).>
+
 ## Queue
 
 The execution-units tables in each plan's `tasks.md` are the queue. Link each plan's `tasks.md` here, one link per plan (`plans/<PP>-<slug>/tasks.md`); never copy its table.
@@ -28,14 +30,14 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 **Option:** <hosted or chatgpt>
 
-`hosted`: a Claude orchestrator runs a Codex worker per card by `codex exec`, or a Codex manager it hosts when this brief says so. `chatgpt`: one Codex-app manager per plan, on Luna or Terra ([manager model](../../agent/shared/run-contract.md#cheapest-model-first)), runs [its ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md); this brief names only its values (the chat cap, who merges, any extra proof). Fallbacks are the [run contract](../../agent/shared/run-contract.md#coordination-boards-and-check-ins)'s, item 8.
+<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For new managed projects use [managed dispatch](../../docs/task-dispatch.md#managed-projects). Other hosted projects keep their approved [worker bindings](../../agent/roles/dispatcher/native-astra.md). For `chatgpt` select managers or [one dispatcher](../../agent/shared/workstreams/switch-to-dispatcher.md). In either dispatcher lane follow [orchestrate a dispatcher lane](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and omit managers.>
 
-- **Start.** As the [start-session workstream](../../agent/shared/workstreams/start-session.md#procedure) says: open the lane board first, then post one STATUS. <Only this lane's own startup checks, each posted as one STATUS line: passed or failed.>
-- **Dispatch.** As [run a plan's ChatGPT chats](../../agent/roles/manager/chatgpt-chats.md) says for `chatgpt`, or the [lane procedure](../../agent/roles/orchestrator/lane-orchestrator.md) for `hosted`, with routes and modes from the [run contract](../../agent/shared/run-contract.md#routing-and-bindings). <Only this lane's choices: the in-flight cap, and whether the first unit runs alone.>
-- **Proof.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager proves each task on the merged tree, and the accountable agent runs the plan's full proof when the plan is ready. <Only this lane's choices: where the proof runs (which machine or host).>
-- **Reviews.** As the [review workstream](../../agent/roles/manager/review.md) says: each plan's manager runs its reviews and farms out the findings; which cards need one is set by the plan, never by route ([run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries)). <Only this lane's list: the review rows that gate a plan.>
-- **Check-ins.** As [check-in](../../agent/shared/workstreams/check-in.md) says; this lane's rows are in the Check-ins table below.
-- **Merges.** As the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says: the plan's manager merges tasks into plan branches; the orchestrator accepts each finished plan and opens its PR into `release/<N>/main` for the Lead to merge. <Only this lane's choices: the order plans land in.>
+- **Start.** <After the [owner's launch](../../agent/shared/workstreams/start-session.md#procedure), verify current heads, holds, role assignments and first eligible cards. State the activation requirement.>
+- **Dispatch.** <Name one dispatcher per queue, the [worker routes](../../agent/shared/run-contract.md#routing-and-bindings), limits, escalation and what waits if a route is unavailable.>
+- **Proof.** <Who verifies [task proofs](../../agent/shared/pipeline.md#branches-and-pull-requests), checks the merged result and runs full plan proof, and where.>
+- **Reviews.** <Who requests and records independent [reviews](../../agent/roles/manager/review.md), and the agreed stops and limits.>
+- **Check-ins.** Follow [check-in](../../agent/shared/workstreams/check-in.md) using the table below.
+- **Merges.** <Name the [task acceptance](../../agent/shared/pipeline.md#branches-and-pull-requests) owner, who handles exceptions and the order in which the Lead lands plan PRs into `release/<N>/main`.>
 
 ## Check-ins
 
@@ -44,15 +46,21 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 | Hourly | 60 min | none | <end condition> |
 | Zoom-out | off | none | — |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
+For programmatic dispatch record the parent interval and authorized worker schedule separately, with the host, state directory owner and stop condition. If the worker schedule is pending, say so. Use [Launch the queue](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) for first admission and [supervision](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) for subsequent checks. For other modes follow [check-in](../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 
-- **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)); signs its comments `<lane>-orchestrator`. <Only this lane's additions to what it may do without asking.>
-- **Manager or chat sessions:** as their role pages say ([manager](../../agent/roles/manager.md)); each manager's board. <Only this lane's differences.>
-- **Reviewer:** started by each plan's manager, one per review ([review workstream](../../agent/roles/manager/review.md)).
+- **Orchestrator:** accountable for every plan in this lane ([who answers for a run](../../agent/shared/run-contract.md#who-answers-for-a-run)). <Only this lane's additions to what it may do without asking.>
+- **Plan boards:** <one line per plan with its board link once opened.>
+- **Manager or chat sessions:** <Only for a [manager](../../agent/roles/manager.md) lane. Name each manager and plan.>
+- **Dispatcher:** unassigned. Plans: <PP, PP and PP>. <Omit for manager lanes. Before activation replace with the [dispatcher](../../agent/roles/dispatcher.md) session in backticks, plans, proof exceptions and approved limits as read by `task ready`.> Older briefs say `- **Deployer:**`; the tools read both.
+- **Ember:** on
+- **Programmatic dispatch:** off
+- **Reviewer:** one independent reviewer per [review](../../agent/roles/manager/review.md).
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
+
+<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a new managed lane replace the Ember line with `- **Managed profile:** modal-v1`, set `"managed_profile": "modal-v1"` in the permit and name an independent GPT-6.3 Astra high reviewer. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a dispatcher.>
 
 ## Standing rulings
 
@@ -61,6 +69,7 @@ Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release
 This lane's decisions in force, current state only: when a ruling changes, rewrite its bullet and update who and when; delete a ruling that is done or expired. One bullet each, as `- **<topic>:** <the ruling, as it now stands> (<who>, <D Mon YYYY>[, <post link or id>])`.
 
 - **<topic>:** <ruling> (<who>, <D Mon YYYY>, <post link or id>)
+- **Known red:** `<test id>` fails on `<branch>` and is not this lane's to fix; pass it to `ci compare --known` (<who>, <D Mon YYYY>, <post link or id>)
 
 ## Context
 
@@ -80,10 +89,18 @@ This lane's decisions in force, current state only: when a ruling changes, rewri
 
 ## Launch
 
-The owner sends this one line to a new orchestrator session ([start a session](../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+For a restart, [assign the handover](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner) and [work the board history](../../agent/shared/workstreams/take-a-role.md#reconcile-the-board-history). Put executable changes in the owning task list. Pass the changed IDs, decision links and last checked post for each board.
+
+The creator [checks the handoff](../../agent/shared/workstreams/start-session.md#check-the-handoff). A replacement follows [Hand over a lane](../../agent/shared/workstreams/hand-over-a-lane.md). Identify which duties stay on their original host.
+
+**Restart.** The creator uses [the message checklist](../../agent/shared/workstreams/start-session.md#check-each-message-before-delivery). During transfer assign [handover work](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner). Once authorized, the owner sends the complete [operational launch](../../agent/shared/workstreams/start-session.md#set-up-an-authorized-session).
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Apply the declared dispatch mode immediately. Verify a retained controller or set up one authorized dispatcher. For direct supervision use the existing list. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Created by session <creator session id>, signing <creator sign-off>.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/<N>/briefs/<lane>.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Use the recorded mode.
 ```
 
 ## Status

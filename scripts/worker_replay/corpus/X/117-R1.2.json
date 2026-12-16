@@ -1,0 +1,40 @@
+{
+  "id": "117-R1.2",
+  "route": "X",
+  "base": "3d7d947d33b2dcb5918b7c5750b7dbf869717fa9",
+  "reference": "cc270a069a79bbb8482b4fa140b9e4a603fadf27",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.2 **Check the reviewed tree before claiming that it matches the merge.** A closure citing a candidate review verifies that the reviewed tree equals the tree being closed, or has valid review evidence for the actual merged tree; it never emits an unsupported tree-matches claim.\n\nScope: scripts/otto_dev.py::_dev_close_evidence; additive scripts/test_dev_transitions.py real-DAG closure tests.\n\nAcceptance: Construct H and M with distinct trees and valid H-to-M-to-plan ancestry. With ACCEPT only for H, closure must refuse and produce no false tree-matches receipt. Cover valid review of M, equal-tree H/M, and the explicitly permitted not-needed route without weakening merged-head proof.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `reviewed tree differs from merged tree`, `review evidence must be ACCEPT`, `exact merged SHA`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L22",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_candidate_review_requires_matching_merged_tree",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_review_not_needed_preserves_exact_merged_proof"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

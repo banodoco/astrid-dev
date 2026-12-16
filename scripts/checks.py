@@ -410,6 +410,32 @@ def _lane_brief_files(root):
     return briefs
 
 
+OPENED_RECORD_FROM = 18
+
+
+def _unopened_releases(root, brief):
+    """A running or paused lane needs every Draft release it serves to have opened: a named Lead and an **Opened:** record."""
+    from records import release_brief
+    messages = []
+    for number in brief["releases"]:
+        # Releases before 18 opened before the **Opened:** record existed (Release 18 Lead, 12 Dec 2026).
+        if int(number) < OPENED_RECORD_FROM:
+            continue
+        release_file = root / RELEASES / f"{number}.md"
+        if not release_file.is_file():
+            continue
+        release = release_brief(release_file.read_text(encoding="utf-8"), strict=False, root=root)
+        if release["state"] != "Draft":
+            continue
+        missing = [field for field, value in (("**Release lead:**", release["lead"]), ("**Opened:**", release["opened"]))
+                   if not value or value.lower().startswith("not yet")]
+        if missing:
+            messages.append(f"the lane is {brief['state']} but Release {number} has not opened ({' and '.join(missing)} not set on "
+                            f"{RELEASES}/{number}.md); the owner names the Lead and opens the release before any of its lanes runs "
+                            "(agent/shared/workstreams/scope-release.md#procedure)")
+    return messages
+
+
 def _lane_briefs(context):
     from records import LANE_PLAN_FILE, release_brief, run_start_briefs
     root = context.root
@@ -461,6 +487,8 @@ def _lane_briefs(context):
                 text = inputs_file.read_text(encoding="utf-8") if inputs_file.is_file() else ""
                 if relative not in run_start_briefs(text, inputs):
                     errors.append(prefix + f"{inputs}: the **Run start:** line must link this lane brief ({relative}) while the lane is {brief['state']}")
+        if brief["state"] in ("running", "paused"):
+            errors.extend(prefix + message for message in _unopened_releases(root, brief))
     for lane, paths in sorted(lanes.items()):
         if len(paths) > 1:
             for relative in paths:

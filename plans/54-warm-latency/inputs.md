@@ -1,6 +1,6 @@
 # Inputs — Generation speed
 
-[Plan](plan.md) · [Tasks](tasks.md)
+[Plan](plan.md) · [Tasks](tasks.md) · [Costs](costs.md)
 
 ## Planning evidence
 
@@ -21,6 +21,13 @@
 - What this settles: dispatch outside the job is now about 2 s; model verification costs nothing warm; collection on the machine costs nothing, so all 31 s of collection is the caller's remote operations.
 - What it does not settle: what the 50 s is. Audits, node restore, dependency preparation, doctor and the extra Python starts are the candidates by elimination only. Split it (timestamps in the job's own log first, named timers otherwise) before fixing the scope of the repeat-check removal (SP-18, SP-19, SP-22).
 - Ceilings: removing the repeat checks can save at most about 50 s of 153. The caller's side (preparation, collection, release and the unphased gap) is about 88 s and is untouched by it. About 9 s of the named execute phase is not ComfyUI either.
+
+*Third measurement: a remote H3 take, round 0* (8 December 2026, install `f948327b3f89`, one claimed RTX 5090, 45 finished takes of 3 to 5 s; [evidence](evidence/2026-12-08-h3-remote-round0/README.md), [issue #3637](https://github.com/banodoco/astrid-dev/issues/3637)):
+- A warm take is about 290 s excluding queue wait, of which the ComfyUI prompt is 36 s (median) and the sampler about 19 s. A fresh machine adds about 580 s of setup and 150 s to its first align.
+- Warm medians: admit about 10 s of the host's own work, prep 12, handoff 43, pod start 18, pod prepare 14, align 15, run 36, finalize 36 (up to 105 on masked edits), collect 94, release 13.
+- The rented route alone (liveness, handoff, collect, release) is about 160 s; the parts any placement pays (pod start, prepare, align, finalize, `engines status`) about 90 s.
+- Collection is the largest cost: every file in `out/` (69 files, 45 MB, one of them the take) in sequential 1 MiB requests, 109 for one job. Unlike November's image job, whose collection fetched two files, an H3 job's `out/` holds staging files and a second copy of the take, and all of it is fetched.
+- Three read-only code investigations of the same day rank eleven changes; mapped to tasks, they added SP-36 to SP-40, and each existing task they touch carries a dated evidence note. The proposed meter and budget, and the round, are on [costs.md](costs.md).
 
 *Where the time goes* (the machines manager's per-gap note G1 to G6 on compose `ee14644a4`; four independent code reviews of the same commit; summarised in `releases/13/briefs/warm-latency-strategy.md`). Per warm job on a rented machine:
 - Seven or more provider calls and four git processes before the machine is touched; five remote commands and a file read to re-confirm it.
@@ -112,9 +119,9 @@ Open questions and hypotheses, not tasks. None is measured unless it says so. Ea
 | Command-line start-up and imports | **Measured 15 November** (median of 5, installed copy of 6a6ab6f4d): `generate --help` 213 ms, `tasks --help` 144 ms, plain `--help` 1,010 ms, against a Python floor of 17 ms. Lazy imports would save about 70 to 80 ms per command; bytecode is not precompiled at install (351 `.pyc` for 972 `.py`). So the command line is not the half second to two seconds first assumed, except plain `--help` | Done; it is task SP-27. Still open: what the remaining 800 ms of plain `--help` is (pack discovery, `astrid/core/gateway/omp_agent.py:43-50`) |
 | The agent's own loop | An agent may make five to twenty tool calls and read a long skill to produce one image; that can dwarf the job | Count tool calls and wall time per image in the tester sessions' transcripts |
 | Perceived wait in the App and through MCP | A job that streams progress and a preview feels faster than a quicker silent one | Check whether ComfyUI's progress and preview events reach the App today; time to first visible sign of life |
-| Step counts and Turbo defaults per model | Halving steps halves generation, which is now the part that matters; video took the same wall time at 8 and 20 steps only because overhead hid it | For each default, the fewest steps at which output is acceptable, from one live grid |
+| Step counts and Turbo defaults per model | Halving steps halves generation, which is now the part that matters; video took the same wall time at 8 and 20 steps only because overhead hid it. 8 December: an H3 take samples 8 steps in about 19 s; a 4-step turbo LoRA at 5 steps is suggested, not measured ([round 0](evidence/2026-12-08-h3-remote-round0/README.md#the-models-own-time)) | For each default, the fewest steps at which output is acceptable, from one live grid |
 | Text encoders kept in system RAM across model switches | A switch back to the image model cost 62 s (measured); video's text encoder is 27 GB | During a switch, read ComfyUI's load lines: how much of the reload is the text encoder and how much the diffusion model |
-| ComfyUI launch settings | High-VRAM mode, attention backend, fp8 weights, compiled graphs: possibly tens of per cent of generation and load | One live grid on one model with each flag; the recipe sets `--use-ck-attention --disable-comfy-compiler` today |
+| ComfyUI launch settings | High-VRAM mode, attention backend, fp8 weights, compiled graphs: possibly tens of per cent of generation and load. 8 December: an H3 take's 36 s prompt is about 19 s of sampling and 17 s moving a 26 GB text encoder and a 20 GB model in and out of VRAM; Sage attention and compile are suggested, not measured ([round 0](evidence/2026-12-08-h3-remote-round0/README.md#the-models-own-time)) | One live grid on one model with each flag; the recipe sets `--use-ck-attention --disable-comfy-compiler` today |
 | Model load from a network volume | The first job reads tens of gigabytes; read speed there sets the cold start (video's first load: 211 s, measured) | `fio` or a timed `cat` of one model file on the volume against the machine's local disk; then consider copying hot models to local disk at claim |
 | Fresh-machine bootstrap and engine install | About nine minutes of the first job (measured as a block); the environment is rebuilt on every new machine | SP-1's timing on a first job; `uv` cache and the environment kept on the volume (SP-20) |
 | Claim and capacity wait, and GPU choice | Minutes when the chosen GPU is scarce; a cheaper, more available card may finish sooner end to end | The `capacity_wait` phase across the release's claims, by GPU type and hour |
@@ -133,7 +140,7 @@ Open questions and hypotheses, not tasks. None is measured unless it says so. Ea
 ## Owner decisions
 
 - **D1 The targets.** Decided 14 November 2026: warm same-model overhead under 5 seconds on a rented machine for the work now in this plan, then under 0.5 seconds, and under 0.1 seconds locally. Source: orchestrator relay, 23:16 and 23:34 UTC.
-- **D2 Warm attestation.** Decided 14 November 2026: approved. The first job on a claim verifies fully; later jobs with the same requirements skip re-verification; anything changed re-verifies. Same trust boundary as the model-verification record. Source: orchestrator relay, 23:16 UTC.
+- **D2 Warm attestation.** Decided 14 November 2026: approved. The first job on a claim verifies fully; later jobs with the same requirements skip re-verification; anything changed re-verifies. Same trust boundary as the model-verification record. Source: orchestrator relay, 23:16 UTC. Not built as of 8 December 2026: Release 13's card for it failed review (see *Why two Release 13 speed cards failed review* above). Round 0 on a remote H3 take prices it at about 35 s per warm take and describes a narrower form, a pod-side stamp of the manifest digest, receipt sha and engine owner id that any change voids ([evidence](evidence/2026-12-08-h3-remote-round0/README.md#the-attestation-stamp-and-d2)); its build is in SP-22 and SP-3.
 - **D3 Through Astrid.** Decided 14 November 2026: the fast path keeps Astrid's own job path, "for the sake of consistency". Source: orchestrator relay, 23:29 UTC.
 - **D4 Every second accounted for.** Decided 14 November 2026. Source: orchestrator relay, 23:14 UTC.
 - **D5 Release 13 keeps its cutoff.** Decided 14 November 2026: Release 13 ships the first tier; the rest is this plan. Source: orchestrator relay, 23:46 UTC.

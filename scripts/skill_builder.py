@@ -4,7 +4,7 @@ from __future__ import annotations
 import os  # Shared module object for the existing lock-setup crash injection.
 from pathlib import Path
 
-from agent_documents import AgentDocument, SKILL_CONFIG
+from agent_documents import AgentDocument, SKILL_CONFIG, skill_config_for_root
 from otto.skills import builder
 from otto.skills.builder import (
     PublicationCommittedError,
@@ -26,15 +26,15 @@ def render_skill(doc: AgentDocument, root: Path) -> str:
 
 
 def expected_packages(root: Path) -> dict[str, tuple[str, str]]:
-    return builder.expected_packages(root, SKILL_CONFIG)
+    return builder.expected_packages(root, skill_config_for_root(root))
 
 
 def check_packages(root: Path) -> list[str]:
-    return builder.check_packages(root, SKILL_CONFIG)
+    return builder.check_packages(root, skill_config_for_root(root))
 
 
 def build_packages(root: Path) -> list[str]:
-    return builder.build_packages(root, SKILL_CONFIG)
+    return builder.build_packages(root, skill_config_for_root(root))
 
 
 # Bind the original Otto functions for existing direct test calls. Fault

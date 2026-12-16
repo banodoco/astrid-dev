@@ -1,6 +1,6 @@
 # F-008 — Generation isn't yet one portable, extensible path across machines and inference engines
 
-**Aspiration:** [One generation path, any engine, any machine](../principles/eliminate-needless-technical-wrangling.md#one-generation-path-any-engine-any-machine) (primary) · [Everything local or cloud, by choice](../principles/local-first-cloud-capable.md#everything-local-or-cloud-by-choice) (supporting) · [Built to be found and reused](../principles/open-by-design.md#built-to-be-found-and-reused) (supporting) · [A small, dependable foundation](../pillars/liquid-software.md#a-small-dependable-foundation) (supporting) · **Assessment:** Open; path review and live RunPod attempts (2026-11-08).
+**Aspiration:** [One generation path, any engine, any machine](../principles/eliminate-needless-technical-wrangling.md#one-generation-path-any-engine-any-machine) (primary) · [Everything local or cloud, by choice](../principles/local-first-cloud-capable.md#everything-local-or-cloud-by-choice) (supporting) · [Built to be found and reused](../principles/open-by-design.md#built-to-be-found-and-reused) (supporting) · [A small, dependable foundation](../pillars/liquid-software.md#a-small-dependable-foundation) (supporting) · **Assessment:** Open. Source reassessment 2026-12-11, live evidence partial.
 
 ## Desired state
 
@@ -10,19 +10,9 @@ ComfyUI through VibeComfy is the first engine, with Wan2GP providing the second-
 
 ## Current state
 
-- **On RunPod, live attempts on 7–8 Nov 2026 produced image and edit; voice and music did not produce an output.**
-  - Placement is re-decided in several places.
-  - A rented pod is driven as a remote ComfyUI, so checks ran against the controller's disk.
-  - Every fresh pod downloads one fixed 95.8 GB model bundle, whatever the job.
-  - Pods can't be reused across jobs, and the storage volume is used only off the main path.
-- **Some slots don't follow the common path.**
-  - Sound effects is refused on RunPod.
-  - h3_av has its own pod route.
-  - About 50 sites branch by modality.
-- **Building blocks exist but are not on one path.** VibeComfy already offers requirements, node install, model fetch and run commands that the Agent partly duplicates.
-- **Only one engine works.** Wan2GP is a stub.
-
-The evidence is the merge-run path review in `banodoco/astrid-overnight-2026-11-05`, branch `merge-run/2026-11-07`, `merge-run/path-review/` (VISION, HOLISTIC, EXISTING-MACHINERY and the audits).
+- **Observed in source, 11 December 2026.** [Agent release/17/main](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234) already declares machine and engine points. The [machine audit](../../plans/32-generation-placement-targets/inputs.md#references) finds a host binding tied to one kind and a RunPod-specific worker. The [engine audit](../../plans/12-multiple-inference-routes/inputs.md#references) finds ambiguous platform selection and installed resource lookup restricted to the package root. The second-engine journey remains unproven.
+- **Reported, historical.** The November path review and [partial GPU handoff](../../plans/34-real-gpu-proof/handoff.md) describe earlier limitations and incomplete attempts. [Faster cloud takes](../../plans/132-faster-cloud-takes/plan.md) changes the retained-machine baseline. Verify its landed behavior before using any timings or assertions.
+- **Missing evidence.** No new execution here. The full default matrix, installed author journey, compatible native second engine and independently composed per-call provider need candidate-specific positive and negative receipts.
 
 ## Gap
 
@@ -60,26 +50,22 @@ There is no single, engine-neutral generation path whose placement is decided on
 
 Each is a point in Astrid's existing pack extension protocol, which packs fill and can combine.
 
-**Why this order.** First make every slot work on today's route, so creators get results and the landing of the generation and pack work is proven live. Do it with deletions and small wires rather than new structure: the sound-effects refusals, h3_av's own pod route, a cached model volume and reusable pods. Then replace that route with the one path. Placement is decided once. The pod runs the local path itself. Alignment is VibeComfy's own commands with `align`, `check` or `trust`. Each job fetches only its models. h3_av becomes a VibeComfy plugin entry. Making names engine-neutral there costs a few lines, and later saves a rewrite. Only then add the second engine (Wan2GP) and document the plugin contract with a second plugin, because both need the one path to plug into.
+**Why this order.** First preserve the existing controls and settle the shared contract. Exercise each independent change against an existing counterpart, then combine the same artifacts. A working pair alone could hide vendor-specific wiring. For retained machines the lease checks above still apply. A per-call provider has a durable attempt and cancellation contract, with lease operations refused.
 
-**What creators notice at each stage.**
-- First, every default slot and h3_av produce results on RunPod, models download once, and a warm pod is reused.
-- Second, the same request runs the same way on their own GPU, their own ComfyUI or a rented machine, with a default they choose and can override.
-- Third, new engines and community workflows appear without Astrid changing its core.
-
-**Deliberately out.** Out of scope: new cloud APIs (everything runs on our own compute), attaching a user-owned Wan2GP instance, multi-pass h3 requests, and Astrid-wide composability beyond generation ([LS-003](LS-003-full-stack-contributions.md), [LS-004](LS-004-cross-modal-foundations.md)).
+**Deliberately out.** Rented compute may run Astrid's worker. Managed model APIs and remote rendering belong to [Plan 25](../../plans/25-cloud-assist-v1/plan.md) under F-005. Attached Wan2GP, new multi-pass behavior and general composition beyond generation remain separate.
 
 ## Route to closure
 
 | Step | Plan | Contributes (closure evidence it delivers) | Milestone |
 |---|---|---|---|
-| 1 | [Plan 33](../../plans/33-unblock-live-generation/plan.md) | On RunPod: a warm machine reused, models on attached storage not re-downloaded, `--align check\|trust`, a missing model failing before submit and naming the machine | A: every default slot and h3_av produce results on RunPod |
-| 1b | [Plan 34](../../plans/34-real-gpu-proof/plan.md) | The same milestone proven on real GPUs: real outputs per slot, models downloaded once to the volume, a warm pod reused | A on hardware |
-| 2 | [Plan 32](../../plans/32-generation-placement-targets/plan.md) | The same request through the same path on a local GPU, a user's ComfyUI and RunPod; a default placement overridden per generation; align, check and trust the same everywhere; one placement site, one submit, one retrieve, no per-modality branch; h3_av as a VibeComfy plugin with no h3 code in core; an expired lease releasing the machine, with no orphan; a test provider showing a further machine kind fits the contract | B: one path on any machine |
-| 3 | [Plan 12](../../plans/12-multiple-inference-routes/plan.md) ∥ [Plan 17](../../plans/17-vibecomfy-extensibility/plan.md) | A second engine (Wan2GP) on the same path (Plan 12); the pack extension protocol switched on and proven with a second, non-h3 composite pack (Plan 17) | C: extensible at every level |
-| — | unplanned | Paid consent given once per lease rather than per job; VibeComfy owning the whole ComfyUI environment, including ComfyUI itself; splitting the host file (owned by Plan 13, not a closure item) | — |
+| A | [Plan 33](../../plans/33-unblock-live-generation/plan.md) and [Plan 34](../../plans/34-real-gpu-proof/plan.md) | Reconcile the original all-slot, alignment, warm reuse, storage and cleanup evidence. Preserve missing cases | Baseline |
+| B | [Plan 32](../../plans/32-generation-placement-targets/plan.md) | One placement, admitted job, verified result and recovery with a nonmatching provider name. Keep the earlier full-path and lease obligations | Shared path |
+| C | [Plan 12](../../plans/12-multiple-inference-routes/plan.md) and [Plan 133](../../plans/133-modal-execution/plan.md) | Native Wan on established machines and existing ComfyUI work on Modal, independently | Two controls |
+| D | [Plan 34](../../plans/34-real-gpu-proof/plan.md) | Same Wan on the same Modal contribution on one installed candidate, with adverse cases and no pairing edit | Composition |
+| E | [Plan 17](../../plans/17-vibecomfy-extensibility/plan.md) and [Plan 47](../../plans/47-pack-stress-tests/plan.md) | Public tool authoring, installed pins and refusal with rollback. Broader plugin proof remains open | Contributor journey |
+| — | unplanned | Per-lease consent changes and full ownership of the ComfyUI environment by VibeComfy | — |
 
-Critical path: Plan 33 U1 → U2 → U4 → U9, then Plan 34 G1–G2, then Plan 32 T1 → T2 → T4 → T5 → T6, then Plan 12's wiring. Plan 12's scoping and Linux recipe run alongside Plan 32 T2–T5, and Plan 17 runs alongside Plan 12.
+The [prepared lane](../../releases/18/briefs/portable-generation.md) owns the proposed sequence. Steps are evidence groups. Authoring and installation precede final qualification. The existing completion gates stand pending an explicit ruling.
 
 ## Sources and reassessment
 

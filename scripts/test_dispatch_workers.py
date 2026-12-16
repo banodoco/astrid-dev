@@ -1,0 +1,409 @@
+"""Offline checks for dispatch workers, using local Git and stubbed CLIs."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+from threading import Barrier
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import ember_runner as runner  # noqa: E402
+import test_ember_runner as fixtures  # noqa: E402
+
+
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        seed = fixtures.EmberRunnerTests()
+        self.remote, base = seed._seed_remote(root)
+        self.spec = seed._spec()
+        self.trees = root / "worktrees"
+        self.options = dict(root=SCRIPTS.parent, plan=self.spec.plan, card=self.spec.card,
+                            holder="author", base_dir=base, worktree_dir=self.trees,
+                            cache_dir=root / "cache", no_post=True, allowed_paths=("inputs.md",))
+        self.branch = f"task/{self.spec.plan}/{self.spec.card}"
+        self.real = subprocess.run
+        self.git(base / "astrid-dev", "config", "user.name", "Author")
+        self.git(base / "astrid-dev", "config", "user.email", "author@example.org")
+        self.worker = mock.Mock()
+        self.fail_push = False
+        for patch in (
+            mock.patch.dict(os.environ, {"META_API_KEY": "sentinel", "GH_TOKEN": "private"}),
+            mock.patch.object(subprocess, "run", side_effect=self.invoke),
+            mock.patch.object(runner, "prove_on_records_pr", return_value={"status": "READY-PROOF"}),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def invoke(self, cmd, **kwargs):
+        if cmd[0] == "git":
+            if self.fail_push and "push" in cmd:
+                raise subprocess.CalledProcessError(1, cmd, stderr="private")
+            return self.real(cmd, **kwargs)
+        self.assertIn(cmd[0], ("muse", "codex"))
+        return self.worker(cmd, **kwargs)
+
+    def git(self, path, *args):
+        return self.real(["git", "-C", str(path), *args], check=True,
+                         capture_output=True, text=True).stdout.strip()
+
+    def codex(self, **kwargs):
+        return runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                               provider="codex", model="gpt-6-astra", effort="high", **kwargs)
+
+    def test_routes_fail_closed_before_checkout(self):
+        for route, provider, model, effort in (
+            ("S", "muse", runner.DEFAULT_MODEL, None), ("N", "muse", "other", None),
+            ("N", "codex", "gpt-6-astra", "high"), ("T", "codex", "gpt-6-astra", "high"),
+            ("X", "codex", "gpt-6-sol", "high"), ("S", "codex", "gpt-6-astra", None),
+        ):
+            with self.subTest(route=route, model=model), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route),
+                                provider=provider, model=model, effort=effort)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+
+    def test_deepseek_flash_requires_n_card_preset_model_and_ledger(self):
+        binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
+        for route, kwargs in (
+                ("X", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL,
+                           modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model="other-model", modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+
+    def test_deepseek_flash_missing_token_or_endpoint_fails_before_checkout(self):
+        binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
+        options = dict(self.options, spec=self.spec, provider="deepseek-flash",
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set"):
+                runner.run_card(**options)
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            with mock.patch.object(runner.modal, "default_base_url", return_value=None), self.assertRaisesRegex(
+                    ValueError, "missing catalog endpoint"):
+                runner.run_card(**options)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+        self.assertFalse(Path(binding["ledger"]).exists())
+
+    def test_worker_keeps_host_network_configuration(self):
+        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid", "no_proxy": "localhost"}):
+            for provider in ("codex", "muse"):
+                env = runner._worker_env(provider, self.trees)
+                self.assertEqual(env["HTTPS_PROXY"], "http://example.invalid")
+                self.assertEqual(env["no_proxy"], "localhost")
+                self.assertNotIn("GH_TOKEN", env)
+                self.assertNotIn("META_API_KEY", env)
+
+    def test_managed_n_uses_ledger_and_rejects_an_unverified_model(self):
+        expected = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        result = runner.modal.RunResult(0, "OK", {}, 0.01, [expected], False)
+        binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
+        def attempt():
+            return runner._run_deepseek_flash(self.trees, "prompt", "author", binding,
+                                              90, Path("events"), model=expected)
+        with mock.patch.object(runner.modal, "run_with_ledger", return_value=("receipt", result)) as run:
+            self.assertEqual(attempt(), (0, "OK"))
+            self.assertEqual(run.call_args.args[3], expected)
+            self.assertEqual(run.call_args.kwargs["route"], "deepseek-flash")
+            for observed in ([], ["unversioned"], [expected, "fallback"]):
+                run.return_value = ("receipt", replace(result, models=observed))
+                with self.assertRaisesRegex(runner._WorkerBlocked, "mismatched"):
+                    attempt()
+
+    def test_managed_parent_brief_delegates_bounded_work_and_keeps_controller_commit(self):
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn("Delegate most separable work to deepseek-ai/DeepSeek-V4.1-Flash-1214", text)
+            self.assertIn("approved helper capacity and ledger reservations", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("Writable paths only: inputs.md", text)
+            (worktree / "inputs.md").write_text("Supervised change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"),
+                                 provider=runner.PARENT_PROVIDER, model="gpt-6.3-astra", effort="high",
+                                 managed_profile="modal-v1", native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Supervised change")
+
+    def test_worker_home_is_fresh_and_empty_unless_cli_login(self):
+        host = self.trees.parent / "host-home"
+        (host / ".claude" / "skills" / "personal").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"HOME": str(host), "XDG_CONFIG_HOME": str(host / ".config")}):
+            os.environ.pop("CODEX_HOME", None)
+            for provider in ("codex", "muse"):
+                env = runner._worker_env(provider, self.trees)
+                home = Path(env["HOME"])
+                self.assertNotEqual(home, host)
+                self.assertTrue(home.is_dir())
+                self.assertEqual(list(home.iterdir()), [])
+                self.assertTrue(env["XDG_CONFIG_HOME"].startswith(str(home)))
+            self.assertEqual(runner._worker_env("codex", self.trees)["CODEX_HOME"], str(host / ".codex"))
+            self.assertEqual(runner._worker_env("muse", self.trees, keep_host_home=True)["HOME"], str(host))
+
+    def test_codex_launch_auth_failure_reports_action_without_provider_output(self):
+        self.worker.return_value = subprocess.CompletedProcess(
+            ["codex"], 1, stdout='{"message":"unexpected status 401 Unauthorized: private"}',
+            stderr="sensitive details")
+        result = self.codex()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("HTTP 401", result["reason"])
+        self.assertIn("verify worker sign-in", result["post"])
+        self.assertNotIn("sensitive", str(result))
+        self.assertNotIn("private", str(result))
+        self.assertEqual(list(self.trees.iterdir()), [])
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+
+    def test_native_disconnect_preserves_even_a_clean_workspace(self):
+        result = self.codex(native_handoff=mock.Mock(side_effect=TimeoutError()))
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertTrue(Path(result["worktree"]).is_dir())
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+
+    def test_parent_route_relays_its_bound_author_and_fails_closed(self):
+        parent = dict(provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="max")
+        for route, kwargs in (("N", dict(parent, native_handoff=mock.Mock())),
+                              ("S", dict(parent)),
+                              ("X", dict(parent, model="two words", native_handoff=mock.Mock())),
+                              ("X", dict(parent, effort="", native_handoff=mock.Mock()))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.assertFalse(self.trees.exists())
+        starts = []
+
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn("supervised native author", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("COMMIT <repo-relative file>", text)
+            (worktree / "inputs.md").write_text("Parent change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"), **parent,
+                                 native_handoff=author, on_start=starts.append)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Parent change")
+        self.assertEqual(starts, [self.git(self.remote, "rev-parse", self.branch + "~1")])
+
+    def test_bound_codex_route_keeps_its_key_out_of_argv_and_commands(self):
+        config = self.trees.parent / "codex-x.toml"
+        config.write_text('model_provider = "example"\n[model_providers.example]\n'
+                          'base_url = "http://127.0.0.1:9/v1"\nenv_key = "EXAMPLE_PROVIDER_KEY"\n')
+        config.chmod(0o600)
+        binding = dict(config=str(config), key_env="EXAMPLE_PROVIDER_KEY")
+        options = dict(self.options, spec=replace(self.spec, route="X"), provider="codex",
+                       model="example-x-model", effort="high", codex_binding=binding)
+        homes = []
+
+        def edit(cmd, cwd, env, input, **kwargs):
+            self.assertEqual(env["EXAMPLE_PROVIDER_KEY"], "sentinel-value")
+            self.assertNotIn("sentinel-value", " ".join(cmd))
+            self.assertEqual(cmd[cmd.index("--model") + 1], "example-x-model")
+            policy = next(c for c in cmd if c.startswith("shell_environment_policy.include_only="))
+            self.assertNotIn("EXAMPLE_PROVIDER_KEY", policy)
+            self.assertIn("shell_environment_policy.ignore_default_excludes=true", cmd)
+            home = Path(env["CODEX_HOME"])
+            homes.append(home)
+            self.assertTrue(home.is_relative_to(env["HOME"]))
+            self.assertEqual((home / "config.toml").read_text(), config.read_text())
+            self.assertIn("the Codex author", input)
+            self.assertNotIn("Codex Astra", input)
+            (Path(cwd) / "inputs.md").write_text("Bound change")
+            Path(cmd[cmd.index("--output-last-message") + 1]).write_text("COMMIT inputs.md\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"type":"turn.completed"}')
+
+        self.worker.side_effect = edit
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": ""}), self.assertRaises(ValueError):
+            runner.run_card(**options)
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel-value"}):
+            for bad in (dict(options, model="gpt-6-sol two"), dict(options, native_handoff=mock.Mock()),
+                        dict(options, spec=replace(self.spec, route="N"))):
+                with self.assertRaises(ValueError):
+                    runner.run_card(**bad)
+            result = runner.run_card(**options)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertNotIn("sentinel-value", str(result))
+        self.assertFalse(homes[0].exists())
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Bound change")
+
+    def test_codex_sandbox_request_ack_push_and_resume(self):
+        starts = []
+
+        def edit(cmd, cwd, env, input, **kwargs):
+            self.assertTrue(starts)
+            self.assertEqual(cmd[:3], ["codex", "exec", "--json"])
+            self.assertEqual(cmd[cmd.index("--sandbox") + 1], "workspace-write")
+            self.assertIn("gpt-6-astra", cmd)
+            self.assertIn('model_reasoning_effort="high"', cmd)
+            self.assertNotIn("META_API_KEY", env)
+            self.assertNotIn("GH_TOKEN", env)
+            self.assertIn("Codex Astra", input)
+            self.assertIn(starts[-1], input)
+            (Path(cwd) / "inputs.md").write_text(f"Change {len(starts)}")
+            response = Path(cmd[cmd.index("--output-last-message") + 1])
+            response.write_text("COMMIT inputs.md\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"type":"turn.completed"}')
+
+        self.worker.side_effect = edit
+        for _ in range(2):
+            self.assertEqual(self.codex(on_start=starts.append, muse_cli_login=True)["status"], "READY-PROOF")
+            self.assertEqual(list(self.trees.iterdir()), [])
+        self.assertEqual(starts[1], self.git(self.remote, "rev-parse", self.branch + "~1"))
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Change 2")
+
+    def test_parallel_workers_share_stale_base_and_clean_independent_worktrees(self):
+        tip = self.git(self.remote, "rev-parse", self.spec.plan_branch)
+        self.git(self.remote, "update-ref", "refs/heads/main", tip)
+        cards = [f"RS-{i}" for i in range(4)]
+        start = Barrier(len(cards), timeout=10)
+        editing = Barrier(len(cards), timeout=10)
+
+        def edit(cmd, cwd, **kwargs):
+            editing.wait()  # All workers must reach the provider concurrently.
+            card = self.git(cwd, "branch", "--show-current").split("/")[-1]
+            (Path(cwd) / card).write_text(card)
+            response = Path(cmd[cmd.index("--output-last-message") + 1])
+            response.write_text(f"COMMIT {card}\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        def run(card):
+            options = dict(self.options, card=card, holder=card, allowed_paths=(card,))
+            start.wait()
+            return runner.run_card(**options, spec=replace(self.spec, card=card, route="X"),
+                                   provider="codex", model="gpt-6-astra", effort="high")
+
+        self.worker.side_effect = edit
+        with ThreadPoolExecutor(max_workers=len(cards)) as pool:
+            results = list(pool.map(run, cards))
+        for card, result in zip(cards, results):
+            self.assertEqual(result["status"], "READY-PROOF", result)
+            branch = f"task/{self.spec.plan}/{card}"
+            self.assertEqual(self.git(self.remote, "rev-parse", branch + "~1"), tip)
+            self.assertEqual(self.git(self.remote, "show", f"{branch}:{card}"), card)
+        self.assertEqual(list(self.trees.iterdir()), [])
+        self.assertEqual(self.git(self.options["base_dir"] / "astrid-dev", "branch", "--list", "task/*"), "")
+
+    def test_muse_stored_login_is_explicit_and_failure_private(self):
+        event = '{"payload_type":"run.terminal.failed","payload":{"reason":"sentinel"}}'
+        self.worker.return_value = subprocess.CompletedProcess([], 1, stdout=event, stderr="private")
+        for login in (True, False):
+            result = runner.run_card(**self.options, spec=self.spec, provider="muse",
+                                     model=runner.DEFAULT_MODEL, muse_cli_login=login)
+            cmd = self.worker.call_args.args[0]
+            options = self.worker.call_args.kwargs
+            self.assertEqual(cmd[cmd.index("--contributor-mode") + 1], "off")
+            self.assertEqual("--api-key-stdin" in cmd, not login)
+            self.assertEqual(options["input"], "" if login else "sentinel\n")
+            self.assertNotIn("META_API_KEY", options["env"])
+            self.assertFalse(Path(cmd[cmd.index("--prompt-file") + 1]).exists())
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertNotIn("sentinel", str(result))
+            self.assertNotIn("private", str(result))
+            self.assertEqual(list(self.trees.iterdir()), [])
+
+    def test_missing_binary_cleans_empty_checkout(self):
+        self.worker.side_effect = FileNotFoundError("private")
+        result = self.codex()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertNotIn("private", str(result))
+        self.assertEqual(list(self.trees.iterdir()), [])
+
+    def test_refused_ack_never_launches(self):
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.codex(on_start=mock.Mock(side_effect=subprocess.TimeoutExpired("ack", 5)))
+        self.worker.assert_not_called()
+        self.assertEqual(list(self.trees.iterdir()), [])
+
+    def test_timeout_preserves_dirty_tree_and_excludes_second_writer(self):
+        def interrupted(cmd, cwd, **kwargs):
+            (Path(cwd) / "draft").write_text("unfinished")
+            raise subprocess.TimeoutExpired(cmd, 1, stderr="private")
+
+        self.worker.side_effect = interrupted
+        result = self.codex()
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("timed out", result["reason"])
+        self.assertEqual(self.codex()["status"], "BLOCKED")
+        self.worker.assert_called_once()
+        self.assertEqual((Path(result["worktree"]) / "draft").read_text(), "unfinished")
+
+    def test_competing_writer_cannot_be_fast_forwarded(self):
+        def edit(cmd, cwd, **kwargs):
+            (Path(cwd) / "inputs.md").write_text("only my change")
+            self.git(cwd, "commit", "-am", "work")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        self.worker.side_effect = edit
+        base = self.git(self.remote, "rev-parse", "main")
+        result = self.codex(before_push=lambda: self.git(self.remote, "update-ref", "refs/heads/"+self.branch, base))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(self.git(self.remote, "rev-parse", self.branch), base)
+        self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
+
+    def test_moved_base_preserves_commit_and_post_failure_preserves_run(self):
+        def edit(cmd, cwd, **kwargs):
+            (Path(cwd) / "inputs.md").write_text("unpublished")
+            self.git(cwd, "commit", "-am", "work")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        def moved(*args):
+            raise ValueError("base advanced")
+
+        self.worker.side_effect = edit
+        result = self.codex(before_push=moved)
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
+        post = runner.publish_result(self.spec, dict(status="READY-PROOF", run_id=41), False, moved)
+        self.assertEqual((post["status"], post["run_id"]), ("RECONCILE", 41))
+
+    def test_push_failure_keeps_commit(self):
+        def commit(cmd, cwd, **kwargs):
+            (Path(cwd) / "inputs.md").write_text("unpublished")
+            self.git(cwd, "commit", "-am", "Work")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        self.worker.side_effect = commit
+        self.fail_push = True
+        result = self.codex()
+        self.assertEqual(result["reason"], "push failed")
+        self.assertNotEqual(result["base_sha"], result["head_sha"])
+        self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
+
+    def test_out_of_scope_commit_blocks_before_push(self):
+        def commit(cmd, cwd, **kwargs):
+            self.git(cwd, "mv", "inputs.md", "inputs.md.extra")
+            self.git(cwd, "commit", "-m", "Unapproved rename")
+            self.git(cwd, "mv", "inputs.md.extra", "inputs.md")
+            (Path(cwd) / "inputs.md").write_text("within scope at tip")
+            self.git(cwd, "commit", "-am", "Put back")
+            return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+        self.worker.side_effect = commit
+        result = self.codex()
+        self.assertIn("outside", result["reason"])
+        self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+        self.assertTrue((Path(result["worktree"]) / "inputs.md").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

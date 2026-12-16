@@ -51,6 +51,42 @@ The pinned source and destination are recorded.
 [Tasks](tasks.md)
 """
 
+# Plan 136 finding cards exactly as the reviewer filed them: RS1 Finding 1 (#4450 7669255025)
+# and R Finding 3 (#4450 7676398618). A Lead ruling later changed both rows.
+RS1_FINDING_1 = """## Finding 1. The App session and undo the mapping calls mounted have no production caller; freeze the real gesture chain before SWN-4
+Outcome: SWN-4 binds the cut on the path that production actually runs. That path must end in one guarded `doc.patch` and a reachable undo. The mapping is corrected so it no longer calls `commitSession.ts` mounted.
+Evidence:
+- `git grep` at ddea1744 finds no non-test caller of `createTimelineCommandSession` (`commands/commitSession.ts:177`). It finds no non-test import of `commitSession` at all. So §1's row "Occurrence ports that are mounted" (`:646-679`, `:1148-1184`, `:1335-1349`) is false, and §3's App undo (`:332-378`, `:1403-1407`) is unmounted.
+- `DataProvider.undoTimeline` (`integrations/runtime/dataProvider.ts:800-829`) also has no UI caller.
+- The mounted save chain is: `hooks/useTimelineSave.ts:491` → `createTimelineLocalSaveHandoff` (`hooks/timelineLocalSaveHandoff.ts:388`) → `commands/localSaveSession.ts` (`appendDocument` `:506-514`, request `:330-356`) → `documentPatchIntent` → `commitOutbox`. The shot popup chain is `shotTimelineDataProvider.ts:1348,1565` (`bindTimelinePersistenceHandoff`).
+- Today no occurrence-edge gesture can start. Group members hide their clip handles (`ClipAction.tsx:43`, `TimelineEditorCore.tsx:813`), and the overlay edge handles were removed (`ShotGroupOverlay.tsx:358-365`). A trim that does reach the handoff on a projected child clip is refused `gesture-clip-ambiguous` or `child-ownership-unavailable` (`timelineLocalSaveHandoff.ts:702-710`) before any request.
+- Binding SWN-4 in `commitSession.ts` as its row says would give a representable but unreachable request.
+Freeze for SWN-4:
+- Selection: the projected clip's `app.canonical.occurrenceId` (`data/shotCompositionProjection.ts:461-472`), resolved to the authored row `parent_revision.payload.occurrences[occurrence_id]`. Never by ordinal or clip id alone.
+- UI: the outer end edge of the occurrence. A handle in `ClipAction.tsx` or `ShotGroupOverlay.tsx` → `TimelineEditorCore.tsx:374,431,975` `onClipEdgeResizeEnd` → `hooks/useClipResize.ts` `applyEdit` with a new `TimelineGestureReadBasis` kind (for example `occurrence-window`, with `occurrenceId` and integer `durationMs`).
+- Session: `timelineLocalSaveHandoff.ts` `capture`, with a branch beside `:698` that expects exactly one changed leaf `duration_ms` on that row. Then `documentPatchIntent` → `localSaveSession.append` → POST `/commit`.
+- Undo: mount `DataProvider.undoTimeline`, or state that the Completion undo is the Agent's. The ordinary parent trim branch (`:698-715`) and `clipTrimPort` stay unchanged.
+Route: X
+Scope: `plans/136-shot-windows-and-sound/evidence/mapping.md` §1 and §3. SWN-4 row in `tasks.md`: replace `commitSession.ts` with `hooks/timelineLocalSaveHandoff.ts`, `hooks/useClipResize.ts`, `components/TimelineEditor/ClipAction.tsx` or `ShotGroupOverlay.tsx`, and `TimelineEditorCore.tsx`. Add the undo mount (`integrations/runtime/dataProvider.ts` caller) or name the Agent as the undo client.
+Depends on: none
+Focused proof: `git grep -n -e createTimelineCommandSession -e 'undoTimeline(' ddea1744 -- src` shows only definitions and tests. SWN-4 tests in `hooks/timelineLocalSaveHandoff.test.ts` must show: one `set` with present `before` for B; cancel sends nothing; a stale basis is refused; ordinary parent trim is unchanged.
+Blocking: yes
+"""
+R_FINDING_3 = """## Finding 3. The revised mapping is accurate at its pins but stale on the heads and keeps one self-contradiction
+Outcome: readers of mapping.md (Plans 130 and 102) do not take pre-plan behaviour for the shipped state.
+Evidence:
+- mapping.md §5 "Source offset on audio: Not applied" and §7 "agree ... on ignoring the audio source offset" are false on the heads after the V5 ruling; §4 "The authored duration_ms is not an input" is false after SWN-6a; §5 "merged under its raw track id, once" is false after SWN-5 and SWN-6. The file names its pins, so this is a missing "state at the plan tip" note, not a wrong citation.
+- §8.6 still opens "No registry verb writes an existing occurrence's duration_ms" and then names `timeline.restructure` (SWN-2b RULING note 1, not applied); dataProvider.ts paths are relative to src/ (note 3).
+Route: N
+Scope: Dev plans/136-shot-windows-and-sound/evidence/mapping.md only, a short section on the state at the plan heads and the §8.6 sentence.
+Depends on: none
+Focused proof: `python3 scripts/astrid_dev.py check`.
+Blocking: no
+"""
+# What Plan 136's R1.3 row says instead (#4341 7740565483: a bounded-fix check before acceptance).
+R1_3_OUTCOME = ("readers of mapping.md (Plans 130 and 102) do not take pre-plan behaviour for the "
+                "shipped state. (originally nonblocking, proof hold before acceptance)")
+
 
 # Each expected source is a real rule section, not just a documentation homepage.
 RULE_URL = ("https://github.com/banodoco/astrid-dev/blob/"
@@ -348,18 +384,23 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
     raise SystemExit(0)
 # What the session's token may do in a repository; state["no_push"] lists those it can't push to.
 no_push = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("no_push", [])
-if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent)", target.path):
+if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent|app)", target.path):
     name = target.path.removeprefix("/repos/")
     print(json.dumps({"full_name": name, "permissions": {"push": name not in no_push}}))
     raise SystemExit(0)
 if (not target.netloc and method == "PATCH" and "/git/refs/heads/" in target.path
         and any(target.path.startswith(f"/repos/{name}/") for name in no_push)):
     raise SystemExit("gh: Resource not accessible by integration (HTTP 403)")
-# A two-repository plan: astrid-agent's refs, runs and comparisons come from the same scratch DAG.
-if not target.netloc and re.match(r"/repos/banodoco/astrid-agent/(git/refs?/heads/|actions/runs/|compare/)",
+# A shared proof may cover different commits on the same task branch in two repositories.
+ref_repository = target.path.split("/git/ref/heads/")[0].removeprefix("/repos/")
+# The repository the caller asked about, before the alias below rewrites it.
+requested = re.match(r"/repos/([^/]+/[^/]+)/", target.path)
+requested_repository = requested[1] if requested else ""
+# A multi-repository plan: secondary refs, runs and comparisons come from the same scratch DAG.
+if not target.netloc and re.match(r"/repos/banodoco/astrid-(?:agent|app)/(git/refs?/heads/|actions/runs/|compare/|commits/)",
                                   target.path):
-    target = target._replace(path=target.path.replace("/repos/banodoco/astrid-agent/",
-                                                      "/repos/banodoco/astrid-dev/", 1))
+    target = target._replace(path=re.sub(r"/repos/banodoco/astrid-(?:agent|app)/",
+                                        "/repos/banodoco/astrid-dev/", target.path, count=1))
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -418,19 +459,50 @@ elif path.startswith("/git/ref/heads/") and method == "GET":
     from urllib.parse import unquote
 
     branch = unquote(path.removeprefix("/git/ref/heads/"))
+    local_ref = state.get("task_refs", {}).get(f"{ref_repository}:{branch}", branch)
     tip = subprocess.check_output(
-        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"],
+        ["git", "rev-parse", "--verify", f"refs/remotes/origin/{local_ref}^{{commit}}"],
         cwd=file.parent / "repo", text=True).strip()
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": tip}}
+elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)) and method == "GET":
+    result = [dict(pull, number=int(number),
+                   html_url=f"https://github.com/banodoco/astrid-dev/pull/{number}")
+              for number, pull in state["pulls"].items()
+              if pull.get("merge_commit_sha") == match[1]]
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "GET":
     import subprocess
 
+    # A commit SHA exists in one repository on GitHub, not in every aliased one.
+    owners = state.get("commit_repositories", {}).get(match[1])
+    if owners and requested_repository.casefold() not in {owner.casefold() for owner in owners}:
+        raise SystemExit("commit unavailable")
     resolved = subprocess.run(["git", "rev-list", "--parents", "-n", "1", match[1] + "^{commit}", "--"],
                               cwd=file.parent / "repo", text=True, capture_output=True)
     if resolved.returncode:
         raise SystemExit("commit unavailable")
     sha, *parents = resolved.stdout.split()
     result = {"sha": sha, "parents": [{"sha": parent} for parent in parents]}
+elif path == "/commits" and method == "GET":
+    import subprocess
+
+    # The commits on main touching one path, newest first, committed no later than `until`.
+    command = ["git", "log", f"-n{size}", "--format=%H", f"refs/remotes/origin/{query['sha'][0]}"]
+    if "until" in query:
+        command.insert(3, f"--until={query['until'][0]}")
+    listed = subprocess.run(command + ["--", *query.get("path", [])],
+                            cwd=file.parent / "repo", text=True, capture_output=True)
+    result = [{"sha": sha} for sha in listed.stdout.split()]
+elif path.startswith("/contents/") and method == "GET":
+    import base64
+    import subprocess
+
+    name = path.removeprefix("/contents/")
+    shown = subprocess.run(["git", "show", f"{query['ref'][0]}:{name}"],
+                           cwd=file.parent / "repo", capture_output=True)
+    if shown.returncode:
+        raise SystemExit("404")
+    result = {"path": name, "type": "file", "encoding": "base64",
+              "content": base64.b64encode(shown.stdout).decode()}
 elif (match := re.fullmatch(r"/branches/(task/.+)", path)) and method == "GET":
     if match[1] not in state.get("branches", {}):
         raise SystemExit("404")
@@ -451,6 +523,14 @@ elif (match := re.fullmatch(r"/git/refs/heads/(.+)", path)) and method == "PATCH
     result = {"ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": payload["sha"]}}
 elif (match := re.fullmatch(r"/actions/runs/(\d+)", path)) and method == "GET":
     result = state["runs"][match[1]]
+elif (match := re.fullmatch(r"/actions/runs/(\d+)/jobs", path)) and method == "GET":
+    result = {"jobs": state.get("jobs", {}).get(match[1], [])[(page-1)*size:page*size]}
+elif (match := re.fullmatch(r"/actions/jobs/(\d+)/logs", path)) and method == "GET":
+    # A job log is plain text, not JSON.
+    sys.stdout.write(state["logs"][match[1]])
+    raise SystemExit(0)
+elif (match := re.fullmatch(r"/pulls/(\d+)/files", path)) and method == "GET":
+    result = state.get("pull_files", {}).get(match[1], [])
 elif (match := re.fullmatch(r"/pulls/(\d+)", path)) and method == "GET":
     result = state["pulls"][match[1]]
 elif (match := re.fullmatch(r"/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})", path)) and method == "GET":
@@ -615,6 +695,237 @@ class DevPlanMergedIntoReleaseTests(unittest.TestCase):
             self.assertIsNone(otto_dev._dev_release_cut(workspace, ctx, "banodoco/astrid-runtime"))
 
 
+class DevPlanCompleteLandingTests(unittest.TestCase):
+    """Plan complete reads astrid-dev records on main and a product plan tip already on the release branch."""
+
+    DEV = "banodoco/astrid-dev"
+    AGENT = "banodoco/astrid-agent"
+    DEV_TIP = "1" * 40
+    AGENT_TIP = "2" * 40
+    RELEASE_TIP = "3" * 40
+    DEV_MERGE = "4" * 40
+    AGENT_MERGE = "5" * 40
+    PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
+
+    def complete(self, prs, *, dev_base="main", product_base="main", release_tip=RELEASE_TIP,
+                 contained=True, cut_contains=False):
+        """Run the plan-complete guard against a two-repository plan record.
+
+        The review row records both repositories; only astrid-dev holds closed
+        task merges, so the product repository's plan tip comes from the review
+        record alone.
+        """
+        import otto_dev
+        from unittest import mock
+
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
+            if pull:
+                repository = pull[1]
+                product = repository == self.AGENT
+                return {
+                    "merged": True,
+                    "merge_commit_sha": self.AGENT_MERGE if product else self.DEV_MERGE,
+                    "head": {"ref": "release/18/plan-137",
+                             "sha": self.AGENT_TIP if product else self.DEV_TIP,
+                             "repo": {"full_name": repository}},
+                    "base": {"ref": product_base if product else dev_base,
+                             "repo": {"full_name": repository}}}
+            if path.endswith("/git/ref/heads/release/18/main"):
+                if release_tip is None:
+                    raise ValueError("branch is gone")
+                return {"ref": "refs/heads/release/18/main",
+                        "object": {"type": "commit", "sha": release_tip}}
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                base = comparison[1] if contained else "9" * 40
+                return {"status": "ahead" if contained else "diverged",
+                        "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/137-demo"),
+            number=137, release=18, repository=self.DEV,
+            branch_record=("banodoco/astrid-dev: release/18/plan-137 into main; "
+                           "banodoco/astrid-agent: release/18/plan-137 into release/18/main"),
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=[SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        reviewed = [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
+        outcome = SimpleNamespace(error=None, calls=calls)
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 1, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record",
+                                  return_value=reviewed), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_cut_contains",
+                                  side_effect=lambda *_: cut_contains) as cut:
+            try:
+                _, _, plan, evidence = otto_dev._dev_complete_state(
+                    SimpleNamespace(root=Path(".")), SimpleNamespace(pr=list(prs)))
+            except ValueError as exc:
+                outcome.error = str(exc)
+            else:
+                outcome.plan, outcome.evidence = plan, evidence
+            outcome.cuts = cut.call_count
+        return outcome
+
+    def test_astrid_dev_records_land_on_main_whatever_the_recorded_cut(self):
+        # The recorded astrid-dev Cut at does not contain the merge, and the
+        # records repository never lands a plan PR on release/<N>/main.
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"])
+        self.assertIsNone(outcome.error)
+        self.assertEqual(outcome.cuts, 0)
+        self.assertIn(f"https://github.com/{self.DEV}/pull/4651", outcome.evidence)
+        self.assertIn("**Status:** done", outcome.plan)
+        self.assertIn(f"**Completion evidence:** {outcome.evidence}", outcome.plan)
+
+    def test_a_product_repository_without_a_plan_pr_needs_its_recorded_tip_on_the_release_branch(self):
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"])
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"https://github.com/{self.AGENT}/compare/{self.AGENT_TIP}...{self.RELEASE_TIP}",
+                      outcome.evidence)
+        self.assertIn(f"/repos/{self.AGENT}/git/ref/heads/release/18/main", outcome.calls)
+
+    def test_a_product_tip_off_the_release_branch_or_a_missing_release_branch_is_refused(self):
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], contained=False)
+        self.assertEqual(outcome.error,
+                         f"{self.AGENT}: R: reviewed head {self.AGENT_TIP} is not on release/18/main")
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], release_tip=None)
+        self.assertEqual(outcome.error,
+                         f"{self.AGENT}: no release/18/main holds the plan's work")
+
+    def test_the_records_repository_still_needs_its_merged_plan_pr(self):
+        outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
+                                product_base="release/18/main")
+        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+
+    def test_a_product_plan_pr_still_lands_on_the_release_branch(self):
+        prs = [f"https://github.com/{self.DEV}/pull/4651",
+               f"https://github.com/{self.AGENT}/pull/1042"]
+        self.assertIsNone(self.complete(prs, product_base="release/18/main").error)
+        outcome = self.complete(prs)
+        self.assertEqual(
+            outcome.error,
+            f"{self.AGENT}: plan PR is not merged from release/18/plan-137 into release/18/main")
+
+    def test_plan_landing_names_main_for_records_and_standalone_plans(self):
+        import otto_dev
+
+        ctx = SimpleNamespace(release=18, repository=self.DEV)
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.DEV, "release/18/plan-137"), "main")
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.AGENT, "release/18/plan-137"),
+                         "release/18/main")
+        self.assertEqual(otto_dev._dev_plan_landing(ctx, self.AGENT, "project/137-demo"), "main")
+
+
+class DevRetainedScratchTests(unittest.TestCase):
+    def setUp(self):
+        import otto_dev as dev
+        from unittest.mock import patch
+
+        self.dev = dev
+        self.repo, self.branch, self.sha = "banodoco/astrid-agent", "proof/116/combined", "a" * 40
+        self.ctx = SimpleNamespace(number=116, release=17, workspace=None, repository="banodoco/astrid-dev",
+                                   branch_record=f"{self.repo}: release/17/plan-116")
+        self.row = SimpleNamespace(task_id="D-1", progress="[ ] holder: worker-1")
+        self.message = SimpleNamespace(from_role="worker", from_session="worker-1", run="plan-run", message_type="READY-PROOF")
+        self.board = {"number": 123}
+        self.run = dict(head_branch=self.branch, head_sha=self.sha, head_repository={"full_name": self.repo},
+                        status="completed", conclusion="success", path=".github/workflows/focused-proof.yml")
+        self.url = f"https://github.com/{self.repo}/actions/runs/123"
+        self.ready = f"READY-PROOF D-1 {self.repo} {self.branch} {self.sha} tests passed {self.url} claims left: CI"
+        self.args = SimpleNamespace(ready_proof="https://github.com/banodoco/astrid-dev/issues/123#issuecomment-6",
+                                    run=self.url, branch_retained=True)
+        self.comments = [{"id": 5, "body": "type: STATUS\n\n<!-- otto:plan:116:task:D-1:holder:worker-1 -->"},
+                         {"id": 6, "body": self.ready}]
+        for name, value in (("_dev_comments", self.comments), ("_dev_board_run", "plan-run"),
+                            ("_dev_parse_message", self.message), ("_dev_remote_tip", self.sha),
+                            ("_dev_api", self.run)):
+            self.enterContext(patch.object(dev, name, return_value=value))
+
+    def close(self):
+        self.message.body = self.comments[1]["body"]
+        return self.dev._dev_close_scratch(self.ctx, self.board, self.row, self.repo, self.sha, self.args)
+
+    def test_requires_card_plan_holder_and_live_reservation(self):
+        self.assertEqual(self.close(), self.url)
+        for old, new in (("D-1 ", ""), ("D-1", "D-2"), ("proof/116/", "proof/115/"),
+                         ("proof/116/", "task/116/"), (self.repo, "banodoco/astrid-app"),
+                         (self.sha, "b" * 40), ("runs/123", "runs/456")):
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                self.comments[1]["body"] = self.ready.replace(old, new)
+                self.close()
+        self.comments[1]["body"] = self.ready
+        self.message.from_session = "different-holder"
+        with self.assertRaisesRegex(ValueError, "recorded holder"):
+            self.close()
+        self.message.from_session = "worker-1"
+        self.comments.append({"id": 7, "body": "type: RELEASE\n\nRELEASE D-1 holder: worker-1"})
+        with self.assertRaisesRegex(ValueError, "recorded holder"):
+            self.close()
+
+    def test_refuses_missing_or_moved_branch_and_mismatched_run(self):
+        for tip in (None, "b" * 40):
+            self.dev._dev_remote_tip.return_value = tip
+            with self.subTest(tip=tip), self.assertRaisesRegex(ValueError, "live tip"):
+                self.close()
+        self.dev._dev_remote_tip.return_value = self.sha
+        for changes in (dict(head_branch="other"), dict(head_sha="b" * 40), dict(status="in_progress"),
+                        dict(conclusion="failure"), dict(path="other.yml"), dict(head_repository=None)):
+            self.dev._dev_api.return_value = {**self.run, **changes}
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "green focused proof"):
+                self.close()
+
+    def test_rejects_other_board_or_task_sha_and_keeps_task_accept_strict(self):
+        self.args.task_sha = "b" * 40
+        with self.assertRaisesRegex(ValueError, "exact merged commit"):
+            self.close()
+        self.args.task_sha = self.sha
+        self.args.ready_proof = self.args.ready_proof.replace("issues/123", "issues/124")
+        with self.assertRaisesRegex(ValueError, "recorded plan board"):
+            self.close()
+        self.assertFalse(self.dev._dev_names_task_branch(self.ctx, self.row, self.branch))
+
+
+class DevDependsRangeTests(unittest.TestCase):
+    # Plan 38's landing card depends on "38-01 to 38-09": "to" was read as prose, so the card
+    # stayed READY "(check by hand: to)" and the cards between the ends were never checked.
+    def dependencies(self, depends, ids):
+        from otto_dev import _dev_dependencies
+
+        rows = [SimpleNamespace(task_id=card, depends_on="—") for card in ids]
+        row = SimpleNamespace(task_id="X-L", depends_on=depends)
+        ctx = SimpleNamespace(rows=rows + [row])
+        prose = []
+        cards = [dep.task_id for dep in _dev_dependencies(ctx, row, prose)]
+        return cards, prose
+
+    def test_a_range_names_every_card_between_its_ends(self):
+        ids = ["38-00", "38-01", "38-02", "38-03", "38-05", "38-09", "38-10", "38-RS", "38-L1"]
+        self.assertEqual(self.dependencies("38-01 to 38-09", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09"], []))
+        self.assertEqual(self.dependencies("38-01 to 38-09, 38-RS, 38-L1", ids),
+                         (["38-01", "38-02", "38-03", "38-05", "38-09", "38-RS", "38-L1"], []))
+        self.assertEqual(self.dependencies("SR-1 through SR-3", ["SR-1", "SR-2", "SR-3", "SR-4"]),
+                         (["SR-1", "SR-2", "SR-3"], []))
+        self.assertEqual(self.dependencies("R1.2\u2013R1.4", ["R1.1", "R1.2", "R1.3", "R1.4"]),
+                         (["R1.2", "R1.3", "R1.4"], []))
+        self.assertEqual(self.dependencies("SP-9 to SP-11", ["SP-9", "SP-10", "SP-11", "SP-12"]),
+                         (["SP-9", "SP-10", "SP-11"], []))
+        self.assertEqual(self.dependencies("R1.1 to R1.2 where they receive an item", ["R1.1", "R1.2"]),
+                         (["R1.1", "R1.2"], ["where they receive an item"]))
+
+    def test_a_range_whose_ends_are_not_cards_stays_prose(self):
+        self.assertEqual(self.dependencies("RN-1 to RN-3", ["RN-1", "RN-2"]),
+                         (["RN-1"], ["to RN-3"]))
+        self.assertEqual(self.dependencies("lines 1 to 9", ["RN-1"]), ([], ["lines 1 to 9"]))
+
+
 class DevLaneBoardTitleTests(unittest.TestCase):
     """A plan that joined a lane keeps the release board it started on, through its recorded link."""
 
@@ -644,6 +955,302 @@ class DevLaneBoardTitleTests(unittest.TestCase):
         self.assertEqual(self.board("board: release 17 plan 126", lane=False), 3162)
         with self.assertRaisesRegex(ValueError, "does not resolve to the canonical board"):
             self.board("board: lane h3 plan 126", lane=False)
+
+
+class DevBoardReferenceTests(unittest.TestCase):
+    """Outside a lane, a plan's board link comes from inputs.md: the `Board:` field, else the
+    link Run start labels as the board, else Run start's bare links (Plan 124, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def reference(self, run_start, board=None):
+        import otto_dev
+
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=124, lane=None,
+                              inputs=inputs, run_start=run_start)
+        return otto_dev._dev_board_reference(ctx)
+
+    def test_run_start_link_labelled_as_the_board_wins_over_where_the_plan_reports(self):
+        run_start = (f"**Go:** Owner. [Lead GO]({self.ISSUES}2686#issuecomment-7383909372). "
+                     f"The replacement uses #2757's HANDOVER. Board [#2757]({self.ISSUES}2757); "
+                     f"reports to [#2696]({self.ISSUES}2696). **Workers:** none.")
+        self.assertEqual(self.reference(run_start), 2757)
+        self.assertEqual(self.reference(f"Plan 79's board is [#3240]({self.ISSUES}3240); "
+                                        f"lane STATUS stays on [#2795]({self.ISSUES}2795)."), 3240)
+
+    def test_the_board_field_wins_over_run_start_links(self):
+        run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        self.assertEqual(self.reference(run_start, board=f"{self.ISSUES}3300"), 3300)
+
+    def test_one_bare_link_still_names_the_board_and_two_unlabelled_links_stay_ambiguous(self):
+        import otto_dev
+
+        self.assertEqual(self.reference(f"Lead go on [#2696]({self.ISSUES}2696)."), 2696)
+        self.assertIsNone(self.reference(f"Ruling [here]({self.ISSUES}2696#issuecomment-1)."))
+        for run_start in (f"[#2757]({self.ISSUES}2757) and [#2696]({self.ISSUES}2696)",
+                          f"Board [#2757]({self.ISSUES}2757); board [#2696]({self.ISSUES}2696)"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError, "ambiguous recorded manager board link"):
+                self.reference(run_start)
+            # Still a ValueError, so every write command refuses it as before.
+            with self.assertRaises(ValueError):
+                self.reference(run_start)
+
+
+class DevLabelledBoardTests(unittest.TestCase):
+    """A plan outside a lane whose inputs.md labels its board link may use another board of its
+    release (Plan 124 on #2757 `board: release 17 qualifier`, Lead, 13 Dec 2026)."""
+
+    ISSUES = "https://github.com/banodoco/astrid-dev/issues/"
+
+    def board(self, title, run_start=None, board=None):
+        import otto_dev
+        from unittest import mock
+
+        if run_start is None:
+            run_start = f"Board [#2757]({self.ISSUES}2757); reports to [#2696]({self.ISSUES}2696)."
+        inputs = f"**Run start:** {run_start}\n" + (f"- **Board:** {board}\n" if board else "")
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", release=17, number=124, lane=None,
+                              path=Path("plans/124-release-17-qualification"),
+                              inputs=inputs, run_start=run_start)
+        issue = {"number": 2757, "title": title, "state": "open"}
+        with mock.patch.object(otto_dev, "_dev_api", return_value=issue):
+            return otto_dev._dev_board(ctx)["number"]
+
+    def test_a_labelled_board_of_the_same_release_is_accepted(self):
+        self.assertEqual(self.board("board: release 17 qualifier"), 2757)
+        self.assertEqual(self.board("board: release 17 qualifier", run_start="Go: owner.",
+                                    board=f"{self.ISSUES}2757"), 2757)
+        self.assertEqual(self.board("board: release 17 plan 124"), 2757)
+
+    def test_a_labelled_board_of_another_release_is_refused(self):
+        import otto_dev
+
+        for title in ("board: release 16 qualifier", "board: release 170 qualifier", "board: lane h3 plan 124",
+                      "Release 17 qualification notes"):
+            with self.assertRaisesRegex(otto_dev._DevBoardError,
+                                        "does not resolve to the canonical board"):
+                self.board(title)
+
+    def test_an_unlabelled_link_still_needs_the_canonical_title(self):
+        import otto_dev
+
+        run_start = f"Lead go on [#2757]({self.ISSUES}2757)."
+        self.assertEqual(self.board("board: release 17 plan 124", run_start=run_start), 2757)
+        with self.assertRaisesRegex(otto_dev._DevBoardError, "does not resolve to the canonical board"):
+            self.board("board: release 17 qualifier", run_start=run_start)
+
+
+class DevOutsideLaneDispatcherTests(unittest.TestCase):
+    """A plan with no lane of its own also takes the dispatcher named on a lane brief's Dispatcher
+    line that lists its number (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Only the
+    dispatcher role: the plan's manager keeps its rights and manager-only actions stay refused."""
+
+    def setUp(self):
+        from tempfile import TemporaryDirectory
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "releases").mkdir()
+        (self.root / "releases" / "17.md").write_text("# Release 17\n\n**Release lead:** `release-17-lead`\n",
+                                                     encoding="utf-8")
+        run_start = "**Go:** owner. **Accountable:** `r17-qualifier`. **Workers:** none."
+        self.ctx = SimpleNamespace(workspace=SimpleNamespace(root=self.root), lane=None, number=124,
+                                   release=17, inputs=f"**Run start:** {run_start}\n", plan="",
+                                   run_start=run_start)
+
+    def brief(self, lane, session, plans, release=16):
+        path = self.root / "releases" / str(release) / "briefs" / f"{lane}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# Lane {lane}\n\n**Lane:** {lane}\n**Releases:** {release}, continuing in 17\n\n"
+                        f"## Roles\n\n- **Orchestrator:** `{lane}-orchestrator`.\n"
+                        f"- **Dispatcher:** `{session}` (on Cloud). Plans: {plans} (QJ-1 only). "
+                        "At most 6 open writers and 4 new starts per tick.\n\n## Standing rulings\n",
+                        encoding="utf-8")
+
+    def role(self, session):
+        import otto_dev
+
+        return otto_dev._dev_task_claim_role(self.ctx, SimpleNamespace(session=session, holder="w-1"))
+
+    def require(self, role, session):
+        import otto_dev
+
+        return otto_dev._dev_require_role(self.ctx.workspace, self.ctx, role, session)
+
+    def test_a_listed_lane_dispatcher_claims_and_the_manager_still_does(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 35, and 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("dependable-orchestrator"), "dispatcher")
+        self.assertEqual(self.require("dispatcher", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.role("r17-qualifier"), "manager")
+        self.assertEqual(self.require("manager", "r17-qualifier"), "r17-qualifier")
+        # Only the dispatcher role: no manager, orchestrator or lead right comes with it.
+        for role in ("manager", "orchestrator", "lead"):
+            with self.assertRaisesRegex(ValueError, f"is not recorded for role {role}"):
+                self.require(role, "dependable-orchestrator")
+
+    def test_an_unlisted_session_is_refused(self):
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("h3", "h3-orchestrator", "66, 67")
+        self.assertEqual(self.role("h3-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "'h3-orchestrator' is not recorded for role manager"):
+            self.require(self.role("h3-orchestrator"), "h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role dispatcher"):
+            self.require("dispatcher", "h3-orchestrator")
+
+    def test_a_near_number_does_not_list_the_plan(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 1240")
+        self.brief("h3", "h3-orchestrator", "12, 24 and 1124")
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"), set())
+        self.assertEqual(self.role("dependable-orchestrator"), "manager")
+        with self.assertRaisesRegex(ValueError, "is not recorded for role manager"):
+            self.require("manager", "dependable-orchestrator")
+
+    def test_two_lanes_listing_the_plan_refuse_as_ambiguous(self):
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        self.brief("core", "core-orchestrator", "9, 124", release=17)
+        for call in (lambda: otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"),
+                     lambda: self.role("dependable-orchestrator"),
+                     lambda: self.role("r17-qualifier")):
+            with self.assertRaisesRegex(ValueError, "ambiguous dispatcher for plan 124"):
+                call()
+
+    def test_old_deployer_spellings_still_resolve(self):
+        # A brief written before the rename keeps the Deployer label, and callers may
+        # still pass the old role spelling; both resolve to the dispatcher.
+        import otto_dev
+
+        self.brief("dependable", "dependable-orchestrator", "31, 124")
+        path = self.root / "releases" / "16" / "briefs" / "dependable.md"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        self.assertEqual(self.role("dependable-orchestrator"), "dispatcher")
+        self.assertEqual(self.require("dispatcher", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(self.require("deployer", "dependable-orchestrator"), "dependable-orchestrator")
+        self.assertEqual(otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "deployer"),
+                         otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"))
+
+
+class DevDirectModeClaimTests(unittest.TestCase):
+    """**Execution mode:** direct in a lane brief's Roles lets that brief's recorded
+    orchestrator satisfy the manager guard for task claim on its own lane's plans —
+    and nothing wider: another lane's orchestrator, a non-direct lane, and a brief
+    recording both direct mode and a Dispatcher line all stay refused."""
+
+    def ctx(self, orchestrator, number=135, *, direct=True, dispatcher=False,
+            manager=False, extra_roles=""):
+        roles = f"- **Orchestrator:** `{orchestrator}`.\n"
+        if direct:
+            roles += "- **Execution mode:** direct — the orchestrator holds the manager duties.\n"
+        if manager:
+            roles += f"- **Manager:** Plan {number} `manager-{number}`.\n"
+        if dispatcher:
+            roles += f"- **Dispatcher:** `lane-dispatcher`. Plans: {number}.\n"
+        roles += extra_roles
+        text = (f"# Lane brief — fixture\n\n**Lane:** fixture\n"
+                f"**Orchestrator:** mailbox `{orchestrator}`\n\n## Roles\n\n{roles}\n"
+                "## Standing rulings\n")
+        return SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")),
+            lane={"lane": "fixture", "plans": [{"label": "Plan", "path": "p", "release": 18}]},
+            lane_text=text, number=number, release=18,
+            path=Path(f"plans/{number}-fixture"), repository="banodoco/astrid-dev")
+
+    def guard(self, ctx, session):
+        import otto_dev
+        from unittest import mock
+
+        args = SimpleNamespace(plan=str(ctx.number), session=session, holder="worker-1",
+                               card="D-1")
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx):
+            return otto_dev._dev_task_claim_role_guard(ctx.workspace, args)
+
+    def test_own_lane_orchestrator_satisfies_the_manager_claim_guard(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator")
+        self.assertTrue(otto_dev._dev_direct_mode(ctx))
+        self.assertEqual(otto_dev._dev_task_claim_role(
+            ctx, SimpleNamespace(session="fixes-orchestrator", holder="worker-1")), "manager")
+        self.assertEqual(self.guard(ctx, "fixes-orchestrator"), [])
+        # The release guard reads the same recorded orchestrator.
+        self.assertEqual(otto_dev._dev_release_role(ctx.workspace, ctx, "fixes-orchestrator"),
+                         "orchestrator")
+
+    def test_another_lanes_orchestrator_is_refused_on_this_lanes_plan(self):
+        import otto_dev
+
+        ctx = self.ctx("agent-green-orchestrator", number=91)
+        with self.assertRaisesRegex(ValueError, "'fixes-orchestrator' is not recorded for role manager"):
+            self.guard(ctx, "fixes-orchestrator")
+        self.assertEqual(self.guard(ctx, "agent-green-orchestrator"), [])
+
+    def test_a_non_direct_lane_is_unchanged(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator", direct=False)
+        self.assertFalse(otto_dev._dev_direct_mode(ctx))
+        with self.assertRaisesRegex(ValueError, "'fixes-orchestrator' is not recorded for role manager"):
+            self.guard(ctx, "fixes-orchestrator")
+
+    def test_direct_mode_with_a_dispatcher_line_is_not_direct(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator", dispatcher=True)
+        self.assertFalse(otto_dev._dev_direct_mode(ctx))
+        with self.assertRaisesRegex(ValueError, "is not recorded for role dispatcher"):
+            self.guard(ctx, "fixes-orchestrator")
+        # The recorded dispatcher still passes its own guard.
+        self.assertEqual(self.guard(ctx, "lane-dispatcher"), [])
+
+    def test_only_one_direct_line_in_roles_records_direct_mode(self):
+        from records import lane_direct_mode
+
+        one = "## Roles\n\n- **Execution mode:** direct — itself.\n\n## Standing rulings\n"
+        self.assertTrue(lane_direct_mode(one))
+        self.assertFalse(lane_direct_mode(one.replace("direct", "dispatcher")))
+        # A second line outside Roles is prose, not a second recording.
+        self.assertTrue(lane_direct_mode(
+            one + "\n## Context\n\n- **Execution mode:** direct.\n"))
+        self.assertFalse(lane_direct_mode(one.replace(
+            "- **Execution mode:** direct — itself.\n",
+            "- **Execution mode:** direct — itself.\n- **Execution mode:** direct — itself.\n")))
+
+    def test_direct_mode_with_a_recorded_manager_keeps_the_manager_guard(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator", manager=True)
+        self.assertTrue(otto_dev._dev_direct_mode(ctx))
+        self.assertFalse(otto_dev._dev_direct_orchestrator(
+            ctx.workspace, ctx, "fixes-orchestrator"))
+        with self.assertRaisesRegex(ValueError, "'fixes-orchestrator' is not recorded for role manager"):
+            self.guard(ctx, "fixes-orchestrator")
+        # The recorded manager still passes the normal guard.
+        self.assertEqual(self.guard(ctx, "manager-135"), [])
+
+    def test_a_dispatcher_line_lane_dispatcher_returns_none_is_not_direct(self):
+        import otto_dev
+
+        variants = {
+            "duplicate": ("- **Dispatcher:** `lane-dispatcher`. Plans: 135.\n"
+                          "- **Dispatcher:** `second-dispatcher`. Plans: 135.\n"),
+            "malformed": "- **Dispatcher:** lane-dispatcher, plans to be named.\n",
+            "duplicate_deployer": ("- **Deployer:** `lane-dispatcher`. Plans: 135.\n"
+                                   "- **Deployer:** `second-dispatcher`. Plans: 135.\n"),
+        }
+        for shape, lines in variants.items():
+            with self.subTest(shape=shape):
+                ctx = self.ctx("fixes-orchestrator", extra_roles=lines)
+                self.assertIsNone(otto_dev._dev_dispatcher(ctx))
+                self.assertFalse(otto_dev._dev_direct_mode(ctx))
+                with self.assertRaisesRegex(ValueError, "is not recorded for role manager"):
+                    self.guard(ctx, "fixes-orchestrator")
 
 
 class DevReleaseBranchHeadTests(unittest.TestCase):
@@ -711,6 +1318,21 @@ class DevCarriedPlanBranchTests(unittest.TestCase):
                               path=Path("/repo/plans") / plan, repository="banodoco/astrid-dev")
         with mock.patch.object(release_carry, "moves", return_value=(entries, [])):
             return otto_dev._dev_branch_pairs(ctx)
+
+    def test_a_rows_from_record_marks_only_its_named_cards_as_carried(self):
+        import otto_dev
+        import release_carry
+        from unittest import mock
+
+        folder = "93-comfyui-desktop-and-existing-environments"
+        page = ("# Release 17\n\n## Included plans\n\n"
+                f"- [Plan 93](../plans/{folder}/plan.md) — (rows from Release 16: CD-3, CD-4) carry\n")
+        ctx = SimpleNamespace(workspace=SimpleNamespace(root=Path("/repo")),
+                              path=Path("plans") / folder, release=17)
+        with mock.patch.object(release_carry, "moves", return_value=([], [])), \
+                mock.patch.object(release_carry, "open_pages", return_value={17: page}):
+            self.assertEqual(otto_dev._dev_carried_card_releases(ctx, SimpleNamespace(task_id="CD-3")), {16})
+            self.assertEqual(otto_dev._dev_carried_card_releases(ctx, SimpleNamespace(task_id="CD-5")), set())
 
     def test_a_carried_plan_names_the_plan_branch_of_the_release_it_came_from(self):
         self.assertEqual(self.pairs("release/16/plan-79"), {"banodoco/astrid-agent": "release/16/plan-79"})
@@ -896,7 +1518,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                      "agent/roles/manager/review.md#steps"),
                     "review-verdict": "agent/roles/manager/review.md#the-reviewer-brief",
                     "submit": "agent/roles/orchestrator/codex-cloud-sessions.md#establish-the-mailbox",
-                    "task-release": "agent/roles/deployer.md#responsibilities",
+                    "task-release": "agent/roles/dispatcher.md#responsibilities",
                     "plan-complete": "agent/shared/workstreams/land.md#record-plan-completion",
                     "plan-move": "agent/shared/workstreams/move-to-release.md#steps",
                 }
@@ -1207,6 +1829,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         ready = self.ready_proof("D-1", self.WORKER, head)
         return head, merge, ready
 
+    def change_lane(self, run=None):
+        """The plan changes lanes: the board it was recorded on keeps its posts and a new board is
+        recorded, as Plan 35 went from `board: lane dependable plan 35` #2847 to `board: lane fixes
+        plan 35` #4942. `run` is the new board's run, when the old board's is not kept. Returns
+        (old board number, new board number)."""
+        state = self.state()
+        old, = [issue for issue in state["issues"]
+                if issue["title"] == f"board: release 17 plan {self.plan}"]
+        old["title"] = f"board: lane dependable plan {self.plan}"
+        new = dict(old, number=state["next_issue"], title=f"board: release 17 plan {self.plan}")
+        if run:
+            new["body"] = re.sub(r"(?m)^run: \S+$", f"run: {run}", new["body"])
+        state["next_issue"] += 1
+        state["issues"].append(new)
+        state["comments"][str(new["number"])] = []
+        self.set_state(state)
+        self.inputs.write_text(self.inputs.read_text(encoding="utf-8").replace(
+            f"/issues/{old['number']}", f"/issues/{new['number']}"), encoding="utf-8")
+        return old["number"], new["number"]
+
     def test_close_short_form_with_an_actions_run_on_the_merge(self):
         # The contract: --merge and --run, nothing else. The task branch is
         # gone, so the task commit comes from the READY-PROOF's first full SHA.
@@ -1224,6 +1866,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, "
                       "claims left: none stated, branch deleted", closed)
         self.assertIn(f"from_session: {self.MANAGER}", closed)
+
+    def test_submit_and_close_retained_scratch_proof(self):
+        self.define(two_tasks=True)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        _, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        branch = f"proof/{int(self.plan)}/combined-123"
+        self.git("update-ref", f"refs/remotes/origin/{branch}", merge)
+        state = self.state()
+        self.actions_job(state, "90013", merge)
+        state["runs"]["90013"].update(head_branch=branch, path=".github/workflows/focused-proof.yml",
+                                      head_repository={"full_name": self.REPOSITORY})
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/90013"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF D-1 {self.REPOSITORY} {branch} {merge}\n"
+                     f"1 passed {run}\nclaims left: full CI", "combined-proof")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        ready = self.state()["comments"][str(self.board)][-1]["html_url"]
+        args = (self.plan, "D-1", "--merge", merge, "--run", run, "--ready-proof", ready,
+                "--branch-retained", "--claims-left", "full CI")
+        self.refused("requires --branch-retained", "task-close",
+                     *(arg for arg in args if arg != "--branch-retained"), "--task-sha", merge)
+        self.accepted("task-close", *args)
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"claims left: full CI, branch retained at {merge}", closed)
+        self.assertNotIn("branch deleted", closed)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {run}; claims left: full CI",
+                      self.tasks.read_text(encoding="utf-8"))
+        dry = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                          "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
 
     def test_close_refuses_a_run_that_did_not_run_on_the_merge(self):
         head, merge, ready = self.closable()
@@ -1298,6 +1973,495 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("merge is not on the recorded plan branch", "task-close",
                      self.plan, "D-1", "--merge", unrelated, "--ready-proof", ready, "--run", other)
 
+    def direct_landing(self, *, plan_branch=True, two_tasks=False):
+        """D-1 landed by its own PR straight onto release/17/main: a squash of the PR head, with
+        the PR's CI run on that head. With plan_branch=False the plan records no plan branch at
+        all (Plan 124's shape) and the closing orchestrator is the one of the lane brief whose
+        Dispatcher line lists the plan. With two_tasks, D-2 depends on D-1."""
+        self.define(two_tasks=two_tasks)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        file = self.root / "wf3-direct.py"
+        file.write_text("# landed by its own PR\n", encoding="utf-8")
+        self.git("add", "wf3-direct.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-direct.py")
+        head = self.git("commit-tree", tree, "-p", self.base, "-m", "direct PR head")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "direct PR squash landing")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # The plan branch has moved on by itself; the landing never touched it.
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", self.git(
+            "commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+            "-m", "plan branch work"))
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        state = self.state()
+        state["pulls"]["21"] = {
+            "number": 21, "merged": True, "merged_at": "2026-12-13T21:13:12Z", "state": "closed",
+            "merge_commit_sha": landed, "title": "D-1 direct landing", "body": "",
+            "head": {"ref": "release/17/d-1", "sha": head, "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "release/17/main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.actions_job(state, "90021", head)
+        self.set_state(state)
+        if not plan_branch:
+            inputs = self.inputs.read_text(encoding="utf-8")
+            recorded = f"- **Release and landing:** {self.REPOSITORY}: {self.plan_branch} into main\n"
+            self.assertIn(recorded, inputs)
+            self.inputs.write_text(inputs.replace(recorded, (
+                f"- **Release and landing:** records by {self.REPOSITORY} PR to main; product "
+                "release branches release/17/main, Lead controls landing\n")), encoding="utf-8")
+            self.invoke("plan-ready", self.plan)
+            briefs = self.releases / "16" / "briefs"
+            briefs.mkdir(parents=True, exist_ok=True)
+            (briefs / "dp.md").write_text(
+                "# Lane dp\n\n**Lane:** dp\n**Releases:** 16, continuing in 17\n"
+                "**Orchestrator:** mailbox `dp-orchestrator`\n\n"
+                "## Roles\n\n- **Orchestrator:** `dp-orchestrator`. It may cut plan branches and "
+                "merge a task into its plan branch.\n"
+                f"- **Deployer:** `dp-orchestrator` (on Cloud). Plans: 31, and {int(self.plan)} "
+                "(D-1 only). At most 6 open writers and 4 new starts per tick.\n\n"
+                "## Standing rulings\n", encoding="utf-8")
+        return head, landed, ready
+
+    def direct_args(self, landed, ready, *, pull="21", run="90021", actor=("--as", "lead")):
+        session = self.LEAD if actor[-1] == "lead" else "dp-orchestrator"
+        return (self.plan, "D-1", "--merge", landed,
+                "--pr", f"https://github.com/{self.REPOSITORY}/pull/{pull}",
+                "--run", f"https://github.com/{self.REPOSITORY}/actions/runs/{run}",
+                "--ready-proof", ready, "--claims-left", "none", *actor, "--session", session)
+
+    def test_close_accepts_a_direct_release_main_landing(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        # Without --pr the same merge is still held to the plan branch.
+        without = tuple(part for part in args[:-4] if not part.endswith("/pull/21") and part != "--pr")
+        self.refused("merge is not on the recorded plan branch", "task-close", *without)
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/90021"
+        self.assertIn(f"[x] merged {landed}; READY-PROOF {ready}; proof {proof}; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, claims left: "
+                      f"none, landed by PR https://github.com/{self.REPOSITORY}/pull/21 into "
+                      "release/17/main, branch deleted", closed)
+        self.assertIn(f"from_session: {self.LEAD}", closed)
+
+    def test_close_direct_landing_refuses_a_merge_on_another_branch(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        # The PR names the merge, but release/17/main does not hold it.
+        elsewhere = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "release main moved elsewhere")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", elsewhere)
+        self.refused(f"merge is not on {self.REPOSITORY}:release/17/main", "task-close", *args)
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # A merge the PR did not make is refused even when it is on the branch.
+        state = self.state()
+        state["pulls"]["21"]["merge_commit_sha"] = elsewhere
+        self.set_state(state)
+        self.refused("is not the merge commit of", "task-close", *args)
+
+    def test_close_direct_landing_refuses_a_pr_not_based_on_release_main(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        for base in ("main", "release/16/main", f"release/17/plan-{self.plan}"):
+            state = self.state()
+            state["pulls"]["21"]["base"]["ref"] = base
+            self.set_state(state)
+            self.refused(f"targeted {base}, not {self.REPOSITORY}:release/17/main", "task-close", *args)
+
+    def test_close_direct_landing_refuses_an_unmerged_pr(self):
+        head, landed, ready = self.direct_landing()
+        args = self.direct_args(landed, ready)
+        state = self.state()
+        state["pulls"]["21"].update(merged=False, merged_at=None, state="open")
+        self.set_state(state)
+        self.refused("pull/21 is not merged", "task-close", *args)
+        state["pulls"]["21"].update(state="closed")
+        self.set_state(state)
+        self.refused("pull/21 is not merged", "task-close", *args)
+
+    def test_close_direct_landing_keeps_the_run_actor_and_proof_checks(self):
+        head, landed, ready = self.direct_landing()
+        state = self.state()
+        self.actions_job(state, "90022", self.base)
+        self.set_state(state)
+        self.refused("neither the PR head", "task-close", *self.direct_args(landed, ready, run="90022"))
+        receipt = self.append_receipt(f"PROOF {landed}: 1 passed")
+        args = list(self.direct_args(landed, ready))
+        args[args.index("--run") + 1] = receipt
+        self.refused("--run for a direct release-main landing must be", "task-close", *args)
+        self.refused("closed only by the lane brief's orchestrator", "task-close",
+                     *self.direct_args(landed, ready, actor=("--as", "manager")))
+        args = list(self.direct_args(landed, ready))
+        args[-1] = self.MANAGER
+        self.refused(f"closed only by the recorded lead (recorded: {self.LEAD})", "task-close", *args)
+        # A plan with its own non-lane record names no orchestrator who may close.
+        self.refused("lane brief does not name the orchestrator as a task merge authority", "task-close",
+                     *self.direct_args(landed, ready, actor=("--as", "orchestrator")))
+        self.refused("--as lead closes only a direct release-main landing", "task-close",
+                     self.plan, "D-1", "--merge", landed, "--run",
+                     f"https://github.com/{self.REPOSITORY}/actions/runs/90021",
+                     "--ready-proof", ready, "--as", "lead", "--session", self.LEAD)
+        # The READY-PROOF's commit must still be what the PR merged.
+        other = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "another head")
+        state = self.state()
+        state["pulls"]["21"]["head"]["sha"] = other
+        self.actions_job(state, "90021", other)
+        self.set_state(state)
+        self.refused(f"merge {landed} contains none of", "task-close", *self.direct_args(landed, ready))
+
+    def test_close_accepts_a_direct_landing_of_a_plan_with_no_plan_branch(self):
+        head, landed, ready = self.direct_landing(plan_branch=False)
+        args = self.direct_args(landed, ready, actor=("--as", "orchestrator"))
+        self.refused("plan branch is not explicitly recorded", "task-close",
+                     *(part for part in args if not part.endswith("/pull/21") and part != "--pr"))
+        refused = list(args)
+        refused[-1] = "other-orchestrator"
+        self.refused("closed only by the recorded orchestrator (recorded: dp-orchestrator)",
+                     "task-close", *refused)
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn(f"[x] merged {landed}; READY-PROOF {ready};", self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"landed by PR https://github.com/{self.REPOSITORY}/pull/21 into release/17/main",
+                      closed)
+        self.assertIn("from: dp-orchestrator\n", closed)
+
+    def test_a_dependency_on_a_direct_release_main_landing_counts(self):
+        # Plan 70 LAND-1 closed by `task close --pr` (astrid-agent PR #796 into release/17/main), so
+        # its merge is on release/17/main, never on its plan branch, and its proof ran on the PR
+        # head. A card depending on it met "dependency merge is not on the recorded plan branch".
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.accepted("task-close", *self.direct_args(landed, ready))
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # check_upstream reads the same verification: the landing it names is the merge on
+        # release/17/main, which a downstream base must still contain.
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        row = dev._dev_task_row(ctx, "D-1")
+        board = dev._dev_board(ctx)
+        run = dev._dev_board_run(ctx.workspace, board)
+        self.assertEqual(dev._dev_dependency_merge(ctx, row, board, run),
+                         ((self.REPOSITORY.casefold(), landed),))
+
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {landed}" in c["body"].splitlines())
+        written = post["body"]
+        self.assertIn("from: lead\n", written)
+        # The Lead closes only a direct landing: without that clause its MERGED post is no closure.
+        post["body"] = re.sub(r"landed by PR \S+ into release/17/main, ", "", written)
+        self.assertNotEqual(post["body"], written)
+        self.set_state(state)
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+        # Refused: the landing recorded into another release's main branch.
+        post["body"] = written.replace("into release/17/main, ", "into release/16/main, ", 1)
+        self.assertNotEqual(post["body"], written)
+        self.set_state(state)
+        self.refused("landed into release/16/main, not Plan", "task-claim", *claim)
+        post["body"] = written
+        self.set_state(state)
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # Refused: the recorded PR did not make this merge.
+        other = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                         "-p", self.base, "-m", "another landing")
+        state["pulls"]["21"]["merge_commit_sha"] = other
+        self.set_state(state)
+        self.refused("is not the merge commit of", "task-claim", *claim)
+        state["pulls"]["21"]["merge_commit_sha"] = landed
+        self.set_state(state)
+        # Refused: release/17/main no longer holds the merge.
+        self.git("update-ref", "refs/remotes/origin/release/17/main", other)
+        self.refused(f"merge is not on {self.REPOSITORY}:release/17/main", "task-claim", *claim)
+        self.git("update-ref", "refs/remotes/origin/release/17/main", landed)
+        # Refused: a PR not based on release/17/main.
+        state["pulls"]["21"]["base"]["ref"] = f"release/17/plan-{self.plan}"
+        self.set_state(state)
+        self.refused("not on the recorded plan branch, and its recorded direct release-main "
+                     "landing does not verify", "task-claim", *claim)
+        state["pulls"]["21"]["base"]["ref"] = "release/17/main"
+        self.set_state(state)
+        result = self.accepted("task-claim", *claim)
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
+
+    def test_a_dependency_on_a_direct_landing_of_a_plan_with_no_plan_branch_counts(self):
+        head, landed, ready = self.direct_landing(plan_branch=False, two_tasks=True)
+        self.accepted("task-close", *self.direct_args(landed, ready, actor=("--as", "orchestrator")))
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = dev._dev_board(ctx)
+        self.assertEqual(
+            dev._dev_dependency_merge(ctx, dev._dev_task_row(ctx, "D-1"), board,
+                                      dev._dev_board_run(ctx.workspace, board)),
+            ((self.REPOSITORY.casefold(), landed),))
+
+    def carried_landing(self, *, two_tasks=False):
+        """An open carried row whose claimed commit is only on release/16/main."""
+        self.define(two_tasks=two_tasks)
+        self.claim()
+        note = "[ ] — prior accepted work; record-only close pending"
+        original = self.tasks.read_text(encoding="utf-8")
+        carried = original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1)
+        self.assertNotEqual(carried, original)
+        self.tasks.write_text(carried, encoding="utf-8")
+        release = self.releases / "17.md"
+        body = release.read_text(encoding="utf-8")
+        plan_line = f"- [Plan {self.plan}](../plans/{self.folder.name}/plan.md) — Scratch demo."
+        moved = (f"- [Plan {self.plan}](../plans/{self.folder.name}/plan.md) — "
+                 "(from Release 16, owner, 2 Dec 2026; continue fresh) Scratch demo.")
+        self.assertIn(plan_line, body)
+        release.write_text(body.replace(plan_line, moved, 1), encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        file = self.root / "wf3-prior.py"
+        file.write_text("# landed in the prior release\n", encoding="utf-8")
+        self.git("add", "wf3-prior.py")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-prior.py")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "prior release work")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", landed)
+        decision = self.message(
+            "DECISION", self.LEAD, "release-17-lead",
+            f"D-1: record-only close against its real Release 16 landing {landed[:8]}.",
+            "carried-landing-decision")
+        receipt = self.append_receipt(decision)
+        return note, landed, receipt
+
+    def test_close_closes_a_carried_card_on_its_verified_prior_landing(self):
+        _note, landed, receipt = self.carried_landing(two_tasks=True)
+        before = self.tasks.read_text(encoding="utf-8")
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}",
+                "--receipt", receipt, "--claims-left", "record only; landed in Release 16")
+        result = self.accepted("task-close", *args)
+        self.assertEqual(len(result.posted), 1)
+        identity = f"{self.REPOSITORY}@{landed}"
+        self.assertIn(
+            f"[x] landed {identity} on release/16/main; accepted receipt {receipt}; "
+            "READY-PROOF none; claims left: record only; landed in Release 16",
+            self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 landed {identity}", closed)
+        self.assertIn(f"closed: proof {receipt} (READY-PROOF none), review not recorded, "
+                      "claims left: record only; landed in Release 16, prior landing release/16/main", closed)
+        self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:landed:{identity} -->", closed)
+        # The board-only close also satisfies a dependent card before its progress PR lands.
+        self.tasks.write_text(before, encoding="utf-8")
+        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                                "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dependent.ok, dependent.render())
+        self.assertNotIn("unmerged dependencies", dependent.render())
+
+    def test_close_landed_refuses_bad_repository_ancestry_and_receipt(self):
+        _marker, landed, receipt = self.carried_landing()
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}")
+        self.refused("--landed requires --receipt", "task-close", *args)
+        self.refused("--landed must be <owner/repository>@<full 40-character commit SHA>",
+                     "task-close", self.plan, "D-1", "--landed",
+                     f"{self.REPOSITORY}@{landed[:12]}", "--receipt", receipt)
+        self.refused("prior landing repository banodoco/astrid-agent is not one of the plan's recorded",
+                     "task-close", self.plan, "D-1", "--landed",
+                     f"banodoco/astrid-agent@{landed}", "--receipt", receipt)
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "unrelated release tip")
+        self.git("update-ref", "refs/remotes/origin/release/16/main", unrelated)
+        self.refused("is not an ancestor of a carried-from release main", "task-close",
+                     *args, "--receipt", receipt)
+        self.git("update-ref", "refs/remotes/origin/release/16/main", landed)
+        empty = self.append_receipt("")
+        self.refused("is empty", "task-close", *args, "--receipt", empty)
+
+    def test_close_landed_requires_an_explicit_lead_disposition(self):
+        _marker, landed, _receipt = self.carried_landing()
+        args = (self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{landed}")
+        body = f"D-1: record-only close against its real Release 16 landing {landed[:8]}."
+        ordinary = self.append_receipt(body)
+        diagnostic = "is not a DECISION from the recorded Release 17 Lead"
+        self.refused(diagnostic, "task-close", *args, "--receipt", ordinary)
+        non_lead = self.append_receipt(self.message(
+            "DECISION", self.MANAGER, "manager", body, "non-lead-landing-decision"))
+        self.refused(diagnostic, "task-close", *args, "--receipt", non_lead)
+        unrelated = self.append_receipt(self.message(
+            "DECISION", self.LEAD, "release-17-lead",
+            f"D-2: record-only close against its real Release 16 landing {landed[:8]}.",
+            "unrelated-landing-decision"))
+        self.refused("does not explicitly authorize D-1 record-only close", "task-close",
+                     *args, "--receipt", unrelated)
+
+    def test_close_landed_refuses_an_ordinary_card(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        receipt = self.append_receipt(f"Accepted landing {'a' * 40}.")
+        self.refused("--landed is only for a carried card; pass --merge", "task-close",
+                     self.plan, "D-1", "--landed", f"{self.REPOSITORY}@{'a' * 40}",
+                     "--receipt", receipt)
+
+    def records_landing(self, *, two_tasks=False):
+        """An astrid-dev-only card with a merged main records PR and green proof on its PR head."""
+        self.define(two_tasks=two_tasks)
+        self.lane()
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        original = self.tasks.read_text(encoding="utf-8")
+        old = "| D-1 Build demo | N | — | demo.py |"
+        new = "| D-1 Correct demo records | N | — | astrid-dev plans/demo.md |"
+        self.assertIn(old, original)
+        self.tasks.write_text(original.replace(old, new, 1), encoding="utf-8")
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
+                      "--holder", self.WORKER)
+        file = self.root / "wf3-records.md"
+        file.write_text("# corrected records\n", encoding="utf-8")
+        self.git("add", "wf3-records.md")
+        tree = self.git("write-tree")
+        self.git("reset", "-q", "HEAD", "--", "wf3-records.md")
+        head = self.git("commit-tree", tree, "-p", self.base, "-m", "records PR head")
+        landed = self.git("commit-tree", tree, "-p", self.base, "-m", "records PR squash landing")
+        self.git("update-ref", "refs/remotes/origin/main", landed)
+        state = self.state()
+        state["pulls"]["17"] = {
+            "merged": True, "merged_at": "2026-12-10T11:31:21Z", "state": "closed",
+            "merge_commit_sha": landed, "title": "D-1 correct the demo records",
+            "body": "D-1 lands through this records PR.",
+            "head": {"ref": f"task/{self.plan}/D-1", "sha": head,
+                     "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        run = "48532272576"
+        self.actions_job(state, run, head)
+        self.set_state(state)
+        ruling = self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING D-1: this astrid-dev card proves on its records PR through Documentation integrity.",
+            "records-landing-ruling")
+        receipt = self.append_receipt(ruling)
+        return landed, head, receipt, run
+
+    def records_close_args(self, landed, receipt, run, repository=None):
+        return (self.plan, "D-1", "--landed", f"{repository or self.REPOSITORY}@{landed}",
+                "--receipt", receipt, "--run", run,
+                "--claims-left", "record correction only; no code and no film proof",
+                "--session", self.DISPATCHER)
+
+    def test_close_closes_an_astrid_dev_card_on_its_records_pr(self):
+        # RS1.18 (#3947): the green Documentation integrity run is on the PR head,
+        # while --landed names its distinct squash merge on main; the Lead's venue RULING is enough.
+        landed, _head, receipt, run = self.records_landing(two_tasks=True)
+        before = self.tasks.read_text(encoding="utf-8")
+        result = self.accepted("task-close", *self.records_close_args(landed, receipt, run))
+        self.assertEqual(len(result.posted), 1)
+        identity = f"{self.REPOSITORY}@{landed}"
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/{run}"
+        pull = f"https://github.com/{self.REPOSITORY}/pull/17"
+        self.assertIn(
+            f"[x] landed {identity} on main; proof {proof}; accepted receipt {receipt}; "
+            "READY-PROOF none; claims left: record correction only; no code and no film proof",
+            self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 landed {identity}", closed)
+        self.assertIn(f"closed: proof {proof} (READY-PROOF none), review not recorded, "
+                      "claims left: record correction only; no code and no film proof, "
+                      f"records PR {pull} on main; accepted receipt {receipt}", closed)
+        self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:landed:{identity} -->", closed)
+        self.assertIn(f"from_session: {self.DISPATCHER}", closed)
+        # The board-only close also satisfies a dependent card before its progress PR lands.
+        self.tasks.write_text(before, encoding="utf-8")
+        dependent = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
+                                "--holder", "worker-2", dry_run=True)
+        self.assertTrue(dependent.ok, dependent.render())
+        self.assertNotIn("unmerged dependencies", dependent.render())
+
+    def test_review_start_checks_a_records_pr_squashed_onto_main(self):
+        landed, head, receipt, run = self.records_landing()
+        # As in the timeline lanes, the release records a provisional, uncut branch.
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            self.plan_branch, f"release/17/plan-{self.plan}"), encoding="utf-8")
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        self.accepted("task-close", *self.records_close_args(landed, receipt, run),
+                      "--ready-proof", ready)
+
+        def review(reviewer, base):
+            return (self.plan, "R", "--session", self.ORCHESTRATOR, "--reviewer", reviewer,
+                    "--base", base, "--head", landed)
+
+        self.refused("wrote covered code", "review-start", *review(self.WORKER, self.base))
+        self.refused("records landing is not in the reviewed range", "review-start",
+                     *review(self.REVIEWER, landed))
+        state = self.state()
+        post, = [item for item in state["comments"][str(self.board)] if item["html_url"] == ready]
+        original = post["body"]
+        post["body"] = original.replace(head, landed)
+        self.set_state(state)
+        self.refused("READY-PROOF must identify the records PR head", "review-start",
+                     *review(self.REVIEWER, self.base))
+        post["body"] = original.replace(f"from_session: {self.WORKER}", "from_session: other-worker")
+        self.set_state(state)
+        self.refused("not from a recorded holder", "review-start", *review(self.REVIEWER, self.base))
+        post["body"] = original
+        state["runs"][run]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("not a green completed run", "review-start", *review(self.REVIEWER, self.base))
+        state["runs"][run]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("review-start", *review(self.REVIEWER, self.base))
+
+    def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
+        landed, head, receipt, run = self.records_landing()
+        args = self.records_close_args(landed, receipt, run)
+        self.refused("records landing repository banodoco/astrid-agent must be banodoco/astrid-dev",
+                     "task-close", *self.records_close_args(
+                         landed, receipt, run, repository="banodoco/astrid-agent"))
+        without_run = tuple(part for part in args if part not in {run, "--run"})
+        self.refused("records-PR landing requires --run", "task-close", *without_run)
+        state = self.state()
+        state["runs"][run]["head_sha"] = landed
+        self.set_state(state)
+        self.refused("does not contain the exact merged SHA", "task-close", *args)
+        state["runs"][run].update(head_sha=head, conclusion="failure")
+        self.set_state(state)
+        self.refused("not a green completed run", "task-close", *args)
+        state["runs"][run]["conclusion"] = "success"
+        self.set_state(state)
+        ordinary = self.append_receipt("D-1 records PR accepted")
+        self.refused("not a RULING from the recorded orchestrator or Release 17 Lead",
+                     "task-close", *self.records_close_args(landed, ordinary, run))
+        manager = self.append_receipt(self.message(
+            "RULING", self.MANAGER, "manager",
+            "RULING D-1: prove this card on its records PR.", "manager-records-ruling"))
+        self.refused("not a RULING from the recorded orchestrator or Release 17 Lead",
+                     "task-close", *self.records_close_args(landed, manager, run))
+        unrelated = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING D-2: prove this card on its records PR.", "unrelated-records-ruling"))
+        self.refused("does not explicitly authorize D-1 records-PR proof",
+                     "task-close", *self.records_close_args(landed, unrelated, run))
+
+    def test_close_records_pr_requires_the_matching_main_landing(self):
+        landed, _head, receipt, run = self.records_landing()
+        args = self.records_close_args(landed, receipt, run)
+        state = self.state()
+        state["pulls"]["17"]["base"]["ref"] = "release/17/main"
+        self.set_state(state)
+        self.refused("does not identify one merged records PR on main", "task-close", *args)
+        state["pulls"]["17"]["base"]["ref"] = "main"
+        state["pulls"]["17"]["title"] = "D-2 correct other records"
+        state["pulls"]["17"]["body"] = "D-2 lands here."
+        self.set_state(state)
+        self.refused("records PR #17 does not name D-1", "task-close", *args)
+        state["pulls"]["17"]["title"] = "D-1 correct the demo records"
+        state["pulls"]["17"]["body"] = "D-1 lands through this records PR."
+        self.set_state(state)
+        unrelated = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                             "-p", self.base, "-m", "unrelated main tip")
+        self.git("update-ref", "refs/remotes/origin/main", unrelated)
+        self.refused("is not an ancestor of main", "task-close", *args)
+
     def push_nothing_card(self):
         """D-1 becomes a rehearsal card: its own row says nothing is pushed."""
         self.define()
@@ -1355,6 +2519,135 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
         self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
         self.accepted(*claim)
+
+    def test_a_records_card_closed_by_hand_counts_done_when_its_progress_names_its_records_merge(self):
+        """Plan 135 SW-0c: a records-only card ticked `[x] done` by hand. No task close form takes
+        it (no merge on a plan branch, no receipt, no records-landing row), so the close the tool
+        verifies is the merge commit of its records PR on main, named in its Progress cell."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        original = self.tasks.read_text(encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        records = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                           "-p", self.base, "-m", "records PR merged to main")
+        self.git("update-ref", "refs/remotes/origin/main", records)
+
+        def closed(progress):
+            self.tasks.write_text(original.replace(
+                "test_demo | [ ] |", f"test_demo | {progress} |", 1), encoding="utf-8")
+
+        closed("[x] done 13 Dec 2026 (checks recorded per row)")
+        self.refused("unmerged dependencies D-1: record the exact merge, linked READY-PROOF and "
+                     "closure proof", "task-claim", *claim)
+        # The commit must be where the cell says: one that is on neither main nor a plan branch refuses.
+        elsewhere = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                              "-p", self.base, "-m", "not on main")
+        self.assertNotEqual(elsewhere, records)
+        closed(f"[x] done 13 Dec 2026 (records PR #4553 merged to main as {elsewhere})")
+        self.refused("not on a recorded plan branch", "task-claim", *claim)
+        closed(f"[x] done 13 Dec 2026 (checks recorded per row; records PR #4553 merged to main "
+                f"as {records})")
+        self.assertIn("READY D-2", _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)))
+        self.accepted("task-claim", *claim)
+
+    def test_a_dependency_closed_on_a_board_the_plan_left_still_counts_done(self):
+        """Plan 35 S35-2dL: its dependency's MERGED post is on `board: lane dependable plan 35`
+        #2847, though the plan is now recorded on `board: lane fixes plan 35` #4942. The post is
+        found there and read with that board's own run."""
+        from otto_dev import _dev_task_ready_lines
+
+        head, merge, ready = self.closable(two_tasks=True)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.change_lane(run=f"release-18-plan-{self.plan}")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertIn("READY D-2", lines)
+        self.assertTrue(lines[-1].endswith("0 to check"), lines)
+        self.accepted("task-claim", *claim)
+
+    def test_a_closure_is_read_once_across_the_boards_of_one_plan_and_with_its_board_run(self):
+        head, merge, ready = self.closable(two_tasks=True)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        old, _new = self.change_lane()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        state = self.state()
+        posts = state["comments"][str(old)]
+        twin = dict(state["issues"][0], number=state["next_issue"])
+        state["next_issue"] += 1
+        state["issues"].append(twin)
+        missing = "missing or ambiguous MERGED closure on the recorded board or an earlier board of this plan"
+
+        # The same MERGED post on a second board of this plan is ambiguous.
+        twin["title"] = f"board: lane h3 plan {self.plan}"
+        state["comments"][str(twin["number"])] = [dict(posts[-1])]
+        self.set_state(state)
+        self.refused(missing, "task-claim", *claim)
+        # A board of another plan is not this plan's, whatever it carries.
+        twin["title"] = f"board: lane dependable plan {int(self.plan) + 1}"
+        state["comments"][str(old)] = []
+        self.set_state(state)
+        self.refused(missing, "task-claim", *claim)
+        # On a board of this plan, the post carries the run of the board it is on.
+        twin["title"] = f"board: lane h3 plan {self.plan}"
+        twin["body"] = re.sub(r"(?m)^run: \S+$", f"run: release-16-plan-{self.plan}", twin["body"])
+        self.set_state(state)
+        self.refused("MERGED closed line does not match the recorded dependency evidence",
+                     "task-claim", *claim)
+        state["comments"][str(twin["number"])], state["comments"][str(old)] = [], posts
+        self.set_state(state)
+        self.accepted("task-claim", *claim)
+
+    def test_a_review_verdict_on_a_board_the_plan_left_still_closes_its_review(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "dependency-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.change_lane(run=f"release-18-plan-{self.plan}")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        self.reserve("D-2", "worker-2")
+
+    def test_task_ready_counts_a_closed_card_whose_tick_is_not_on_main(self):
+        from otto_dev import _dev_task_ready_lines
+
+        head, merge, ready = self.closable(two_tasks=True)
+        main = self.tasks.read_text(encoding="utf-8")
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        closed = self.state()["comments"][str(self.board)][-1]["html_url"]
+        self.tasks.write_text(main, encoding="utf-8")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)), [
+            f"CHECK D-1: closed on the board ({closed}); its tick is not on main yet — land the progress PR",
+            "READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
+        self.accepted("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+    def test_task_ready_counts_a_proof_only_card_closed_on_the_board(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| D-1 Build demo |", "| D-1 Rehearse the demo; nothing is pushed |", 1),
+                              encoding="utf-8")
+        main = self.tasks.read_text(encoding="utf-8")
+        receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
+        self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
+        self.tasks.write_text(main, encoding="utf-8")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertTrue(lines[0].startswith("CHECK D-1: closed on the board ("), lines)
+        self.assertEqual(lines[1:], ["READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
 
     def test_a_merge_still_needs_a_run(self):
         head, merge, ready = self.closable()
@@ -1530,8 +2823,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"{note}; holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_an_open_note_naming_a_merge_without_the_dash_names_the_dash(self):
+        # Plan 128 CR-3b, 8 Dec: "[ ] The route … (CR-3 merged b45d7ce2) …" was CHECK with no
+        # reason; the refusal now names the one-character fix.
+        self.define(two_tasks=True)
+        self.claim()
+        self.set_progress("D-1", "[ ] route is on the plan branch (CR-3 merged b45d7ce2)")
+        self.refused("written '[ ] — <note>' (with the dash)", "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| [ ] route is on", "| [ ] — route is on", 1),
+                              encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+
     def test_a_recorded_hold_is_neither_ready_nor_claimable(self):
-        # dependable deployer, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
+        # dependable dispatcher, #3192 TOOL-FAULT 7492035277: `--free` admitted S35-4w, whose
         # Progress said "[ ] blocked: receiving interface and writer reservation".
         from otto_dev import _dev_task_ready_lines
 
@@ -1625,6 +2931,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                           "0 ready, 1 held, 1 waiting, 0 to check"])
         self.assertEqual(self.snapshot(), before)
 
+    def test_task_ready_leaves_a_row_that_runs_on_the_owners_computer_to_the_owner(self):
+        # Plan 126 TS-25 was admitted to a dispatcher though its scope says it runs on the
+        # owner's computer (#3149 7515706965).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| demo.py |", "| demo.py; runs on the owner's computer |", 1),
+                              encoding="utf-8")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["WAITING D-1 on the owner: it runs on the owner's computer; "
+                          "the orchestrator routes it to the Lead's owner list",
+                          "0 ready, 0 held, 1 waiting, 0 to check"])
+
+    def test_task_ready_leaves_tester_and_windows_rows_to_the_owner(self):
+        # Plan 93 CD-5/CD-0L were repeatedly admitted although one needs a tester and the
+        # other a real Windows machine (#2795 TOOL-FAULT 7576918217).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        text = self.tasks.read_text(encoding="utf-8")
+        text = text.replace("| demo.py |", "| demo.py; run by a tester through a user test request |", 1)
+        text = text.replace("| demo.py |", "| demo.py; on a Windows machine with Desktop installed |", 1)
+        self.tasks.write_text(text, encoding="utf-8")
+        reason = "on the owner: it requires a tester or a Windows machine; the orchestrator routes it to the Lead's owner list"
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         [f"WAITING D-1 {reason}", f"WAITING D-2 {reason}",
+                          "0 ready, 0 held, 2 waiting, 0 to check"])
+
     def test_task_ready_held_lists_a_board_reservation_main_does_not_show(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -1637,6 +2974,137 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                         result)
         self.assertEqual(result[-1], "1 held, 1 open")
         self.assertEqual(self.snapshot(), before)
+
+    def test_task_ready_plan_view_holds_a_board_reservation_main_does_not_show(self):
+        """`task ready <plan>` lists what `task claim` would accept: a card the board reserves,
+        whose Progress cell on main does not name the holder yet, is HELD, not READY (#3162
+        TS-4 by h3-ts4-2; Plan 121 CC-13R, which the lane's `--held` already listed)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        before = self.tasks.read_text(encoding="utf-8")
+        self.reserve("D-1", self.WORKER)
+        # The claim's progress PR has not reached main: the record shows no holder, the board does.
+        self.tasks.write_text(before, encoding="utf-8")
+        snapshot = self.snapshot()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         [f"HELD D-1 by {self.WORKER}", "WAITING D-2 on D-1",
+                          "0 ready, 1 held, 1 waiting, 0 to check"])
+        self.refused("RESERVATION by " + self.WORKER, "task-claim", self.plan, "D-1",
+                     "--session", self.MANAGER, "--holder", "worker-other")
+        self.assertEqual(self.snapshot(), snapshot)
+
+    def test_task_ready_never_offers_unreserved_worker_evidence_as_a_fresh_start(self):
+        # Dependable #2795 FLAG 7570341302: EA-2a/EA-3a/EA-3c had proof posts but no
+        # RESERVATION, so --free offered duplicate workers while their proof runs were live.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        args = SimpleNamespace(plan=self.plan)
+        for kind in ("READY-PROOF", "BLOCKED"):
+            with self.subTest(kind=kind):
+                body = self.message(kind, self.WORKER, "worker", f"{kind} D-1 on task/1/D-1",
+                                    f"unreserved-{kind}")
+                receipt = self.append_receipt(body)
+                result = _dev_task_ready_lines(self.workspace, args)
+                self.assertIn(f"CHECK D-1: {kind} comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                              "has no RESERVATION; claim that worker before resuming or answering it; "
+                              "do not start a duplicate", result)
+                self.assertNotIn("READY D-1", result)
+                state = self.state()
+                state["comments"][str(self.board)].pop()
+                self.set_state(state)
+        self.reserve("D-1", self.WORKER)
+        self.assertIn(f"HELD D-1 by {self.WORKER}", _dev_task_ready_lines(self.workspace, args))
+
+    def test_task_ready_offers_answered_unreserved_worker_evidence_as_a_fresh_start(self):
+        # A dead chat's RELEASE, or a later MERGED, answers its historical worker evidence. With
+        # no current reservation or Progress holder, the card must admit a fresh holder (#3875).
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        args = SimpleNamespace(plan=self.plan)
+        for evidence, answer in (("READY-PROOF", "RELEASE"), ("BLOCKED", "MERGED")):
+            with self.subTest(evidence=evidence, answer=answer):
+                body = self.message(evidence, self.WORKER, "worker",
+                                    f"{evidence} D-1 on task/1/D-1", f"answered-{evidence}")
+                self.append_receipt(body)
+                self.append_receipt(f"run: x\nfrom: {self.ORCHESTRATOR}\nto: all\ntype: {answer}\n\n"
+                                    f"{answer} D-1 answers the old worker")
+                self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                                 ["READY D-1", "1 ready, 0 held, 0 waiting, 0 to check"])
+                lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+                self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                              "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"],
+                                 lines)
+                state = self.state()
+                del state["comments"][str(self.board)][-2:]
+                self.set_state(state)
+
+    def test_task_ready_reads_a_worker_proofs_card_from_its_evidence_line_not_its_prose(self):
+        # Lead, 11 Dec 2026 (#3192 comment 7603940397): an EA-3a proof's prose mention of EA-3b
+        # read as EA-3b evidence, so `task ready` emitted a phantom CHECK EA-3b and invited a
+        # false RESERVATION. A worker post names its own card on the evidence line and nowhere else.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        # D-2 depends on nothing, so its own line is READY unless a phantom CHECK hides it.
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | — |"), encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        for kind in ("READY-PROOF", "BLOCKED"):
+            with self.subTest(kind=kind):
+                body = self.message(kind, self.WORKER, "worker",
+                                    f"{kind} D-1 on task/1/D-1; the D-2 fixture is untouched",
+                                    f"evidence-line-{kind}")
+                receipt = self.append_receipt(body)
+                result = _dev_task_ready_lines(self.workspace, args)
+                # The evidence line's own card keeps the existing unreserved CHECK.
+                self.assertIn(f"CHECK D-1: {kind} comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                              "has no RESERVATION; claim that worker before resuming or answering it; "
+                              "do not start a duplicate", result)
+                # The prose mention is evidence for nothing: D-2 stays READY.
+                self.assertIn("READY D-2", result)
+                self.assertFalse([line for line in result if line.startswith("CHECK D-2")], result)
+                state = self.state()
+                state["comments"][str(self.board)].pop()
+                self.set_state(state)
+
+    def test_task_ready_reads_a_repo_first_ready_proofs_card_from_its_branch(self):
+        # Follow-up (#3192 comment 7603940397): a repo-first proof names the repository first and
+        # the card as its branch (`READY-PROOF <repo> task/<plan>/<card> <sha> …`, the shape
+        # `_DEV_READY_PROOF` accepts), so the evidence line — not its leading token — carries the
+        # card. It must still yield CHECK D-1, and a later prose mention of D-2 must not.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        # D-2 depends on nothing, so its own line is READY unless a phantom CHECK hides it.
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                               "| D-2 Finish demo | N | — |"), encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        body = self.message("READY-PROOF", self.WORKER, "worker",
+                            f"READY-PROOF {self.REPOSITORY} task/{self.plan}/D-1 {'a' * 40} "
+                            "python3 -m unittest test_demo: 1 passed claims left: none\n\n"
+                            "D-2 follows once D-1 lands.",
+                            "repo-first-evidence-line")
+        receipt = self.append_receipt(body)
+        result = _dev_task_ready_lines(self.workspace, args)
+        # The branch names the card, so the existing unreserved CHECK still fires.
+        self.assertIn(f"CHECK D-1: READY-PROOF comment {receipt.rsplit('-', 1)[-1]} from {self.WORKER} "
+                      "has no RESERVATION; claim that worker before resuming or answering it; "
+                      "do not start a duplicate", result)
+        # The later prose mention is evidence for nothing: D-2 stays READY.
+        self.assertIn("READY D-2", result)
+        self.assertFalse([line for line in result if line.startswith("CHECK D-2")], result)
 
     def test_task_ready_skips_routed_rows(self):
         from otto_dev import _dev_task_ready_lines
@@ -1693,6 +3161,128 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertTrue(self.invoke("task-claim", self.plan, "D-1", "--session", self.MANAGER,
                                             "--holder", "worker-1", dry_run=True).ok)
 
+    def test_task_ready_authorizes_only_the_exact_continuation(self):
+        # Plan 125 EA-2/EA-3: the owner authorized Release 18 work in dependable's existing lane
+        # under one exact Lead decision. Only that repository/plan/release/card-family and source
+        # may dispatch here; the same prose copied into any other context keeps waiting.
+        from unittest import mock
+        import otto_dev
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        decision = ("https://github.com/banodoco/astrid-dev/issues/2795"
+                    "#issuecomment-7560166323")
+        with self.inputs.open("a", encoding="utf-8") as handle:
+            handle.write("\n**Release 18 continuation in the existing lane (owner directive, "
+                         "9 Dec 2026):** EA-2 and EA-3 run here under "
+                         f"[Lead decision]({decision}).\n")
+        # The owner names families EA-2 and EA-3; the third card is not one of them.
+        tasks = self.tasks.read_text(encoding="utf-8")
+        tasks = tasks.replace("| D-1 Build demo |", "| EA-2a Preview prerequisites |")
+        tasks = tasks.replace("| D-2 Finish demo |", "| D-9 Unnamed card |")
+        self.tasks.write_text(tasks, encoding="utf-8")
+
+        def set_progress(card, progress):
+            lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
+            for index, line in enumerate(lines):
+                if line.startswith(f"| {card} "):
+                    cells = line.rstrip("\n").split("|")
+                    cells[-2] = f" {progress} "
+                    lines[index] = "|".join(cells) + "\n"
+            self.tasks.write_text("".join(lines), encoding="utf-8")
+
+        carried = "Release 18 (owner, 5 Dec 2026) — [ ] not started; $0 CPU-only"
+        set_progress("EA-2a", carried)
+        set_progress("D-9", carried)
+
+        original = otto_dev._dev_context
+
+        def lines(number=125, inputs=None):
+            def context(workspace, args):
+                ctx = original(workspace, args)
+                ctx.number = number
+                if inputs is not None:
+                    ctx.inputs = inputs
+                return ctx
+            with mock.patch.object(otto_dev, "_dev_context", side_effect=context):
+                return _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+
+        # The pinned source and context: the named family dispatches in this lane.
+        self.assertIn("READY EA-2a", lines())
+        # The same section in another plan (the scratch plan's own number) is not this
+        # authorization: the row keeps waiting.
+        self.assertIn("WAITING EA-2a on Release 18", lines(number=133))
+        # A card the continuation does not name is not admitted by copied text.
+        self.assertIn("WAITING D-9 on Release 18", lines())
+        # A different Lead-decision link is not the pinned source.
+        wrong = self.inputs.read_text(encoding="utf-8").replace(decision, decision[:-4] + "0000")
+        self.assertIn("WAITING EA-2a on Release 18", lines(inputs=wrong))
+
+    def test_task_ready_a_held_authorized_continuation_stays_waiting_with_no_plan_branch(self):
+        # Plan 125 EA-3b: an authorized Release 18 continuation whose Progress also records a hold
+        # ("Release 18 (…) — [ ] waiting on the owner: …") must classify WAITING before the
+        # repository/branch claim checks, though it names astrid-app, which this plan records no
+        # plan branch for. The same row without the hold still CHECKs: branch checks are not weakened.
+        from unittest import mock
+        import otto_dev
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        decision = ("https://github.com/banodoco/astrid-dev/issues/2795"
+                    "#issuecomment-7560166323")
+        with self.inputs.open("a", encoding="utf-8") as handle:
+            handle.write("\n**Release 18 continuation in the existing lane (owner directive, "
+                         "9 Dec 2026):** EA-2 and EA-3 run here under "
+                         f"[Lead decision]({decision}).\n")
+        tasks = self.tasks.read_text(encoding="utf-8").replace(
+            "| D-1 Build demo |", "| EA-3b Browser witness |").replace(
+            "| D-2 Finish demo | N | D-1 |", "| D-2 Finish demo | N | EA-3b |")
+        self.tasks.write_text(tasks, encoding="utf-8")
+        lines = self.tasks.read_text(encoding="utf-8").splitlines(keepends=True)
+        row = next(i for i, line in enumerate(lines) if line.startswith("| EA-3b"))
+        cells = lines[row].rstrip("\n").split("|")
+        # The card writes in astrid-app; the plan's Run start records a branch only in astrid-dev.
+        cells[-4] = " astrid-app src/tools/video-editor/compositions/VisualClip.ts "
+
+        original = otto_dev._dev_context
+
+        def set_d1(progress):
+            cells[-2] = f" {progress} "
+            lines[row] = "|".join(cells) + "\n"
+            self.tasks.write_text("".join(lines), encoding="utf-8")
+
+            def context(workspace, args):
+                ctx = original(workspace, args)
+                ctx.number = 125
+                return ctx
+
+            with mock.patch.object(otto_dev, "_dev_context", side_effect=context):
+                return _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+
+        held = set_d1("Release 18 (Lead, 6 Dec 2026; continue fresh) — [ ] waiting on the owner: "
+                      "real Safari venue and genuine HEVC-alpha CPU fixture; $0 CPU-only")
+        self.assertEqual(
+            held[0], "WAITING EA-3b on the owner: real Safari venue and genuine HEVC-alpha CPU fixture", held)
+        self.assertNotIn("READY EA-3b", held)
+        self.assertFalse([line for line in held if line.startswith("CHECK")], held)
+
+        unheld = set_d1("Release 18 (Lead, 6 Dec 2026; continue fresh) — [ ] not started; $0 CPU-only")
+        self.assertTrue(
+            unheld[0].startswith("CHECK EA-3b: names astrid-app, where the plan records no plan branch"),
+            unheld)
+
+    def test_card_json_path_does_not_require_a_second_plan_branch(self):
+        from otto_dev import _dev_card_repositories
+
+        row = SimpleNamespace(outcome="Read config/astrid-runtime.json.", scope="machine_host.py")
+        self.assertEqual(_dev_card_repositories(row), set())
+        row.scope = "astrid-agent/config/astrid-runtime.json"
+        self.assertEqual(_dev_card_repositories(row), {"astrid-agent"})
+        row.outcome += " Change astrid-runtime."
+        self.assertEqual(_dev_card_repositories(row), {"astrid-agent", "astrid-runtime"})
+
     def test_task_ready_reads_card_ids_out_of_prose_depends_cells(self):
         from otto_dev import _dev_task_ready_lines
 
@@ -1707,9 +3297,17 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                                f"| D-2 Finish demo | N | {d2} |"), encoding="utf-8")
             return _dev_task_ready_lines(self.workspace, args)
 
-        # Prose alone: READY with a note to check by hand, and claimable.
+        # Prose alone is not READY: every reader (`--free`, the pulse, the orchestrator) sees one
+        # state, CHECK, naming the orchestrator's step (Plan 67 CS-4, 8 Dec 2026).
         lines = depends("the owner's go")
-        self.assertEqual(lines[0], "READY D-1 (check by hand: the owner's go)")
+        self.assertTrue(lines[0].startswith("CHECK D-1: check by hand: the owner's go; orchestrator: "),
+                        lines[0])
+        # The orchestrator's stamp confirms it: READY, with no note.
+        lines = depends("the owner's go; checked by hand (dp-orchestrator, 8 Dec 2026: #1 1)")
+        self.assertEqual(lines[0], "READY D-1")
+        # A stamp does not hide a card id: D-2 still waits on D-1.
+        self.assertEqual(depends("None", "D-1, the owner's go; checked by hand (x, 8 Dec: y)")[1],
+                         "WAITING D-2 on D-1")
         claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", "worker-1")
         result = self.invoke("task-claim", *claim, dry_run=True)
         self.assertNotIn("expected exactly one card", result.render())
@@ -1743,6 +3341,33 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
                                                "| D-2 Finish demo | N | Plan 99 CC-6 |"), encoding="utf-8")
         self.assertTrue(_dev_task_ready_lines(self.workspace, args)[1].startswith("CHECK D-2:"))
+        self.tasks.write_text(original, encoding="utf-8")
+
+    def test_task_ready_reads_a_dependency_id_that_ends_its_sentence(self):
+        # A Depends cell copied from a review finding ends its sentence ("…, PC-1.", Plan 121 R1.1,
+        # #2691 7510052992): the stop is not part of the last id, in this plan or another.
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.claim()
+        other = self.projects / "99-other"
+        other.mkdir()
+        (other / "plan.md").write_text("# Plan 99\n", encoding="utf-8")
+        row = "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |"
+        (other / "tasks.md").write_text(TASKS.replace(row, row.replace("D-1", "CC-5") + "\n"
+                                                      + row.replace("D-1", "CC-6").replace("[ ]", "[x]")),
+                                        encoding="utf-8")
+        original = self.tasks.read_text(encoding="utf-8")
+        args = SimpleNamespace(plan=self.plan)
+        for depends, waiting in (("D-1.", "D-1"), ("D-1;", "D-1"), ("Plan 99 CC-5.", "Plan 99 CC-5"),
+                                 ("Plan 99 CC-6, CC-5.", "Plan 99 CC-5")):
+            with self.subTest(depends=depends):
+                self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |",
+                                                       f"| D-2 Finish demo | N | {depends} |"), encoding="utf-8")
+                self.assertEqual(_dev_task_ready_lines(self.workspace, args)[1], f"WAITING D-2 on {waiting}")
+        self.tasks.write_text(original.replace("| D-2 Finish demo | N | D-1 |", "| D-2 Finish demo | N | D-9. |"),
+                              encoding="utf-8")
+        self.assertIn("D-9", _dev_task_ready_lines(self.workspace, args)[1])
         self.tasks.write_text(original, encoding="utf-8")
 
     def test_merge_with_its_own_changes_closes_on_exact_merged_proof(self):
@@ -1806,6 +3431,23 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {note} |", 1), encoding="utf-8")
         self.reserve("D-1", self.WORKER)
         self.assertIn(f"| {note}; holder: {self.WORKER} |", self.tasks.read_text(encoding="utf-8"))
+
+    def test_carried_open_note_allows_semicolons_but_not_later_state(self):
+        # Plan 125 EA-3a/b/c carry "; $0 CPU-only" after their unclaimed state.
+        self.define(two_tasks=True)
+        self.claim()
+        marker = "Release 17 (owner, 2 Dec 2026; continue fresh)"
+        progress = f"{marker} — [ ] not started; $0 CPU-only"
+        original = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(original.replace("test_demo | [ ] |", f"test_demo | {progress} |", 1))
+        claim = (self.plan, "D-1", "--session", self.MANAGER, "--holder", self.WORKER)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run")
+        for suffix, error in (("; [x] other", "not an unclaimed cell"),
+                              ("; holder: someone", "already held")):
+            self.tasks.write_text(original.replace(
+                "test_demo | [ ] |", f"test_demo | {progress}{suffix} |", 1), encoding="utf-8")
+            self.refused(error, "task-claim", *claim)
 
     def test_plan_prefix_carries_over_a_listed_card(self):
         self.define(two_tasks=True)
@@ -1996,6 +3638,96 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(len(result.posted), 1)
         self.assertIn("[ ] holder: worker-2", self.tasks.read_text(encoding="utf-8"))
 
+    def test_a_dependency_closed_line_with_an_unknown_cleanup_clause_still_counts(self):
+        # Plan 38's 38-02 MERGED post ends its closed line with a cleanup clause task close never
+        # writes, so 38-L1 met "MERGED closed line does not match" though 38-02 had landed.
+        # The dependency check asks whether the card landed; branch cleanup is not part of that.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        written = post["body"]
+
+        def closed_line(edit):
+            post["body"] = "\n".join(edit(line) if line.startswith("closed:") else line
+                                      for line in written.splitlines())
+            self.assertNotEqual(post["body"], written)
+            self.set_state(state)
+
+        # 38-02's real tail (#2693 7449754761), in place of task close's branch clause.
+        closed_line(lambda line: re.sub(r"branch (?:deleted|retained at [0-9a-f]{40})$",
+                                        "original task ref retained (verified); "
+                                        "worker worktree cleanup unverified", line))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # The merge evidence itself is still checked.
+        closed_line(lambda line: line.replace(f"proof {proof} ", f"proof {ready} ", 1))
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
+    def test_a_dependency_row_note_after_the_approval_does_not_break_its_closed_line(self):
+        # RS1.3 of plan 126 carried "; continue <branch> <sha> ... see HANDOVER" after the claims
+        # and approval that task accept wrote; TS-14 then read RS1 as unmerged.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {merge}" in c["body"].splitlines())
+        approval = "(approved by https://github.com/o/r/issues/1#issuecomment-5)"
+        post["body"] = post["body"].replace("claims left: none,", f"claims left: none {approval},", 1)
+        self.assertIn(approval, post["body"])
+        self.set_state(state)
+        row = self.tasks.read_text(encoding="utf-8")
+        edited = row.replace("claims left: none", f"claims left: none {approval}", 1)
+        self.tasks.write_text(edited, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        noted = edited.replace(approval, f"{approval}; continue x/y task/1/D-1 {'a' * 40} (note); see HANDOVER", 1)
+        self.assertNotEqual(noted, edited)
+        self.tasks.write_text(noted, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # A note with no approval before it is still a claims mismatch.
+        bare = row.replace("claims left: none", "claims left: none; see HANDOVER", 1)
+        self.tasks.write_text(bare, encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
+    def test_a_dependency_postscript_cannot_change_the_closed_claims(self):
+        # CR-4's row gained a dated orchestrator postscript after its manual MERGED closure.
+        # The addition is later evidence; the original closed claims remain the dependency fact.
+        self.define(two_tasks=True)
+        self.claim()
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(
+            f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        row = self.tasks.read_text(encoding="utf-8")
+        postscript = row.replace(
+            "claims left: none",
+            "claims left: none Lanes run 123 confirmed the fixture-only repair "
+            "(orchestrator, 9 Dec 2026)", 1)
+        self.assertNotEqual(postscript, row)
+        self.tasks.write_text(postscript, encoding="utf-8")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        altered = row.replace("claims left: none", "claims left: changed; none", 1)
+        self.assertNotEqual(altered, row)
+        self.tasks.write_text(altered, encoding="utf-8")
+        self.refused("MERGED closed line does not match", "task-claim", *claim)
+
     def refused_role(self, diagnostic, name, *argv):
         """A role refusal in both modes that leaves every record and board unchanged."""
         before = self.snapshot()
@@ -2007,11 +3739,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertEqual(self.snapshot(), before)
 
     ORCHESTRATOR = "dp-orchestrator"
-    DEPLOYER = "dp-deployer"
+    DISPATCHER = "dp-deployer"
 
-    def lane(self, deployer=True, *, plans=None):
+    def lane(self, dispatcher=True, *, plans=None):
         """Turn the scratch plan into a lane plan: a brief with an orchestrator and, optionally, a
-        deployer line, and a Run start that points at it."""
+        dispatcher line, and a Run start that points at it."""
         from test_lane_briefs import brief
 
         text = brief("dp", releases="17", state="running", go="Given on 6 Dec 2026 by the owner",
@@ -2022,10 +3754,10 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                             f"(../../../plans/{self.folder.name}/tasks.md)")
         text = text.replace("**Orchestrator:** route X; session not yet started",
                             f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`")
-        if deployer:
+        if dispatcher:
             plans = self.plan if plans is None else plans
             text = text.replace("## Standing rulings", (
-                f"- **Deployer:** `{self.DEPLOYER}`. Plans: {plans}.\n\n## Standing rulings"), 1)
+                f"- **Dispatcher:** `{self.DISPATCHER}`. Plans: {plans}.\n\n## Standing rulings"), 1)
         briefs = self.releases / "17" / "briefs"
         briefs.mkdir(parents=True, exist_ok=True)
         (briefs / "dp.md").write_text(text, encoding="utf-8")
@@ -2038,20 +3770,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # Readiness is recorded against the plan's files as they now stand.
         self.invoke("plan-ready", self.plan)
 
-    def lane_plan(self, deployer=True):
+    def lane_plan(self, dispatcher=True):
         self.define()
-        self.lane(deployer)
+        self.lane(dispatcher)
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
 
-    def two_plan_lane(self, deployer_extra=""):
-        """A lane whose Deployer line covers this plan and a copy of it, in that order."""
+    def two_plan_lane(self, dispatcher_extra="", claim_other=True):
+        """A lane whose Dispatcher line covers this plan and a copy of it, in that order."""
         import shutil
         self.define(two_tasks=True)
         other = f"{int(self.plan) + 1}-wf3-scratch-two"
         shutil.copytree(self.folder, self.projects / other)
         self.other = str(int(self.plan) + 1)
-        self.lane(plans=f"{self.other}, {self.plan}. At most 3 open writers and 1 new starts per tick{deployer_extra}")
+        self.lane(plans=f"{self.other}, {self.plan}. At most 3 open writers and 1 new starts per tick{dispatcher_extra}")
         brief_path = self.releases / "17" / "briefs" / "dp.md"
         text = brief_path.read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith(f"| [Plan {self.plan[:2]}]"))
@@ -2062,16 +3794,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         (self.projects / other / "inputs.md").write_text(self.inputs.read_text(encoding="utf-8"), encoding="utf-8")
         self.invoke("plan-ready", self.other)
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
-        self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
+        if claim_other:
+            self.accepted("plan-claim", self.other, "--session", self.ORCHESTRATOR)
 
-    def test_task_ready_lane_and_free_read_the_deployer_line_end_to_end(self):
+    def record_agent_branch(self):
+        """Record an astrid-agent plan branch beside astrid-dev's for each plan of the lane brief."""
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(re.sub(rf"({re.escape(self.REPOSITORY)}: (project/\S+)) \|",
+                                     r"\1; banodoco/astrid-agent: \2 |",
+                                     brief_path.read_text(encoding="utf-8")), encoding="utf-8")
+
+    def board_post(self, kind, sender, reply_to="none", body="", to="all"):
+        """A mailbox post on this plan's board; its comment id."""
+        identity = self.state()["next_comment"]
+        self.append_receipt(f"run: r\nmessage_id: m{identity}\nfrom: worker\nfrom_session: {sender}\n"
+                            f"to: {to}\nto_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
+        return str(identity)
+
+    def test_task_ready_lane_and_free_read_the_dispatcher_line_end_to_end(self):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
-        # Lane order is the Deployer line's (the copy first); one start, the line's per-tick limit.
+        # Lane order is the Dispatcher line's (the copy first); one start, the line's per-tick limit.
         self.assertEqual(lines[-2:], [f"ADMIT START [{self.other}] D-1",
-                                      "0 held, 0 open; cap 3, free 5, 1 admitted"], lines)
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"], lines)
         # The same through a plan of the lane, and by path.
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))[-2],
                          f"ADMIT START [{self.other}] D-1")
@@ -2084,7 +3831,110 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertEqual(_run_task_ready(self.root, ["--lane", "dp", "--free", "5"]), 0)
         self.assertEqual(printed.getvalue().splitlines(), lines)
         self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(
-            lane="releases/17/briefs/dp.md", free=0))[-1], "0 held, 0 open; cap 3, free 0, 0 admitted")
+            lane="releases/17/briefs/dp.md", free=0))[-1],
+            "0 held, chatgpt open 0 of 3, ember running 0; free 0, 0 admitted")
+
+    def test_task_ready_reads_an_old_deployer_line_label(self):
+        # A lane brief written before the rename keeps the Deployer label; limits still read.
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual(lines[-2], f"ADMIT START [{self.other}] D-1", lines)
+
+    def test_task_ready_lane_keeps_a_holder_a_duplicate_claims_release_does_not_drop(self):
+        """The lane reader reads the plan board alone, so a duplicate RESERVATION on it and that
+        claimant's own RELEASE must not drop the held card: `--held` still lists it under the real
+        holder and `--free` does not offer it as a new start (Plan 17 38-L6, #2686 7606334471)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-dup\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-dup -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-dup\nreason: withdrawn")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertEqual(len(lines), 2, lines)
+        self.assertTrue(lines[0].startswith(f"HELD [{self.plan}] D-1 by {self.WORKER} "), lines)
+        self.assertEqual(lines[1], "1 held, 1 open", lines)
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("ADMIT")], free)
+
+    def test_task_ready_held_and_free_send_each_identical_read_once(self):
+        """One `task ready --held` or `--free` run sends each GitHub read at most once and lists
+        the same lines as reading one at a time (H3 dispatcher, #2696: 42 s past its 25 s limit)."""
+        import contextlib
+        import threading
+        from collections import Counter
+        from unittest import mock
+        import otto.effects
+        import otto_dev
+
+        self.two_plan_lane()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        send, lock = otto.effects._api, threading.Lock()
+
+        def run(args, scope=otto_dev._dev_reads_once):
+            reads = Counter()
+
+            def api(method, endpoint, payload=None):
+                with lock:
+                    reads[method, endpoint] += 1
+                return send(method, endpoint, payload)
+
+            with mock.patch.object(otto.effects, "_api", api), \
+                    mock.patch.object(otto_dev, "_dev_reads_once", scope):
+                return otto_dev._dev_task_ready_lines(self.workspace, args), reads
+
+        for args in (SimpleNamespace(lane="dp", held=True), SimpleNamespace(plan=self.plan, held=True),
+                     SimpleNamespace(lane="dp", free=5)):
+            lines, reads = run(args)
+            self.assertTrue(any(line.startswith(f"HELD [{self.plan}] D-1 by {self.WORKER} ") or
+                                line.startswith(f"HELD D-1 by {self.WORKER} ") for line in lines), lines)
+            self.assertEqual({method for method, _ in reads}, {"GET"})
+            self.assertEqual({read: count for read, count in reads.items() if count > 1}, {}, args)
+            # Without the read-once scope the run reads one at a time, repeating board reads.
+            sequential, again = run(args, contextlib.nullcontext)
+            self.assertEqual(sequential, lines)
+            self.assertEqual(set(again), set(reads))
+            if getattr(args, "free", None) is not None:
+                self.assertGreater(sum(again.values()), sum(reads.values()))
+
+    def test_task_ready_held_skips_a_card_closed_on_main_with_its_reservation_unanswered(self):
+        """A card whose row on main is `[x]` holds no writer, though no MERGED post answers its
+        board RESERVATION (Plan 128 CR-7, ticked by #3444, held a dependable slot as stale)."""
+        from datetime import datetime, timezone
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import task_flow_lines
+
+        def flow():
+            return "\n".join(task_flow_lines(self.workspace, SimpleNamespace(
+                lane="dp", hours=24, now=datetime.now(timezone.utc))))
+
+        self.two_plan_lane()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertEqual(held[-1], "1 held, 1 open", held)
+        self.assertIn("working 1 (unstarted 1", flow())
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", text)
+        # Closed on main; the board's RESERVATION has no MERGED or RELEASE reply.
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", "[x] merged " + "a" * 40, 1),
+                              encoding="utf-8")
+        self.assertNotIn("type: MERGED", "\n".join(
+            comment["body"] for comments in self.state()["comments"].values() for comment in comments))
+        for args in (SimpleNamespace(lane="dp", held=True), SimpleNamespace(plan=self.plan, held=True)):
+            self.assertEqual(_dev_task_ready_lines(self.workspace, args), ["0 held, 0 open"], args)
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("HELD")], free)
+        self.assertTrue(free[-1].startswith("0 held, chatgpt open 0 of 3, ember running 0; free 5, "), free)
+        self.assertIn("working 0", flow())
 
     def test_task_flow_lane_shows_working_ready_free_and_idle_slots_end_to_end(self):
         from datetime import datetime, timezone
@@ -2099,7 +3949,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("free now 3  IDLE SLOTS", text)
         self.assertRegex(text, r"ready 2 \(")
         self.assertIn("last start none; last accept none", text)
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
         self.assertIn("working 1 (unstarted 1, active 0", text)
         self.assertIn("free now 2  IDLE SLOTS", text)
@@ -2126,8 +3976,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("free now 0", printed.getvalue())
         self.assertIn("account cap 6, account open 1", printed.getvalue())
 
+    def test_task_flow_and_pulse_mark_one_plan_whose_board_is_unresolved_and_claim_still_refuses(self):
+        """One plan's board ambiguity must not blank the report (Plan 124 on the dependable lane,
+        13 Dec 2026): flow and pulse mark that plan and count the rest; a claim still refuses."""
+        from datetime import datetime, timezone
+        from task_flow import task_flow_lines, task_pulse_lines
+
+        self.two_plan_lane()
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        line = next(line for line in text.splitlines()
+                    if line.startswith(f"- **Manager board, Plan {self.other}:** "))
+        # A second board link for the copy: its recorded board is now ambiguous.
+        brief.write_text(text.replace(line, f"{line} and https://github.com/{self.REPOSITORY}/issues/999"),
+                         encoding="utf-8")
+        now = datetime.now(timezone.utc)
+        text = "\n".join(task_flow_lines(self.workspace, SimpleNamespace(lane="dp", hours=24, now=now)))
+        self.assertIn(f"plan {self.other}: board unresolved, not counted "
+                      "(ambiguous recorded manager board link)", text)
+        self.assertRegex(text, rf"plan {self.plan}: working 0, idle-held 0, proof 0, ready [1-9]")
+        self.assertRegex(text, rf"ready [1-9] \({self.other}: \?, {self.plan}: [1-9]\)")
+        self.assertIn("total: 1 lane(s), open 0,", text)
+        pulse = "\n".join(task_pulse_lines(self.workspace, SimpleNamespace(
+            lane="dp", hours=1, release="17", now=now)))
+        self.assertIn(f"FLAG dp: BOARD UNRESOLVED: plan {self.other} (ambiguous recorded manager board "
+                      "link) — orchestrator: record exactly one board link for it", pulse)
+        self.assertIn(f"plan {self.other}: board unresolved, not counted", pulse)
+        # Writes keep refusing an ambiguous board; the other plan still claims.
+        self.refused("ambiguous recorded manager board link", "task-claim", self.other, "D-1",
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+
     def account_lanes(self, account_cap, opens, resume=False):
-        """Two deployer lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
+        """Two dispatcher lanes of release 17: dp deploys the copy, dq this plan. `opens` is the open writers of the
         copy and of this plan (faked from the boards); `account_cap` None leaves the page as is."""
         from unittest import mock
         import otto_dev
@@ -2145,7 +4026,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         if account_cap is not None:
             page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
                 "## Lanes\n\n- **ChatGPT account:** at most %d open writers across every lane "
-                "with a Deployer line.\n" % account_cap), 1), encoding="utf-8")
+                "with a Dispatcher line.\n" % account_cap), 1), encoding="utf-8")
 
         def holders(workspace, number, now):
             ctx = otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number)))
@@ -2160,13 +4041,77 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    def test_task_ready_and_pulse_lane_skip_a_listed_plan_that_is_not_active(self):
+        """A lane plan nobody has claimed yet has no board: it is skipped and flagged once, and the
+        lane's other plans still admit (Plan 128 CR-5, CR-8 stopped by plan 132)."""
+        from datetime import datetime, timezone
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import lane_flags, task_pulse_lines
+
+        self.two_plan_lane(claim_other=False)
+        flag = (f"FLAG dp: PLAN NOT ACTIVE: {self.other} — orchestrator: verify release pause, lane go and assignment "
+                "before any claim. Stay on standby without authorization.")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertEqual(lines[0], flag, lines)
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"], lines)
+        self.assertEqual(sum("PLAN NOT ACTIVE" in line for line in lines), 1)
+        # The same through a plan of the lane, and for --held.
+        self.assertIn(flag, _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5)))
+        self.assertIn(flag, _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True)))
+        # Single-plan mode still refuses.
+        with self.assertRaisesRegex(ValueError, "requires an active authorized plan"):
+            _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.other))
+        pulse = task_pulse_lines(self.workspace, SimpleNamespace(
+            lane="dp", hours=1, release="17", now=datetime.now(timezone.utc)))
+        flagged = [line for line in pulse if "PLAN NOT ACTIVE" in line]
+        self.assertEqual(len(flagged), 1, pulse)
+        self.assertEqual(flagged[0].strip(), flag)
+        self.assertTrue(lane_flags({"open": 0, "cap": 3, "free": 0, "ready": 0, "started": 0, "states": [],
+                                    "accepted": 0, "proof_waits": [], "inactive": [7]}, 1)[0]
+                        .startswith("PLAN NOT ACTIVE: 7"))
+
+    def test_task_ready_free_account_count_skips_a_plan_another_lane_has_not_activated(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane(claim_other=False)
+        briefs = self.releases / "17" / "briefs"
+        text = (briefs / "dp.md").read_text(encoding="utf-8")
+        (briefs / "dq.md").write_text(text.replace("**Lane:** dp", "**Lane:** dq").replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.plan}."), encoding="utf-8")
+        (briefs / "dp.md").write_text(text.replace(
+            f"Plans: {self.other}, {self.plan}.", f"Plans: {self.other}."), encoding="utf-8")
+        page = self.releases / "17.md"
+        page.write_text(re.sub(r"(?m)^- \*\*ChatGPT account:\*\*.*\n\n", "", page.read_text(encoding="utf-8")),
+                        encoding="utf-8")
+        page.write_text(page.read_text(encoding="utf-8").replace("## Lanes\n", (
+            "## Lanes\n\n- **ChatGPT account:** at most 9 open writers across every lane "
+            "with a Dispatcher line.\n"), 1), encoding="utf-8")
+        import otto_dev
+        from unittest import mock
+
+        # The workspace also holds the repository's own lanes: read their plans as holding nothing.
+        real = otto_dev._dev_plan_holders
+
+        def holders(workspace, number, now):
+            if str(number) in (self.plan, self.other):
+                return real(workspace, number, now)
+            return otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number))), []
+
+        with mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders):
+            lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dq", free=4))
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 4, 1 admitted"
+                                      ", account cap 9, account open 0"], lines)
+        self.assertFalse([line for line in lines if "PLAN NOT ACTIVE" in line], lines)
+
     def test_task_ready_free_account_cap_reached_by_two_lanes_admits_nothing(self):
         from otto_dev import _dev_task_ready_lines
 
         self.account_lanes(4, (2, 2))
         for lane in ("dp", "dq"):
             lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane=lane, free=5))
-            self.assertEqual(lines[-1], "2 held, 2 open; cap 3, free 5, 0 admitted"
+            self.assertEqual(lines[-1], "2 held, chatgpt open 2 of 3, ember running 0; free 5, 0 admitted"
                                         ", account cap 4, account open 4", lines)
             self.assertFalse([line for line in lines if line.startswith("ADMIT")])
 
@@ -2177,7 +4122,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         self.assertEqual([line for line in lines if line.startswith("ADMIT")],
                          [f"ADMIT RESUME [{self.other}] W-1 to hw reply: 7"], lines)
-        self.assertEqual(lines[-1], "2 held, 1 open; cap 3, free 5, 1 admitted"
+        self.assertEqual(lines[-1], "2 held, chatgpt open 1 of 3, ember running 0; free 5, 1 admitted"
                                     ", account cap 5, account open 4")
 
     def test_task_ready_free_without_an_account_line_ignores_other_lanes(self):
@@ -2186,7 +4131,88 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # Unchanged admissions: the other lane's open writers do not count and the summary is the old one.
         self.account_lanes(None, (3, 0))
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dq", free=5))
-        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1", "0 held, 0 open; cap 3, free 5, 1 admitted"])
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"])
+
+    def test_task_ready_free_ember_holders_count_only_against_ember_cap(self):
+        from unittest import mock
+        import otto_dev
+
+        self.account_lanes(9, (0, 0))
+        briefs = self.releases / "17" / "briefs"
+        dp_brief = briefs / "dp.md"
+        dp_brief.write_text(
+            dp_brief.read_text(encoding="utf-8").replace(
+                "## Roles\n", "## Roles\n\n- **Ember:** on, at most 2 workers.\n", 1),
+            encoding="utf-8",
+        )
+        # Make D-1 N-route and D-2 an independent X-route card on self.other so we test both N (Ember) and X (ChatGPT).
+        other_tasks = self.projects / f"{self.other}-wf3-scratch-two" / "tasks.md"
+        other_tasks.write_text(
+            re.sub(r"(\| D-1 [^|]+\|)\s*\S+\s*(\|)", r"\1 N \2", other_tasks.read_text(encoding="utf-8"))
+            .replace("| D-2 Finish demo | N | D-1 |", "| D-2 Finish demo | X | none |"),
+            encoding="utf-8",
+        )
+
+        ember_count = [1]
+
+        def holders(workspace, number, now):
+            ctx = otto_dev._dev_context(workspace, SimpleNamespace(plan=str(number)))
+            if str(number) == self.other:
+                states = [
+                    {"card": "A-1", "holder": "dp-A-1-1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now},
+                ] + [
+                    {"card": f"E-{n}", "holder": f"dp-E-{n}-e1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now}
+                    for n in range(ember_count[0])
+                ]
+            elif str(number) == self.plan:
+                states = [
+                    {"card": f"C-{n}", "holder": f"dq-C-{n}-1", "chat": None, "base": None, "state": "active",
+                     "ref": "r", "deliver": None, "resume": None, "at": now}
+                    for n in range(8)
+                ]
+            else:
+                states = []
+            return ctx, states
+
+        with mock.patch.object(otto_dev, "_dev_plan_holders", side_effect=holders):
+            # Account ChatGPT cap (9) is full (1 in dp + 8 in dq), so X-route D-2 is not admitted,
+            # while Ember has 1 of 2 open so N-route D-1 gets ADMIT EMBER even with free=0.
+            lines = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=0))
+            admits = [line for line in lines if line.startswith("ADMIT")]
+            self.assertEqual(admits, [f"ADMIT EMBER [{self.other}] D-1"], lines)
+            self.assertEqual(
+                lines[-1],
+                "2 held, chatgpt open 1 of 3, ember running 1; free 0, 1 admitted, account cap 9, account open 9, ember cap 2",
+                lines,
+            )
+            # With 2 Ember holders open, Ember is at cap (2/2), so D-1 is not admitted.
+            ember_count[0] = 2
+            lines_full = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+            self.assertFalse([line for line in lines_full if line.startswith("ADMIT")], lines_full)
+            self.assertEqual(
+                lines_full[-1],
+                "3 held, chatgpt open 1 of 3, ember running 2; free 5, 0 admitted, account cap 9, account open 9, ember cap 2",
+                lines_full,
+            )
+            # `Ember: on` with no cap (owner, 8 Dec 2026): N cards go to Ember however many run.
+            dp_brief.write_text(
+                dp_brief.read_text(encoding="utf-8").replace("- **Ember:** on, at most 2 workers.\n", "- **Ember:** on\n"),
+                encoding="utf-8",
+            )
+            lines_uncapped = otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=0))
+            self.assertEqual(
+                [line for line in lines_uncapped if line.startswith("ADMIT")],
+                [f"ADMIT EMBER [{self.other}] D-1"],
+                lines_uncapped,
+            )
+            self.assertEqual(
+                lines_uncapped[-1],
+                "3 held, chatgpt open 1 of 3, ember running 2; free 0, 1 admitted, account cap 9, account open 9, ember on",
+                lines_uncapped,
+            )
 
     def test_task_ready_lane_free_never_admits_a_row_carried_to_a_later_release(self):
         from otto_dev import _dev_task_ready_lines
@@ -2207,6 +4233,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
+        self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
             tasks.write_text(tasks.read_text(encoding="utf-8").replace(
@@ -2219,10 +4246,28 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             "per tick", "per tick. Two-repository cards listed: D-1"), encoding="utf-8")
         self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
 
+    def test_task_ready_lane_free_admits_every_two_repository_card_when_the_line_says_so(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane()
+        self.record_agent_branch()
+        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
+            tasks = folder / "tasks.md"
+            tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+                "| D-1 Build demo | N | — | demo.py |",
+                "| D-1 Build demo | N | — | demo.py in astrid-dev and astrid-agent |"), encoding="utf-8")
+        args = SimpleNamespace(lane="dp", free=5)
+        self.assertNotIn("D-1", " ".join(_dev_task_ready_lines(self.workspace, args)))
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            "per tick", "per tick. It starts every two-repository card as one chat"), encoding="utf-8")
+        self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
+
     def test_task_ready_lane_free_admits_a_card_whose_only_other_repository_is_a_link(self):
         from otto_dev import _dev_task_ready_lines
 
         self.two_plan_lane()
+        self.record_agent_branch()
         for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
             tasks = folder / "tasks.md"
             tasks.write_text(tasks.read_text(encoding="utf-8").replace(
@@ -2232,7 +4277,302 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         args = SimpleNamespace(lane="dp", free=5)
         self.assertIn(f"ADMIT START [{self.other}] D-1", _dev_task_ready_lines(self.workspace, args))
 
-    def test_orchestrator_activates_a_deployer_lane_plan_with_no_manager(self):
+    def test_task_ready_checks_a_card_naming_a_repository_with_no_recorded_plan_branch(self):
+        """Plan 128 CR-3 (#3345 7505674245): a card naming astrid-runtime was admitted, though the
+        lane brief records the plan's branch only in Agent and App; nothing was there to start from."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.two_plan_lane(". It starts every two-repository card as one chat")
+        for folder in (self.folder, self.projects / f"{self.other}-wf3-scratch-two"):
+            tasks = folder / "tasks.md"
+            tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+                "| D-1 Build demo | N | — | demo.py |",
+                "| D-1 Build demo (astrid-dev#3031) | N | — | demo.py in astrid-dev and astrid-agent |"),
+                encoding="utf-8")
+        check = (f"CHECK [{self.other}] D-1: names astrid-agent, where the plan records no plan branch; "
+                 f"orchestrator: cut release/17/plan-{self.other} in astrid-agent and record it in "
+                 "releases/17/briefs/dp.md Plans and order")
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(check, free)
+        self.assertFalse([line for line in free if line.startswith("ADMIT")], free)
+        self.assertIn(check.replace(f" [{self.other}]", "", 1),
+                      _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.other)))
+        # Recorded, the card is admitted; an issue reference names no repository the card writes.
+        self.record_agent_branch()
+        free = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in free if line.startswith("CHECK")], free)
+        self.assertIn(f"ADMIT START [{self.other}] D-1", free)
+
+    def test_retained_block_in_held_free_and_pulse(self):
+        """38-L9 (#4212). A follow-up HOLD cancels the undelivered ruling on the same BLOCKED."""
+        from otto_dev import _dev_task_ready_lines
+        from task_flow import task_pulse_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+
+        def free():
+            return _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+
+        def pulse():
+            return "\n".join(task_pulse_lines(self.workspace, SimpleNamespace(lane="dp", release=17, hours=1)))
+
+        blocked = self.board_post("BLOCKED", self.WORKER)
+        admit = f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: "
+        old = self.board_post("RULING", self.ORCHESTRATOR, blocked, "Remains BLOCKED", self.WORKER)
+        self.assertIn(admit + old, free())  # Legacy prose carries no disposition.
+        self.board_post("RULING", self.ORCHESTRATOR, blocked, "disposition: HOLD", self.WORKER)
+        self.board_post("ACK", self.DISPATCHER, old, "delivered: 11:00")
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertIn(f"state: blocked act-on: {blocked}", held[0])
+        self.assertEqual(held[-1], "1 held, 0 open")
+        self.assertFalse(any(line.startswith(("ADMIT", "DELIVER")) for line in free()))
+        self.assertNotIn("RESUME WAITING", pulse())
+        resume = self.board_post("RESUME", self.ORCHESTRATOR, f"m{blocked}", "Continue", self.WORKER)
+        self.assertIn(admit + resume, free())
+        self.assertIn("RESUME WAITING: D-1", pulse())
+        self.board_post("ACK", self.DISPATCHER, resume, "delivered: 11:02")
+        self.assertNotIn("RESUME WAITING", pulse())
+        self.assertEqual(free()[-1], "1 held, chatgpt open 1 of 3, ember running 0; free 5, 0 admitted")
+
+    def test_task_ready_free_admits_a_recorded_release_lead_resume(self):
+        """Plan 128 RS1.3a (#3345 7603792555): the recorded Lead can resume its held holder."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        host_session = "omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174"
+        release = self.releases / "17.md"
+        release.write_text(re.sub(
+            r"(?m)^\*\*Release lead:\*\*.*$",
+            f"**Release lead:** OMP session `{host_session}`, signing `{self.LEAD}`",
+            release.read_text(encoding="utf-8")), encoding="utf-8")
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
+                      "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
+        resume = self.state()["next_comment"]
+        self.append_receipt(
+            f"run: r\nmessage_id: m{resume}\nfrom: {self.LEAD}\nfrom_session: {host_session}\n"
+            f"to: worker\nto_session: {self.WORKER}\ntype: RESUME\nreply_to: {blocked}\n\n"
+            "RESUME D-1: continue with the recorded fallback")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {resume}", lines)
+
+    def test_task_ready_free_admits_a_recorded_release_lead_decision(self):
+        """38-L6 (#2693 7613438071): the Lead's DECISION answers the holder's BLOCKED directly;
+        requiring a second orchestrator relay hides a valid card from the dispatcher."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        host_session = "omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174"
+        release = self.releases / "17.md"
+        release.write_text(re.sub(
+            r"(?m)^\*\*Release lead:\*\*.*$",
+            f"**Release lead:** OMP session `{host_session}`, signing `{self.LEAD}`",
+            release.read_text(encoding="utf-8")), encoding="utf-8")
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
+                      "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 needs the Lead's decision")
+        decision = self.state()["next_comment"]
+        self.append_receipt(
+            f"run: r\nmessage_id: m{decision}\nfrom: {self.LEAD}\nfrom_session: {host_session}\n"
+            f"to: worker\nto_session: {self.WORKER}\ntype: DECISION\nreply_to: {blocked}\n\n"
+            "DECISION D-1: continue with the bounded relocation repair")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {decision}", lines)
+
+    def test_task_ready_free_never_resumes_a_card_deferred_to_a_later_release(self):
+        """Plan 94 94-G (#3191 7505608045): deferred to Release 18 with its holder released, its
+        BLOCKED's answered RULING was admitted as a RESUME."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=None)
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        brief_path.write_text(brief_path.read_text(encoding="utf-8").replace(
+            f"Plans: {self.plan}.", f"Plans: {self.plan}. At most 3 open writers and 1 new starts per tick."),
+            encoding="utf-8")
+        self.invoke("plan-ready", self.plan)
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
+        ruling = self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: defer it")
+        args = SimpleNamespace(lane="dp", free=5)
+        self.assertIn(f"ADMIT RESUME [{self.plan}] D-1 to {self.WORKER} reply: {ruling}",
+                      _dev_task_ready_lines(self.workspace, args))
+        text = self.tasks.read_text(encoding="utf-8")
+        for progress in ("deferred to Release 18 with Plan 90; holder released; continue fresh",
+                         "Release 18 (owner, 5 Dec 2026) — [ ] after the cut"):
+            with self.subTest(progress=progress):
+                self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", progress, 1), encoding="utf-8")
+                lines = _dev_task_ready_lines(self.workspace, args)
+                self.assertFalse([line for line in lines if line.startswith(("HELD", "ADMIT RESUME"))], lines)
+                self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True)),
+                                 ["0 held, 0 open"])
+
+    def test_task_ready_free_never_offers_a_carried_card_a_stale_reservation_still_holds(self):
+        """87-I9 (#3192 7608398747): the row carried the card to Release 18 as a recorded hold and
+        the orchestrator released the replacement's RESERVATION, but the stopped holder's own
+        unreleased RESERVATION still held it: the lane reader offered a RESUME into a stopped chat
+        that `task release` read the same board as having nothing left to free."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        blocked = self.board_post("BLOCKED", self.WORKER, body="BLOCKED D-1 need a ruling")
+        self.board_post("RULING", self.ORCHESTRATOR, reply_to=blocked, body="RULING D-1: land it")
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-r2\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-r2 -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-r2\n"
+                        "reason: waits on Release 18")
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", text)
+        carry = ("[ ] waiting on Release 18: carried (Lead DECISION, 9 Dec 2026). Its re-claim "
+                 f"deadline passed with no re-claim; the replacement claims through `task claim`, "
+                 f"and prior holder {self.WORKER} stopped")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", carry, 1), encoding="utf-8")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+        self.assertFalse([line for line in lines if line.startswith(("HELD", "ADMIT"))], lines)
+        self.assertEqual(lines[-1], "0 held, chatgpt open 0 of 3, ember running 0; free 5, 0 admitted")
+        # Asked about the plan alone, the carried row reads as waiting on its release, not as a holder.
+        plan_lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
+        self.assertTrue([line for line in plan_lines if line.startswith("WAITING D-1 on Release 18")],
+                        plan_lines)
+        # The release guard reads the same board the same way. The different-holder duplicate and
+        # the RELEASE naming it answer only that claimant, so the incumbent reservation survives
+        # and its own expected-holder release is the one that frees the account slot.
+        self.refused(f"held by {self.WORKER} on the plan board, not worker-r2", "task-release", self.plan,
+                     "D-1", "--session", self.ORCHESTRATOR, "--expected-holder", "worker-r2",
+                     "--reason", "waits on Release 18")
+        before = self.tasks.read_text(encoding="utf-8")
+        result = self.invoke("task-release", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                             "--expected-holder", self.WORKER, "--reason", "waits on Release 18")
+        self.assertTrue(result.ok, result.render())
+        # The carried cell is left as it is: the RELEASE alone answers the RESERVATION, no row edit.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), before)
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+        # Answered, nothing on the card is left to free.
+        self.refused("no holder is recorded", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", self.WORKER, "--reason", "already freed")
+
+    def test_a_board_reservation_progress_no_longer_names_is_released_then_claimed_by_progress_holder(self):
+        """Plan 63 US-1 (#3191 7505773715): Progress was re-pointed by hand to another holder with no
+        RELEASE, so the board kept the old RESERVATION, `--held` read none of the new holder's posts,
+        and neither holder could be released."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", "[ ] retained; holder: worker-2", 1),
+                              encoding="utf-8")
+        held = SimpleNamespace(plan=self.plan, held=True)
+        self.assertIn(f"CHECK D-1: the board RESERVATION names {self.WORKER}, Progress names worker-2; "
+                      f"orchestrator: task release {self.plan} D-1 --expected-holder {self.WORKER}, then task "
+                      f"claim {self.plan} D-1 --holder worker-2", _dev_task_ready_lines(self.workspace, held))
+        self.refused("held by worker-2, not worker-3", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", "worker-3", "--reason", "re-point")
+        self.refused("no open RESERVATION by worker-2", "task-release", self.plan, "D-1", "--session",
+                     self.ORCHESTRATOR, "--expected-holder", "worker-2", "--reason", "re-point")
+        progress = self.tasks.read_text(encoding="utf-8")
+        release = (self.plan, "D-1", "--session", self.ORCHESTRATOR, "--expected-holder", self.WORKER,
+                   "--reason", "holder re-pointed to worker-2")
+        result = self.invoke("task-release", *release)
+        self.assertTrue(result.ok, result.render())
+        # The RELEASE answers the board's RESERVATION; Progress, which names worker-2, is kept.
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), progress)
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+        self.refused(f"held by worker-2, not {self.WORKER}", "task-release", *release)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", "worker-2")
+        lines = _dev_task_ready_lines(self.workspace, held)
+        self.assertTrue(lines[0].startswith("HELD D-1 by worker-2 "), lines)
+        self.assertFalse([line for line in lines if line.startswith("CHECK")], lines)
+
+    def released_on_board_only(self, release_holder=None, reclaim=False):
+        """A lane plan whose D-1 `task claim` gave to the worker, then a RELEASE of
+        `release_holder` (default the worker) on the board, with main's Progress still
+        `[ ] holder: <worker>`: the records PR that clears it has not landed. With `reclaim`
+        the worker claims D-1 again after its RELEASE, so that RELEASE is older than the
+        RESERVATION main's holder stands on."""
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        held = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[ ] holder: {self.WORKER}", held)
+        holder = release_holder or self.WORKER
+        if release_holder:
+            # Another holder's RESERVATION and RELEASE of the card on the board.
+            self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {holder}\n\n"
+                            f"<!-- otto:plan:{self.plan}:task:D-1:holder:{holder} -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body=f"RELEASE D-1 holder: {holder}\nreason: stopped\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:release:{holder} -->")
+        if reclaim:
+            self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {self.WORKER}\n\n"
+                            f"<!-- otto:plan:{self.plan}:task:D-1:holder:{self.WORKER} -->")
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), held)
+
+    def test_task_ready_a_board_release_of_mains_holder_frees_the_card(self):
+        """Plan 63 US-1 stayed HELD after its holder's RELEASE until a records PR cleared
+        `holder:` on main (#2696 7514295576). A RELEASE of main's holder, later than its
+        RESERVATION, frees the card: READY, admitted by `--free`, claimable (Lead, 8 Dec 2026)."""
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["READY D-1", "1 ready, 0 held, 0 waiting, 0 to check"])
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"],
+                         lines)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", "worker-2")
+        # The claim's record clears the released holder and names the new one.
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("[ ] holder: worker-2 |", text)
+        self.assertNotIn(f"holder: {self.WORKER}", text)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         "HELD D-1 by worker-2")
+
+    def test_task_ready_another_holders_board_release_frees_nothing(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only(release_holder="worker-3")
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         f"HELD D-1 by {self.WORKER}")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
+        self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
+                     "--session", self.DISPATCHER, "--holder", "worker-2")
+
+    def test_task_ready_a_board_release_older_than_the_holders_reservation_frees_nothing(self):
+        from otto_dev import _dev_task_ready_lines
+
+        self.released_on_board_only(reclaim=True)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))[0],
+                         f"HELD D-1 by {self.WORKER}")
+        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, free=5))
+        self.assertFalse([line for line in lines if line.startswith("ADMIT")], lines)
+        self.refused(f"already held by {self.WORKER}", "task-claim", self.plan, "D-1",
+                     "--session", self.DISPATCHER, "--holder", "worker-2")
+
+    def test_orchestrator_activates_a_dispatcher_lane_plan_with_no_manager(self):
         self.define()
         self.lane()
         self.refused_role("not recorded", "plan-claim", self.plan, "--session", self.WORKER)
@@ -2240,48 +4580,221 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Owner:** " + self.ORCHESTRATOR + "\n",
                       (self.folder / "plan.md").read_text(encoding="utf-8"))
 
-    def test_lane_without_a_deployer_line_still_needs_a_manager(self):
+    def test_lane_without_a_dispatcher_line_still_needs_a_manager(self):
         self.define()
-        self.lane(deployer=False)
+        self.lane(dispatcher=False)
         self.refused("needs --manager", "plan-claim", self.plan, "--session", self.ORCHESTRATOR)
 
-    def test_deployer_claims_only_its_plans_cards_and_cannot_start_a_review(self):
+    def direct_lane_plan(self, *, direct=True):
+        """An active lane plan with no Dispatcher line. The plan is claimed while a
+        Manager line is recorded (the only way plan-claim activates it); afterwards the
+        brief reads as the direct lanes do: no manager line, and — when `direct` — one
+        **Execution mode:** direct line in Roles."""
+        self.define()
+        self.lane(dispatcher=False)
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        text = brief_path.read_text(encoding="utf-8")
+        manager_line = f"- **Manager:** Plan {int(self.plan)} `{self.MANAGER}`.\n"
+        text = text.replace("## Standing rulings", manager_line + "\n## Standing rulings", 1)
+        brief_path.write_text(text, encoding="utf-8")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR,
+                      "--manager", self.MANAGER)
+        self.board = self.state()["issues"][0]["number"]
+        text = brief_path.read_text(encoding="utf-8")
+        replacement = ("- **Execution mode:** direct — the orchestrator holds the manager "
+                       "duties itself.\n" if direct else "")
+        text = text.replace(manager_line, replacement, 1)
+        brief_path.write_text(text, encoding="utf-8")
+
+    def test_direct_mode_orchestrator_claims_and_releases_its_lanes_cards(self):
+        self.direct_lane_plan()
+        card = (self.plan, "D-1")
+        # Another lane's orchestrator is not this lane's manager, direct mode or not.
+        self.refused_role("not recorded for role manager", "task-claim", *card,
+                          "--session", "other-lane-orchestrator", "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.ORCHESTRATOR,
+                      "--holder", self.WORKER)
+        self.assertIn(f"[ ] holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+        result = self.invoke("task-release", *card, "--session", self.ORCHESTRATOR,
+                             "--expected-holder", self.WORKER, "--reason", "direct lane check")
+        self.assertTrue(result.ok, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+
+    def test_a_lane_without_direct_mode_still_refuses_the_orchestrator_at_task_claim(self):
+        self.direct_lane_plan(direct=False)
+        self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
+                          "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+
+    def test_direct_orchestrator_cannot_claim_a_task_on_another_lanes_plan(self):
+        """Through the real `_dev_context`: two direct lanes in one workspace, each with its
+        own recorded orchestrator. This lane's orchestrator is refused on the other lane's
+        plan; each lane's own orchestrator claims its own plan's card."""
+        import shutil
+
+        from test_lane_briefs import brief
+
+        OTHER_ORCHESTRATOR = "other-orchestrator"
+        OTHER_MANAGER = "other-manager"
+
+        def make_direct_lane(plan_number, folder, lane_name, orchestrator, manager):
+            text = brief(lane_name, releases="17", state="running",
+                         go="Given on 6 Dec 2026 by the owner",
+                         rows=((folder.name, "17"),), option="chatgpt")
+            text = text.replace("| astrid-dev `main` |",
+                                f"| {self.REPOSITORY}: project/{folder.name} |")
+            text = text.replace("(../../../plans/66-alpha/tasks.md)",
+                                f"(../../../plans/{folder.name}/tasks.md)")
+            text = text.replace("**Orchestrator:** route X; session not yet started",
+                                f"**Orchestrator:** mailbox `{orchestrator}`")
+            manager_line = f"- **Manager:** Plan {plan_number} `{manager}`.\n"
+            text = text.replace("## Standing rulings",
+                                manager_line + "\n## Standing rulings", 1)
+            briefs = self.releases / "17" / "briefs"
+            briefs.mkdir(parents=True, exist_ok=True)
+            brief_path = briefs / f"{lane_name}.md"
+            brief_path.write_text(text, encoding="utf-8")
+            inputs = folder / "inputs.md"
+            content = inputs.read_text(encoding="utf-8")
+            run_start = (f"**Run start:** Lane [{lane_name}](../../releases/17/briefs/{lane_name}.md): "
+                         "the brief records the owner's go, authority and limits.\n")
+            start = content.index("**Run start:**")
+            end = content.index("## Owner decisions")
+            inputs.write_text(content[:start] + run_start + "\n" + content[end:], encoding="utf-8")
+            ready = self.invoke("plan-ready", plan_number)
+            self.assertTrue(ready.ok, ready.render())
+            self.accepted("plan-claim", plan_number, "--session", orchestrator,
+                          "--manager", manager)
+            text = brief_path.read_text(encoding="utf-8")
+            text = text.replace(manager_line,
+                                "- **Execution mode:** direct — the orchestrator holds the manager "
+                                "duties itself.\n", 1)
+            brief_path.write_text(text, encoding="utf-8")
+
+        self.define()
+        other = str(int(self.plan) + 1)
+        other_folder = self.projects / f"{other}-wf3-scratch-other"
+        shutil.copytree(self.folder, other_folder)
+        make_direct_lane(self.plan, self.folder, "dp", self.ORCHESTRATOR, self.MANAGER)
+        make_direct_lane(other, other_folder, "dp2", OTHER_ORCHESTRATOR, OTHER_MANAGER)
+        self.refused_role("not recorded for role manager", "task-claim", other, "D-1",
+                          "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+        self.accepted("task-claim", other, "D-1", "--session", OTHER_ORCHESTRATOR,
+                      "--holder", self.WORKER)
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                      "--holder", self.WORKER)
+
+    def test_dispatcher_claims_only_its_plans_cards_and_cannot_start_a_review(self):
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.WORKER, "--holder", self.WORKER)
-        self.refused_role("not recorded for role deployer", "task-claim", *card,
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
                      "--session", self.MANAGER, "--holder", self.WORKER)
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        # The refusal names the recorded dispatcher, so a spelling mismatch is visible.
+        self.refused_role(f"recorded for this plan: `{self.DISPATCHER}`; pass that exact name",
+                          "task-claim", *card, "--session", self.WORKER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         ready = self.ready_proof("D-1", self.WORKER, head)
         proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
         self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
         self.refused_role("not recorded for role manager", "review-start",
-                     self.plan, "R", "--session", self.DEPLOYER, "--reviewer", self.REVIEWER,
+                     self.plan, "R", "--session", self.DISPATCHER, "--reviewer", self.REVIEWER,
                      "--base", self.base, "--head", merge)
         self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
                       "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
 
-    def test_deployer_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
+    def test_review_verdict_records_the_dispatchers_relay_on_the_orchestrators_request(self):
+        """A ChatGPT reviewer chat cannot post: the dispatcher relays its verdict under its own run and
+        the orchestrator records it (dispatcher.md; Plan 121 R, #2691 7510052992 was refused)."""
+        from otto.boards import BoardMessage, format_message
+
+        self.lane_plan()
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", merge)
+
+        def post(kind, sender, body, *, role=None, to="core-orchestrator", name="m"):
+            return format_message(BoardMessage(
+                run="dp-deployer-run", message_id=name, from_role=role or sender, to_role=to,
+                message_type=kind, reply_to=None, body=body, from_session=sender, to_session="all"),
+                extra_types=self.workspace.config.board_type_extensions)
+
+        body = (f"HOLD — reviewer `{self.REVIEWER}`, exact reviewed head {merge}.\n\n"
+                "## Finding 1. Fix the edge\n"
+                "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n")
+        verdict = ("review-verdict", self.plan, "R", self.document,
+                   "--session", self.ORCHESTRATOR, "--as", "manager")
+        self.document.write_text(post("HOLD", self.WORKER, body), encoding="utf-8")
+        self.refused("verdict is for a different run", *verdict)
+        self.document.write_text(post("HOLD", self.DISPATCHER, body), encoding="utf-8")
+        self.refused(f"REQUEST to {self.DISPATCHER} naming reviewer {self.REVIEWER}", *verdict)
+        # Only the orchestrator's REQUEST to the dispatcher counts.
+        ask = f"REQUEST: start one fresh reviewer chat as {self.REVIEWER} for row R. Signed"
+        self.append_receipt(post("REQUEST", self.WORKER, ask, to=self.DISPATCHER, name="q1"))
+        self.refused("naming reviewer", *verdict)
+        self.append_receipt(post("REQUEST", self.ORCHESTRATOR, ask, role="core-orchestrator",
+                                 to=self.DISPATCHER, name="q2"))
+        # A pre-rename relay post carries the bare old role in `from:`; it is still the
+        # dispatcher's relay attempt, refused here only for not naming the reviewer.
+        self.document.write_text(post("HOLD", self.DISPATCHER, body.replace(f"`{self.REVIEWER}`", "x"), role="deployer"),
+                                 encoding="utf-8")
+        self.refused(f"must name the recorded reviewer {self.REVIEWER}", *verdict)
+        self.document.write_text(post("HOLD", self.DISPATCHER, body), encoding="utf-8")
+        self.accepted(*verdict)
+        self.assertRegex(self.tasks.read_text(encoding="utf-8"),
+                         r"(?m)^\| R .*verdict: HOLD \S+; findings: R1\.1 \|$")
+        self.assertIn("| R1.1 Fix the edge (blocking) | N | D-1 |", self.tasks.read_text(encoding="utf-8"))
+        # A finding goes back through ordinary admission. A review is never
+        # offered as another author card, even when it still has rounds left.
+        from unittest.mock import patch
+        import task_dispatch
+        self.lane(plans=f"{self.plan}. At most 2 open writers and 1 new starts per tick.\n- **Programmatic dispatch:** on\n- **Ember:** on")
+        with patch.object(task_dispatch, "ROOT", self.root):
+            report = task_dispatch.queue(SimpleNamespace(plan=int(self.plan)))
+        self.assertIn((self.plan, "R1.1", "EMBER"), report["candidates"], report)
+        self.assertTrue(any("verdict: HOLD" in line for line in report["attention"]), report)
+
+    def test_orchestrator_claims_a_dispatcher_plan_card_only_as_its_own_holder(self):
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.refused_role("not recorded for role dispatcher", "task-claim", *card,
+                     "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.ORCHESTRATOR,
+                      "--holder", self.ORCHESTRATOR)
+
+    def test_dispatcher_line_for_other_plans_leaves_this_plan_with_the_orchestrator(self):
         self.define(two_tasks=True)
         self.lane(plans="999")
         self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
         self.board = self.state()["issues"][0]["number"]
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
         self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
                       "--holder", self.WORKER)
 
     ACCEPT_REPLY = "python3 -m unittest test_demo: 1 passed; run 9"
 
-    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None):
-        """A deployer lane with D-1 held by the worker, its task branch one commit ahead of the plan
-        branch, a green run on that commit and the worker's READY-PROOF on the board."""
+    def accept_setup(self, claims="none", *, extra_commit=False, ready_body=None, orchestrator=False,
+                     orchestrator_session="session_0orchestrator", posted_by_orchestrator=False):
+        """A dispatcher lane with D-1 held by the worker, its task branch one commit ahead of the plan
+        branch, a green run on that commit and the worker's READY-PROOF on the board. With
+        `orchestrator`, the orchestrator holds D-1 as its own holder and posts the READY-PROOF from its
+        real session id under its mailbox name."""
         self.lane_plan()
-        self.accepted("task-claim", self.plan, "D-1", "--session", self.DEPLOYER, "--holder", self.WORKER)
+        if orchestrator:
+            self.accepted("task-claim", self.plan, "D-1", "--session", self.ORCHESTRATOR,
+                          "--holder", self.ORCHESTRATOR)
+        else:
+            self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
         file = self.root / "wf3-demo.py"
         file.write_text("# accept\n", encoding="utf-8")
         self.git("add", "wf3-demo.py")
@@ -2294,16 +4807,100 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state = self.state()
         self.actions_job(state, "9", self.head)
         self.set_state(state)
-        self.message("READY-PROOF", self.WORKER, "worker",
+        by_orchestrator = orchestrator or posted_by_orchestrator
+        sender, role = (orchestrator_session, self.ORCHESTRATOR) if by_orchestrator else (self.WORKER, "worker")
+        self.message("READY-PROOF", sender, role,
                      (ready_body or "READY-PROOF {repo} {branch} {head} {tests} claims left: {claims}").format(
                          repo=self.REPOSITORY, branch=f"task/{self.plan}/D-1", head=self.head,
                          tests=self.ACCEPT_REPLY, claims=claims), "ready-accept-D-1")
-        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
-                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        if by_orchestrator:
+            # An orchestrator posts to the board directly, under its mailbox name (#2686 7529367727).
+            self.append_receipt(self.document.read_text(encoding="utf-8"))
+        else:
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
         self.ready = self.state()["comments"][str(self.board)][-1]["html_url"]
 
     def accept_args(self, *extra, session=None):
-        return (self.plan, "D-1", "--session", session or self.DEPLOYER, "--ready-proof", self.ready, *extra)
+        return (self.plan, "D-1", "--session", session or self.DISPATCHER, "--ready-proof", self.ready, *extra)
+
+    def shared_run_setup(self):
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        other_head = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                              "-m", "secondary metadata")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", other_head)
+        state = self.state()
+        state["task_refs"] = {f"{agent}:task/{self.plan}/D-1": f"{agent_branch}-task"}
+        self.set_state(state)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", other_head)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {other_head} "
+                     f"metadata exercised by the primary proof {run} claims left: none",
+                     "ready-accept-D-1-shared-agent")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        return agent, agent_branch, other, run, other_head
+
+    def shared_run_ruling(self, agent, other, other_sha, *, sender=None, omit="", record=True):
+        primary_id = self.ready.rsplit("-", 1)[1]
+        other_id = other.rsplit("-", 1)[1]
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        body = (f"RULING D-1 accept: proofs {primary_id} and {other_id}; "
+                f"{self.REPOSITORY} {self.head}; {agent} {other_sha}; primary run {run} exercises both")
+        if omit:
+            body = body.replace(omit, "")
+        # A dependency read judges the ruling by the brief on main when it was posted.
+        if record:
+            self.record_brief(self.BRIEF_BEFORE)
+        approved = self.ruling(sender=sender, body=body)
+        self.post_at(approved, self.RULING_AT)
+        return approved
+
+    BRIEF_BEFORE, RULING_AT, BRIEF_AFTER = ("2026-12-11T21:53:58Z", "2026-12-12T09:59:20Z",
+                                            "2026-12-12T21:31:08Z")
+
+    def record_brief(self, when):
+        """Commit the working lane brief onto origin/main, committed at `when`."""
+        import os
+        import subprocess
+
+        brief = (self.releases / "17" / "briefs" / "dp.md").relative_to(self.root).as_posix()
+        env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when,
+                   GIT_INDEX_FILE=str(self.root.parent / "brief-index"))
+        main = subprocess.run(["git", "rev-parse", "--verify", "-q", "refs/remotes/origin/main"],
+                              cwd=self.root, text=True, capture_output=True).stdout.strip() or self.base
+
+        def git(*args):
+            result = subprocess.run(["git", *args], cwd=self.root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        git("read-tree", main)
+        blob = git("hash-object", "-w", brief)
+        git("update-index", "--add", "--cacheinfo", f"100644,{blob},{brief}")
+        commit = git("commit-tree", git("write-tree"), "-p", main, "-m", f"brief at {when}")
+        git("update-ref", "refs/remotes/origin/main", commit)
+
+    def post_at(self, link, when):
+        state = self.state()
+        comment = next(item for item in state["comments"][str(self.board)] if item["html_url"] == link)
+        comment["created_at"] = when
+        self.set_state(state)
+
+    def set_orchestrator(self, line):
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        current = next(item for item in text.splitlines() if item.startswith("**Orchestrator:**"))
+        brief.write_text(text.replace(current, f"**Orchestrator:** {line}"), encoding="utf-8")
 
     def plan_ref(self):
         return self.git("rev-parse", f"refs/remotes/origin/{self.plan_branch}")
@@ -2342,9 +4939,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn(f"MERGED D-1 {self.head}\nREADY-PROOF {self.ready}", merged.body)
         self.assertIsNone(__import__("otto_dev")._dev_open_reservation(
             __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
-                plan=self.plan, session=self.DEPLOYER)), __import__("otto_dev")._dev_board(
+                plan=self.plan, session=self.DISPATCHER)), __import__("otto_dev")._dev_board(
             __import__("otto_dev")._dev_context(self.workspace, __import__("types").SimpleNamespace(
-                plan=self.plan, session=self.DEPLOYER))), "D-1"))
+                plan=self.plan, session=self.DISPATCHER))), "D-1"))
 
     def test_accept_is_allowed_to_the_orchestrator_and_refuses_other_sessions(self):
         self.accept_setup()
@@ -2431,31 +5028,278 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertIn("— orchestrator: ", text)
         self.assertEqual(self.plan_ref(), ref)
 
-    def test_accept_refuses_a_former_holders_proof_even_with_a_ruling(self):
+    def holder_post(self, kind, sender, reply_to, body):
+        from otto.boards import BoardMessage, format_message
+
+        return self.append_receipt(format_message(BoardMessage(
+            run="x", message_id=f"{kind.lower()}-{len(self.state()['comments'][str(self.board)])}",
+            from_role=sender, to_role="orchestrator", message_type=kind, reply_to=reply_to, body=body,
+            from_session=sender, to_session=self.ORCHESTRATOR),
+            extra_types=self.workspace.config.board_type_extensions))
+
+    def test_accept_takes_an_earlier_holders_proof_the_current_holder_or_orchestrator_accepts(self):
+        """Lead, 8 Dec 2026 (TS-5, #2090 7513556896; CR-3, #2795 7512746831): a READY-PROOF from an
+        earlier holder of the card, released or re-pointed on the plan board, counts once the current
+        holder or the orchestrator accepts it. Progress still naming the earlier holder is the board's
+        lag, not a second holder."""
         self.accept_setup()
-        self.append_receipt(f"run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
-        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
-            f"holder: {self.WORKER}", "holder: worker-b"), encoding="utf-8")
+        self.append_receipt("run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\nRELEASE D-1 dead chat")
         self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
                             "RESERVATION D-1 holder: worker-b\n"
                             f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-b -->")
-        self.refused_accept("recorded holder")
-        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
-            "holder: worker-b", "[ ]"), encoding="utf-8")
+        self.refused_accept(f"READY-PROOF is from {self.WORKER}, an earlier holder, but worker-b holds the card")
+        # The orchestrator's RULING replying to the proof accepts it, as does the orchestrator's own accept.
+        for extra, session in ((("--approved", self.ruling()), None), ((), self.ORCHESTRATOR)):
+            result = self.invoke("task-accept", *self.accept_args(*extra, session=session), dry_run=True)
+            self.assertEqual(result.status, "dry-run", result.render())
+        # So does the current holder's ACK replying to it; an ACK from anyone else does not.
+        proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
+        self.holder_post("ACK", "worker-c", proof.message_id, "ACK D-1 proof")
         self.refused_accept("worker-b holds the card")
-        ruling = self.ruling()
-        self.refused_accept("worker-b holds the card", "--approved", ruling)
+        self.holder_post("ACK", "worker-b", proof.message_id, "ACK D-1 proof")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head}; READY-PROOF {self.ready};", self.tasks.read_text(encoding="utf-8"))
 
-    def ruling(self, sender=None):
+    def forward_merge(self, first, second):
+        """A two-parent commit with the proven tree, as the orchestrator's forward-merge pushes it."""
+        return self.git("commit-tree", f"{self.head}^{{tree}}", "-p", first, "-p", second, "-m", "forward-merge")
+
+    def test_accept_takes_a_green_run_on_the_forward_merge_of_the_proof_onto_the_moved_plan_head(self):
+        """Lead, 8 Dec 2026 (TS-13, #3162 7511024233): the plan branch moved after the proof, so a green
+        hosted run on the orchestrator's forward-merge of the proven tip onto the current plan head counts
+        as the proof, and the plan branch fast-forwards to that merge."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        self.refused_accept("behind")
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "11", merge, conclusion="failure")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.refused_accept("needs --forward-run", "--forward-merge", merge)
+        self.refused_accept("forward-merge run 11 is completed/failure", "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"].update(conclusion="success", head_sha=self.head)
+        self.set_state(state)
+        self.refused_accept(f"ran on {self.head}, not the merge {merge}", "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"]["head_sha"] = merge
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+        self.assertEqual(self.plan_ref(), merge)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {self.ready}; proof {run}; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"MERGED D-1 {merge}", merged)
+        self.assertIn(f"forward-merge {merge}: proof tip {self.head} onto the plan head", merged)
+
+    def test_accept_takes_a_forward_merge_while_the_task_branch_holds_a_misordered_merge_of_the_tip(self):
+        """H3 TS-13 (#3149 7518256874): the orchestrator first pushed a merge with its parents reversed onto
+        the task branch, which only a force push could undo. With the correct forward-merge, a task branch
+        that still contains the proven tip does not void the proof; without one, the exact tip is still
+        required."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        misordered = self.forward_merge(self.head, moved)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", misordered)
+        self.refused_accept("is not the tip of")
+        state = self.state()
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_takes_a_red_proof_the_orchestrators_forward_merge_repaired(self):
+        """H3 RS1.4 (#3149 7522337240): the proof run is red only on a manifest the worker could not
+        regenerate; the orchestrator regenerated it in the forward-merge, whose run is green. Its
+        RULING `repaired by forward-merge <sha>` lets that green run stand for the red proof."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("not a green completed run", *forward)
+        # A ruling naming another merge repairs nothing.
+        self.refused_accept("not a green completed run", *forward, "--approved",
+                            self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {moved[:12]}"))
+        approved = self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {merge[:12]}")
+        # The repair needs the forward run green.
+        state = self.state()
+        state["runs"]["11"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward, "--approved", approved)
+        state["runs"]["11"]["conclusion"] = "success"
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_takes_a_proof_run_on_another_commit_the_orchestrators_forward_merge_repaired(self):
+        """Plan 38 38-10W (#2686 7529367727): the counted proof ran red on a wrapper commit, not the tip.
+        The orchestrator's forward-merge of the tip has a green run and a RULING `repaired by
+        forward-merge <sha>`, so that run is the proof and the wrapper's commit no longer matters."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "9", moved, conclusion="failure")
+        self.actions_job(state, "11", merge)
+        self.set_state(state)
+        forward = ("--forward-merge", merge, "--forward-run",
+                   f"https://github.com/{self.REPOSITORY}/actions/runs/11")
+        self.refused_accept(f"Actions run 9 ran on {moved}", *forward)
+        approved = self.ruling(body=f"RULING D-1 accept: repaired by forward-merge {merge[:12]}")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_takes_the_proof_of_an_orchestrator_holding_the_card_as_its_own_holder(self):
+        """Plan 94 ER-P1b (#2686 7529367727): the orchestrator holds the card under its mailbox name and
+        posts the READY-PROOF from its real session id; the dispatcher accepts it."""
+        self.accept_setup(orchestrator=True)
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_the_orchestrators_proof_for_a_unit_it_runs(self):
+        """core 38-L9 (#2693 7664466377): the worker is an X unit in the orchestrator's container with
+        no board identity, so the orchestrator posts its READY-PROOF. It counts once the orchestrator
+        accepts it or the dispatcher passes the orchestrator's RULING on it; a plain dispatcher accept
+        does not take it."""
+        self.accept_setup(posted_by_orchestrator=True)
+        self.refused_accept(f"but {self.WORKER} holds the card")
+        result = self.invoke("task-accept", *self.accept_args(session=self.ORCHESTRATOR), dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_takes_the_proof_of_an_orchestrator_on_a_local_session_id(self):
+        """The H3 orchestrator moved to a Claude Code session on the owner's Mac (8 Dec 2026), whose id is
+        not a cloud `session_` id; its READY-PROOF as its own holder is accepted all the same."""
+        self.accept_setup(orchestrator=True, orchestrator_session="01a257d2-96ea-7000-913a-a4cb5b862afd")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_red_forward_merge_run_ruled_with_no_new_failures_by_id(self):
+        """H3 RS1.1 (#3149): the proof and every forward-merge run are red on the same base-red ids.
+        The orchestrator's RULING compares the forward run itself by id with a base run; then it stands."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"]["conclusion"] = "failure"
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward)
+        # A ruling on the proof alone, naming base run 7, does not cover the forward run.
+        self.refused_accept("forward-merge run 11 is completed/failure", *forward, "--approved",
+                            self.ruling(body="RULING D-1 accept: 0 new failures by id against run 7"))
+        approved = self.ruling(body="RULING D-1 accept: forward run 11 has 0 new failures by id against base run 7")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_refuses_a_forward_merge_run_from_another_workflow(self):
+        # The forward run is the same proof re-run: any other green workflow on the merge is no proof.
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"].update(workflow_id=101, name="Focused proof")
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"].update(workflow_id=202, name="execution-size")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        self.refused_accept("is workflow 'execution-size', not the READY-PROOF run's 'Focused proof'",
+                            "--forward-merge", merge, "--forward-run", run)
+        state["runs"]["11"].update(workflow_id=101, name="Focused proof")
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--forward-merge", merge, "--forward-run", run))
+
+    def test_accept_takes_a_forward_merge_run_from_another_workflow_the_ruling_names(self):
+        """Plan 38 38-10W (#2696 7527103322): the proof is a Windows CI run, and a fourth Windows run is over
+        the limit. The orchestrator's RULING names the Focused proof run on the merge, so that run stands."""
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        merge = self.forward_merge(moved, self.head)
+        self.git("update-ref", f"refs/remotes/origin/task/{self.plan}/D-1", merge)
+        state = self.state()
+        state["runs"]["9"].update(workflow_id=101, name="CI")
+        self.actions_job(state, "11", merge)
+        state["runs"]["11"].update(workflow_id=202, name="Focused proof")
+        self.set_state(state)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        forward = ("--forward-merge", merge, "--forward-run", run)
+        self.refused_accept("or name run 11 in a RULING", *forward)
+        # A ruling naming another run does not cover this one.
+        self.refused_accept("is workflow 'Focused proof'", *forward, "--approved",
+                            self.ruling(body="RULING D-1 accept: forward check is run 12"))
+        approved = self.ruling(body="RULING D-1 accept: forward check is Focused proof run 11 on the merge")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), merge)
+
+    def test_accept_refuses_a_forward_merge_whose_second_parent_is_not_the_proven_tip(self):
+        self.accept_setup()
+        moved = self.other_plan_commit()
+        other = self.git("commit-tree", f"{self.head}^{{tree}}", "-p", self.base, "-m", "not the proven tip")
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/11"
+        for merge, diagnostic in (
+                (self.forward_merge(moved, other), f"second parent is {other[:12]}, not the proven tip {self.head[:12]}"),
+                (self.forward_merge(self.head, moved), f"first parent is {self.head[:12]}, not the plan head {moved[:12]}"),
+                (self.git("commit-tree", f"{self.head}^{{tree}}", "-p", self.head, "-m", "one parent"),
+                 "has 1 parents, not two")):
+            with self.subTest(diagnostic=diagnostic):
+                state = self.state()
+                self.actions_job(state, "11", merge)
+                self.set_state(state)
+                self.refused_accept(diagnostic, "--forward-merge", merge, "--forward-run", run)
+                self.assertNotIn("[x] merged", self.tasks.read_text(encoding="utf-8"))
+
+    def ruling(self, sender=None, body="RULING D-1 accept", role="orchestrator", ready=None):
         from otto.boards import BoardMessage, format_message
 
-        proof = self.board_message(int(self.ready.rsplit("-", 1)[1]))
+        proof = self.board_message(int((ready or self.ready).rsplit("-", 1)[1]))
         text = format_message(BoardMessage(
             run=proof.run, message_id=f"ruling-{len(self.state()['comments'][str(self.board)])}",
-            from_role="orchestrator", to_role="deployer", message_type="RULING", reply_to=proof.message_id,
-            body="RULING D-1 accept", from_session=sender or self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            from_role=role, to_role="dispatcher", message_type="RULING", reply_to=proof.message_id,
+            body=body, from_session=sender or self.ORCHESTRATOR, to_session=self.DISPATCHER),
             extra_types=self.workspace.config.board_type_extensions)
         return self.append_receipt(text)
+
+    def test_accept_takes_a_ruling_from_an_orchestrator_recorded_by_a_bare_session_uuid(self):
+        """The H3 orchestrator on the owner's Mac (#2090 7534366486): the brief's Orchestrator line
+        records its session as a bare UUID, and its RULING is the recorded orchestrator's."""
+        self.accept_setup("Windows not run")
+        local = "01a257d2-96ea-7000-913a-a4cb5b862afd"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        brief.write_text(text.replace(f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`",
+                                      f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`: session `{local}`"),
+                         encoding="utf-8")
+        self.refused_accept("not a recorded orchestrator", "--approved",
+                            self.ruling(sender="01a257d2-96ea-7000-913a-a4cb5b862aff"))
+        self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=local)))
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_lead_ruling_only_for_a_proof_routed_to_that_lead(self):
+        """A silent-orchestrator fallback routes the proof to the Release Lead; the Lead rules and
+        the recorded dispatcher still executes acceptance."""
+        self.accept_setup("Windows not run")
+        approved = self.ruling(sender="omp-c0d4bfcf-3785-4e8c-8108-1467a51f4174", role=self.LEAD)
+        self.refused_accept("not a recorded orchestrator", "--approved", approved)
+        state = self.state()
+        proof = next(item for item in state["comments"][str(self.board)] if item["html_url"] == self.ready)
+        proof["body"] = re.sub(r"(?m)^to:.*$", f"to: {self.LEAD}", proof["body"])
+        proof["body"] = re.sub(r"(?m)^to_session:.*$", "to_session: all", proof["body"])
+        self.set_state(state)
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
 
     def test_accept_claims_left_needs_none_a_listed_phrase_or_a_ruling(self):
         self.accept_setup("Windows not run")
@@ -2472,6 +5316,132 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("task-accept", *self.accept_args("--approved", approved))
         self.assertEqual(self.plan_ref(), self.head)
+
+    def test_accept_takes_a_red_run_the_orchestrator_ruled_has_no_new_failures_by_id(self):
+        # H3 TS-9 (#2696 7496459218): the proof run fails exactly the ids its base fails, and the
+        # focused-proof selectors cannot leave single ids out, so no green run is possible.
+        self.accept_setup()
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        base = f"https://github.com/{self.REPOSITORY}/actions/runs/8"
+        self.refused_accept("0 new failures by id")
+        # The verdict without a base run, or naming only the proof's own run, compares nothing.
+        self.refused_accept("not a green completed run", "--approved",
+                            self.ruling(body="RULING D-1 accept: 0 new failures by id"))
+        self.refused_accept("not a green completed run", "--approved", self.ruling(
+            body=f"RULING D-1 accept: 0 new failures by id, run https://github.com/{self.REPOSITORY}/actions/runs/9"))
+        # A manager's ruling is not the orchestrator's.
+        self.refused_accept("not a recorded orchestrator", "--approved", self.ruling(
+            sender=self.MANAGER, body=f"RULING D-1 accept: 0 new failures by id against base run {base}"))
+        approved = self.ruling(body=f"RULING D-1 accept: 0 new failures by id against base run {base}")
+        # A run still in progress has no failures to compare yet.
+        self.set_run_status("in_progress")
+        self.refused_accept("not a green completed run", "--approved", approved)
+        self.set_run_status("completed")
+        self.accepted("task-accept", *self.accept_args("--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+
+    def set_run_status(self, status):
+        state = self.state()
+        state["runs"]["9"]["status"] = status
+        self.set_state(state)
+
+    FLAKY = "tests/core/test_timing.py::test_settles_within_deadline[slow]"
+    FLAKY_TOO = "tests/core/test_timing.py::TestWatch::test_watch_wakes"
+    REGRESSION = "tests/core/test_demo.py::test_renders"
+
+    def red_jobs(self, *jobs):
+        """Make run 9 red with these (name, log) jobs, beside a green one."""
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        listed = [{"id": 500, "name": "fast checks", "conclusion": "success"}]
+        state["logs"] = {}
+        for number, (name, log) in enumerate(jobs, start=501):
+            listed.append({"id": number, "name": name, "conclusion": "failure"})
+            state["logs"][str(number)] = log
+        state["jobs"] = {"9": listed}
+        self.set_state(state)
+
+    def pytest_log(self, *failed):
+        stamp = "2026-12-13T17:45:33.6682230Z "
+        lines = [f"{node} PASSED [ 50%]" for node in ("tests/core/test_demo.py::test_other",)]
+        lines += [f"{node} FAILED [100%]" for node in failed]
+        lines += ["=========================== short test summary info ============================"]
+        lines += [f"FAILED {node} - AssertionError: late" for node in failed]
+        lines += [f"=================== {len(failed)} failed, 1 passed in 3.21s ==================="]
+        return "".join(stamp + line + "\n" for line in lines)
+
+    GATE_LOG = ("2026-12-13T17:27:35.1451930Z ##[error]unit requires successful dependencies: fast checks=success, "
+                "unit shards=failure\n2026-12-13T17:27:35.1467436Z ##[error]Process completed with exit code 1.\n")
+
+    def known_red_ruling(self, ids, *, sender=None, role=None, head=None, says="known red"):
+        listed = "\n".join(f"- `{node}`" for node in ids)
+        return self.ruling(sender=sender or self.LEAD, role=role or self.LEAD,
+                           body=f"RULING D-1 {says} at {head or self.head}; accepted by id:\n{listed}")
+
+    def test_accept_takes_a_red_run_whose_every_failure_the_leads_known_red_ruling_names(self):
+        # R17 (Lead, 13 Dec 2026): a lane had to rerun its proof with a flaky id deselected and
+        # withhold the original run because task accept had no way to cite the Lead's ruling.
+        self.accept_setup()
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)),
+                      ("unit shard 2 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY_TOO)),
+                      ("unit", self.GATE_LOG))
+        # Without a ruling nothing changes: a red run refuses.
+        self.refused_accept("not a green completed run")
+        ruling = self.known_red_ruling([self.FLAKY, self.FLAKY_TOO])
+        self.accepted("task-accept", *self.accept_args("--known-red", ruling))
+        self.assertEqual(self.plan_ref(), self.head)
+        run = f"https://github.com/{self.REPOSITORY}/actions/runs/9"
+        self.assertIn(f"proof {run}; claims left: none (known red per {ruling})",
+                      self.tasks.read_text(encoding="utf-8"))
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"known red: proof {run} failed only 2 test id(s) the Lead's RULING {ruling} accepts: "
+                      f"{self.FLAKY_TOO}, {self.FLAKY}\n", merged)
+        self.assertIn(f"claims left: none (known red per {ruling}), branch retained at {self.head}", merged)
+
+    def test_accept_refuses_a_known_red_run_with_any_failure_the_ruling_does_not_name(self):
+        self.accept_setup()
+        ruling = self.known_red_ruling([self.FLAKY])
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY, self.REGRESSION)))
+        self.refused_accept(f"fails 1 test id(s) the known-red RULING does not name: {self.REGRESSION}",
+                            "--known-red", ruling)
+        # A failing job whose log shows no test id (infra) is never covered, even beside named ids.
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)),
+                      ("darwin native", "2026-12-13T17:27:35Z ##[error]The runner has received a shutdown signal.\n"))
+        self.refused_accept("darwin native: no test ids (failure)", "--known-red", ruling)
+        # A log cut off before pytest's final line may hide failures.
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY).rsplit("\n", 2)[0] + "\n"))
+        self.refused_accept("log cut off", "--known-red", ruling)
+
+    def test_accept_refuses_a_known_red_ruling_off_the_exact_head_or_not_from_the_lead(self):
+        self.accept_setup()
+        self.red_jobs(("unit shard 1 / 2 (ubuntu-latest)", self.pytest_log(self.FLAKY)))
+        # The ruling names another head, or does not say known red.
+        self.refused_accept("must say `known red`, name the head", "--known-red",
+                            self.known_red_ruling([self.FLAKY], head=self.base))
+        self.refused_accept("must say `known red`, name the head", "--known-red",
+                            self.known_red_ruling([self.FLAKY], says="accepted"))
+        # The orchestrator's or a manager's ruling is not the Lead's: the red run still refuses.
+        for sender, role in ((self.ORCHESTRATOR, "orchestrator"), (self.MANAGER, "manager")):
+            self.refused_accept("not a green completed run", "--known-red",
+                                self.known_red_ruling([self.FLAKY], sender=sender, role=role))
+            self.refused_accept("must be a RULING from the recorded Release Lead", "--known-red",
+                                self.known_red_ruling([self.FLAKY], sender=sender, role=role))
+        # A run on another commit than the head refuses, ruling or not.
+        ruling = self.known_red_ruling([self.FLAKY])
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = self.base
+        self.set_state(state)
+        self.refused_accept(f"ran on {self.base}", "--known-red", ruling)
+        self.refused_accept("a known-red run must be on the exact head", "--known-red", ruling)
+
+    def test_known_red_ids_are_read_backticked_or_bare(self):
+        import otto_dev
+
+        self.assertEqual(otto_dev._dev_known_red_ids(
+            f"known red: `{self.FLAKY}` and {self.FLAKY_TOO}, plus (tests/x.py::test_y). Not `scripts/x.py`."),
+            {self.FLAKY, self.FLAKY_TOO, "tests/x.py::test_y"})
 
     def test_accept_reads_a_ready_proof_whose_tests_and_claims_left_follow_on_later_lines(self):
         # The close-task page asks for the fields, not one line: a worker that writes the run and
@@ -2502,6 +5472,56 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-accept", *self.accept_args())
         self.assertEqual(self.plan_ref(), self.head)
         self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+
+    def test_accept_reads_a_ready_proof_that_names_its_card_first_and_ends_the_sha_sentence(self):
+        # Plan 126 TS-12 (#3149 7504850227): `READY-PROOF TS-12 <repo> <branch> <sha>. Contains …`,
+        # its claims left followed by the chat's `acted on:` and `cursor:` lines.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 {repo} {branch} {head}. Contains the plan head; {tests}, terminal SUCCESS.\n"
+            "claims left: {claims}\nacted on: RULING 7504618137\ncursor: 7504762541"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("claims left: Windows not run", text)
+        self.assertNotIn("acted on", text)
+
+    def test_accept_reads_an_attempt_qualifier_and_uses_the_completed_run_not_stale_prose(self):
+        # Plan 125 EA-2a (#3168 7570340183): "(second try)" must not hide the fields. The
+        # comment said in progress before the run finished; the API's completed green run is authoritative.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 (second try) {repo} {branch} {head}; direct child. Cause: fixture background.\n"
+            "Exact new tip {tests} in progress.\nclaims left: {claims}\n\n"
+            "No green claim yet, no merge/PR.\n\nSigned: worker"))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn("claims left: Windows not run", self.tasks.read_text(encoding="utf-8"))
+
+    def test_accept_reads_claims_left_on_their_line_and_not_the_line_under_it(self):
+        # TS-12 (#3149 7505312617): `claims left: screenshot` then an explanation on the next line.
+        self.accept_setup("Windows not run", ready_body=(
+            "READY-PROOF D-1 {repo} {branch} {head} {tests}\n"
+            "claims left: {claims}\nWindows is owned by another card."))
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "## Standing rulings", "- **Accepted claims left:** `Windows not run`.\n\n## Standing rulings", 1),
+            encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("claims left: Windows not run", text)
+        self.assertNotIn("owned by another card", text)
+
+    def test_accept_refuses_a_ready_proof_that_names_another_card_first(self):
+        # Plan 38 38-10 (#2693 7505622848) names its card before the short repository name.
+        self.accept_setup(ready_body="READY-PROOF D-2 astrid-dev {branch} {head} {tests} claims left: {claims}")
+        self.refused_accept("READY-PROOF names card D-2, not D-1")
 
     def test_accept_takes_an_exact_proof_with_another_run_label_or_the_branch_in_another_case(self):
         # The proof is a comment on the plan's own board, so a hand-typed `run:` label and a
@@ -2545,7 +5565,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_accept_refuses_a_released_holder_that_progress_still_names(self):
         self.accept_setup()
         claimed = self.tasks.read_text(encoding="utf-8")
-        released = self.invoke("task-release", self.plan, "D-1", "--session", self.DEPLOYER,
+        released = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
                                "--expected-holder", self.WORKER, "--reason", "dead chat")
         self.assertTrue(released.ok, released.render())
         # A fresh checkout from before the release's progress PR merged still names the holder.
@@ -2620,13 +5640,390 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.plan_ref(), self.head)
         self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
         comment = other.rsplit("-", 1)[1]
-        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none",
-                      self.tasks.read_text(encoding="utf-8"))
+        also = f"also {agent}@{self.head} READY-PROOF #{comment} run 10; "
+        expected = also + "claims left: none"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(expected, text)
         merged = self.state()["comments"][str(self.board)][-1]["body"]
-        self.assertIn(f"also {agent}@{self.head} READY-PROOF #{comment} run 10; claims left: none", merged)
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        self.assertIn(expected, merged)
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # CS-4 (#2822 7535915412): the malformed writer put the issue-comment URL where the
+        # dependency reader requires #id; a non-reference run is malformed too.
+        malformed = f"also {agent}@{self.head} READY-PROOF {other} run not-a-run; "
+        self.tasks.write_text(text.replace(also, malformed, 1), encoding="utf-8")
+        state = self.state()
+        comments = state["comments"][str(self.board)]
+        comments[-1]["body"] = comments[-1]["body"].replace(also, malformed, 1)
+        self.set_state(state)
+        self.refused("record each other repository", "task-claim", *claim)
+        # Normalizing only Progress is insufficient: the MERGED closed line is dependency evidence
+        # too. Rerunning accept rewrites that line from the corrected row through the marker upsert.
+        self.tasks.write_text(text, encoding="utf-8")
+        self.refused("MERGED closed line does not match the recorded dependency evidence",
+                     "task-claim", *claim)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other))
+        self.assertIn(expected, self.state()["comments"][str(self.board)][-1]["body"])
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_shares_exact_primary_run_for_secondary_repository(self):
+        """CS-8 (#3900 7621903820): a metadata-only secondary change is exercised by the primary
+        repository's green run. The ruling binds both proofs, and dependency reads preserve that binding."""
+        agent, agent_branch, other, run, other_head = self.shared_run_setup()
+        approved = self.shared_run_ruling(agent, other, other_head)
+        self.accepted("task-accept", *self.accept_args(
+            "--also-ready-proof", other, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), other_head)
+        comment = other.rsplit("-", 1)[1]
+        also = f"also {agent}@{other_head} READY-PROOF #{comment} run {run}; "
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(also, text)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(also, merged)
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # A previously accepted dependency cannot lend a now-red run or a withdrawn approval.
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        state["runs"]["9"]["conclusion"] = "success"
+        ruling = next(item for item in state["comments"][str(self.board)] if item["html_url"] == approved)
+        original = ruling["body"]
+        ruling["body"] = original.replace(other_head, self.head)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        ruling["body"] = original
+        self.set_state(state)
+
+        # A different URL is not the shared primary evidence, even when both records are changed together.
+        stale = run.removesuffix("/9") + "/10"
+        altered = also.replace(run, stale)
+        self.tasks.write_text(text.replace(also, altered), encoding="utf-8")
+        state = self.state()
+        comments = state["comments"][str(self.board)]
+        comments[-1]["body"] = comments[-1]["body"].replace(also, altered)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+
+    def test_shared_run_dependency_judges_the_ruling_by_the_orchestrator_recorded_when_posted(self):
+        """CS-8 (#2696 7673579447): H3's orchestrator session rotated after its shared-run RULING.
+        The dependency still stands on that ruling; a ruling no recorded orchestrator posted does not."""
+        agent, _, other, _, other_head = self.shared_run_setup()
+        approved = self.shared_run_ruling(agent, other, other_head)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
+
+        # The lane rotates its orchestrator after the ruling: today's line no longer names its author.
+        self.set_orchestrator("mailbox `h3-orchestrator`: session `session_011Rotated`")
+        self.record_brief(self.BRIEF_AFTER)
+        result = self.invoke("task-claim", *claim, dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+        # A ruling from a session no brief ever recorded is still refused.
+        state = self.state()
+        ruling = next(item for item in state["comments"][str(self.board)] if item["html_url"] == approved)
+        original = ruling["body"]
+        ruling["body"] = original.replace(f"from_session: {self.ORCHESTRATOR}",
+                                          "from_session: session_011NeverRecorded")
+        self.assertNotEqual(ruling["body"], original)
+        self.set_state(state)
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        self.assertIn("session_011NeverRecorded, not a recorded orchestrator when it was posted",
+                      repr(self.cause(claim)))
+
+    def test_shared_run_dependency_refuses_a_ruling_from_an_orchestrator_recorded_only_later(self):
+        agent, _, other, _, other_head = self.shared_run_setup()
+        self.record_brief(self.BRIEF_BEFORE)
+        # Today's line names the later session, so accept takes its ruling; main recorded it only
+        # after the ruling was posted, so the dependency read refuses it.
+        self.set_orchestrator(f"mailbox `{self.ORCHESTRATOR}`: session `session_011Later`")
+        approved = self.shared_run_ruling(agent, other, other_head, sender="session_011Later", record=False)
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other, "--approved", approved))
+        self.record_brief(self.BRIEF_AFTER)
+        claim = (self.plan, "D-2", "--session", self.DISPATCHER, "--holder", "worker-two")
+        self.refused("not the recorded canonical shared run", "task-claim", *claim)
+        self.assertIn("session_011Later, not a recorded orchestrator when it was posted",
+                      repr(self.cause(claim)))
+
+    def cause(self, claim):
+        """The inner refusal behind the dependency's shared-run refusal, read without a claim."""
+        import otto_dev
+        from types import SimpleNamespace as Args
+
+        ctx = otto_dev._dev_context(self.workspace, Args(plan=claim[0], to=None))
+        row = otto_dev._dev_task_row(ctx, "D-1")
+        board = otto_dev._dev_board(ctx)
+        run = otto_dev._dev_dependency_message(board.get("body") or "", "STATUS").run
+        with self.assertRaises(ValueError) as caught:
+            otto_dev._dev_dependency_merge(ctx, row, board, run)
+        return caught.exception.__cause__
+
+    def test_accept_shared_run_refuses_unbound_or_forward_evidence(self):
+        agent, agent_branch, other, run, other_head = self.shared_run_setup()
+        extra = ("--also-ready-proof", other)
+        self.refused_accept("the run belongs to", *extra)
+
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {other_head} "
+                     "metadata only claims left: none", "ready-accept-D-1-no-run")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        missing = self.state()["comments"][str(self.board)][-1]["html_url"]
+        self.refused_accept("names no Actions run", "--also-ready-proof", missing)
+
+        approved = self.shared_run_ruling(agent, other, other_head)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        comments = state["comments"][str(self.board)]
+        secondary = next(item for item in comments if item["html_url"] == other)
+        original = secondary["body"]
+        secondary["body"] = original.replace(run, run.removesuffix("/9") + "/10")
+        self.set_state(state)
+        self.refused_accept("the run belongs to", *extra, "--approved", approved)
+        state = self.state()
+        secondary = next(item for item in state["comments"][str(self.board)] if item["html_url"] == other)
+        secondary["body"] = original
+        self.set_state(state)
+
+        other_id = other.rsplit("-", 1)[1]
+        incomplete = self.shared_run_ruling(agent, other, other_head, omit=other_id)
+        self.refused_accept("the run belongs to", *extra, "--approved", incomplete)
+        wrong_sha = self.shared_run_ruling(agent, other, self.base)
+        self.refused_accept("the run belongs to", *extra, "--approved", wrong_sha)
+        wrong_run = self.shared_run_ruling(agent, other, other_head, omit=run)
+        self.refused_accept("the run belongs to", *extra, "--approved", wrong_run)
+        unauthorized = self.shared_run_ruling(agent, other, other_head, sender=self.MANAGER)
+        self.refused_accept("not a recorded orchestrator", *extra, "--approved", unauthorized)
+
+        state = self.state()
+        state["runs"]["9"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused_accept("not a green completed run", *extra, "--approved", approved)
+        state = self.state()
+        state["runs"]["9"].update(conclusion="success", head_sha=self.base)
+        self.set_state(state)
+        self.refused_accept("ran on", *extra, "--approved", approved)
+        state = self.state()
+        state["runs"]["9"]["head_sha"] = self.head
+        self.set_state(state)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", self.base)
+        self.refused_accept("is not the tip", *extra, "--approved", approved)
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}-task", other_head)
+
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", other_head,
+                         "-m", "another card in the secondary repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, other_head)
+        state = self.state()
+        self.actions_job(state, "12", merge)
+        self.set_state(state)
+        forward = (*extra, "--also-forward", f"{agent}={merge}@12", "--approved", approved)
+        self.refused_accept("the run belongs to", *forward)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), moved)
+
+    def test_accept_closes_a_three_repository_card_within_the_progress_limit(self):
+        # H3 RS1.9: full-size board, comment and run ids, an approval and the existing holder's
+        # RESERVATION all remain linked while each secondary run uses the compact RS1.7 form.
+        from otto.boards import parse_message
+
+        state = self.state()
+        state["next_issue"] = 3162
+        state["next_comment"] = 7520624757
+        self.set_state(state)
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        primary_run, agent_run, app_run = "48135214469", "48135214470", "48135214471"
+        state = self.state()
+        state["runs"][primary_run] = state["runs"].pop("9")
+        state["runs"][primary_run]["id"] = int(primary_run)
+        ready_id = int(self.ready.rsplit("-", 1)[1])
+        ready = next(c for c in state["comments"][str(self.board)] if c["id"] == ready_id)
+        ready["body"] = ready["body"].replace("run 9", f"run {primary_run}")
+        self.actions_job(state, agent_run, self.head)
+        self.actions_job(state, app_run, self.head)
+        self.set_state(state)
+
+        agent, app = "banodoco/astrid-agent", "banodoco/astrid-app"
+        agent_branch, app_branch = f"{self.plan_branch}-agent", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch}; {app}: {app_branch} |"),
+            encoding="utf-8")
+        for branch in (agent_branch, app_branch):
+            self.git("update-ref", f"refs/remotes/origin/{branch}", self.base)
+
+        def proof(repository, run_id, identity):
+            self.message("READY-PROOF", self.WORKER, "worker",
+                         f"READY-PROOF {repository} task/{self.plan}/D-1 {self.head} "
+                         f"python3 -m unittest test_demo: 1 passed; run {run_id} claims left: none", identity)
+            self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                          "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+            return self.state()["comments"][str(self.board)][-1]["html_url"]
+
+        other = proof(agent, agent_run, "ready-accept-D-1-agent")
+        third = proof(app, app_run, "ready-accept-D-1-app")
+        extra = self.workspace.config.board_type_extensions
+        reservation_comment = next(c for c in self.state()["comments"][str(self.board)]
+                                   if f"RESERVATION D-1 holder: {self.WORKER}" in c["body"])
+        reservation = parse_message(reservation_comment["body"], extra_types=extra)
+        self.assertIn(f"[ ] holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+        approved = self.ruling()
+        self.accepted("task-accept", *self.accept_args(
+            "--also-ready-proof", other, "--also-ready-proof", third, "--approved", approved))
+
+        primary = (f"[x] merged {self.head}; READY-PROOF {self.ready}; "
+                   f"proof https://github.com/{self.REPOSITORY}/actions/runs/{primary_run}; ")
+        also = "".join(
+            f"also {repository}@{self.head} READY-PROOF #{link.rsplit('-', 1)[1]} run {run_id}; "
+            for repository, link, run_id in ((agent, other, agent_run), (app, third, app_run)))
+        expected = f"{primary}{also}claims left: none (approved by {approved})"
+        row = next(line for line in self.tasks.read_text(encoding="utf-8").splitlines()
+                   if line.startswith("| D-1"))
+        progress = row.rsplit("|", 2)[1].strip()
+        self.assertEqual(progress, expected)
+        self.assertLessEqual(len(progress), 600, progress)
+        for branch in (self.plan_branch, agent_branch, app_branch):
+            self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{branch}"), self.head)
+
+        merged = parse_message(self.state()["comments"][str(self.board)][-1]["body"], extra_types=extra)
+        self.assertEqual(merged.reply_to, reservation.message_id)
+        self.assertIn(f"closed: accepted by fast-forward, proof "
+                      f"https://github.com/{self.REPOSITORY}/actions/runs/{primary_run} "
+                      f"(READY-PROOF {self.ready}), {also}claims left: none (approved by {approved}), "
+                      f"branch retained at {self.head}", merged.body)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_still_refuses_progress_that_cannot_fit_after_compact_encoding(self):
+        self.accept_setup("Windows not run")
+        marker = f"Release 18 ({'x' * 560}) — [ ] not started"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}",
+                                           f"{marker}; holder: {self.WORKER}", 1), encoding="utf-8")
+        self.refused_accept("Progress would exceed its 600-character cell limit",
+                            "--approved", self.ruling())
+
+    def test_accept_lands_each_repository_of_a_two_repository_card_on_its_own_forward_merge(self):
+        # H3 RS1.7 (TOOL-FAULT #2696 7527975335): both plan branches moved after the proof, and
+        # --forward-merge checks only the primary repository, so the App half could not land.
+        # TS-15 (#2090 7540182163): the secondary record must use forward run 12, not worker run 10.
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-agent", f"{self.plan_branch}-agent"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                         "-m", "another card in the other repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, self.head)
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.actions_job(state, "12", merge)
+        self.set_state(state)
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", "ready-accept-D-1-agent")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        self.refused_accept("does not contain", "--also-ready-proof", other)
+        self.refused_accept("is not `<owner/repo>=", "--also-ready-proof", other, "--also-forward", "nonsense")
+        self.refused_accept("has no --also-ready-proof", "--also-forward", f"{agent}={merge}@12")
+        self.accepted("task-accept", *self.accept_args("--also-ready-proof", other,
+                                                       "--also-forward", f"{agent}={merge}@12"))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
+        comment = other.rsplit("-", 1)[1]
+        expected = f"also {agent}@{merge} READY-PROOF #{comment} run 12; claims left: none"
+        stale = f"also {agent}@{merge} READY-PROOF #{comment} run 10;"
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(expected, text)
+        self.assertNotIn(stale, text)
+        merged = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(expected, merged)
+        self.assertNotIn(stale, merged)
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_accept_applies_primary_ruling_to_the_named_red_secondary_proof(self):
+        """RS1.8 (#3900 7621762136) had no --also-forward. The ruling replied to the primary."""
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup(claims="requires approval")
+        agent, agent_branch = "banodoco/astrid-app", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", self.base)
+        state = self.state()
+        self.actions_job(state, "48554796219", self.head, conclusion="failure")
+        self.set_state(state)
+        run = f"https://github.com/{agent}/actions/runs/48554796219"
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     f"focused run {run} claims left: none", "ready-accept-D-1-app")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        extra = ("--also-ready-proof", other)
+        self.refused_accept("not a green completed run", *extra)
+        unrelated = self.ruling(body="RULING D-1 accept: run 9 has 0 new failures by id against base run 7")
+        self.refused_accept("not a green completed run", *extra, "--approved", unrelated)
+        approved = self.ruling(body=f"RULING D-1 accept: {run} against base run "
+                                    f"https://github.com/{agent}/actions/runs/48165169150: 0 new failures by id")
+        self.accepted("task-accept", *self.accept_args(*extra, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), self.head)
+
+    def test_accept_takes_a_red_secondary_forward_merge_run_ruled_with_no_new_failures_by_id(self):
+        """H3 RS1.8 (#3900 7621762136): a secondary forward run inherits the primary path's approved
+        base-red comparison, while the same red run without that ruling remains refused."""
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        agent, agent_branch = "banodoco/astrid-app", f"{self.plan_branch}-app"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            f"| {self.REPOSITORY}: {self.plan_branch} |",
+            f"| {self.REPOSITORY}: {self.plan_branch}; {agent}: {agent_branch} |"), encoding="utf-8")
+        moved = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"), "-p", self.base,
+                         "-m", "another card in the App repository")
+        self.git("update-ref", f"refs/remotes/origin/{agent_branch}", moved)
+        merge = self.forward_merge(moved, self.head)
+        forward_run, base_run = "48554796219", "48165169150"
+        state = self.state()
+        self.actions_job(state, "10", self.head)
+        self.actions_job(state, forward_run, merge, conclusion="failure")
+        self.set_state(state)
+        self.message("READY-PROOF", self.WORKER, "worker",
+                     f"READY-PROOF {agent} task/{self.plan}/D-1 {self.head} "
+                     "python3 -m unittest test_demo: 1 passed; run 10 claims left: none", "ready-accept-D-1-app")
+        self.accepted("submit", "ready-proof", self.document, "--plan", self.plan,
+                      "--card", "D-1", "--as", "worker", "--session", self.WORKER)
+        other = self.state()["comments"][str(self.board)][-1]["html_url"]
+        forward = ("--also-ready-proof", other, "--also-forward", f"{agent}={merge}@{forward_run}")
+        self.refused_accept(f"forward-merge run {forward_run} is completed/failure", *forward)
+        approved = self.ruling(
+            ready=other,
+            body=f"RULING D-1 accept: forward run {forward_run} has 0 new failures by id against base run {base_run}")
+        self.accepted("task-accept", *self.accept_args(*forward, "--approved", approved))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertEqual(self.git("rev-parse", f"refs/remotes/origin/{agent_branch}"), merge)
 
     def test_a_card_closed_by_accept_frees_the_card_that_depends_on_it(self):
         # Dependents read the MERGED post that task close writes; accept writes its own
@@ -2635,9 +6032,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.define = lambda **_: original(two_tasks=True)
         self.accept_setup()
         self.accepted("task-accept", *self.accept_args())
-        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DEPLOYER,
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
+
+    def test_task_ready_counts_an_accepted_card_closed_before_its_tick_reaches_main(self):
+        # Plan 38's 38-09: task accept closed it on board #2693, its tick never reached main, and
+        # `task ready 38` still showed it HELD and its dependents WAITING on it.
+        from otto_dev import _dev_task_ready_lines
+
+        original = self.define
+        self.define = lambda **_: original(two_tasks=True)
+        self.accept_setup()
+        args = SimpleNamespace(plan=self.plan)
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         [f"HELD D-1 by {self.WORKER}", "WAITING D-2 on D-1",
+                          "0 ready, 1 held, 1 waiting, 0 to check"])
+        main = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-accept", *self.accept_args())
+        merged = self.state()["comments"][str(self.board)][-1]
+        self.assertIn(f"<!-- otto:plan:{self.plan}:task:D-1:merge:{self.head} -->", merged["body"])
+        # The progress PR never lands: main's row is still the claim's `[ ] holder:`.
+        self.tasks.write_text(main, encoding="utf-8")
+        before = self.snapshot()
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args), [
+            f"CHECK D-1: closed on the board ({merged['html_url']}); "
+            "its tick is not on main yet — land the progress PR",
+            "READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
+        self.assertEqual(self.snapshot(), before)
+        # Claim agrees: D-2 is free, and the closed card is not offered again.
+        result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
+                             "--holder", "worker-two", dry_run=True)
+        self.assertEqual(result.status, "dry-run", result.render())
+        self.tasks.write_text(main.replace(f"[ ] holder: {self.WORKER}", "[ ]"), encoding="utf-8")
+        self.refused("closed on the plan board", "task-claim", self.plan, "D-1",
+                     "--session", self.DISPATCHER, "--holder", "worker-two")
 
     def test_accept_says_when_this_session_cannot_push_the_plan_branch(self):
         # H3 TOOL-FAULT #3149 7483664491: the ref update failed with only "gh api PATCH ... failed (exit 1)".
@@ -2650,7 +6079,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(result.status, "failed", result.render())
         self.assertIn("git push also failed: push -q: push: denied", result.render())
         self.assertIn(f"cannot push to {self.REPOSITORY}", result.render())
-        self.assertIn("deployer", result.render())
+        self.assertIn("dispatcher", result.render())
         self.assertNotEqual(self.plan_ref(), self.head)
 
     def test_accept_pushes_the_fast_forward_when_the_rest_ref_write_is_refused(self):
@@ -2673,9 +6102,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         comment_id = self.ready.rsplit("-", 1)[1]
         proof = self.board_message(int(comment_id))
         ruling = self.append_receipt(format_message(BoardMessage(
-            run=proof.run, message_id="ruling-by-comment-id", from_role="orchestrator", to_role="deployer",
+            run=proof.run, message_id="ruling-by-comment-id", from_role="orchestrator", to_role="dispatcher",
             message_type="RULING", reply_to=comment_id, body="RULING D-1 accept",
-            from_session=self.ORCHESTRATOR, to_session=self.DEPLOYER),
+            from_session=self.ORCHESTRATOR, to_session=self.DISPATCHER),
             extra_types=self.workspace.config.board_type_extensions))
         self.accepted("task-accept", *self.accept_args("--approved", ruling))
         self.assertEqual(self.plan_ref(), self.head)
@@ -2694,9 +6123,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(parse_message(comments[-1]["body"], extra_types=extra).reply_to,
                          reservation.message_id)
 
-    def test_lane_without_a_deployer_line_keeps_the_manager_guards(self):
+    def test_lane_without_a_dispatcher_line_keeps_the_manager_guards(self):
         self.define(two_tasks=True)
-        self.lane(deployer=False)
+        self.lane(dispatcher=False)
         manager = f"dp-p{int(self.plan)}-manager"
         brief = self.releases / "17" / "briefs" / "dp.md"
         brief.write_text(brief.read_text(encoding="utf-8").replace(
@@ -2708,19 +6137,24 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
                      "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
         self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
-                     "--session", self.DEPLOYER, "--holder", self.WORKER)
+                     "--session", self.DISPATCHER, "--holder", self.WORKER)
         self.accepted("task-claim", self.plan, "D-1", "--session", manager, "--holder", self.WORKER)
 
-    def test_a_deployer_named_session_on_a_manager_line_is_not_a_manager(self):
+    def test_a_dispatcher_named_session_on_a_manager_line_is_not_a_manager(self):
         from otto_dev import _dev_named_identities
 
         line = "- **Manager:** Plan 66 `h3-deployer-manager`, `h3-p66-manager`"
         self.assertEqual(_dev_named_identities(line, "manager"), {"h3-p66-manager"})
+        self.assertEqual(_dev_named_identities(line, "dispatcher"), {"h3-deployer-manager"})
+        # The old role spelling still resolves to the same session.
         self.assertEqual(_dev_named_identities(line, "deployer"), {"h3-deployer-manager"})
+        dispatcher_line = "- **Manager:** Plan 66 `h3-dispatcher-manager`, `h3-p66-manager`"
+        self.assertEqual(_dev_named_identities(dispatcher_line, "manager"), {"h3-p66-manager"})
+        self.assertEqual(_dev_named_identities(dispatcher_line, "dispatcher"), {"h3-dispatcher-manager"})
 
     def test_two_overlapping_claims_give_one_winner_and_cite_the_board_reservation(self):
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         # Both claimants start from the same checkout: the card is unclaimed in the record.
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
@@ -2733,7 +6167,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
     def test_a_release_or_merged_reply_frees_the_reservation(self):
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
         for kind in ("RELEASE", "MERGED"):
@@ -2743,8 +6177,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 f"{kind} D-1 reply to the reservation")
             result = self.invoke("task-claim", *card, "--holder", "worker-b")
             self.assertTrue(result.ok, result.render())
-            # Re-reserve as worker-a for the next round.
+            # Re-reserve as worker-a for the next round only after releasing worker-b: a
+            # different-holder duplicate cannot displace an open holder (#4013).
             self.tasks.write_text(before, encoding="utf-8")
+            self.append_receipt("run: x\nfrom: dp-orchestrator\nto: all\ntype: RELEASE\n\n"
+                                "RELEASE D-1 holder: worker-b")
             self.append_receipt("run: x\nfrom: dp-deployer\nto: all\ntype: STATUS\n\n"
                                 "RESERVATION D-1 holder: worker-a\n"
                                 f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:worker-a -->")
@@ -2752,7 +6189,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_a_reservation_is_not_answered_by_a_release_or_merged_for_a_longer_card_id(self):
         # R1.1: `MERGED D-1.1` must not answer the RESERVATION for D-1 (Plan 70 has CC-12 and CC-12.1).
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         before = self.tasks.read_text(encoding="utf-8")
         self.accepted("task-claim", *card, "--holder", "worker-a")
         self.tasks.write_text(before, encoding="utf-8")
@@ -2761,31 +6198,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                 f"{kind} D-1.1 {'a' * 40}")
             self.refused("RESERVATION by worker-a", "task-claim", *card, "--holder", "worker-b")
 
-    def test_a_released_holder_cannot_claim_the_card_again(self):
-        # R1.2: its RESERVATION marker is already on the board, so a second claim would post
-        # nothing and leave the card looking free. A restart takes a new holder name.
+    def test_a_released_holder_can_claim_the_card_again(self):
+        # H3 TS-M-agent (#2090 7506835181): the lane orchestrator's own claim was refused as
+        # "already released". The holder's first RESERVATION marker is on the board, so the new
+        # RESERVATION is keyed by the RELEASE it follows: it is posted and holds the card.
         from types import SimpleNamespace
         from otto_dev import _dev_task_ready_lines
 
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
-        before = self.tasks.read_text(encoding="utf-8")
+
+        def posts(text):
+            return sum(text in c["body"] for c in self.state()["comments"][str(self.board)])
+
+        def held():
+            return _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
+
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
+        release = (*card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
         self.accepted("task-claim", *card, "--holder", "h-d1-1")
-        claimed = self.tasks.read_text(encoding="utf-8")
-        released = self.invoke("task-release", *card, "--expected-holder", "h-d1-1", "--reason", "chat did not open")
+        for rounds in (1, 2):
+            released = self.invoke("task-release", *release)
+            self.assertTrue(released.ok, released.render())
+            self.assertEqual(posts("RELEASE D-1 holder: h-d1-1\n"), rounds)
+            self.assertEqual(held(), ["0 held, 0 open"])
+            self.accepted("task-claim", *card, "--holder", "h-d1-1")
+            self.assertEqual(posts("RESERVATION D-1 holder: h-d1-1"), rounds + 1)
+            self.assertTrue(held()[0].startswith("HELD D-1 by h-d1-1 "), held())
+            self.refused("RESERVATION by h-d1-1", "task-claim", *card, "--holder", "h-d1-9")
+        # The lane orchestrator holding a card with no code to write, released and claimed again.
+        self.assertTrue(self.invoke("task-release", *release).ok)
+        mine = (self.plan, "D-1", "--session", self.ORCHESTRATOR)
+        self.accepted("task-claim", *mine, "--holder", self.ORCHESTRATOR)
+        released = self.invoke("task-release", *mine, "--expected-holder", self.ORCHESTRATOR, "--reason", "proof")
         self.assertTrue(released.ok, released.render())
-        self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
-        # A checkout that has not caught up with the release, or with the claim, refuses too.
-        for text in (claimed, before):
-            self.tasks.write_text(text, encoding="utf-8")
-            self.refused("h-d1-1 was released from this card", "task-claim", *card, "--holder", "h-d1-1")
-        self.tasks.write_text(before, encoding="utf-8")
-        self.accepted("task-claim", *card, "--holder", "h-d1-2")
-        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan, held=True))
-        self.assertTrue(any(line.startswith("HELD D-1 by h-d1-2 ") for line in held), held)
-        # A fresh checkout's claim by another holder still meets the new RESERVATION.
-        self.tasks.write_text(before, encoding="utf-8")
-        self.refused("RESERVATION by h-d1-2", "task-claim", *card, "--holder", "h-d1-9")
+        self.accepted("task-claim", *mine, "--holder", self.ORCHESTRATOR)
+        self.assertTrue(held()[0].startswith(f"HELD D-1 by {self.ORCHESTRATOR} "), held())
 
     def test_two_holders_released_at_the_same_head_each_get_a_release(self):
         # R1.3: two failed starts in a row (no task branch, `head: none`) are both released.
@@ -2793,7 +6240,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_task_ready_lines
 
         self.lane_plan()
-        card = (self.plan, "D-1", "--session", self.DEPLOYER)
+        card = (self.plan, "D-1", "--session", self.DISPATCHER)
         for holder in ("h-d1-1", "h-d1-2"):
             self.accepted("task-claim", *card, "--holder", holder)
             released = self.invoke("task-release", *card, "--expected-holder", holder, "--reason", "chat did not open")
@@ -2815,11 +6262,11 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
         branch = f"task/{int(self.plan)}/D-1"
         self.git("update-ref", f"refs/remotes/origin/{branch}", head)
-        release = (*card, "--session", self.DEPLOYER, "--reason", "dead chat")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "dead chat")
         self.refused("held by", "task-release", *release, "--expected-holder", "worker-other")
         before = self.snapshot()
         dry = self.invoke("task-release", *release, "--expected-holder", self.WORKER, dry_run=True)
@@ -2838,7 +6285,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = comments[-1]["body"]
         message = _dev_parse_message(self.workspace, posted)
         self.assertEqual(message.message_type, "RELEASE")
-        self.assertEqual(message.from_session, self.DEPLOYER)
+        self.assertEqual(message.from_session, self.DISPATCHER)
         self.assertEqual(message.reply_to, _dev_parse_message(self.workspace, reservation).message_id)
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: dead chat\n"
                       f"branch: {branch}\nhead: {head}\n", posted)
@@ -2846,7 +6293,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("READY D-1") for line in lines), lines)
         # A second release has nothing left to clear, and a new holder may claim the card.
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_release_keeps_the_notes_written_after_the_holder(self):
@@ -2854,19 +6301,19 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         held = f"[ ] holder: {self.WORKER}"
         self.assertIn(held, text)
         # Plan 09 09-B1: a ruling and a report recorded after the holder, naming a merged tree.
         note = "Lead ruling #2696; proof on the merged tree outstanding, no READY-PROOF yet"
         self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
         self.assertTrue(result.ok, result.render())
         rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
         self.assertEqual(rows["D-1"].progress, f"[ ] — {note}")
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
     def test_release_moves_notes_too_long_for_the_cell_onto_the_release_post(self):
@@ -2874,7 +6321,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         text = self.tasks.read_text(encoding="utf-8")
         held = f"[ ] holder: {self.WORKER}"
         # Plan 09 09-B1: a hand-written cell far past 600 characters.
@@ -2882,7 +6329,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         note = note.strip()
         self.assertGreater(len(note), 600)
         self.tasks.write_text(text.replace(held, f"{held}; {note}", 1), encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat limit warning")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
         self.assertTrue(result.ok, result.render())
         rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
@@ -2890,17 +6337,41 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat limit warning\n", posted)
         self.assertIn(f"notes: {note}\n", posted)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
+
+    def test_claim_moves_notes_too_long_for_the_cell_onto_the_reservation_post(self):
+        from otto_dev import _dev_rows
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = {row.task_id: row for row in _dev_rows(text)}
+        # Plan 63 US-1: an open card with a hand-written note far past 600 characters.
+        note = "R17 cut: ordered presses unqualified; " + "step one only, claims left carried; " * 20
+        note = note.strip()
+        self.assertGreater(len(note), 600)
+        old = rows["D-1"].progress
+        self.tasks.write_text(text.replace(f"| {old} |", f"| [ ] — {note} |", 1), encoding="utf-8")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.assertTrue(claim.ok, claim.render())
+        rows = {row.task_id: row for row in _dev_rows(self.tasks.read_text(encoding="utf-8"))}
+        self.assertEqual(rows["D-1"].progress,
+                         f"[ ] — notes before claim are on the RESERVATION post; holder: {self.WORKER}")
+        posted = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"RESERVATION D-1 holder: {self.WORKER}\nnotes: {note}", posted)
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat limit warning")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
 
     def test_release_frees_a_card_held_only_by_its_board_reservation(self):
         self.lane_plan()
         card = (self.plan, "D-1")
         before = self.tasks.read_text(encoding="utf-8")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         # The claim's progress PR has not reached main: the record shows no holder, the board does.
         self.tasks.write_text(before, encoding="utf-8")
-        release = (*card, "--session", self.DEPLOYER, "--reason", "chat died: sends gone on reopen")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat died: sends gone on reopen")
         self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
                      "--expected-holder", "worker-other")
         result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
@@ -2910,37 +6381,137 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         posted = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat died", posted)
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
-        claim = self.invoke("task-claim", *card, "--session", self.DEPLOYER, "--holder", "worker-b")
+        claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
+
+    def test_release_of_a_reservation_only_stale_hold_unblocks_accept(self):
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.accept_setup()
+        stale = "worker-b"
+        # The stale holder's reservation follows the earlier holder's release; an unreleased
+        # duplicate must not re-point the card under the holder-preservation contract.
+        self.board_post("RELEASE", self.DISPATCHER,
+                        body=f"RELEASE D-1 holder: {self.WORKER}")
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: {stale}\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:{stale} -->")
+        text = self.tasks.read_text(encoding="utf-8")
+        progress = "[ ] fixed by the orchestrator; READY-PROOF is posted; the latest holder exited"
+        self.tasks.write_text(text.replace(f"[ ] holder: {self.WORKER}", progress, 1), encoding="utf-8")
+        held = SimpleNamespace(plan=self.plan, held=True)
+        lines = _dev_task_ready_lines(self.workspace, held)
+        self.assertTrue(lines[0].startswith(f"HELD D-1 by {stale} "), lines)
+        self.refused_accept(f"READY-PROOF is from {self.WORKER}, an earlier holder, but {stale} "
+                            "holds the card")
+        release = (self.plan, "D-1", "--session", self.ORCHESTRATOR, "--reason", "holder exited")
+        self.refused(f"held by {stale} on the plan board", "task-release", *release,
+                     "--expected-holder", self.WORKER)
+        result = self.invoke("task-release", *release, "--expected-holder", stale)
+        self.assertTrue(result.ok, result.render())
+        # The reservation is authoritative even when Progress has neither a holder nor an unclaimed cell.
+        self.assertIn(progress, self.tasks.read_text(encoding="utf-8"))
+        self.assertEqual(_dev_task_ready_lines(self.workspace, held), ["0 held, 0 open"])
+        self.accepted("task-accept", *self.accept_args(session=self.ORCHESTRATOR))
+        self.assertEqual(self.plan_ref(), self.head)
+        self.assertIn(f"[x] merged {self.head}; READY-PROOF {self.ready};",
+                      self.tasks.read_text(encoding="utf-8"))
+
+    def test_release_frees_a_reservation_whose_row_no_longer_exists(self):
+        # Plan 09 (#2687 7437235050): 09-B was split into 09-B1 and 09-B2 after its claim, and its
+        # open RESERVATION held an account slot that `task release` refused to free.
+        from otto_dev import _dev_parse_message
+
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines() if line.startswith("| D-1 ")]
+        self.assertEqual(len(rows), 1, text)
+        without = text.replace(rows[0] + "\n", "", 1)
+        self.tasks.write_text(without, encoding="utf-8")
+        release = (*card, "--session", self.DISPATCHER, "--reason", "row split; no live chat")
+        self.refused("held by " + self.WORKER + " on the plan board", "task-release", *release,
+                     "--expected-holder", "worker-other")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # No row to edit: the RELEASE alone answers the RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), without)
+        comments = self.state()["comments"][str(self.board)]
+        reservation = next(item["body"] for item in comments
+                           if f"RESERVATION D-1 holder: {self.WORKER}" in item["body"])
+        message = _dev_parse_message(self.workspace, comments[-1]["body"])
+        self.assertEqual(message.message_type, "RELEASE")
+        self.assertEqual(message.reply_to, _dev_parse_message(self.workspace, reservation).message_id)
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: row split", message.body)
+        # Answered, it has nothing left to release; a card with neither a row nor a RESERVATION refuses.
+        self.refused("no row in tasks.md and no open RESERVATION", "task-release", *release,
+                     "--expected-holder", self.WORKER)
+        self.refused("no row in tasks.md and no open RESERVATION", "task-release", self.plan, "ZQ-9",
+                     "--session", self.DISPATCHER, "--reason", "none", "--expected-holder", self.WORKER)
+
+    def test_release_frees_a_rowless_reservation_a_different_holders_release_did_not_answer(self):
+        # Plan 09 (#2687 7437235050): 09-B split into merged 09-B1/09-B2 after its claim. Its own
+        # open RESERVATION still holds the account slot, and a RELEASE naming the split's holder
+        # answers only that claim, so the incumbent's expected-holder release frees it with no row
+        # to recreate (the shared mismatch `_dev_open_reservation` had with `_dev_holder_states`).
+        self.lane_plan()
+        card = (self.plan, "D-1")
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
+        self.board_post("STATUS", self.DISPATCHER, body=f"RESERVATION D-1 holder: worker-split\n\n"
+                        f"<!-- otto:plan:{self.plan}:task:D-1:holder:worker-split -->")
+        self.board_post("RELEASE", self.ORCHESTRATOR, body="RELEASE D-1 holder: worker-split\n"
+                        "reason: split into D-1a and D-1b")
+        text = self.tasks.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines() if line.startswith("| D-1 ")]
+        self.assertEqual(len(rows), 1, text)
+        without = text.replace(rows[0] + "\n", "", 1)
+        self.tasks.write_text(without, encoding="utf-8")
+        release = (*card, "--session", self.ORCHESTRATOR, "--reason", "row split; incumbent stopped")
+        # The split's RELEASE answered worker-split only; the incumbent still holds the card.
+        self.refused(f"held by {self.WORKER} on the plan board, not worker-split", "task-release", *release,
+                     "--expected-holder", "worker-split")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # No row to edit: the RELEASE alone answers the incumbent's RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), without)
+        self.assertEqual(len(result.posted), 1, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
 
     def test_release_refuses_an_unlisted_session_a_closed_card_and_a_multiline_reason(self):
         self.lane_plan()
         card = (self.plan, "D-1")
-        self.accepted("task-claim", *card, "--session", self.DEPLOYER, "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.DISPATCHER, "--holder", self.WORKER)
         tail = ("--expected-holder", self.WORKER, "--reason", "dead chat")
         self.refused_role("not recorded for role", "task-release", *card,
                           "--session", self.WORKER, *tail)
-        self.refused("one line", "task-release", *card, "--session", self.DEPLOYER,
+        self.refused("one line", "task-release", *card, "--session", self.DISPATCHER,
                      "--expected-holder", self.WORKER, "--reason", "dead\nchat")
         original = self.tasks.read_text(encoding="utf-8")
         self.tasks.write_text(original.replace(f"[ ] holder: {self.WORKER}", "[x] merged " + "a" * 40),
                               encoding="utf-8")
         try:
             self.refused("release an open non-review", "task-release", *card,
-                         "--session", self.DEPLOYER, *tail)
+                         "--session", self.DISPATCHER, *tail)
         finally:
             self.tasks.write_text(original, encoding="utf-8")
         # The orchestrator may release too: the lane's named authority over this plan.
         released = self.invoke("task-release", *card, "--session", self.ORCHESTRATOR, *tail)
         self.assertTrue(released.ok, released.render())
 
-    def test_health_and_closer_names_treat_a_deployer_session_as_a_duty_holder(self):
+    def test_health_and_closer_names_treat_a_dispatcher_session_as_a_duty_holder(self):
         import board_health
         from otto_dev import _dev_closer_mailbox
 
         self.assertTrue(board_health.HOURLY.search("h3-deployer"))
         self.assertTrue(_dev_closer_mailbox("h3-deployer"))
         self.assertFalse(_dev_closer_mailbox("h3-deployer", "manager"))
+        # New session names carry the dispatcher spelling; both roles match both names.
+        self.assertTrue(board_health.HOURLY.search("h3-dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-deployer", "dispatcher"))
+        self.assertTrue(_dev_closer_mailbox("h3-dispatcher", "deployer"))
 
     def test_active_plan_claim_accepts_owner_named_in_prose(self):
         self.define()
@@ -3033,6 +6604,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         from otto_dev import _dev_legacy_candidates
         self.assertEqual(_dev_legacy_candidates(f"landed at `{stray[:9]}` {url}; comment 7247124701")
                          , [("", stray[:9])])
+        self.assertEqual(_dev_legacy_candidates("run 47409139509; Dev merge `2132125031`"),
+                         [("", "2132125031")])
         # A commit on the repository's own main counts as merged (astrid-dev plan work
         # merges straight into main); one that is on no branch stays refused.
         self.tasks.write_text(original.replace(
@@ -3220,6 +6793,114 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       "--session", self.MANAGER, "--as", "manager")
         self.accepted("task-claim", *review_claim)
 
+    def test_review_dependency_accepts_only_exact_record_correction_pr(self):
+        # Plan 125 RS1.1/RS1.2 corrected plan records in #3786. They have no product merge or
+        # proof-only receipt, but a HOLD at its round limit still needs those blocking rows closed.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        plan_path = self.folder.relative_to(self.root).as_posix()
+        verdict = (
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Correct the record\n"
+            "Outcome: Correct the record\nRoute: N\n"
+            f"Scope: {plan_path}/plan.md and {plan_path}/inputs.md\n"
+            "Depends on: D-1\nFocused proof: read the corrected records\nBlocking: yes"
+        )
+        hold = self.message("HOLD", self.REVIEWER, "reviewer", verdict, "record-correction-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        original = self.tasks.read_text(encoding="utf-8")
+        corrected = re.sub(
+            r"(?m)^(\| R1\.1 .+ \| )\[ \]( \|)$",
+            r"\1[x] record correction landed in astrid-dev#17: plan and inputs corrected\2",
+            original)
+        self.assertNotEqual(corrected, original)
+        self.tasks.write_text(corrected, encoding="utf-8")
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+        record_merge = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                                "-p", self.base, "-m", "record correction")
+        self.git("update-ref", "refs/remotes/origin/main", record_merge)
+        state = self.state()
+        state["pull_files"] = {"17": [
+            {"filename": f"{plan_path}/tasks.md"}, {"filename": f"{plan_path}/plan.md"},
+            {"filename": f"{plan_path}/inputs.md"}, {"filename": "demo.py"},
+        ]}
+        # An unmerged PR is refused before its file set is considered at all.
+        state["pulls"]["17"] = {
+            "merged": False, "merge_commit_sha": record_merge,
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        self.refused("not merged into the canonical branch", "task-claim", *claim)
+
+        state["pulls"]["17"]["merged"] = True
+        state["pulls"]["17"]["base"]["ref"] = "release/18/main"
+        self.set_state(state)
+        self.refused("not merged into the canonical branch", "task-claim", *claim)
+
+        state["pulls"]["17"]["base"]["ref"] = "main"
+        self.set_state(state)
+        self.refused("files do not exactly match", "task-claim", *claim)
+
+        state["pull_files"]["17"] = state["pull_files"]["17"][:3]
+        self.set_state(state)
+        self.accepted("task-claim", *claim)
+
+    def test_fresh_review_ignores_closed_prior_findings_without_product_merges(self):
+        # Plan 125 RS1 round 2 (#2795 7578208842): record-only, carried and declined findings
+        # have no product merge, but must not prevent a fresh review of the integrated result.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        original = self.tasks.read_text(encoding="utf-8")
+        two_rounds = original.replace("Review rounds (at most 1 round)",
+                                      "Review rounds (at most 2 rounds)").replace(
+            "rounds used: 0 of 1", "rounds used: 0 of 2")
+        self.assertNotEqual(two_rounds, original)
+        self.tasks.write_text(two_rounds, encoding="utf-8")
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+
+        started = self.tasks.read_text(encoding="utf-8")
+        review_line = next(line for line in started.splitlines() if line.startswith("| R Review rounds"))
+        cells = review_line.split("|")
+        cells[3] = " D-1, R1.1, R1.2, R1.3 "
+        cells[-2] = (cells[-2].rstrip() + "; verdict: HOLD "
+                     "https://github.com/banodoco/astrid-dev/issues/3168#issuecomment-1; "
+                     "findings: R1.1,R1.2,R1.3 ")
+        findings = (
+            "| R1.1 Correct the record | N | D-1 | plans/01-demo/plan.md | Read the record | "
+            "[x] record correction landed in astrid-dev#17: plan corrected |\n"
+            "| R1.2 Carry the implementation | N | D-1 | demo.py | python3 -m unittest test_demo | "
+            "[x] carried to Release 18: exact finding and proof retained |\n"
+            "| R1.3 Decline existing coverage | N | D-1 | demo.py | python3 -m unittest test_demo | "
+            "[x] declined: existing coverage is sufficient |\n")
+        prior = started.replace(review_line, findings + "|".join(cells), 1)
+        self.tasks.write_text(prior.replace(
+            "[x] carried to Release 18: exact finding and proof retained |", "[ ] |"), encoding="utf-8")
+        self.refused("unmerged covered cards R1.2", "review-start",
+                     *self.review_args("reviewer-2", merge))
+
+        self.tasks.write_text(prior, encoding="utf-8")
+        self.accepted("review-start", *self.review_args("reviewer-2", merge))
+        self.assertIn("rounds used: 2 of 2; reviewer: reviewer-2;",
+                      self.tasks.read_text(encoding="utf-8"))
+
     def test_a_carried_review_row_keeps_its_release_and_plan_prefix(self):
         # Plan 31's R16-31-R (#2696 7487785989): review verdict refused "reviews exist only as R or
         # RS rows" for a review row carried from Release 16.
@@ -3282,6 +6963,40 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                       self.tasks.read_text(encoding="utf-8"))
         self.accepted(*claim)
 
+    def rs1_dependency_by_hand(self, *, maximum=1, recorded="1/1", used="1 of 1"):
+        """A Plan 93 RS1 historical ACCEPT cell and a dependent card ready to claim."""
+        self.define()
+        self.claim()
+        body = ("REVIEW RECEIPT — historical round\n"
+                "The Lead explicitly returned **ACCEPT** for the recorded round.")
+        receipt = self.append_receipt(body)
+        progress = (f"[x] Round {recorded}; verdict: ACCEPT {receipt} "
+                    "(the Lead's explicit ACCEPT receipt for this historical dependency). "
+                    "R16-P93-RS1 #675 at 1c15a85a9 on plan-93; "
+                    f"rounds used: {used}")
+        text = self.tasks.read_text(encoding="utf-8")
+        carried = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                         lambda hit: f"| RS1 {hit[1]}| {progress} |", text)
+        label = "round" if maximum == 1 else "rounds"
+        carried = carried.replace("RS1 Review rounds (at most 1 round)",
+                                  f"RS1 Review rounds (at most {maximum} {label})")
+        self.assertNotEqual(carried, text)
+        self.tasks.write_text(carried + "| D-2 After review | N | RS1 | demo.py | "
+                              "python3 -m unittest test_demo | [ ] |\n", encoding="utf-8")
+        return ("task-claim", self.plan, "D-2", "--session", self.MANAGER,
+                "--holder", "worker-2")
+
+    def test_review_dependency_accepts_a_carried_rs1_round_with_matching_counter(self):
+        # Plan 93 CD-3 (#3853): the verified historical RS1 ACCEPT and its matching
+        # trailing rounds-used metadata satisfy the dependency without rewriting the cell.
+        claim = self.rs1_dependency_by_hand()
+        self.accepted(*claim)
+
+    def test_review_dependency_refuses_a_carried_rs1_round_with_mismatched_counter(self):
+        # The counter's maximum agrees, but its used round differs from Round 1/2.
+        claim = self.rs1_dependency_by_hand(maximum=2, recorded="1/2", used="2 of 2")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
     def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):
         self.review_by_hand("R16-1-R", accept_link=False)
         self.refused("R16-1-R: invalid rounds used counter", "review-verdict", self.plan, "R16-1-R",
@@ -3319,6 +7034,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                             + "| R Review rounds"), encoding="utf-8")
         self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
         self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
+
+    def test_task_ready_names_a_review_row_due_once_its_rows_close(self):
+        # Plan 128 RS1 sat unstarted after CR-3 closed because review rows were never listed
+        # (Lead, zoom-out 8 Dec 2026). A due round now reads "REVIEW RS1 due".
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.claim()
+        stop = ("| RS1 Review stop (at most 1 round) | S | D-1 | read-only | "
+                "Inspect candidate and focused proof | [ ] rounds used: 0 of 1 |\n")
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("| R Review rounds", stop + "| R Review rounds", 1),
+                              encoding="utf-8")
+
+        def review_lines():
+            return [line for line in _dev_task_ready_lines(
+                self.workspace, SimpleNamespace(plan=self.plan, posts=[])) if line.startswith("REVIEW")]
+
+        self.assertEqual(review_lines(), [])  # D-1 is still open
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.assertEqual(review_lines(),
+                         ["REVIEW RS1 due: D-1 closed; start round 1 with `review start` this tick"])
+        # A round already started is not due again.
+        text = self.tasks.read_text(encoding="utf-8")
+        self.tasks.write_text(text.replace("[ ] rounds used: 0 of 1 |", "rounds used: 1 of 1; reviewer: r |", 1),
+                              encoding="utf-8")
+        self.assertEqual(review_lines(), [])
 
     def test_review_start_covers_a_card_closed_through_its_plan_merged_into_release(self):
         self.define()
@@ -3360,6 +7106,35 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", *self.review_args(self.REVIEWER, plan_tip))
         self.assertIn(f"reviewed: {self.base}...{plan_tip}", self.tasks.read_text(encoding="utf-8"))
 
+    def test_review_start_reads_main_where_the_plan_branch_was_never_cut(self):
+        """Plan 121 R (#2696 7507604226): astrid-dev's release/17/plan-121 was never cut; R17-0's
+        recorded merge lives on no branch and its change reached main squashed as #2717."""
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        # The plan branch is gone; main holds the same change as one squashed commit.
+        squash = self.git("commit-tree", f"{merge}^{{tree}}", "-p", self.base, "-m", "squash D-1 (#1)")
+        self.git("update-ref", "refs/remotes/origin/main", squash)
+        self.git("update-ref", "-d", f"refs/remotes/origin/{self.plan_branch}")
+        self.refused(f"fetch recorded plan branch origin/{self.plan_branch}", "review-start",
+                     *self.review_args(self.REVIEWER, squash))
+        release = self.releases / "17.md"
+        body, rows = re.subn(r"(?m)^(\| astrid-dev \| \x60release/17/main\x60 \| release \| [^\n]*\n)",
+                             lambda found: f"{found[1]}| astrid-dev | `{self.plan_branch}` | plan {int(self.plan)} | "
+                             "not yet cut | open |\n", release.read_text(encoding="utf-8"))
+        self.assertEqual(rows, 1)
+        release.write_text(body, encoding="utf-8")
+        # A head that is not on main is refused.
+        other = self.git("commit-tree", f"{self.base}^{{tree}}", "-p", self.base, "-m", "elsewhere")
+        self.refused("is not yet cut; review a head on fetched origin/main", "review-start",
+                     *self.review_args(self.REVIEWER, other))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, squash))
+        self.assertIn(f"reviewed: {self.base}...{squash}", self.tasks.read_text(encoding="utf-8"))
+
     def test_accept_review_dependency_uses_verdict_not_merge(self):
         self.define()
         self.claim()
@@ -3376,6 +7151,61 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         with self.tasks.open("a", encoding="utf-8") as handle:
             handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
         self.reserve("D-2", "worker-2")
+
+    def test_review_start_reconciles_only_the_bound_open_round(self):
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        parent, _ = self.candidate(self.base, self.WORKER, self.WORKER)
+        tree = self.git("rev-parse", parent + "^{tree}")
+        child = self.git("commit-tree", tree, "-p", parent, "-m", "proof metadata")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", child)
+        ready = self.ready_proof("D-1", self.WORKER, child)
+        proof = self.append_receipt(f"PROOF {child}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, child, proof))
+
+        def record(kind, body, previous=None):
+            text = self.message(kind, self.MANAGER, "manager", body, kind.lower() + "-trace")
+            if previous:
+                text = text.replace("reply_to: none", "reply_to: " + previous.split("-")[-1])
+            else:
+                text = text.replace("to_session: " + self.MANAGER, "to_session: " + self.REVIEWER)
+            return self.append_receipt(text)
+
+        request = record("REQUEST", f"R review of {self.base}...{parent}")
+        review = record("REVIEW", f"ACCEPT R round 1 of 1 by {self.REVIEWER} "
+                        f"{self.base}...{parent} tree {tree}", request)
+        binding = record("NOTE", f"CONFIRMED {review} {parent} {child} {tree}\n\n"
+                         f"Signed: {self.REVIEWER}", review)
+        refs = [request, review, binding]
+        ids = [ref.split("-")[-1] for ref in refs]
+        args = self.review_args(self.REVIEWER, child)
+        self.refused("missing one-of-one", "review-start", *args, "--reconcile", *ids)
+        open_round = "[ ] rounds used: 1 of 1. " + " ".join(f"[evidence]({ref})" for ref in refs)
+        self.tasks.write_text(self.tasks.read_text().replace("rounds used: 0 of 1", open_round))
+        self.refused("review at maximum", "review-start", *args)
+        self.refused("ordered receipts", "review-start", *args, "--reconcile", *reversed(ids))
+        self.refused("original manager", "review-start", *self.review_args("wrong", child),
+                     "--reconcile", *ids)
+        other = self.git("commit-tree", self.base + "^{tree}", "-p", parent, "-m", "different tree")
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", other)
+        self.refused("identical tree", "review-start", *self.review_args(self.REVIEWER, other),
+                     "--reconcile", *ids)
+        self.git("update-ref", f"refs/remotes/origin/{self.plan_branch}", child)
+        saved = self.state()
+        altered = self.state()
+        note = altered["comments"][str(self.board)][-1]
+        note["body"] = note["body"].replace(parent, "0" * 40)
+        self.set_state(altered)
+        self.refused("accepted parent", "review-start", *args, "--reconcile", *ids)
+        self.set_state(saved)
+        self.accepted("review-start", *args, "--reconcile", *ids)
+        self.assertIn(f"rounds used: 1 of 1; reviewer: {self.REVIEWER};", self.tasks.read_text())
+        self.assertNotIn("verdict:", self.tasks.read_text())
+        self.message("ACCEPT", self.REVIEWER, "reviewer", f"ACCEPT {child}", "final-accept")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("already closed", "review-start", *args, "--reconcile", *ids)
 
     def test_review_start_requires_fresh_sessions_across_rows_and_rounds(self):
         from unittest.mock import patch
@@ -3697,6 +7527,327 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(self.tasks.read_text(encoding="utf-8").count("| R1.1 "), 1)
         self.check()
 
+    def test_verdict_reads_a_dependency_id_that_ends_its_sentence(self):
+        # Plan 121 R (#2691 7510052992): "Depends on: CC-4, RS1, CC-13D, CC-13-14, PC-1." was read
+        # as the unknown card `PC-1.`. The stop ends the sentence; it is not part of the id.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+
+        def write_verdict(*dependencies):
+            findings = "\n\n".join(
+                f"## Finding {n}. Fix edge {n}\nOutcome: Fix edge {n}\nRoute: N\nScope: demo.py\n"
+                f"Depends on: {depends}\nFocused proof: python3 -m unittest test_demo\nBlocking: yes"
+                for n, depends in enumerate(dependencies, 1))
+            self.message("HOLD", self.REVIEWER, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n{findings}", "review-dependency-stop")
+
+        # A stop does not hide an unknown id or a finding that depends on itself.
+        for depends in ("D-9.", "R1.1;"):
+            with self.subTest(depends=depends):
+                write_verdict(depends)
+                self.refused("unknown or circular review dependency", "review-verdict", *args)
+        write_verdict("D-1.", "D-1, R1.1.", "None.")
+        self.accepted("review-verdict", *args)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("| R1.2 Fix edge 2 (blocking) | N | D-1, R1.1. |", recorded)
+        self.assertIn("| R1.3 Fix edge 3 (blocking) | N | None. |", recorded)
+
+    def test_verdict_resolves_intra_document_finding_dependencies(self):
+        # Plan 122 R (#2686 7595712462): a reviewer refers to Finding 1, whose row is R1.1.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+
+        def write_verdict(dependencies):
+            findings = [
+                f"### Finding {n}. Fix edge {n}\n"
+                f"Outcome: Fix edge {n}\nRoute: N\nScope: demo.py\nDepends on: {depends}\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes"
+                for n, depends in enumerate(dependencies, 1)
+            ]
+            self.message("HOLD", self.REVIEWER, "reviewer",
+                         f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+                         "review-numbered-finding-dependencies")
+
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        submit = ("verdict", self.document, "--plan", self.plan, "--row", "R",
+                  "--session", self.REVIEWER, "--as", "reviewer")
+        for dependencies, diagnostic in (
+                (("Finding 2", "Finding 1"), "circular review dependency"),
+                (("Finding 1",), "unknown or circular review dependency"),
+                (("Finding 9",), "unknown or circular review dependency"),
+                (("unknown-card",), "unknown or circular review dependency")):
+            with self.subTest(dependencies=dependencies):
+                write_verdict(dependencies)
+                self.refused(diagnostic, "review-verdict", *args)
+                self.refused(diagnostic, "submit", *submit)
+
+        dependencies = ("D-1.", "Finding 1.", "Finding 2, D-1", "Finding 1")
+        write_verdict(dependencies)
+        self.accepted("review-verdict", *args)
+        self.accepted("submit", *submit)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        for n, depends in enumerate(dependencies, 1):
+            self.assertEqual(recorded.count(f"| R1.{n} Fix edge {n} (blocking) |"), 1)
+            self.assertIn(f"| R1.{n} Fix edge {n} (blocking) | N | {depends} |", recorded)
+        self.check()
+
+    def test_verdict_refiles_linked_manager_dispositions_at_round_limit(self):
+        # Plan 122 R (#2686 7595712462): Finding 1's prose dependency was resolved into
+        # I15, I16 in the manager's linked R1.1 disposition; Finding 2 still says Finding 1.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        dependencies = (
+            "a core decision on correcting a pushed plan branch",
+            "Finding 1.", "none.", "none.")
+        findings = [
+            f"### Finding {n}. Fix edge {n}\n"
+            f"Outcome: Fix edge {n}\nRoute: N\nScope: demo.py\nDepends on: {depends}\n"
+            "Focused proof: python3 -m unittest test_demo\nBlocking: yes"
+            for n, depends in enumerate(dependencies, 1)
+        ]
+        original = self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+            "review-recorded-manager-dispositions")
+        args = (self.plan, "R", self.document, "--session", self.REVIEWER, "--as", "reviewer")
+        self.refused("R1.1: finding has unknown or circular review dependency",
+                     "review-verdict", *args)
+
+        # Model the already-filed historical verdict and the manager's summarized, merged rows.
+        marker = f"<!-- otto:plan:{int(self.plan)}:review:R:round:1:verdict -->"
+        link = self.append_receipt(original + "\n\n" + marker)
+        recorded = self.tasks.read_text(encoding="utf-8")
+        recorded = recorded.replace(
+            f"reviewed: {self.base}...{merge} |",
+            f"reviewed: {self.base}...{merge}; verdict: HOLD {link}; "
+            "findings: R1.1,R1.2,R1.3,R1.4 |", 1)
+        lines = recorded.splitlines(keepends=True)
+        review_line = next(n for n, line in enumerate(lines) if line.startswith("| R Review"))
+        recorded_dependencies = ("D-1", "R1.1", "none", "none")
+        lines[review_line + 1:review_line + 1] = [
+            f"| R1.{n} Manager disposition {n} ([review finding {n}]({link})) | N | "
+            f"{depends} | summarized scope {n} | summarized proof {n} | [x] merged disposition |\n"
+            for n, depends in enumerate(recorded_dependencies, 1)
+        ]
+        recorded = "".join(lines)
+        manager_args = (self.plan, "R", self.document,
+                        "--session", self.MANAGER, "--as", "manager")
+        variants = (
+            (recorded.replace(f"[review finding 1]({link})",
+                              "[review finding 1](https://example.test/unrelated)", 1),
+             "R1.1: finding has unknown or circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| N | missing-card | summarized scope 1 |", 1),
+             "R1.1: finding has unknown or circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| N | R1.2 | summarized scope 1 |", 1),
+             "circular review dependency"),
+            (recorded.replace("| N | D-1 | summarized scope 1 |",
+                              "| X | D-1 | summarized scope 1 |", 1),
+             "finding R1.1 already exists with different card fields"),
+        )
+        for altered, diagnostic in variants:
+            with self.subTest(diagnostic=diagnostic):
+                self.assertNotEqual(altered, recorded)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "review-verdict", *manager_args)
+        self.tasks.write_text(recorded, encoding="utf-8")
+        self.accepted("review-verdict", *manager_args)
+        closed = self.tasks.read_text(encoding="utf-8")
+        self.assertIn("[x] rounds used: 1 of 1;", closed)
+        for n in range(1, 5):
+            self.assertIn(f"| R1.{n} Manager disposition {n} "
+                          f"([review finding {n}]({link})) |", closed)
+        self.check()
+
+    def test_verdict_keeps_a_finding_row_a_recorded_ruling_rescoped(self):
+        # Plan 136 RS1.1 and R1.3 (#4341 7757382364, 7757606322): a Lead ruling changed a
+        # finding card after the review (route, dependencies, scope, outcome) and the row was
+        # then disposed. Replaying the original verdict keeps a row whose Outcome cell records
+        # that Lead's RULING; any other difference, or a dangling citation, still refuses.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        fields = ("Scope: demo.py\nDepends on: none\nFocused proof: python3 -m unittest test_demo\n"
+                  "Blocking: {}")
+        findings = [
+            "### Finding 1. Fix the edge\nOutcome: Fix the edge\nRoute: X\n"
+            + fields.format("yes"),
+            "### Finding 2. Note the edge\nOutcome: Note the edge\nRoute: S\n"
+            + fields.format("no"),
+            "### Finding 3. Keep the edge\nOutcome: Keep the edge\nRoute: N\n"
+            + fields.format("no"),
+        ]
+        original = self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+            "review-rescoped-findings")
+        marker = f"<!-- otto:plan:{int(self.plan)}:review:R:round:1:verdict -->"
+        link = self.append_receipt(original + "\n\n" + marker)
+        ruling = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING R: R1.1 is declined; R1.2 moves to the App adapter.", "rescoped-finding-ruling"))
+        self.document.write_text(original, encoding="utf-8")
+        recorded = self.tasks.read_text(encoding="utf-8")
+        recorded = recorded.replace(
+            f"reviewed: {self.base}...{merge} |",
+            f"reviewed: {self.base}...{merge}; verdict: HOLD {link}; "
+            "findings: R1.1,R1.2,R1.3 |", 1)
+        lines = recorded.splitlines(keepends=True)
+        review_line = next(n for n, line in enumerate(lines) if line.startswith("| R Review"))
+        rescoped = (
+            f"| R1.1 Fix the edge elsewhere (blocking) rescoped by {ruling} | N | D-1 | "
+            "disposition scope | disposition proof | declined: carried under the ruling |\n",
+            # The reviewer's route; the outcome, scope and proof moved.
+            f"| R1.2 Note the edge in the App adapter (nonblocking) rescoped by {ruling} | S | "
+            "none | App adapter | App test | [x] SWN-2b accepted; evidence |\n",
+            "| R1.3 Keep the edge (nonblocking) | N | none | demo.py | "
+            "python3 -m unittest test_demo | [x] merged; claims left: none |\n",
+        )
+        lines[review_line + 1:review_line + 1] = rescoped
+        recorded = "".join(lines)
+        args = (self.plan, "R", self.document, "--session", self.MANAGER, "--as", "manager")
+        unrecorded = (
+            # A difference without the ruling mark: in the route, or in another card field.
+            (recorded.replace(f" (blocking) rescoped by {ruling}", " (blocking)", 1),
+             "finding R1.1 already exists with different card fields"),
+            (recorded.replace(f" (nonblocking) rescoped by {ruling}", " (nonblocking)", 1),
+             "finding R1.2 already exists with different card fields"),
+            # The mark belongs in the Outcome cell, not anywhere else in the row.
+            (recorded.replace(f" (blocking) rescoped by {ruling} | N | D-1 | disposition scope",
+                              f" (blocking) | N | D-1 | disposition scope rescoped by {ruling}",
+                              1),
+             "finding R1.1 already exists with different card fields"),
+            # A ruling that does not exist on this repository is not a record.
+            (recorded.replace(ruling, ruling.rsplit("-", 1)[0] + "-999999", 1),
+             "comments/999999 failed"),
+            # The rescoped row's own dependencies are still validated.
+            (recorded.replace(f" rescoped by {ruling} | N | D-1 | disposition scope",
+                              f" rescoped by {ruling} | N | missing-card | disposition scope",
+                              1),
+             "R1.1: finding has unknown or circular review dependency"),
+        )
+        for altered, diagnostic in unrecorded:
+            with self.subTest(diagnostic=diagnostic):
+                self.assertNotEqual(altered, recorded)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "review-verdict", *args)
+        self.tasks.write_text(recorded, encoding="utf-8")
+        result = self.accepted("review-verdict", *args)
+        self.assertEqual(result.posted, ())
+        closed = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[x] rounds used: 1 of 1; reviewer: {self.REVIEWER};", closed)
+        self.assertIn(f"verdict: HOLD {link}; findings: R1.1,R1.2,R1.3 |", closed)
+        # Every rescoped row is kept exactly as it was.
+        review_line = next(n for n, line in enumerate(closed.splitlines(keepends=True))
+                           if line.startswith("| R Review"))
+        self.assertEqual(closed.splitlines(keepends=True)[review_line + 1:review_line + 4],
+                         list(rescoped))
+
+        # Completion reconciles the closed round with its linked verdict on the same terms.
+        from otto_dev import (_dev_board, _dev_board_run, _dev_context, _dev_dependency_review,
+                              _dev_task_row, _dev_verified_review_record)
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = _dev_board(ctx)
+        ranges = _dev_verified_review_record(
+            self.workspace, ctx, board, _dev_task_row(ctx, "R"))
+        self.assertEqual(ranges, [(self.REPOSITORY, merge)])
+        # A nonblocking rescoped row still does not count as an open blocking finding, even open.
+        opened = closed.replace("App test | [x] SWN-2b accepted; evidence |", "App test | [ ] |", 1)
+        self.assertNotEqual(opened, closed)
+        self.tasks.write_text(opened, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = _dev_board(ctx)
+        _dev_dependency_review(ctx, _dev_task_row(ctx, "R"), board,
+                               _dev_board_run(self.workspace, board))
+        tampered = closed.replace(f" (nonblocking) rescoped by {ruling}", " (nonblocking)", 1)
+        self.tasks.write_text(tampered, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        with self.assertRaisesRegex(ValueError, "R1.2: finding card fields differ"):
+            _dev_verified_review_record(
+                self.workspace, ctx, board, _dev_task_row(ctx, "R"))
+        self.tasks.write_text(closed, encoding="utf-8")
+        self.check()
+
+    def test_rescoped_finding_cards_reconcile_on_their_plan_136_texts(self):
+        # The reviewer's exact cards, RS1 Finding 1 (#4450 7669255025) and R Finding 3 (#4450
+        # 7676398618), against the exact cells of the rows a recorded ruling later changed.
+        self.define()
+        self.claim()
+        ruling = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING Plan 136: the RS1 disposition is approved as one re-scope.", "fit-ruling"))
+        from otto_dev import _dev_context, _dev_finding_reconciled, _dev_verdict_document
+
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+
+        def card(text):
+            message, verdict, findings = _dev_verdict_document(self.workspace, self.message(
+                "HOLD", self.REVIEWER, "reviewer", "HOLD Plan 136 round 1 of 1.\n\n" + text,
+                "fit-verdict"))
+            finding = findings[0]
+            blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
+            return finding, finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
+
+        def row(outcome, **cells):
+            values = dict(task_id="RS1.1", route="N", depends_on="none", scope="", proof="")
+            return SimpleNamespace(outcome=outcome, **{**values, **cells})
+
+        # The reviewer's own card, as filed, needs no mark.
+        finding, outcome = card(RS1_FINDING_1)
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(outcome, route=finding["route"], depends_on=finding["depends on"],
+                     scope=finding["scope"], proof=finding["focused proof"]),
+            finding, outcome, False))
+        # The Lead's ruling moved RS1.1 from route X with no dependency to a disposition of
+        # three cards: only the row naming that ruling is kept.
+        current = dict(depends_on="SWN-2b, SWN-4, SWN-4a", scope="disposition scope",
+                       proof="disposition proof")
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(f"{outcome} rescoped by {ruling}", **current), finding, outcome, False))
+        self.assertFalse(_dev_finding_reconciled(ctx, row(outcome, **current), finding, outcome, False))
+
+        # Filed as the round's third finding; parsed here on its own. Only its outcome changed.
+        finding, outcome = card(R_FINDING_3.replace("## Finding 3.", "## Finding 1.", 1))
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(f"{R1_3_OUTCOME} rescoped by {ruling}"), finding, outcome, False))
+        self.assertFalse(_dev_finding_reconciled(ctx, row(R1_3_OUTCOME), finding, outcome, False))
+        # A comment that is no ruling of the recorded Lead or orchestrator is not a record.
+        verdict_link = self.append_receipt(self.message(
+            "HOLD", self.REVIEWER, "reviewer", "HOLD Plan 136 R round 1 of 1.", "fit-verdict"))
+        manager_ruling = self.append_receipt(self.message(
+            "RULING", self.MANAGER, "manager", "RULING R1.3: keep the row.", "fit-manager-ruling"))
+        for citation in (verdict_link, manager_ruling):
+            with self.subTest(citation=citation):
+                with self.assertRaisesRegex(ValueError, "is not a RULING or DECISION from the "
+                                                       "recorded Lead or orchestrator"):
+                    _dev_finding_reconciled(
+                        ctx, row(f"{outcome} rescoped by {citation}"), finding, outcome, False)
+
     def test_verdict_refuses_finding_cycles_before_any_effect(self):
         self.define()
         self.claim()
@@ -3864,6 +8015,149 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
+    def test_completion_reads_dev_records_on_main_and_a_product_tip_on_the_release_branch(self):
+        # Plan 137's shape: the lane brief records a plan branch per repository,
+        # astrid-dev records land on main (agent/shared/pipeline.md) whatever the
+        # release record's Cut at says, and the product repository landed by
+        # direct merge with no plan PR at all.
+        import subprocess
+
+        self.define()
+        branch = f"release/17/plan-{self.plan}"
+        self.inputs.write_text(
+            self.inputs.read_text(encoding="utf-8").replace(
+                f"- **Release and landing:** {self.REPOSITORY}: {self.plan_branch} into main",
+                f"- **Release and landing:** {self.REPOSITORY}: {branch} into main; "
+                f"banodoco/astrid-agent: {branch} into release/17/main"),
+            encoding="utf-8")
+        self.plan_branch = branch
+        self.accepted("plan-ready", self.plan)
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        state = self.state()
+        self.actions_job(state, "90001", merge)
+        self.set_state(state)
+        self.accepted("task-close", *self.close_args(
+            "D-1", ready, merge, f"https://github.com/{self.REPOSITORY}/actions/runs/90001"))
+
+        # The product repository's checkout carries the same scratch DAG.
+        agent = self.root.parent / "astrid-agent"
+        agent.mkdir()
+
+        def agent_git(*args):
+            result = subprocess.run(["git", *args], cwd=agent, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout.strip()
+
+        agent_git("init", "-q", "-b", "main")
+        agent_git("remote", "add", "origin", "https://github.com/banodoco/astrid-agent.git")
+        agent_git("fetch", "-q", str(self.root), "+refs/remotes/origin/*:refs/remotes/origin/*")
+        self.accepted("review-start", self.plan, "R", "--session", self.MANAGER,
+                      "--reviewer", self.REVIEWER, "--repository", self.REPOSITORY,
+                      "--base", self.base, "--head", merge,
+                      "--range", f"banodoco/astrid-agent={self.base}...{merge}={agent}")
+        self.message("ACCEPT", self.REVIEWER, "reviewer",
+                     f"ACCEPT — exact reviewed head {merge}.", "accept-landing")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+
+        # The product plan tip is already on release/17/main; the recorded
+        # astrid-dev Cut at does not contain the records merge.
+        release_tip = self.git("commit-tree", self.git("rev-parse", f"{merge}^{{tree}}"),
+                               "-p", merge, "-m", "release 17 main")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", release_tip)
+        state = self.state()
+        state["commit_repositories"] = {merge: [self.REPOSITORY]}
+        state["pulls"]["4651"] = {
+            "merged": True, "merge_commit_sha": merge,
+            "head": {"ref": branch, "sha": merge, "repo": {"full_name": self.REPOSITORY}},
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+        self.accepted("plan-complete", self.plan, "--session", self.MANAGER,
+                      "--pr", f"https://github.com/{self.REPOSITORY}/pull/4651")
+        self.assertEqual(self.state()["issues"][0]["state"], "closed")
+        plan_text = (self.folder / "plan.md").read_text(encoding="utf-8")
+        self.assertIn("**Status:** done", plan_text)
+        self.assertIn(f"**Completion evidence:** "
+                      f"https://github.com/banodoco/astrid-agent/compare/{merge}...{release_tip}; "
+                      f"https://github.com/{self.REPOSITORY}/pull/4651", plan_text)
+        self.check()
+
+    def test_combined_review_closes_dependent_row_from_recorded_source(self):
+        # Plan 94's final Release 17 review ran once as combined RS1/R round 2.
+        # R must inherit that recorded verdict, not start a third review or invent R2 findings.
+        self.define()
+        self.claim()
+        body = (f"HOLD — final combined RS1/R review of {self.base}.\n\n"
+                "### Finding 1. Fix the edge\n"
+                "Outcome: Fix the edge\nRoute: N\nScope: demo.py\nDepends on: D-1\n"
+                "Focused proof: python3 -m unittest test_demo\nBlocking: yes\n\n"
+                f"<!-- otto:plan:{self.plan}:review:RS1:round:2:verdict -->")
+        # The legacy first combined round was marked under R, so no RS1 round-1 marker exists.
+        self.message("HOLD", self.REVIEWER, "reviewer", body, "combined-round-2")
+        verdict = self.append_receipt(self.document.read_text(encoding="utf-8"))
+        source_progress = (
+            f"[x] rounds used: 2 of 2; reviewer: {self.REVIEWER}; "
+            f"repository: {self.REPOSITORY}; reviewed: {self.base}...{self.base}; "
+            f"verdict: HOLD {verdict}; findings: RS1.1")
+        lines = self.tasks.read_text(encoding="utf-8").splitlines()
+        review = next(index for index, line in enumerate(lines)
+                      if line.startswith("| R Review rounds"))
+        lines[review:review + 1] = [
+            "| RS1 Review round 2 (at most 2 rounds) | S | D-1 | read-only | "
+            f"Inspect candidate | {source_progress} |",
+            "| R Review rounds (at most 2 rounds); same combined RS1/R review | S | RS1 | "
+            "read-only | Inspect candidate | blocked; rounds used: 1 of 2 |",
+            "| RS1.1 Fix the edge (blocking) | N | D-1 | demo.py | "
+            "python3 -m unittest test_demo | [x] merged; claims left: none |",
+        ]
+        self.tasks.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        args = (self.plan, "R", self.document, "--session", self.MANAGER,
+                "--as", "manager", "--shared-row", "RS1")
+        before = self.snapshot()
+        dry = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertTrue(dry.ok, dry.render())
+        self.assertEqual(dry.posted, ())
+        self.assertEqual(self.snapshot(), before)
+        comments = sum(len(items) for items in self.state()["comments"].values())
+        result = self.accepted("review-verdict", *args)
+        self.assertEqual(result.posted, ())
+        self.assertEqual(comments, sum(len(items) for items in self.state()["comments"].values()))
+        text = self.tasks.read_text(encoding="utf-8")
+        self.assertEqual(text.count(source_progress), 2)
+
+        # Completion verifies R through the exact source row, reviewer, marker and findings.
+        from otto_dev import (_dev_board, _dev_context, _dev_task_row,
+                              _dev_verified_review_record)
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        ranges = _dev_verified_review_record(
+            self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+        self.assertEqual(ranges, [(self.REPOSITORY, self.base)])
+        self.tasks.write_text(text.replace("[x] merged; claims left: none", "[ ]", 1),
+                              encoding="utf-8")
+        open_finding = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertFalse(open_finding.ok, open_finding.render())
+        self.assertIn("RS1.1: finding needs a merged or declined disposition",
+                      open_finding.render())
+        self.tasks.write_text(text.replace("RS1.1", "RS1.2"), encoding="utf-8")
+        nonzero_offset = self.invoke("review-verdict", *args, dry_run=True)
+        self.assertFalse(nonzero_offset.ok, nonzero_offset.render())
+        self.assertIn("RS1: missing earlier review verdict for finding IDs",
+                      nonzero_offset.render())
+        self.tasks.write_text(text, encoding="utf-8")
+        # Tamper R only; the RS1 source remains authoritative.
+        source, target = text.split("| R Review", 1)
+        target = target.replace(f"reviewer: {self.REVIEWER}; repository:",
+                                "reviewer: another-reviewer; repository:", 1)
+        self.tasks.write_text(source + "| R Review" + target, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        with self.assertRaisesRegex(ValueError, "same combined review record"):
+            _dev_verified_review_record(
+                self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+
     def test_completion_reconciles_started_accept_round(self):
         self.define()
         self.claim()
@@ -3973,13 +8267,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 self.assertNotEqual(altered, original)
                 self.tasks.write_text(altered, encoding="utf-8")
                 self.refused(diagnostic, "plan-complete", *complete)
-        self.tasks.write_text(original, encoding="utf-8")
+        # A linked manager disposition may summarize the reviewer's wording; completion
+        # reconciles that recorded disposition rather than requiring identical card text.
+        link = re.search(r"\bverdict: HOLD ([^\s;,)<]+)", original)[1]
+        dispositions = original
+        for n in (1, 2):
+            row = re.search(rf"(?m)^\| R1\.{n} .+$", dispositions)[0]
+            progress = row.split("|")[-2].strip()
+            disposition = (
+                f"| R1.{n} Manager disposition {n} ([review finding {n}]({link})) | N | D-1 | "
+                f"summarized scope {n} | summarized proof {n} | {progress} |")
+            dispositions = dispositions.replace(row, disposition, 1)
+        self.tasks.write_text(dispositions, encoding="utf-8")
         self.accepted("plan-complete", *complete)
         self.assertEqual(self.state()["issues"][0]["state"], "closed")
         self.assertIn("**Status:** done", (self.folder / "plan.md").read_text(encoding="utf-8"))
         self.check()
 
-    def test_move_projects_release_carry_before_posting(self):
+    def move_fixture(self, boards=(17, 18)):
+        """Release 17 and 18 pages with the owner's ruling; a Lead board for each release in
+        `boards`. Release 17's is opened by hand, its title repeated ahead of the header."""
         from otto.boards import BoardMessage, format_message
 
         self.define()
@@ -3990,7 +8297,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             f"## Rulings\n\n- {ruling}\n", 1)
         source.write_text(text, encoding="utf-8")
         state = self.state()
-        for release in (17, 18):
+        for release in boards:
             number = state["next_issue"]
             state["next_issue"] += 1
             header = format_message(BoardMessage(
@@ -3999,12 +8306,29 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 reply_to=None, body="Scratch release board.",
                 from_session=self.LEAD, to_session="all"),
                 extra_types=self.workspace.config.board_type_extensions)
-            state["issues"].append({"number": number, "state": "open",
-                                    "title": f"board: release {release} lead", "body": header})
+            title = f"board: release {release} lead"
+            state["issues"].append({"number": number, "state": "open", "title": title,
+                                    "body": f"{title}\n{header}" if release == 17 else header})
             state["comments"][str(number)] = []
         self.set_state(state)
         args = (self.plan, "--session", self.LEAD, "--to", "18", "--date", "1 Dec 2026",
                 "--continue", "fresh")
+        return source, target, ruling, args
+
+    def test_move_posts_to_a_receiving_release_with_no_lead_board_yet(self):
+        _, target, ruling, args = self.move_fixture(boards=(17,))
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        self.assertIn(f"[Plan {self.plan}]", target.read_text(encoding="utf-8"))
+        self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 1)
+        self.check()
+
+    def test_move_refuses_when_the_source_lead_board_is_missing(self):
+        _, _, ruling, args = self.move_fixture(boards=(18,))
+        self.refused_role("expected exactly one recorded board 'board: release 17 lead'",
+                          "plan-move", *args, "--ruling", ruling)
+
+    def test_move_projects_release_carry_before_posting(self):
+        source, target, ruling, args = self.move_fixture()
         self.refused("owner's dated ruling", "plan-move", *args, "--ruling", "not recorded")
         from records import release_branch_errors
         from release_carry import plan_lines
@@ -4039,10 +8363,316 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertEqual(sum(len(items) for items in self.state()["comments"].values()), 2)
         self.check()
 
+    def test_move_posts_to_the_lead_boards_when_the_plan_records_its_own_board(self):
+        """The Lead boards are found by title: a plan's recorded board link (Plan 125's
+        `Plan board, Plan 125: #3168`) names the plan's board, not a Lead board."""
+        _, target, ruling, args = self.move_fixture()
+        state = self.state()
+        number = state["next_issue"]
+        state["next_issue"] += 1
+        state["issues"].append({"number": number, "state": "open", "body": "Plan board.",
+                                "title": f"board: release 17 plan {self.plan}"})
+        state["comments"][str(number)] = []
+        self.set_state(state)
+        self.inputs.write_text(self.inputs.read_text(encoding="utf-8").replace(
+            "- **Check-ins:**", f"- **Board:** https://github.com/{self.REPOSITORY}/issues/{number}\n"
+            "- **Check-ins:**", 1), encoding="utf-8")
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)", target.read_text(encoding="utf-8"))
+        comments = self.state()["comments"]
+        self.assertEqual(comments[str(number)], [])
+        self.assertEqual(sum(len(items) for items in comments.values()), 2)
+
+    def test_move_strips_the_destination_markers_on_the_moved_plans_rows(self):
+        """A row carried to the destination already (`Release 18 (…) — `) would name the plan's own
+        release once the plan moves there, which release-carry refuses. The move drops that prefix
+        and keeps everything else, so each row reads closed or open exactly as before."""
+        import board_health
+        from otto_dev import (_DEV_HOLDER, _DEV_RECORDED_HOLD, _dev_closed, _dev_rows,
+                              _dev_unclaimed_progress)
+
+        source, target, ruling, args = self.move_fixture()
+        sha = "a" * 40
+        marker = "Release 18 (Lead, 6 Dec 2026; continue fresh) — "
+        closed = (f"[x] {marker}merged {sha}; READY-PROOF "
+                  "https://github.com/banodoco/astrid-dev/issues/1#issuecomment-1001; "
+                  "proof https://github.com/banodoco/astrid-dev/actions/runs/9; claims left: none")
+        cells = {
+            "D-1": f"{marker}[ ] not started; $0 CPU-only",
+            "D-2": closed,
+            "D-3": f"{marker}[ ] not started; holder: worker-wf3-test",
+            "D-4": "Release 18 (Lead RULING 7607395725, 11 Dec 2026) — [ ] waiting on the owner: a venue",
+            "D-5": "Release 19 (owner, 1 Dec 2026; continue fresh) — [ ] not started",
+        }
+        rows = "".join(f"| {card} Demo part | N | — | demo.py | python3 -m unittest test_demo | {cell} |\n"
+                       for card, cell in cells.items())
+        original = self.tasks.read_text(encoding="utf-8").replace(
+            "| D-1 Build demo | N | — | demo.py | python3 -m unittest test_demo | [ ] |\n", rows, 1)
+        self.tasks.write_text(original, encoding="utf-8")
+        before = {row.task_id: row.progress for row in _dev_rows(original)}
+        self.accepted("plan-move", *args, "--ruling", ruling)
+        moved = self.tasks.read_text(encoding="utf-8")
+        after = {row.task_id: row.progress for row in _dev_rows(moved)}
+        self.assertEqual(after, {
+            **before,
+            "D-1": "[ ] not started; $0 CPU-only",
+            "D-2": closed.replace(marker, "", 1),
+            "D-3": "[ ] not started; holder: worker-wf3-test",
+            "D-4": "[ ] waiting on the owner: a venue",
+        })
+        # Only those Progress cells changed, byte for byte.
+        self.assertEqual(moved, original.replace(marker, "").replace(
+            "Release 18 (Lead RULING 7607395725, 11 Dec 2026) — ", ""))
+        def reads(card, progress):
+            """Closed, held, on hold or open, in the order `task claim` asks; and board health's tick."""
+            row = SimpleNamespace(task_id=card, progress=progress)
+            held = _DEV_HOLDER.search(progress)
+            hold = None if held else _DEV_RECORDED_HOLD.match(progress)
+            state = ("closed" if _dev_closed(row) else f"held by {held[1]}" if held
+                     else f"hold {hold[1]} {hold[2].strip()}" if hold
+                     else "open" if _dev_unclaimed_progress(progress) else "not a claimable cell")
+            return state, board_health._done(progress)
+
+        expected = {"D-1": "open", "D-2": "closed", "D-3": "held by worker-wf3-test",
+                    "D-4": "hold waiting on the owner: a venue", "D-5": "open", "R": "not a claimable cell"}
+        for card in before:
+            with self.subTest(card=card):
+                self.assertEqual(reads(card, after[card]), reads(card, before[card]))
+                self.assertEqual(reads(card, after[card])[0], expected[card])
+        self.assertIn("(from Release 17, owner, 1 Dec 2026; continue fresh)", target.read_text(encoding="utf-8"))
+        self.check()
+
+
+class DevTaskPulseLaneTests(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.workspace = SimpleNamespace(root=Path(root.name))
+        self.releases = self.workspace.root / get_workspace().relative_path("releases")
+        self.releases.mkdir(parents=True)
+        for release, cap in ((17, 9), (18, 4)):
+            (self.releases / f"{release}.md").write_text(
+                f"**State:** Draft\n- **ChatGPT account:** at most {cap} open writers.\n", encoding="utf-8")
+        split = mock.patch("otto_dev._dev_split_active_plans", return_value=([], [1]))
+        split.start()
+        self.addCleanup(split.stop)
+
+    def brief(self, release, name, listed):
+        path = self.releases / str(release) / "briefs" / f"{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"**Lane:** {name}\n**Releases:** {listed}\n\n## Roles\n\n"
+                        "- **Dispatcher:** `dp`. Plans: 1. At most 2 open writers and 1 new starts per tick.\n",
+                        encoding="utf-8")
+        return path.relative_to(self.workspace.root).as_posix()
+
+    def pulse(self, lane, release=None):
+        from task_flow import task_pulse_lines
+
+        return task_pulse_lines(self.workspace, SimpleNamespace(lane=lane, release=release, hours=1))
+
+    def test_explicit_lane_outside_default_release_uses_its_own_cap(self):
+        path = self.brief(18, "portable", "18")
+        for lane in (path, "portable"):
+            with self.subTest(lane=lane):
+                lines = self.pulse(lane)
+                self.assertIn("open 0 of 4", lines[1])
+                self.assertTrue(any(line.startswith("lane portable:") for line in lines))
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(path, release=17)
+        with self.assertRaisesRegex(ValueError, "release 17"):
+            self.pulse(None)
+
+    def test_continuing_lane_prefers_default_unless_release_is_given(self):
+        self.brief(16, "core", "16, continuing in 17, continuing in 18")
+        self.assertIn("open 0 of 9", self.pulse("core")[1])
+        self.assertIn("open 0 of 4", self.pulse("core", release="18")[1])
+
+    def test_duplicate_lane_name_needs_a_path_or_release(self):
+        self.brief(17, "core", "17")
+        path = self.brief(18, "core", "18")
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.pulse("core")
+        self.assertIn("open 0 of 4", self.pulse(path)[1])
+        self.assertIn("open 0 of 9", self.pulse("core", release=17)[1])
+
+    def flow(self, release=None):
+        from task_flow import task_flow_lines
+
+        return task_flow_lines(self.workspace, SimpleNamespace(lane=None, release=release, hours=1))
+
+    def test_flow_reads_the_named_release_and_its_account_cap(self):
+        self.brief(17, "core", "17")
+        self.brief(18, "portable", "18")
+        default = self.flow()
+        self.assertEqual([line for line in default if line.startswith("lane ")], ["lane core"])
+        self.assertIn("account cap 9", default[-1])
+        named = self.flow(release=18)
+        self.assertEqual([line for line in named if line.startswith("lane ")], ["lane portable"])
+        self.assertIn("account cap 4", named[-1])
+
+    def test_flow_and_pulse_commands_take_release(self):
+        from unittest import mock
+        from astrid_dev import _run_task_flow
+        import contextlib
+        import io
+        import task_flow
+
+        seen = []
+        record = lambda workspace, options: seen.append(options) or ["ok"]
+        with mock.patch("otto.config.load_workspace", return_value=self.workspace), \
+                mock.patch.object(task_flow, "task_flow_lines", record), \
+                mock.patch.object(task_flow, "task_pulse_lines", record), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(_run_task_flow(self.workspace.root, ["--release", "18"]), 0)
+            self.assertEqual(_run_task_flow(self.workspace.root, []), 0)
+            self.assertEqual(_run_task_flow(self.workspace.root, ["--lane", "core", "--release", "17"], pulse=True), 0)
+            for bad in (["--release"], ["--release", "x"], ["--release", "0"], ["--release", "17", "--release", "18"]):
+                self.assertEqual(_run_task_flow(self.workspace.root, bad), 2, bad)
+        self.assertEqual([(o.lane, o.release) for o in seen], [(None, 18), (None, None), ("core", 17)])
+        self.assertIn("[--release N]", err.getvalue())
+
+
+class DevReportHelpTests(unittest.TestCase):
+    def test_group_and_action_help_discover_reports_without_a_workspace(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import astrid_dev
+
+        for group, actions in (("task", ("pulse", "flow", "ready", "landing-scope")),
+                               ("release", ("contributions", "contribution-request"))):
+            for action in (None, *actions):
+                args = [group] + ([action] if action else []) + ["--help"]
+                with self.subTest(args=args), redirect_stdout(StringIO()) as output:
+                    try:
+                        code = astrid_dev.main(args, root=Path("no-such-workspace"))
+                    except SystemExit as exc:
+                        code = exc.code
+                    self.assertEqual(code, 0)
+                    for name in (actions if action is None else [action]):
+                        self.assertIn(name, output.getvalue())
+
+
+class DevTaskFlowReadTests(unittest.TestCase):
+    """Flow and pulse share the read-once scope used by task ready, across the whole command."""
+
+    def measure_reads(self, function):
+        import contextlib
+        from collections import Counter
+        from datetime import datetime, timezone
+        from unittest import mock
+        import otto_dev
+        import release_contributions
+        import task_flow
+
+        calls = Counter()
+        board_endpoint = "/repos/banodoco/astrid-dev/issues/10"
+        comments_endpoint = board_endpoint + "/comments?page=1"
+        board = {"number": 10, "comments": 0}
+        ctx = SimpleNamespace(number=1, lane={"lane": "core"}, rows=[])
+
+        def send(method, endpoint, payload=None):
+            calls[method, endpoint] += 1
+            return {}
+
+        def fake_board(context):
+            otto_dev._dev_api("GET", board_endpoint)
+            return board
+
+        def fake_comments(context, board):
+            otto_dev._dev_api("GET", comments_endpoint)
+            return ()
+
+        def fake_ready_run(workspace, args):
+            # The nested task-ready query needs the same board evidence as lane_flow.
+            nested_board = otto_dev._dev_board(ctx)
+            otto_dev._dev_comments(ctx, nested_board)
+            return []
+
+        with contextlib.ExitStack() as stack:
+            for patch in (
+                    mock.patch.object(task_flow, "lane_briefs", return_value=[(Path("core.md"), "brief")]),
+                    mock.patch.object(task_flow, "account_cap", return_value=None),
+                    mock.patch.object(release_contributions, "collect", return_value=[]),
+                    mock.patch.object(release_contributions, "flags", return_value=[]),
+                    mock.patch.object(otto_dev, "_dev_api_send", side_effect=send),
+                    mock.patch.object(otto_dev, "_dev_lane_limits", return_value=([1], 3, 1, "")),
+                    mock.patch.object(otto_dev, "_dev_split_active_plans", return_value=([1], [])),
+                    mock.patch.object(otto_dev, "_dev_context", return_value=ctx),
+                    mock.patch.object(otto_dev, "_dev_board", side_effect=fake_board),
+                    mock.patch.object(otto_dev, "_dev_comments", side_effect=fake_comments),
+                    mock.patch.object(otto_dev, "_dev_board_posts", return_value=[]),
+                    mock.patch.object(otto_dev, "_dev_role_ids", return_value=set()),
+                    mock.patch.object(otto_dev, "_dev_push_repositories",
+                                      return_value=["banodoco/astrid-dev"]),
+                    mock.patch.object(otto_dev, "_dev_done_cards", return_value=set()),
+                    mock.patch.object(otto_dev, "_dev_task_ready_run", side_effect=fake_ready_run)):
+                stack.enter_context(patch)
+            args = SimpleNamespace(lane=None, hours=24, now=datetime(2026, 12, 10, tzinfo=timezone.utc),
+                                   release=17)
+            function(SimpleNamespace(), args)
+        return calls
+
+    def test_flow_and_pulse_read_each_board_endpoint_once(self):
+        from collections import Counter
+        import task_flow
+
+        expected = Counter({
+            ("GET", "/repos/banodoco/astrid-dev/issues/10"): 1,
+            ("GET", "/repos/banodoco/astrid-dev/issues/10/comments?page=1"): 1,
+        })
+        for function in (task_flow.task_flow_lines, task_flow.task_pulse_lines):
+            with self.subTest(function=function.__name__):
+                self.assertEqual(self.measure_reads(function), expected)
+
+
+class DevBulletedReadyProofTests(unittest.TestCase):
+    """CR-4 and CR-3d (Plan 128) posted a two-repository READY-PROOF as one comment with a bullet per
+    repository; accept read one repository per comment and refused it (#2696 TOOL-FAULT)."""
+
+    BODY = (
+        "READY-PROOF CR-3d\n"
+        "- banodoco/astrid-runtime task/128/CR-3d " + "b" * 40 + " \u2014 [CI 1](https://github.com/banodoco/astrid-runtime/actions/runs/1), 1,391 passed.\n"
+        "- banodoco/astrid-agent task/128/CR-3d " + "a" * 40 + " \u2014 [CI 2](https://github.com/banodoco/astrid-agent/actions/runs/2), 27 passed.\n\n"
+        "claims left: merged-tree proof.\n")
+
+    def test_each_repository_takes_its_own_block_in_turn(self):
+        import otto_dev
+
+        first = otto_dev._dev_ready_bulleted(self.BODY)
+        self.assertTrue(first.startswith("READY-PROOF CR-3d banodoco/astrid-runtime task/128/CR-3d " + "b" * 40))
+        self.assertTrue(otto_dev._DEV_READY_PROOF.search(first))
+        second = otto_dev._dev_ready_bulleted(self.BODY, ("banodoco/astrid-runtime",))
+        self.assertTrue(second.startswith("READY-PROOF CR-3d banodoco/astrid-agent task/128/CR-3d " + "a" * 40))
+        match = otto_dev._DEV_READY_PROOF.search(second)
+        self.assertEqual(match[3], "a" * 40)
+        self.assertIn("merged-tree proof", match[5])
+        self.assertIsNone(otto_dev._dev_ready_bulleted(
+            self.BODY, ("banodoco/astrid-runtime", "banodoco/astrid-agent")))
+
+    def test_a_one_bullet_proof_is_read(self):
+        import otto_dev
+
+        body = ("READY-PROOF EA-3c\n"
+                "- astrid-agent release/18/ea3c-parity-fixture " + "c" * 40 + " hosted Lanes run 9: witness PASSED.\n"
+                "claims left: (1) one timeout id unconfirmed until a rerun.\n")
+        block = otto_dev._dev_ready_bulleted(body)
+        self.assertTrue(block.startswith("READY-PROOF EA-3c banodoco/astrid-agent release/18/ea3c-parity-fixture "))
+        match = otto_dev._DEV_READY_PROOF.search(block)
+        self.assertEqual(match[3], "c" * 40)
+        self.assertIn("unconfirmed until a rerun", match[5])
+
+    def test_a_single_block_proof_is_not_rewritten(self):
+        import otto_dev
+
+        self.assertIsNone(otto_dev._dev_ready_bulleted(
+            "READY-PROOF banodoco/astrid-agent task/1/X " + "a" * 40 + " 1 passed claims left: none"))
+
 
 class DevTaskReadyHoldersTests(unittest.TestCase):
     """`task ready --held/--free/--lane` reads: holder states from plan-board posts, and capacity."""
-    PLAN, ORCH, DEPLOYER = 66, "h3-orchestrator", "h3-deployer"
+    PLAN, ORCH, DISPATCHER = 66, "h3-orchestrator", "h3-deployer"
 
     def setUp(self):
         from datetime import datetime, timezone
@@ -4050,10 +8680,10 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.next_id = 1000
         self.comments = []
 
-    def post(self, kind, sender, to="h3-orchestrator", reply_to="none", body="", minutes_ago=10):
+    def post(self, kind, sender, to="h3-orchestrator", reply_to="none", body="", minutes_ago=10, from_="worker"):
         from datetime import timedelta
         self.next_id += 1
-        text = (f"run: r\nmessage_id: m{self.next_id}\nfrom: worker\nfrom_session: {sender}\nto: manager\n"
+        text = (f"run: r\nmessage_id: m{self.next_id}\nfrom: {from_}\nfrom_session: {sender}\nto: manager\n"
                 f"to_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")
         self.comments.append({"id": self.next_id, "body": text,
                               "created_at": (self.now - timedelta(minutes=minutes_ago)).isoformat()})
@@ -4061,10 +8691,10 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
 
     def reserve(self, card, holder, chat=True, minutes_ago=30):
         marker = f"<!-- otto:plan:{self.PLAN}:task:{card}:holder:{holder} -->"
-        reservation = self.post("STATUS", self.DEPLOYER, body=f"RESERVATION {card} holder: {holder}\n\n{marker}",
+        reservation = self.post("STATUS", self.DISPATCHER, body=f"RESERVATION {card} holder: {holder}\n\n{marker}",
                                 minutes_ago=minutes_ago)
         if chat:
-            self.post("ACK", self.DEPLOYER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123",
+            self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123",
                       minutes_ago=minutes_ago - 1)
         return reservation
 
@@ -4086,12 +8716,215 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-5", "h-a5")
         self.post("READY-PROOF", "h-a5", body="READY-PROOF")
         self.reserve("A-6", "h-a6", minutes_ago=300)
-        self.post("MESSAGE", self.DEPLOYER, to="h-a6", body="post STATUS now")
+        self.post("MESSAGE", self.DISPATCHER, to="h-a6", body="post STATUS now")
         found = self.states()
         self.assertEqual({card: item["state"] for card, item in found.items()},
                          {"A-1": "unstarted", "A-2": "active", "A-3": "stale", "A-4": "blocked",
                           "A-5": "proof", "A-6": "nudged"})
         self.assertEqual((found["A-2"]["chat"], found["A-2"]["base"]), ("https://chatgpt.com/c/x", "abc123"))
+
+    def test_hourly_pulse_flags_only_proofs_still_waiting_even_across_the_window(self):
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats, lane_flags
+
+        self.reserve("A-1", "h-a1", minutes_ago=160)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=135)
+        self.post("RESUME", self.ORCH, to="h-a1", body="go", minutes_ago=60)
+        self.reserve("A-2", "h-a2", minutes_ago=100)
+        self.post("READY-PROOF", "h-a2", body="READY-PROOF", minutes_ago=90)
+        for hours in (1, 3):
+            stats = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=hours)
+            self.assertEqual(stats["open_proof_waits"], [90])
+            lane = dict(stats, plans={self.PLAN: stats}, open=1, cap=1, free=0, ready=0)
+            self.assertIn("PROOF WAITING: 1 READY-PROOF", " ".join(lane_flags(lane, hours)))
+
+    def test_inactive_queue_does_not_recommend_activation_or_filling_slots(self):
+        from task_flow import lane_flags
+
+        flags = lane_flags({"inactive": [140, 141], "plans": {}, "free": 4, "ready": 0}, 1)
+        self.assertEqual(len(flags), 1)
+        self.assertIn("standby", flags[0])
+        self.assertNotIn("run plan claim", flags[0])
+
+    def test_pulse_counts_distinct_cards_by_plan_and_reports_incomplete_coverage(self):
+        from task_flow import _pulse_cards
+
+        def event(card, what):
+            return {"card": card, "what": what}
+
+        plans = {142: {"events": [event("A", "started"), event("A", "released"),
+                                  event("A", "started"), event("A", "merged")]},
+                 141: {"events": [event("B", "claimed by worker")]},
+                 140: {"events": [event("A", "started"), event("A", "READY-PROOF")]}}
+        self.assertEqual(_pulse_cards(plans), "  distinct cards (active plans): started 2 (142/A, 140/A), "
+                         "repeat starts 1, accepted 1 (142/A)")
+        plans[143] = {"board_error": "offline"}
+        self.assertIn("partial, unknown plans 143", _pulse_cards(plans))
+        self.assertIn("started 0, repeat starts 0, accepted 0", _pulse_cards({141: plans[141]}))
+
+    def test_task_pulse_lists_what_happened_per_plan_and_flags_each_level(self):
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats, lane_flags, render_pulse
+
+        # A-1: claimed, started, blocked, answered, proof, merged, all inside the 3 h window.
+        a1 = self.reserve("A-1", "h-a1", minutes_ago=170)
+        self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling", minutes_ago=150)
+        self.post("RULING", self.ORCH, to="h-a1", reply_to=self.blocked_id("h-a1"), body="RULING go", minutes_ago=140)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=100)
+        self.post("MERGED", self.DISPATCHER, reply_to=a1, body="MERGED A-1\n", minutes_ago=90)
+        # A-2: started by its own ACK (a manager-lane chat), then silent: stale.
+        a2 = self.reserve("A-2", "h-a2", chat=False, minutes_ago=400)
+        self.post("ACK", "h-a2", reply_to=a2, body="chat: https://chatgpt.com/c/own", minutes_ago=399)
+        # Outside the window: counts nothing.
+        self.reserve("A-3", "h-a3", minutes_ago=500)
+        self.post("RELEASE", self.DISPATCHER, body="RELEASE A-3 holder: h-a3", minutes_ago=400)
+        stats = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=3)
+        self.assertEqual([(e["card"], e["what"]) for e in stats["events"]],
+                         [("A-1", "claimed by h-a1"), ("A-1", "started"), ("A-1", "BLOCKED"),
+                          ("A-1", "RULING from the orchestrator"), ("A-1", "READY-PROOF"), ("A-1", "merged")])
+        self.assertEqual({k: stats[k] for k in ("started", "proofs", "accepted", "blocked", "answered", "released")},
+                         {"started": 1, "proofs": 1, "accepted": 1, "blocked": 1, "answered": 1, "released": 0})
+        stats["ready"] = 2
+        lane = {"name": "h3", "cap": 1, "plans": {self.PLAN: stats}, "states": stats["states"], "ready": 2,
+                "open": 2, "free": 0, "proof_to_merge": stats["proof_to_merge"],
+                "proof_waits": stats["proof_waits"], **{k: stats[k] for k in
+                                                        ("started", "proofs", "accepted", "blocked", "answered", "released")}}
+        text = "\n".join(render_pulse([lane], self.now, 3, cap=1))
+        self.assertIn("release: started 1, proofs 1, accepted 1, blocked 1, answered 1, released 0; open 2 of 1", text)
+        self.assertIn("FLAG over the account cap: 2 open of 1", text)
+        self.assertIn("FLAG h3: OVER CAP: 2 open of 1", text)
+        self.assertIn("FLAG h3: SILENT CHATS: A-2", text)
+        self.assertIn(f"  plan {self.PLAN}: started 1,", text)
+        self.assertIn("A-2 stale", text)
+        short = "\n".join(render_pulse([lane], self.now, 3, events=1))
+        self.assertIn(f"distinct cards (active plans): started 1 ({self.PLAN}/A-1), "
+                      f"repeat starts 0, accepted 1 ({self.PLAN}/A-1)", short)
+        self.assertIn("    09:30 A-1 BLOCKED", text)
+        self.assertIn("    10:30 A-1 merged", text)
+        # A free slot beside ready work with no start is the idle-capacity fault.
+        lane.update(open=0, free=1, started=0)
+        self.assertIn("IDLE SLOTS: 1 free and 2 ready", "\n".join(render_pulse([lane], self.now, 3)))
+        # Every flag names who clears it; an empty queue names the cards waiting on a hand check.
+        self.assertTrue(all(" — orchestrator: " in flag or " — dispatcher: " in flag
+                            for flag in lane_flags(lane, 3)), lane_flags(lane, 3))
+        lane.update(ready=0, hand=["CS-4"])
+        self.assertIn("EMPTY QUEUE: no READY card for a free slot; waiting only on a hand check: CS-4 — "
+                      "orchestrator: card check (step 4)", "\n".join(render_pulse([lane], self.now, 3)))
+
+    def test_explicit_chat_correction_preserves_proof_and_activity(self):
+        # #2822/7635384878 corrects the dispatcher's own start after a session handoff.
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        ack = self.post("ACK", self.DISPATCHER, reply_to=reservation,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: org/repo", minutes_ago=29)
+        self.post("READY-PROOF", "h-a1", body="READY-PROOF OK", minutes_ago=20)
+        before = self.states()["A-1"]
+        self.assertEqual(before["state"], "proof")
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        correction = f"CORRECTION to #2822/{ack} only.\n{new}"
+        for reply, body in [(reservation, new), ("999", correction),
+                            (reservation, correction.replace(ack, "999")),
+                            (reservation, correction.replace("chat:", "old:")),
+                            (reservation, correction + "\nbase: org/repo")]:
+            self.post("ACK", "new-session", reply_to=reply, body=body)
+        self.post("ACK", "other", reply_to=reservation, body=correction)
+        self.comments[-1]["body"] = self.comments[-1]["body"].replace("from: worker", "from: unrelated")
+        self.assertEqual(self.states()["A-1"], before)
+        self.post("ACK", "new-session", reply_to=reservation, body=correction)
+        self.assertEqual(self.states()["A-1"], dict(before, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
+    def test_start_correction_alone_cannot_start_a_chat_or_clear_a_nudge(self):
+        reservation = self.reserve("A-1", "h-a1", chat=False)
+        new = "chat: https://chatgpt.com/c/83ed\nbase: " + "a" * 40
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body=f"CORRECTION to #2822/999.\n{new}")
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        ack = self.post("ACK", self.DISPATCHER, reply_to=reservation, minutes_ago=9,
+                        body="chat: https://chatgpt.com/c/83eb\nbase: old")
+        self.post("MESSAGE", self.DISPATCHER, to="h-a1", minutes_ago=8)
+        prior = self.states()["A-1"]
+        self.assertEqual(prior["state"], "nudged")
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body=f"CORRECTION to #2822/{ack}.\n{new}",
+                  minutes_ago=1)
+        self.assertEqual(self.states()["A-1"], dict(prior, chat="https://chatgpt.com/c/83ed", base="a" * 40))
+
+    def test_first_start_ack_discards_only_messages_before_this_chat_started(self):
+        # RS1.8 (#3162 7639859893): a role held the reservation, but its session posted
+        # the start. A MESSAGE to that role while it had no chat was not a writer nudge.
+        reservation = self.reserve("A-1", self.ORCH, chat=False, minutes_ago=180)
+        self.post("MESSAGE", self.DISPATCHER, to=self.ORCH, body="other card", minutes_ago=90)
+        ack = "chat: https://chatgpt.com/c/fresh\nbase: abc123"
+        self.post("ACK", "session-1", reply_to="999", body=ack, minutes_ago=8)
+        self.assertEqual(self.states()["A-1"]["state"], "unstarted")
+        self.post("ACK", "session-1", reply_to=reservation, body=ack, minutes_ago=7)
+        found = self.states()["A-1"]
+        self.assertEqual((found["state"], found["chat"], found["base"]),
+                         ("active", "https://chatgpt.com/c/fresh", "abc123"))
+        self.post("MESSAGE", self.DISPATCHER, to=self.ORCH, body="post STATUS now", minutes_ago=6)
+        nudged = self.states()["A-1"]
+        self.assertEqual(nudged["state"], "nudged")
+        for sender, reply in (("session-1", reservation), (self.ORCH, "999"), (self.ORCH, f"m{reservation}")):
+            self.post("ACK", sender, reply_to=reply, body=ack, minutes_ago=2)
+            self.assertEqual(self.states()["A-1"], nudged)
+        self.post("STATUS", self.ORCH, body="working", minutes_ago=1)
+        self.assertEqual(self.states()["A-1"]["state"], "active")
+
+    def test_start_ack_preserves_stops_and_duplicate_does_not_refresh_a_stale_chat(self):
+        for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
+            reservation = self.reserve(card, holder, chat=False, minutes_ago=120)
+            self.post(stop, holder, body=stop, minutes_ago=90)
+            self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/late")
+        reservation = self.reserve("A-3", "h-a3", minutes_ago=100)
+        self.post("ACK", self.DISPATCHER, reply_to=reservation, body="chat: https://chatgpt.com/c/x\nbase: abc123")
+        self.assertEqual({card: item["state"] for card, item in self.states().items()},
+                         {"A-1": "proof", "A-2": "blocked", "A-3": "stale"})
+
+    def test_holder_recording_a_fresh_unit_is_activity_and_a_replay_is_not(self):
+        # h3 TS-19a round 2 (#3162 7664395762): the holder recorded a new X unit on its own
+        # reservation and the card still read stale.
+        for card, holder, chat in (("A-1", "h-a1", "x:fresh-2"), ("A-2", "h-a2", "x:first")):
+            reservation = self.reserve(card, holder, chat=False, minutes_ago=200)
+            self.post("ACK", holder, reply_to=reservation, minutes_ago=190, body="chat: x:first\nbase: abc")
+            self.post("ACK", holder, reply_to=reservation, minutes_ago=5, body=f"chat: {chat}\nbase: def")
+        found = self.states()
+        self.assertEqual({card: (item["state"], item["chat"]) for card, item in found.items()},
+                         {"A-1": ("active", "x:first"), "A-2": ("stale", "x:first")})
+
+    def test_cloud_orchestrator_holding_cards_by_role_name(self):
+        # h3-orchestrator claims TS-19a and TS-19b under its role name, while its board posts carry
+        # its Claude session ID in from_session and the role in from (#2696, 13 Dec 2026).
+        from datetime import timedelta
+        from otto_dev import _dev_board_posts, _dev_holder_states
+
+        def cloud(kind, body, minutes_ago, reply_to="none"):
+            self.next_id += 1
+            self.comments.append({"id": self.next_id, "created_at": (
+                self.now - timedelta(minutes=minutes_ago)).isoformat(), "body": (
+                f"run: r\nmessage_id: m{self.next_id}\nfrom: {self.ORCH}\nfrom_session: session_X\n"
+                f"to: lead\nto_session: all\ntype: {kind}\nreply_to: {reply_to}\n\n{body}")})
+            return str(self.next_id)
+
+        for card in ("A-1", "A-2"):
+            self.reserve(card, self.ORCH, minutes_ago=200)
+        cloud("STATUS", "A-1 and A-2 units running", 5)
+        cloud("READY-PROOF", "READY-PROOF A-1 head abc", 4)
+
+        def states(orchestrators):
+            return {item["card"]: item["state"] for item in _dev_holder_states(
+                _dev_board_posts(self.comments), self.PLAN, orchestrators, self.now)}
+
+        # Its STATUS is holder activity; its proof stops only the card it names.
+        self.assertEqual(states({self.ORCH}), {"A-1": "proof", "A-2": "active"})
+        # A `from` that is not a recorded orchestrator never stands in for the holder.
+        self.assertEqual(states(set()), {"A-1": "stale", "A-2": "stale"})
+
+    def test_task_ready_held_reads_a_start_ack_the_holder_posted_itself(self):
+        # Plan 09 09-B1 (#2687 7489999539): in a manager lane the chat acknowledged its own
+        # RESERVATION with its chat and base; after the switch the dispatcher saw `chat: none`.
+        reservation = self.reserve("A-1", "h-a1", chat=False, minutes_ago=30)
+        self.post("ACK", "h-a1", reply_to=reservation, minutes_ago=29,
+                  body="ACK A-1\nchat: https://chatgpt.com/c/own\nbase: def456\n\nStopping now.")
+        found = self.states()["A-1"]
+        self.assertEqual((found["chat"], found["base"], found["state"]),
+                         ("https://chatgpt.com/c/own", "def456", "active"))
 
     def test_task_flow_counts_and_medians_over_a_synthetic_board(self):
         from otto_dev import _dev_board_posts
@@ -4100,13 +8933,13 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         # A-1: claimed 100 min ago, started at 98, proof at 60, accepted at 40.
         self.reserve("A-1", "h-a1", minutes_ago=100)
         self.post("READY-PROOF", "h-a1", body="READY-PROOF", minutes_ago=60)
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-1\n", minutes_ago=40)
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-1\n", minutes_ago=40)
         # A-2: blocked.  A-3: stale (claimed 300 min ago, silent).  A-4: released.
         self.reserve("A-2", "h-a2", minutes_ago=50)
         self.post("BLOCKED", "h-a2", body="BLOCKED A-2 need a ruling", minutes_ago=20)
         self.reserve("A-3", "h-a3", minutes_ago=300)
         self.reserve("A-4", "h-a4", minutes_ago=30, chat=False)
-        self.post("RELEASE", self.DEPLOYER, body="RELEASE A-4 holder: h-a4", minutes_ago=5)
+        self.post("RELEASE", self.DISPATCHER, body="RELEASE A-4 holder: h-a4", minutes_ago=5)
         # A-5: proof posted 30 min ago, unanswered.
         self.reserve("A-5", "h-a5", minutes_ago=45)
         self.post("READY-PROOF", "h-a5", body="READY-PROOF", minutes_ago=30)
@@ -4134,17 +8967,63 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         again = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now)
         self.assertEqual(sorted(again["proof_waits"]), [20, 26])
 
+    def test_task_flow_counts_a_start_ack_with_no_reply_to_from_the_lane(self):
+        # #2696: dependable's start ACKs carry `reply_to: none`; HF-4445 and QJ-1 showed unstarted
+        # with "started 0". The report counts them; the shared holder reader (admission) does not.
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats
+
+        self.reserve("HF-4445", "dep-hf4445", chat=False, minutes_ago=40)
+        self.reserve("QJ-1", "dep-qj1", chat=False, minutes_ago=35)
+        self.post("ACK", self.DISPATCHER, minutes_ago=30,
+                  body="Started HF-4445 as dep-hf4445\nchat: x:6b15ded1-c414\nbase: " + "a" * 40)
+        # QJ-1's dispatcher claimed by name and acknowledges from its Claude Cloud session id.
+        self.post("ACK", "session_01abc", from_=self.DISPATCHER, minutes_ago=20,
+                  body="ACK start record, holder dep-qj1, route X. chat: n:qj1-unit\nbase: " + "b" * 40)
+        # Not starts: no chat token, a stranger's ACK, and a lane ACK naming no held card or holder.
+        self.reserve("A-9", "h-a9", chat=False, minutes_ago=25)
+        self.post("ACK", self.DISPATCHER, minutes_ago=15, body="ACK A-9 queued, chat: none yet")
+        self.post("ACK", "someone-else", minutes_ago=14, body="A-9 chat: x:not-ours")
+        self.post("ACK", self.DISPATCHER, minutes_ago=13, body="ACK B-2 chat: x:other-card")
+        posts = _dev_board_posts(self.comments)
+        out = flow_stats(posts, self.PLAN, {self.ORCH}, self.now, hours=24)
+        self.assertEqual(out["started"], 2)
+        self.assertEqual((out["last_start"]["card"], (self.now - out["last_start"]["at"]).total_seconds() / 60),
+                         ("QJ-1", 20))
+        self.assertEqual({s["card"]: s["state"] for s in out["states"]},
+                         {"HF-4445": "active", "QJ-1": "active", "A-9": "unstarted"})
+        self.assertEqual({card: item["state"] for card, item in self.states().items()},
+                         {"HF-4445": "unstarted", "QJ-1": "unstarted", "A-9": "unstarted"})
+
+    def test_task_flow_counts_a_mid_line_chat_token_and_keeps_the_strict_start_first(self):
+        # #2696: h3 writes "…start: chat: x:<id>" mid-line; its last start (CS-T1) read 12 h old.
+        from otto_dev import _dev_board_posts
+        from task_flow import flow_stats
+
+        self.reserve("CS-T0", "h3-cst0", minutes_ago=800)
+        cs_t1 = self.reserve("CS-T1", "h3-cst1", chat=False, minutes_ago=50)
+        self.post("ACK", self.ORCH, reply_to=cs_t1, minutes_ago=45,
+                  body="CS-T1 h3-cst1 start: chat: x:0d4c2f7e-cs-t1 base " + "b" * 40)
+        # A later lenient ACK for a card the strict path already started counts nothing more.
+        self.post("ACK", self.ORCH, minutes_ago=40, body="CS-T1 restart: chat: x:again")
+        out = flow_stats(_dev_board_posts(self.comments), self.PLAN, {self.ORCH}, self.now, hours=3)
+        self.assertEqual(out["started"], 1)
+        self.assertEqual((out["last_start"]["card"], (self.now - out["last_start"]["at"]).total_seconds() / 60),
+                         ("CS-T1", 45))
+        self.assertEqual([(e["card"], e["what"]) for e in out["events"] if e["what"] == "started"],
+                         [("CS-T1", "started")])
+
     def test_task_ready_held_reads_a_start_ack_that_names_its_chat_as_a_link(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
-        self.post("ACK", self.DEPLOYER, reply_to=reservation,
+        self.post("ACK", self.DISPATCHER, reply_to=reservation,
                   body="Started A-1 as h-a1: https://chatgpt.com/c/6b15ded1-c414. Bases: agent a1ddb142.")
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["chat"], found["base"]),
                          ("active", "https://chatgpt.com/c/6b15ded1-c414", None))
         # A link in an ACK to something else, or in another kind of post, starts nothing.
         other = self.reserve("A-2", "h-a2", chat=False)
-        self.post("STATUS", self.DEPLOYER, reply_to=other, body="see https://chatgpt.com/c/zz")
-        self.post("ACK", self.DEPLOYER, reply_to="999", body="https://chatgpt.com/c/zz")
+        self.post("STATUS", self.DISPATCHER, reply_to=other, body="see https://chatgpt.com/c/zz")
+        self.post("ACK", self.DISPATCHER, reply_to="999", body="https://chatgpt.com/c/zz")
         self.assertEqual(self.states()["A-2"]["state"], "unstarted")
 
     def test_task_ready_held_ignores_a_resume_from_anyone_but_the_orchestrator(self):
@@ -4154,9 +9033,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(self.states()["A-1"]["state"], "proof")
         resume = self.post("RESUME", self.ORCH, to="h-a1", body="continue")
         self.assertEqual(self.states()["A-1"]["state"], "resume waiting")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: 12:00")
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 12:01")
         self.assertEqual(self.states()["A-1"]["state"], "active")
 
     def test_task_ready_held_release_or_merged_reply_ends_the_hold(self):
@@ -4164,18 +9043,62 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-2", "h-a2")
         self.reserve("A-3", "h-a3")
         self.post("RELEASE", self.ORCH, body="RELEASE A-1 dead chat")
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-2 at abc")
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-2 at abc")
         self.post("STATUS", self.ORCH, body="RELEASE A-3 in prose only")
         self.assertEqual(set(self.states()), {"A-3"})
+
+    def test_task_ready_held_a_duplicate_claims_reservation_and_release_keep_the_holder(self):
+        """A RESERVATION for a card another holder already holds is the claim `task claim` refuses
+        (`_dev_reservation_problems`), so it must not re-point the card, and that claimant's own
+        RELEASE must not end the holder's hold: the card keeps the holder and the state its own
+        posts gave it (Plan 17 38-L6, #2686 7606334471: a withdrawn duplicate self-claim left the
+        real holder with no state, so the lane reader dropped the card)."""
+        self.reserve("A-1", "h-a1")
+        self.post("BLOCKED", "h-a1", body="BLOCKED A-1 need a ruling")
+        self.post("STATUS", self.DISPATCHER, body=f"RESERVATION A-1 holder: h-other\n\n"
+                                                f"<!-- otto:plan:{self.PLAN}:task:A-1:holder:h-other -->")
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: h-other")
+        found = self.states()["A-1"]
+        self.assertEqual((found["holder"], found["state"]), ("h-a1", "blocked"))
+        # The holder's own RELEASE still ends the hold.
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: h-a1")
+        self.assertEqual(self.states(), {})
+
+    def test_board_closures_read_only_the_tools_merge_marker_and_rebuild_its_tick(self):
+        from otto_dev import _dev_board_closures, _dev_board_posts, _dev_closure_progress
+
+        sha, run = "a" * 40, "https://github.com/o/r/actions/runs/9"
+        ready = "https://github.com/o/r/issues/1#issuecomment-5"
+        marker = f"<!-- otto:plan:{self.PLAN}:task:A-1:merge:{sha} -->"
+        accepted = self.post("MERGED", self.DISPATCHER, body=(
+            f"MERGED A-1 {sha}\nREADY-PROOF {ready}\n{marker}\nclosed: accepted by fast-forward, proof {run} "
+            f"(READY-PROOF {ready}), claims left: none, branch retained at {sha}"))
+        self.comments[-1]["html_url"] = f"https://github.com/o/r/issues/2#issuecomment-{accepted}"
+        # A MERGED post by hand (no marker), another plan's marker, and a marker outside a MERGED post.
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-2 at abc")
+        self.post("MERGED", self.DISPATCHER, body=f"MERGED A-3 {sha}\n<!-- otto:plan:67:task:A-3:merge:{sha} -->")
+        self.post("STATUS", self.DISPATCHER, body=f"<!-- otto:plan:{self.PLAN}:task:A-4:merge:{sha} -->")
+        found = _dev_board_closures(_dev_board_posts(self.comments), self.PLAN)
+        self.assertEqual(set(found), {"A-1"})
+        self.assertEqual((found["A-1"]["merge"], found["A-1"]["url"]),
+                         (sha, f"https://github.com/o/r/issues/2#issuecomment-{accepted}"))
+        self.assertEqual(_dev_closure_progress(found["A-1"]),
+                         f"[x] merged {sha}; READY-PROOF {ready}; proof {run}; claims left: none")
+        # task close's closed line, and one the tool does not write.
+        closed = {"merge": sha, "closed": f"closed: proof {run} (READY-PROOF {ready}), review not recorded, "
+                                          "claims left: none stated, branch deleted"}
+        self.assertEqual(_dev_closure_progress(closed),
+                         f"[x] merged {sha}; READY-PROOF {ready}; proof {run}; claims left: none stated")
+        self.assertIsNone(_dev_closure_progress({"merge": sha, "closed": "closed: by hand"}))
 
     def test_task_ready_held_a_merged_longer_card_id_does_not_end_the_hold(self):
         self.reserve("X-12", "h-x12")
         self.reserve("X-12.1", "h-x121")
-        self.post("MERGED", self.DEPLOYER, body=f"MERGED X-12.1 {'a' * 40}")
+        self.post("MERGED", self.DISPATCHER, body=f"MERGED X-12.1 {'a' * 40}")
         self.assertEqual(set(self.states()), {"X-12"})
         self.post("RELEASE", self.ORCH, body="RELEASE X-12.10 holder: h-other")
         self.assertEqual(set(self.states()), {"X-12"})
-        self.post("MERGED", self.DEPLOYER, body="MERGED X-12")
+        self.post("MERGED", self.DISPATCHER, body="MERGED X-12")
         self.assertEqual(set(self.states()), set())
 
     def test_task_ready_held_a_blocked_holder_reply_needs_an_admission(self):
@@ -4196,14 +9119,65 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
             self.reserve(f"A-{number}", f"h-a{number}")
             self.post("BLOCKED", f"h-a{number}", body="BLOCKED")
         self.assertEqual(self.admissions(6, 6), ["ADMIT START [66] B-1", "ADMIT START [66] B-2"])
-        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, body="RULING", reply_to=self.blocked_id("h-a6"))
+        ruling = self.post("RULING", self.ORCH, to=self.DISPATCHER, body="RULING", reply_to=self.blocked_id("h-a6"))
         self.assertEqual(self.admissions(6, 6), [f"ADMIT RESUME [66] A-6 to h-a6 reply: {ruling}",
                                                  "ADMIT START [66] B-1"])
         # Admitted, it counts as open until delivered, then it is active.
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="admitted: 12:00")
         self.assertEqual(self.states()["A-6"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="delivered: 12:01")
         self.assertEqual(self.states()["A-6"]["state"], "active")
+
+    def test_retained_block_only_a_matching_instruction_reopens(self):
+        from otto_dev import _dev_board_posts, _dev_holder_states
+
+        def state():
+            return _dev_holder_states(_dev_board_posts(self.comments), self.PLAN, {self.ORCH},
+                                      self.now, leads={"lead"})[0]
+
+        self.reserve("A-1", "worker")
+        blocked = self.post("BLOCKED", "worker")
+        old = self.post("RESUME", self.ORCH, "worker", blocked)
+        self.post("ACK", self.DISPATCHER, reply_to=old, body="admitted: 12:00")
+        self.post("ANSWER", self.ORCH, "other", blocked, "disposition: HOLD")
+        self.post("RULING", "other", "worker", blocked, "disposition: HOLD")
+        self.assertEqual(state()["state"], "resume admitted")
+        hold = self.post("DECISION", "lead", "worker", "m" + blocked, "disposition: HOLD\nKeep stopped")
+        self.post("STATUS", "worker", body="Still waiting")
+        self.post("ACK", self.DISPATCHER, reply_to=old, body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=hold, body="delivered: 12:02")
+        self.post("RESUME", self.ORCH, "worker", hold)
+        self.post("RESUME", "lead", "worker")
+        self.post("RESUME", self.ORCH, "other", blocked)
+        self.post("ANSWER", self.ORCH, "worker", blocked, "Continue\ndisposition: RESUME")
+        self.post("ANSWER", self.ORCH, "other", blocked, "disposition: RESUME")
+        self.post("DECISION", "other", "worker", blocked, "disposition: RESUME")
+        self.assertEqual((state()["state"], state()["resume"], state()["deliver"]), ("blocked", None, None))
+        current = self.post("BLOCKED", "worker")
+        self.post("RESUME", self.ORCH, "worker", blocked)
+        self.post("ANSWER", self.ORCH, "worker", blocked, "disposition: RESUME")
+        self.assertEqual((state()["state"], state()["ref"]), ("blocked", current))
+        new = self.post("ANSWER", self.ORCH, "worker", current, "disposition: RESUME")
+        self.assertEqual(state()["resume"], new)
+        self.post("ACK", self.DISPATCHER, reply_to=new, body="admitted: 12:03")
+        self.assertEqual(state()["state"], "resume admitted")
+        self.post("ACK", self.DISPATCHER, reply_to=new, body="delivered: 12:04")
+        self.assertEqual(state()["state"], "active")
+
+    def test_retained_block_does_not_transfer_to_replacement(self):
+        self.reserve("A-1", "worker")
+        old = self.post("BLOCKED", "worker")
+        self.post("RULING", self.ORCH, "worker", old, "disposition: HOLD")
+        self.reserve("A-1", "worker")
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        self.post("RELEASE", self.ORCH, body="RELEASE A-1 holder: worker")
+        self.reserve("A-1", "replacement")
+        new = self.post("BLOCKED", "replacement")
+        self.post("RULING", self.ORCH, "replacement", old, "disposition: RESUME")
+        self.post("RESUME", self.ORCH, "replacement", old)
+        self.assertEqual(self.states()["A-1"]["state"], "blocked")
+        answer = self.post("ANSWER", self.ORCH, "replacement", new, "Continue")
+        self.assertEqual(self.states()["A-1"]["resume"], answer)
 
     def test_task_ready_held_a_holder_status_after_blocked_is_active_again(self):
         self.reserve("A-1", "h-a1")
@@ -4218,19 +9192,19 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(self.states()["A-1"]["state"], "proof")
 
     def test_task_ready_held_a_delivered_ruling_on_a_blocked_card_is_active_again(self):
-        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the deployer's
+        # Plan 67 CS-3 (#3149): the orchestrator's RULING answered the BLOCKED and the dispatcher's
         # `delivered:` ACK confirmed it in the chat, yet the card still read blocked.
         self.reserve("A-1", "h-a1")
         blocked = self.post("BLOCKED", "h-a1", body="BLOCKED need a ruling", minutes_ago=9)
-        ruling = self.post("RULING", self.ORCH, to=self.DEPLOYER, reply_to=blocked,
+        ruling = self.post("RULING", self.ORCH, to=self.DISPATCHER, reply_to=blocked,
                            body="RULING A-1: refuse the case", minutes_ago=7)
-        self.post("RULING", "someone-else", to=self.DEPLOYER, reply_to=blocked, body="RULING", minutes_ago=7)
+        self.post("RULING", "someone-else", to=self.DISPATCHER, reply_to=blocked, body="RULING", minutes_ago=7)
         self.assertEqual(self.states()["A-1"]["state"], "blocked, reply waiting")
         # Admitted is not delivered (it counts as open), and a delivery of another post does not count.
-        self.post("ACK", self.DEPLOYER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
-        self.post("ACK", self.DEPLOYER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
+        self.post("ACK", self.DISPATCHER, reply_to=ruling, body="admitted: 12:00", minutes_ago=6)
+        self.post("ACK", self.DISPATCHER, reply_to="999", body="delivered: 12:00", minutes_ago=6)
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        delivered = self.post("ACK", self.DEPLOYER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
+        delivered = self.post("ACK", self.DISPATCHER, reply_to=ruling, body="delivered: 12:01", minutes_ago=5)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"], found["ref"]), ("active", None, delivered))
         # A later BLOCKED blocks the card again.
@@ -4266,34 +9240,34 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("STATUS", "h-a1", body="still waiting", minutes_ago=4)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"]), ("active", resume))
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 12:00", minutes_ago=2)
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 12:00", minutes_ago=2)
         found = self.states()["A-1"]
         self.assertEqual((found["state"], found["deliver"]), ("active", None))
 
     def test_task_ready_held_a_late_delivered_ack_does_not_hide_the_holders_next_stop(self):
-        # Plan 126, 7 Dec 2026: the deployer ACKed delivery after the chats had already answered
+        # Plan 126, 7 Dec 2026: the dispatcher ACKed delivery after the chats had already answered
         # their RESUMEs, and READY-PROOF and BLOCKED read as active.
         for card, holder, stop in (("A-1", "h-a1", "READY-PROOF"), ("A-2", "h-a2", "BLOCKED")):
             self.reserve(card, holder)
             self.post("BLOCKED", holder, body="BLOCKED need a ruling", minutes_ago=9)
             resume = self.post("RESUME", self.ORCH, to=holder, body="go", minutes_ago=8)
-            self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: 11:52", minutes_ago=7)
+            self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: 11:52", minutes_ago=7)
             self.post(stop, holder, reply_to=resume, body=stop, minutes_ago=5)
-            self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: 11:53", minutes_ago=2)
+            self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: 11:53", minutes_ago=2)
         found = self.states()
         self.assertEqual((found["A-1"]["state"], found["A-1"]["deliver"]), ("proof", None))
         self.assertEqual((found["A-2"]["state"], found["A-2"]["deliver"]), ("blocked", None))
 
     def test_task_ready_held_reads_acks_that_reply_by_message_id(self):
         reservation = self.reserve("A-1", "h-a1", chat=False)
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{reservation}", body="chat: https://chatgpt.com/c/y\nbase: def")
         self.assertEqual((self.states()["A-1"]["state"], self.states()["A-1"]["chat"]),
                          ("active", "https://chatgpt.com/c/y"))
         self.post("READY-PROOF", "h-a1", body="READY-PROOF")
         resume = self.post("RESUME", self.ORCH, to="h-a1", body="go")
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="admitted: 12:00")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{resume}", body="admitted: 12:00")
         self.assertEqual(self.states()["A-1"]["state"], "resume admitted")
-        self.post("ACK", self.DEPLOYER, reply_to=f"m{resume}", body="delivered: 12:01")
+        self.post("ACK", self.DISPATCHER, reply_to=f"m{resume}", body="delivered: 12:01")
         self.assertEqual(self.states()["A-1"]["state"], "active")
 
     def test_task_ready_held_not_stale_with_a_push_in_a_recorded_code_repository(self):
@@ -4324,6 +9298,35 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual([item["state"] for item in found], ["active"])
         self.assertEqual(self.states()["A-1"]["state"], "stale")
 
+    def test_task_ready_held_reads_a_push_to_a_later_attempt_branch(self):
+        from datetime import timedelta
+        from unittest import mock
+        import otto_dev
+
+        ctx = SimpleNamespace(repository="banodoco/astrid-dev", number=self.PLAN)
+        pushed = (self.now - timedelta(minutes=15)).isoformat().replace("+00:00", "Z")
+        older = (self.now - timedelta(minutes=300)).isoformat().replace("+00:00", "Z")
+
+        def api(method, path):
+            if path == "/repos/banodoco/astrid-agent/git/matching-refs/heads/task/66/A-1-":
+                return [{"ref": "refs/heads/task/66/A-1-2", "object": {"sha": "b2"}},
+                        {"ref": "refs/heads/task/66/A-1-old", "object": {"sha": "zz"}}]
+            if path == "/repos/banodoco/astrid-agent/commits/b2":
+                return {"commit": {"committer": {"date": pushed}}}
+            if path == "/repos/banodoco/astrid-agent/commits/zz":
+                return {"commit": {"committer": {"date": (self.now).isoformat()}}}
+            if path == "/repos/banodoco/astrid-agent/branches/task/66/A-1":
+                return {"commit": {"commit": {"committer": {"date": older}}}}
+            raise ValueError("404 not found")
+
+        pairs = {"banodoco/astrid-agent": "release/17/plan-66"}
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            # The newest of the bare branch and its numbered attempts; other suffixes are not attempts.
+            self.assertEqual(otto_dev._dev_branch_push(ctx, "A-1"), self.now - timedelta(minutes=15))
+            # A card whose id is a prefix of another (A-1 / A-10) never reads the other's branch.
+            self.assertIsNone(otto_dev._dev_branch_push(ctx, "A-9"))
+
     def admissions(self, cap, free, per_tick=2, candidates=("B-1", "B-2", "B-3")):
         from otto_dev import _dev_admissions
         states = [dict(item, plan=self.PLAN) for item in self.states().values()]
@@ -4351,9 +9354,9 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.reserve("A-6", "h-a6")
         self.post("READY-PROOF", "h-a6", body="READY-PROOF")
         resume = self.post("RESUME", self.ORCH, to="h-a6", body="go")
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="admitted: now")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="admitted: now")
         self.assertEqual(self.admissions(6, 6), [])
-        self.post("ACK", self.DEPLOYER, reply_to=resume, body="delivered: now")
+        self.post("ACK", self.DISPATCHER, reply_to=resume, body="delivered: now")
         self.assertEqual(self.admissions(6, 6), [])
 
     def test_task_ready_free_seventh_resume_stays_queued_until_a_slot_opens(self):
@@ -4363,21 +9366,46 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.post("READY-PROOF", "h-a7", body="READY-PROOF")
         self.post("RESUME", self.ORCH, to="h-a7", body="go")
         self.assertEqual(self.admissions(6, 6), [])
-        self.post("MERGED", self.DEPLOYER, body="MERGED A-1")
+        self.post("MERGED", self.DISPATCHER, body="MERGED A-1")
         self.assertEqual(len(self.admissions(6, 6)), 1)
         self.assertIn("ADMIT RESUME", self.admissions(6, 6)[0])
 
     def test_task_ready_free_limits_new_starts_per_tick(self):
         self.assertEqual(len(self.admissions(6, 6, per_tick=2)), 2)
 
-    def test_task_ready_lane_limits_come_from_the_deployer_line(self):
+    def test_task_ready_lane_limits_come_from_the_dispatcher_line(self):
         from otto_dev import _dev_lane_limits
-        text = ("# Lane\n\n## Roles\n\n- **Deployer:** `h3-deployer` (pilot). Plans: 66, 67 and 116. "
+        text = ("# Lane\n\n## Roles\n\n- **Dispatcher:** `h3-deployer` (pilot). Plans: 66, 67 and 116. "
                 "At most 6 open writers and 2 new starts per 10-minute tick.\n")
         order, cap, per_tick, _ = _dev_lane_limits(text)
         self.assertEqual((order, cap, per_tick), ([66, 67, 116], 6, 2))
         with self.assertRaises(ValueError):
             _dev_lane_limits(text.replace("At most 6 open writers and 2 new starts", "No limits"))
+        # An explicit no-cap line is unlimited (None), never a guess from absence.
+        uncapped = text.replace("At most 6 open writers and 2 new starts",
+                                "No cap on open writers and no cap on new starts")
+        self.assertEqual(_dev_lane_limits(uncapped)[:3], ([66, 67, 116], None, None))
+        self.assertEqual(_dev_lane_limits(uncapped.replace("No cap on open writers and no cap on new starts",
+                                                           "none open writers and none new starts"))[:3],
+                         ([66, 67, 116], None, None))
+        # Each limit stands alone: a numeric cap with uncapped starts (and the reverse) parses.
+        self.assertEqual(_dev_lane_limits(text.replace("2 new starts", "no cap on new starts"))[:3],
+                         ([66, 67, 116], 6, None))
+        self.assertEqual(_dev_lane_limits(text.replace("At most 6 open writers", "No cap on open writers"))[:3],
+                         ([66, 67, 116], None, 2))
+        # Both forms at once is ambiguous and refuses.
+        with self.assertRaises(ValueError):
+            _dev_lane_limits(text.replace("2 new starts", "2 new starts and no cap on new starts"))
+
+    def test_task_ready_free_no_cap_admits_every_candidate(self):
+        for number in range(1, 6):
+            self.reserve(f"A-{number}", f"h-a{number}")
+        admitted = self.admissions(None, None, per_tick=None)
+        self.assertEqual([line.split()[1] for line in admitted], ["START", "START", "START"])
+        # An explicit free count or per-tick limit still bounds an uncapped lane.
+        self.assertEqual(len(self.admissions(None, 2, per_tick=None)), 2)
+        self.assertEqual(len(self.admissions(None, None, per_tick=1)), 1)
+        self.assertEqual(len(self.admissions(6, None, per_tick=None)), 1)
 
 
 if __name__ == "__main__":

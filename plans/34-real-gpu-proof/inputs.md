@@ -4,32 +4,31 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner asked on 8 Nov 2026 for a GPU-tests plan to follow Plan 33 (merge-run desk `merge-run/DECISIONS-LEDGER.md`, M-78 and M-79). Next: the owner gives the go and a RunPod budget once Plan 33's review passes.
+**Scope decision:** Accepted — owner, 12 Dec 2026, [lane go](../../releases/18/briefs/portable-generation.md) and [board #4080](https://github.com/banodoco/astrid-dev/issues/4080). Start R18-0 alone on Dev main after the dispatcher lands. Q1 and Q2 follow verified acceptance. Keep Q3 on hold for real authorised receipts. No product branches, live trials or paid use.
 
-**Prior art:** the live RunPod attempts of 7–8 Nov 2026 and their records in `banodoco/astrid-overnight-2026-11-05`, branch `merge-run/2026-11-07`:
-- `merge-run/live/outputs/final/`: image and edit passed; voice failed four times; music never produced an output; sfx was refused; h3_av was not run.
-- `merge-run/path-review/EXISTING-MACHINERY.md`: volume, reuse and VibeComfy commands.
+**Prior art:** [PR #260](https://github.com/banodoco/astrid-dev/pull/260) closed without merging its first-run artifacts. The [handoff](handoff.md) records partial real attempts. The handoff records a final empty census and observed balance delta for that window. Reconcile missing cells and any residual spend attribution separately. The current [GPU workstream](../../agent/shared/workstreams/gpu-validate.md) is the baseline. Plan 132’s approved RTX 5090 timing round is separate. [Earlier records](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/34-real-gpu-proof) retain the full original scope, decisions and outstanding work.
 
-**Approach:** run VibeComfy smoke on the pod first, then the Astrid route, and route failures rather than patching them. This keeps hardware problems separate from routing problems.
+**Approach:** Add one supplement to the standing protocol. Independent control runs distinguish transport defects, engine defects and combinations that need special code. Use the same candidate, comparable job and unchanged selected artifacts across the relevant cells. Keep hosted services and hybrid render as separate Plan 25 evidence groups. They cannot establish machine or engine portability.
 
-**Challenge:** Not needed. Fixes run as repair tasks on Plan 32's line.
+**Challenge:** Reviewed — Independent Astra [review at 91b9f00d](https://github.com/banodoco/astrid-dev/blob/91b9f00dbe73b5a95e562b9441c6d92a02e383f1/plans/34-real-gpu-proof/evidence/sense-check.md) accepted the corrected plan.
 
-**Owner decision (Hannah, 8 Nov, later):** "live GPU validation on RunPod once this is done, $25 budget, and fix every issue you find". It runs once, after Plan 32, with $25 approved. Every failure is fixed and re-run, not only recorded.
+**Proof and limits:** All task commands run offline in Dev. A validator can check completeness and invariants only. Live qualification, capacity, price, cleanup and creator-visible results need first-hand receipts from the Lead and Qualifier.
 
-**Proof and limits:** recorded outputs per slot with exact revisions, a pod census, and volume reuse. Limits: one region, the available GPU types, and no performance claims.
+**Review rounds:** Owner approved R (at most 1 round) on 12 December 2026. A fresh independent Astra Extra High reviewer checks the final result. Planning critiques consume none.
+
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
+
+**Readiness:** 2026-12-12 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:8d94492395cbbcd7248fff555f21e89a52fec00536066f2f5355409d5fb93dff
+## Owner decisions
+
+- D1 — Confirmed. Retain the original 9 November requirement for repeatable full validation. Treat the historic first-run allowance as historical only. Plan 34 never treats an earlier incomplete run as a passing gate.
+- D2 — No live authority. Before a live cell, record the owner-approved providers, regions, model and fixture, maximum cost, time limit, storage and data permissions, stop condition and cleanup owner. Use the stricter applicable limits. Without a hard bound or a safe path to cleanup, do not submit. No paid retries without remaining authority.
+- D3 — Retain full qualification. Make the three independent control and combination receipts mandatory for claiming interchangeability. Scope cuts remain with the owner and Lead.
 
 ## Source identities
 
-Set when Plan 33 lands: the Agent, Runtime, VibeComfy and lifecycle SHAs of its landing candidate, the storage volume id and its datacenter.
-
-## Closed pull request #260: first GPU validation run record (16 Nov 2026)
-
-astrid-dev pull request #260 ("Record Plan 34 first GPU validation", draft), branch `plan34/gpu-validation-2026-11-10`, head `730e7865173737615dcec8d1cf2494ec918ee032`, was closed on 16 Nov 2026 because it cannot merge today: Plan 34 is `queued`, and the record on the branch is an interim one ("paused for handoff") whose pull request text still says no GPU cell has passed. The branch is kept.
-
-- **What it holds:** `validation/gpu/2026-11-10-cc084ebd9.md` (the run of 10 Nov 2026: revisions, 18 pods and their release, censuses, spend), `validation/gpu/2026-11-10-sfx-candidate.md` (the SFX candidate pin audit) and the synthetic fixtures under `validation/gpu/fixtures/plan34-synthetic/`. By its own account: image and music passed, audio sound effects and text-to-speech failed, and i2v, v2v and video-edit were not run.
-- **Facts still missing:** results for the cells not run; the final pod census and final spend and balance reconciliation; a final run record (records are add-only, so a completed run needs its own file); the owner's go and budget that the plan still waits on.
+[Agent](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234) at `fc7f52217183ef595262af63df6bab43e8863234`, [Dev](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866) at `373d248fbb6457a37170905d624946ec2943c866`. are historical references. Pin the actual Dev main base and current records proof. Treat absent product or plan refs as uncut. This offline slice uses a Dev records PR to main.
 
 ## References
 
-- [Plan 33](../33-unblock-live-generation/plan.md): the candidate under test.
-- [Plan 32](../32-generation-placement-targets/plan.md): the second pass.
+[Lane integration decisions](../../releases/18/briefs/portable-generation.md#plans-and-order) · [Closure route](../../vision/gaps/F-008-portable-generation.md#route-to-closure) · [Planning review](evidence/sense-check.md)

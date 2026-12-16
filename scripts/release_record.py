@@ -201,9 +201,32 @@ def _manifest_json(raw):
 
 def _require_manifest(raw, expected, label):
     actual = _manifest_json(raw)
-    # Ignore formatting and object key order, but do not conflate JSON booleans
-    # with numbers (Python's ordinary equality considers True equal to 1).
-    if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
+
+    # The Runtime schema digest names bytes, not a particular hex spelling.
+    # Normalize only this field, and only valid sha256 digests. Leave all
+    # other strings, source pins, keys and JSON types exactly as supplied.
+    def normalize_schema_digest(manifest):
+        runtime = manifest.get("runtime") if isinstance(manifest, dict) else None
+        if isinstance(runtime, dict) and _matches(DIGEST, runtime.get("schema_digest")):
+            return {**manifest, "runtime": {**runtime, "schema_digest": runtime["schema_digest"].lower()}}
+        return manifest
+
+    # Compare parsed JSON values, treating integers and floats as numbers
+    # but keeping booleans distinct from numbers at every nesting level.
+    def equal(left, right):
+        if type(left) in (int, float) and type(right) in (int, float):
+            return left == right
+        if type(left) is not type(right):
+            return False
+        if isinstance(left, dict):
+            return left.keys() == right.keys() and all(
+                equal(left[key], right[key]) for key in left)
+        if isinstance(left, list):
+            return len(left) == len(right) and all(
+                equal(a, b) for a, b in zip(left, right))
+        return left == right
+
+    if not equal(normalize_schema_digest(actual), normalize_schema_digest(expected)):
         raise ValueError(f"{label} manifest differs from render")
 
 

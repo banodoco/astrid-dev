@@ -57,7 +57,7 @@ Recorded RunPod shapes, plus the real Runtime in a runnable journey, is the smal
 
 **Review rounds:** Recommend one round at the end (S route): the matrix pins user-visible end states across two repositories. No review stop: no new contract is designed here.
 
-**Run start:** Lane [green](../../releases/17/briefs/green.md): the brief records the owner's go, authority and limits.
+**Run start:** Pending — out of Release 18 and not started (owner, 12 Dec 2026). Its Release 17 [green brief](../../releases/17/briefs/green.md) is retired, and nothing runs until a later release places the plan and its owner gives a go.
 
 ## Owner decisions
 

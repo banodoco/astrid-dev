@@ -1,0 +1,40 @@
+{
+  "id": "117-R1.4",
+  "route": "X",
+  "base": "5648ed1ffcac21b5a1d9f79c520a399e5082a89b",
+  "reference": "049f6f27cb76d2c7664cc8a24665d2190942e8be",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.4 **Bind plan completion to the work that actually landed.** plan complete verifies that the supplied merged PR contains the reviewed task result and required finding fixes, rather than recognizing only the plan branch’s name.\n\nScope: scripts/otto_dev.py::_dev_complete_state; additive scripts/test_dev_transitions.py completion cases.\n\nAcceptance: Create an earlier merged PR, then a later task merge and accepted review. The earlier PR must refuse without mutation. A PR containing the reviewed work and all required fixes must succeed and retry as a no-op; explicitly preserve the repository’s supported merge/source-identity semantics.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `<card>: closed task merge`, `<review>: reviewed head`, `exact source head.sha`, `not merged from`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L24",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_completion_requires_later_task_merge_and_exact_reviewed_source",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_completion_requires_closed_finding_merge_after_hold"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

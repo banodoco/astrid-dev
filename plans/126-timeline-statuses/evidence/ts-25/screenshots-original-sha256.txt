@@ -1,0 +1,3 @@
+fe115b0fb36137b72ab66bb225839ecfc89cf8994619ca0eb11c0dfd2f4b1b57  screenshots/s05-by-the-way.png
+f089c7e576a0d7c387d7307b246dd327d9d1c7bb7cd0ba6ee7489f6ff50b21f6  screenshots/s08-reach-to-land.png
+c6e2951816b56ab709fad5c4d3f4778e2656997a35cf88a20456b56c01ae6a5f  screenshots/s22-wordmark.png

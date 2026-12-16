@@ -336,7 +336,7 @@ class WorkflowShadowContractTests(unittest.TestCase):
     def test_required_aggregate_and_consumer_remain_full(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/docs.yml").read_text(encoding="utf-8")
-        self.assertIn("needs: [workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
+        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
         self.assertIn('if [ "$result" != success ]; then', workflow)
         self.assertIn('loader.discover("scripts", pattern="test_*.py")', workflow)
         self.assertIn("Require exact, successful and complete shard census", workflow)
@@ -350,6 +350,20 @@ class WorkflowShadowContractTests(unittest.TestCase):
                         consumer.index("Emit non-authoritative Otto impact receipt"))
         self.assertIn("worktree add --detach", consumer)
         self.assertIn("--consumer-feed", consumer)
+
+    def test_partial_rerun_census_names_the_whole_rerun(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/docs.yml").read_text(encoding="utf-8")
+        census = workflow.split("Require exact, successful and complete shard census", 1)[1]
+        census = census.split("  refresh-generated:\n", 1)[0]
+        # Receipts stay pinned to the current attempt ("wrong attempt" is a control) ...
+        self.assertIn('receipt["attempt"] != attempt', census)
+        self.assertIn("pattern: docs-shard-${{ github.run_attempt }}-*", workflow)
+        # ... so a failed-jobs-only re-run is refused with the step that fixes it.
+        self.assertIn('if missing and attempt != "1":', census)
+        self.assertIn("re-run all jobs", census)
+        self.assertIn("without --failed", census)
+        self.assertLess(census.index("Partial re-run"), census.index("combined = validate(receipts)"))
 
 
 # CI-5's isolated parity experiment. This is not a CI runner or a gate.
@@ -1118,7 +1132,8 @@ print(json.dumps(receipt, sort_keys=True))
             self.assertFalse(receipt["authoritative"])
             self.assertEqual(receipt["proof"], "not-run")
             self.assertEqual(receipt["consumer"]["proof"], "not-run")
-            self.assertEqual(receipt["consumer"]["venue"], "fixture-dev-exports-only")
+            self.assertEqual(receipt["consumer"].get("venue"),
+                             "fixture-dev-exports-only", receipt["consumer"])
             self.assertEqual(git("status", "--porcelain=v1", "--untracked-files=all", "--ignored"), "")
             print("CI5 VIEW SOURCE PROBE " + json.dumps({
                 "source": source, "base": base, "candidate": candidate, "tree": tree,

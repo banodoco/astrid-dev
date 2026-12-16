@@ -19,10 +19,22 @@ runs' final result lines (sequential runs, such as a GitHub job's several pytest
 pytest output that a test prints from an inner run is not counted), plus the failed subtests, which
 pytest counts in "N failed" but gives no summary row; each is read from its SUBFAILED(...) progress line and keyed
 "<nodeid> SUBFAILED(<params>)". A failed subtest with no entry on a baseline takes its parent test's status there.
+Without -rA that section lists only failures, so each run's statuses also come from its verbose progress lines
+("<id> PASSED [ 2%]", xdist's "[gw0] [ 2%] PASSED <id>", or a bare "PASSED [ 2%]" after the id's line), read only
+before the FAILURES/ERRORS/summary sections; a failure anywhere wins.
 A log with such a section but no final result line is truncated: bad input. A log with no such section (bare
 PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored.
+Stale base: a GitHub job log says which commit the job tested. A pull_request job checks out a merge of the PR head into
+its base as the base was when the run was triggered ("HEAD is now at <sha> Merge <head> into <base>"), so its tested
+commit is <base>; a push or dispatch job tested the sha that actions/checkout printed ("git log -1 --format=%H"). The
+repository is the one the log's PR merge checked out, else its first checkout. When the candidate's tested commit
+matches no baseline's tested commit, a "STALE BASE: ..." line heads the output: failures may come from base changes
+the candidate never had (or tests only the newer base has), not from the candidate. A log with no such checkout gives
+"base unknown" (said only when some log is a GitHub job log) and is compared as before. --allow-base-mismatch keeps a
+deliberate cross-base comparison going as if the bases matched; the STALE BASE line is still printed.
 Exit 0: nothing that blocks. Exit 1: regressions; also missing with --fail-on-missing, and no-baseline with
---fail-on-no-baseline (--strict sets both, which is what a gate uses). Exit 2: bad input.
+--fail-on-no-baseline (--strict sets both, which is what a gate uses). Exit 2: bad input. Exit 3: stale base under
+--strict (without --allow-base-mismatch); the bucket table is printed but no REGRESSION/MISSING/NO-BASELINE lines.
 """
 import argparse
 import re
@@ -33,12 +45,27 @@ _LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (.+)$")
 _STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 _FINAL = re.compile(r"^=*\s*((?:\d+ (?:failed|passed|errors?|skipped|deselected|xfailed|xpassed)\b|no tests ran\b).*) in [\d.]+s\b")
 _SUMMARY = re.compile(r"^=+ short test summary info =+$")
+# Verbose (-v) progress lines: "tests/x.py::test_y PASSED  [ 2%]", xdist's "[gw0] [ 2%] PASSED tests/x.py::test_y",
+# and, when test output interrupts the line, a bare "PASSED  [ 2%]" with the id on the line before.
+_PROGRESS = re.compile(r"^(\S+::.*?)\s+(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+\[\s*\d+%\]$")
+_PROGRESS_XDIST = re.compile(r"^\[gw\d+\]\s+\[\s*\d+%\]\s+(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+(\S+::.*)$")
+_PROGRESS_BARE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS)\s+\[\s*\d+%\]$")
+_BARE_ID = re.compile(r"^[\w./-]+::\S+$")
+_SECTION_END = re.compile(r"^=+ (?:FAILURES|ERRORS|short test summary info|warnings summary) =+$")
 _SUBFAILED = re.compile(r"^(\S+::\S+) SUBFAILED(\(.*?\))\s+\[\s*\d+%\]$")
+_PROGRESS_LINE = re.compile(r"\[\s*\d+%\]\s*$")  # any pytest progress line, verbose or -q ("....  [ 42%]")
+_CAPTURE = re.compile(r"^-+\s*Captured \S+ \S+")  # pytest's captured-output banner: a nested run prints below it
 PASS, FAIL = "passed", "failed"
 
 
 class TruncatedLog(ValueError):
     """A log with a short test summary section but no final result line after it."""
+
+
+def _is_test_id(rest):
+    """A test id (or a collection-error path like tests/x.py), not a logging line such as "ERROR    astrid.core...:"."""
+    head = rest.split(" - ", 1)[0].strip()
+    return "::" in head or "/" in head or head.endswith(".py")
 
 
 def _node_id(rest):
@@ -69,16 +96,48 @@ _SELECTION = re.compile(r"^===== selection \d+ of \d+: ")
 _CANCELLED = re.compile(r"^##\[error\]The operation was cancell?ed\.")
 
 
+def _run_spans(lines, a, b):
+    """The top-level pytest runs in lines[a:b] as [(start, summary_start or None, final)], and problems.
+
+    A GitHub job step can run several pytest selectors back to back, each its own top-level run: it starts at a
+    progress line and ends at its final result line. A run a test prints inside another run's captured output is
+    nested (it starts while an outer run is open, under a "Captured ..." banner) and is not a run of its own.
+    """
+    finals = [i for i in range(a, b) if _FINAL.match(lines[i])]
+    if not finals:
+        if any(_HEADER.match(lines[i]) or _SUMMARY.match(lines[i]) for i in range(a, b)):
+            return [], [f"a pytest run from line {a + 1} has no final result line"]
+        return [], []
+    stack, runs, nested = [], [], False
+    for i in range(a, b):
+        if _CAPTURE.match(lines[i]):
+            nested = True
+        if _PROGRESS_LINE.search(lines[i]):
+            if not stack or nested:  # a new run, or a run printed inside an open one
+                stack.append(i)
+        elif _FINAL.match(lines[i]) and stack:
+            begin = stack.pop()
+            if not stack:
+                nested = False
+                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
+                runs.append((begin, starts[-1] if starts else None, i))
+    if not runs:  # no run start (e.g. a log with no progress lines): one run, its own last summary
+        starts = [i for i in range(a, finals[-1]) if _SUMMARY.match(lines[i])]
+        runs = [(a, starts[-1] if starts else None, finals[-1])]
+    return runs, []
+
+
 def _top_level_runs(lines):
     """The log's own pytest runs as [(start, summary_start or None, end)], and problems.
 
     A log can hold several sequential runs (a GitHub job's several pytest steps, a repeat loop, two runs pasted
     together), and a test can print an inner run's output inside the outer one. A GitHub job log is cut at each
-    "##[group]Run" step line and each "===== selection i of n" repeat line, and each piece's run is its last final
-    result line with the last summary section before it (inner output comes before the outer summary). A plain log
-    pairs each "test session starts" line with a final result line like a bracket: a top-level pair is a run, a pair
-    inside another is an inner run. A plain log with no session header (pytest -q) is one run. A run that starts and
-    never ends, or GitHub's cancel line, is a problem.
+    "##[group]Run" step line and each "===== selection i of n" repeat line; within a piece every top-level run is
+    read, each starting at its own progress line (a step often holds several pytest selectors back to back) and
+    ending at its final result line, and a run a test prints under a "Captured ..." banner is nested, not counted.
+    A plain log with no session header (pytest -q) is read the same way. A plain log pairs each "test session
+    starts" line with a final result line like a bracket: a top-level pair is a run, a pair inside another is an
+    inner run. A run that starts and never ends, or GitHub's cancel line, is a problem.
     """
     runs, problems = [], []
     if any(_CANCELLED.match(line) for line in lines):
@@ -86,21 +145,17 @@ def _top_level_runs(lines):
     if any(_STEP.match(line) for line in lines):
         bounds = [i for i, line in enumerate(lines) if _STEP.match(line) or _SELECTION.match(line)]
         for a, b in zip([0] + bounds, bounds + [len(lines)]):
-            finals = [i for i in range(a, b) if _FINAL.match(lines[i])]
-            if not finals:
-                if any(_HEADER.match(lines[i]) or _SUMMARY.match(lines[i]) for i in range(a, b)):
-                    problems.append(f"a pytest run from line {a + 1} has no final result line")
-                continue
-            starts = [i for i in range(a, finals[-1]) if _SUMMARY.match(lines[i])]
-            runs.append((a, starts[-1] if starts else None, finals[-1]))
+            piece, probs = _run_spans(lines, a, b)
+            runs += piece
+            problems += probs
         return runs, problems
     if not any(_HEADER.match(line) for line in lines):
+        piece, probs = _run_spans(lines, 0, len(lines))
+        runs += piece
+        problems += probs
         finals = [i for i, line in enumerate(lines) if _FINAL.match(line)]
         starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line)]
-        if finals:
-            before = [i for i in starts if i < finals[-1]]
-            runs.append((0, before[-1] if before else None, finals[-1]))
-        if starts and (not finals or starts[-1] > finals[-1]):
+        if finals and starts and starts[-1] > finals[-1]:
             problems.append("a short test summary section has no final result line after it")
         return runs, problems
     stack = []
@@ -117,28 +172,48 @@ def _top_level_runs(lines):
     return runs, problems
 
 
+def _progress_lines(lines):
+    """(status, node id) from the verbose progress lines of one run's lines. Only the part before the FAILURES/ERRORS/
+    summary sections is read, so output that a test prints from an inner pytest run is not counted; logging lines such
+    as "ERROR    astrid.core..." carry no "[ N%]" and never match."""
+    for i, line in enumerate(lines):
+        if _SECTION_END.match(line):
+            return
+        m = _PROGRESS.match(line)
+        if m:
+            yield m.group(2), _node_id(m.group(1))
+            continue
+        m = _PROGRESS_XDIST.match(line)
+        if m:
+            yield m.group(1), _node_id(m.group(2))
+            continue
+        m = _PROGRESS_BARE.match(line)
+        if m and i and _BARE_ID.match(lines[i - 1]):
+            yield m.group(1), lines[i - 1]
+
+
 def _result_lines(path):
     """(status, node id) for the lines of one log that count: each of the log's own runs' summary sections and failed
     subtests (see _top_level_runs), or every line of a log with no summary section at all (bare PASSED/FAILED lines)."""
-    lines = [
-        _STAMP.sub("", raw.removeprefix("\ufeff")).strip()
-        for raw in Path(path).read_text(errors="replace").splitlines()
-    ]
+    lines = _log_lines(path)
     if not any(_SUMMARY.match(line) or _HEADER.match(line) or _STEP.match(line) for line in lines):
         for line in lines:
             m = _LINE.match(line)
-            if m:
+            if m and _is_test_id(m.group(2)):
                 yield m.group(1), _node_id(m.group(2))
+        yield from _progress_lines(lines)
         return
     runs, problems = _top_level_runs(lines)
     if problems or not runs:
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
+        # A summary without -rA lists only failures; passes come from the verbose progress lines.
+        yield from _progress_lines(lines[begin:end])
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
-                if m:
+                if m and _is_test_id(m.group(2)):
                     yield m.group(1), _node_id(m.group(2))
         seen = set()
         for line in lines[begin:end]:
@@ -146,6 +221,110 @@ def _result_lines(path):
             if m and line not in seen:
                 seen.add(line)
                 yield "FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"
+
+
+_SYNC = re.compile(r"^Syncing repository: (\S+)")
+_CHECKOUT = re.compile(r"^##\[group\]Checking out the ref$")
+_MERGE_HEAD = re.compile(r"^HEAD is now at ([0-9a-f]{7,40}) Merge ([0-9a-f]{40}) into ([0-9a-f]{40})$")
+_PLAIN_HEAD = re.compile(r"^HEAD is now at ([0-9a-f]{7,40}) ")
+_LOG_SHA = re.compile(r"git log -1 --format=%H$")
+_FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _log_lines(path):
+    return [_STAMP.sub("", raw.removeprefix("\ufeff")).strip()
+            for raw in Path(path).read_text(errors="replace").splitlines()]
+
+
+def checkouts(path):
+    """[(repo or None, sha, merged)] for each actions/checkout in a GitHub job log, in order.
+
+    Each actions/checkout ("Syncing repository: R" ... "Checking out the ref") is read up to the next step: a PR merge
+    checkout ("HEAD is now at X Merge <head> into <base>") tested <base> (merged=True); otherwise the full sha printed
+    after "git log -1 --format=%H", else the short sha of "HEAD is now at".
+    """
+    lines = _log_lines(path)
+    found, repo, i = [], None, 0
+    while i < len(lines):
+        m = _SYNC.match(lines[i])
+        if m:
+            repo = m.group(1)
+        if not _CHECKOUT.match(lines[i]):
+            i += 1
+            continue
+        merge = full = short = None
+        j = i + 1
+        while j < len(lines) and not (_STEP.match(lines[j]) or _SYNC.match(lines[j]) or _CHECKOUT.match(lines[j])):
+            m = _MERGE_HEAD.match(lines[j])
+            if m:
+                merge = m.group(3)
+            elif _PLAIN_HEAD.match(lines[j]):
+                short = short or _PLAIN_HEAD.match(lines[j]).group(1)
+            if _LOG_SHA.search(lines[j]) and j + 1 < len(lines) and _FULL_SHA.match(lines[j + 1]):
+                full = full or lines[j + 1]
+            j += 1
+        if merge or full or short:
+            found.append((repo, merge or full or short, bool(merge)))
+        i = j
+    return found
+
+
+def tested_commit(path):
+    """(repo or None, sha, merged) for the commit a GitHub job log tested, or None when the log does not say: its first
+    PR merge checkout (the repository the PR is for), else its first checkout."""
+    found = checkouts(path)
+    return next((c for c in found if c[2]), found[0] if found else None)
+
+
+def _is_job_log(path):
+    return any(_STEP.match(line) or _CHECKOUT.match(line) for line in _log_lines(path))
+
+
+def _same_commit(a, b):
+    """Full or abbreviated shas of one commit."""
+    n = min(len(a), len(b))
+    return n >= 7 and a[:n] == b[:n]
+
+
+def base_check(baseline_logs, candidate_logs):
+    """Lines that head the output, and whether the candidate's tested base differs from every baseline's.
+
+    baseline_logs: {label: [log paths]}; candidate_logs: [log paths]. See the module doc ("Stale base").
+    """
+    cand = {p: tested_commit(p) for p in candidate_logs}
+    base = {label: {p: checkouts(p) for p in logs} for label, logs in baseline_logs.items()}
+    every = list(candidate_logs) + [p for logs in baseline_logs.values() for p in logs]
+    if all(c is None for c in cand.values()) and not any(c for b in base.values() for c in b.values()):
+        if not any(_is_job_log(p) for p in every):
+            return [], False  # plain pytest output: nothing to check
+    notes, stale = [], False
+    for path, c in cand.items():
+        if c is None:
+            notes.append(f"base unknown: candidate {path} does not say which commit it tested; stale-base check skipped")
+    for (repo, sha, merged) in dict.fromkeys(c for c in cand.values() if c):
+        ran = {}  # label -> shas the baseline tested in the same repository
+        for label, logs in base.items():
+            # The baseline's checkout of the same repository (its first one when either log does not name it).
+            shas = [next((b[1] for b in found if repo is None or b[0] in (None, repo)), None) for found in logs.values()]
+            shas = [s for s in shas if s]
+            if shas:
+                ran[label] = shas
+            else:
+                notes.append(f"base unknown: baseline {label} does not say which commit of {repo or 'the repository'}"
+                             " it tested")
+        if not ran or any(_same_commit(sha, s) for shas in ran.values() for s in shas):
+            continue
+        stale = True
+        shown = list(dict.fromkeys(s[:12] for shas in ran.values() for s in shas))
+        if len(shown) == 1:
+            where = f"baseline ran on {shown[0]}"
+        else:
+            where = "baselines ran on " + ", ".join(
+                f"{s[:12]} ({label})" for label, shas in ran.items() for s in dict.fromkeys(shas))
+        verb = "merged into" if merged else "ran on"
+        notes.insert(0, f"STALE BASE: candidate {verb} {sha[:12]}, {where}; results are not comparable \u2014 update the "
+                        f"PR branch or compare against a baseline run on {sha[:12]}")
+    return list(dict.fromkeys(notes)), stale
 
 
 def parse(paths):
@@ -197,17 +376,22 @@ def main(argv=None):
     ap.add_argument("--fail-on-no-baseline", action="store_true",
                     help="exit 1 when a test fails on the candidate and ran on no baseline (a new failing test)")
     ap.add_argument("--strict", action="store_true", help="both --fail-on-missing and --fail-on-no-baseline")
+    ap.add_argument("--allow-base-mismatch", action="store_true",
+                    help="compare even when the candidate's tested base differs from the baseline's (exit 3 otherwise "
+                         "under --strict); the STALE BASE line is still printed")
     ap.add_argument("--out", help="directory for summary.md and one <bucket>.txt per bucket (one id per line)")
     a = ap.parse_args(argv)
-    baselines, counts = {}, {}
+    baselines, counts, logs_of = {}, {}, {}
     try:
         for spec in a.baseline:
             label, sep, logs = spec.partition("=")
             if not sep or not label or not logs:
                 ap.error(f"--baseline needs LABEL=LOG, got {spec!r}")
-            baselines[label] = parse(logs.split(","))
+            logs_of[label] = logs.split(",")
+            baselines[label] = parse(logs_of[label])
             counts[label] = len(baselines[label])
         candidate = parse(a.candidate.split(","))
+        notes, stale = base_check(logs_of, a.candidate.split(","))
     except (OSError, TruncatedLog) as e:
         print(f"baseline-diff: {e}", file=sys.stderr)
         return 2
@@ -216,7 +400,9 @@ def main(argv=None):
         print("baseline-diff: a side has no PASSED/FAILED lines; run pytest with -rA", file=sys.stderr)
         return 2
     buckets = sort_results(baselines, candidate)
-    text = summary(list(baselines), buckets, counts)
+    if stale and a.allow_base_mismatch:
+        notes = [n + " (compared anyway: --allow-base-mismatch)" if n.startswith("STALE BASE:") else n for n in notes]
+    text = "".join(n + "\n" for n in notes) + ("\n" if notes else "") + summary(list(baselines), buckets, counts)
     if a.out:
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
@@ -224,6 +410,9 @@ def main(argv=None):
         for k, v in buckets.items():
             (out / f"{k}.txt").write_text("".join(n + "\n" for n in v))
     sys.stdout.write(text)
+    if stale and a.strict and not a.allow_base_mismatch:
+        print("baseline-diff: stale base; no per-test lines, exit 3 (pass --allow-base-mismatch to compare anyway)")
+        return 3
     for node in buckets["regression"]:
         print(f"REGRESSION {node}")
     fail_missing = a.fail_on_missing or a.strict

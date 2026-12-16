@@ -6,7 +6,7 @@ description: Steps for the Codex app toolkit rows: creating a thread, the hourly
 
 ## When to use
 
-When a Lead or manager session drives the Codex app and ChatGPT on the web, for the toolkit rows recorded on the Lead board.
+When a Lead, orchestrator or manager session drives the Codex app and ChatGPT on the web, for the toolkit rows recorded on the Lead board.
 
 ## Outcome
 
@@ -42,15 +42,15 @@ Record the session ID the call returns on your own board.
 Schedule the hourly check:
 
 1. Call `automation_update` with `kind=heartbeat`, `mode=create`, `destination=thread`, a `name`, `rrule=FREQ=HOURLY;BYMINUTE=17;BYSECOND=0`, and `status=ACTIVE`.
-2. Set the prompt. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
+2. For an orchestrator use the [one-line pointer](check-in.md#schedule-and-resume) naming the brief’s Check-ins section, with the stop condition there. A Lead uses the Lead loop prompt, pointing to its board and the release page `releases/<N>.md`. A ChatGPT plan manager ([run a plan's ChatGPT chats](../../roles/manager/chatgpt-chats.md#start)) uses: "Check-in for `<name>`: follow the Every hour steps of agent/roles/manager/chatgpt-chats.md for Plan `<PP>` under `<brief path>`, reading board #`<n>` from your cursor."
 
 `destination=thread` is required. The recorded example runs at :17 each hour. A brief that sets a 30-minute check-in uses `rrule=FREQ=HOURLY;BYMINUTE=17,47;BYSECOND=0`. Managers on one computer pick different minutes (15 apart is enough) to spread their load.
 
 ## Open and name a ChatGPT chat
 
-Open a new chat in Chrome and name it, through the Codex Chrome extension (`@Chrome`), in your own thread's tabs ([Share Chrome](#share-chrome)):
+Open a new chat in Chrome and name it, through the [OMP browser relay](chatgpt-browser-relay.md), in your own thread's tabs ([Share Chrome](#share-chrome)):
 
-1. Open a new Chrome tab at `https://chatgpt.com/` and select **Chat**.
+1. Open a new background tab at `https://chatgpt.com/` and select **Chat**.
 2. Open **Select ChatGPT model** and choose the task's route mode: N **High**, X **Extra High**, S **Pro** (only High is recorded: the power slider's arrow keys).
 3. Paste the filled task start message and send it.
 4. Open **Home** and find the new chat under **Recents**.
@@ -58,14 +58,14 @@ Open a new chat in Chrome and name it, through the Codex Chrome extension (`@Chr
 
 ## Resume a ChatGPT chat
 
-1. Open the recorded `chatgpt.com` conversation URL in a new tab of your own, through `@Chrome`.
+1. Open the recorded `chatgpt.com` conversation URL in a new tab of your own, through the [OMP browser relay](chatgpt-browser-relay.md).
 2. Paste the owner-authorized resume message into **Ask ChatGPT** and select **Send**.
 3. Check that the conversation shows the message and **Thinking**.
 
 ## Share Chrome
 
 Managers on one computer share one Chrome without a lease (Lead, 5 Dec 2026, after the [concurrency test](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7441856862): two threads sent one second apart, each in its own tab group, and each chat got exactly its own message).
-1. Drive Chrome only through the Codex Chrome extension (`@Chrome`), never Computer Use (screen and mouse control), which is one at a time.
+1. Drive Chrome only through the [OMP browser relay](chatgpt-browser-relay.md), never Computer Use (screen and mouse control), which is one at a time.
 2. Work only in tabs your own thread opened: open a new tab for each chat you start or resume, and never type into a tab another thread opened.
 3. Text already in a message box you did not type belongs to someone else: open a fresh tab and send there.
 4. If two messages ever land in one chat, or a tab is taken over, post it on #2795 with both chat URLs; the Lead restores the lease rule.

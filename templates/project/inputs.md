@@ -8,11 +8,11 @@ A compact record for a **new project's** decision. Bugs and small fixes use thei
 
 **Scope decision:** Pending — The owner has not selected an end state. Next: present meaningful alternatives and record the actual decision.
 
-**Prior art:** Pending — Relevant implementations and prior plans have not been inspected. Next: trace current behavior and record source links/revisions, reuse opportunities and meaningful negative findings.
+**Prior art:** Pending — Relevant implementations and prior plans have not been inspected. Next: trace current behavior. Could [existing open source](../../agent/shared/workstreams/plan.md#find-reusable-open-source) supply a meaningful part? If so, search and cite the source, revision, reuse limits and next proof. Record useful negative findings.
 
 **Approach:** Pending — Reuse, an existing pack, a new pack, a core change or doing less has not been selected. Next: compare alternatives and identify the smallest complete approach.
 
-**Challenge:** Pending — The consequence and architectural risk are not yet clear. Next: obtain an independent simplification critique if warranted, or explain why a separate review would add little.
+**Challenge:** Pending — The open question is unclear. Next: choose the depth and capability, link the independent verdict when required or explain why a separate critique adds little.
 
 **Proof and limits:** Pending — Acceptance evidence and supported contexts are not yet known. Next: specify observable results, meaningful failure cases and unresolved assumptions.
 

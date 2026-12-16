@@ -359,8 +359,9 @@ class InstallTests(unittest.TestCase):
                 install_packages(self.root, [self.dest, second])
         exc = caught.exception
         self.assertEqual(exc.failed_link, second / "astrid-dev-leader")
-        self.assertEqual(len(exc.completed_changes), 1)
-        self.assertIn(str(self.dest), exc.completed_changes[0])
+        local_changes = [change for change in exc.completed_changes if "/otto-" not in change]
+        self.assertEqual(len(local_changes), 1)
+        self.assertIn(str(self.dest), local_changes[0])
         self.assertEqual((second / "astrid-dev-leader").resolve(), old.resolve())
         self.assertTrue((self.dest / "astrid-dev-leader/SKILL.md").is_file())
         install_packages(self.root, [self.dest, second])
@@ -495,11 +496,13 @@ class InstallTests(unittest.TestCase):
             result = install_packages(self.root, [self.dest])
 
         staged.assert_called_once_with(prefix=".astrid-dev-stage-", dir=self.dest)
-        self.assertEqual(result, [f"retargeted {desired}"])
+        self.assertEqual([action for action in result if "/otto-" not in action],
+                         [f"retargeted {desired}"])
         self.assertEqual(desired.resolve(),
                          (self.root / ".generated/skills/astrid-dev-leader").resolve())
         self.assertEqual(manifest.read_bytes(), original)
-        self.assertEqual(list(self.dest.iterdir()), [desired])
+        self.assertEqual([path for path in self.dest.iterdir() if not path.name.startswith("otto-")],
+                         [desired])
 
     def test_generated_manifest_drift_refuses_before_link_mutation(self):
         install_packages(self.root, [self.dest])
@@ -540,7 +543,8 @@ class InstallTests(unittest.TestCase):
             result = install_packages(self.root, [self.dest])
 
         self.assertEqual(retirement_observed, [shared])
-        self.assertEqual(result, [f"linked {desired}", f"retired {shared}"])
+        self.assertEqual([action for action in result if "/otto-" not in action],
+                         [f"linked {desired}", f"retired {shared}"])
         self.assertFalse(shared.is_symlink())
         self.assertTrue((desired / "SKILL.md").is_file())
         self.assertEqual(reference.read_bytes(), b"reference only\n")

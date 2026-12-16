@@ -5,7 +5,30 @@ skill: true
 
 # Contribute to Astrid
 
+**No assignment?** [Ask which role and scope to take](shared/workstreams/take-a-role.md#no-assignment-yet) and wait before changing anything. If your task is elsewhere, leave Astrid Dev untouched. A specific request already defines its limited job.
+
 **Start here for any Astrid contribution.** For creating art *with* Astrid, use its creative tools instead. See Otto's [goal-first orientation to existing work](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/stand-up.md#first-project).
+
+**Which work is this?** Use a named release, lane, plan or a verified current assignment. If the target is missing or ambiguous, explain the general procedure and ask for the smallest missing identifier. Never pick a record because its words, timing or status resemble the request.
+
+## Taking responsibility for a release or lane
+
+**Only have a release, lane, project number or session name?** [Find the assignment and its start or takeover procedure](shared/workstreams/take-a-role.md#find-the-assignment).
+
+- **You received an assignment or are continuing one?** Open **Taking this role** in the [named role](shared/workstreams/take-a-role.md#find-your-role) with your brief.
+- **Preparing someone else’s first message or session?** [Start a session](shared/workstreams/start-session.md#choose-the-first-message) distinguishes orientation, first launch, takeover and continuation.
+- **Assign, claim or replace a role?** Start with [Take a role](shared/workstreams/take-a-role.md). Check the governing release's pause and inventory first, even when a lane says running. A project claim cannot give you a lane.
+- **New release or lane?** [Prepare the release](shared/workstreams/scope-release.md) or [prepare a lane](roles/leader/lane-orchestrators.md). Use [Start a session](shared/workstreams/start-session.md) to set up the chosen person or agent. [Resume](shared/workstreams/resume-a-release.md) requires its own authority.
+
+## Already assigned?
+
+| What happened | Go directly to |
+| --- | --- |
+| A manager stopped reporting | [Orchestrator supervision](roles/orchestrator/supervise-check-in.md). Check the holder and branch before replacing anyone. |
+| A timer restarted or a worker receipt is missing | [Programmatic recovery](../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). Reconcile the previous attempt first. |
+| An independent check is requested | [Review limits and findings](roles/manager/review.md#procedure). Check whether a round is due and available before calling anyone. |
+| An authorized plan joins a running lane | [Add a plan](roles/leader/add-a-plan-to-a-running-lane.md). Placement, claim and dispatcher membership have different owners. |
+| You have a task and need a decision | [Worker](roles/worker.md) and [who decides](shared/run-contract.md#who-answers-for-a-run). Check the assignment before editing. |
 
 ## Choose the right work
 
@@ -15,14 +38,19 @@ skill: true
 | Many open bugs or frictions to work through, such as a release's issue list | [Triage](shared/workstreams/triage.md) sorts them into a [sweep plan](shared/glossary.md) and cause notes |
 | A slow action needs repeated measurement and discovery | A [speed plan](shared/glossary.md): name the action, its fixture and a budget, then [Plan](shared/workstreams/plan.md) it with the speed template |
 | A finding a running plan should not fix itself | [Follow-up](shared/workstreams/follow-up.md): an existing project, an issue, a new project, or now with the owner |
-| Work you already did outside a release, to ship in one | [Bring it in](shared/workstreams/bring-in.md): an issue, a `release/<NN>/<topic>` branch, a request on the Lead's board, then the normal landing |
+| Work you already did outside a release, to ship in one | [Contribute it to a release](shared/workstreams/release-contribution.md) (miscellaneous release contribution): an issue, a `release/<NN>/<topic>` branch, a request on the Lead's board, then the normal landing |
 | Noticed something, or have a question | [Issues](../docs/contribution-workflow.md#issues): file it, search first |
+| Choosing a Modal model in Codex Cloud | [Installed OMP models and selectors](../env/codex/README.md#modal-models-in-omp) |
+| Setting up a machine or switching a release, plan or branch | [Prepare a development environment](shared/workstreams/prepare-a-development-environment.md) |
 | Assigned one bounded task as a worker | [Worker](roles/worker.md): follow the task card and invoke [Iterate](shared/workstreams/iterate.md) for code |
 | Task in a claimed project | Existing [plan, inputs and tasks](../docs/project-format.md); inherit accepted decisions and permissions |
 | New independent outcome | Check [catalog](../plans/index.md) and [gaps](../vision/README.md), then use [Plan](shared/workstreams/plan.md). A difficult bug still needn't become a project |
 | What we're doing now, next and later | [Strategy](../strategy.md): read it first for release and version direction; see [the hierarchy](../docs/contribution-workflow.md#review-the-strategy) |
 | A gap, or the strategy across several plans | [Gap](shared/workstreams/gap.md): define or reassess the outcome, write its closure approach and route to closure |
-| Planning a new project | [Planner](shared/workstreams/plan.md): define the accepted scope and tasks |
+| Responsible for planning or revisiting a named body of work | [Planner](roles/planner.md#taking-this-role). Reconcile accepted goals with evidence and prepare a delivery recommendation. |
+| Following real session failures through agent tests and checking whether fixes work | [Optimiser](roles/optimiser.md#taking-this-role). For a single [agent test](shared/workstreams/create-an-agent-test.md), keep your existing role. |
+| Planning a single new project | [Plan](shared/workstreams/plan.md) under your current assignment |
+| Creating or revising a role definition | [Create or update a role](shared/workstreams/create-or-update-role.md). Only create one at the user’s explicit request. For an appointment use [Take a role](shared/workstreams/take-a-role.md). |
 | Leading release delivery, including setting up a Codex orchestrator to farm tasks out to ChatGPT managers | [Lead](roles/leader.md): select the [lane workstream](roles/leader/lane-orchestrators.md) when applicable |
 | Supervising managers or dispatching work sessions | [Orchestrate](roles/orchestrator.md): keep manager runs and handoffs moving, advise and check in |
 | Creating an orchestrator, manager or worker session | [Start a session](shared/workstreams/start-session.md): its brief, its own board and its launch |

@@ -6,9 +6,9 @@
 
 **Goal:** On every supported setup, Update now works through the action the creator sees or explains truthfully why it cannot and what to do; direction and up-to-date status reflect both installed halves.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 8–11 engineering days of must work plus two review rounds; 13–16 days including should work.
 

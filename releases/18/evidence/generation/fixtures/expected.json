@@ -1,0 +1,170 @@
+{
+  "approved_outbound_fields": [
+    "prompt",
+    "seed",
+    "image_ref",
+    "project_id",
+    "operation"
+  ],
+  "billable_cells": [
+    "B",
+    "F.fal-image",
+    "F.wavespeed-music"
+  ],
+  "budget_cap_usd": 20.0,
+  "candidate": {
+    "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "app": "app@1.0.0",
+    "device": "fixture-gpu",
+    "driver": "fixture-driver",
+    "host_recipe_digest": "sha256:2da38aab757ee1f3df0ee38f477878a0e59e3d03abf3ba839fb011dd3730df97",
+    "model_locks_digest": "sha256:ba44c21fd8cb4020ac2637549830e1cb7808c19129b7996cda11a08d6ed4b4fb",
+    "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+    "runpod_lifecycle": "cccccccccccccccccccccccccccccccccccccccc",
+    "runtime": "runtime@1.0.0",
+    "vibecomfy": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "worker_image_digest": "sha256:fc653e205472032353d140e5cd5543e7d3e3de8dc2013b1a43e2f068a4260198",
+    "worker_recipe_digest": "sha256:9b6101ae564bea0a2be8a1bae1b4cc115166790fde00c0ce2c86bd6cc16bf584"
+  },
+  "common_inputs": {
+    "fixture_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "frame_count": 24,
+    "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "prompt": "a redacted prompt",
+    "seed": 42
+  },
+  "e_expected_entries": {
+    "E.modal-wan": "entry-wan2gp",
+    "E.runpod-comfyui": "entry-comfyui",
+    "E.runpod-wan": "entry-wan2gp"
+  },
+  "e_expected_origins": {
+    "E.modal-wan": "sha256:edc28d349e424eff6ca32e6f1ea3f82db080d4aa88242147a46937f459a09bed",
+    "E.runpod-comfyui": "sha256:2813d0fe53b5d02234ce9886bb7b078b112699d465ee117b01b79b6726c251c8",
+    "E.runpod-wan": "sha256:7f8b82123f922aa13345c4b1bcbaa42ee1a88756f3c8a2d3e628b103738f1028"
+  },
+  "e_expected_owners": {
+    "E.modal-wan": "owner-wan2gp",
+    "E.runpod-comfyui": "owner-comfyui",
+    "E.runpod-wan": "owner-wan2gp"
+  },
+  "expected_outputs": {
+    "A": "sha256:4ce2e2c1a9c07be0624940248ca24c5a5e59ff508347fd5a2af6d8f2b03873be",
+    "B": "sha256:1dcebf4b8c1012afecd33b63395575b45cc56f31323b5f75c2517986e0d33a1e",
+    "C.local": "sha256:c176e30220ccbf64258424af820cdc3b619e14e9ce393bdedf7f36d3475727dd",
+    "C.runpod": "sha256:ee14164bfa9e5a9031b7d2a31da4d741befa0fd94621ca9b9d05c3700d785994",
+    "D": "sha256:e4f24ceb82d5f757d21718f2862325c78f9e65bd9beaac309d106dbc8f428b9a",
+    "E.disabled-choice": "sha256:424fb0794608103b88e8671a3d8b723c393be64bc1c4a48389e438952a58af0e",
+    "E.modal-wan": "sha256:0fa4a6b070a76fe85776a90ae51b0bcdf31b34623c43b63dd8f89418268a3e9d",
+    "E.runpod-comfyui": "sha256:e8d16e05153bc22cd0a514c2fa8366e6f478db633fca66f282678040a65cb853",
+    "E.runpod-wan": "sha256:2ac3258e5a9ca87b09367f776ece5decb4bb3001123e0fdeb7895abbfb769e64",
+    "F.cancellation": "sha256:244c2d6315becd35cb7d174b9d60a76128fa2c9bb2b4b46e74692d4a437f040b",
+    "F.fal-image": "sha256:789c1aed7edbcf9cc2a2567c27f9f338612e8b61fd8be4359f7399fc2216b4e6",
+    "F.lost-response": "sha256:01b4026e8e3face04cf40d71024f6fff6ffd67f3f0ac72eb177e972f5cc23d1d",
+    "F.rejected-price-change": "sha256:cb4f823c470fee08db7b541f004e5dce3810a173a72ee004cd0b6e7c4de14e2b",
+    "F.wavespeed-music": "sha256:f564374f288a688e3476c9d0423cf903f097be3edd52fa2926d7bd63cb24eae4",
+    "G.interrupted-return": "sha256:a7996e1ac118d725c609a53302d8a01bb24050ad4cbe545d49bd0049b8f71e87",
+    "G.intervening-edit": "sha256:0343922a9bf1521cf02d8c97dc14b859d209a661e81527685ad6d0cc20122f0c",
+    "G.local-only-control": "sha256:b644abbe0fef1033958b59985e83d3f21905a7ae6f42ac3c18edd7c3a2d60918",
+    "G.local-to-rented": "sha256:88846110413364683a73c5dbf50ebbcb645acd747555ee0fdcb2488da47a12f5",
+    "G.rented-to-local": "sha256:6dea3dcf637691ff464b070c2cc558db310d0d3e5fde4b11891c87b6add73cb7",
+    "gate:audio.tts:attached": "sha256:469a3bd0e48ef743e20f8c1cf474dfed2508d19deca237c5bf623a110c596bb1",
+    "gate:audio.tts:local": "sha256:c83e9dddec38481330cbcc0ca8902f2fb5e095fffc920a2874cbc827967972d1",
+    "gate:audio.tts:runpod": "sha256:0a1906edeb9911b72320569f4d3e7c9b8d2aa7973ed407ce5afcf3d75426e548",
+    "gate:h3_av:attached": "sha256:6585fbb238fcdecf930f8567e81aa2b1cd0c4a52fb1f69f24ae316b9f082399d",
+    "gate:h3_av:local": "sha256:0c7e835548490534158cf10e6316d68abbb19f89fe584f9abcd46ef3dc555ce6",
+    "gate:h3_av:runpod": "sha256:8e6a43e5bde79ac700441d20a3b746e7832eb9bc348539fcf1c7768630d240be",
+    "gate:image.t2i:attached": "sha256:4ad7d49acb8f05055fd80069f636be77285d043b3ef23b33ab6d540538d0d992",
+    "gate:image.t2i:local": "sha256:7abd9ec8c85839f8f55224277a1a110594d9b1c7b421360f50a476bca75e9641",
+    "gate:image.t2i:runpod": "sha256:71069446034f0f5eb0485ee273a38f057a0aafe1b527a29bc878672c61199663",
+    "gate:video.i2v:attached": "sha256:078a496820202e90c69589b6fb269ba3e1d44d694249f928b402f7a95ed425cb",
+    "gate:video.i2v:local": "sha256:9d718550e819a5d2dfcc5a6f0b8d97d18f5f6df2c245e24011a07d291dfcc63d",
+    "gate:video.i2v:runpod": "sha256:a7c771aae7be1942e11385757d06f1854ea36d5c610e9af4845eccf36ac04722"
+  },
+  "hybrid_cases": [
+    "local-to-rented",
+    "rented-to-local",
+    "local-only-control"
+  ],
+  "managed_cases": {
+    "F.fal-image": {
+      "operation": "image",
+      "provider": "fal.ai"
+    },
+    "F.wavespeed-music": {
+      "operation": "music",
+      "provider": "wavespeed"
+    }
+  },
+  "managed_operations": [
+    "fal-image",
+    "wavespeed-music"
+  ],
+  "project_id": "redacted-project-1",
+  "required_cells": [
+    "gate:image.t2i:runpod",
+    "gate:image.t2i:local",
+    "gate:image.t2i:attached",
+    "gate:audio.tts:runpod",
+    "gate:audio.tts:local",
+    "gate:audio.tts:attached",
+    "gate:video.i2v:runpod",
+    "gate:video.i2v:local",
+    "gate:video.i2v:attached",
+    "gate:h3_av:runpod",
+    "gate:h3_av:local",
+    "gate:h3_av:attached",
+    "A",
+    "B",
+    "C.runpod",
+    "C.local",
+    "D",
+    "E.runpod-comfyui",
+    "E.runpod-wan",
+    "E.modal-wan",
+    "F.fal-image",
+    "F.wavespeed-music",
+    "F.rejected-price-change",
+    "F.lost-response",
+    "F.cancellation",
+    "G.local-to-rented",
+    "G.rented-to-local",
+    "G.local-only-control",
+    "G.interrupted-return",
+    "G.intervening-edit",
+    "E.disabled-choice"
+  ],
+  "schema_version": 1,
+  "slot_placements": {
+    "audio.tts": [
+      "runpod",
+      "local",
+      "attached"
+    ],
+    "h3_av": [
+      "runpod",
+      "local",
+      "attached"
+    ],
+    "image.t2i": [
+      "runpod",
+      "local",
+      "attached"
+    ],
+    "video.i2v": [
+      "runpod",
+      "local",
+      "attached"
+    ]
+  },
+  "slots": [
+    "image.t2i",
+    "audio.tts",
+    "video.i2v",
+    "h3_av"
+  ],
+  "tool": {
+    "tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+    "tree_id": "tree-fixture-1"
+  }
+}

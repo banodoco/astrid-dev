@@ -1,0 +1,476 @@
+{
+  "candidate": {
+    "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "app": "app@1.0.0",
+    "device": "fixture-gpu",
+    "driver": "fixture-driver",
+    "host_recipe_digest": "sha256:2da38aab757ee1f3df0ee38f477878a0e59e3d03abf3ba839fb011dd3730df97",
+    "model_locks_digest": "sha256:ba44c21fd8cb4020ac2637549830e1cb7808c19129b7996cda11a08d6ed4b4fb",
+    "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+    "runpod_lifecycle": "cccccccccccccccccccccccccccccccccccccccc",
+    "runtime": "runtime@1.0.0",
+    "vibecomfy": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "worker_image_digest": "sha256:fc653e205472032353d140e5cd5543e7d3e3de8dc2013b1a43e2f068a4260198",
+    "worker_recipe_digest": "sha256:9b6101ae564bea0a2be8a1bae1b4cc115166790fde00c0ce2c86bd6cc16bf584"
+  },
+  "cells": [
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:image.t2i:runpod",
+      "outbound_fields": [],
+      "output_digest": "sha256:71069446034f0f5eb0485ee273a38f057a0aafe1b527a29bc878672c61199663",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-image-t2i-runpod",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:image.t2i:local",
+      "outbound_fields": [],
+      "output_digest": "sha256:7abd9ec8c85839f8f55224277a1a110594d9b1c7b421360f50a476bca75e9641",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-image-t2i-local",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:image.t2i:attached",
+      "outbound_fields": [],
+      "output_digest": "sha256:4ad7d49acb8f05055fd80069f636be77285d043b3ef23b33ab6d540538d0d992",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-image-t2i-attached",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:audio.tts:runpod",
+      "outbound_fields": [],
+      "output_digest": "sha256:0a1906edeb9911b72320569f4d3e7c9b8d2aa7973ed407ce5afcf3d75426e548",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-audio-tts-runpod",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:audio.tts:local",
+      "outbound_fields": [],
+      "output_digest": "sha256:c83e9dddec38481330cbcc0ca8902f2fb5e095fffc920a2874cbc827967972d1",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-audio-tts-local",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:audio.tts:attached",
+      "outbound_fields": [],
+      "output_digest": "sha256:469a3bd0e48ef743e20f8c1cf474dfed2508d19deca237c5bf623a110c596bb1",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-audio-tts-attached",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:video.i2v:runpod",
+      "outbound_fields": [],
+      "output_digest": "sha256:a7c771aae7be1942e11385757d06f1854ea36d5c610e9af4845eccf36ac04722",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-video-i2v-runpod",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:video.i2v:local",
+      "outbound_fields": [],
+      "output_digest": "sha256:9d718550e819a5d2dfcc5a6f0b8d97d18f5f6df2c245e24011a07d291dfcc63d",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-video-i2v-local",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:video.i2v:attached",
+      "outbound_fields": [],
+      "output_digest": "sha256:078a496820202e90c69589b6fb269ba3e1d44d694249f928b402f7a95ed425cb",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-video-i2v-attached",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:h3_av:runpod",
+      "outbound_fields": [],
+      "output_digest": "sha256:8e6a43e5bde79ac700441d20a3b746e7832eb9bc348539fcf1c7768630d240be",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-h3_av-runpod",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:h3_av:local",
+      "outbound_fields": [],
+      "output_digest": "sha256:0c7e835548490534158cf10e6316d68abbb19f89fe584f9abcd46ef3dc555ce6",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-h3_av-local",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "gate:h3_av:attached",
+      "outbound_fields": [],
+      "output_digest": "sha256:6585fbb238fcdecf930f8567e81aa2b1cd0c4a52fb1f69f24ae316b9f082399d",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-gate-h3_av-attached",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "A",
+      "outbound_fields": [],
+      "output_digest": "sha256:4ce2e2c1a9c07be0624940248ca24c5a5e59ff508347fd5a2af6d8f2b03873be",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-A",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "B",
+      "outbound_fields": [
+        "prompt",
+        "seed"
+      ],
+      "output_digest": "sha256:1dcebf4b8c1012afecd33b63395575b45cc56f31323b5f75c2517986e0d33a1e",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-B",
+      "provider_request_id": "req-b-1",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "C.runpod",
+      "outbound_fields": [],
+      "output_digest": "sha256:ee14164bfa9e5a9031b7d2a31da4d741befa0fd94621ca9b9d05c3700d785994",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-C-runpod",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "C.local",
+      "outbound_fields": [],
+      "output_digest": "sha256:c176e30220ccbf64258424af820cdc3b619e14e9ce393bdedf7f36d3475727dd",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-C-local",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "D",
+      "outbound_fields": [],
+      "output_digest": "sha256:e4f24ceb82d5f757d21718f2862325c78f9e65bd9beaac309d106dbc8f428b9a",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-D",
+      "status": "passed"
+    },
+    {
+      "destination": "runpod",
+      "implementation": "comfyui",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "E.runpod-comfyui",
+      "outbound_fields": [],
+      "output_digest": "sha256:e8d16e05153bc22cd0a514c2fa8366e6f478db633fca66f282678040a65cb853",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-E-runpod-comfyui",
+      "status": "passed"
+    },
+    {
+      "destination": "runpod",
+      "implementation": "wan2gp",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "E.runpod-wan",
+      "outbound_fields": [],
+      "output_digest": "sha256:2ac3258e5a9ca87b09367f776ece5decb4bb3001123e0fdeb7895abbfb769e64",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-E-runpod-wan",
+      "status": "passed"
+    },
+    {
+      "destination": "modal",
+      "implementation": "wan2gp",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "E.modal-wan",
+      "outbound_fields": [],
+      "output_digest": "sha256:0fa4a6b070a76fe85776a90ae51b0bcdf31b34623c43b63dd8f89418268a3e9d",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-E-modal-wan",
+      "status": "passed"
+    },
+    {
+      "asset_id": "asset-fal-1",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "F.fal-image",
+      "operation": "image",
+      "outbound_fields": [
+        "prompt",
+        "project_id",
+        "operation"
+      ],
+      "output_digest": "sha256:789c1aed7edbcf9cc2a2567c27f9f338612e8b61fd8be4359f7399fc2216b4e6",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-F-fal-image",
+      "provider": "fal.ai",
+      "provider_request_id": "req-fal-1",
+      "refused_engine_control": true,
+      "status": "passed"
+    },
+    {
+      "asset_id": "asset-wave-1",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "F.wavespeed-music",
+      "operation": "music",
+      "outbound_fields": [
+        "prompt",
+        "project_id",
+        "operation"
+      ],
+      "output_digest": "sha256:f564374f288a688e3476c9d0423cf903f097be3edd52fa2926d7bd63cb24eae4",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-F-wavespeed-music",
+      "provider": "wavespeed",
+      "provider_request_id": "req-wave-1",
+      "refused_engine_control": true,
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "F.rejected-price-change",
+      "outbound_fields": [],
+      "output_digest": "sha256:cb4f823c470fee08db7b541f004e5dce3810a173a72ee004cd0b6e7c4de14e2b",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-F-rejected-price-change",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "F.lost-response",
+      "outbound_fields": [],
+      "output_digest": "sha256:01b4026e8e3face04cf40d71024f6fff6ffd67f3f0ac72eb177e972f5cc23d1d",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-F-lost-response",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "F.cancellation",
+      "outbound_fields": [],
+      "output_digest": "sha256:244c2d6315becd35cb7d174b9d60a76128fa2c9bb2b4b46e74692d4a437f040b",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-F-cancellation",
+      "status": "passed"
+    },
+    {
+      "acceleration_claimed": false,
+      "acceleration_evidence": null,
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "G.local-to-rented",
+      "machine": "runpod",
+      "outbound_fields": [
+        "image_ref",
+        "project_id"
+      ],
+      "output_digest": "sha256:88846110413364683a73c5dbf50ebbcb645acd747555ee0fdcb2488da47a12f5",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-G-local-to-rented",
+      "reopened_asset_ids": [
+        "asset-fal-1",
+        "asset-wave-1"
+      ],
+      "status": "passed"
+    },
+    {
+      "acceleration_claimed": false,
+      "acceleration_evidence": null,
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "G.rented-to-local",
+      "machine": "runpod",
+      "outbound_fields": [
+        "image_ref",
+        "project_id"
+      ],
+      "output_digest": "sha256:6dea3dcf637691ff464b070c2cc558db310d0d3e5fde4b11891c87b6add73cb7",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-G-rented-to-local",
+      "reopened_asset_ids": [
+        "asset-fal-1",
+        "asset-wave-1"
+      ],
+      "status": "passed"
+    },
+    {
+      "acceleration_claimed": false,
+      "acceleration_evidence": null,
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "G.local-only-control",
+      "outbound_fields": [],
+      "outbound_request_count": 0,
+      "output_digest": "sha256:b644abbe0fef1033958b59985e83d3f21905a7ae6f42ac3c18edd7c3a2d60918",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-G-local-only-control",
+      "reopened_asset_ids": [
+        "asset-fal-1",
+        "asset-wave-1"
+      ],
+      "status": "passed"
+    },
+    {
+      "duplicate_publication": false,
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "G.interrupted-return",
+      "outbound_fields": [],
+      "output_digest": "sha256:a7996e1ac118d725c609a53302d8a01bb24050ad4cbe545d49bd0049b8f71e87",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-G-interrupted-return",
+      "status": "passed"
+    },
+    {
+      "duplicate_publication": false,
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "G.intervening-edit",
+      "outbound_fields": [],
+      "output_digest": "sha256:0343922a9bf1521cf02d8c97dc14b859d209a661e81527685ad6d0cc20122f0c",
+      "overwrite": false,
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_id": "redacted-project-1",
+      "project_media_id": "media-G-intervening-edit",
+      "status": "passed"
+    },
+    {
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "key": "E.disabled-choice",
+      "outbound_fields": [],
+      "output_digest": "sha256:424fb0794608103b88e8671a3d8b723c393be64bc1c4a48389e438952a58af0e",
+      "pack_digest": "sha256:4862f447f2c7f272fa2f4aaf89dadb3b1ac09105bd5864f8d1a0c9452bb0a226",
+      "project_media_id": "media-E-disabled-choice",
+      "status": "passed",
+      "submissions_after_disable": 0
+    }
+  ],
+  "census": {
+    "after_all": [
+      "pod-foreign"
+    ],
+    "after_owned": [],
+    "before": [
+      "pod-foreign"
+    ]
+  },
+  "e_selections": [
+    {
+      "destination": "runpod",
+      "entry": "entry-comfyui",
+      "frame_count": 24,
+      "id": "E.runpod-comfyui",
+      "implementation": "comfyui",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "installed_tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "prompt": "a redacted prompt",
+      "qualified_owner": "owner-comfyui",
+      "seed": 42,
+      "tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "tree_id": "tree-fixture-1",
+      "worker_origin_digest": "sha256:2813d0fe53b5d02234ce9886bb7b078b112699d465ee117b01b79b6726c251c8",
+      "worker_resource_id": "res-0"
+    },
+    {
+      "destination": "runpod",
+      "entry": "entry-wan2gp",
+      "frame_count": 24,
+      "id": "E.runpod-wan",
+      "implementation": "wan2gp",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "installed_tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "prompt": "a redacted prompt",
+      "qualified_owner": "owner-wan2gp",
+      "seed": 42,
+      "tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "tree_id": "tree-fixture-1",
+      "worker_origin_digest": "sha256:7f8b82123f922aa13345c4b1bcbaa42ee1a88756f3c8a2d3e628b103738f1028",
+      "worker_resource_id": "res-1"
+    },
+    {
+      "destination": "modal",
+      "entry": "entry-wan2gp",
+      "frame_count": 24,
+      "id": "E.modal-wan",
+      "implementation": "wan2gp",
+      "input_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+      "installed_tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "prompt": "a redacted prompt",
+      "qualified_owner": "owner-wan2gp",
+      "seed": 42,
+      "tool_digest": "sha256:7c9bbe5ec9b3fb774e8fa0f54247e93c34ddf8e5d16fe3073420de0ae81a262d",
+      "tree_id": "tree-fixture-1",
+      "worker_origin_digest": "sha256:edc28d349e424eff6ca32e6f1ea3f82db080d4aa88242147a46937f459a09bed",
+      "worker_resource_id": "res-2"
+    }
+  ],
+  "project_id": "redacted-project-1",
+  "resources": [
+    {
+      "created_by_run": true,
+      "id": "res-0",
+      "released": true
+    },
+    {
+      "created_by_run": true,
+      "id": "res-1",
+      "released": true
+    },
+    {
+      "created_by_run": true,
+      "id": "res-2",
+      "released": true
+    },
+    {
+      "created_by_run": false,
+      "id": "pod-foreign",
+      "released": false
+    }
+  ],
+  "schema_version": 1,
+  "settlements": [
+    {
+      "amount_usd": 1.25,
+      "cell": "B",
+      "id": "settle-b",
+      "provider_request_id": "req-b-1",
+      "status": "settled"
+    },
+    {
+      "amount_usd": 0.5,
+      "cell": "F.fal-image",
+      "id": "settle-fal",
+      "provider_request_id": "req-fal-1",
+      "status": "settled"
+    },
+    {
+      "amount_usd": 0.75,
+      "cell": "F.wavespeed-music",
+      "id": "settle-wave",
+      "provider_request_id": "req-wave-1",
+      "status": "settled"
+    }
+  ],
+  "spend": {
+    "total_usd": 2.5,
+    "unknown_usd": 0.0
+  }
+}

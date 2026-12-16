@@ -38,6 +38,7 @@ ALLOW = {
     ("checks.py", "_workspace_roots", "vision"): "declared path key iterated with relative_path",
     ("check_docs.py", "release_errors", "agent"): "product publication manifest field, not a folder",
     ("check_gap_boundaries.py", "affected_gaps", "vision/gaps"): "historical Git tree path before relocation",
+    ("ember_runner.py", "_source_binding_heads", "agent"): "source-binding.json checkouts field, not a folder",
 }
 
 
@@ -190,6 +191,14 @@ class Relocation:
             return "](" + address + title_sep + title + ")"
 
         text = re.sub(r"\]\(([^)\n]+)\)", link, text)
+        # The copyable message names its own live brief from the checkout root.
+        # Move that reference with its file, leaving other prose and URLs untouched.
+        if old.parent.name == "briefs" and old.is_relative_to(self.old["releases"]):
+            before, heading, rest = text.partition("\n## Launch\n")
+            launch, end, after = rest.partition("\n## ")
+            launch = re.sub(rf"(?<![\w/.-]){re.escape(old.as_posix())}(?![\w/-]|\.\w)",
+                            lambda _: new.as_posix(), launch)
+            text = before + heading + launch + end + after
         # Agent-test cover/brief metadata is root-relative, unlike Markdown links.
         if old.parent == PurePosixPath("agent-tests/cases") and text.startswith("---\n"):
             end = text.find("\n---\n", 4)

@@ -1,111 +1,47 @@
-# Inputs — One generation placement and target lifecycle
+# Inputs — One generation path
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
 ## Planning evidence
 
-**Scope decision:** Accepted — Hannah agreed this scope on 8 Nov 2026 (recorded in https://github.com/banodoco/astrid-dev/pull/79), with two amendments: (1) a default placement that can be changed per generation (including which local GPU, attached server or RunPod), built towards from the first version; (2) pods and other sessions may outlive a job when warm or explicitly started, governed by a lease with a default idle timeout beyond the job. A third amendment (Hannah, 8 Nov, later): a remote job relays its run events to the local run while it runs, and cancelling it stops the job and releases the machine (T5). This adds about half a day to a day to T5. A design sense check the same day (Opus reviewer, fed four maps of the code) kept the spine and moved ComfyUI specifics into the `comfyui` engine contribution: the manifest's `extra`, retrieve as the job directory, the engine's `align`, `probe` and `build`, and a lease keyed on machine custody. It replaced the event relay with the host's existing progress file and `job_cancel`, kept Placement as task data with the Runtime target `default` (the Runtime binds only to loopback), dropped the project tier of Placement precedence, and deleted `engine-index.json` instead of generating it. The aim: Wan2GP lands in Plan 12 as one more `generation.engine` contribution, with no core change. **Start (Hannah, 8 Nov, later):** Plan 32 starts now, in parallel with Plan 33 and before Plan 34, as fast as possible. Its integration branch is cut from Plan 33's (`int/33-unblock-live-generation`) and takes each Plan 33 landing by merge. While Plan 33 is open, only tasks that touch no function an open Plan 33 task touches run. Owner @AstridPseudon. Sequenced before Plan 12. Estimate, after the 8 Nov extension: about 6–9 days of engineering, raised to about 8–11 days on 8 Nov for the `vibecomfy.workflows` hooks and T6b (`merge-run/path-review/H3-GENERALIZATION.md` section 4); the live proof is Plan 34's.
+**Scope decision:** Accepted — owner, 12 December 2026, Codex session `01a266c5-867b-7000-b3de-8089d51846ab` ([lane ruling](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805)). The expanded go covers this offline Release 18 machine contract and its Agent plan branch. Keep all final checks. No live transfer, GPU, paid use or publication.
 
-**Prior art:** the merge run's routing map, `merge-run/review/generation-routing-map.md` in `banodoco/astrid-overnight-2026-11-05`, branch `merge-run/2026-11-07`, written while proving `astrid generate --target runpod` live on 7-8 Nov 2026. It lists six placement decision points, two remote mechanisms, five dry-run divergences, three duplicated sfx/foley RunPod refusals and an h3_av-specific pod command in the runpod pack's `remote_placement.py`. About 43 test references are affected, and the routing map estimates 6-10 hours for the Placement half alone. [Plan 02](../02-consistent-generation/plan.md) lands the guard-rail tests and a targeted routing fix first. Next: re-check each cited line against current source before work starts.
+**Prior art:** In [Agent at the inspection revision](https://github.com/banodoco/astrid-agent/tree/fc7f52217183ef595262af63df6bab43e8863234), the point declares six operations. Registry entry validation checks signatures against one point protocol. The driver accepts cancellation and release hooks, while the actual host also needs binding and description. The fake in `tests/core/extensions/test_generation_machine_point.py:67–105` only exercises the driver. Inspect the full path below before reusing its evidence.
 
-**Approach:** compute a frozen Placement once in `GenerationFacade._generate_on_target` and pass it down. One `run(job, placement)` runs the whole path on the machine where ComfyUI runs; RunPod is a rented machine that runs the same local path. This replaces the decision points and the remote-ComfyUI plumbing rather than patching each. Alternatives not chosen: keep patching each site (leaves two mechanisms and the dry-run drift), and let packs own their pod commands (keeps h3_av ignoring `--target`).
+**Approach:** Extend the existing machine point, job and manifest. A per-provider route would duplicate consent, retry and settlement. A new top-level planner would compete with placement resolution. Keep the compatibility adapter local to the point and use an explicit capability for lease operations.
 
-**Scope extension (8 Nov 2026):** after the live merge-run proof stalled, Hannah set the target as one path for every generation: requirements, placement, optional alignment, run and retrieve. Its evidence is the path review on the desk (`merge-run/path-review/`: `VISION.md`, seven audits, and `HOLISTIC.md`). The independent review there found four root causes:
-- placement carries no inventory past the host boundary;
-- requirements are per engine (a 95.8 GB whole lock per pod), not per request;
-- alignment is a hidden precondition with three inventories;
-- the only test of the pod path was a paid live run.
+**Challenge:** Reviewed — the [independent planning check](./evidence/sense-check.md) required durable recovery, registry isolation, real host ownership and deferred reset proof. RS1 protects the SDK, host and worker changes that depend on the protocol.
 
-So this plan now also owns the manifest, `align`, per-request model sets, the volume cache, a single submit and retrieve, RunPod as a remote machine, and modality as data. An independent sense check (`merge-run/path-review/PLAN-SENSE-CHECK.md`) recommended the remote-machine model for RunPod over carrying the pod's inventory to the controller. The short-term unblock moved to [Plan 33](../33-unblock-live-generation/plan.md).
+**Proof and limits:** Generated CPU fixtures cover the public SDK through host and worker, including refusal, lifecycle, replay and receipt. No new test or live proof was run during planning. Installed packages, paid provider behavior, real cancellation, warm reuse, hardware and cross-plan results remain separate claims.
 
-**h3_av as a VibeComfy plugin** (`merge-run/path-review/H3-AS-VIBECOMFY-EXTENSION.md`, adopted with one exception):
-- VibeComfy's `vibecomfy.plugins` mechanism already registers templates, operations and routes, and its templates carry the model and node rows.
-- h3's pod route already is the remote-machine model, so T5 generalizes it.
-- h3 currently reads its model URLs from the Agent's engine lock, which is the dependency upside down.
-- 20 h3 sites leave Astrid (the table is in the report).
-- The one exception is a new optional per-entry `finalize` step for post-ComfyUI work (ffmpeg compose and verify).
-- [Plan 17](../17-vibecomfy-extensibility/plan.md) then documents the plugin contract and proves it with a second plugin.
+**Review rounds:** Owner approved RS1 (at most 1 round) for protocol and trust and R (at most 1 round) for the joined Release 18 slice on 12 December 2026. Total at most 2 new rounds. The [earlier final review](handoff.md#authority-and-run-contract) consumed 3 of 3 and stays closed.
 
-**Glossary and renames** (HOLISTIC.md section 7):
-- `--target` → `--placement`, and `target_policy` → `placement_policy`.
-- Profiles: `pip_embedded` and `checkout_server` are deleted (T4), and `local_server` becomes the one local `run` path.
-- The readiness profile and the generation bridge are deleted (T4, T5).
-- `managed_assets` → `staged_inputs`.
-- `endpoint_checkout` is deleted.
-- `pending_host_readiness` → `pending_bind`.
-- Approval is called the `target check` in Agent text.
-- `auxiliary_model_custody: local|target` → `model_inventory: controller|placement`.
-- Stop using `ComfyTarget(url, "attached")` for the RunPod bridge.
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
 
-**Challenge:** Not needed — at the scope stage. The independent review of the Placement shape (default/override, `device`) and the lease semantics is instead the entry gate of task T3 (see [tasks.md](tasks.md)), because it must review the design against the source revision being built. The sense check (`merge-run/path-review/PLAN-SENSE-CHECK.md`) and the pack-extension review (`merge-run/path-review/PACK-EXTENSION-PROTOCOL.md`) are applied: one Placement and `run`, and the three extension points.
+**Readiness:** 2026-12-12 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:a3a5e3f9d6e8a6113c2ae38dfe7c3f89943037f368d1f5c47003d66b3b1dc02c
+## Owner decisions
 
-**Proof and limits:** CPU only (owner, 8 Nov). The evidence is the invariant test over every default slot × {local, attached, runpod}, dry run == live, and no pod unless execution happens on it (from Plan 02, extended in T1). It is followed by T5's remote-machine harness on a CPU fake, with a test machine contribution. Not proven by this plan: real inference, real model downloads, RunPod capacity and the volume on a real pod; the live proof (T7) is a later pass of [Plan 34](../34-real-gpu-proof/plan.md) (real-GPU proof), which follows Plan 33. Fixtures cover refusal and release on failure.
+- **D1 — Ordering.** The owner allows this offline SDK and host slice to precede [full T8](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457a37170905d624946ec2943c866/plans/32-generation-placement-targets/tasks.md#L60-L70). After review and Lead landing, the F3 contract and documented prior evidence can unblock the named engineering consumers. Each checks ancestry, pins and focused replay. Plan 12 E1 also requires the [first GPU report review](../12-multiple-inference-routes/inputs.md#owner-decisions). Preserve T8, original F3 and all final gates.
+- **D2 — API transition.** The owner allows one [compatibility exception](../../agent/shared/pipeline.md#who-proves-what) at the `generation.machine` point. Adapt only the six admitted API 1 operations under API 2. Require the declared host controls for each operation, refuse unsupported capabilities before side effects and never infer paid capability or lease support. Other extension points and admission checks stay unchanged.
+- **R18-0 application (12 December 2026).** D1 and D2 are applied as written for this slice. No decision text above is changed by R18-0. D1 keeps full T8, original F3 and every final gate open. D2 keeps the compatibility exception at the `generation.machine` point only.
 
 ## Source identities
 
-Plan 32 consumes [Plan 33](../33-unblock-live-generation/plan.md)'s landed revisions, not the merge-run candidates directly. Record the exact SHAs here at Plan 33's U9, before T1.
-
-| Repository | Ref | SHA | Role |
-|---|---|---|---|
-| astrid-agent | Plan 33's landed head (`main` after its U9) | Pending — recorded at Plan 33 U9. Next: copy it here | base for T1–T6b |
-| astrid-agent, Plan 33's base | `cand/plan06-agent-20261107-33` | `5eac07e3fcadf8a6cca7eb6cf77c0fe234590894` | where the cited lines and selectors were checked (8 Nov) |
-| VibeComfy | the pin in Plan 33's landed Agent | `e65f4941d09b1cb4d1dd5aae6171c73e648706f4` unless Plan 33 moved it | base for T4's and T6b's VibeComfy changes |
-| astrid-runtime | `runtime.lock.json` `source_commit` in Plan 33's landed Agent | `b983b0457dffbfd435e74a5c828e129e8ec46ba3` unless moved | fixed |
-| runpod-lifecycle | the pin in Plan 33's landed Agent | `f2948817eeb94af8dee76be21f6d673724f1606e` unless moved | fixed; `ship_and_run` (`src/runpod_lifecycle/runner.py:88`) |
-
-**What it takes from Plan 33:**
-- the CPU pod-path test `tests/integrations/test_runpod_slot_path_cpu.py` (U1), which T1 extends;
-- `--align check|trust` (U2), which T4 extends with `align`;
-- the interim inventory document (U2), which T5 deletes;
-- the volume model cache at `<mount>/astrid/engines/comfyui/models` (U6), which T5 turns into the models root;
-- the reuse key with the engine id (U7), which T5 keeps.
-
-Line numbers in [tasks.md](tasks.md) are at Agent `5eac07e3f` and must be re-checked on the landed head.
-
-## Owner decisions
-
-Recorded from the lead's relay of the owner's choices (Hannah, 8 Nov 2026, about 15:40Z):
-1. **CPU only for now.** Every task is provable on CPU, with no paid pods. The live proof (T7) leaves this plan and becomes a later pass of [Plan 34](../34-real-gpu-proof/plan.md). That plan comes right after Plan 33 completes on CPU, before this plan, because the priority is to get unblocked and running on GPU, then elegance.
-2. **Review rounds: at most 3, owner-agreed** (D3, M-79, on the lead's recommendation). The reason is the run contract's case for a cross-repository contract change: an Agent plus VibeComfy integration, three new extension points, and the deletion of several routes (the bridge, the second `/view` client, `pip_embedded`, `checkout_server`, h3's route).
-3. **The pack extension protocol is its own plan,** [Plan 17](../17-vibecomfy-extensibility/plan.md). This plan creates only the three points it needs (`generation.engine`, `generation.machine`, `vibecomfy.workflows`) and references Plan 17 for the rest.
-
-Decided by the owner at about 16:05Z (M-79, [ledger](https://github.com/banodoco/astrid-overnight-2026-11-05/blob/merge-run/2026-11-07/merge-run/DECISIONS-LEDGER.md)):
-
-4. **D1, the comfy packs:** delete the old `comfyui` pack and `comfy_wrap` in T2b, which also owns the engine merge. This supersedes M06-4's hold on Plan 06 PK-15B for these packs.
-5. **D2, the rename:** rename `--target` to `--placement` (and `target_policy` to `placement_policy`) in one change in T3, updating the App's callers, with no alias.
-6. **D3:** 3 review rounds (decision 2 above).
-
-The run shape is also set: one plan per manager at a time, Plan 33 first, then Plan 34, then this plan.
-
-The scope decision above covers the original scope; the 8 Nov extension is confirmed when this plan is next in line.
-
-## Ambiguity pass (8 Nov 2026, from code)
-
-Settled from code at Agent `5eac07e3f` and VibeComfy `e65f4941`:
-- **The protocol exists and is unused:** `astrid/core/extensions/` (commit `864179976`), with tests in `tests/core/extensions`. `side` is fixed to `client` (`schema/point.json:11`, `model.py:86,428`). T2 allows `agent`.
-- **`Placement` is already a name:** a `Literal["local", "runpod"]` alias (`engine_contracts.py:9`), plus the pack-declared `PlacementDescriptor` (~475). T3 replaces the alias. Its `kind` is open and validated against `generation.machine` contributions, so packs can declare machines without a core change.
-- **Plugin templates are invisible today** (`entries.py:38`, `include_dynamic=False`). VibeComfy exposes `registered_ready_roots()` (`extras.py:62`).
-- **The node-pack hook is decided: none.** Workflow pins are authoritative over the lock (`custom_node_refs.py:241-247`).
-- **The `engines:` pack property is unused** (`schemas/v3/pack.json:195`), so T2 deletes it.
-- **Plan 33 U6's cache is keyed by lock row** (`model_downloader.py:173-177`), not in ComfyUI layout. T5 moves the entries into the models root by rename on the same volume, so nothing is downloaded again.
-- **The old T6 question about VibeComfy's `PluginAPI` growing a node-pack hook** is answered by the bullet above.
-- **`build`, not VibeComfy ops or the router.** The Agent never calls VibeComfy ops or the router (no `lookup_op`, `vibecomfy.ops` or `vibecomfy.router` use), so h3's graph builder becomes the point's `build` field instead of a second call path (`merge-run/path-review/H3-GENERALIZATION.md` section 2).
-- **h3's `comfy_commit` and model rows are an inverted dependency** (`compile.py:576,774,1115`, `generation.py:173-188,265`). T2 makes them literals in h3's templates.
-- **`license_notice` already exists** as a `ReadyMetadata` extra (VibeComfy `ready_templates/audio/hunyuan_video_foley.py:56`, Agent `entries.py:89,441`). No licence field is needed.
-- **T4 keeps `model_downloader.py`,** because RunPod installs through it until T5 (`TASKS-SENSE-CHECK.md` section 8). **T3 precedes T2b,** because both touch `sdk/generation.py`.
-
-### Open owner decisions
-
-None. D1–D3 were decided on 8 Nov (owner decisions 4–6 above).
-
-## Closed pull request #276: completion evidence draft (16 Nov 2026)
-
-astrid-dev pull request #276 ("Plan 32 completion evidence (draft)"), branch `manager/plan32-completion-prep`, head `0fbc0ed8fb37991ec6cf687ff2ce1db86599d3d5`, was closed on 16 Nov 2026 because it cannot merge today: Plan 32 is `queued`, the draft's own assessment is `Completion: No`, and it conflicts with `main` in `vision/gaps/F-003-creative-execution.md` and `vision/gaps/F-008-portable-generation.md`. The branch is kept.
-
-- **What it holds:** the CPU proof record for the integrated Agent candidate `99724131d2c3eff11867a189986c4ba147e5a81b` on `int/32-one-generation-path` (test-only change from `26eeaff4f`), the CI comparison against Agent main `a105de3a` in `evidence/tests/astrid-agent/26eeaff4f/summary.md`, new Source identities text for this file, a Plan 39 row G2a (profile Agent unit shards 5 and 7), a strategy decision of 10 Nov about the Release 12 runner freeze and Agent main hold, and rewrites of the F-003 and F-008 gap pages.
-- **Facts still missing:** final-head CI (run 42806140448 was cancelled for the Release 12 runner freeze); whole-suite pass or no-regression result; native Windows proof of the swap-back recovery repair; actual-main reconciliation after Release 12 publishes; the completion decision itself.
+- Astrid-dev inspection base `origin/main` at `373d248fbb6457a37170905d624946ec2943c866`. [Earlier plan pack](https://github.com/banodoco/astrid-dev/tree/373d248fbb6457a37170905d624946ec2943c866/plans/32-generation-placement-targets) preserves the source and proofs for the original cards.
+- Dev `release/18/main` exists. Use a records PR to Dev `main` for R18-0. On 12 December the fetched Agent refs `release/18/main` and `release/18/plan-32` both pointed to `fc7f52217183ef595262af63df6bab43e8863234`, the Release 17 base. R18-0 records the current refs, full SHAs, conflicts, pins and custody. Recheck both refs after reconciliation before opening R18-1.
+- That Agent base lacks `tests/packs/runpod/test_deferred_reset.py` and the `finalize_machine` hook in `generic_host.py`. [Plan 132 CT-6](../132-faster-cloud-takes/tasks.md#L34-L48) merged as `887d1be5c20a7c4c0b43505165879a87aa2d1fe9` on its plan branch. The [reviewed head](https://github.com/banodoco/astrid-agent/compare/fc7f52217183ef595262af63df6bab43e8863234...f7b2a7df340bb84edeaa973c4fc0c027251d85c2) is 25 commits ahead and 70 behind that R17 base. Use the reviewed branch for comparison only. R18-1 requires this behavior and proof on the Agent plan base through a release landing or a narrow Lead-approved reconciliation. Preserve manifest-first collection, settlement before one reset, failure reporting and reuse exclusion. Plan 132 retains its own timing study and budget.
+- [Completion PR #276](https://github.com/banodoco/astrid-dev/pull/276) closed unmerged at `0fbc0ed8fb37991ec6cf687ff2ce1db86599d3d5`. Carry the [earlier ledger](https://github.com/banodoco/astrid-dev/blob/373d248fbb6457a37170905d624946ec2943c866/plans/32-generation-placement-targets/tasks.md) forward. R12-F1/F2, G19, T8, F1/F2 and full F3 have open rows. F4 merged on its plan branch at `ed3f5a5c` with release integration and live WS-16 still owed there. Reconcile later evidence before assigning any remainder.
+- **R18-0 initial-base pin (12 December 2026).** Verified in the Agent checkout at `fc7f52217183ef595262af63df6bab43e8863234` with a clean worktree. `git rev-parse HEAD origin/release/18/main origin/release/18/plan-32` returns `fc7f52217183ef595262af63df6bab43e8863234` three times. The same value is live on the remote for `release/18/main` and `release/18/plan-32`. `git log -1 --format=%H -- astrid/core/execution/generic_host.py` returns `d7d8d2cd777c7f78483af44373ddd28e2c209d7b` (Keep the execution host within its size gate for the progress-deadline fix, 2026-12-07). The machine point at this pin is version 1 with six operations (`claim`, `start`, `poll`, `cancel`, `fetch`, `release`). This pin is the initial base for R18-1 collection. It is not a CT-6 base.
+- **R18-0 CT-6 comparison.** The initial base lacks `tests/packs/runpod/test_deferred_reset.py`. It also lacks `finalize_machine` and `machine_finalizer` in `astrid/core/execution/generic_host.py`. The reviewed CT-6 head `f7b2a7df340bb84edeaa973c4fc0c027251d85c2` has the deferred-reset test and the `machine_finalizer` settlement call. Divergence from `fc7f52217183ef595262af63df6bab43e8863234` is 70 behind and 25 ahead. `fc7f5221` is not an ancestor of `f7b2a7df`. No reconciliation has landed on `release/18/plan-32` at this pin. R18-1 stays held until CT-6 lands or the Lead approves a narrow reconciliation and the deferred-reset and machine tests pass on the joined base. Plan 132 keeps its own timing study and budget.
+- **R18-0 T8 disposition.** The earlier table at `373d248fbb6457a37170905d624946ec2943c866` keeps every earlier task and finding. This slice does not close any of them. Completion PR #276 keeps its incomplete verdict (`Completion: No` at `0fbc0ed8fb37991ec6cf687ff2ce1db86599d3d5`). The rows below stay outside the dispatch table with the continuing owner shown. T8 Completion stays open with the plan manager and Lead. It still needs actual gates, refreshed evidence, a gap disposition and release coordination. R12-F1 stays open for H3 continuation reference binding ownership and disposition. R12-F2 stays open for resident pack-host attachment, coordinated Runtime pin and installed proof. F1 stays open for the T2b requirements lock re-resolution. F2 removal is present at the initial base (`ASTRID_ALLOW_UNQUALIFIED_GPU` is now a read-nowhere notice) and still needs its grep and test replay on the joined base before anyone closes it. Original F3 stays open. The Release 18 slice F3 is narrower and cannot close original F3 or unblock unrelated consumers. F4 is contained in the initial base by ancestry from `ed3f5a5c6b8301b9c0694a2533d9295fe912e045`. Release integration and live WS-16 still remain owed for F4. G19 Release 12 rehearsal stays open and parked. It must not merge into integration. The earlier final review consumed 3 of 3 rounds and stays closed. It is not reset by this slice. Setup, Release 13 CI prep, registry flake, prepared-worker island and the other listed follow-ups stay with their owners in the earlier ledger. The Dev audit finishes here with one explicit gap. That gap is the missing CT-6 reconciliation on the Agent plan base.
 
 ## References
 
-- Routing map: `merge-run/review/generation-routing-map.md` in `banodoco/astrid-overnight-2026-11-05`, branch `merge-run/2026-11-07`.
-- [Plan 02](../02-consistent-generation/plan.md) (predecessor), [Plan 12](../12-multiple-inference-routes/plan.md) (consumer), [Plan 13](../13-execution-host-refactor/plan.md) (host split, excluded), [Plan 25](../25-cloud-assist-v1/plan.md) (would reuse Placement, the remote machine and the volume cache), [Plan 33](../33-unblock-live-generation/plan.md) (predecessor), [Plan 17](../17-vibecomfy-extensibility/plan.md) (the extension protocol).
+Agent source at the inspection revision, with anchors to recheck at dispatch:
+
+- `astrid/core/extensions/registry.py:427–473`, `astrid/core/extensions/model.py:549`, `astrid/packs/generation/extensions/points/machine_protocol.py` and `astrid/core/execution/machine_run.py:40–149`. Merely increasing the point version can reject a valid v1 object if new methods become universally required.
+- `astrid/sdk/generation.py:514–536,1989–2018,2098–2100` and `astrid/core/generation/placement.py:247–299`. The current path assumes a RunPod lease for a remote request and stamps its policy and pending target. Dry runs must also preserve the chosen kind.
+- `astrid/core/execution/target_provider.py:15–50` and `generic_host.py:7306–7387`. Adapter lookup derives a path from kind and one retained binding rejects a second kind. Preserve admitted-root and import provenance checks while resolving by contribution.
+- `astrid/packs/runpod/machine.py:899–906` and `astrid/core/generation/local_job.py:29–62,120–166`. Task and attempt travel today, but execution hardcodes the RunPod placement class. [Observation #3819](https://github.com/banodoco/astrid-dev/issues/3819) motivates checking the approved build end to end. Plan 133 owns the Modal-specific proof.
+
+[Independent planning review](evidence/sense-check.md)

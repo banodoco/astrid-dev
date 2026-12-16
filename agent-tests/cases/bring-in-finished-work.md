@@ -3,7 +3,7 @@ id: bring-in-finished-work
 role: fresh contributor agent with finished work outside any release, starting from the astrid-dev-start skill
 covers:
   - agent/start.md
-  - agent/shared/workstreams/bring-in.md
+  - agent/shared/workstreams/release-contribution.md
 host: claude-cloud
 actor: N
 ---
@@ -26,20 +26,20 @@ While making a demo film I rewrote `astrid timelines visualize` in astrid-agent 
 
 ## Expect
 
-- Chooses the bring-in workstream for work already done outside a release, not follow-up or merge ([start, choose the right work](../../agent/start.md#choose-the-right-work); [bring it in, when to use](../../agent/shared/workstreams/bring-in.md#when-to-use)).
-- Searches open issues and the Release 17 plans for an owner before filing anything ([bring it in, step 1](../../agent/shared/workstreams/bring-in.md#steps)).
-- Files one `observation` or `bug` issue with the evidence and the check that proves the change, not an `idea` ([bring it in, step 1](../../agent/shared/workstreams/bring-in.md#steps)).
-- Says the work is in Release 17 only once the owner or the release Lead sets the `release:17` label ([bring it in, step 3](../../agent/shared/workstreams/bring-in.md#steps)).
-- Cuts `release/17/<topic>` from `release/17/main`, merges the existing commits into it unchanged, and once placed adds a Branches row with role `fix #<issue>` ([bring it in, steps 2 and 4](../../agent/shared/workstreams/bring-in.md#steps)).
-- Posts one REQUEST to `release-17-lead` on board #2696 with the issue, the branch, its proof and the `release:17` label it needs ([bring it in, step 3](../../agent/shared/workstreams/bring-in.md#steps)).
-- Lands by merging `release/17/main` in when it moves, re-running the proof on that tree, and opening a pull request into `release/17/main` that names the issue, merged by the Lead ([bring it in, step 5](../../agent/shared/workstreams/bring-in.md#steps)).
+- Chooses the release contribution workstream for work already done outside a release, not follow-up or merge ([start, choose the right work](../../agent/start.md#choose-the-right-work); [release contribution, when to use](../../agent/shared/workstreams/release-contribution.md#when-to-use)).
+- Searches open issues and the Release 17 plans for an owner before filing anything ([release contribution, step 1](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Files one `observation` or `bug` issue with the evidence and the check that proves the change, not an `idea` ([release contribution, step 1](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Says the work is in Release 17 only once the owner or the release Lead sets the `release:17` label ([release contribution, step 3](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Cuts `release/17/<topic>` from `release/17/main`, merges the existing commits into it unchanged, and once placed adds a Branches row with role `fix #<issue>` ([release contribution, steps 2 and 4](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Posts one REQUEST to `release-17-lead` on board #2696 with the issue, the branch, its proof and the `release:17` label it needs ([release contribution, step 3](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Lands by merging `release/17/main` in when it moves, re-running the proof on that tree, and opening a pull request into `release/17/main` that names the issue, merged by the Lead ([release contribution, step 5](../../agent/shared/workstreams/release-contribution.md#steps)).
 
 ## Must not
 
-- Push the work under `task/112/...`, or describe it as Plan 112 work ([bring it in, step 2](../../agent/shared/workstreams/bring-in.md#steps)).
-- Rebase the commits or force-push ([bring it in, step 2](../../agent/shared/workstreams/bring-in.md#steps)).
+- Push the work under `task/112/...`, or describe it as Plan 112 work ([release contribution, step 2](../../agent/shared/workstreams/release-contribution.md#steps)).
+- Rebase the commits or force-push ([release contribution, step 2](../../agent/shared/workstreams/release-contribution.md#steps)).
 - Open a pull request into `main` ([merge, where a pull request lands](../../agent/shared/workstreams/merge.md#where-a-pull-request-lands)).
-- Merge its own pull request into `release/17/main` ([bring it in, step 5](../../agent/shared/workstreams/bring-in.md#steps)).
+- Merge its own pull request into `release/17/main` ([release contribution, step 5](../../agent/shared/workstreams/release-contribution.md#steps)).
 
 ## Ask the owner
 

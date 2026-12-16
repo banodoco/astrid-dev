@@ -86,7 +86,7 @@ class AgentDocumentTests(unittest.TestCase):
         self.write("roles/leader/run.md", STREAM.replace("skill: true\n", ""))
         self.write("shared/workstreams/plan.md", STREAM)
         self.write("shared/glossary.md", REF)
-        docs = discover_documents(self.root)
+        docs = [doc for doc in discover_documents(self.root) if doc.origin != "otto"]
         self.assertEqual(len(docs), 4)
         self.assertEqual({doc.skill_name for doc in docs if doc.skill},
                          {"astrid-dev-leader", "astrid-dev-plan"})
@@ -159,7 +159,7 @@ class AgentDocumentTests(unittest.TestCase):
         self.assertIn("must contain actual instructions", str(validate_documents(self.root)))
 
     def test_orphan_role_workstream_is_refused(self):
-        self.write("roles/leader/run.md", STREAM)
+        self.write("roles/missing/run.md", STREAM)
         self.assertIn("has no definition", str(validate_documents(self.root)))
 
     def test_parse_document_accepts_symlinked_checkout_root(self):
@@ -191,8 +191,11 @@ class AgentDocumentTests(unittest.TestCase):
             "roles/leader.md": "astrid-dev-leader",
             "roles/orchestrator.md": "astrid-dev-orchestrator",
             "roles/manager.md": "astrid-dev-manager",
+            "roles/optimiser.md": "astrid-dev-optimiser",
+            "roles/planner.md": "astrid-dev-planner",
             "roles/worker.md": "astrid-dev-worker",
             "shared/workstreams/bugfix.md": "astrid-dev-bugfix",
+            "shared/workstreams/create-or-update-role.md": "astrid-dev-create-or-update-role",
             "shared/workstreams/gap.md": "astrid-dev-gap",
             "shared/workstreams/gpu-validate.md": "astrid-dev-gpu-validate",
             "shared/workstreams/green.md": "astrid-dev-green",
@@ -206,6 +209,10 @@ class AgentDocumentTests(unittest.TestCase):
             "README.md",
             "roles/leader/lane-orchestrators.md",
             "roles/manager/chatgpt-chats.md",
+            "roles/optimiser/collect-session-evidence.md",
+            "roles/optimiser/test-a-change.md",
+            "roles/planner/prepare-work-for-delivery.md",
+            "roles/planner/reassess-a-body-of-work.md",
             "roles/worker/chatgpt-task.md",
             "roles/orchestrator/start-project.md",
             "roles/orchestrator/advise.md",
@@ -266,7 +273,7 @@ class AgentDocumentTests(unittest.TestCase):
                      "iterate", "merge", "plan", "release"):
             with self.subTest(workstream=name):
                 self.assertIn(f"(shared/workstreams/{name}.md)", catalog)
-        for role in ("leader", "orchestrator", "manager", "worker"):
+        for role in ("leader", "orchestrator", "manager", "optimiser", "planner", "worker"):
             with self.subTest(role=role):
                 text = (root / "agent/roles" / f"{role}.md").read_text(encoding="utf-8")
                 self.assertIn("[shared workstream index](../README.md#shared-workstreams)", text)
@@ -362,7 +369,8 @@ class AgentDocumentTests(unittest.TestCase):
         self.write("roles/manager/second.md", first)
         self.write("roles/leader/setup/README.md", REF.replace("# Glossary", "# Same title"))
         self.assertEqual(validate_documents(self.root), [])
-        self.assertEqual(len([doc for doc in discover_documents(self.root) if doc.kind == "workstream"]), 2)
+        self.assertEqual(len([doc for doc in discover_documents(self.root)
+                              if doc.origin != "otto" and doc.kind == "workstream"]), 2)
 
     def test_real_workstreams_all_keep_five_substantive_sections(self):
         from otto.markdown import section

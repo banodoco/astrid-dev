@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** session `session_011EzfVz36HWvaAAYCWA8ow8` (`p118-host`), hosting the Codex manager `p118-manager-1`; requested by the owner on 1 December 2026
+**Owner:** owner for RC-9; `p118-host` and `p118-manager-1` completed RC-8 and are retired. Requested by the owner on 1 December 2026
 
 **Estimate:** About 2 to 2.5 engineering days after the sense check and the owner's trim (D9): skeleton 0.25, template 0.25, start, loop and gates 0.5, stages 1–3 0.5, stages 4–6 0.5, stages 7–10 0.25, join and cold read 0.25, the two end reviews with their fixes 0.5. The owner's proving run is separate and not counted.
 
