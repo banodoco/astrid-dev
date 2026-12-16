@@ -56,6 +56,7 @@ class Job:
     also: tuple = ()  # One job per other repository of a card that spans several (the grant's `also`).
     reserved: bool = False  # A first start under the holder's own reservation: claimed already, never started.
     proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
+    recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
 
     @property
     def repositories(self):
@@ -764,7 +765,8 @@ def record(state_dir, job, status, *, child=None, **fields):
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
                  repo=spec.repo, paths=(child or job).paths, board=spec.board_url, status=status,
                  plan_branch=spec.plan_branch, model=job.model, effort=job.effort, claims_left=spec.claims_left,
-                 transport="native" if job.native else "cli", provider=job.provider,
+                 transport="native" if job.native else "cli", provider=job.provider, recovery=job.recovery,
+                 runner=modal.runner_identity(),
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
     if job.managed_profile:
@@ -1287,7 +1289,9 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             free_window(job.timeout_seconds)
         if holder is job:
             acknowledge(job, sha)
-        record(state_dir, holder, "RUNNING", child=child, base_sha=sha)
+        # The spend ledger this attempt reserves: a runner that dies leaves its reservation open there.
+        ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
+        record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
     def guard_push():
         check_holder(job)
         if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
@@ -1545,6 +1549,13 @@ def queue(args, permit=None, *, snapshot=None):
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
     active = [r for r in local if r["status"] in ACTIVE]
     spent = spent_deliveries(local)
+    for r in [r for row in local for r in attempt_rows(row)]:
+        if r["status"] == "RUNNING" and dead_runner(r):
+            note = (f"DEAD [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone; "
+                    + ("an execution pass resumes its proof" if "head_sha" in r
+                       else "the next pass records DIED and frees its paths"))
+            if note not in result["attention"]:
+                result["attention"].append(note)
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
@@ -1565,7 +1576,7 @@ def queue(args, permit=None, *, snapshot=None):
         print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
     limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
               reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
-                               result["attention"]) if permit is not None else ())
+                               result["attention"], local) if permit is not None else ())
     if snapshot is not None:
         snapshot.limits = limits
     result["candidates"] = admissions(lines, *limits)
@@ -1621,24 +1632,37 @@ def card_route(ws, number, card):
 
 # A holder the board still holds that no start has acknowledged (`task ready --lane`, `task ready --free`).
 UNSTARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: none base: none state: unstarted act-on: \S+")
+# The same holder once a start acknowledged its chat and base: `active`, `stale` or `nudged`.
+STARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: (\S+) base: (\S+) state: (?:active|stale|nudged) act-on: \S+")
+# Board states a holder may show once its dead runner's receipt is DIED: its start was acknowledged
+# (`active`, `stale` or `nudged`), or that acknowledgement never reached the board (`unstarted`).
+STARTED_STATES = {"unstarted", "active", "stale", "nudged"}
 
 
-def reserved_starts(permit, lines, ws, ember, plan, attention):
+def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
     """(plan, card, admission) of each holder that never started and that its card's grant names
     (`holder`), or that a `grant_ready` permit derives: the pass then starts it under that
     reservation. `ember` is the lane's Ember switch: the card keeps the admission its route gets as
-    a new card, and a landing card stays with the orchestrator."""
+    a new card, and a landing card stays with the orchestrator.
+
+    A holder the board shows as started is admitted the same way once when its runner died
+    (`recover_runners` left its receipt DIED, `local`) and its grant names it: the same holder
+    recovers under its open reservation, not as a new delivery."""
     found = []
     for line in lines:
-        m = UNSTARTED.fullmatch(line)
+        m = UNSTARTED.fullmatch(line) or STARTED.fullmatch(line)
         if not m or (plan and int(m[1]) != plan):
             continue
         grant = permit["cards"].get(f"{m[1]}/{m[2]}")
-        # An explicit grant starts the board's holder only when it names it; a derived grant takes
-        # the reservation the board holds (`ready_grant`).
-        derived = f"{m[1]}/{m[2]}" not in permit["cards"] and permit.get("grant_ready") is True
-        if not derived and (not isinstance(grant, dict) or grant.get("holder") != m[3]):
-            continue
+        named = isinstance(grant, dict) and grant.get("holder") == m[3]
+        if len(m.groups()) == 3:
+            # An explicit grant starts the board's holder only when it names it; a derived grant takes
+            # the reservation the board holds (`ready_grant`).
+            derived = f"{m[1]}/{m[2]}" not in permit["cards"] and permit.get("grant_ready") is True
+            if not derived and not named:
+                continue
+        elif "none" in m.group(4, 5) or not named or not recoverable(local, m[3]):
+            continue  # Started: only a holder whose dead runner's receipt is DIED recovers.
         if landing_card(ws, m[1], m[2]):
             note = f"LANDING [{m[1]}] {m[2]} stays with the orchestrator; the dispatcher never starts a landing card"
             if note not in attention:
@@ -1651,6 +1675,80 @@ def reserved_starts(permit, lines, ws, ember, plan, attention):
 
 
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
+DIED = "DIED"  # Terminal: its runner is gone. Not active, so its paths and later attempts are free.
+
+
+def dead_runner(row) -> bool:
+    """Whether the pass that wrote a non-terminal receipt is gone (`glm_runner.runner_gone`). A
+    receipt from before runners named themselves cannot be judged and is never dead."""
+    return modal.runner_gone(row.get("runner"))
+
+
+def recoverable(local, holder):
+    """Whether `holder` may recover once under its open reservation: its receipt is DIED from a
+    first start, not from an earlier recovery."""
+    row = next((r for r in local if r["holder"] == holder), None)
+    return bool(row) and row["status"] == DIED and not row.get("recovery")
+
+
+def release_dead_worktree(clone, branch, base_sha):
+    """Free `branch` from the checkout of a worker whose runner is gone, so its holder or a retry can
+    create it again. A checkout the worker left exactly at its base is removed as the runner itself
+    would remove it. Any other, holding uncommitted or unpushed work, is kept where it is and only
+    detached from the branch; its path is returned for the receipt."""
+    def git(*args, cwd):
+        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120)
+
+    listed = git("worktree", "list", "--porcelain", cwd=clone)
+    match = re.search(rf"worktree (\S+)\nHEAD (\S+)\nbranch refs/heads/{re.escape(branch)}\n", listed.stdout)
+    if not match:
+        return ""
+    path, head = match[1], match[2]
+    if head == base_sha and not git("status", "--porcelain", cwd=path).stdout.strip():
+        if not git("worktree", "remove", path, cwd=clone).returncode:
+            git("update-ref", "-d", f"refs/heads/{branch}", base_sha, cwd=clone)
+            return ""
+    git("update-ref", "--no-deref", "HEAD", head, cwd=path)
+    git("update-ref", "-d", f"refs/heads/{branch}", head, cwd=clone)
+    return path
+
+
+def recover_runners(folder, base_dir):
+    """Record DIED for every receipt whose runner is gone before a terminal one was written.
+
+    A pass that dies mid-worker leaves a RUNNING receipt, so its claimed paths stay reserved and
+    every later attempt on its holder is held; a DeepSeek or GLM attempt also leaves its ledger
+    reservation open. Run under the admission lock once the runner's process is gone: the receipt
+    becomes terminal DIED, the holder's open ledger attempts are settled at their reserve (an
+    unknown charge is booked at the reserve, R61/R68), and its checkout no longer holds the task
+    branch. The same holder may then recover once under its open reservation (`reserved_start`), or
+    a retry may start. A receipt that had reached its proof handoff keeps its pushed work for the
+    pass to resume that proof (`resume_proof`), so it is left alone here. Returns the recovered
+    plan/card keys, each once."""
+    recovered = []
+    for receipt in receipts(folder):
+        dead = [r for r in attempt_rows(receipt) if r["status"] == "RUNNING" and "head_sha" not in r
+                and dead_runner(r)]
+        if not dead:
+            continue
+        for row in dead:
+            again = bool(row.get("recovery"))
+            changes = dict(status=DIED, reason=f"runner {row['runner']['pid']} is gone and left no terminal receipt",
+                           action=(f"{receipt['holder']} died again after its recovery; release it on the board "
+                                   "and grant retry_after" if again else
+                                   f"Grant holder {receipt['holder']} for one recovery under its open reservation, "
+                                   "or release it and grant retry_after."),
+                           updated=datetime.now(timezone.utc).isoformat())
+            retained = release_dead_worktree(base_dir / row["repo"].split("/")[1], f"task/{row['plan']}/{row['card']}",
+                                             row.get("base_sha", ""))
+            if retained:
+                changes.update(worktree=retained, action=changes["action"] + f" Unpushed work is kept in {retained}.")
+            if row.get("ledger"):
+                changes["ledger_settled"] = modal.recover_dead(Path(row["ledger"]), receipt["holder"])
+            row.update(changes)
+        save(folder / (receipt["holder"] + ".json"), receipt)
+        recovered.extend(f"{r['plan']}/{r['card']}" for r in dead)
+    return list(dict.fromkeys(recovered))
 
 
 NATIVE_WAIT_ALERT = timedelta(minutes=15)
@@ -1932,13 +2030,13 @@ def prepare(key, admission, permit, args):
     tip, base = start_point(grant, clone, spec, ctx, retry)
     board = dev._dev_board(ctx)
     chain = dev._dev_holder_chain(ctx, board, card)
-    number = 1
+    number, recovery = 1, 0
     if retry is not None:
         number = retry_number(ctx, board, key, chain, retry, args.state_dir)
         if retained(clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
     elif reserved is not None:
-        reserved_start(ctx, board, key, chain, reserved, args.state_dir)
+        recovery = reserved_start(ctx, board, key, chain, reserved, args.state_dir)
     elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
     fork = fork_point(grant, clone, spec, tip, base, retry, integrate) if tip else ""
@@ -1961,7 +2059,8 @@ def prepare(key, admission, permit, args):
                             child_fork, card_timeout(grant), permit.get("managed_profile", "")))
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
                proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
-               card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue)
+               card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
+               recovery)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -2045,7 +2144,12 @@ def retry_number(ctx, board, key, chain, prior, state_dir):
 def reserved_start(ctx, board, key, chain, holder, state_dir):
     """A first start under `holder`'s own reservation (the grant's `holder`): the card's last and
     still-open holder on the board, one no worker of this state directory ever started, and no
-    earlier holder of the card still active. Everything else refuses as a retry would."""
+    earlier holder of the card still active. Everything else refuses as a retry would.
+
+    The one recovery of a holder whose runner died is the same start: its receipt is DIED
+    (`recover_runners`) and its reservation is still open. The board may then show the holder as
+    started, since that earlier start was acknowledged. Returns the number of same-holder
+    recoveries before this start."""
     plan, card = key.split("/")
     if not isinstance(holder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", holder):
         raise ValueError("holder must name the reserved holder, e.g. timeline-fit-136-SWN-5b-e1")
@@ -2053,15 +2157,21 @@ def reserved_start(ctx, board, key, chain, holder, state_dir):
         raise ValueError("holder must name the card's last holder on the board")
     if dev._dev_open_reservation(ctx, board, card) != holder:
         raise ValueError(f"the board no longer holds {card} for {holder}; claim it again before a first start")
+    target = state_dir / (holder + ".json")
+    died = json.loads(target.read_text()) if target.exists() else {}
+    if died.get("status") == DIED and died.get("recovery"):
+        raise ValueError(f"{holder} died again after its recovery; release it on the board and grant retry_after")
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
                                     board_orchestrators(ctx), None)
-    if not any(s["card"] == card and s["holder"] == holder and s["state"] == "unstarted" for s in states):
+    expected = STARTED_STATES if died.get("status") == DIED else {"unstarted"}
+    if not any(s["card"] == card and s["holder"] == holder and s["state"] in expected for s in states):
         raise ValueError(f"{holder} already started on the board; reconcile that attempt before any retry")
     for row in receipts(state_dir):
         if ((row["plan"], row["card"]) != (plan, card) or row["status"] not in ACTIVE
                 or row["holder"] == holder and never_started(row)):
             continue
         raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a first start")
+    return int(died.get("status") == DIED)
 
 
 def retry_fork(clone, spec, tip, base):
@@ -2409,7 +2519,10 @@ def resume_proof(args, permit, holder):
         except BlockingIOError:
             return  # The worker is still persisting its initial poll.
         row = json.loads((folder / (holder + ".json")).read_text())
-        if row["status"] not in PROOF_STATES:
+        # A runner that died right after its proof handoff dispatched nothing yet: the next pass
+        # polls that proof from the start instead of sending another author.
+        resumed = row["status"] == "RUNNING" and "head_sha" in row and dead_runner(row)
+        if row["status"] not in PROOF_STATES and not resumed:
             return
         key = f"{row['plan']}/{row['card']}"
         grant = permit["cards"].get(key)
@@ -2435,7 +2548,7 @@ def resume_proof(args, permit, holder):
                                clone=args.base_dir / spec.repo.split("/")[1], row=state,
                                store=child_store(folder, job, repo)))
         return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
-                          lambda: authorize_refresh(args, permit, job.spec), others=others)
+                          lambda: authorize_refresh(args, permit, job.spec), others=others, initial=resumed)
 
 
 def proof_job(permit, holder, row, part, spec, grant=None):
@@ -2466,7 +2579,8 @@ def proof_job(permit, holder, row, part, spec, grant=None):
                 or not runner.automatic_focus(spec.repo, row["branch"])
                 or row["run_id"] is not None or row["run_url"] is not None):
             raise ValueError("inconsistent automatic proof lookup")
-    elif row["status"] != "DISPATCHING" and (
+    # A RUNNING receipt is one whose runner died between its proof handoff and the first poll.
+    elif row["status"] not in ("DISPATCHING", "RUNNING") and (
             type(row["run_id"]) is not int or row["run_id"] <= 0
             or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
         raise ValueError("missing or inconsistent dispatch receipt")
@@ -2674,12 +2788,20 @@ def tick(args):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         raw = (args.execute or args.preflight).read_bytes()
         current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        # A worker's pass that died leaves no terminal receipt of its own: record it before this
+        # pass reads any holder, so its paths are free and its holder may recover.
+        recovered = recover_runners(folder, args.base_dir)
+        for key in recovered:
+            print(f"RECOVERED {key}", file=sys.stderr, flush=True)
         permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
+        report["recovered"] = recovered
         accepting = any("accept_sha" in g for g in permit["cards"].values())
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
-                   and r["status"] in PROOF_STATES
+                   and (r["status"] in PROOF_STATES
+                        # Its runner died between the proof handoff and the first poll.
+                        or r["status"] == "RUNNING" and "head_sha" in r and dead_runner(r))
                    and (f"{r['plan']}/{r['card']}" in permit["cards"] or permit.get("grant_ready") is True)
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
@@ -2715,6 +2837,7 @@ def tick(args):
         integrations = integrate_ready(args, permit, report) if accepting else []
         if args.execute and (integrations or any(p["status"] != "PROOF_PENDING" for p in proofs)):
             report = queue(args, permit, snapshot=snapshot)
+            report["recovered"] = recovered
         if proofs:
             report["proofs"] = proofs
         if integrations:
@@ -2885,6 +3008,8 @@ def main():
                 binding = read_binding(args.state_dir, row)
                 if binding:
                     row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
+                if row["status"] == "RUNNING" and dead_runner(row):
+                    row["runner"] = "gone"
             report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
         elif args.inspect:
             report = inspect_scope(args)
@@ -2911,7 +3036,7 @@ def main():
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                   **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                            "integrations", "auto_granted") if k in report}))
+                                            "integrations", "auto_granted", "recovered") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 

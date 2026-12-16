@@ -1790,6 +1790,187 @@ class TaskDispatchTests(unittest.TestCase):
         job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
         self.assertEqual((job.holder, job.reserved), (minted, True))
 
+    # Gap: a worker's pass that died left a RUNNING receipt, its paths reserved and its ledger open.
+
+    def dead_running(self, job, ledger=None, **fields):
+        """`job`'s RUNNING receipt, with its open ledger reservation when `ledger` is given, written
+        by a process that has since exited: its runner is gone and it wrote nothing terminal."""
+        code = ("import dataclasses, json, sys; from pathlib import Path; sys.path.insert(0, %r)\n"
+                "import test_ember_runner as fixtures, glm_runner, task_dispatch as d\n"
+                "job, ledger, state, fields = json.loads(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), json.loads(sys.argv[4])\n"
+                "spec = dataclasses.replace(fixtures.EmberRunnerTests()._spec(), claims_left=job.pop('claims_left'))\n"
+                "if ledger:\n"
+                "    glm_runner.reserve_attempt(Path(ledger), 50, 10, job['holder'], route='deepseek-flash')\n"
+                "d.record(state, d.Job(spec, job['holder'], 'muse', d.runner.DEFAULT_MODEL, None, tuple(job['paths']),\n"
+                "                      recovery=job['recovery'],\n"
+                "                      modal_binding={'ledger': ledger, 'ceiling': 50, 'reserve': 10} if ledger else None),\n"
+                "         'RUNNING', **dict({'base_sha': 'a' * 40}, **fields))\n"
+                ) % str(Path(__file__).resolve().parent)
+        subprocess.run([sys.executable, "-c", code,
+                        json.dumps(dict(holder=job.holder, paths=job.paths, recovery=job.recovery,
+                                        claims_left=job.spec.claims_left)),
+                        str(ledger or ""), str(self.args.state_dir),
+                        json.dumps(dict(fields, **({"ledger": str(ledger)} if ledger else {})))],
+                       check=True, capture_output=True, env=dict(os.environ, MODAL_PROXY_TOKEN="fixture"))
+
+    def test_a_dead_runner_is_recorded_died_its_ledger_settled_and_its_paths_freed(self):
+        """Steerable Motion PK-1 and Fixes S35-2dL (16 Dec): a DeepSeek worker's pass died, its
+        receipt stayed RUNNING and blocked the next card by reserved path overlap, and its ledger
+        reservation stayed open. The next pass records DIED before it admits anything."""
+        state = self.args.state_dir
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        holder = "dependable-125-RS1.18-e1"
+        self.dead_running(replace(self.job, holder=holder), ledger)
+        live = replace(self.job, holder="dependable-125-R1.2-e1", spec=replace(self.spec, card="R1.2"),
+                       paths=("docs/other",))
+        d.record(state, live, "RUNNING")
+        self.assertIn(d.receipts(state)[0]["status"], d.ACTIVE)
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=10.0, uncertain=[]))
+        self.stub(d, "current")
+        # The next card writes the same path: it starts once the dead holder's receipt is terminal.
+        other = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        self.report["candidates"] = [("125", "R1.1", "EMBER")]
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", other)
+        self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="BLOCKED", card=job.spec.card))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual(err.getvalue().splitlines(), ["RECOVERED 125/RS1.18"])
+        self.assertEqual((report["recovered"], report["skipped"]), (["125/RS1.18"], []))
+        run.assert_called_once()
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        died, running = rows[holder], rows[live.holder]
+        self.assertEqual((died["status"], running["status"]), ("DIED", "RUNNING"))  # A live runner is left alone.
+        self.assertEqual(rows[other.holder]["status"], "CLAIMED")  # The next card was admitted.
+        self.assertRegex(died["reason"], r"^runner \d+ is gone and left no terminal receipt$")
+        self.assertIn(f"Grant holder {holder} for one recovery under its open reservation", died["action"])
+        attempt, = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual(died["ledger_settled"], [dict(attempt=attempt, label=holder, charge=10.0)])
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=10.0, reserved=0.0, uncertain=[]))
+        record = json.loads(d.modal.exit_record(ledger, attempt).read_text())
+        self.assertEqual((record["status"], record["exit"]), ("DIED", None))
+        self.assertNotIn("DIED", d.ACTIVE)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), [])  # Nothing is recovered twice.
+
+    def test_the_same_holder_recovers_once_under_its_open_reservation(self):
+        """A DIED receipt admits one more start under the same holder, never a new delivery; the dead
+        worker's checkout keeps its unpushed work but no longer holds the task branch."""
+        holder = self.reserved_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        main = self.git("rev-parse", "main")
+        self.dead_running(replace(self.job, holder=holder), base_sha=main)
+        self.git("fetch", "-q", "origin", cwd=clone)
+        retained = state / "worktrees" / "dead"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(retained.resolve()), "origin/main",
+                 cwd=clone)
+        (retained / "inputs.md").write_text("unpushed work\n")
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual(died["worktree"], str(retained.resolve()))
+        self.assertIn(f"Unpushed work is kept in {retained.resolve()}.", died["action"])
+        self.assertEqual((retained / "inputs.md").read_text(), "unpushed work\n")
+        for cwd, args in ((clone, ("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18")),
+                          (retained, ("symbolic-ref", "-q", "HEAD"))):
+            with self.subTest(cwd=cwd), self.assertRaises(subprocess.CalledProcessError):
+                self.git(*args, cwd=cwd)
+        # The board shows the holder as started: its grant admits it once, with the DIED receipt.
+        self.stub(d, "landing_card", False)
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: x |\n"))
+        started = f"HELD [125] RS1.18 by {holder} chat: ember:{holder} base: {main} state: stale act-on: 99"
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)),
+                         [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], []), [])
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="stale",
+                                            chat=f"ember:{holder}", base=main)]
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base), (holder, True, 1, main))
+        # A retry under the next holder is not held by the DIED receipt either.
+        self.held.return_value = None  # Once the board has released the holder.
+        retry = d.prepare("125/RS1.18", "EMBER", dict(self.permit, cards={
+            "125/RS1.18": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback",
+                               retry_after=holder)}), self.args)
+        self.assertEqual((retry.holder, retry.reserved, retry.recovery), ("dependable-125-RS1.18-e2", False, 0))
+        self.held.return_value = holder
+        self.assertEqual(d.record(state, job, "CLAIMED")["recovery"], 1)
+        # The recovery dies too: the same holder recovers no further.
+        self.dead_running(replace(self.job, holder=holder, recovery=1), base_sha=main)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        self.assertIn(f"{holder} died again after its recovery; release it on the board and grant retry_after",
+                      d.receipts(state)[0]["action"])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)), [])
+        with self.assertRaisesRegex(ValueError, "died again after its recovery"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
+        self.retry_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        main = self.git("rev-parse", "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        clean = state / "worktrees" / "clean"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(clean.resolve()), "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        self.assertFalse(clean.exists())
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18", cwd=clone)
+        kept = state / "worktrees" / "kept"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(kept.resolve()), "origin/main", cwd=clone)
+        (kept / "inputs.md").write_text("half done\n")
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), str(kept.resolve()))
+        self.assertEqual((kept / "inputs.md").read_text(), "half done\n")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=kept), main)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("symbolic-ref", "-q", "HEAD", cwd=kept)
+
+    def test_a_runner_that_died_after_its_proof_handoff_has_its_proof_resumed(self):
+        """The work is pushed and the handoff is recorded, but no proof was dispatched: the next
+        execution pass polls that proof instead of recording DIED or sending another author."""
+        permit = self.grant_ready()
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        base, head = "a" * 40, "b" * 40
+        fields = dict(worker_base=base, worker_sha=head, base_sha=base, ack_base=base, head_sha=head,
+                      branch="task/125/RS1.18", selectors="test_check_docs.py",
+                      workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                      proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        holder = "dependable-125-RS1.18-e1"
+        poll = self.stub(d, "proof_step", dict(status="PROOF_PENDING", proof_state="active"))
+        # A live runner polls its own proof: nothing resumes under it.
+        d.record(self.args.state_dir, job, "RUNNING", **fields)
+        self.assertIsNone(d.resume_proof(self.args, permit, holder))
+        poll.assert_not_called()
+        self.dead_running(job, **fields)
+        self.use_mode("execute").write_text(json.dumps(permit))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(status="PROOF_PENDING", proof_state="active")])
+        self.assertTrue(poll.call_args.kwargs["initial"])
+        self.assertEqual((poll.call_args.args[0].holder, poll.call_args.args[3]["status"]), (holder, "RUNNING"))
+        self.assertEqual(report["recovered"], [])
+
+    def test_status_and_preview_name_a_receipt_whose_runner_is_gone(self):
+        state = self.args.state_dir
+        self.dead_running(replace(self.job, holder="dependable-125-RS1.18-e1"))
+        live = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        d.record(state, live, "RUNNING")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(sys, "argv", ["task_dispatch.py", "--status",
+                                                                         "--state-dir", str(state)]):
+            self.assertEqual(d.main(), 0)
+        rows = {r["holder"]: r for r in json.loads(out.getvalue())["receipts"]}
+        self.assertEqual(rows["dependable-125-RS1.18-e1"]["runner"], "gone")
+        self.assertEqual(rows[live.holder]["runner"]["pid"], os.getpid())
+        self.empty_lane([125], [[]])
+        self.assertIn("DEAD [125] RS1.18: the runner of dependable-125-RS1.18-e1 is gone; the next pass "
+                      "records DIED and frees its paths", d.queue(self.args)["attention"])
+
     def test_a_rerun_refuses_a_changed_permit_or_brief(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
         environ.start()

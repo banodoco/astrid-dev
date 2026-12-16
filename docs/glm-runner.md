@@ -21,14 +21,17 @@ python3 scripts/glm_runner.py run \
   --output <final message file> --events <raw event file>
 python3 scripts/glm_runner.py status --ledger <lane ledger file>
 python3 scripts/glm_runner.py reconcile --ledger <lane ledger file> --attempt <id> --charge <USD> --note <bill reference>
+python3 scripts/glm_runner.py recover --ledger <lane ledger file>
 ```
 
-Exit codes: `0` success, `1` the agent failed (charge settled), `3` refused by the ledger before launch, `4` charge uncertain.
+Exit codes: `0` success, `1` the agent failed (charge settled), `3` refused by the ledger before launch, `4` charge uncertain, `128 + <signal number>` when a stop signal ended the attempt (charge uncertain).
 
 ## Ledger and reservations
 
 - **One ledger per lane.** Keep it outside the checkout and on the host that owns the lane's dispatch. The lane's approved cap is `--ceiling`. Two lanes never share a file.
 - **Reserve before launch.** Each attempt reserves `--reserve` (default USD 10) under a file lock. The runner refuses to start if settled spend plus open reservations plus this one would pass the ceiling.
 - **Settle from usage.** Kimi and Qwen use the four catalog rates. GLM and the provisional DeepSeek ledger use the approved rates for reported usage, input, cached and cache-write tokens at USD 1.40 per million, output at USD 4.40 per million.
-- **Hold on doubt.** A timeout, a crash or missing usage leaves the charge uncertain. Every later attempt on that ledger is refused until someone records the actual charge from the provider's bill with `reconcile`. Never retry an uncertain attempt.
+- **Hold on doubt.** A timeout, a crash or missing usage leaves the charge uncertain. Every later attempt on that ledger is refused until someone records the actual charge from the provider's bill with `reconcile`. Never retry an uncertain attempt. `reconcile` also settles an attempt still `reserved` because its runner never settled it.
+- **Exit records.** Every way an attempt ends writes `<ledger>.exits/<attempt>.json` beside the ledger: exit code, end time, the usage if known, and the signal or error for an interrupted one. A stop signal ends the attempt through the runner, so omp is stopped and the record is still written. A runner that is killed leaves none.
+- **Dead runners.** Each reservation names the process that made it. `recover` settles at the reserve each attempt whose charge is still open and whose runner is gone with no exit record, writes its record as `DIED`, and prints one `RECOVERED <label>` line: an unknown charge is booked at the reserve (R61/R68), so the ceiling accounts for it and no later attempt is held. An open attempt from before reservations named a runner is printed as `UNVERIFIED`; settle it by hand with `reconcile`.
 - **Isolation.** Each attempt gets a fresh HOME and agent directory, and a minimal environment that carries the Modal key and proxy settings only. Stdin is closed, and the attempt's time limit defaults to 45 minutes.

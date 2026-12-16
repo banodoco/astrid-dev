@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import time
 import threading
 import unittest
 from pathlib import Path
 from unittest import mock
+import contextlib
+import io
+from signal import SIGTERM
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
@@ -232,6 +237,141 @@ class GlmRunnerTests(unittest.TestCase):
         self.assertEqual(result.exit_code, 0)
         self.assertEqual(self.totals()["uncertain"], [])
         self.assertGreater(self.totals()["settled"], 0)
+
+    def exits(self):
+        """Every attempt's exit record, in ledger order."""
+        return [json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+                for attempt in json.loads(self.ledger.read_text())["attempts"]]
+
+    def test_every_exit_writes_its_record_beside_the_ledger(self):
+        self.assertEqual(self.run_cli(), 0)
+        record, = self.exits()
+        self.assertEqual((record["exit"], record["timed_out"], record["charge"]), (0, False, 0.0316))
+        self.assertEqual(record["usage"], {"input": 2000, "output": 4000, "cacheRead": 8000, "cacheWrite": 0})
+        self.assertEqual(record["models"], [glm_runner.default_model("glm")])
+        self.assertRegex(record["ended"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(record["attempt"], next(iter(json.loads(self.ledger.read_text())["attempts"])))
+        # An agent that fails, a timeout and a runner error each record how they ended.
+        self.assertEqual(self.run_cli(mode="fail"), 1)
+        self.assertEqual(self.run_cli("--timeout", "1", mode="sleep"), 4)
+        timed_out_attempt = self.totals()["uncertain"][0]
+        glm_runner.reconcile(self.ledger, timed_out_attempt, 0.5, "billed")
+        with mock.patch.object(glm_runner, "run_omp", side_effect=RuntimeError("launch")):
+            with self.assertRaisesRegex(RuntimeError, "launch"):
+                glm_runner.run_with_ledger(self.worktree, "reply OK", "https://example.invalid/v1",
+                                           glm_runner.default_model("glm"), 10, self.ledger, 100.0, 10.0, "card-x1",
+                                           omp=str(self.omp))
+        rows = json.loads(self.ledger.read_text())["attempts"]
+        error, = self.totals()["uncertain"]
+        self.assertEqual(rows[error]["note"], "runner error: RuntimeError")
+        failed = next(a for a in rows if rows[a]["note"] == "exit 2")
+        failed, timed_out, error = (json.loads(glm_runner.exit_record(self.ledger, a).read_text())
+                                    for a in (failed, timed_out_attempt, error))
+        self.assertEqual((failed["exit"], failed["timed_out"]), (2, False))
+        self.assertEqual((timed_out["exit"], timed_out["timed_out"], timed_out["usage"]), (None, True, None))
+        self.assertEqual((error["exit"], error["error"], error["signal"], error["usage"]), (None, "RuntimeError", None, None))
+        self.assertEqual(self.totals(), dict(settled=0.5632, reserved=10.0, uncertain=[error["attempt"]]))
+
+    def test_a_stop_signal_ends_the_attempt_through_the_runner(self):
+        """SIGTERM once killed the runner where it stood: omp kept running and the reservation stayed
+        open. It now ends the attempt, which stops omp, settles the reservation and records the signal."""
+        sleeping = self.tmp / "omp-sleep"
+        sleeping.write_text("#!/usr/bin/env python3\nimport json, os, time\nfrom pathlib import Path\n"
+                            "agent = Path(os.environ['PI_CODING_AGENT_DIR'])\n"
+                            "model, = json.loads((agent / 'models.yml').read_text())['providers']['modal']['models']\n"
+                            f"Path({str(self.seen)!r}).write_text(json.dumps({{'pid': os.getpid(), 'model': model['id']}}))\n"
+                            "time.sleep(60)\n")
+        sleeping.chmod(0o755)
+        runner = subprocess.Popen([sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), "run",
+                                   "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
+                                   "--ledger", str(self.ledger), "--ceiling", "100", "--label", "card-x1",
+                                   "--output", str(self.tmp / "final.txt"), "--omp", str(sleeping),
+                                   "--timeout", "60"], env=os.environ.copy(), stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline and not self.seen.exists():
+                time.sleep(0.02)
+            self.assertTrue(self.seen.exists(), "omp never started")
+            worker = json.loads(self.seen.read_text())
+            self.assertEqual(glm_runner.ledger_totals(json.loads(self.ledger.read_text()))["reserved"], 10.0)
+            runner.send_signal(SIGTERM)
+            self.assertEqual(runner.wait(timeout=20), 128 + SIGTERM)
+        finally:
+            if runner.poll() is None:
+                runner.kill()
+                runner.wait(timeout=5)
+            stopped = runner.stderr.read()
+            runner.stderr.close()
+        self.assertIn("STOPPED: SIGTERM", stopped)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(worker["pid"], 0)  # omp stopped with the runner; nothing keeps spending.
+        attempt, = json.loads(self.ledger.read_text())["attempts"]
+        self.assertEqual(self.totals(), dict(settled=0.0, reserved=10.0, uncertain=[attempt]))
+        self.assertIn("runner stopped by SIGTERM", json.loads(self.ledger.read_text())["attempts"][attempt]["note"])
+        record, = self.exits()
+        self.assertEqual((record["signal"], record["error"], record["exit"], record["usage"]),
+                         ("SIGTERM", "RunnerStopped", None, None))
+        self.assertFalse((self.tmp / "final.txt").exists())
+
+    def reserve_elsewhere(self, ledger, label, *after):
+        """Reserve `label` in another process, run `after` there and exit: its runner is then gone."""
+        code = ("import sys; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+                "ledger, attempt = Path(sys.argv[1]), glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n"
+                + "\n".join(f"glm_runner.{call}" for call in after)
+                + "\nprint(attempt)\n") % str(SCRIPTS_DIR)
+        return subprocess.run([sys.executable, "-c", code, str(ledger), label], capture_output=True,
+                              text=True, check=True).stdout.strip()
+
+    def test_recover_settles_a_dead_runner_at_its_reserve_and_records_died(self):
+        """A runner killed where it stood left its reservation open for good: the ceiling counted it
+        and nothing could settle it. `recover` books an unknown charge at the reserve (R61/R68)."""
+        dead = self.reserve_elsewhere(self.ledger, "dead-holder")
+        # A runner that settled its attempt as uncertain and died before writing its exit record.
+        live = glm_runner.reserve(self.ledger, 100, 10, "live-holder")
+        unfinished = self.reserve_elsewhere(self.ledger, "unfinished-holder",
+                                             "settle(ledger, attempt, None, None, note='runner error: SystemExit')")
+        self.assertEqual(self.totals(), dict(settled=0.0, reserved=30.0, uncertain=[unfinished]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(glm_runner.main(["recover", "--ledger", str(self.ledger)]), 0)
+        self.assertEqual(sorted(out.getvalue().splitlines()), sorted([
+            f"RECOVERED dead-holder ({dead}) settled at its reserve, USD 10.00",
+            f"RECOVERED unfinished-holder ({unfinished}) settled at its reserve, USD 10.00"]))
+        rows = json.loads(self.ledger.read_text())["attempts"]
+        for attempt in (dead, unfinished):
+            self.assertEqual((rows[attempt]["state"], rows[attempt]["charge"]), ("settled", 10.0))
+            self.assertIn("reconciled at the reserve (R61/R68)", rows[attempt]["note"])
+            record = json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+            self.assertEqual((record["status"], record["exit"], record["usage"]), ("DIED", None, None))
+        # A live runner's reservation is untouched, here and under its own label.
+        self.assertEqual(rows[live]["state"], "reserved")
+        self.assertEqual(glm_runner.recover_dead(self.ledger, "live-holder"), [])
+        self.assertEqual(self.totals(), dict(settled=20.0, reserved=10.0, uncertain=[]))
+        self.assertEqual(glm_runner.recover_dead(self.ledger), [])  # Nothing is recovered twice.
+        # An attempt that ended as uncertain and said so keeps its charge for the provider's bill.
+        self.assertEqual(self.run_cli("--timeout", "1", mode="sleep"), 4)
+        timed_out = self.totals()["uncertain"]
+        self.assertEqual(glm_runner.recover_dead(self.ledger), [])
+        self.assertEqual(self.totals()["uncertain"], timed_out)
+
+    def test_an_open_reservation_without_a_runner_is_left_for_a_hand_reconcile(self):
+        """Attempts reserved before a reservation named its runner cannot be judged: `recover`
+        settles none of them and names each with the command that settles it by hand."""
+        data = {"attempts": {"glm-old": {"label": "old-holder", "state": "reserved", "reserve": 6.0, "started": 1.0}}}
+        self.ledger.write_text(json.dumps(data))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(glm_runner.main(["recover", "--ledger", str(self.ledger)]), 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), [
+            "UNVERIFIED old-holder (glm-old): open reserved charge with no runner identity; reconcile it by hand: "
+            "reconcile --attempt glm-old --charge <USD> --note <bill>"])
+        self.assertEqual(json.loads(self.ledger.read_text()), data)
+        # `reconcile` now settles a reservation as well as an uncertain charge.
+        glm_runner.reconcile(self.ledger, "glm-old", 6.0, "runner died; booked at the reserve")
+        self.assertEqual(self.totals(), dict(settled=6.0, reserved=0.0, uncertain=[]))
+        with self.assertRaisesRegex(glm_runner.LedgerRefused, "glm-old is settled, not an open charge"):
+            glm_runner.reconcile(self.ledger, "glm-old", 0.0, "again")
 
     def test_concurrent_reservations_never_exceed_ceiling(self):
         admitted, refused = [], []
