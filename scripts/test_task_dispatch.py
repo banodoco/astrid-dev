@@ -511,7 +511,7 @@ class TaskDispatchTests(unittest.TestCase):
         ctx = self.upstream("Plan 66 CC-1", dep)
         message = SimpleNamespace(run="test", from_role="manager", body=f"MERGED CC-1 {merge}\nREADY-PROOF ready")
         self.stub(d.dev, "_dev_merged_closure", (message, ["closed: accepted by fast-forward, proof run "
-                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"]))
+                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"], "test"))
         self.stub(d.dev, "_dev_merge_repository", (primary, "release/17/plan-66"))
         self.stub(d.dev, "_dev_branch_pairs", {secondary: "release/17/plan-66"})
         self.stub(d.dev, "_dev_remote_tip", tip)

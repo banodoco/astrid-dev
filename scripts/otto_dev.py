@@ -1547,15 +1547,44 @@ _DEV_DIRECT_LANDING = re.compile(
 _DEV_ACCEPT_ALSO = re.compile(r"also ([\w.-]+/[\w.-]+)@([0-9a-f]{40}) READY-PROOF #(\d+) run (\S+); ")
 
 
+def _dev_earlier_boards(ctx, current):
+    """Issues titled as this plan's board on another lane or release (`board: lane <lane> plan <n>`
+    or `board: release <N> plan <n>`), open or closed, other than the recorded board `current`:
+    the boards a plan left when it changed lanes (Plan 35: `board: lane dependable plan 35` #2847,
+    then `board: lane fixes plan 35` #4942)."""
+    title = re.compile(rf"board: (?:lane \S+|release \d+) plan 0*{ctx.number}(?!\d)")
+    return [issue for issue in _dev_pages(f"/repos/{ctx.repository}/issues", issues=True)
+            if ("pull_request" not in issue and issue.get("number") != current.get("number")
+                and title.fullmatch(str(issue.get("title") or "")))]
+
+
+def _dev_marker_post(ctx, board, marker):
+    """The one post carrying `marker` as its own line for this plan, and the run of the board it
+    is on. The recorded board is read first; when it has none, the plan's earlier boards are, and
+    exactly one post among them all is required. A post on an earlier board carries that board's
+    own run, the one task close wrote it with."""
+    def carrying(issue):
+        return [(item, issue) for item in _dev_comments(ctx, issue)
+                if marker in (item.get("body") or "").splitlines()]
+
+    found = carrying(board)
+    if not found:
+        for issue in _dev_earlier_boards(ctx, board):
+            found += carrying(issue)
+    if len(found) != 1:
+        raise ValueError("missing or ambiguous MERGED closure on the recorded board "
+                         "or an earlier board of this plan")
+    return found[0][0], _dev_board_run(ctx.workspace, found[0][1])
+
+
 def _dev_merged_closure(ctx, board, row, merge):
-    """The one MERGED post task close wrote for `row` at `merge`, and its closed lines."""
+    """The one MERGED post task close wrote for `row` at `merge`, its closed lines, and the run of
+    the board carrying it: the recorded board's, or an earlier board's own when the plan changed
+    lanes after the close."""
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
-    closure = [item for item in _dev_comments(ctx, board)
-               if marker in (item.get("body") or "").splitlines()]
-    if len(closure) != 1:
-        raise ValueError("missing or ambiguous MERGED closure on the recorded board")
-    merged = _dev_dependency_message(closure[0].get("body") or "", "MERGED")
-    return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")]
+    item, run = _dev_marker_post(ctx, board, marker)
+    merged = _dev_dependency_message(item.get("body") or "", "MERGED")
+    return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")], run
 
 
 def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims):
@@ -1563,7 +1592,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
     record and MERGED post agree, and the receipt it names exists."""
     if not _dev_pushes_nothing(row):
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
-    merged, closed = _dev_merged_closure(ctx, board, row, "proof-only")
+    merged, closed, run = _dev_merged_closure(ctx, board, row, "proof-only")
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, no branch \(nothing pushed\)")
@@ -1579,7 +1608,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
 def _dev_landed_dependency(ctx, row, board, run, repository, sha, branch, receipt, ready_link, claims):
     """A carried card counts as done on the verified prior release landing its close recorded."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed = _dev_merged_closure(ctx, board, row, identity)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, identity)
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, prior landing {re.escape(branch)}")
@@ -1597,7 +1626,7 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
                                    ready_link, claims):
     """An astrid-dev card counts as done on its merged records PR and green PR proof."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed = _dev_merged_closure(ctx, board, row, identity)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, identity)
     lines = merged.body.splitlines()
     head, pull = _dev_records_landing(ctx, row, repository, sha)
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
@@ -1651,7 +1680,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     if len(others) != also.count("also "):
         raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
 
-    merged, closed = _dev_merged_closure(ctx, board, row, merge)
+    merged, closed, run = _dev_merged_closure(ctx, board, row, merge)
     lines = merged.body.splitlines()
     # A dependency asks whether the card landed: the proof, READY-PROOF and claims must match.
     # What follows the claims says how the branch was cleaned up ("branch deleted", "branch
@@ -1894,7 +1923,7 @@ def _dev_dependency_review(ctx, row, board, run):
     started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:
         raise ValueError("review dependency needs a recorded round and verdict")
-    item = _dev_linked_comment(ctx, board, verdict[2])
+    item, run = _dev_verdict_post(ctx, board, verdict[2])
     message = _dev_dependency_message(item.get("body") or "", verdict[1])
     marker = f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{used}:verdict -->"
     if (message.run != run or message.from_session != started[1]
@@ -2303,6 +2332,22 @@ def _dev_edit_comment(ctx, board, item, body):
     return Effect(f"update comment {item['id']} on {ctx.repository}#{board['number']}", "post", needed, apply)
 
 
+def _dev_verdict_post(ctx, board, link):
+    """The verdict post a review row's Progress links, and the run of the board carrying it: the
+    recorded board's, or a board the plan left when it changed lanes after its review, whose own
+    run the verdict was written with."""
+    hit = _DEV_COMMENT_LINK.fullmatch(link)
+    named = board
+    if hit and hit[1].casefold() == ctx.repository.casefold() and int(hit[2]) != board["number"]:
+        earlier = [issue for issue in _dev_earlier_boards(ctx, board)
+                   if issue.get("number") == int(hit[2])]
+        named = earlier[0] if earlier else None
+    if named is None:
+        raise _DevProblem("evidence must link a comment on the recorded plan board",
+                          "dispatcher: pass the link to the comment on this plan's board, then rerun")
+    return _dev_linked_comment(ctx, named, link), _dev_board_run(ctx.workspace, named)
+
+
 def _dev_message_link(ctx, board, item):
     number = item.get("id")
     if type(number) is not int or number < 1:
@@ -2662,18 +2707,21 @@ def _dev_task_claim_guard(workspace, args):
     _dev_token(args.holder, "holder")
     if _DEV_REVIEW.fullmatch(row.task_id) or _dev_closed(row, ctx):
         return [f"{row.task_id}: claim an open non-review task card"]
-    closures = _dev_plan_closures(ctx)
-    closure = closures.get(row.task_id)
-    if closure:
-        return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
-                "its tick is not on main yet: land the progress PR instead of claiming it again"]
-    # A holder the board released no longer holds the card, though main still names it.
-    if _dev_names_releasable_holder(ctx, row):
-        row = _dev_admission_row(ctx, row, _dev_plan_posts(ctx))
-    # A holder released from this card may claim it again: the new RESERVATION takes its own
-    # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
-    return (_dev_claim_problems(ctx, row, args.holder, closures)
-            + _dev_reservation_problems(ctx, row, args.holder))
+    # The guard only reads, so its GitHub reads go together as `task ready`'s do: a dependency
+    # closed on a board the plan left is found by listing the repository's issues.
+    with _dev_reads_once():
+        closures = _dev_plan_closures(ctx)
+        closure = closures.get(row.task_id)
+        if closure:
+            return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
+                    "its tick is not on main yet: land the progress PR instead of claiming it again"]
+        # A holder the board released no longer holds the card, though main still names it.
+        if _dev_names_releasable_holder(ctx, row):
+            row = _dev_admission_row(ctx, row, _dev_plan_posts(ctx))
+        # A holder released from this card may claim it again: the new RESERVATION takes its own
+        # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
+        return (_dev_claim_problems(ctx, row, args.holder, closures)
+                + _dev_reservation_problems(ctx, row, args.holder))
 
 
 def _dev_card_answer(kind, card):
