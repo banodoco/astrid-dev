@@ -1456,11 +1456,11 @@ def queue(args, permit=None, *, snapshot=None):
         result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
         return result
     if permit is not None and not permit["cards"] and permit.get("grant_ready") is not True and ready:
-        # An empty permit while READY cards wait is advisory, not a fault (R70): the pass itself
+        # An empty permit while READY cards wait is a lane fault to fix by granting (R70), but the pass itself
         # still succeeds and execution proceeds.
         warning = (f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): "
                    + ", ".join(f"{number}/{card}" for number, card in ready)
-                   + "; advisory, not a fault: execute proceeds")
+                   + "; execute proceeds, then grant these cards (R70)")
         result["attention"].append(warning)
         print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
     limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],

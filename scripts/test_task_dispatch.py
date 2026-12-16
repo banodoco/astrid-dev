@@ -282,7 +282,7 @@ class TaskDispatchTests(unittest.TestCase):
         lines = self.empty_lane([142], [ready, [], []])
         permit = dict(self.permit, cards={})
         warning = ("EMPTY PERMIT: 3 READY cards not granted (R70): 142/PK-1, 142/PK-10, 142/PK-8"
-                    "; advisory, not a fault: execute proceeds")
+                    "; execute proceeds, then grant these cards (R70)")
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             report = d.queue(self.args, permit)
@@ -341,7 +341,7 @@ class TaskDispatchTests(unittest.TestCase):
         # Only the clean card is warned of, as advisory; each spent delivery is named as not new work.
         self.assertEqual(seen, [False, False, False])
         warning = ("EMPTY PERMIT: 1 READY cards not granted (R70): 142/PK-1"
-                   "; advisory, not a fault: execute proceeds")
+                   "; execute proceeds, then grant these cards (R70)")
         self.assertEqual(report["attention"], [*spent, warning])
         self.assertEqual((report["candidates"], report["holds"]), ([], []))
         self.assertEqual(err.getvalue(), warning + "; write a grant for every READY card\n")
@@ -352,7 +352,7 @@ class TaskDispatchTests(unittest.TestCase):
             report = d.queue(self.args, permit)
         self.assertEqual(report["attention"], [spent[0], (
             "EMPTY PERMIT: 2 READY cards not granted (R70): 142/EX-2, 142/PK-1"
-            "; advisory, not a fault: execute proceeds")])
+            "; execute proceeds, then grant these cards (R70)")])
         self.assertIn("write a grant for every READY card\n", err.getvalue())
         # `grant_ready` never grants a spent delivery, so none is rerun; the clean cards are granted.
         permit = self.grant_ready()
