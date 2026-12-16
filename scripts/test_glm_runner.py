@@ -35,6 +35,7 @@ model, = provider["models"]
 Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
     "config": cfg, "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
 if mode == "sleep":
+    print(json.dumps({"type": "session", "id": "partial"}), flush=True)
     time.sleep(30)
 usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
 def end(text, usage):
@@ -122,14 +123,14 @@ class GlmRunnerTests(unittest.TestCase):
         script.chmod(0o755)
         return script
 
-    def start_runner(self, omp, label="card-x1", prefix=(), script=None):
+    def start_runner(self, omp, label="card-x1", prefix=(), script=None, timeout="600", extra=()):
         """A runner in its own process, started through `prefix` (`nohup`), running `omp` until stopped.
         `script` stands in for glm_runner.py and takes the runner's arguments."""
         return subprocess.Popen([*prefix, sys.executable, str(script or SCRIPTS_DIR / "glm_runner.py"), "run",
                                   "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
                                   "--ledger", str(self.ledger), "--ceiling", "100", "--label", label,
                                   "--output", str(self.tmp / f"final-{label}.txt"), "--omp", str(omp),
-                                  "--timeout", "600"], env=os.environ.copy(), stdout=subprocess.DEVNULL,
+                                  "--timeout", str(timeout), *extra], env=os.environ.copy(), stdout=subprocess.DEVNULL,
                                  stderr=subprocess.PIPE, text=True)
 
     def wait_for(self, check, message, timeout=20):
@@ -201,6 +202,50 @@ class GlmRunnerTests(unittest.TestCase):
                          "--charge", "0.5", "--note", "Modal bill"])
         self.assertEqual(self.totals()["uncertain"], [])
         self.assertEqual(self.run_cli(), 0)
+
+    def test_events_are_durable_before_timeout_and_remain_after(self):
+        # A process of its own: `main` installs the runner's signal handlers, which only its main thread can.
+        events = self.tmp / "events.jsonl"
+        fake = self.tmp / "omp-print-then-sleep"
+        fake.write_text("#!/usr/bin/env python3\nimport json, time\n"
+                        "print(json.dumps({'type': 'session', 'id': 'partial'}), flush=True)\ntime.sleep(30)\n")
+        fake.chmod(0o755)
+        runner = self.start_runner(fake, timeout="2", extra=("--events", str(events)))
+        try:
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline and (not events.exists() or not events.read_text()):
+                time.sleep(0.02)
+            self.assertIsNone(runner.poll(), "the event must be visible while the child is still running")
+            self.assertEqual(json.loads(events.read_text())["id"], "partial")
+            self.assertEqual(runner.wait(timeout=5), 4)
+        finally:
+            self.stopped(runner)
+        self.assertEqual(json.loads(events.read_text())["id"], "partial")
+        self.assertEqual(len(self.totals()["uncertain"]), 1)
+
+    def test_events_survive_unexpected_parent_death(self):
+        events = self.tmp / "crash-events.jsonl"
+        fake = self.tmp / "crash-omp"
+        fake.write_text("#!/usr/bin/env python3\nimport json,time\nprint(json.dumps({'type':'session','id':'before-death'}),flush=True)\ntime.sleep(1)\n")
+        fake.chmod(0o755)
+        code = ("import sys; from pathlib import Path; "
+                f"sys.path.insert(0, {str(SCRIPTS_DIR)!r}); import glm_runner; "
+                f"glm_runner.run_omp(Path({str(self.worktree)!r}), 'x', 'https://example.invalid/v1', "
+                f"'zai-org/GLM-5.4', 10, omp={str(fake)!r}, events_path=Path({str(events)!r}))")
+        parent = subprocess.Popen([sys.executable, "-c", code], env=os.environ.copy())
+        try:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and (not events.exists() or not events.read_text()):
+                time.sleep(0.02)
+            self.assertIsNone(parent.poll())
+            self.assertEqual(json.loads(events.read_text())["id"], "before-death")
+            parent.kill()
+            parent.wait(timeout=5)
+            self.assertEqual(json.loads(events.read_text())["id"], "before-death")
+        finally:
+            if parent.poll() is None:
+                parent.kill()
+                parent.wait(timeout=5)
 
     def test_owner_override_keeps_uncertain_reserve_and_checks_exact_ids(self):
         first = glm_runner.reserve(self.ledger, 30, 10, "original")
@@ -344,6 +389,37 @@ class GlmRunnerTests(unittest.TestCase):
         self.assertEqual((record["signal"], record["error"], record["exit"], record["usage"]),
                          ("SIGTERM", "RunnerStopped", None, None))
         self.assertFalse((self.tmp / "final.txt").exists())
+
+    def test_a_stopped_attempt_settles_with_the_usage_its_events_reported(self):
+        """A stop signal once discarded every event omp had written, so the attempt settled with no usage
+        to check the provider's bill against. omp writes the event file itself while it runs: the usage
+        it reported before the stop settles with the attempt and its exit record."""
+        events = self.tmp / "events.jsonl"
+        usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
+        script = self.tmp / "omp-report-then-sleep"
+        event = json.dumps({"type": "message_end", "message": {"role": "assistant", "model": "m", "usage": usage}})
+        script.write_text("#!/usr/bin/env python3\nimport json, os, time\nfrom pathlib import Path\n"
+                          f"print({event!r}, flush=True)\n"
+                          f"Path({str(self.seen)!r}).write_text(json.dumps({{'pid': os.getpid()}}))\n"
+                          "time.sleep(600)\n")
+        script.chmod(0o755)
+        runner, worker = self.start_runner(script, extra=("--events", str(events))), None
+        try:
+            self.wait_for(self.seen.exists, "omp never reported its usage")
+            worker = glm_runner.process_identity(json.loads(self.seen.read_text())["pid"])
+            runner.send_signal(SIGTERM)
+            self.assertEqual(runner.wait(timeout=20), 128 + SIGTERM)
+        finally:
+            stopped = self.stopped(runner)
+            if worker and glm_runner.liveness(worker) == glm_runner.ALIVE:
+                os.kill(worker["pid"], SIGKILL)
+        self.assertIn("STOPPED: SIGTERM", stopped)
+        self.wait_for(lambda: self.gone(worker), "omp outlived the runner")  # Nothing keeps spending.
+        attempt, = self.attempts()
+        row = self.attempts()[attempt]
+        self.assertEqual((row["state"], row["usage"], row["note"]), ("uncertain", usage, "runner stopped by SIGTERM"))
+        record, = self.exits()
+        self.assertEqual((record["signal"], record["exit"], record["usage"]), ("SIGTERM", None, usage))
 
     def reserve_elsewhere(self, ledger, label, *statements):
         """Reserve `label` in another process, run `statements` there (with its `attempt` in scope) and

@@ -39,12 +39,17 @@ def planning_repository(root: Path | None = None) -> str:
 
 
 def api(path: str):
-    """GET a REST path, with GH_TOKEN if set, else the gh CLI."""
+    """GET a REST path, with GH_TOKEN if set, else the gh CLI (public REST without credentials
+    where gh is not logged in)."""
     if os.environ.get("GH_TOKEN") or not shutil.which("gh"):
         return request("GET", path)
     if gh_cache.enabled():
         return gh_cache.get(path)
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+    result = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if result.returncode == gh_cache.AUTH_EXIT:
+        return gh_cache.public_read(path)
+    result.check_returncode()
+    return json.loads(result.stdout)
 
 
 def lane_names(release: str, root: Path = ROOT) -> list[str]:

@@ -397,26 +397,32 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         cmd = [omp, "-p", "--mode", "json", "--model", f"{spec.provider}/{model}",
                "--cwd", str(worktree), prompt]
         timed_out = False
+        # Give the child the event file itself: a parent crash must not discard
+        # events already emitted into a pipe that only the parent could drain, and
+        # `usage_so_far` reads what a stopped attempt wrote until then.
+        # Never put stderr in this file: it may contain provider diagnostics.
         # Spawned rather than through `subprocess.run`, so that `on_spawn` can name omp while it runs: a
         # runner killed from here on leaves omp running, and `recover_dead` must tell that from a
         # dead attempt.
-        with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
-            if on_spawn:
-                on_spawn(process_identity(proc.pid))
-            try:
-                stdout, _ = proc.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired as exc:
-                # As `subprocess.run` does: omp is stopped, and what it wrote until then is kept.
-                timed_out = True
-                proc.kill()
-                stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-            except BaseException:
-                proc.kill()  # A stop signal raised in `communicate`: omp must not outlive the runner.
-                raise
-            exit_code = proc.returncode
-        if events_path:
-            events_path.write_text(stdout)
+        with (open(events_path, "w+", encoding="utf-8") if events_path
+              else tempfile.TemporaryFile(mode="w+", encoding="utf-8")) as events, \
+             tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
+            with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
+                                  stdout=events, stderr=errors, text=True) as proc:
+                if on_spawn:
+                    on_spawn(process_identity(proc.pid))
+                try:
+                    proc.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    # As `subprocess.run` does: omp is stopped, and what it wrote until then is kept.
+                    timed_out = True
+                    proc.kill()
+                except BaseException:
+                    proc.kill()  # A stop signal raised in `wait`: omp must not outlive the runner.
+                    raise
+                exit_code = proc.returncode
+            events.seek(0)
+            stdout = events.read()
         final_text, usage, models = parse_events(stdout.splitlines())
         # A timeout can cut off a turn whose tokens were billed but not reported.
         mismatch = any(m not in (model, f"{spec.provider}/{model}") for m in models)

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -34,6 +35,12 @@ class GhCacheTests(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": directory.name})
         env.start()
         self.addCleanup(env.stop)
+        gh_cache._not_logged_in = False
+
+    @staticmethod
+    def not_logged_in():
+        """`gh api` on a host without a login: exit 4 before any request."""
+        return subprocess.CompletedProcess([], 4, "", "gh: set the GH_TOKEN environment variable")
 
     def run_get(self, *responses):
         with mock.patch.object(gh_cache.subprocess, "run", side_effect=list(responses)) as run:
@@ -111,7 +118,6 @@ class GhCacheTests(unittest.TestCase):
             (response(404, body="PRIVATE", code=1), "http=404"),
             (response(403, code=1), "http=403"),
             (response(304, etag=ETAG, code=1), "http=304"),
-            (subprocess.CompletedProcess([], 4, "", "PRIVATE"), "exit=4"),
             (subprocess.CompletedProcess([], 1, "", "PRIVATE API rate limit exceeded"), "rate limited"),
             (subprocess.CompletedProcess([], 1, "", "PRIVATE"), "http=none exit=1"),
             (OSError("PRIVATE"), "could not complete"),
@@ -122,6 +128,45 @@ class GhCacheTests(unittest.TestCase):
                 gh_cache.get(ENDPOINT + "?q=PRIVATE")
             self.assertNotIn("PRIVATE", str(error.exception))
         self.assertFalse(gh_cache._entry_path(ENDPOINT).exists())
+
+    def test_not_logged_in_reads_public_rest_without_credentials(self):
+        """Portable, 16 Dec 2026: `task ready --lane` died with exit=4 where gh is not logged in."""
+        with mock.patch("contribution_api.public_get", return_value={"number": 2696}) as public, \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            result, run = self.run_get(self.not_logged_in())
+        self.assertEqual(result, {"number": 2696})
+        public.assert_called_once_with(ENDPOINT)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(log.getvalue().splitlines(), [gh_cache.AUTH_FAULT])
+
+    def test_login_fault_is_reported_once_per_process(self):
+        """Later reads of the same process skip `gh`: it stays not logged in, and spawning it
+        for each of a command's hundreds of reads would cost seconds."""
+        with mock.patch("contribution_api.public_get", return_value=[]) as public, \
+                mock.patch.object(gh_cache.subprocess, "run", side_effect=[self.not_logged_in()]) as run, \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            for endpoint in (ENDPOINT, ENDPOINT + "/comments"):
+                self.assertEqual(gh_cache.get(endpoint), [])
+        self.assertEqual((public.call_args_list, run.call_count),
+                         ([mock.call(ENDPOINT), mock.call(ENDPOINT + "/comments")], 1))
+        self.assertEqual(log.getvalue().splitlines(), [gh_cache.AUTH_FAULT])
+
+    def test_a_refused_public_read_names_no_payload(self):
+        for failure, detail in [
+            (urllib.error.HTTPError(ENDPOINT, 404, "Not Found", {}, io.BytesIO(b"PRIVATE")), " http=404"),
+            (urllib.error.URLError("PRIVATE"), ": could not complete"),
+        ]:
+            with self.subTest(detail=detail), mock.patch("contribution_api.public_get", side_effect=failure), \
+                    self.assertRaisesRegex(ValueError, "issue=2696 failed without credentials" + detail) as error:
+                gh_cache.get(ENDPOINT)
+            self.assertNotIn("PRIVATE", str(error.exception))
+
+    def test_a_rejected_token_is_not_read_without_credentials(self):
+        """A token GitHub refuses is a fault to fix, not a missing login: never drop credentials."""
+        with mock.patch("contribution_api.public_get") as public:
+            with self.assertRaisesRegex(ValueError, "http=401"):
+                self.run_get(response(401, code=1))
+        public.assert_not_called()
 
     def test_transient_retries_same_page_only_once(self):
         endpoint = ENDPOINT + "/comments?per_page=100&page=3&q=PRIVATE"
