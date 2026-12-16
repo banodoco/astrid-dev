@@ -24,6 +24,12 @@ Recommend keeping, narrowing, raising or lowering a specific assignment. Minimiz
 4. **Compare outcomes first.** Reject a saving that loses required coverage, misses a consequential defect, invents a blocker or needs undisclosed rescue. Compare total spend through acceptance including retries, escalation, handoff and review. Report elapsed critical-path delay separately from worker effort. Mark missing prices, unavailable models and unknown effects explicitly. One example supports a trial only.
 5. **Record once** in the [run sheet](../../../agent-tests/runs/TEMPLATE.md). Link sources, cases and sanitized inputs, actual model and effort, outcomes, costs, limits, recommendation and next observation. Keep current assignments on weak evidence. Give the Planner the bounded proposal and the owner any policy or binding decision. Verify the next authorized live outcome before generalizing.
 
+## Run a worker calibration
+
+For an owner-assigned worker experiment use the [worker calibration procedure](../../../docs/worker-calibration.md). Choose a route and model, freeze the ten cases, verify historical controls and retain the first submission and the last repair. Give workers only their assignment, permitted files and visible feedback. Keep reference patches, private tests, model identities and spend out of the judging packet. Run a fresh independent review before calling any case accepted.
+
+A one-model batch estimates feasibility for that sample. Different tasks on different routes cannot rank the models. To test a substitution, repeat the same cases with the incumbent under matched access and time limits. Count failures, rescues, missing evidence and inconclusive controls. Group related tasks by plan. Record the run sheet, a narrow recommendation, uncertainty and next observation. Keep deployment and review authority with the existing holders.
+
 ## Completion
 
 The next holder can reproduce the comparison and tell when to reopen it. No test changes a live grant, review minimum or [judgment binding](../../shared/run-contract.md#routing-and-bindings).

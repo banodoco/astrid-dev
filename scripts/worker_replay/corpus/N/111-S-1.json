@@ -1,0 +1,41 @@
+{
+  "id": "111-S-1",
+  "route": "N",
+  "base": "b8ff92b9d9af27f7c14e3191eaaf78e579ac672a",
+  "reference": "2200e20e2cd5487bddec03b8d10891813fbf575a",
+  "otto": null,
+  "brief": "Make run preparation treat padded and unpadded plan numbers as the same numeric ID in selection, release membership and active lanes. Reject ambiguous matches. Warn about scopes whose paths cannot be established, including repeated root manifests, without treating them as proof of disjoint work. Add tests. Use \u201cselected plan already belongs to active lane <path>\u201d for a lane conflict and \u201cWARNING: scope not checkable: <task>:\u201d for uncertain scopes, including \u201ceach element.yaml\u201d.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/c75633223d16c7cdbaa8d4a3f067d96c6fa7cdca/plans/111-outside-lane-run-start/tasks.md#L53",
+  "writable": [
+    "scripts/run_prepare.py",
+    "scripts/test_run_prepare.py"
+  ],
+  "overlay": [
+    "scripts/test_run_prepare.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_prepare.py",
+    "-k",
+    "scope_expansion_and_uncertainty"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_prepare.py",
+    "-k",
+    "padded or repeated_root_manifest or unspecified_scope or selected_plan_in_active_lane"
+  ],
+  "context": [
+    "scripts/run_prepare.py",
+    "scripts/test_run_prepare.py",
+    "plans/111-outside-lane-run-start/tasks.md"
+  ]
+}

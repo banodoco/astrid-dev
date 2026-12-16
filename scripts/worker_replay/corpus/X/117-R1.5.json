@@ -1,0 +1,40 @@
+{
+  "id": "117-R1.5",
+  "route": "X",
+  "base": "049f6f27cb76d2c7664cc8a24665d2190942e8be",
+  "reference": "c9c41b7cf8c6644469fc2bbeb49a535ab03fbfec",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.5 **Reconcile the final review record and every finding before completion.** Completion verifies a real started review round, its recorded reviewer and exact reviewed identities, and the disposition of every finding in the linked verdict.\n\nScope: scripts/otto_dev.py::_dev_complete_state and a narrowly shared review-record verifier; scripts/test_dev_transitions.py.\n\nAcceptance: Refuse zero/no-started-round ACCEPT, wrong reviewer or reviewed head, a verdict belonging to another review row, and a missing blocking finding from a linked HOLD. Preserve valid ACCEPT and HOLD-at-limit completion after every finding has its documented disposition; test mutation-free dry-run refusals.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `no started round`, `review start must record`, `recorded review round or reviewer`, `every exact reviewed head`, `expected exactly one card '<card>'`, `finding IDs differ`, `finding card fields differ`, `unclosed rows`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L25",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_completion_reconciles_started_accept_round",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_completion_reconciles_all_linked_hold_findings"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

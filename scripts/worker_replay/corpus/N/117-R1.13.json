@@ -1,0 +1,41 @@
+{
+  "id": "117-R1.13",
+  "route": "N",
+  "base": "04016c34f7433c825e9065dd571d73e182cc4f4e",
+  "reference": "da4a438fe7e0f66e171dffa321c14ce4f90ef879",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "Make non-readiness transition guard refusals link to their specific governing documentation while preserving the original actionable diagnostic. Cover invalid project slugs, role restrictions, dependencies and review limits. Keep successful behavior unchanged and extend regression tests. Append \u201c \u2014 governing rule: \u201d followed by documentation URLs separated by \u201c; \u201d, using https://github.com/banodoco/astrid-dev/blob/04016c34f7433c825e9065dd571d73e182cc4f4e/ as the root. Invalid slugs cite agent/shared/workstreams/plan.md#steps and docs/workflow-transitions.md#commands in both dry runs and normal runs.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/04016c34f7433c825e9065dd571d73e182cc4f4e/plans/117-workflow-cli/tasks.md#L33",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_dev_transitions.py",
+    "-k",
+    "slug_collision"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_dev_transitions.py",
+    "-k",
+    "invalid_slug_refusal_links_the_scaffold_rule"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}
