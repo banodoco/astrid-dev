@@ -30,7 +30,7 @@ The execution-units tables in each plan's `tasks.md` are the queue. Link each pl
 
 **Option:** <hosted or chatgpt>
 
-<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For `hosted` with programmatic dispatch use the [programmatic dispatcher worker bindings](../../agent/roles/dispatcher/native-astra.md) below. For `chatgpt` select managers or [one dispatcher](../../agent/shared/workstreams/switch-to-dispatcher.md). In either dispatcher lane follow [orchestrate a dispatcher lane](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and omit managers.>
+<Choose one [execution model](../../agent/roles/leader/lane-orchestrators.md#how-it-runs). For new managed projects use [managed dispatch](../../docs/task-dispatch.md#managed-projects). Other hosted projects keep their approved [worker bindings](../../agent/roles/dispatcher/native-astra.md). For `chatgpt` select managers or [one dispatcher](../../agent/shared/workstreams/switch-to-dispatcher.md). In either dispatcher lane follow [orchestrate a dispatcher lane](../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and omit managers.>
 
 - **Start.** <After the [owner's launch](../../agent/shared/workstreams/start-session.md#procedure), verify current heads, holds, role assignments and first eligible cards. State the activation requirement.>
 - **Dispatch.** <Name one dispatcher per queue, the [worker routes](../../agent/shared/run-contract.md#routing-and-bindings), limits, escalation and what waits if a route is unavailable.>
@@ -60,7 +60,7 @@ For programmatic dispatch record the parent interval and authorized worker sched
 - **Advisor:** the chain in the [run contract](../../agent/shared/run-contract.md#who-answers-for-a-run). <Only this lane's differences.>
 - **Owner:** <see Owner only.>
 
-<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a dispatcher.>
+<For programmatic dispatch name the approved session, turn programmatic dispatch on and record routing and shared limits. For a new managed lane replace the Ember line with `- **Managed profile:** modal-v1`, set `"managed_profile": "modal-v1"` in the permit and name an independent GPT-6.3 Astra high reviewer. For a `chatgpt` dispatcher omit the programmatic line and set the applicable [Ember setting](../../agent/shared/run-contract.md#muse-ember-route-for-n). Omit both without a dispatcher.>
 
 ## Standing rulings
 

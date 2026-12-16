@@ -47,14 +47,19 @@ class Job:
     authority: str = ""
     codex_config: str = ""
     key_env: str = ""
-    modal_binding: dict | None = None  # DeepSeek Flash spend ledger for an N card past the Ember window.
+    modal_binding: dict | None = None  # DeepSeek Flash spend ledger for an N card.
     retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
     fork_base: str = ""  # Where that preserved branch joins the destination.
     timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
+    managed_profile: str = ""
 
 
 PARENT = runner.PARENT_PROVIDER
 TRANSPORTS = ("cli", "native")
+MANAGED_PROFILE = runner.MANAGED_PROFILE
+DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
+DEEPSEEK_LEDGER = "deepseek-flash-ledger.json"
+MANAGED_ASTRA = dict(transport="native", model="gpt-6.3-astra", effort="high")
 
 
 TIMEOUT_MINUTES = (10, 240)
@@ -71,8 +76,30 @@ def card_timeout(grant):
     return minutes * 60
 
 
+def managed_routes(permit):
+    """Resolve the opt-in profile. The deployment ID for GLM is local to the supervising host."""
+    if permit["managed_profile"] != MANAGED_PROFILE:
+        raise ValueError("unknown managed_profile")
+    if "astra" in permit or "astra_transport" in permit:
+        raise ValueError("remove legacy astra and astra_transport from a managed permit")
+    bindings = {
+        "N": dict(transport="cli", model=modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+        "X": dict(transport="native", model=modal.default_model("glm"), effort="default"),
+        "S": MANAGED_ASTRA.copy(),
+    }
+    routes = permit.get("routes", {})
+    if not isinstance(routes, dict) or any(
+            route not in bindings or binding != bindings[route] for route, binding in routes.items()):
+        raise ValueError("managed routes must match modal-v1 and the local GLM_MODEL")
+    return bindings
+
+
 def route_binding(permit, route):
     """A per-route binding from the permit's `routes`, or None for the shared `astra` binding."""
+    if "managed_profile" in permit:
+        if route not in ("N", "X", "S"):
+            raise ValueError("unsupported managed author route")
+        return managed_routes(permit)[route]
     return (permit.get("routes") or {}).get(route)
 
 
@@ -93,6 +120,9 @@ def lane_of(permit, route, args):
 
 def check_routes(permit):
     # Each binding names its exact model and effort. Python cannot verify a native author's model.
+    if "managed_profile" in permit:
+        managed_routes(permit)
+        return
     routes, shared = permit.get("routes", {}), permit.get("astra_transport", "cli")
     if not (shared in TRANSPORTS or isinstance(shared, dict) and all(
             r in ("X", "S") and t in TRANSPORTS for r, t in shared.items())):
@@ -303,7 +333,11 @@ def acknowledge(job, base_sha):
     label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
              else "ember" if job.provider == "muse"
              else "deepseek-flash" if job.provider == DEEPSEEK_FLASH_PROVIDER else "codex")
-    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
+    # A handoff is a request, not observed provider evidence. Keep deployment IDs private.
+    model = job.model
+    if job.managed_profile:
+        model = ("GLM-5.4 via Modal" if job.spec.route == "X" else model) + " (requested)"
+    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {model}"
     if job.provider == PARENT:
         body += f"\neffort: {job.effort}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
@@ -328,6 +362,8 @@ def record(state_dir, job, status, **fields):
                  transport="native" if job.native else "cli", provider=job.provider,
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
+    if job.managed_profile:
+        entry["managed_profile"] = job.managed_profile
     if status in {"RECONCILE", "BLOCKED"}:
         entry.update(escalate_to=spec.orchestrator)
         entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
@@ -490,12 +526,28 @@ def proof_authority(permit, spec):
     # Other cards and permit renewals may change between passes.
     grant = permit["cards"][f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
+    if "managed_profile" in permit:
+        identity.extend(["managed_profile", permit["managed_profile"]])
     binding = route_binding(permit, spec.route)
     if binding is not None:
         identity.extend(["routes", binding])
     elif spec.route in ("X", "S"):
         identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def check_managed_receipt(permit, spec, row):
+    """Keep the original author binding through proof recovery and acceptance."""
+    if "managed_profile" not in permit and "managed_profile" not in row:
+        return
+    if row.get("managed_profile") != MANAGED_PROFILE or permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("managed profile changed since the original attempt")
+    binding = route_binding(permit, spec.route)
+    provider = DEEPSEEK_FLASH_PROVIDER if spec.route == "N" else PARENT
+    effort = None if spec.route == "N" else binding["effort"]
+    if (row.get("provider"), row.get("model"), row.get("effort"), row.get("transport")) != (
+            provider, binding["model"], effort, binding["transport"]):
+        raise ValueError("managed route changed since the original attempt")
 
 
 def proof_step(job, folder, clone, row, authorize, *, initial=False):
@@ -671,6 +723,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
                                                                   authorize=authorize)
         if job.native:
             options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
+        if job.managed_profile:
+            options["managed_profile"] = job.managed_profile
         if job.codex_config:
             options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
         if job.modal_binding:
@@ -771,7 +825,7 @@ def inspect_scope(args):
                 waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
 
 
-def preview_handoffs(candidates, routes, local):
+def preview_handoffs(candidates, routes, local, *, managed=False):
     """Explain only the final shortlist. A START line alone cannot identify the route."""
     prior = {(r["plan"], r["card"]) for r in local}
     for plan, card, admission in candidates:
@@ -779,6 +833,9 @@ def preview_handoffs(candidates, routes, local):
         if (plan, card) in prior:
             action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
                       "A permitted retry names the released holder in the grant's retry_after.")
+        elif managed:
+            action = ("Preflight modal-v1 for DeepSeek V4.1 Flash 1214 via Modal."
+                      if route == "N" else "Preflight modal-v1 with the supervising --native-parent pass.")
         elif route == "N" and admission == "EMBER":
             action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
                       "After the Muse free window ends, new N starts use the DeepSeek Flash route.")
@@ -806,8 +863,18 @@ def queue(args, permit=None, *, snapshot=None):
         return result
     if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
         raise ValueError("scope is outside the named dispatcher's plans")
+    roles = section(text, "Roles", missing="none") or ""
+    profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", roles)
+    if profiles and profiles != [MANAGED_PROFILE]:
+        raise ValueError("unknown or duplicate managed profile in lane Roles")
+    if profiles and permit is not None and permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("this lane requires a modal-v1 permit")
     if permit is not None:
         check_routes(permit)
+    managed = bool(profiles or permit and "managed_profile" in permit)
+    if managed:
+        result.update(managed_profile=MANAGED_PROFILE,
+                      review=dict(**MANAGED_ASTRA, independent=True, launch=False))
     first = permit.get("first") if permit else None
     if first is not None and (not isinstance(first, str) or first not in permit["cards"]
             or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
@@ -830,6 +897,8 @@ def queue(args, permit=None, *, snapshot=None):
         if native != "cli" and route not in ("X", "S"):
             return False
         if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
+            return False
+        if managed and dev._DEV_REVIEW.fullmatch(card):
             return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
@@ -866,7 +935,8 @@ def queue(args, permit=None, *, snapshot=None):
             result["candidates"] = [c for c in result["candidates"] if c[0] != match[1]]
             result["holds"].append(f"Plan {match[1]} awaits independent review")
     if permit is None:
-        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local))
+        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local,
+                                                              managed=managed))
         result["preview"]["waiting_native"] = waiting_native(local)
     return result
 
@@ -939,7 +1009,6 @@ def admissions(lines, plan, cap, per_tick, active=()):
 
 
 FREE_WINDOW_END = datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc)
-DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
 
 
 def free_window(timeout_seconds=None):
@@ -1037,6 +1106,10 @@ def check_upstream(ctx, spec, base):
 
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
+    if "managed_profile" in permit:
+        check_routes(permit)
+        if dev._DEV_REVIEW.fullmatch(card):
+            raise ValueError("independent gpt-6.3-astra high review requires a separate review grant")
     ctx = context(plan)
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:
@@ -1062,40 +1135,45 @@ def prepare(key, admission, permit, args):
         workflow = runner.DEFAULT_PROOF_WORKFLOW
         if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
             raise ValueError("missing focused proof workflow or repository access")
-    binding = route_binding(permit, spec.route) if spec.route in ("X", "S") else None
+    binding = route_binding(permit, spec.route)
     parent = bool(getattr(args, "native_parent", False))
     config = key_env = ""
     modal_binding = None
     if parent and (binding is None or binding["transport"] != "native"):
         raise ValueError("the --native-parent pass takes only native routes bindings")
-    if binding is not None:
+    if binding is not None and spec.route in ("X", "S"):
         if admission != "START":
             raise ValueError("unsupported route or provider mismatch")
         model, effort = binding["model"], binding["effort"]
         if binding["transport"] == "native":
             if not parent or getattr(args, "native_astra", None):
                 raise ValueError("a native routes binding needs the parent's --native-parent pass")
+            if "managed_profile" in permit and spec.route == "X":
+                if not runner.parent_binding_ok(model, effort):
+                    raise ValueError("set GLM_MODEL to the verified GLM-5.4 deployment ID")
+                if not modal.default_base_url("glm") or not os.environ.get(modal.KEY_ENV) or not shutil.which("omp"):
+                    raise ValueError("GLM-5.4 requires GLM_BASE_URL, MODAL_PROXY_TOKEN and omp on the supervising host")
             provider = PARENT
         else:
             if getattr(args, "native_astra", None):
                 raise ValueError("a cli routes binding runs in ordinary passes")
             provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
             runner.check_codex_config(config, key_env)
-    elif spec.route == "N" and admission == "EMBER":
-        # Before the free-window cutoff this is Muse Ember. From it, the same
-        # Ember-class card runs DeepSeek Flash instead of refusing (owner,
-        # 16 Dec 2026); every permit and ledger guard below still applies.
-        provider, model, effort = ember_route(card_timeout(grant))
+    elif spec.route == "N" and (admission == "EMBER" or "managed_profile" in permit and admission == "START"):
+        # Managed N never falls back to Ember. Preserve Otto's admission and
+        # every existing ledger guard, including the uncertain-charge hold.
+        if "managed_profile" in permit:
+            provider, model, effort = DEEPSEEK_FLASH_PROVIDER, binding["model"], None
+        else:
+            provider, model, effort = ember_route(card_timeout(grant))
         if provider == "muse":
             if not args.muse_cli_login and not os.getenv("META_API_KEY"):
                 raise ValueError("Muse environment missing, verify approved login first")
         else:
             if not os.environ.get(modal.KEY_ENV):
-                raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
-                                 "the Muse free window has ended and the attempt fails closed")
+                raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route")
             if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
-                raise ValueError("GLM_BASE_URL must be set for the DeepSeek Flash route; "
-                                 "the Muse free window has ended and the attempt fails closed")
+                raise ValueError("GLM_BASE_URL must be set for the DeepSeek Flash route")
             ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
             reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
             if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):
@@ -1109,7 +1187,7 @@ def prepare(key, admission, permit, args):
                 raise ValueError("deepseek_ceiling and deepseek_reserve must be finite USD amounts")
             if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
                 raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
-            ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / "deepseek-flash-ledger.json"
+            ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
             modal_binding = {"ledger": str(ledger), "ceiling": ceiling, "reserve": reserve}
     elif spec.route in ("X", "S") and admission == "START":
         provider, model = "codex", permit["astra"]
@@ -1178,10 +1256,11 @@ def prepare(key, admission, permit, args):
         if fork != base and not integrate:
             raise ValueError("start_tip predates the destination, "
                              "grant integration clean or merge the destination into it first")
-    holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}{number}"
+    ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
+    holder = f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
                proof_authority(permit, spec), config, key_env, modal_binding, tip, fork if tip else "",
-               card_timeout(grant))
+               card_timeout(grant), permit.get("managed_profile", ""))
 
 
 def remote_task_tip(clone, spec):
@@ -1327,6 +1406,7 @@ def accept_product(args, permit, row, grant, persist):
     """One bounded step. No waiting on a workflow while holding admission."""
     plan, card, head = row["plan"], row["card"], row["head_sha"]
     spec = card_spec(plan, card, grant["repo"])
+    check_managed_receipt(permit, spec, row)
     if direct_main(spec):
         raise ValueError(f"lands directly on {spec.plan_branch}: the orchestrator opens its PR into "
                          "that branch and closes it with task close --pr, never task accept")
@@ -1476,7 +1556,8 @@ def overlaps(a, b):
 
 def receipts(folder):
     # `<holder>.binding.json` sidecars (bound_proof) are read through read_binding, never as receipts.
-    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json")) if not p.name.endswith(".binding.json")]
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))
+            if p.name != DEEPSEEK_LEDGER and not p.name.endswith(".binding.json")]
 
 
 def binding_path(folder, holder):
@@ -1531,6 +1612,7 @@ def resume_proof(args, permit, holder):
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
         spec = replace(card_spec(row["plan"], row["card"], grant["repo"]), claims_left=grant["claims_left"])
+        check_managed_receipt(permit, spec, row)
         selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
         if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
                 or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
@@ -1654,6 +1736,7 @@ def bind_step(args, permit, row):
     if not grant or "accept_sha" in grant:
         raise ValueError("need the original proof grant")
     spec = replace(card_spec(plan, card, grant["repo"]), claims_left=grant["claims_left"])
+    check_managed_receipt(permit, spec, row)
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (type(run_id) is not int or run_id <= 0):
         raise ValueError("need the hosted run id")

@@ -48,6 +48,7 @@ OUTPUT_PER_M = 4.40
 # (agent-tests, Dec 2026), so its rates are provisional at the GLM rate, a
 # conservative upper bound, until the provider's bill records the real ones.
 DEEPSEEK_FLASH_MODEL_ID = "peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct"
+MANAGED_DEEPSEEK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 
 
 @dataclass(frozen=True)
