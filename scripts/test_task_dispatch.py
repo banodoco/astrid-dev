@@ -3,6 +3,7 @@ import contextlib
 import fcntl
 import io
 import json
+import os
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -404,6 +405,34 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.record(state, job, "READY-PROOF")["native_agent"], "author")
         with self.assertRaises(ValueError):
             d.relay(state, job.holder, "second")
+
+    def test_ledger_beside_receipts_is_not_an_attempt(self):
+        """A lane's GLM ledger sits in the state root beside the receipts, whatever its file name."""
+        job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        d.record(state, job, "RUNNING", prompt=str(prompt), dispatcher_pid=os.getpid())
+        ledger = state / "plan-125-glm-ledger.json"
+        attempt = d.modal.reserve(ledger, 10.0, 2.0, job.holder)
+        d.modal.settle(ledger, attempt, 1.5, dict(input=1000, output=100))
+        (state / "notes.json").write_text("[1, 2]")
+        d.save(state / "passes" / "plan-125.json", dict(scope="plan-125", finished="2026-12-16T10:00:00+00:00", exit=0))
+        self.assertEqual([r["holder"] for r in d.receipts(state)], [job.holder])
+        argv = ["task_dispatch.py", "--status", "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        report = json.loads(out.getvalue())
+        self.assertEqual((code, [r["holder"] for r in report["receipts"]], [p["scope"] for p in report["passes"]]),
+                         (0, [job.holder], ["plan-125"]))
+        self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+        message = "COMMIT a\nProof: test_a.py"
+        argv = ["task_dispatch.py", "--reply-native", job.holder, "--agent", "author", "--state-dir", str(state)]
+        with patch("sys.argv", argv), patch("sys.stdin", io.StringIO(message)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = d.main()
+        self.assertEqual((code, prompt.with_name("answer.txt").read_text()), (0, message))
 
     def test_orchestrator_is_first_signature_and_not_a_lane_default(self):
         self.assertEqual(d.runner._extract_orchestrator(

@@ -812,7 +812,7 @@ def inspect_scope(args):
     plans = sorted(dispatcher["plans"]) if dispatcher else []
     lane = brief["lane"]
     keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
-    passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
+    passes = [p for p in pass_records(args.state_dir / "passes") if p["scope"] in keys]
     latest = max(passes, key=lambda p: p["finished"], default={})
     held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
     if brief.get("release_hold"):
@@ -1567,10 +1567,27 @@ def overlaps(a, b):
                for x in a for y in b)
 
 
+def state_json(folder):
+    """Each `*.json` object saved directly in `folder`, in name order, except `<holder>.binding.json`
+    sidecars, which read_binding reads on their own. Whatever is not JSON raises: a receipt is never
+    dropped for being unreadable."""
+    for path in sorted(folder.glob("*.json")):
+        if not path.name.endswith(".binding.json"):
+            yield json.loads(path.read_text())
+
+
 def receipts(folder):
-    # `<holder>.binding.json` sidecars (bound_proof) are read through read_binding, never as receipts.
-    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))
-            if p.name != DEEPSEEK_LEDGER and not p.name.endswith(".binding.json")]
+    """Attempt receipts only: JSON objects naming a holder and its status. A spend ledger kept beside
+    them (the DeepSeek default or a lane's GLM ledger, whatever its file name) and any other JSON in
+    the state root is not an attempt."""
+    return [row for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("holder"), str) and isinstance(row.get("status"), str)]
+
+
+def pass_records(folder):
+    """Completed passes: `scope` names `lane-<lane>` or `plan-<plan>`, `finished` its end."""
+    return [row for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("scope"), str) and isinstance(row.get("finished"), str)]
 
 
 def binding_path(folder, holder):
@@ -2026,7 +2043,7 @@ def main():
                 binding = read_binding(args.state_dir, row)
                 if binding:
                     row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
-            report = {"passes": receipts(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
+            report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
         elif args.inspect:
             report = inspect_scope(args)
         elif args.bind_proof:
