@@ -1,11 +1,13 @@
-"""Resolve adjacent-row conflicts in records-only planning pull requests.
+"""Resolve table-row conflicts in records-only planning pull requests.
 
-Two records PRs that edit different rows of one project's tasks.md conflict when
-their hunks touch. ``resolve <pr>`` merges main into such a PR's branch only when
-every conflict is whole table rows and the two sides changed different row ids
-(the first word of the first cell) relative to the merge base. Each side keeps
-the rows it changed; anything else is refused and left for a person. The result
-is pushed as an ordinary merge commit; nothing is force-pushed.
+Records PRs that edit the same or adjacent rows of one project's tasks.md or
+inputs.md conflict when their hunks touch. ``resolve <pr>`` merges main into such
+a PR's branch only when every conflict is whole table rows. A row (keyed by the
+first word of the first cell) is merged cell by cell against the merge base: a
+cell changed on only one side takes that side, and one changed identically on
+both takes either. Each side keeps the rows it changed and added; a cell changed
+differently on both sides, and anything else, is refused and left for a person.
+The result is pushed as an ordinary merge commit; nothing is force-pushed.
 
 ``sweep`` does the same for every open pull request against main, skipping those
 that are not records-only or not conflicted. Both read GitHub with ``gh api``
@@ -13,6 +15,7 @@ that are not records-only or not conflicted. Both read GitHub with ``gh api``
 """
 
 import argparse
+from itertools import zip_longest
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -27,6 +30,7 @@ from workspace import get_workspace, repository_identity
 
 # Longer than any marker a person would type, so content cannot imitate one.
 MARKER_SIZE = 41
+RECORDS = {"tasks.md", "inputs.md"}
 OURS, BASE, SPLIT, THEIRS = ("<" * MARKER_SIZE, "|" * MARKER_SIZE, "=" * MARKER_SIZE, ">" * MARKER_SIZE)
 TABLE_ROW = re.compile(r"\|(.*)\|[ \t]*")
 UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
@@ -38,26 +42,26 @@ class Refused(Exception):
 
 
 def records_path(path):
-    """True for a canonical ``<projects>/<NN-slug>/tasks.md`` path."""
+    """True for a canonical ``<projects>/<NN-slug>/tasks.md`` or ``inputs.md`` path."""
     if (not isinstance(path, str) or "\\" in path
             or any(part in {"", ".", ".."} for part in path.split("/"))):
         return False
     settings = get_workspace()
     projects = PurePosixPath(settings.relative_path("projects").as_posix())
     candidate = PurePosixPath(path)
-    return (candidate.name == "tasks.md" and candidate.parent.parent == projects
+    return (candidate.name in RECORDS and candidate.parent.parent == projects
             and re.fullmatch(settings.id_pattern("project", component=True), candidate.parent.name) is not None)
 
 
 def records_only_reason(files):
-    """Return None when every changed file is a modified project tasks.md."""
+    """Return None when every changed file is a modified project tasks.md or inputs.md."""
     if not files:
         return "empty file list"
     for file in files:
         if file.get("previous_filename") or file.get("status") != "modified":
             return f"{file.get('filename')} is {file.get('status')}, not modified"
         if not records_path(file.get("filename")):
-            return f"{file.get('filename')} is not a project tasks.md"
+            return f"{file.get('filename')} is not a project tasks.md or inputs.md"
     return None
 
 
@@ -81,6 +85,24 @@ def _keyed(lines, side):
     return rows
 
 
+def _merge_row(base, ours, theirs):
+    """Return one row with every cell merged three-way, or None for a cell both sides changed differently.
+
+    A row a side lacks, like a cell past a side's last one, is None.
+    """
+    cells = []
+    for b, o, t in zip_longest(*(UNESCAPED_PIPE.split(line) if line else [] for line in (base, ours, theirs))):
+        if o == b:
+            cell = t
+        elif t == b or o == t:
+            cell = o
+        else:
+            return None
+        if cell is not None:
+            cells.append(cell)
+    return "|".join(cells)
+
+
 def resolve_hunk(base, ours, theirs):
     """Combine one conflict's rows; ``ours`` is the PR, ``theirs`` is main.
 
@@ -90,9 +112,6 @@ def resolve_hunk(base, ours, theirs):
     ids = set(b) | set(o) | set(t)
     changed_ours = {key for key in ids if o.get(key) != b.get(key)}
     changed_theirs = {key for key in ids if t.get(key) != b.get(key)}
-    both = changed_ours & changed_theirs
-    if both:
-        raise Refused(f"both sides changed row {', '.join(sorted(both))}")
     base_order, ours_order, theirs_order = list(b), list(o), list(t)
     if ours_order == base_order:
         order = theirs_order
@@ -103,8 +122,15 @@ def resolve_hunk(base, ours, theirs):
         order = base_order + theirs_order[len(base_order):] + ours_order[len(base_order):]
     else:
         raise Refused("both sides add, remove or reorder rows in one conflict")
-    rows = [o[key] if key in changed_ours else t[key] if key in changed_theirs else b[key]
-            for key in order]
+    rows, both = [], []
+    for key in order:
+        row = _merge_row(b.get(key), o.get(key), t.get(key))
+        if row is None:
+            both.append(key)
+        else:
+            rows.append(row)
+    if both:
+        raise Refused(f"both sides changed row {', '.join(sorted(both))}")
     return rows, changed_ours | changed_theirs
 
 
@@ -236,7 +262,7 @@ def merge_main(git_dir, remote, pr, *, push=True):
             resolved = []
             for path, stages in sorted(unmerged.items()):
                 if not records_path(path):
-                    raise Refused(f"{path} conflicts and is not a project tasks.md")
+                    raise Refused(f"{path} conflicts and is not a project tasks.md or inputs.md")
                 if stages != {"1", "2", "3"}:
                     raise Refused(f"{path} was added or deleted on one side")
                 base, ours, theirs = (git(worktree, "show", f":{stage}:{path}").stdout for stage in "123")
@@ -246,7 +272,7 @@ def merge_main(git_dir, remote, pr, *, push=True):
                 resolved.append(f"{path}: {', '.join(rows)}")
             if git(worktree, "ls-files", "-u").stdout:
                 raise Refused("conflicts remain after resolution")
-            message = (f"Merge {main} into {ref}\n\nResolved disjoint records table rows "
+            message = (f"Merge {main} into {ref}\n\nResolved records table row conflicts "
                        f"(scripts/records_conflicts.py):\n" + "\n".join(f"- {line}" for line in resolved))
             git(worktree, "commit", "--quiet", "--no-verify", "-m", message)
             commit = git(worktree, "rev-parse", "HEAD").stdout.strip()
