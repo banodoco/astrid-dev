@@ -99,12 +99,7 @@ Compare each test's setup and expected result with the supported path. If the on
 
 Use the [tasks template](../../../templates/project/tasks.md). Name writable paths, shared contracts and affected tests. Include `path:symbol` for partial files.
 
-- **Choose a [route](../run-contract.md#routing-and-bindings) by difficulty.** Address risk, importance and unfamiliarity through scope, consumer tests and proportionate review. Split oversized cards.
-  - **N by default.** Inventories, specified modules, wiring, tests, docs, pinned refactors and known fixes. [Escalate after two failures](../run-contract.md#cheapest-model-first).
-  - **X** requires a reason in the row. Examples include ordering, concurrency, retries, unknown causes, untested cross-module invariants and non-obvious algorithms such as shared budget admission or live migration.
-  - **S** is for original design. Name the unresolved choice and the downstream consumer that could fail even if local tests pass. First try to settle it with prior evidence or a distinguishing example. Hand the expected result to X or N.
-  - Bound remaining S work to the smallest useful decision and handoff. Move separable execution to cheaper routes. Keep coupled experimentation together when lost context, retries or integration would cost more than splitting saves. Explain why in the row. Apply the same test to substantial X work. Preserve acceptance criteria and independent reviews.
-  - Separate taste or polish (`T`) from functional work.
+- [Assess task difficulty](assess-task-difficulty.md) for each build row and use the [run’s model bindings](../run-contract.md#routing-and-bindings). [Choose review coverage](#choose-review-coverage) for the plan as a whole.
 - **Shorten the critical path.** In `tasks.md`, name the chain that determines the finish, which cards can start together and where to test their combined result. Separate preparation that can start now from shared edits and landing. Name the first consumer that needs each result, the shared writer and the revision needed at the join. Consult the advisor if the model is unsettled.
 - **Keep only real dependencies.** Within and across plans, order cards only where one consumes another’s result, both change a function, class or contract, or a review or decision gates work. Treat capacity and file contention as scheduling constraints. For [programmatic dispatch](../../../docs/task-dispatch.md), give parallel writers disjoint paths including tests, evidence and manifests. Narrow directory permits where possible. Serialize overlapping paths even for different functions.
 - **Before implementation:** its actual base and dependency revisions, exact focused checks and authority.
@@ -136,6 +131,8 @@ Use the [tasks template](../../../templates/project/tasks.md). Name writable pat
   - small fixtures go inline in the task card.
 
   Add a missing script there, not in the plan folder.
+
+## Choose review coverage
 
 **Price each review before reading the proposed schedule.** Start with required safeguards. What specific defect could a reviewer expose at that point? Compare added serial delay with likely rework in elapsed time and effort. Try a fixture or author experiment first. Consolidate duplicate checks, gate only dependent work and keep independent preparation moving. Record the result in Review rounds and the affected rows.
 

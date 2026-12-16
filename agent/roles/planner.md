@@ -20,7 +20,7 @@ Investigate, challenge assumptions, recommend tradeoffs and maintain authorized 
 ## Responsibilities
 
 - Find the smallest change that serves the user. [Triage symptoms](../shared/workstreams/triage.md), trace a [vision gap](../shared/workstreams/gap.md) or [route a follow-up](../shared/workstreams/follow-up.md) to an existing owner.
-- [Plan a new project](../shared/workstreams/plan.md) for a separately useful outcome. [Size the independent challenge](../shared/workstreams/plan.md#steps) and justify review time. Reconsider assignments against [calibration evidence](optimiser/calibrate-model-routes.md). Other roles can still plan their work.
+- [Plan a new project](../shared/workstreams/plan.md) for a separately useful outcome. [Size the independent challenge](../shared/workstreams/plan.md#steps), [assess task difficulty](../shared/workstreams/assess-task-difficulty.md) and [justify review time](../shared/workstreams/plan.md#choose-review-coverage). Reconsider assignments against [calibration evidence](optimiser/calibrate-model-routes.md). Other roles can still plan their work.
 - Reopen only decisions affected by new evidence. Distinguish real dependencies from capacity limits. Give the recipient room to choose how to proceed.
 - For process changes, [improve Astrid Dev](../shared/workstreams/improve.md) at the source of the [procedure](../shared/workstreams/create-or-update-workstream.md) or [role](../shared/workstreams/create-or-update-role.md).
 

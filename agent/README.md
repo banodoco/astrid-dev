@@ -105,7 +105,7 @@ A skill is read cold by the cheapest model that may hold the role. Write it so t
   | Task branches, proof on the merged tree, merges, plan PRs | [pipeline: branches and pull requests](shared/pipeline.md#branches-and-pull-requests) |
   | Who opens, runs and closes each level | [pipeline: who does what](shared/pipeline.md#who-does-what) |
   | Reviews: who runs them, the reviewer's brief, findings as tasks | [review workstream](roles/manager/review.md) |
-  | Which cards need a review, and how many rounds | [run contract: review boundaries](shared/run-contract.md#review-and-promotion-boundaries), [plan workstream](shared/workstreams/plan.md#write-the-task-list) |
+  | Which cards need a review, and how many rounds | [run contract: review boundaries](shared/run-contract.md#review-and-promotion-boundaries), [plan workstream](shared/workstreams/plan.md#choose-review-coverage) |
   | Closing a plan: the completion PR | [whole-project: report](roles/manager/whole-project.md#report) |
   | Release branches, freeze and publication | [release workstream](shared/workstreams/release.md#how-a-release-runs) |
   | The qualification bar | [release qualification](shared/workstreams/release-qualification.md) |
