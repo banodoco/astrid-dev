@@ -153,7 +153,9 @@ class DispatchLoadTests(unittest.TestCase):
         normal = d.tick(args)
         self.assertEqual([r["card"] for r in normal["results"]], ["C-0"])
         args.native_astra = "gpt-6.3-astra"
-        self.assertIn("matching Astra", d.tick(args)["holds"][0])
+        refused = d.tick(args)["skipped"]
+        self.assertEqual([s["task"] for s in refused], ["101/C-1", "101/C-2"])
+        self.assertIn("native handoff requires an approved matching Astra model and transport", [s["reason"] for s in refused])
         self.assertEqual(len(self.boards[101]), 1)
         args.native_astra = permit["astra"]
         native = d.tick(args)
@@ -271,7 +273,8 @@ class DispatchLoadTests(unittest.TestCase):
         p["cards"]["10/C-0"]["base_sha"] = "b" * 40
         args.execute.write_text(json.dumps(p))
         report = d.tick(args)
-        self.assertIn("base_sha is stale", report["holds"][0])
+        self.assertIn("base_sha is stale", report["skipped"][0]["reason"])
+        self.assertEqual(report["holds"], [])
         self.assertFalse(self.boards[10])
 
     def test_stale_priority_pin_leaves_start_for_ready_sibling_on_same_snapshot(self):
@@ -283,7 +286,8 @@ class DispatchLoadTests(unittest.TestCase):
         with patch.object(d.dev, "_dev_plan_holders", wraps=d.dev._dev_plan_holders) as holders:
             report = d.tick(args)
         self.assertEqual(holders.call_count, 2)
-        self.assertIn("11/C-0: approved base_sha is stale", report["holds"][0])
+        self.assertEqual(report["skipped"], [dict(task="11/C-0", reason="approved base_sha is stale, verify the new tip before updating the permit")])
+        self.assertEqual(report["holds"], [])
         self.assertFalse(self.boards[11])
         self.assertEqual([r["plan"] for r in report["results"]], ["10"])
 
@@ -440,7 +444,8 @@ class DispatchLoadTests(unittest.TestCase):
             report = d.tick(args)
             resume.assert_not_called()
         self.assertEqual([r["card"] for r in report["results"]], ["C-1"], report)
-        self.assertIn("overlap", report["holds"][0])
+        self.assertIn("overlap", report["skipped"][0]["reason"])
+        self.assertEqual(report["holds"], [])
         self.assertNotIn("ADMIT RESUME", "\n".join(report["lines"]))
         d.record(self.state, job, "RECONCILE", proof_deadline="later")
         self.assertNotIn("ADMIT RESUME", "\n".join(d.queue(args, permit)["lines"]))
@@ -481,7 +486,7 @@ class DispatchLoadTests(unittest.TestCase):
                 self.assertEqual([r["status"] for r in d.receipts(self.state)], ["RUNNING"] * 2)
                 report = d.tick(other)
                 self.assertEqual([r["card"] for r in report["results"]], ["C-2"])
-                self.assertEqual(sum("overlap" in hold for hold in report["holds"]), 2)
+                self.assertEqual(sum("overlap" in s["reason"] for s in report["skipped"]), 2)
             finally:
                 claimed.set()
                 finish.set()

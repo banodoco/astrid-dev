@@ -1,5 +1,7 @@
 """Dispatcher policy tests. No network or provider calls."""
+import contextlib
 import fcntl
+import io
 import json
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -32,7 +34,7 @@ class TaskDispatchTests(unittest.TestCase):
                                                       claims_left="joined playback")})
         self.args.execute.write_text(json.dumps(self.permit))
         self.report = dict(lane=self.spec.lane, session="deploy", brief_sha256="hash",
-                           candidates=[("125", "RS1.18", "EMBER")], holds=[])
+                           candidates=[("125", "RS1.18", "EMBER")], holds=[], skipped=[])
 
     def stub(self, obj, name, value=None, **kwargs):
         p = patch.object(obj, name, return_value=value, **kwargs)
@@ -295,12 +297,81 @@ class TaskDispatchTests(unittest.TestCase):
             d.tick(self.args)
         receipt, = d.receipts(self.args.state_dir)
         self.assertEqual(receipt["status"], "RECONCILE")
-        d.tick(self.args)
-        self.assertIn("prior receipt", self.report["holds"][-1])
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="prior receipt exists, reconcile before retry")])
+        self.assertEqual(report["holds"], [])
         self.assertTrue(d.overlaps(("docs",), self.job.paths))
         self.assertFalse(d.overlaps(("docs/ab",), self.job.paths))
         claim.assert_called_once()
         run.assert_not_called()
+
+    def skipping_pass(self, refusal):
+        """A three-card pass whose middle card's prepare raises `refusal`; the other two prepare."""
+        self.stub(d, "current")
+        candidates = [("125", "R1.1", "START"), ("125", "RS1.18", "EMBER"), ("125", "R1.2", "START")]
+        lines = [f"ADMIT {route} [125] {card}" for _, card, route in candidates]
+
+        def queue(args, permit=None, *, snapshot=None):
+            snapshot.limits = (args.plan, 4, 4, [])
+            snapshot.select = lambda excluded: [line for line in lines if line.split()[-1] not in
+                                                {key.split("/")[1] for key in excluded}]
+            return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
+
+        jobs = {"125/R1.1": replace(self.job, spec=replace(self.spec, card="R1.1"), holder="skip-125-R1.1", paths=("docs/one",)),
+                "125/R1.2": replace(self.job, spec=replace(self.spec, card="R1.2"), holder="skip-125-R1.2", paths=("docs/two",))}
+        self.stub(d, "queue", side_effect=queue)
+
+        def prepare(key, *a):
+            if key == "125/RS1.18":
+                raise refusal
+            return jobs[key]
+        self.stub(d, "prepare", side_effect=prepare)
+        self.claim = self.stub(d, "claim", "progress-url")
+        self.run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF", card=job.spec.card))
+
+    def test_one_cards_refusal_is_skipped_and_the_rest_start(self):
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        skipped = [dict(task="125/RS1.18", reason="missing focused proof workflow or repository access")]
+        for mode in ("preflight", "execute"):
+            with self.subTest(mode=mode):
+                self.use_mode(mode).write_text(json.dumps(self.permit))
+                report = d.tick(self.args)
+                self.assertEqual(report["skipped"], skipped)
+                self.assertEqual(report["holds"], [])
+                self.assertEqual(report["candidates"], [("125", "R1.1", "START"), ("125", "R1.2", "START")])
+        self.assertEqual([j.spec.card for j in self.claim.call_args.args[0]], ["R1.1", "R1.2"])
+        self.assertEqual(self.run.call_count, 2)
+        # An unexpected error is not a card's refusal: the pass still fails closed.
+        self.stub(d, "prepare", side_effect=TypeError("bug"))
+        with self.assertRaises(TypeError):
+            d.tick(self.args)
+
+    def test_cli_exits_nonzero_only_for_a_pass_level_failure(self):
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        skipped = [dict(task="125/RS1.18", reason="missing focused proof workflow or repository access")]
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        code, out, saved = run_cli()
+        self.assertEqual((code, out["skipped"], saved["exit"], saved["skipped"]), (0, skipped, 0, skipped))
+        self.assertEqual([r["card"] for r in out["results"]], ["R1.1", "R1.2"])
+        paused = dict(lane=self.spec.lane, mode="programmatic", candidates=[],
+                      holds=["Release 18 paused. Check releases/18.md before resuming."])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(paused))
+        self.assertEqual(run_cli()[0], 1)
+        self.assertEqual(json.loads(receipt.read_text())["holds"], paused["holds"])
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        self.args.execute.write_text(json.dumps(self.permit | dict(expires="2020-04-01T00:00:00Z")))
+        code, out, saved = run_cli()
+        self.assertEqual((code, out["error"]), (2, "need current dispatcher, brief, activation reference and unexpired permission"))
+        self.assertEqual(saved["exit"], 2)
 
     def test_failed_board_delivery_preserves_proof_for_parent(self):
         self.stub(d, "check_holder")
