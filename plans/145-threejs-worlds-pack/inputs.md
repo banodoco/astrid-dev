@@ -4,13 +4,13 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — placed in Release 18, Portable Generation lane (Lead, 16 Dec 2026, on the owner's request; #4341).
+**Scope decision:** Accepted — the owner requested a Release 18 Portable Generation demo and orchestrator handoff (owner, 16 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)); the Lead placed it in the Portable Generation lane under [R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375).
 
 **Prior art:** [Plan 128](../128-pack-renderers-assembled/tasks.md) supplies world assembly. [47](../47-pack-stress-tests/plan.md) proves generation backend installation. [142](../142-pack-relationships/tasks.md) supplies bundled source management. None demonstrates removal of a renderer with an editor.
 
 **Approach:** Extend the installed lifecycle proof to a trusted bundled renderer. A separate pack keeps the ownership visible. An editor switch alone leaves the renderer installed. Store delivery needs a separate execution decision.
 
-**Challenge:** Reviewed — An independent design review on 16 December found that the original demo could pass with a hard-coded renderer. The [Astra sense check](evidence/sense-check.md) covers the execution order. The [source audit and acceptance matrix](architecture.md) require a second pack without handwritten host changes and distinguish source discovery from removal on an installed build. Implementation proof is pending.
+**Challenge:** Reviewed — An independent design review on 16 December found that the original demo could pass with a hard-coded renderer. The [Astra sense check](./evidence/sense-check.md) covers the execution order. The [source audit and acceptance matrix](./architecture.md) require a second pack without handwritten host changes and distinguish source discovery from removal on an installed build. Implementation proof is pending.
 
 **Proof and limits:** Require both a clean build without the pack and installed removal and restoration. Record which assets stay in the restore source. No claim for arbitrary installed code or cloud execution.
 
