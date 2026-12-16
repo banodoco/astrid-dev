@@ -3,7 +3,7 @@
 **Lane:** steerable-motion
 **Releases:** 18
 **State:** running — full resume for Plans 141, 142, 143 and 140 (Lead, 16 Dec 2026, under the owner's top-priority and full-capacity directions; [ruling](../../18.md#rulings)). Every card is admitted by its normal dependencies and shared-writer reservations; no other scoping applies.
-**Go:** owner exception and personal launch, 15 Dec 2026: “I GIVE YOU PERMISSION” and “OVERRIDE IT, GET IT MOVING” ([record](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743333776)). The scoped restart permits one supervised 141/R18-0 inventory; no product writer, paid work or wider admission follows.
+**Go:** owner exception and personal launch, 15 Dec 2026: “I GIVE YOU PERMISSION” and “OVERRIDE IT, GET IT MOVING” ([record](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743333776)). That scoped restart allowed one supervised 141/R18-0 inventory; the [full resume](../../18.md#rulings) (Lead, 16 Dec 2026) supersedes it for Plans 141, 142, 143 and 140. Paid DeepSeek Flash and GLM use is approved for this lane (owner, 16 Dec 2026, [decision](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293), [direction on every board](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773161323)). Under [start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627) every READY card whose dependencies are met is granted at the next pass with no writer or start cap, NO-RESULT holds acceptance only, and shared-writer coordination is a reservation, not a start gate. No paid GPU, publication or rerun of a spent delivery follows; the review bindings, the ledger reserve and the uncertain-charge hold are unchanged.
 **Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d425-6f58-83eb-9c72-97f5a6d34047) (`6b20d425-6f58-83eb-9c72-97f5a6d34047`), signing `steerable-motion-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259) on 15 Dec 2026. First appointment for cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
 **Board:** [lane #4869](https://github.com/banodoco/astrid-dev/issues/4869) · plan boards [141 #4870](https://github.com/banodoco/astrid-dev/issues/4870), [142 #4871](https://github.com/banodoco/astrid-dev/issues/4871), [143 #4872](https://github.com/banodoco/astrid-dev/issues/4872), [140 #4873](https://github.com/banodoco/astrid-dev/issues/4873).
@@ -46,7 +46,7 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 
 **Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) for the lane.
 
-**Execution until handoff.** Use Astrid Dev's [task dispatcher](../../../docs/task-dispatch.md) with the workspace's pinned Otto. This lane can launch under its existing release gates independently of the Otto migration. Check `python3 scripts/task_dispatch.py --inspect --lane steerable-motion` on current main before activation. Expect `steerable-motion-deployer` for exactly 140, 141, 142 and 143. While prepared, the preview must admit nothing.
+**Execution until handoff.** Use Astrid Dev's [task dispatcher](../../../docs/task-dispatch.md) with the workspace's pinned Otto. This lane can launch under its existing release gates independently of the Otto migration. Check `python3 scripts/task_dispatch.py --inspect --lane steerable-motion` on current main before activation. Expect `steerable-motion-deployer` for exactly 140, 141, 142 and 143. The lane is running: a pass that admits nothing while `python3 scripts/astrid_dev.py task ready` lists READY cards is a lane fault, not a queue state, so write a grant for every READY card ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 
 Keep one dispatcher and one host state directory. Any [Otto comparison](../evidence/scoping/steerable-motion-readiness.md#otto-records-and-dispatch-comparison) is read-only. Keep claims, receipts, budgets and recovery with their original holder. Transfer a cleared scope only through the [Release 18 adoption ruling](../../18.md#rulings) after reconciling outstanding work, disabling the previous entry point and verifying rollback. Do not start a second scheduler.
 
@@ -74,6 +74,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Plan board, Plan 140:** https://github.com/banodoco/astrid-dev/issues/4873
 - **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
+- **Pack-PR proof venue:** the pack PR. Steerable-Motion and poms_packs have no release branch and no `focused-proof.yml` to dispatch: a card that writes there runs its focused proof in the isolated checkout on the exact head, lands as a draft pack PR, and pins the approved PR's commit to that repository's main branch ([sources](#plans-and-order)). A pack repository without that workflow never holds the lane's other cards ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 - **Ember:** on, within the shared limits.
 - **Dispatch routes:** N on Muse Ember 1.1 Standard until the free window no longer fits a new start, then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
 - **Reviewer:** one independent reviewer per agreed review.
@@ -117,7 +118,7 @@ Give X and S authors and reviewers fresh Ember helpers for fact finding, mechani
 
 ## Standing rulings
 
-- **Placement:** All four projects share one lane. No exception to the release pause (owner, 14 Dec 2026, [ruling](../../18.md#rulings)).
+- **Placement:** All four projects share one lane. The owner's 15 Dec 2026 exception overrides the release pause for this lane ([ruling](../../18.md#rulings)); Release 17 priority and CI order are unchanged.
 
 ## Context
 
