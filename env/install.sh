@@ -2,6 +2,9 @@
 # Full multi-repository setup. Product-only installs use dev-setup.sh directly.
 set -euo pipefail
 unset META_API_KEY MODAL_PROXY_TOKEN GLM_BASE_URL GLM_MODEL ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY
+# Keep the private service URL out of the product and tool installers.
+qwen4_url=${MODAL_QWEN4_BASE_URL:-}
+unset MODAL_QWEN4_BASE_URL
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 dev="$(dirname "$here")"
 workspace="${ASTRID_WORKSPACE:-$(dirname "$dev")}"
@@ -110,6 +113,9 @@ fi
 stage=tools
 record running
 bash "$here/dev/install-tools.sh" "${tools[@]}"
+if [[ $profile == codex && -n $qwen4_url ]]; then
+  MODAL_QWEN4_BASE_URL="$qwen4_url" python3 "$here/codex/qwen_catalog.py" "$workspace"
+fi
 stage=skills
 record running
 bash "$here/dev/install-skills.sh" "$dev" "$skills" "$workflow"
