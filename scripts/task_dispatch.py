@@ -1891,6 +1891,15 @@ def prepare(key, admission, permit, args):
                 raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
             ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
             modal_binding = {"ledger": str(ledger), "ceiling": ceiling, "reserve": reserve}
+            override = grant.get("uncertain_override")
+            if override is not None:
+                if (not isinstance(override, dict) or set(override) != {"attempts", "authority"}
+                        or not isinstance(override["attempts"], list) or not override["attempts"]
+                        or any(not isinstance(x, str) or not x.strip() for x in override["attempts"])
+                        or len(set(override["attempts"])) != len(override["attempts"])
+                        or not isinstance(override["authority"], str) or not override["authority"].strip()):
+                    raise ValueError("uncertain_override requires named attempts and owner authority")
+                modal_binding["uncertain_override"] = override
     elif spec.route in ("X", "S") and admission == "START":
         provider, model = "codex", permit["astra"]
         effort = "high" if spec.route == "X" else "xhigh"

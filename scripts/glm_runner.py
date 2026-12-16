@@ -111,11 +111,14 @@ def ledger_totals(data: dict) -> dict:
     return {"settled": round(settled, 6), "reserved": round(reserved, 6), "uncertain": uncertain}
 
 
-def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str = "glm") -> str:
+def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str = "glm",
+            *, allow_uncertain: tuple[str, ...] = (), owner_authority: str = "") -> str:
     """Reserve ``amount`` against ``ceiling``; return the attempt ID or raise."""
     with _locked(ledger) as data:
         totals = ledger_totals(data)
-        if totals["uncertain"]:
+        if ((totals["uncertain"] or allow_uncertain or owner_authority)
+                and (set(allow_uncertain) != set(totals["uncertain"])
+                     or not totals["uncertain"] or not owner_authority.strip())):
             raise LedgerRefused("uncertain charge on " + ", ".join(totals["uncertain"])
                                 + "; reconcile before starting another attempt")
         if totals["settled"] + totals["reserved"] + amount > ceiling + 1e-9:
@@ -124,6 +127,8 @@ def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str 
         attempt_id = f"{route_spec(route).attempt_prefix}{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
         data["attempts"][attempt_id] = {"label": label, "state": "reserved", "reserve": amount,
                                         "started": time.time()}
+        if totals["uncertain"]:
+            data["attempts"][attempt_id]["owner_override"] = {"authority": owner_authority, "uncertain": sorted(totals["uncertain"])}
         return attempt_id
 
 
@@ -249,13 +254,14 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
 
 
 def reserve_attempt(ledger: Path, ceiling: float, reserve_amount: float, label: str,
-                    route: str = "glm") -> str:
+                    route: str = "glm", *, allow_uncertain: tuple[str, ...] = (),
+                    owner_authority: str = "") -> str:
     """The reservation half of ``run_with_ledger``. A missing token raises before
     any reservation, so nothing is spent or held, and ``LedgerRefused`` raises
     here, before any launch. A caller with a side effect that must not outlive a
     refusal reserves here first and runs the attempt with ``run_attempt``."""
     require_token(route)
-    return reserve(ledger, ceiling, reserve_amount, label, route)
+    return reserve(ledger, ceiling, reserve_amount, label, route, allow_uncertain=allow_uncertain, owner_authority=owner_authority)
 
 
 def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
@@ -278,13 +284,14 @@ def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout:
 def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
                     ledger: Path, ceiling: float, reserve_amount: float, label: str,
                     route: str = "glm", omp: str = "omp",
-                    events_path: Path | None = None) -> tuple[str, RunResult]:
+                    events_path: Path | None = None, allow_uncertain: tuple[str, ...] = (),
+                    owner_authority: str = "") -> tuple[str, RunResult]:
     """Reserve, run one attempt and settle it. A missing token raises before
     any reservation, so nothing is spent or held; ``LedgerRefused`` raises
     before launch; any other runner error leaves the reservation uncertain
     and re-raises, so every later attempt on the ledger holds until it is
     reconciled."""
-    attempt = reserve_attempt(ledger, ceiling, reserve_amount, label, route)
+    attempt = reserve_attempt(ledger, ceiling, reserve_amount, label, route, allow_uncertain=allow_uncertain, owner_authority=owner_authority)
     return attempt, run_attempt(worktree, prompt, base_url, model, timeout, ledger, attempt,
                                 route=route, omp=omp, events_path=events_path)
 
@@ -318,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--base-url", default=None)
     run.add_argument("--model", help="Catalog provider/id or model ID for the selected route")
     run.add_argument("--omp", default="omp")
+    run.add_argument("--allow-uncertain", action="append", default=[], metavar="ATTEMPT_ID")
+    run.add_argument("--owner-authority", default="", help="Recorded owner authorization reference")
 
     status = sub.add_parser("status", help="Print ledger totals")
     status.add_argument("--ledger", type=Path, required=True)
@@ -355,7 +364,8 @@ def main(argv: list[str] | None = None) -> int:
         attempt, result = run_with_ledger(
             args.worktree, prompt, args.base_url, args.model, args.timeout,
             args.ledger, args.ceiling, args.reserve, args.label,
-            route=args.route, omp=args.omp, events_path=args.events)
+            route=args.route, omp=args.omp, events_path=args.events,
+            allow_uncertain=tuple(args.allow_uncertain), owner_authority=args.owner_authority)
     except LedgerRefused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 3
