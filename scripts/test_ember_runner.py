@@ -392,6 +392,46 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertTrue(spec.board_url.endswith("/issues/3192"))
 
 
+    def test_load_card_spec_accepts_recorded_pack_pr_repository_at_its_pin(self):
+        import otto_dev
+        import otto.config
+        import records
+        pin = "1b18a647f70528076156d6b9867d4684bab0e148"
+        row = mock.Mock(outcome="Draft legacy recovery", scope="Steerable-Motion transition checklist",
+                        proof="p", route="N")
+        ctx = mock.Mock(
+            lane=None, lane_text="**Lane:** steerable-motion\n", release=18, run_id=None,
+            path=Path("plans/141-x"), repository="banodoco/astrid-dev",
+            branch_record=("`banodoco/astrid-agent: release/18/plan-141`; "
+                           "`banodoco/astrid-dev: release/18/plan-141`, Steerable-Motion by pack PR"),
+            inputs=f"[Steerable Motion](https://github.com/banodoco/Steerable-Motion/tree/{pin})", plan="")
+        board = {"number": 4870, "title": "board", "state": "open"}
+        patches = [
+            mock.patch.object(otto.config, "load_workspace", return_value=mock.Mock()),
+            mock.patch.object(records, "source_repository", return_value="banodoco/astrid-dev"),
+            mock.patch.object(otto_dev, "_dev_context", return_value=ctx),
+            mock.patch.object(otto_dev, "_dev_task_row", return_value=row),
+            mock.patch.object(otto_dev, "_dev_board", return_value=board),
+            mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={
+                "banodoco/astrid-agent": "release/18/plan-141",
+                "banodoco/astrid-dev": "release/18/plan-141"}),
+        ]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        spec = ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                           repo_override="banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", pin, pin, "pack-pr"))
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        agent = ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                            repo_override="banodoco/astrid-agent")
+        self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
+                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                        repo_override="banodoco/astrid-app")
+
     def _seed_remote(self, tmp_path, repo_short="astrid-dev"):
         """A bare remote carrying the plan branch, plus the base clone the runner reads."""
         remote_repo = tmp_path / "remote" / f"{repo_short}.git"

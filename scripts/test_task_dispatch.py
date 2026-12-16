@@ -1070,6 +1070,108 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not explicitly recorded"):
             d.card_spec("124", "QG-8", "banodoco/astrid-agent")
 
+    # A card in a repository the plan records no plan branch for, reached by pack PR (Plan 141 EX-2).
+
+    PACK_PIN = "1b18a647f70528076156d6b9867d4684bab0e148"
+
+    def pack_ctx(self):
+        record = ("`banodoco/astrid-agent: release/18/plan-141`; "
+                  "`banodoco/astrid-dev: release/18/plan-141`, Steerable-Motion and poms_packs by pack PR")
+        inputs = (f"**Run start:** Lane steerable-motion.\n[Steerable Motion]"
+                  f"(https://github.com/banodoco/Steerable-Motion/tree/{self.PACK_PIN}) is the original package.\n")
+        row = SimpleNamespace(task_id="EX-2", outcome="Draft legacy recovery",
+                              scope="Steerable-Motion transition checklist", depends_on="R18-0",
+                              progress="[ ]", proof="p", route="N")
+        return SimpleNamespace(release=18, number=141, repository="banodoco/astrid-dev",
+                               branch_record=record, inputs=inputs, plan="", lane_text="",
+                               rows=[row], path=Path("plans/141-x"),
+                               workspace=SimpleNamespace(root=self.args.base_dir))
+
+    def test_pack_pr_card_spec_uses_recorded_pin_and_draft_landing(self):
+        ctx = self.pack_ctx()
+        self.stub(d, "context", ctx)
+        recorded = {"banodoco/astrid-agent": "release/18/plan-141",
+                    "banodoco/astrid-dev": "release/18/plan-141"}
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            pairs = recorded if pairs is None else pairs
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(ctx.rows[0]), repo_override)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo])
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        self.assertTrue(d.pack_pr(spec))
+        self.assertTrue(spec.pack_pr)
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        self.assertEqual(d.runner.records_start_ref(spec.repo, spec.plan_branch), self.PACK_PIN)
+        # Agent and Dev cards keep their recorded plan branch, with no pack landing.
+        for repo in ("banodoco/astrid-agent", "banodoco/astrid-dev"):
+            unchanged = d.card_spec("141", "EX-2", repo)
+            self.assertEqual((unchanged.repo, unchanged.plan_branch, unchanged.pinned_sha, unchanged.landing),
+                             (repo, "release/18/plan-141", "", ""))
+            self.assertFalse(d.pack_pr(unchanged))
+        # An unrecorded repository, and a pack-PR name with no recorded pin, still refuse.
+        for repo in ("banodoco/astrid-app", "banodoco/poms_packs", "banodoco/unknown-pack"):
+            with self.subTest(repo=repo), self.assertRaisesRegex(ValueError, "target disagrees"):
+                d.card_spec("141", "EX-2", repo)
+        ctx.inputs = "No pin is recorded for Steerable-Motion.\n"
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        # A table-row pin records the same single pin, so the pack landing is accepted from it.
+        ctx.inputs = f"| Steerable-Motion | `{self.PACK_PIN}` |\n"
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        # Two distinct pins for one repository are not a single recorded pin, so it refuses.
+        ctx.inputs = (f"[one](https://github.com/banodoco/Steerable-Motion/tree/{self.PACK_PIN})\n"
+                      f"[two](https://github.com/banodoco/Steerable-Motion/tree/{'b' * 40})\n")
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+
+    def test_pack_pr_card_spec_for_plan_141_ex2(self):
+        # The board read is the only live read on this path; stub it so the real
+        # Plan 141 records drive the rest offline (no gh auth needed).
+        self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
+        self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
+                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/astrid-app")
+
+    def pack_spec(self):
+        return replace(self.spec, plan="141", card="EX-2", repo="banodoco/steerable-motion",
+                       plan_branch=self.PACK_PIN, pinned_sha=self.PACK_PIN, landing="pack-pr")
+
+    def test_pack_pr_remote_base_is_the_recorded_pin(self):
+        pack = self.pack_spec()
+        self.stub(d, "repository_identity", pack.repo)
+        self.stub(d, "_origin_identity", pack.repo)
+        seen = []
+
+        def fake_command(*argv, **kw):
+            seen.append(argv)
+            return ""
+
+        self.stub(d, "command", side_effect=fake_command)
+        self.assertEqual(d.remote_base(self.args.base_dir, pack), self.PACK_PIN)
+        self.assertIn("refs/heads/task/141/EX-2", seen[-1])
+        self.assertNotIn(f"refs/heads/{self.PACK_PIN}", seen[-1])
+
+    def test_pack_pr_card_is_never_accepted(self):
+        self.stub(d, "card_spec", self.pack_spec())
+        reservation = self.stub(d, "reservation")
+        row = dict(plan="141", card="EX-2", head_sha="b" * 40)
+        with self.assertRaisesRegex(ValueError, "draft PR only.*never task accept"):
+            d.accept_product(self.args, self.permit, row, dict(repo="banodoco/steerable-motion",
+                                                               accept_sha="b" * 40), None)
+        reservation.assert_not_called()
+
     def test_direct_landing_is_closed_by_pr_never_accepted(self):
         self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
         reservation = self.stub(d, "reservation")
