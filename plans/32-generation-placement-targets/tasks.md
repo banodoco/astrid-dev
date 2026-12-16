@@ -6,6 +6,16 @@ R18-0 is the first unit. Reconcile these cards against locked scope and actual b
 
 **[Landing on hold](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7678130826).** The R1 repairs reached `ca5f0a16e`. R remains HOLD at 1 of 1. After authorization, check each blocking repair and proof, then replay the [original verdict](https://github.com/banodoco/astrid-dev/issues/4087#issuecomment-7659652017) in that round. [Agent #801](https://github.com/banodoco/astrid-agent/pull/801) at `477c5506d` excludes the [four parked fixes](https://github.com/banodoco/astrid-agent/compare/477c5506d...af7978465) on `claude/32-landing-fix`. Merge the current base forward, have the Lead check the changed T9 expectation in `2e929b9f2`, and replay both failures in `tests/packs/h3_av/test_file_map_media_handles.py` and `tests/packs/test_vibecomfy_ir_bridge.py`. Re-run F3 and compare full CI by test ID against the current release base before the Lead decides landing. Record the merged revision before releasing consumers.
 
+**Landing carries (Lead, 16 December).** The [joined-head comparison and disposition](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7756956298) limits the parked fixes included in #801 to those needed for a new failing ID. These named follow-ups remain open; do not treat them as landed or expand their scope without the normal owner and review gates:
+
+- **C32-DUCK:** `c42265f92` — placement admission compatibility for duck-typed placements without endpoint or machine.
+- **C32-CALL-SHAPES:** the SDK call-shape part of `d2c7d5ecf` — omitted dry-run and placement arguments. Only its H3 lease/preview fixture was applied to #801; hosted proof is pending.
+- **C32-T9:** `2e929b9f2` — CT-3 child output expectation. The Lead decides the expected output before any change.
+- **C32-FOLLOW:** `af7978465` — task-follow and machine-job compatibility with current call shapes; preserve M8 custody.
+- **C32-CALLER-OUTPUTS:** reconcile the caller outputs mapping on the retained host path; no installed or live-provider claim.
+
+These are carry records, not ready admissions. Exact-head CI and the landing review remain separate.
+
 **Held follow-ups.** The [Lead’s assignment](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-7667671610) and [confirmation](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7670095853) route the [remaining work](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7669710985) here. The original offline go excludes these rows. Before releasing any hold, confirm owner RESUME, Lead scope, landing order, review allowance and exclusive host access. Check the joined code first. Return an already satisfied case with proof or a Runtime change to the Lead for disposition. Preserve Plan 135’s [manual reclaim](https://github.com/banodoco/astrid-dev/issues/1475#issuecomment-7667931634) and [refusal guidance](https://github.com/banodoco/astrid-dev/issues/1475#issuecomment-7667931838). Keep #1475 open through C.
 
 **Task ids:** R18-0 through R18-6, including R18-5.1, R18-5.2 and R18-6.1, RS1, F3, F3.1 and R. The [offline go](inputs.md#owner-decisions) covers this slice. Start only after the supervised 34/R18-0 is accepted and cleaned up and the lane checks pass.
