@@ -2,7 +2,7 @@
 
 **Lane:** steerable-motion
 **Releases:** 18
-**State:** running — owner-directed restart for one supervised 141/R18-0 inventory only. All other admissions remain held until their dependencies and shared-writer reservations are verified.
+**State:** running — full resume for Plans 141, 142, 143 and 140 (Lead, 16 Dec 2026, under the owner's top-priority and full-capacity directions; [ruling](../../18.md#rulings)). Every card is admitted by its normal dependencies and shared-writer reservations; no other scoping applies.
 **Go:** owner exception and personal launch, 15 Dec 2026: “I GIVE YOU PERMISSION” and “OVERRIDE IT, GET IT MOVING” ([record](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7743333776)). The scoped restart permits one supervised 141/R18-0 inventory; no product writer, paid work or wider admission follows.
 **Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d425-6f58-83eb-9c72-97f5a6d34047) (`6b20d425-6f58-83eb-9c72-97f5a6d34047`), signing `steerable-motion-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259) on 15 Dec 2026. First appointment for cross-repository migration, pins and installed proof.
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
