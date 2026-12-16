@@ -350,6 +350,17 @@ class ReleaseCardsTests(unittest.TestCase):
         self.assertIn("DECISION-GATE  WAITING A-3 on the owner's go — unconfirmed prose: the owner's go\n",
                       self.rs.render_cards(self.data))
 
+    def test_decision_gate_skips_whole_plan_dependency(self):
+        # A whole-plan dependency comes back as (number, None): Otto has checked that plan is done.
+        from unittest import mock
+        def deps(ctx, row, prose=None, cross_plan=None):
+            cross_plan.append(("29", None))
+            prose.append("the owner's go")
+            return []
+        row = SimpleNamespace(task_id="A-9", depends_on="Plan 29; the owner's go", progress="[ ]")
+        with mock.patch.object(self.rs, "_dependencies", deps):
+            self.assertEqual(self.rs._decision_gate(SimpleNamespace(), row, {}), "the owner's go")
+
     def test_failed_board_read_is_unknown_not_empty(self):
         self.assertEqual(self.plan[42]["cards"], [])
         self.assertEqual(self.plan[42]["error"], "UNKNOWN: ValueError: gh api GET issue=9 failed http=none exit=4")

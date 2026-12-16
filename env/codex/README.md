@@ -10,27 +10,35 @@ Replace the entire field with this single command. It includes diagnostics. Save
 bash /workspace/astrid-dev/env/codex/install.sh
 ```
 
-## Optional Qwen4 for OMP
+## Modal models in OMP
 
-Set `MODAL_QWEN4_BASE_URL` in the Cloud install environment to the shared
-[Qwen4 Model API](https://modal.com/library/qwen/qwen4-35b-a3b) service URL
-(HTTPS on `modal.direct`, with or without `/v1`). Supply `MODAL_PROXY_TOKEN`
-to the worker at runtime. Keep both values outside Git.
+The Codex installer builds the Astrid and Otto skills in `~/.agents/skills` and
+installs all four providers from [modal-models.json](modal-models.json) into
+`/workspace/modal-omp/models.yml`. It refreshes these providers on every install,
+retires the old single-model Qwen 3.8 entry and preserves unrelated providers.
+Setup needs no model variables, credentials or inference calls. Supply
+`MODAL_PROXY_TOKEN` to OMP at runtime. Never store its value in the catalog.
 
-The Codex installer manages the `modal-qwen4` entry in
-`/workspace/modal-omp/models.yml` (JSON syntax). It preserves other providers
-and skips the catalog when the URL is unset. It does not provision endpoints
-or change dispatcher routes. To refresh just this entry and check OMP discovery
-in an existing workspace with the URL set, run
+| Model | OMP selector |
+| --- | --- |
+| GLM 5.4 | `modal/zai-org/GLM-5.4` |
+| Kimi K3.1 Pro | `modal-kimi/moonshotai/Kimi-K3.1-Pro` |
+| DeepSeek V4.1 Flash 1214 | `modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash-1214` |
+| Qwen4 35B A3B | `modal-qwen4/Qwen/Qwen4-35B-A3B` |
+
+To refresh the catalog alone and check OMP discovery, run
 
 ```bash
-python3 /workspace/astrid-dev/env/codex/qwen_catalog.py /workspace
+python3 /workspace/astrid-dev/env/codex/modal_catalog.py /workspace
 export PI_CODING_AGENT_DIR=/workspace/modal-omp
-omp models modal-qwen4
-omp --no-session --no-tools --no-context-files --model modal-qwen4/Qwen/Qwen4-35B-A3B -p "Reply only QWEN_OK"
+omp models find modal --no-extensions
 ```
 
-The last command sends a billable test request.
+Discovery checks local configuration. For a billable Qwen test in the same shell, run
+
+```bash
+omp --no-session --no-tools --no-context-files --model modal-qwen4/Qwen/Qwen4-35B-A3B -p "Reply only QWEN_OK"
+```
 
 ## Start skill
 

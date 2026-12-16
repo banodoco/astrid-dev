@@ -439,35 +439,35 @@ class AstridCloudTest(unittest.TestCase):
             ["bash", self.hook, *args], env=self.hook_env, capture_output=True, text=True,
         )
 
-    def test_qwen_catalog_is_optional_private_and_repeatable(self):
+    def test_modal_catalog_is_complete_private_and_repeatable(self):
         self._hook_fixture()
         target = self.root / "modal-omp/models.yml"
-        command = [sys.executable, self.hook.with_name("qwen_catalog.py"), self.root]
-        subprocess.run(command, env=self.hook_env, check=True)
-        self.assertFalse(target.exists())
-        self.hook_env.update(MODAL_QWEN4_BASE_URL="https://example.modal.direct/",
-                             MODAL_PROXY_TOKEN="test-value-only")
+        command = [sys.executable, self.hook.with_name("modal_catalog.py"), self.root]
         self.assertEqual(self._hook_run("--dry-run").returncode, 0)
         self.assertFalse(target.exists())
         subprocess.run(command, env=self.hook_env, check=True)
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
-        self.assertNotIn("test-value-only", target.read_text())
         data = json.loads(target.read_text())
-        qwen = data["providers"]["modal-qwen4"]
-        self.assertEqual(qwen["models"][0]["id"], "Qwen/Qwen4-35B-A3B")
-        self.assertEqual(qwen["baseUrl"], "https://example.modal.direct/v1")
-        self.assertEqual(qwen["apiKey"], "MODAL_PROXY_TOKEN")
-        data["providers"]["other"] = {"models": []}
-        target.write_text(json.dumps(data))
-        self.hook_env["MODAL_QWEN4_BASE_URL"] = "https://new.modal.direct/v1/"
+        providers = data["providers"]
+        self.assertEqual({key: [m["id"] for m in val["models"]] for key, val in providers.items()}, {
+            "modal": ["zai-org/GLM-5.4"],
+            "modal-kimi": ["moonshotai/Kimi-K3.1-Pro"],
+            "modal-deepseek": ["deepseek-ai/DeepSeek-V4.1-Flash-1214"],
+            "modal-qwen4": ["Qwen/Qwen4-35B-A3B"],
+        })
+        for entry in providers.values():
+            self.assertEqual(entry["apiKey"], "MODAL_PROXY_TOKEN")
+            self.assertTrue(entry["baseUrl"].endswith(".modal.direct/v1"))
+        providers["other"] = {"models": []}
+        old = json.loads(json.dumps(data))
+        old["providers"]["modal-qwen-vl"] = {"models": [{"id": "Qwen/Qwen3.8-Max-VL-Thinking"}]}
+        old["providers"]["modal-qwen4"]["baseUrl"] = "https://old.invalid"
+        target.write_text(json.dumps(old))
+        self.hook_env["MODAL_PROXY_TOKEN"] = "test-value-only"
         for _ in range(2):
             subprocess.run(command, env=self.hook_env, check=True)
-        qwen["baseUrl"] = "https://new.modal.direct/v1"
-        self.assertEqual(json.loads(target.read_text()), data)
-        self.hook_env["MODAL_QWEN4_BASE_URL"] = "https://example.modal.direct.invalid"
-        result = subprocess.run(command, env=self.hook_env, capture_output=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(json.loads(target.read_text()), data)
+            self.assertEqual(json.loads(target.read_text()), data)
+        self.assertNotIn("test-value-only", target.read_text())
 
     def test_cloud_hook_records_missing_installer_but_skips_previews(self):
         self._hook_fixture()
@@ -530,18 +530,17 @@ class AstridCloudTest(unittest.TestCase):
         self.assertIn("exit=42", self.receipt.read_text())
         before = self.history.read_text()
         self.assertIn("event=finished exit=42 stage=product", before)
-        # On the retry, exercise the optional catalog through the actual Cloud hook.
-        self.hook_env["MODAL_QWEN4_BASE_URL"] = "https://example.modal.direct"
+        # The real Cloud hook must install every provider without any runtime variables.
         interpreter = self.home / "python3"
         interpreter.unlink()
         interpreter.symlink_to(sys.executable)
-        product.write_text('[[ "$*" == "17 --plan 63" && -z ${MODAL_QWEN4_BASE_URL:-} ]]\n')
+        product.write_text('[[ "$*" == "17 --plan 63" ]]\n')
         success = self._hook_run(*selection)
         self.assertEqual(success.returncode, 0, success.stderr)
         catalog = json.loads((self.root / "modal-omp/models.yml").read_text())
-        self.assertIn("modal-qwen4", catalog["providers"])
+        self.assertEqual(set(catalog["providers"]), {"modal", "modal-kimi", "modal-deepseek", "modal-qwen4"})
         history = self.history.read_text()
-        self.assertNotIn("example.modal.direct", history + success.stdout + success.stderr)
+        self.assertNotIn(".modal.direct", history + success.stdout + success.stderr)
         self.assertEqual(history, (self.home / self.history.name).read_text())
         self.assertTrue(history.startswith(before))
         self.assertEqual(history.count("event=entered"), 2)
