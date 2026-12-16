@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Placed in Release 18, Portable Generation lane (Lead, 16 Dec 2026, on the owner's request; #4341).
+**Scope decision:** Accepted — placed in Release 18, Portable Generation lane (Lead, 16 Dec 2026, on the owner's request; #4341).
 
 **Prior art:** [Plan 128](../128-pack-renderers-assembled/tasks.md) supplies world assembly. [47](../47-pack-stress-tests/plan.md) proves generation backend installation. [142](../142-pack-relationships/tasks.md) supplies bundled source management. None demonstrates removal of a renderer with an editor.
 
