@@ -151,6 +151,24 @@ class GlmRunnerTests(unittest.TestCase):
                                    omp=str(self.omp_ds), route="deepseek-flash")
         self.assertFalse(self.seen.exists())
 
+    def test_missing_token_reserves_nothing_and_next_attempt_runs(self):
+        def attempt():
+            return glm_runner.run_with_ledger(
+                self.worktree, "reply OK", "https://example.invalid/v1",
+                glm_runner.DEEPSEEK_FLASH_MODEL_ID, 10, self.ledger, 100.0, 10.0, "card-x1",
+                route="deepseek-flash", omp=str(self.omp_ds))
+
+        with mock.patch.dict(os.environ):
+            os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(RuntimeError, "MODAL_PROXY_TOKEN must be set"):
+                attempt()
+        self.assertFalse(self.ledger.exists())
+        self.assertFalse(self.seen.exists())
+        _, result = attempt()
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(self.totals()["uncertain"], [])
+        self.assertGreater(self.totals()["settled"], 0)
+
     def test_concurrent_reservations_never_exceed_ceiling(self):
         admitted, refused = [], []
 

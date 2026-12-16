@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -1041,6 +1042,9 @@ def prepare(key, admission, permit, args):
             if not os.environ.get(modal.KEY_ENV):
                 raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
                                  "the Muse free window has ended and the attempt fails closed")
+            if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
+                raise ValueError("GLM_BASE_URL must be set for the DeepSeek Flash route; "
+                                 "the Muse free window has ended and the attempt fails closed")
             ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
             reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
             if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):
@@ -1050,6 +1054,8 @@ def prepare(key, admission, permit, args):
                 ceiling, reserve = float(ceiling), float(reserve)
             except (TypeError, ValueError):
                 raise ValueError("deepseek_ceiling and deepseek_reserve must be USD amounts") from None
+            if not math.isfinite(ceiling) or not math.isfinite(reserve):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be finite USD amounts")
             if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
                 raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
             ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / "deepseek-flash-ledger.json"
@@ -1069,6 +1075,8 @@ def prepare(key, admission, permit, args):
         raise ValueError("this permit does not allow the Codex CLI")
     binary = "omp" if provider == DEEPSEEK_FLASH_PROVIDER else provider
     if not native and not shutil.which(binary):
+        if provider == DEEPSEEK_FLASH_PROVIDER:
+            raise ValueError("omp is unavailable (required for the DeepSeek Flash route)")
         raise ValueError(f"{provider} is unavailable")
     if provider == "codex" and not native and binding is None:
         models = json.loads(command("codex", "debug", "models"))["models"]

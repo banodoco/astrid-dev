@@ -448,7 +448,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "free_window",
                   side_effect=ValueError("Ember free window exhausted, new owner decision required"))
         permit = dict(self.permit, deepseek_ceiling=50)
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
+                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
             job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
         self.assertEqual((job.provider, job.model, job.effort),
                          (d.DEEPSEEK_FLASH_PROVIDER, d.modal.DEEPSEEK_FLASH_MODEL_ID, None))
@@ -466,9 +467,52 @@ class TaskDispatchTests(unittest.TestCase):
             d.os.environ.pop("MODAL_PROXY_TOKEN", None)
             with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set for the DeepSeek Flash route"):
                 d.prepare("125/RS1.18", "EMBER", permit, self.args)
-        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
+                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
             with self.assertRaisesRegex(ValueError, "deepseek_ceiling"):
                 d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_deepseek_non_finite_ceiling_or_reserve_fails_closed(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        env = {"MODAL_PROXY_TOKEN": "sentinel", "GLM_BASE_URL": "https://example.invalid/v1"}
+        # json.loads accepts NaN/Infinity, so a permit can carry them as floats.
+        for permit in (dict(self.permit, deepseek_ceiling=float("nan")),
+                       dict(self.permit, deepseek_ceiling=float("inf")),
+                       dict(self.permit, deepseek_ceiling=json.loads("NaN")),
+                       dict(self.permit, deepseek_ceiling=50, deepseek_reserve=float("nan")),
+                       dict(self.permit, deepseek_ceiling=50, deepseek_reserve=float("-inf"))):
+            with self.subTest(permit={k: permit[k] for k in permit if k.startswith("deepseek")}):
+                with patch.dict(d.os.environ, env):
+                    with self.assertRaisesRegex(ValueError, "finite"):
+                        d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
+    def test_deepseek_route_without_endpoint_fails_in_prepare(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            d.os.environ.pop("GLM_BASE_URL", None)
+            d.os.environ.pop("DEEPSEEK_BASE_URL", None)
+            with self.assertRaisesRegex(ValueError, "GLM_BASE_URL must be set for the DeepSeek Flash route"):
+                d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
+    def test_deepseek_route_without_omp_names_omp(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", None)
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel",
+                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+            with self.assertRaises(ValueError) as caught:
+                d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertIn("omp is unavailable", str(caught.exception))
+        self.assertNotIn("deepseek-flash is unavailable", str(caught.exception))
 
     def test_glm_bound_x_card_is_unchanged_after_the_cutoff(self):
         self.prepared("X")

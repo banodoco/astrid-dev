@@ -1278,6 +1278,13 @@ def run_card(
                 or native_handoff or not modal_binding
                 or "ledger" not in modal_binding or "ceiling" not in modal_binding):
             raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
+        # Fail before checkout or the start acknowledgement when the route
+        # cannot spend: a missing key or endpoint reserves and spends nothing.
+        if not os.environ.get(modal.KEY_ENV):
+            raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
+                             "the attempt fails closed and nothing is spent")
+        if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
+            raise ValueError("GLM_BASE_URL is not set for the DeepSeek Flash route")
     elif provider == "codex" and codex_binding:
         # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
         if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):

@@ -214,12 +214,17 @@ def charge_for(usage: dict, route: str = "glm") -> float:
     return inputs * spec.input_per_m / 1e6 + usage["output"] * spec.output_per_m / 1e6
 
 
-def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
-            omp: str = "omp", events_path: Path | None = None, route: str = "glm") -> RunResult:
-    spec = route_spec(route)
+def require_token(route: str = "glm") -> None:
+    """Fail closed before any reservation when the Modal key is absent."""
     if not os.environ.get(KEY_ENV):
         raise RuntimeError(f"{KEY_ENV} must be set for the {route} route via Modal; "
                            f"without it the attempt fails closed and nothing is spent")
+
+
+def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
+            omp: str = "omp", events_path: Path | None = None, route: str = "glm") -> RunResult:
+    spec = route_spec(route)
+    require_token(route)
     home = Path(tempfile.mkdtemp(prefix="glm-home-"))
     try:
         agent_dir = home / "omp-config"
@@ -252,9 +257,12 @@ def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, time
                     ledger: Path, ceiling: float, reserve_amount: float, label: str,
                     route: str = "glm", omp: str = "omp",
                     events_path: Path | None = None) -> tuple[str, RunResult]:
-    """Reserve, run one attempt and settle it. ``LedgerRefused`` raises before
-    launch; a runner error leaves the reservation uncertain and re-raises, so
-    every later attempt on the ledger holds until it is reconciled."""
+    """Reserve, run one attempt and settle it. A missing token raises before
+    any reservation, so nothing is spent or held; ``LedgerRefused`` raises
+    before launch; any other runner error leaves the reservation uncertain
+    and re-raises, so every later attempt on the ledger holds until it is
+    reconciled."""
+    require_token(route)
     attempt = reserve(ledger, ceiling, reserve_amount, label, route)
     try:
         result = run_omp(worktree, prompt, base_url, model, timeout,

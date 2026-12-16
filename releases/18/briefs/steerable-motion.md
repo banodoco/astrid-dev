@@ -52,7 +52,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 
 - **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
 - **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
-- **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
+- **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No other automatic fallback; the DeepSeek switch in [worker routes](#worker-routes) is the only authorised one.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
 - **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
@@ -86,7 +86,7 @@ Owner selection, 14 December 2026. Record the [actual bindings](../../../agent/s
 
 | Route | Work | How to run it |
 | --- | --- | --- |
-| N · 37 | Bounded implementation, inventories and checks | Ordinary pass with `muse-ember-1.1` Standard, Contributor off, clean HOME. |
+| N · 37 | Bounded implementation, inventories and checks | Muse Ember 1.1 Standard (`muse-ember-1.1`), Contributor off, clean HOME, until the free window no longer fits a new start; then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash`. |
 | X · 7 | EX-7, EX-4, PK-8, RT-3, SM-5, SM-8, SM-16 | Supervising parent runs GLM 5.4 via Modal with the [GLM runner](../../../scripts/glm_runner.py). |
 | S · 1 author | SM-2 reference contract | Use `codex exec` with `gpt-6.3-astra` at `medium`. Supervise the external pack checkout as described below. |
 | S · 5 reviews | 140 RS1 and one R per plan | Orchestrator starts fresh read-only `codex exec` reviews on `gpt-6.3-astra` at `medium` outside the author queue. Exclude authors and their helpers from reviewing their work. |
