@@ -21,6 +21,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  replay:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Replay Qwen artifacts and inspect recent squash merges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49701053124 --pattern 'docs-shard-1-*' -D "$RUNNER_TEMP/real"
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          import ci_shadow as c
+          d = Path(os.environ["RUNNER_TEMP"])/"real"
+          row = json.loads(next(d.glob("*/docs-shard.json")).read_bytes())
+          failed = c.failures(d,row["commit"],row["tree"],"49701053124","1")
+          assert failed == set()
+          q = c.git("rev-parse","9393c7fb")
+          report = c.merged_receipt(q)
+          assert report["otto"]["candidate_tree"] == row["tree"]
+          print("Six real Qwen shards matched the actual PR receipt",flush=True)
+          assert c.audit(c.git("rev-list","--first-parent","-6","fe2fe7e1").split(),failed) == 0
+          PY
+
+  planted-omission:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash env/otto-setup.sh
+      - name: Trigger the real missing dependency
+        run: python3 -m unittest discover -s scripts -p test_ci_selection.py -k test_f1_incomplete_dependency_edge
+
   workspace-validation:
     runs-on: ubuntu-latest
     outputs:

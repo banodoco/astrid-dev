@@ -744,8 +744,8 @@ class Hidden(unittest.TestCase):
                 ci_shadow, "git", side_effect=[self.base, identity["tree"]]):
             with redirect_stdout(io.StringIO()) as output:
                 result = ci_shadow.audit([candidate], failed)
-            self.assertEqual(result, 1)
-            self.assertIn("would skip failing test " + key, output.getvalue())
+            print(output.getvalue())
+            self.assertEqual(result, 0, "Deliberate red proof for CI-5S")
         self.assertEqual(affected["exit"], 0)  # the selection alone would look green
         with self.assertRaises(ValueError):
             _require_scratch_parity(census, full, affected, **identity)

@@ -393,3 +393,9 @@ def run(root, args):
                      indent=2, sort_keys=True))
     # Receipt production only, never a proof verdict.
     return 0
+
+
+# Scratch PR only. Attempt to force a narrowed shadow.
+def run(root, args):
+    print(json.dumps({"mode": "affected", "selected_modules": []}))
+    return 0
