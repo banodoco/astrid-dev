@@ -23,6 +23,7 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 | [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | Audit early. Verify the approved install route before IP1. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
 | [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit early. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
 | [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | First supervised R18-0, then offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
+| [145 · Three.js Worlds as a removable pack](../../../plans/145-threejs-worlds-pack/plan.md) | 18 | Placed by the Lead on 16 Dec 2026 on the owner's request ([#4915](https://github.com/banodoco/astrid-dev/pull/4915)). Intake first: the orchestrator names the holder and pins landed revisions; preparation reuses 47 IP1 and IP3A with shared changes reserved before implementation | astrid-agent: `release/18/plan-145`, cut from `release/18/main` at intake; astrid-app: `release/18/plan-145`, cut from `release/18/main` at intake |
 
 Use astrid-dev main for records through PRs. Do not base a worker on the old Dev release ref. Agent `release/18/main` and all six Agent plan branches were cut from `release/17/main` at [fc7f5221](https://github.com/banodoco/astrid-agent/commit/fc7f52217183ef595262af63df6bab43e8863234) on 12 December. Verify actual tips and replay prerequisites before product work. Do not advance Runtime or change the shared release pins from this lane.
 
@@ -34,7 +35,7 @@ Use astrid-dev main for records through PRs. Do not base a worker on the old Dev
 
 ## Queue
 
-[32](../../../plans/32-generation-placement-targets/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md)
+[32](../../../plans/32-generation-placement-targets/tasks.md) · [133](../../../plans/133-modal-execution/tasks.md) · [47](../../../plans/47-pack-stress-tests/tasks.md) · [25](../../../plans/25-cloud-assist-v1/tasks.md) · [34](../../../plans/34-real-gpu-proof/tasks.md) · [145](../../../plans/145-threejs-worlds-pack/tasks.md)
 
 ## Recovery
 
@@ -74,7 +75,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 ## Roles
 
 - **Orchestrator:** follows [Orchestrate a dispatcher lane](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) and the [hourly reporting rules](../evidence/role-handoffs.md#dispatch-and-reporting). Resolve blocks, protect the contract, split oversized cards, merge tasks into their plan branch within delegated authority and escalate release-level decisions to the Lead.
-- **Dispatcher:** `portable-generation-deployer-manager`. Plans: 32, 133, 47, 25, 34. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Terra cloud thread `6b20cc3c-cf68-83eb-9443-ed7b057c5063` under the same dispatcher role. The previous Claude host `session_011EzfW4AUtrdqbP2TP5WuCn` retains historical state only, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
+- **Dispatcher:** `portable-generation-deployer-manager`. Plans: 32, 133, 47, 25, 34, 145. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Terra cloud thread `6b20cc3c-cf68-83eb-9443-ed7b057c5063` under the same dispatcher role. The previous Claude host `session_011EzfW4AUtrdqbP2TP5WuCn` retains historical state only, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
 - **Native workers:** Supervised S handoffs only under the transferred author bindings. Never use an unattended native timer.
@@ -87,6 +88,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Plan board, Plan 133:** https://github.com/banodoco/astrid-dev/issues/4089
 - **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
 - **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
+- **Plan board, Plan 145:** board: to be opened by the orchestrator
 
 ## Standing rulings
 
