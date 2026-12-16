@@ -30,11 +30,12 @@ REPOSITORIES = ("astrid-dev", "astrid-agent", "astrid-app", "astrid-runtime", "o
                 "astrid-pinokio")
 # A repository name outside backticks switches which repository the following paths belong to.
 # `astrid-dev#3031` is an issue reference and a name after `/` is part of an owner/repo or a path.
+# A bare path written in prose (`runtime_protocol/services.py, daemon.py`): a directory path or a
+# file name with an extension (38-L9, #2693 7664899054).
+BARE_PATH = r"(?:[\w.-]+/)*[\w-]+\.(?:py|ts|tsx|js|json|yaml|yml|toml|md|sh|rs|go)(?![\w/`-])"
 _TOKEN = re.compile(r"`([^`\n]+)`|(?<![\w/.-])(" + "|".join(map(re.escape, REPOSITORIES))
                     + r")(?![\w#/.-])"
-                    # A bare path written in prose (`runtime_protocol/services.py, daemon.py`): a
-                    # directory path or a file name with an extension (38-L9, #2693 7664899054).
-                    r"|(?<![\w/.`-])((?:[\w.-]+/)*[\w-]+\.(?:py|ts|tsx|js|json|yaml|yml|toml|md|sh|rs|go))(?![\w/`-])")
+                    r"|(?<![\w/.`-])(" + BARE_PATH + ")")
 _PATH = re.compile(r"[\w.*?\[\]-]+(?:/[\w.*?\[\]-]*)*")
 _SHOWN = 12
 

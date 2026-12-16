@@ -883,14 +883,9 @@ def _ctx_text(ctx, name: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def pack_pr_pins(ctx) -> dict[str, str]:
-    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
-
-    Both halves must be recorded for this plan, and both fail closed: the repository name in
-    the branch record's `by pack PR` route (the lane brief's Branches cell, as
-    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
-    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
-    repository the record does not name, is omitted, so the caller still refuses it."""
+def pack_pr_route(ctx) -> dict[str, str]:
+    """`{repository: its short name as recorded}` for the repositories this plan's branch record
+    routes `by pack PR` (the lane brief's Branches cell, as `_dev_branch_pairs` reads it)."""
     owner = _ctx_text(ctx, "repository").split("/")[0]
     if not owner:
         return {}
@@ -902,6 +897,18 @@ def pack_pr_pins(ctx) -> dict[str, str]:
                 continue
             repo = token if "/" in token else f"{owner}/{token}"
             names[repo.casefold()] = repo.rsplit("/", 1)[-1]
+    return names
+
+
+def pack_pr_pins(ctx) -> dict[str, str]:
+    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
+
+    Both halves must be recorded for this plan, and both fail closed: the repository name in
+    the branch record's `by pack PR` route (the lane brief's Branches cell, as
+    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
+    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
+    repository the record does not name, is omitted, so the caller still refuses it."""
+    names = pack_pr_route(ctx)
     texts = [_ctx_text(ctx, name) for name in ("inputs", "plan", "lane_text")]
     pins = {}
     for repo, name in names.items():

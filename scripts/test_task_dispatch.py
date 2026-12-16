@@ -1227,6 +1227,12 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
                                                  "astrid-agent, astrid-app, astrid-runtime"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # One named by an alias that labels paths counts too: a grant never silently drops it.
+        self.two_repositories(scope="Agent `astrid/a.py`; App `src/b.ts`; Runtime `runtime_protocol/x.py`",
+                              proof="Agent `python -m pytest -q tests/test_a.py`; App `npm run test:app -- src/b.test.ts`")
+        with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
+                                                 "astrid-agent, astrid-app, astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         grant = self.two_repositories()
         # A repository the plan records no plan branch for, the records repository and one already granted.
         for also in ({"astrid-runtime": {"paths": ["x"]}}, {"astrid-dev": {"paths": ["x"]}},
@@ -1776,7 +1782,8 @@ class TaskDispatchTests(unittest.TestCase):
     def test_grant_ready_explicit_grants_override_and_ungoverned_cards_are_skipped(self):
         explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
         permit = self.grant_ready({"125/RS1.19": explicit})
-        # A card naming two repositories, and one in a repository without default paths, need explicit grants.
+        # A card spanning two repositories keeps their guards (a selector under no label proves in
+        # neither), and one in a repository without default paths needs an explicit grant.
         for card, scope in (("RS1.20", "astrid-agent `a.py`; astrid-app `b.ts`"), ("RS1.21", "astrid-runtime records")):
             self.rows.append(SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope,
                                              proof="test_check_docs.py", route="N"))
@@ -1785,7 +1792,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["auto_granted"], {"125/RS1.18": self.DERIVED["125/RS1.18"]})
         self.assertEqual(report["skipped"], [
             dict(task="125/RS1.22", reason="reserved path overlap"),
-            dict(task="125/RS1.20", reason="grant_ready cannot name one repository for the card; grant it explicitly"),
+            dict(task="125/RS1.20", reason="multi-repository card: label every proof selector with its repository"),
             dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly")])
         prepared = {p["card"]: p for p in report["prepared"]}
         self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19"])
@@ -1876,6 +1883,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.rows.append(SimpleNamespace(task_id="RS1.23", depends_on="—", outcome="Stage NKD",
                                          scope=f"Steerable-Motion `subpacks/nkd/`; {document}",
                                          proof="test_check_docs.py", route="N"))
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
         self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
         self.stub(d.dev, "_dev_branch_pairs", {})
         self.use_mode("preflight").write_text(json.dumps(permit))
@@ -1889,6 +1897,63 @@ class TaskDispatchTests(unittest.TestCase):
         # A link into a pack repository's documents is evidence, not a write there.
         self.assertEqual(report["skipped"], [dict(
             task="125/RS1.22", reason="grant_ready cannot name one repository for the card; grant it explicitly")])
+
+    def test_grant_ready_resolves_aliases_and_grants_a_card_spanning_two_repositories(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            # An alias labels the paths after it; one in prose names no repository.
+                            ("RS1.18", "Agent `astrid/core/pack/` projection; Dev evidence",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`"),
+                            # A Scope naming two repositories is one holder's grant: `repo` then `also`.
+                            ("RS1.19", "Runtime `runtime_protocol/door.py`; App `src/integrations/runtime/client.ts`. "
+                                       "Reuse Agent receipts on retries",
+                             "Runtime `python -m pytest -q tests/test_door.py`; App `npm run test:app -- src/b.test.ts`"),
+                            # A bare path after an alias belongs to it.
+                            ("RS1.22", "App src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx and SchemaForm",
+                             "`npm run test:app -- src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.test.tsx`"),
+                            # A pack repository does not join a product repository under `also`.
+                            ("RS1.24", "Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                             "Agent `python -m pytest -q tests/sdk/test_shot_plan.py`"))]
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        permit["grant_defaults"]["paths"]["steerable-motion"] = ["docs/recipes"]
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if repo_override == "banodoco/steerable-motion" and pairs is None:
+                raise ValueError("target disagrees with the card or its recorded plan branches")
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.args.limit = 4
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/astrid-agent", paths=["astrid/core/pack"], claims_left=claims),
+            "125/RS1.19": dict(repo="banodoco/astrid-runtime", paths=["runtime_protocol/door.py"], claims_left=claims,
+                               also={"astrid-app": dict(paths=["src/integrations/runtime/client.ts"])}),
+            "125/RS1.22": dict(repo="banodoco/astrid-app",
+                               paths=["src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx"],
+                               claims_left=claims)})
+        self.assertEqual(report["skipped"], [dict(
+            task="125/RS1.24",
+            reason="a card spanning several repositories runs in product repositories on recorded plan branches")])
+        runtime, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in runtime["also"]],
+                         [("banodoco/astrid-app", ["src/integrations/runtime/client.ts"])])
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19", "RS1.22"])
+        # A pack repository the plan routes by pack PR but records no single pin for names none of
+        # the card's repositories: the rest is never granted alone.
+        row = SimpleNamespace(task_id="RS1.25", depends_on="—", outcome="Stage", route="N",
+                              scope="Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                              proof="Agent `python -m pytest -q tests/sdk/test_shot_plan.py`")
+        ctx = SimpleNamespace(rows=[row])
+        self.assertEqual(d.card_repositories(ctx, row), ["banodoco/astrid-agent", "banodoco/steerable-motion"])
+        self.stub(d.runner, "pack_pr_pins", {})
+        with self.assertRaisesRegex(ValueError, "cannot name one repository"):
+            d.ready_grant(permit, "125", "RS1.25", ctx)
 
     def test_direct_landing_is_closed_by_pr_never_accepted(self):
         self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))

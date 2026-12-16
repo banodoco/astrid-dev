@@ -381,37 +381,62 @@ def check_grant_ready(permit):
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
 
 
-def card_repository(ctx, row):
-    """The one repository a `grant_ready` card writes: the one its outcome and scope name, counting
-    a pack repository the plan records by pack PR that they name; or, when they name none, the plan's
-    one recorded repository. None when either is ambiguous: the card then needs an explicit grant."""
-    named = {f"banodoco/{name.casefold()}" for name in dev._dev_card_repositories(row)}
-    # A pack repository counts as `_dev_card_repositories` counts the others: by a name of its own in
-    # the row's text, never inside a link's target (evidence, not a write) or a longer name
-    # (`steerable-motion-subpacks.md`).
-    text = re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {row.scope}").casefold()
-    named.update(repo for repo in runner.pack_pr_pins(ctx)
-                 if re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text))
-    if len(named) > 1:
-        return None
-    if not named:
-        try:
-            pairs = dev._dev_branch_pairs(ctx)
-        except ValueError:
-            return None
-        if len(pairs) != 1:
-            return None
-        return next(iter(pairs))
-    return named.pop()
+_ALIASES = dev._DEV_LEGACY_REPOSITORIES
+# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
+# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
+# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
+_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+
+
+def scope_text(scope):
+    """The Scope cell with each alias labelling paths replaced by the repository it names, so
+    `landing_scope.scope_paths` keys the paths after an alias by that repository, as it does after a
+    literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _ALIASES[found[1]].rsplit("/", 1)[-1], scope or "")
+
+
+def named_repositories(row):
+    """The repositories a card's outcome and Scope name by a name of their own: literally
+    (`_dev_card_repositories`) or through an alias labelling paths, each as `banodoco/<name>`."""
+    scope = scope_text(row.scope)
+    named = {name.casefold() for name in dev._dev_card_repositories(row)}
+    named.update(name for name in landing_scope.scope_paths(scope) if name)
+    return [f"banodoco/{name}" for name in named]
+
+
+def card_repositories(ctx, row):
+    """The repositories a `grant_ready` card writes, in the order its outcome and scope first name
+    them: those `named_repositories` finds, counting a pack repository the plan records by pack PR
+    (by a name of its own in the row's text, never inside a link's target, evidence, or a longer
+    name such as `steerable-motion-subpacks.md`); or, when they name none, the plan's one recorded
+    repository. [] when neither names any, or when the row names a pack-PR repository the plan
+    records without a single pin: the card then needs an explicit grant."""
+    # A pack repository counts as `_dev_card_repositories` counts the others.
+    text = re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {scope_text(row.scope)}").casefold()
+    named, route, pins = named_repositories(row), runner.pack_pr_route(ctx), runner.pack_pr_pins(ctx)
+    found = {}
+    for repo in [*named, *route]:
+        hit = re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text)
+        if hit:
+            if repo not in named and repo not in pins:
+                return []  # Named a pack repository the plan cannot land: never grant the rest alone.
+            found[hit.start()] = repo
+    repos = [repo for _, repo in sorted(found.items())]
+    if repos:
+        return repos
+    try:
+        pairs = dev._dev_branch_pairs(ctx)
+    except ValueError:
+        return []
+    return list(pairs) if len(pairs) == 1 else []
 
 
 def card_paths(row, repo):
     """The paths a card's Scope cell names in `repo`, as `landing_scope.scope_paths` reads one card's
     allowed paths (those under no repository name apply to every repository). A link's target names
-    evidence, not a write, and a glob is nothing the runner can match (`_check_scope`), so neither
-    counts. [] when nothing is left."""
-    scope = re.sub(r"\]\([^)]*\)", "]", row.scope or "")
-    named = landing_scope.scope_paths(scope)
+    evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
+    so none counts. [] when nothing is left."""
+    named = landing_scope.scope_paths(re.sub(r"\]\([^)]*\)", "]", scope_text(row.scope)))
     short = repo.rsplit("/", 1)[-1].casefold()
     found = []
     for path in named.get(None, []) + named.get(short, []):
@@ -424,20 +449,28 @@ def card_paths(row, repo):
 
 def ready_grant(permit, plan, card, ctx):
     """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
-    checked, `check_grant_ready`): the card's one repository; the paths its own Scope names there or,
-    when it names none, the permit's default paths for that repository; and the default `claims_left`.
-    Every guard reads it exactly as a hand-written grant, so cards naming disjoint paths run together."""
+    checked, `check_grant_ready`): each repository its outcome and scope name, the first as `repo` and
+    every other under `also`, as a hand-written grant of a card spanning several; the paths its own
+    Scope names in each or, when it names none, the permit's default paths for that repository; and
+    the default `claims_left`. Every guard reads it exactly as a hand-written grant, so cards naming
+    disjoint paths run together."""
     if permit.get("grant_ready") is not True:
         raise ValueError("the permit does not grant ready cards")
     defaults = permit["grant_defaults"]
     row = dev._dev_task_row(ctx, card)
-    repo = card_repository(ctx, row)
-    if repo is None:
+    repos = card_repositories(ctx, row)
+    if not repos:
         raise ValueError("grant_ready cannot name one repository for the card; grant it explicitly")
-    paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
-    if not paths:
-        raise ValueError(f"grant_ready has no default paths for {repo}; grant the card explicitly")
-    return dict(repo=repo, paths=list(paths), claims_left=defaults["claims_left"])
+    parts = []
+    for repo in repos:
+        paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
+        if not paths:
+            raise ValueError(f"grant_ready has no default paths for {repo}; grant the card explicitly")
+        parts.append(dict(repo=repo, paths=list(paths)))
+    grant = dict(parts[0], claims_left=defaults["claims_left"])
+    if len(parts) > 1:
+        grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
+    return grant
 
 
 _PROOF_LABEL = re.compile(r"\s*(?:(Agent|App|Runtime|Dev|VibeComfy)|(astrid-[a-z-]+|otto))\s+`")
@@ -486,7 +519,7 @@ def card_specs(plan, card, grant, ctx=None):
         specs.append(spec)
     if not others:
         return specs
-    named = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    named = {repo.rsplit("/", 1)[-1] for repo in named_repositories(dev._dev_task_row(ctx, card))}
     if named and named != {spec.repo.rsplit("/", 1)[-1] for spec in specs}:
         raise ValueError("a grant with also names exactly the repositories the card names: "
                          + ", ".join(sorted(named)))
@@ -2434,7 +2467,9 @@ def tick(args):
         if permit.get("grant_ready") is True:
             # Which cards this pass granted from the permit's defaults rather than its own `cards`.
             report["auto_granted"] = {f"{j.spec.plan}/{j.spec.card}": dict(
-                repo=j.spec.repo, paths=list(j.paths), claims_left=j.spec.claims_left)
+                repo=j.spec.repo, paths=list(j.paths), claims_left=j.spec.claims_left,
+                **({"also": {c.spec.repo.rsplit("/", 1)[-1]: dict(paths=list(c.paths)) for c in j.also}}
+                   if j.also else {}))
                 for j in jobs if f"{j.spec.plan}/{j.spec.card}" not in permit["cards"]}
         if not args.execute or not jobs:
             report["prepared"] = [prepared(j) for j in jobs]
