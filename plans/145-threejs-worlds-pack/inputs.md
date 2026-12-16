@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner requested a Release 18 Portable Generation demo and orchestrator handoff on 16 December 2026. Next: confirm scope and placement with the orchestrator and Release Lead on [#4080](https://github.com/banodoco/astrid-dev/issues/4080).
+**Scope decision:** Placed in Release 18, Portable Generation lane (Lead, 16 Dec 2026, on the owner's request; #4341).
 
 **Prior art:** [Plan 128](../128-pack-renderers-assembled/tasks.md) supplies world assembly. [47](../47-pack-stress-tests/plan.md) proves generation backend installation. [142](../142-pack-relationships/tasks.md) supplies bundled source management. None demonstrates removal of a renderer with an editor.
 
