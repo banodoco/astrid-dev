@@ -1333,6 +1333,15 @@ def _dev_expand_ranges(ctx, text):
 _DEV_HAND_CHECKED = re.compile(r"(?i)\bchecked by hand\b")
 _DEV_HAND_CHECKED_FORM = "checked by hand (<your name>, <date>: <evidence>)"
 
+# A finding row whose card a recorded ruling changed after the review names that ruling at the
+# end of its Outcome cell (Plan 136 RS1.1 to RS1.8 and R1.3; #4341 7669266862, 7740565483):
+#   … (blocking) rescoped by https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7669266862
+# The comment is a RULING or DECISION of the recorded Lead or orchestrator. Replaying the
+# reviewer's original verdict then keeps the row as it is, route included.
+_DEV_RESCOPED = re.compile(rf"\brescoped by\s+({_DEV_COMMENT_LINK.pattern})")
+_DEV_RESCOPED_FORM = "rescoped by <ruling comment URL>"
+_DEV_RESCOPED_HINT = "a row a recorded ruling changed ends its Outcome cell with "
+
 
 def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
     """Cards this row depends on. Words that are not card ids are prose: they are
@@ -1940,7 +1949,7 @@ def _dev_dependency_review(ctx, row, board, run):
                        else re.escape(row.task_id) + r"\.\d+")
             if not re.fullmatch(pattern, identity):
                 raise ValueError("review dependency names a finding from another review")
-            if not finding.outcome.endswith(" (nonblocking)"):
+            if not _DEV_RESCOPED.sub("", finding.outcome).rstrip().endswith(" (nonblocking)"):
                 if not _dev_closed(finding, ctx):
                     raise ValueError(f"review dependency has open blocking finding {identity}")
                 if (not finding.progress.startswith("declined: ")
@@ -6674,6 +6683,43 @@ def _dev_recorded_finding_disposition(row, number, link):
     return bool(link and f"[review finding {number}]({link})" in row.outcome)
 
 
+def _dev_finding_rescoped(ctx, existing):
+    """Whether an existing finding row records the ruling that changed its card after the
+    review: `rescoped by <comment URL>` in its Outcome cell, naming a RULING or DECISION on this
+    repository from the recorded Lead or orchestrator. False for any other row; a dangling
+    citation, or a comment that is no such ruling, refuses."""
+    hit = _DEV_RESCOPED.search(existing.outcome) if existing else None
+    if not hit:
+        return False
+    item, receipt = _dev_issue_comment(ctx, hit[1])
+    try:
+        ruling = _dev_parse_message(ctx.workspace, (item.get("body") or "").strip())
+        authorities = (_dev_release_leads(ctx.workspace, ctx.release)
+                       | _dev_role_ids(ctx.workspace, ctx, "orchestrator"))
+        recorded = (ruling.message_type in {"RULING", "DECISION"}
+                    and bool({ruling.from_session, ruling.from_role} & authorities))
+    except ValueError:
+        recorded = False
+    if not recorded:
+        raise ValueError(f"{existing.task_id}: `rescoped by {receipt}` is not a RULING or "
+                         "DECISION from the recorded Lead or orchestrator")
+    return True
+
+
+def _dev_finding_reconciled(ctx, existing, finding, outcome, disposition):
+    """Whether an existing finding row may stand for the reviewer's card when a verdict is
+    replayed or checked, and so is kept exactly as it is: its card is the reviewer's; or, with the
+    reviewer's route, it is the manager's linked `disposition`; or its Outcome cell records the
+    ruling that rescoped it, route included."""
+    if _dev_finding_rescoped(ctx, existing):
+        return True
+    if existing.route != finding["route"]:
+        return False
+    return bool(disposition) or (
+        (existing.outcome, existing.depends_on, existing.scope, existing.proof) == (
+            outcome, finding["depends on"], finding["scope"], finding["focused proof"]))
+
+
 def _dev_review_verdict_state(workspace, args):
     ctx = _dev_context(workspace, args)
     card = getattr(args, "row", None) or getattr(args, "card", None)
@@ -6731,9 +6777,11 @@ def _dev_review_verdict_state(workspace, args):
         existing = by_id.get(identity)
         recorded = (existing and _dev_recorded_finding_disposition(
             existing, number, recorded_link))
-        # At the round limit, a linked manager disposition supersedes the reviewer's prose
-        # dependency; its recorded row IDs are what the re-file must validate.
-        source_depends = existing.depends_on if recorded else finding["depends on"]
+        # A linked manager disposition at the round limit, or a row a recorded ruling rescoped,
+        # supersedes the reviewer's card; its recorded row IDs are what the re-file must validate.
+        source_depends = (existing.depends_on
+                          if recorded or _dev_finding_rescoped(ctx, existing)
+                          else finding["depends on"])
         # Reviewer cards refer to one another by document number, not their generated row ids.
         depends_on = re.sub(
             r"\bFinding\s+(\d+)\b",
@@ -6772,15 +6820,12 @@ def _dev_verdict_record(workspace, state, link):
         blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
         outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
         existing = by_id.get(identity)
-        recorded = (existing and _dev_recorded_finding_disposition(
+        recorded = bool(existing and _dev_recorded_finding_disposition(
             existing, number, recorded_link))
         if existing:
-            if (existing.route != finding["route"]
-                    or (not recorded and (existing.outcome, existing.depends_on,
-                                          existing.scope, existing.proof) != (
-                        outcome, finding["depends on"], finding["scope"],
-                        finding["focused proof"]))):
-                raise ValueError(f"finding {identity} already exists with different card fields")
+            if not _dev_finding_reconciled(ctx, existing, finding, outcome, recorded):
+                raise ValueError(f"finding {identity} already exists with different card fields; "
+                                 f"{_DEV_RESCOPED_HINT}`{_DEV_RESCOPED_FORM}`")
         else:
             new_rows.append("| " + " | ".join((
                 f"{identity} {outcome}", finding["route"], finding["depends on"],
@@ -7113,12 +7158,9 @@ def _dev_verified_review_record(workspace, ctx, board, row):
         outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
         recorded = (used == maximum and _dev_recorded_finding_disposition(
             existing, number, link))
-        if (existing.route != finding["route"]
-                or (not recorded and (existing.outcome, existing.depends_on,
-                                      existing.scope, existing.proof) != (
-                    outcome, finding["depends on"], finding["scope"],
-                    finding["focused proof"]))):
-            raise ValueError(f"{identity}: finding card fields differ from the linked verdict")
+        if not _dev_finding_reconciled(ctx, existing, finding, outcome, recorded):
+            raise ValueError(f"{identity}: finding card fields differ from the linked verdict; "
+                             f"{_DEV_RESCOPED_HINT}`{_DEV_RESCOPED_FORM}`")
         if not _dev_closed(existing, ctx):
             raise ValueError(f"{identity}: finding needs a merged or declined disposition")
     return [(repository, head) for repository, _, head in ranges]

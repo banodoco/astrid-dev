@@ -128,8 +128,7 @@ class DispatchLoadTests(unittest.TestCase):
         args.execute.write_text(json.dumps(permit))
         self.stub(d, "ember_route", lambda *a: self.fail("unexpected Ember fallback"))
         self.stub(d.shutil, "which", lambda n: n if n == "omp" else None)
-        with patch.dict(d.os.environ, {"GLM_MODEL": "fixture-glm-5.4", "MODAL_PROXY_TOKEN": "fixture",
-                                       "GLM_BASE_URL": "https://example.invalid/v1"}):
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
             ordinary = d.tick(args)
             self.assertEqual(ordinary["review"], dict(transport="native", model="gpt-6.3-astra",
                                                        effort="high", independent=True, launch=False))
@@ -141,7 +140,7 @@ class DispatchLoadTests(unittest.TestCase):
             parent = d.tick(args)
             self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
                               for r in parent["results"]],
-                             [("C-1", "fixture-glm-5.4", "default", "native"),
+                             [("C-1", "zai-org/GLM-5.4", "default", "native"),
                               ("C-2", "gpt-6.3-astra", "high", "native")])
 
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):

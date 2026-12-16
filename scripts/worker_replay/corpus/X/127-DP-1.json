@@ -1,0 +1,47 @@
+{
+  "id": "127-DP-1",
+  "route": "X",
+  "base": "827dc20b6485cc537f645a20f4c357f04b450640",
+  "reference": "53765acafe77daab71d147ff04fdd459a8c6b94c",
+  "otto": "c9769e72a1339ca8dcfd9b360374b27e7bab82f9",
+  "brief": "DP-1 Roles in the guards. A lane brief's `**Deployer:**` line (session, plans) authorizes that session for `task claim`, `task release` and `task accept` on those plans, and nothing else; on those plans it is the only claimant. Any `task claim` refuses while the plan board has a RESERVATION for the card with no RELEASE or MERGED reply, even before `main` shows it. In a lane, the orchestrator passes every other manager check (`plan claim` with no `--manager`, `review start`, the verdict relay, claim, release, accept). Lanes without a Deployer line keep today's guards. The name rules learn `deployer`: health's hourly roles, the MERGED post's signer, and the named-identity role filter. Remove the five stopgap `**Manager:** Plan NN h3-deployer-manager` lines from the H3 brief\n\nScope: `scripts/otto_dev.py` (claim, plan claim, review start and verdict guards; `_dev_closer_mailbox`; `_dev_named_identities`), `scripts/records.py` (lane brief Deployer line), `scripts/board_health.py` (`HOURLY`), `releases/16/briefs/h3.md`, `scripts/test_dev_transitions.py`\n\nAcceptance: through the CLI, the named deployer claims only its plans' cards and cannot start a review; another session refuses; the orchestrator cannot claim a deployer row; two overlapping claims from fresh checkouts give one winner and one refusal citing the board RESERVATION; the orchestrator activates a plan with no manager and starts a review; a lane with no Deployer line keeps the manager guards; health treats a `*-deployer` session as hourly\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `not recorded for role deployer`, `not recorded for role manager`, `RESERVATION by <holder>`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/827dc20b6485cc537f645a20f4c357f04b450640/plans/127-task-deployer/tasks.md#L11",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "scripts/board_health.py",
+    "scripts/records.py",
+    "releases/16/briefs/h3.md"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_deployer_claims_only_its_plans_cards_and_cannot_start_a_review",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_two_overlapping_claims_give_one_winner_and_cite_the_board_reservation",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_health_and_closer_names_treat_a_deployer_session_as_a_duty_holder"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "scripts/board_health.py",
+    "scripts/records.py",
+    "releases/16/briefs/h3.md",
+    "plans/127-task-deployer/tasks.md"
+  ]
+}

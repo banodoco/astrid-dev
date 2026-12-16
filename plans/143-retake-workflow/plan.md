@@ -4,7 +4,7 @@
 
 **Goal:** A creator can install Retake separately, revise a shot with Steerable Motion and keep the approved take and timeline when Retake is removed.
 
-**Status:** queued
+**Status:** active
 
 **Owner:** steerable-motion-orchestrator
 

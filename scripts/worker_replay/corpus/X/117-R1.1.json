@@ -1,0 +1,40 @@
+{
+  "id": "117-R1.1",
+  "route": "X",
+  "base": "368315a15d5260ae7239a78333e4cda93e5c4cc7",
+  "reference": "9956c960e7d2335567af93ce73cd228d7aa3883e",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.1 **Require the Actions run to prove the card’s focused test scope.** An Actions result closes a card only when it establishes the required focused selectors and their successful execution on the exact merged SHA.\n\nScope: scripts/otto_dev.py::_dev_run_evidence; additive scripts/test_dev_transitions.py::DevWorkflowTransitionsTests cases.\n\nAcceptance: Extend the fake REST fixture with unrelated-success, required-job-skipped, failed required command hidden by a successful wrapper, and correct focused-success runs at the same SHA. The first three must refuse with no changes/posts in normal and dry-run modes; the valid run must close and repeat without another post.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `focused Actions run needs a completed successful job and step`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L21",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_actions_closure_requires_focused_command_result",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_actions_evidence_for_direct_selector_formats"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

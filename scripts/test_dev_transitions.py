@@ -51,6 +51,42 @@ The pinned source and destination are recorded.
 [Tasks](tasks.md)
 """
 
+# Plan 136 finding cards exactly as the reviewer filed them: RS1 Finding 1 (#4450 7669255025)
+# and R Finding 3 (#4450 7676398618). A Lead ruling later changed both rows.
+RS1_FINDING_1 = """## Finding 1. The App session and undo the mapping calls mounted have no production caller; freeze the real gesture chain before SWN-4
+Outcome: SWN-4 binds the cut on the path that production actually runs. That path must end in one guarded `doc.patch` and a reachable undo. The mapping is corrected so it no longer calls `commitSession.ts` mounted.
+Evidence:
+- `git grep` at ddea1744 finds no non-test caller of `createTimelineCommandSession` (`commands/commitSession.ts:177`). It finds no non-test import of `commitSession` at all. So §1's row "Occurrence ports that are mounted" (`:646-679`, `:1148-1184`, `:1335-1349`) is false, and §3's App undo (`:332-378`, `:1403-1407`) is unmounted.
+- `DataProvider.undoTimeline` (`integrations/runtime/dataProvider.ts:800-829`) also has no UI caller.
+- The mounted save chain is: `hooks/useTimelineSave.ts:491` → `createTimelineLocalSaveHandoff` (`hooks/timelineLocalSaveHandoff.ts:388`) → `commands/localSaveSession.ts` (`appendDocument` `:506-514`, request `:330-356`) → `documentPatchIntent` → `commitOutbox`. The shot popup chain is `shotTimelineDataProvider.ts:1348,1565` (`bindTimelinePersistenceHandoff`).
+- Today no occurrence-edge gesture can start. Group members hide their clip handles (`ClipAction.tsx:43`, `TimelineEditorCore.tsx:813`), and the overlay edge handles were removed (`ShotGroupOverlay.tsx:358-365`). A trim that does reach the handoff on a projected child clip is refused `gesture-clip-ambiguous` or `child-ownership-unavailable` (`timelineLocalSaveHandoff.ts:702-710`) before any request.
+- Binding SWN-4 in `commitSession.ts` as its row says would give a representable but unreachable request.
+Freeze for SWN-4:
+- Selection: the projected clip's `app.canonical.occurrenceId` (`data/shotCompositionProjection.ts:461-472`), resolved to the authored row `parent_revision.payload.occurrences[occurrence_id]`. Never by ordinal or clip id alone.
+- UI: the outer end edge of the occurrence. A handle in `ClipAction.tsx` or `ShotGroupOverlay.tsx` → `TimelineEditorCore.tsx:374,431,975` `onClipEdgeResizeEnd` → `hooks/useClipResize.ts` `applyEdit` with a new `TimelineGestureReadBasis` kind (for example `occurrence-window`, with `occurrenceId` and integer `durationMs`).
+- Session: `timelineLocalSaveHandoff.ts` `capture`, with a branch beside `:698` that expects exactly one changed leaf `duration_ms` on that row. Then `documentPatchIntent` → `localSaveSession.append` → POST `/commit`.
+- Undo: mount `DataProvider.undoTimeline`, or state that the Completion undo is the Agent's. The ordinary parent trim branch (`:698-715`) and `clipTrimPort` stay unchanged.
+Route: X
+Scope: `plans/136-shot-windows-and-sound/evidence/mapping.md` §1 and §3. SWN-4 row in `tasks.md`: replace `commitSession.ts` with `hooks/timelineLocalSaveHandoff.ts`, `hooks/useClipResize.ts`, `components/TimelineEditor/ClipAction.tsx` or `ShotGroupOverlay.tsx`, and `TimelineEditorCore.tsx`. Add the undo mount (`integrations/runtime/dataProvider.ts` caller) or name the Agent as the undo client.
+Depends on: none
+Focused proof: `git grep -n -e createTimelineCommandSession -e 'undoTimeline(' ddea1744 -- src` shows only definitions and tests. SWN-4 tests in `hooks/timelineLocalSaveHandoff.test.ts` must show: one `set` with present `before` for B; cancel sends nothing; a stale basis is refused; ordinary parent trim is unchanged.
+Blocking: yes
+"""
+R_FINDING_3 = """## Finding 3. The revised mapping is accurate at its pins but stale on the heads and keeps one self-contradiction
+Outcome: readers of mapping.md (Plans 130 and 102) do not take pre-plan behaviour for the shipped state.
+Evidence:
+- mapping.md §5 "Source offset on audio: Not applied" and §7 "agree ... on ignoring the audio source offset" are false on the heads after the V5 ruling; §4 "The authored duration_ms is not an input" is false after SWN-6a; §5 "merged under its raw track id, once" is false after SWN-5 and SWN-6. The file names its pins, so this is a missing "state at the plan tip" note, not a wrong citation.
+- §8.6 still opens "No registry verb writes an existing occurrence's duration_ms" and then names `timeline.restructure` (SWN-2b RULING note 1, not applied); dataProvider.ts paths are relative to src/ (note 3).
+Route: N
+Scope: Dev plans/136-shot-windows-and-sound/evidence/mapping.md only, a short section on the state at the plan heads and the §8.6 sentence.
+Depends on: none
+Focused proof: `python3 scripts/astrid_dev.py check`.
+Blocking: no
+"""
+# What Plan 136's R1.3 row says instead (#4341 7740565483: a bounded-fix check before acceptance).
+R1_3_OUTCOME = ("readers of mapping.md (Plans 130 and 102) do not take pre-plan behaviour for the "
+                "shipped state. (originally nonblocking, proof hold before acceptance)")
+
 
 # Each expected source is a real rule section, not just a documentation homepage.
 RULE_URL = ("https://github.com/banodoco/astrid-dev/blob/"
@@ -7507,6 +7543,175 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             self.assertIn(f"| R1.{n} Manager disposition {n} "
                           f"([review finding {n}]({link})) |", closed)
         self.check()
+
+    def test_verdict_keeps_a_finding_row_a_recorded_ruling_rescoped(self):
+        # Plan 136 RS1.1 and R1.3 (#4341 7757382364, 7757606322): a Lead ruling changed a
+        # finding card after the review (route, dependencies, scope, outcome) and the row was
+        # then disposed. Replaying the original verdict keeps a row whose Outcome cell records
+        # that Lead's RULING; any other difference, or a dangling citation, still refuses.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        fields = ("Scope: demo.py\nDepends on: none\nFocused proof: python3 -m unittest test_demo\n"
+                  "Blocking: {}")
+        findings = [
+            "### Finding 1. Fix the edge\nOutcome: Fix the edge\nRoute: X\n"
+            + fields.format("yes"),
+            "### Finding 2. Note the edge\nOutcome: Note the edge\nRoute: S\n"
+            + fields.format("no"),
+            "### Finding 3. Keep the edge\nOutcome: Keep the edge\nRoute: N\n"
+            + fields.format("no"),
+        ]
+        original = self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            f"HOLD — exact reviewed head {merge}.\n\n" + "\n\n".join(findings),
+            "review-rescoped-findings")
+        marker = f"<!-- otto:plan:{int(self.plan)}:review:R:round:1:verdict -->"
+        link = self.append_receipt(original + "\n\n" + marker)
+        ruling = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING R: R1.1 is declined; R1.2 moves to the App adapter.", "rescoped-finding-ruling"))
+        self.document.write_text(original, encoding="utf-8")
+        recorded = self.tasks.read_text(encoding="utf-8")
+        recorded = recorded.replace(
+            f"reviewed: {self.base}...{merge} |",
+            f"reviewed: {self.base}...{merge}; verdict: HOLD {link}; "
+            "findings: R1.1,R1.2,R1.3 |", 1)
+        lines = recorded.splitlines(keepends=True)
+        review_line = next(n for n, line in enumerate(lines) if line.startswith("| R Review"))
+        rescoped = (
+            f"| R1.1 Fix the edge elsewhere (blocking) rescoped by {ruling} | N | D-1 | "
+            "disposition scope | disposition proof | declined: carried under the ruling |\n",
+            # The reviewer's route; the outcome, scope and proof moved.
+            f"| R1.2 Note the edge in the App adapter (nonblocking) rescoped by {ruling} | S | "
+            "none | App adapter | App test | [x] SWN-2b accepted; evidence |\n",
+            "| R1.3 Keep the edge (nonblocking) | N | none | demo.py | "
+            "python3 -m unittest test_demo | [x] merged; claims left: none |\n",
+        )
+        lines[review_line + 1:review_line + 1] = rescoped
+        recorded = "".join(lines)
+        args = (self.plan, "R", self.document, "--session", self.MANAGER, "--as", "manager")
+        unrecorded = (
+            # A difference without the ruling mark: in the route, or in another card field.
+            (recorded.replace(f" (blocking) rescoped by {ruling}", " (blocking)", 1),
+             "finding R1.1 already exists with different card fields"),
+            (recorded.replace(f" (nonblocking) rescoped by {ruling}", " (nonblocking)", 1),
+             "finding R1.2 already exists with different card fields"),
+            # The mark belongs in the Outcome cell, not anywhere else in the row.
+            (recorded.replace(f" (blocking) rescoped by {ruling} | N | D-1 | disposition scope",
+                              f" (blocking) | N | D-1 | disposition scope rescoped by {ruling}",
+                              1),
+             "finding R1.1 already exists with different card fields"),
+            # A ruling that does not exist on this repository is not a record.
+            (recorded.replace(ruling, ruling.rsplit("-", 1)[0] + "-999999", 1),
+             "comments/999999 failed"),
+            # The rescoped row's own dependencies are still validated.
+            (recorded.replace(f" rescoped by {ruling} | N | D-1 | disposition scope",
+                              f" rescoped by {ruling} | N | missing-card | disposition scope",
+                              1),
+             "R1.1: finding has unknown or circular review dependency"),
+        )
+        for altered, diagnostic in unrecorded:
+            with self.subTest(diagnostic=diagnostic):
+                self.assertNotEqual(altered, recorded)
+                self.tasks.write_text(altered, encoding="utf-8")
+                self.refused(diagnostic, "review-verdict", *args)
+        self.tasks.write_text(recorded, encoding="utf-8")
+        result = self.accepted("review-verdict", *args)
+        self.assertEqual(result.posted, ())
+        closed = self.tasks.read_text(encoding="utf-8")
+        self.assertIn(f"[x] rounds used: 1 of 1; reviewer: {self.REVIEWER};", closed)
+        self.assertIn(f"verdict: HOLD {link}; findings: R1.1,R1.2,R1.3 |", closed)
+        # Every rescoped row is kept exactly as it was.
+        review_line = next(n for n, line in enumerate(closed.splitlines(keepends=True))
+                           if line.startswith("| R Review"))
+        self.assertEqual(closed.splitlines(keepends=True)[review_line + 1:review_line + 4],
+                         list(rescoped))
+
+        # Completion reconciles the closed round with its linked verdict on the same terms.
+        from otto_dev import (_dev_board, _dev_board_run, _dev_context, _dev_dependency_review,
+                              _dev_task_row, _dev_verified_review_record)
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = _dev_board(ctx)
+        ranges = _dev_verified_review_record(
+            self.workspace, ctx, board, _dev_task_row(ctx, "R"))
+        self.assertEqual(ranges, [(self.REPOSITORY, merge)])
+        # A nonblocking rescoped row still does not count as an open blocking finding, even open.
+        opened = closed.replace("App test | [x] SWN-2b accepted; evidence |", "App test | [ ] |", 1)
+        self.assertNotEqual(opened, closed)
+        self.tasks.write_text(opened, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = _dev_board(ctx)
+        _dev_dependency_review(ctx, _dev_task_row(ctx, "R"), board,
+                               _dev_board_run(self.workspace, board))
+        tampered = closed.replace(f" (nonblocking) rescoped by {ruling}", " (nonblocking)", 1)
+        self.tasks.write_text(tampered, encoding="utf-8")
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        with self.assertRaisesRegex(ValueError, "R1.2: finding card fields differ"):
+            _dev_verified_review_record(
+                self.workspace, ctx, board, _dev_task_row(ctx, "R"))
+        self.tasks.write_text(closed, encoding="utf-8")
+        self.check()
+
+    def test_rescoped_finding_cards_reconcile_on_their_plan_136_texts(self):
+        # The reviewer's exact cards, RS1 Finding 1 (#4450 7669255025) and R Finding 3 (#4450
+        # 7676398618), against the exact cells of the rows a recorded ruling later changed.
+        self.define()
+        self.claim()
+        ruling = self.append_receipt(self.message(
+            "RULING", self.LEAD, "release-17-lead",
+            "RULING Plan 136: the RS1 disposition is approved as one re-scope.", "fit-ruling"))
+        from otto_dev import _dev_context, _dev_finding_reconciled, _dev_verdict_document
+
+        ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+
+        def card(text):
+            message, verdict, findings = _dev_verdict_document(self.workspace, self.message(
+                "HOLD", self.REVIEWER, "reviewer", "HOLD Plan 136 round 1 of 1.\n\n" + text,
+                "fit-verdict"))
+            finding = findings[0]
+            blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
+            return finding, finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
+
+        def row(outcome, **cells):
+            values = dict(task_id="RS1.1", route="N", depends_on="none", scope="", proof="")
+            return SimpleNamespace(outcome=outcome, **{**values, **cells})
+
+        # The reviewer's own card, as filed, needs no mark.
+        finding, outcome = card(RS1_FINDING_1)
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(outcome, route=finding["route"], depends_on=finding["depends on"],
+                     scope=finding["scope"], proof=finding["focused proof"]),
+            finding, outcome, False))
+        # The Lead's ruling moved RS1.1 from route X with no dependency to a disposition of
+        # three cards: only the row naming that ruling is kept.
+        current = dict(depends_on="SWN-2b, SWN-4, SWN-4a", scope="disposition scope",
+                       proof="disposition proof")
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(f"{outcome} rescoped by {ruling}", **current), finding, outcome, False))
+        self.assertFalse(_dev_finding_reconciled(ctx, row(outcome, **current), finding, outcome, False))
+
+        # Filed as the round's third finding; parsed here on its own. Only its outcome changed.
+        finding, outcome = card(R_FINDING_3.replace("## Finding 3.", "## Finding 1.", 1))
+        self.assertTrue(_dev_finding_reconciled(
+            ctx, row(f"{R1_3_OUTCOME} rescoped by {ruling}"), finding, outcome, False))
+        self.assertFalse(_dev_finding_reconciled(ctx, row(R1_3_OUTCOME), finding, outcome, False))
+        # A comment that is no ruling of the recorded Lead or orchestrator is not a record.
+        verdict_link = self.append_receipt(self.message(
+            "HOLD", self.REVIEWER, "reviewer", "HOLD Plan 136 R round 1 of 1.", "fit-verdict"))
+        manager_ruling = self.append_receipt(self.message(
+            "RULING", self.MANAGER, "manager", "RULING R1.3: keep the row.", "fit-manager-ruling"))
+        for citation in (verdict_link, manager_ruling):
+            with self.subTest(citation=citation):
+                with self.assertRaisesRegex(ValueError, "is not a RULING or DECISION from the "
+                                                       "recorded Lead or orchestrator"):
+                    _dev_finding_reconciled(
+                        ctx, row(f"{outcome} rescoped by {citation}"), finding, outcome, False)
 
     def test_verdict_refuses_finding_cycles_before_any_effect(self):
         self.define()

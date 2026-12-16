@@ -77,10 +77,10 @@ class WorkerTests(unittest.TestCase):
     def test_deepseek_flash_requires_n_card_preset_model_and_ledger(self):
         binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
         for route, kwargs in (
-                ("X", dict(provider="deepseek-flash", model=runner.modal.DEEPSEEK_FLASH_MODEL_ID,
+                ("X", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL,
                            modal_binding=binding)),
                 ("N", dict(provider="deepseek-flash", model="other-model", modal_binding=binding)),
-                ("N", dict(provider="deepseek-flash", model=runner.modal.DEEPSEEK_FLASH_MODEL_ID))):
+                ("N", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL))):
             with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
                 runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
         self.worker.assert_not_called()
@@ -89,17 +89,14 @@ class WorkerTests(unittest.TestCase):
     def test_deepseek_flash_missing_token_or_endpoint_fails_before_checkout(self):
         binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
         options = dict(self.options, spec=self.spec, provider="deepseek-flash",
-                       model=runner.modal.DEEPSEEK_FLASH_MODEL_ID, modal_binding=binding)
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
         with mock.patch.dict(os.environ):
             os.environ.pop("MODAL_PROXY_TOKEN", None)
-            os.environ.pop("GLM_BASE_URL", None)
-            os.environ.pop("DEEPSEEK_BASE_URL", None)
             with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set"):
                 runner.run_card(**options)
         with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
-            os.environ.pop("GLM_BASE_URL", None)
-            os.environ.pop("DEEPSEEK_BASE_URL", None)
-            with self.assertRaisesRegex(ValueError, "GLM_BASE_URL is not set"):
+            with mock.patch.object(runner.modal, "default_base_url", return_value=None), self.assertRaisesRegex(
+                    ValueError, "missing catalog endpoint"):
                 runner.run_card(**options)
         self.worker.assert_not_called()
         self.assertFalse(self.trees.exists())
@@ -125,7 +122,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(attempt(), (0, "OK"))
             self.assertEqual(run.call_args.args[3], expected)
             self.assertEqual(run.call_args.kwargs["route"], "deepseek-flash")
-            for observed in ([], [runner.modal.DEEPSEEK_FLASH_MODEL_ID], [expected, "fallback"]):
+            for observed in ([], ["unversioned"], [expected, "fallback"]):
                 run.return_value = ("receipt", replace(result, models=observed))
                 with self.assertRaisesRegex(runner._WorkerBlocked, "mismatched"):
                     attempt()

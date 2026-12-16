@@ -1300,7 +1300,7 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: 
     """
     base_url = binding.get("base_url") or modal.default_base_url("deepseek-flash")
     if not base_url:
-        raise _WorkerBlocked("GLM_BASE_URL is not set for the DeepSeek Flash route")
+        raise _WorkerBlocked("missing catalog endpoint for the DeepSeek Flash route")
     try:
         _, result = modal.run_with_ledger(
             worktree, prompt_text, base_url, model, timeout,
@@ -1370,7 +1370,7 @@ def run_card(
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
     elif provider == "deepseek-flash":
-        expected_model = modal.MANAGED_DEEPSEEK_MODEL if managed_profile else modal.DEEPSEEK_FLASH_MODEL_ID
+        expected_model = modal.MANAGED_DEEPSEEK_MODEL
         if (spec.route != "N" or model != expected_model or effort is not None
                 or native_handoff or not modal_binding
                 or "ledger" not in modal_binding or "ceiling" not in modal_binding):
@@ -1381,7 +1381,7 @@ def run_card(
             raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
                              "the attempt fails closed and nothing is spent")
         if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
-            raise ValueError("GLM_BASE_URL is not set for the DeepSeek Flash route")
+            raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
     elif provider == "codex" and codex_binding:
         # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
         if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):

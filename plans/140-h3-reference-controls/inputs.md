@@ -23,6 +23,7 @@
 **Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits.
 **Check-ins:** Hourly, 60 min, additions none, from activation until completion or pause.
 
+**Readiness:** 2026-12-16 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:f02c10a75cc16ac867b345a844d0547403a58ff9239c02054f2b044956b0dff5
 ## Owner decisions
 
 - D1 · 14 December 2026 · Owner, project request for [#4790](https://github.com/banodoco/astrid-dev/issues/4790) · Include RAMP as a removable default companion to H3. Verify using a clean install and a retained opt-out.

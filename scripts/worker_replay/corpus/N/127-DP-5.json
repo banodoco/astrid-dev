@@ -1,0 +1,41 @@
+{
+  "id": "127-DP-5",
+  "route": "N",
+  "base": "827dc20b6485cc537f645a20f4c357f04b450640",
+  "reference": "45bb1f019e2b68374aaa418935113c4025e83a4f",
+  "otto": "c9769e72a1339ca8dcfd9b360374b27e7bab82f9",
+  "brief": "Update board health so READY-PROOF needs an answer alongside REQUEST and BLOCKED. Only a related RESUME, MERGED or RULING from the orchestrator, manager or Lead counts. The deployer named in a lane brief may answer only with MERGED. Ignore FLAG and STATUS replies. Skip explicitly stopped managers in quiet checks. Read the sessions from the release's linked lane briefs using stopped_managers(root, release) and deployers(root, release). Cover the distinctions with offline tests.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/827dc20b6485cc537f645a20f4c357f04b450640/plans/127-task-deployer/tasks.md#L15",
+  "writable": [
+    "scripts/board_health.py",
+    "scripts/test_board_health.py"
+  ],
+  "overlay": [
+    "scripts/test_board_health.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_board_health.py",
+    "-k",
+    "quiet_skips_recent_and_stood_down or unanswered_until_a_later_post_cites_or_replies"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_board_health.py",
+    "-k",
+    "ready_proof or stopped_manager or brief_lines or stopped_and_deployer_lines or request_and_blocked_keep"
+  ],
+  "context": [
+    "scripts/board_health.py",
+    "scripts/test_board_health.py",
+    "plans/127-task-deployer/tasks.md"
+  ]
+}
