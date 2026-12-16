@@ -33,10 +33,7 @@ def failures(directory, commit, tree, run, attempt):
     return failed
 
 
-def omissions(report, base, tree, failed):
-    selection = report["otto"]
-    if selection["base"] != base or selection["candidate_tree"] != tree:
-        raise ValueError("PR base or merge tree differs from landed change")
+def omissions(report, failed):
     if report["mode"] == "full":
         return []
     if report["mode"] != "affected":
@@ -81,12 +78,22 @@ def audit(commits, failed):
     for commit in commits:
         try:
             report = merged_receipt(commit)
-            gaps = omissions(report, git("rev-parse", commit + "^1"),
-                             git("rev-parse", commit + "^{tree}"), failed)
+            selection = report["otto"]
+            exact = (selection["base"] == git("rev-parse", commit + "^1")
+                     and selection["candidate_tree"] == git("rev-parse", commit + "^{tree}"))
+            gaps = omissions(report, failed)
         except (ValueError, KeyError, TypeError, StopIteration, subprocess.CalledProcessError,
                 zipfile.BadZipFile) as exc:
             print(f"::warning::Shadow coverage unavailable for {commit} ({type(exc).__name__}). "
                   "Keep full validation. Investigate within one working day.")
+            continue
+        if not exact:
+            # Even a stale receipt can tell us what the PR proposed to skip.
+            # Do not claim parity or attribute a later regression to this PR.
+            print(f"::warning::Shadow base/tree drift for {commit}. "
+                  "Keep full validation. Investigate within one working day.")
+            for test in gaps:
+                print(f"::warning::Stale shadow for {commit} would skip failing test {test}")
             continue
         print(f"{commit} mode={report['mode']} failures={len(failed)} omissions={len(gaps)}")
         for test in gaps:
