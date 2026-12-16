@@ -86,3 +86,7 @@ Open a fresh shell to return to the pinned workflow. The installer clones `otto`
 ## Add a host or tool
 
 For a new host, supply the prerequisites and call [the installer](../install.sh) as the checkout owner. For a different tool set or skill directory, add a profile in [profiles.sh](profiles.sh). The installer and doctor read the same list. Add an [installation recipe](install-tools.sh) only for a new CLI. Test the profile with `--dry-run`, a clean home and a second run.
+
+## Install the OMP issue extension (optional)
+
+[omp-issue.sh](omp-issue.sh) installs or checks the OMP issue extension from an issue-channel checkout. It is opt-in, changes no profile and is not run by [the installer](../install.sh). See [the hook notes](../omp-issue.md).
