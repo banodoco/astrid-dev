@@ -1,6 +1,7 @@
 """Offline checks for dispatch workers, using local Git and stubbed CLIs."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -102,6 +103,56 @@ class WorkerTests(unittest.TestCase):
         self.assertFalse(self.trees.exists())
         self.assertFalse(Path(binding["ledger"]).exists())
 
+    def test_deepseek_flash_reserves_the_ledger_before_the_start_acknowledgement(self):
+        """A refused reserve acknowledges and posts nothing, so the holder stays unstarted; an
+        admitted one is reserved before the acknowledgement and released if that fails."""
+        ledger = self.trees.parent / "ledger.json"
+        binding = dict(ledger=str(ledger), ceiling=25)
+        options = dict(self.options, spec=self.spec, no_post=False, provider="deepseek-flash",
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
+        commands = []
+
+        def run(cmd, **kwargs):
+            commands.append(cmd[0])
+            return self.invoke(cmd, **kwargs)
+
+        def totals():
+            return runner.modal.ledger_totals(json.loads(ledger.read_text()))
+
+        # An unreconciled charge refuses the reserve: no acknowledgement, no worker, no post.
+        uncertain = runner.modal.reserve(ledger, 25.0, 10.0, "earlier")
+        runner.modal.settle(ledger, uncertain, None, None, note="timeout")
+        starts = []
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}), \
+                mock.patch.object(subprocess, "run", side_effect=run):
+            result = runner.run_card(**options, on_start=starts.append)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("ledger refused: uncertain charge", result["reason"])
+            self.assertNotIn("post", result)
+            self.assertEqual(totals(), dict(settled=0.0, reserved=10.0, uncertain=[uncertain]))
+            # A reconciled ledger admits the reservation first. The acknowledgement finds it
+            # reserved, and an acknowledgement that fails releases it: nothing was launched.
+            runner.modal.reconcile(ledger, uncertain, 0.5, "billed")
+            seen = []
+
+            def start(sha):
+                seen.append(totals()["reserved"])
+                raise RuntimeError("acknowledgement failed")
+
+            with self.assertRaisesRegex(RuntimeError, "acknowledgement failed"):
+                runner.run_card(**options, on_start=start)
+            self.assertEqual(seen, [10.0])
+            self.assertEqual(totals(), dict(settled=0.5, reserved=0.0, uncertain=[]))
+            # An acknowledged start then launches under that reservation.
+            with mock.patch.object(runner.modal, "run_attempt", side_effect=RuntimeError("launch")) as launch:
+                with self.assertRaisesRegex(RuntimeError, "launch"):
+                    runner.run_card(**options, on_start=starts.append)
+        self.assertEqual(len(starts), 1)
+        reserved = [k for k, r in json.loads(ledger.read_text())["attempts"].items() if r["state"] == "reserved"]
+        self.assertEqual(reserved, [launch.call_args.args[6]])
+        self.assertEqual([c for c in commands if c != "git"], [])
+        self.assertEqual(list(self.trees.iterdir()), [])
+
     def test_worker_keeps_host_network_configuration(self):
         with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid", "no_proxy": "localhost"}):
             for provider in ("codex", "muse"):
@@ -116,14 +167,15 @@ class WorkerTests(unittest.TestCase):
         result = runner.modal.RunResult(0, "OK", {}, 0.01, [expected], False)
         binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
         def attempt():
-            return runner._run_deepseek_flash(self.trees, "prompt", "author", binding,
-                                              90, Path("events"), model=expected)
-        with mock.patch.object(runner.modal, "run_with_ledger", return_value=("receipt", result)) as run:
+            return runner._run_deepseek_flash(self.trees, "prompt", binding, 90, Path("events"),
+                                              model=expected, attempt="receipt")
+        with mock.patch.object(runner.modal, "run_attempt", return_value=result) as run:
             self.assertEqual(attempt(), (0, "OK"))
             self.assertEqual(run.call_args.args[3], expected)
+            self.assertEqual((run.call_args.args[5], run.call_args.args[6]), (Path("ledger"), "receipt"))
             self.assertEqual(run.call_args.kwargs["route"], "deepseek-flash")
             for observed in ([], ["unversioned"], [expected, "fallback"]):
-                run.return_value = ("receipt", replace(result, models=observed))
+                run.return_value = replace(result, models=observed)
                 with self.assertRaisesRegex(runner._WorkerBlocked, "mismatched"):
                     attempt()
 

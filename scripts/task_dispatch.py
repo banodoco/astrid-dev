@@ -453,14 +453,16 @@ def card_paths(row, repo):
     return found
 
 
-def ready_grant(permit, plan, card, ctx):
+def ready_grant(permit, plan, card, ctx, *, start=False):
     """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
     checked, `check_grant_ready`): each repository its outcome and scope name, the first as `repo` and
     every other under `also`, as a hand-written grant of a card spanning several; the paths its own
     Scope names in each or, when it names none, the permit's default paths for that repository; and
     the default `claims_left`. Every guard reads it exactly as a hand-written grant, so cards naming
     disjoint paths run together. A reservation the board still holds for the card is its `holder`, as
-    in a hand-written grant: a holder that never started is started under it (`reserved_start`)."""
+    in a hand-written grant: with `start`, a holder that never started is started under it
+    (`reserved_start`) when the pass may start it itself (`dispatcher_claim`); a proof resuming under
+    the grant keeps its holder's authority."""
     if permit.get("grant_ready") is not True:
         raise ValueError("the permit does not grant ready cards")
     defaults = permit["grant_defaults"]
@@ -478,7 +480,25 @@ def ready_grant(permit, plan, card, ctx):
     if len(parts) > 1:
         grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
     holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)
+    if holder and start and not dispatcher_claim(ctx, plan, card, holder, permit["session"]):
+        raise ValueError("reserved by another session")
     return dict(grant, holder=holder) if holder else grant
+
+
+def dispatcher_claim(ctx, plan, card, holder, session):
+    """Whether a `grant_ready` pass may itself start under `holder`'s unstarted reservation of
+    `card`: the permit's own session claimed it (an earlier pass of this dispatcher that stopped
+    before its worker launched), or the name is one the dispatcher mints for the card
+    (`{lane}-{plan}-{card}-e?N`, as `prepare` does), claimed by hand for the pass to start. Any
+    other reservation is another session's own writer: the pass leaves it unstarted."""
+    board = dev._dev_board(ctx)
+    marker = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
+    claimed = next((post["sender"] for post in reversed(dev._dev_board_posts(dev._dev_comments(ctx, board)))
+                    if post["kind"] == "STATUS" and marker in post["body"].splitlines()), "")
+    if claimed and claimed == session:
+        return True
+    lane = card_spec(plan, card, card_repositories(ctx, dev._dev_task_row(ctx, card))[0], ctx).lane
+    return re.fullmatch(rf"{re.escape(lane)}-{plan}-{re.escape(card)}-(?:e\d+|\d+)", holder) is not None
 
 
 _PROOF_LABEL = re.compile(r"\s*(?:(Agent|App|Runtime|Dev|VibeComfy)|(astrid-[a-z-]+|otto))\s+`")
@@ -1660,7 +1680,7 @@ def prepare(key, admission, permit, args):
         raise ValueError("different plan dispatcher")
     grant = permit["cards"].get(key)
     if grant is None:
-        grant = ready_grant(permit, plan, card, ctx)
+        grant = ready_grant(permit, plan, card, ctx, start=True)
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
     paths = grant_paths(grant)
@@ -2584,7 +2604,8 @@ def tick(args):
                     raise ValueError("prior receipt exists, reconcile before retry")
                 if job.reserved:
                     # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
-                    active = [r for r in active if r["holder"] != job.holder]
+                    # The repositories of a job prepared earlier in this pass have no holder of their own.
+                    active = [r for r in active if r.get("holder") != job.holder]
                 if job.spec.lane != report["lane"]:
                     raise ValueError("plan points to a different lane")
                 if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
@@ -2598,10 +2619,13 @@ def tick(args):
                 report["skipped"].append(dict(task=key, reason=reason(exc)))
                 if not hasattr(snapshot, "select"):
                     break
-                # Only the failed card and later slots can change. Keep the prepared prefix.
+                # Only the failed card and later slots can change. Keep the prepared prefix. The
+                # reader re-selects its own admissions only: a reserved start refused here stays out.
                 excluded.add(key)
                 report["lines"] = snapshot.select(excluded)
-                report["candidates"] = admissions(report["lines"], *snapshot.limits)
+                plan_limit, cap, per_tick, lane_active, reserved = snapshot.limits
+                report["candidates"] = admissions(report["lines"], plan_limit, cap, per_tick, lane_active,
+                                                  [c for c in reserved if f"{c[0]}/{c[1]}" not in excluded])
         if permit.get("grant_ready") is True:
             # Which cards this pass granted from the permit's defaults rather than its own `cards`.
             report["auto_granted"] = {f"{j.spec.plan}/{j.spec.card}": dict(

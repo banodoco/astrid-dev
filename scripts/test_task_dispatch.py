@@ -371,7 +371,7 @@ class TaskDispatchTests(unittest.TestCase):
         lines = [f"ADMIT {route} [125] {card}" for _, card, route in candidates]
 
         def queue(args, permit=None, *, snapshot=None):
-            snapshot.limits = (args.plan, 4, 4, [])
+            snapshot.limits = (args.plan, 4, 4, [], [])
             snapshot.select = lambda excluded: [line for line in lines if line.split()[-1] not in
                                                 {key.split("/")[1] for key in excluded}]
             return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
@@ -1529,6 +1529,44 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["skipped"], "progress" in report), ([], False))
         progress_pr.assert_not_called()
 
+    def test_several_reserved_starts_run_in_one_pass(self):
+        """Two claimed holders that never started both run in one pass. A third whose start is
+        refused is skipped once, and the paths the first two reserve still hold for what follows."""
+        self.stub(d, "current")
+        first = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        second = replace(self.job, holder="timeline-fit-125-R1.1-e1", paths=("docs/two",),
+                         spec=replace(self.spec, card="R1.1"), reserved=True)
+        refused = replace(self.job, holder="timeline-fit-125-R1.2-e1", spec=replace(self.spec, card="R1.2"))
+        overlap = replace(second, holder="timeline-fit-125-R1.3-e1", spec=replace(self.spec, card="R1.3"))
+        candidates = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "EMBER"), ("125", "R1.2", "EMBER"),
+                     ("125", "R1.3", "EMBER")]
+
+        def queue(args, permit=None, *, snapshot=None):
+            snapshot.limits = (args.plan, 4, 4, [], candidates)
+            snapshot.select = lambda excluded: []
+            return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
+
+        jobs = {"125/RS1.18": first, "125/R1.1": second, "125/R1.2": refused, "125/R1.3": overlap}
+
+        def prepare(key, *a):
+            if key == "125/R1.2":
+                raise ValueError("remote task branch already exists")
+            return jobs[key]
+
+        self.stub(d, "queue", side_effect=queue)
+        self.stub(d, "prepare", side_effect=prepare)
+        self.stub(d, "check_holder")
+        progress_pr = self.stub(d, "progress_pr")
+        run = self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/R1.2", reason="remote task branch already exists"),
+                                             dict(task="125/R1.3", reason="reserved path overlap")])
+        self.assertEqual([c.args[0].holder for c in run.call_args_list], [first.holder, second.holder])
+        # A pass of reserved starts alone claims nothing and opens no progress PR.
+        progress_pr.assert_not_called()
+        self.assertEqual(sorted(r["holder"] for r in d.receipts(self.args.state_dir)),
+                         sorted([first.holder, second.holder]))
+
     def test_an_auto_granted_card_starts_under_the_reservation_the_board_holds(self):
         """A `grant_ready` card claimed by hand, HELD and never started: no grant names its holder."""
         permit = self.grant_ready()
@@ -1582,6 +1620,60 @@ class TaskDispatchTests(unittest.TestCase):
             d.prepare("125/RS1.18", "EMBER", permit, self.args)
         lines = ["HELD [125] RS1.22 by dependable-125-RS1.22-e1 chat: none base: none state: unstarted act-on: 1"]
         self.assertEqual(d.reserved_starts(permit, lines, None, True, 125, []), [])
+
+    def test_an_auto_granted_card_leaves_another_sessions_reservation_unstarted(self):
+        """A card claimed by hand for another session's own chat: the pass skips it and says why."""
+        permit = self.grant_ready()
+        holder = "h3-orchestrator"
+        claimed = {"RS1.18": holder}
+        self.stub(d.dev, "_dev_open_reservation", side_effect=lambda ctx, board, card: claimed.get(card))
+        self.stub(d.dev, "_dev_holder_chain", side_effect=lambda ctx, board, card: [(claimed[card], 1)] if card in claimed else [])
+        self.stub(d.dev, "_dev_holder_states", side_effect=lambda posts, *a: [
+            dict(card=card, holder=name, state="unstarted") for card, name in claimed.items()])
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            f"| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: {holder} |\n"))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, number=125))
+        self.stub(d, "board_orchestrators", set())
+
+        def reservation(session):
+            """The board's open RESERVATION of RS1.18, posted by `session` under the claimed name."""
+            name = claimed["RS1.18"]
+            body = (f"from_session: {session}\ntype: STATUS\n\nRESERVATION RS1.18 holder: {name}\n\n"
+                    f"<!-- otto:plan:125:task:RS1.18:holder:{name} -->\n")
+            self.stub(d.dev, "_dev_board_posts", [dict(id="1", kind="STATUS", sender=session, body=body)])
+
+        reservation("h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "reserved by another session"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        # The pass skips the card with that reason and still grants the cards beside it.
+        held = f"HELD [125] RS1.18 by {holder} chat: none base: none state: unstarted act-on: 7766406779"
+
+        def ready(ws, args):
+            lines = [held] + [f"ADMIT EMBER [125] {row.task_id}" for row in self.rows[1:]]
+            if getattr(args, "dispatch_snapshot", None) is not None:
+                args.dispatch_snapshot.select = lambda excluded: [
+                    line for line in lines if line.split()[-1] not in {key.split("/")[1] for key in excluded}]
+            return lines
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved by another session")])
+        self.assertEqual(sorted(report["auto_granted"]), ["125/RS1.19", "125/RS1.22"])
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.19", "RS1.22"])
+        # The permit's own session's claim, or a name the dispatcher mints for the card, is started.
+        reservation("deploy")
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.holder, job.reserved), (holder, True))
+        minted = "dependable-125-RS1.18-e1"
+        claimed["RS1.18"] = minted
+        reservation("h3-orchestrator")
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.holder, job.reserved), (minted, True))
 
     def test_a_rerun_refuses_a_changed_permit_or_brief(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
