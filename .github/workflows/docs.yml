@@ -7,6 +7,8 @@ name: Documentation integrity
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  schedule:
+    - cron: "23 2 * * *"
   push:
     branches: [main]
 
@@ -82,6 +84,7 @@ jobs:
     # Runs on every event so the jobs that need it are never skipped with it.
     runs-on: ubuntu-latest
     outputs:
+      shadow_allowed: ${{ steps.records.outputs.shadow_allowed }}
       records_only: ${{ steps.records.outputs.records_only }}
       plans: ${{ steps.records.outputs.plans }}
     steps:
@@ -385,6 +388,30 @@ jobs:
                 f"serial parity {'PASS' if serial else 'not requested'}")
           PY
 
+  shadow-comparison:
+    # Independent of the aggregate so failed shards still yield omission alerts.
+    if: always() && (github.event_name == 'push' || github.event_name == 'schedule')
+    needs: documentation-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: docs-shard-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/control
+      - name: Compare merged PR shadows with full-control failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci_shadow.py "$RUNNER_TEMP/control"
+
   refresh-generated:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GENERATED_REFRESH_APP_ID != ''
     needs: documentation
@@ -527,6 +554,7 @@ jobs:
           exit 1
 
   vision-consumer-contract:
+    needs: classify
     # The Dev exporter alone cannot prove Astrid App can render the feed.
     # Test the proposed JSON with the actual App main parser before publication.
     runs-on: ubuntu-24.04
@@ -589,11 +617,25 @@ jobs:
         continue-on-error: true
         working-directory: astrid-dev
         env:
+          SHADOW_ALLOWED: ${{ needs.classify.outputs.shadow_allowed }}
           APP_HEAD: ${{ steps.app-identity.outputs.commit }}
           APP_TREE: ${{ steps.app-identity.outputs.tree }}
         run: |
           set -euo pipefail
           receipt="$RUNNER_TEMP/dev-impact.json"
+          # Base classifier absent, controls changed or unknown diff. Never ask
+          # a changed selector to decide whether its own tests could be skipped.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SHADOW_ALLOWED" != true ]; then
+            base="$(git rev-parse HEAD^1)"
+            tree="$(git rev-parse HEAD^{tree})"
+            jq -n --arg base "$base" --arg tree "$tree" '
+              {mode:"full",authoritative:false,full_check_required:true,proof:"not-run",
+               fallback_reasons:["trusted base requires full"],
+               otto:{base:$base,candidate_tree:$tree}}' > "$receipt"
+            cat "$receipt"
+            echo "receipt=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           scratch="$(mktemp -d "$RUNNER_TEMP/dev-impact.XXXXXX")"
           app="$GITHUB_WORKSPACE/astrid-app"
           cleanup() {

@@ -13,6 +13,8 @@ owns the general one.
     python3 scripts/ci_records_only.py ready <plan>             # task ready lines, no board
     python3 scripts/ci_records_only.py compare <base-root> <head-root> <plan>...
 """
+import fnmatch
+import json
 import re
 import subprocess
 import sys
@@ -46,9 +48,17 @@ def _projects(revision):
     return tomllib.loads(text)["paths"]["projects"]
 
 
+def shadow_allowed(paths, policy):
+    """Only data edits may use the candidate shadow reporter. Run from the base."""
+    return bool(paths and policy) and all(
+        path.endswith(".md") and path.startswith(("plans/", "releases/", "vision/", "docs/", "agent/", "templates/"))
+        and not any(fnmatch.fnmatchcase(path, rule) for rule in policy)
+        for path in paths)
+
+
 def _changed(base, head):
-    out = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", base, head], text=True)
-    return [line for line in out.splitlines() if line]
+    out = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", "-z", base, head], text=True)
+    return [line for line in out.split("\0") if line]
 
 
 def _ready(plan):
@@ -77,7 +87,12 @@ def _ready_at(root, plan):
 
 def main(argv):
     if len(argv) == 3 and argv[0] == "classify":
-        plans = records_plans(_changed(argv[1], argv[2]), _projects(argv[1]))
+        paths = _changed(argv[1], argv[2])
+        policy = json.loads(subprocess.check_output(
+            ["git", "show", f"{argv[1]}:scripts/ci_selection_groups.json"]))["policy_inputs"]
+        allowed = shadow_allowed(paths, policy)
+        print(f"shadow_allowed={'true' if allowed else 'false'}")
+        plans = records_plans(paths, _projects(argv[1])) if allowed else None
         print(f"records_only={'true' if plans else 'false'}")
         print(f"plans={' '.join(plans or [])}")
         return 0

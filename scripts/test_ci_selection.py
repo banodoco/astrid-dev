@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import astrid_dev
 import ci_selection as selection
+import ci_shadow
 from otto.cli import main as otto_main
 from otto.impact import Snapshot
 
@@ -711,6 +712,7 @@ class Hidden(unittest.TestCase):
         self.assertEqual(receipt["mode"], "affected", receipt["fallback_reasons"])
         census, full, affected, identity = self.execute_pair("f1-control", candidate, receipt)
         _require_scratch_parity(census, full, affected, **identity)
+        self.assertEqual(ci_shadow.omissions(receipt, self.base, identity["tree"], set()), [])
 
         candidate, event = self.pair("f1-hidden", {"layouts/project/a.md": "# BROKEN\n"})
         receipt = self.report(candidate, event)
@@ -721,6 +723,29 @@ class Hidden(unittest.TestCase):
         self.assertEqual(full["exit"], 1)
         self.assertEqual(full["verdicts"][key], [["fail", key, ""]])
         self.assertNotIn(key, affected["started"])
+        # Pass actual subprocess verdicts through the hosted reader and comparator.
+        control = self.root.parent / "control"
+        for shard in range(6):
+            directory = control / f"docs-shard-1-{shard}"
+            directory.mkdir(parents=True)
+            row = dict(full, shard=str(shard), attempt="1",
+                       verdicts=full["verdicts"] if shard == 0 else {})
+            (directory / "docs-shard.json").write_text(json.dumps(row))
+        failed = ci_shadow.failures(control, candidate, identity["tree"], "f1-hidden", "1")
+        self.assertEqual(failed, {key})
+        self.assertEqual(ci_shadow.omissions(receipt, self.base, identity["tree"], failed), [key])
+        with self.assertRaises(ValueError):
+            ci_shadow.omissions(receipt, self.base, "0" * 40, failed)
+        with self.assertRaises(ValueError):
+            ci_shadow.omissions(receipt, "0" * 40, identity["tree"], failed)
+        with self.assertRaises(ValueError):
+            ci_shadow.failures(control, candidate, identity["tree"], "wrong-run", "1")
+        with patch.object(ci_shadow, "merged_receipt", return_value=receipt), patch.object(
+                ci_shadow, "git", side_effect=[self.base, identity["tree"]]):
+            with redirect_stdout(io.StringIO()) as output:
+                result = ci_shadow.audit([candidate], failed)
+            self.assertEqual(result, 1)
+            self.assertIn("would skip failing test " + key, output.getvalue())
         self.assertEqual(affected["exit"], 0)  # the selection alone would look green
         with self.assertRaises(ValueError):
             _require_scratch_parity(census, full, affected, **identity)
@@ -1098,6 +1123,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, "scripts")
 import ci_selection as selection
+import ci_shadow
 
 root = Path.cwd()
 base_sha, candidate, event, base_feed, candidate_feed = sys.argv[1:]

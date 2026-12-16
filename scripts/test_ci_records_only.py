@@ -1,10 +1,20 @@
 import unittest
 from pathlib import Path
 
-from ci_records_only import added_faults, records_plans
+from ci_records_only import added_faults, records_plans, shadow_allowed
 
 
 class RecordsOnlyClassifierTests(unittest.TestCase):
+    def test_shadow_refuses_controls_and_mixed_changes(self):
+        policy = ["docs/control/**", "scripts/ci_selection.py"]
+        ordinary = ["plans/145-demo/tasks.md"]
+        self.assertTrue(shadow_allowed(ordinary, policy))
+        self.assertFalse(shadow_allowed(ordinary, []))
+        for path in ("scripts/ci_selection.py", "docs/control/x.md", "env/install.sh",
+                     "scripts/ci_records_only.py", ".github/workflows/docs.yml",
+                     "scripts/ci_selection_groups.json", "agent/tool.py"):
+            self.assertFalse(shadow_allowed(ordinary + [path], policy), path)
+
     def test_only_plan_task_lists_are_records(self):
         self.assertEqual(records_plans(["plans/128-pack-renderers-assembled/tasks.md"], "plans"), ["128"])
         self.assertEqual(records_plans(["plans/38-one-process-identity/tasks.md",
