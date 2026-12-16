@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import time
 import threading
 import unittest
 from pathlib import Path
@@ -30,6 +32,7 @@ model, = provider["models"]
 Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
     "config": cfg, "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
 if mode == "sleep":
+    print(json.dumps({"type": "session", "id": "partial"}), flush=True)
     time.sleep(30)
 usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
 def end(text, usage):
@@ -146,6 +149,48 @@ class GlmRunnerTests(unittest.TestCase):
                          "--charge", "0.5", "--note", "Modal bill"])
         self.assertEqual(self.totals()["uncertain"], [])
         self.assertEqual(self.run_cli(), 0)
+
+    def test_events_are_durable_before_timeout_and_remain_after(self):
+        events = self.tmp / "events.jsonl"
+        outcome = []
+        def run():
+            outcome.append(self.run_cli("--timeout", "2", "--events", str(events), mode="sleep"))
+        worker = threading.Thread(target=run)
+        worker.start()
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline and (not events.exists() or not events.read_text()):
+            time.sleep(0.02)
+        self.assertTrue(worker.is_alive(), "the event must be visible while the child is still running")
+        self.assertEqual(json.loads(events.read_text())["id"], "partial")
+        worker.join(timeout=5)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(outcome, [4])
+        self.assertEqual(json.loads(events.read_text())["id"], "partial")
+        self.assertEqual(len(self.totals()["uncertain"]), 1)
+
+    def test_events_survive_unexpected_parent_death(self):
+        events = self.tmp / "crash-events.jsonl"
+        fake = self.tmp / "crash-omp"
+        fake.write_text("#!/usr/bin/env python3\nimport json,time\nprint(json.dumps({'type':'session','id':'before-death'}),flush=True)\ntime.sleep(1)\n")
+        fake.chmod(0o755)
+        code = ("import sys; from pathlib import Path; "
+                f"sys.path.insert(0, {str(SCRIPTS_DIR)!r}); import glm_runner; "
+                f"glm_runner.run_omp(Path({str(self.worktree)!r}), 'x', 'https://example.invalid/v1', "
+                f"'zai-org/GLM-5.4', 10, omp={str(fake)!r}, events_path=Path({str(events)!r}))")
+        parent = subprocess.Popen([sys.executable, "-c", code], env=os.environ.copy())
+        try:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and (not events.exists() or not events.read_text()):
+                time.sleep(0.02)
+            self.assertIsNone(parent.poll())
+            self.assertEqual(json.loads(events.read_text())["id"], "before-death")
+            parent.kill()
+            parent.wait(timeout=5)
+            self.assertEqual(json.loads(events.read_text())["id"], "before-death")
+        finally:
+            if parent.poll() is None:
+                parent.kill()
+                parent.wait(timeout=5)
 
     def test_owner_override_keeps_uncertain_reserve_and_checks_exact_ids(self):
         first = glm_runner.reserve(self.ledger, 30, 10, "original")
