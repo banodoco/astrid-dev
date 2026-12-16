@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — Recommend one review of the installed demo and failure cases. Next: agree the review boundary at intake.
 
-**Run start:** Pending — The lane has an existing dispatch scope. Next: name the holder and record readiness, reservations and authorized commands before dispatch. Landed revisions are pinned in [Source identities](#source-identities) under [R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375).
+**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits. Pending for product work — The lane has an existing dispatch scope. Next: name the holder and record readiness, reservations and authorized commands before dispatch. Landed revisions are pinned in [Source identities](#source-identities) under [R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375).
 
 ## Owner decisions
 
