@@ -933,29 +933,6 @@ def _dev_deployer(ctx):
     return lane_deployer(ctx.lane_text) if ctx.lane else None
 
 
-def _dev_outside_deployer(ctx):
-    """A plan with no lane of its own: the Deployer line of the one lane brief whose `Plans:` list
-    names this plan's number (read as `_dev_deployer` reads it), or None. It grants that session the
-    deployer role only (Plan 124 QJ-1 on the dependable line, Lead, 13 Dec 2026). Two lane briefs
-    listing the plan refuse as ambiguous."""
-    from records import is_lane_brief, lane_deployer
-
-    if ctx.lane:
-        return None
-    base = get_workspace().relative_path("releases").as_posix()
-    found = []
-    for path in sorted(ctx.workspace.root.glob(f"{base}/*/briefs/*.md")):
-        relative = path.relative_to(ctx.workspace.root)
-        text = _dev_read(ctx.workspace, relative)
-        deployer = lane_deployer(text) if is_lane_brief(text) else None
-        if deployer and ctx.number in deployer["plans"]:
-            found.append((relative.as_posix(), deployer))
-    if len(found) > 1:
-        raise ValueError(f"ambiguous deployer for plan {ctx.number}: lane briefs "
-                         f"{', '.join(path for path, _ in found)} each list it on their Deployer line")
-    return found[0][1] if found else None
-
-
 def _dev_deployer_plan(ctx):
     """Whether this plan's cards are deployed by the lane's named deployer."""
     deployer = _dev_deployer(ctx)
@@ -966,9 +943,6 @@ def _dev_role_ids(workspace, ctx, role):
     if role == "lead":
         return _dev_release_leads(workspace, ctx.release)
     if ctx.lane is None:
-        if role == "deployer":
-            deployer = _dev_outside_deployer(ctx)
-            return {deployer["session"]} if deployer else set()
         return _dev_named_identities(_dev_accountable_record(ctx)) if role == "manager" else set()
     roles = _dev_section(ctx.lane_text, "Roles")
     if role == "orchestrator":
@@ -1033,10 +1007,7 @@ def _dev_accountable_role(ctx, args):
 def _dev_task_claim_role(ctx, args):
     """A deployer's plans take cards from the named deployer, or from the lane orchestrator
     holding the card itself (a card with no code to write: orchestrate-deployer-lane.md);
-    any other plan keeps the manager guard. A plan with no lane keeps its manager and also takes
-    cards from a lane deployer whose Deployer line lists it."""
-    if not ctx.lane:
-        return "deployer" if args.session in _dev_role_ids(ctx.workspace, ctx, "deployer") else "manager"
+    any other plan keeps the manager guard."""
     if not _dev_deployer_plan(ctx):
         return "manager"
     orchestrator = _dev_role_ids(ctx.workspace, ctx, "orchestrator")
@@ -1212,12 +1183,6 @@ class _DevWaiting(ValueError):
     def __init__(self, message, waiting):
         super().__init__(message)
         self.waiting = waiting
-
-
-class _DevBoardError(ValueError):
-    """A plan's board cannot be resolved from its records: an ambiguous, missing or mismatched
-    board link. A write command refuses on it like any ValueError; a read-only report (`task flow`,
-    `task pulse`) marks that one plan and goes on with the rest."""
 
 
 class _DevProblem(ValueError):
@@ -2044,43 +2009,32 @@ def _dev_board_title(ctx):
 
 
 def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=None):
-    canonical = title is None
     titles = {title} if title else {_dev_board_title(ctx)}
     if not title and ctx.lane:
         # A plan that joined a lane keeps the release board it was started on.
         titles.add(f"board: release {ctx.release} plan {ctx.path.name.split(chr(45), 1)[0]}")
     title = title or _dev_board_title(ctx)
     endpoint = f"/repos/{ctx.repository}/issues"
-    # The plan's recorded link names its own board; a board asked for by title (a Lead board) is
-    # found by that title, never through the plan's link.
-    reference = number if number is not None else _dev_board_reference(ctx) if canonical else None
+    reference = number if number is not None else _dev_board_reference(ctx)
     if reference is not None:
         issue = _dev_api("GET", f"{endpoint}/{reference}")
         # A recorded link is the start record's own authority: number plus title.
         # Boards opened by hand before the tool carry no marker, so none is required.
         matches = ([issue] if isinstance(issue, dict)
                    and "pull_request" not in issue and issue.get("title") in titles else [])
-        # A plan outside a lane may name another board of its release as its own, when its
-        # inputs.md labels the link as its board (Plan 124 on #2757 `board: release 17
-        # qualifier`, Lead, 13 Dec 2026). Unlabelled links still need the canonical title.
-        if (not matches and canonical and number is None and not ctx.lane and isinstance(issue, dict)
-                and "pull_request" not in issue
-                and re.match(rf"board: release {ctx.release}(?:\s|$)", str(issue.get("title") or ""))
-                and _dev_board_labelled(ctx)):
-            matches = [issue]
         if not matches:
-            raise _DevBoardError("recorded board link does not resolve to the canonical board")
+            raise ValueError("recorded board link does not resolve to the canonical board")
     else:
         matches = [issue for issue in _dev_pages(endpoint, issues=True)
                    if "pull_request" not in issue and issue.get("title") == title]
     if not matches and missing:
         return None
     if len(matches) != 1:
-        raise _DevBoardError(f"expected exactly one recorded board {title!r}; "
+        raise ValueError(f"expected exactly one recorded board {title!r}; "
                          "resolve missing or duplicate board (start-session step 4)")
     board = matches[0]
     if reference is not None and reference != board.get("number"):
-        raise _DevBoardError("canonical board differs from recorded board link")
+        raise ValueError("canonical board differs from recorded board link")
     if type(board.get("number")) is not int or board["number"] < 1:
         raise ValueError("board has no positive issue number")
     if board.get("state") != "open" and not allow_closed:
@@ -2273,38 +2227,12 @@ def _dev_review_limits_at_claim(workspace, args):
 
 
 
-def _dev_board_link_pattern(ctx):
-    # A comment link (a ruling, a decision) points into an issue but is not a
-    # board link; only bare issue links name a board.
-    return r"https://github\.com/" + re.escape(ctx.repository) + r"/issues/([1-9]\d*)(?![\d#])"
-
-
-def _dev_inputs_board_links(ctx):
-    """A plan outside a lane: its inputs.md board links, and whether inputs.md labels them.
-
-    The `Board:` field is the tool's own record of the board and wins. Without it, Run start may
-    name more than the board ("Board [#2757]; reports to [#2696]", Plan 124): the link it labels
-    as the board wins, else every bare link counts, unlabelled."""
-    pattern = _dev_board_link_pattern(ctx)
-    value = _dev_field(ctx.inputs, "Board") or ""
-    values = {int(n) for n in re.findall(pattern, value, re.I)}
-    if values:
-        return values, True
-    labelled = r"\bboard(?:\s+is)?:?\s+(?:\[[^\]\n]*\]\()?" + pattern
-    values = {int(n) for n in re.findall(labelled, ctx.run_start, re.I)}
-    if values:
-        return values, True
-    return {int(n) for n in re.findall(pattern, ctx.run_start, re.I)}, False
-
-
-def _dev_board_labelled(ctx):
-    """Whether a plan outside a lane labels its board link in its own inputs.md."""
-    return not ctx.lane and _dev_inputs_board_links(ctx)[1]
-
-
 def _dev_board_reference(ctx):
     """The documented board link, if the start record already has one."""
-    pattern = _dev_board_link_pattern(ctx)
+    # A comment link (a ruling, a decision) points into an issue but is not a
+    # board link; only bare issue links name a board.
+    pattern = (r"https://github\.com/" + re.escape(ctx.repository)
+               + r"/issues/([1-9]\d*)(?![\d#])")
     if ctx.lane:
         roles = _dev_section(ctx.lane_text, "Roles")
         dedicated = re.findall(rf"(?m)^[-*] \*\*(?:Manager|Plan) board, Plan 0*{ctx.number}:\*\* (.+)$", roles)
@@ -2323,9 +2251,10 @@ def _dev_board_reference(ctx):
             return None
         values = {int(n) for item in candidates for n in re.findall(pattern, item, re.I)}
     else:
-        values, _labelled = _dev_inputs_board_links(ctx)
+        value = _dev_field(ctx.inputs, "Board") or ""
+        values = {int(n) for n in re.findall(pattern, value + " " + ctx.run_start, re.I)}
     if len(values) > 1:
-        raise _DevBoardError("ambiguous recorded manager board link")
+        raise ValueError("ambiguous recorded manager board link")
     return next(iter(values), None)
 
 
@@ -3447,8 +3376,6 @@ def _dev_plan_holders(workspace, number, now):
     _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
                   for card in held for repository in repositories)
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
-    # `task flow` reads the same pushes for a card only its report counts as started.
-    ctx.pushes = pushes
     return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done, leads)
 
 
@@ -5264,7 +5191,7 @@ def _dev_exact_green_run(run, sha):
 
 
 def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sha, other_comment,
-                           run_repository, run_id, as_posted=False):
+                           run_repository, run_id):
     """The canonical URL when a secondary proof names the exact validated primary run and an
     orchestrator's RULING binds both proofs, both repository/SHA pairs and that run. Otherwise None."""
     evidence = primary.get("run") or {}
@@ -5272,10 +5199,7 @@ def _dev_accept_shared_run(workspace, ctx, board, args, primary, other, other_sh
             or str(evidence.get("run_id")) != str(run_id)
             or evidence.get("head_sha") != primary["sha"]):
         return None
-    # A dependency read (`as_posted`) rechecks an accepted ruling: it stands if its author was the
-    # recorded orchestrator when it was posted (H3 rotated sessions after CS-8, #2696 7673579447).
-    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"],
-                              as_posted=as_posted):
+    if not _dev_accept_ruling(workspace, ctx, board, args, primary["message"], primary["comment"]):
         return None
     body = _dev_parse_message(
         workspace, _dev_linked_comment(ctx, board, args.approved).get("body") or "").body
@@ -5330,7 +5254,7 @@ def _dev_dependency_shared_run(ctx, row, board, merge, repository, ready_link, c
                        run=dict(repository=run_repository.casefold(), run_id=run_id,
                                 head_sha=run.get("head_sha")))
         checked = _dev_accept_shared_run(ctx.workspace, ctx, board, args, primary, other, sha,
-                                         other_comment, run_repository, run_id, as_posted=True)
+                                         other_comment, run_repository, run_id)
         if checked != link:
             raise ValueError("shared run approval does not bind both proofs")
     except (ValueError, _DevProblem) as error:
@@ -5473,45 +5397,14 @@ def _dev_holder_acknowledged(workspace, ctx, board, holder, proof_message, proof
     return False
 
 
-def _dev_orchestrators_at(ctx, when):
-    """The orchestrator sessions the lane brief's Orchestrator line recorded on main at `when`:
-    the brief at the last main commit before that time, read from GitHub, not a checkout."""
-    import base64
-    import binascii
-    from urllib.parse import quote
-
-    if ctx.lane is None:
-        return _dev_role_ids(ctx.workspace, ctx, "orchestrator")
-    path = ctx.lane_path.as_posix()
-    if not isinstance(when, str) or not when:
-        raise ValueError("the ruling's posting time is unreadable")
-    commits = _dev_api("GET", f"/repos/{ctx.repository}/commits?sha=main&path={quote(path)}"
-                              f"&until={quote(when)}&per_page=1")
-    sha = commits[0].get("sha") if isinstance(commits, list) and commits and isinstance(commits[0], dict) else None
-    if not isinstance(sha, str) or not _DEV_SHA.fullmatch(sha):
-        raise ValueError(f"{path} has no commit on main before the ruling was posted ({when})")
-    result = _dev_api("GET", f"/repos/{ctx.repository}/contents/{quote(path)}?ref={sha}")
-    if (not isinstance(result, dict) or result.get("path") != path
-            or result.get("encoding") != "base64" or not isinstance(result.get("content"), str)):
-        raise ValueError(f"cannot read {path} at {sha[:12]}")
-    try:
-        text = base64.b64decode("".join(result["content"].split()), validate=True).decode("utf-8")
-    except (ValueError, UnicodeError, binascii.Error) as exc:
-        raise ValueError(f"cannot read {path} at {sha[:12]}") from exc
-    return _dev_named_identities(_dev_field(text.split("\n## ", 1)[0], "Orchestrator") or "", "orchestrator")
-
-
-def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None, as_posted=False):
+def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment=None):
     """Whether --approved is the orchestrator's RULING reply to this READY-PROOF, or the recorded
-    Release Lead's reply when the proof is routed to that Lead, by message_id or comment id.
-    A new approval is judged against today's Orchestrator line. With `as_posted`, a dependency
-    recheck judges an earlier ruling against the line as it stood when the ruling was posted."""
+    Release Lead's reply when the proof is routed to that Lead, by message_id or comment id."""
     link = getattr(args, "approved", None)
     if not link:
         return False
     try:
-        comment = _dev_linked_comment(ctx, board, link)
-        ruling = _dev_parse_message(workspace, comment.get("body") or "")
+        ruling = _dev_parse_message(workspace, _dev_linked_comment(ctx, board, link).get("body") or "")
     except ValueError as error:
         raise _DevProblem(str(error), "deployer: pass --approved as the orchestrator's RULING reply to this "
                                       "READY-PROOF, then rerun") from error
@@ -5520,19 +5413,11 @@ def _dev_accept_ruling(workspace, ctx, board, args, proof_message, proof_comment
         raise _DevProblem("--approved must be a RULING post that replies to the READY-PROOF",
                           "deployer: pass --approved as the orchestrator's RULING reply to this READY-PROOF, "
                           "then rerun")
-    if as_posted:
-        try:
-            orchestrators = _dev_orchestrators_at(ctx, comment.get("created_at"))
-        except ValueError as error:
-            raise _DevProblem(f"cannot read the orchestrator recorded when the ruling was posted: {error}",
-                              "orchestrator: check the lane brief's history on main, then rerun") from error
-    else:
-        orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
+    orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
     leads = _dev_role_ids(workspace, ctx, "lead")
     lead_fallback = bool({ruling.from_session, ruling.from_role} & leads) and proof_message.to_role in leads
     if ruling.from_session not in orchestrators and not lead_fallback:
         raise _DevProblem(f"--approved ruling is from {ruling.from_session}, not a recorded orchestrator "
-                          f"{'when it was posted ' if as_posted else ''}"
                           f"({', '.join(sorted(orchestrators)) or 'none'}) or the Release Lead for a proof "
                           "routed to that Lead; the lane brief's Orchestrator line records the orchestrator's session",
                           "orchestrator: post the RULING from a recorded orchestrator session; for a Lead fallback, "
@@ -6892,41 +6777,6 @@ def _dev_move_branch_rows(source_text, target_text, plan, destination):
     return "".join(src_lines), "".join(dst_lines)
 
 
-def _dev_move_strip_markers(text, destination):
-    """The moved plan's tasks.md with each `Release <destination> (…) — ` row marker dropped.
-
-    Once the plan lives in the destination, that marker names the plan's own release, which
-    release-carry refuses. Only the marker goes: a leading `[x] ` and the rest of the Progress
-    cell stay byte for byte, so each row reads closed or open exactly as before. Markers naming
-    any other release are left for release-carry to judge."""
-    import release_carry
-    from otto.markdown import split_table_row
-
-    lines = text.splitlines(keepends=True)
-    progress = None
-    for i, line in enumerate(lines):
-        if not line.startswith("|"):
-            progress = None
-            continue
-        cells = split_table_row(line.rstrip("\r\n"))
-        if "Progress" in cells:
-            progress = cells.index("Progress")
-            continue
-        if (progress is None or set(line.rstrip("\r\n")) <= set("|- :") or len(cells) <= progress
-                or not release_carry.TASK_ID.match(line)):
-            continue
-        cell = cells[progress]
-        marker = release_carry.MARKER.match(cell)
-        if not marker or int(marker[1]) != destination:
-            continue
-        kept = cell[:marker.start(1) - len("Release ")] + marker[5]
-        if line.count(cell) != 1:
-            raise ValueError(f"move-to-release: cannot place the Progress cell of row "
-                             f"{release_carry.TASK_ID.match(line)[1]} to drop its marker")
-        lines[i] = line.replace(cell, kept, 1)
-    return "".join(lines)
-
-
 def _dev_move_changes(workspace, args):
     """Produce the whole-plan move record and refresh only its declared views."""
     from tempfile import TemporaryDirectory
@@ -7031,11 +6881,6 @@ def _dev_move_changes(workspace, args):
         if errors:
             raise ValueError(f"release-documents after move: Release {number}: "
                              + "; ".join(errors))
-    # The moved plan's rows already carried to the destination now belong to it.
-    tasks = _dev_relative(workspace, "projects") / ctx.path.name / "tasks.md"
-    tasks_before = _dev_read(workspace, tasks) if (workspace.root / tasks).is_file() else None
-    tasks_after = (_dev_move_strip_markers(tasks_before, destination)
-                   if tasks_before is not None else None)
     changes = {}
     with TemporaryDirectory() as directory:
         root = Path(directory)
@@ -7050,8 +6895,7 @@ def _dev_move_changes(workspace, args):
             if (workspace.root / relative).is_file():
                 target = root / relative
                 target.parent.mkdir(parents=True)
-                target.write_text(tasks_after if relative == tasks else _dev_read(workspace, relative),
-                                  encoding="utf-8")
+                target.write_text(_dev_read(workspace, relative), encoding="utf-8")
         for view in views.release_carry_views(root):
             relative = Path(view.target)
             body = views.expected(view, root)
@@ -7065,8 +6909,6 @@ def _dev_move_changes(workspace, args):
             desired = (root / relative).read_text(encoding="utf-8")
             if desired != body:
                 changes[relative] = (body, desired)
-    if tasks_after != tasks_before:
-        changes[tasks] = (tasks_before, tasks_after)
     return ctx, source, destination, changes
 
 
@@ -7081,9 +6923,7 @@ def _dev_move_effects(workspace, args):
     ctx, source, destination, changes = _dev_move_changes(workspace, args)
     # Publish destination first so an interruption cannot lose a plan.
     # The next invocation recognizes only the exact duplicate move marker.
-    # The plan's tasks.md goes last: a retry after the pages moved strips its markers again.
-    ordered = sorted(changes, key=lambda path: (path.name == "tasks.md", path.stem != str(destination),
-                                                path.as_posix()))
+    ordered = sorted(changes, key=lambda path: (path.stem != str(destination), path.as_posix()))
     effects = [record_from_template(workspace.root, path, changes[path][1], previous=changes[path][0])
                for path in ordered]
     body = (f"Plan {ctx.number} moved from Release {source} to Release {destination} "

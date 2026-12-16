@@ -4,10 +4,6 @@
 Hand-run by the release lead; it is not part of `astrid_dev.py check`.
 Ancestry needs a clone (`--clone repository=path`, after a fetch) or GH_TOKEN;
 without either, a row is "not verified", never passed or failed.
-
-A `release/N/plan-PP` branch missing from the table is reported "carried (to release M)", not
-flagged, when Plan PP was moved whole out of release N (a `release_carry` move record): `plan move`
-removes the source rows and leaves the old plan branch where it is.
 """
 from __future__ import annotations
 
@@ -26,7 +22,6 @@ from records import BRANCH_FIRST_RELEASE, BRANCH_REPOSITORIES, release_branch_er
 from otto.markdown import section_by_heading as section, split_table_row
 
 NOT_CUT = "not yet cut"
-PLAN_BRANCH = re.compile(r"release/\d+/plan-(\d+)")
 
 
 class NotVerified(Exception):
@@ -38,7 +33,6 @@ class Report:
     rows: list[dict] = field(default_factory=list)
     flagged: list[str] = field(default_factory=list)
     unverified: list[str] = field(default_factory=list)
-    carried: list[str] = field(default_factory=list)
 
 
 def planning_repository() -> str:
@@ -163,20 +157,8 @@ def ancestry(report: Report, label: str, check, repo: str, inner: str, outer: st
         report.flagged.append(f"{label}: {exc}")
 
 
-def carried_plans(root: Path, number: int) -> dict[int, int]:
-    """Plan number -> receiving release, for each plan moved whole out of release `number`."""
-    import release_carry
-
-    entries, _ = release_carry.moves(root)
-    return {int(entry["plan"].split("-", 1)[0]): entry["to"] for entry in entries
-            if entry.get("whole") and number in entry["from"] and entry["to"] != number}
-
-
-def verify(text: str, number: int, remote=ls_remote, check=None, issue_exists=None,
-           carried: dict[int, int] | None = None) -> Report:
-    """Check the table against the repositories. `remote` and `check` are injectable for tests.
-
-    `carried` maps a plan moved whole out of this release to its receiving release (`carried_plans`)."""
+def verify(text: str, number: int, remote=ls_remote, check=None, issue_exists=None) -> Report:
+    """Check the table against the repositories. `remote` and `check` are injectable for tests."""
     rows = release_rows(text, number)
     read_heads(rows, remote)
     check = check or ancestor_check({}, None)
@@ -210,12 +192,7 @@ def verify(text: str, number: int, remote=ls_remote, check=None, issue_exists=No
     for repo in BRANCH_REPOSITORIES:
         for ref in remote(repo_url(repo), f"refs/heads/release/{number}/*"):
             branch = ref.removeprefix("refs/heads/")
-            if (repo, branch) in heads:
-                continue
-            plan = PLAN_BRANCH.fullmatch(branch)
-            if plan and int(plan[1]) in (carried or {}):
-                report.carried.append(f"{repo} {branch}: carried (to release {carried[int(plan[1])]})")
-            else:
+            if (repo, branch) not in heads:
                 report.flagged.append(f"{repo} {branch}: exists on GitHub but is not in the Branches table")
     return report
 
@@ -256,8 +233,7 @@ def main(argv=None) -> int:
         settings = get_workspace()
         if not re.fullmatch(settings.id_pattern("release"), str(args.number)):
             raise ValueError("invalid release number")
-        root = Path(__file__).resolve().parent.parent
-        path = root / settings.relative_path("releases") / f"{args.number}.md"
+        path = Path(__file__).resolve().parent.parent / settings.relative_path("releases") / f"{args.number}.md"
         text = path.read_text(encoding="utf-8")
         if args.command == "list":
             rows = release_rows(text, args.number)
@@ -266,16 +242,13 @@ def main(argv=None) -> int:
             return 0
         api = request if os.environ.get("GH_TOKEN") else None
         report = verify(text, args.number, check=ancestor_check(parse_clones(args.clone), api),
-                        issue_exists=api_issue_exists(api) if api else None,
-                        carried=carried_plans(root, args.number))
+                        issue_exists=api_issue_exists(api) if api else None)
         print(table(report.rows))
         print()
         for line in report.flagged:
             print(f"FLAGGED: {line}")
         for line in report.unverified:
             print(f"not verified: {line}")
-        for line in report.carried:
-            print(f"carried: {line}")
         print(f"\nChecked {len(report.rows)} rows: {len(report.flagged)} flagged, {len(report.unverified)} not verified.")
         return 1 if report.flagged else 0
     except (ValueError, OSError, subprocess.SubprocessError) as exc:

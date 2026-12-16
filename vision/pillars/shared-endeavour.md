@@ -1,4 +1,4 @@
-# Pillar 4 — A Shared Endeavor
+# Pillar 4 — A Shared Creative Endeavor
 
 ## Statement
 

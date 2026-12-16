@@ -12,19 +12,19 @@ Astrid aims to help individuals and the community as a whole pursue artistic wor
 
 Pillars and principles follow [one authoring template](templates/subject.md): a statement, short explanation, and expandable aspirations.
 
-### [Artistic Ambition](pillars/artistic-ambition.md)
+### [A Tool for Artistic Ambition](pillars/artistic-ambition.md)
 
 Astrid is designed to support serious, sustained artistic practice.
 
-### [Molten Software](pillars/liquid-software.md)
+### [Agent-Powered Liquid Software](pillars/liquid-software.md)
 
-Software should be something we shape as we work.
+Tools should adapt to creative work as people and agents create together.
 
-### [Compounding Intelligence](pillars/compounding-intelligence.md)
+### [Intelligence That Compounds](pillars/compounding-intelligence.md)
 
 What anyone learns should become something everyone can build on.
 
-### [A Shared Endeavor](pillars/shared-endeavour.md)
+### [A Shared Creative Endeavor](pillars/shared-endeavour.md)
 
 We want to create the conditions for the community to do more together.
 

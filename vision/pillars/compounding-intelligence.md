@@ -1,4 +1,4 @@
-# Pillar 3 — Compounding Intelligence
+# Pillar 3 — Intelligence That Compounds
 
 ## Statement
 

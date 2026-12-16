@@ -44,8 +44,8 @@ plan is the heads of `release/18/plan-136`:
 | Runtime | `eb3da161bde950cc273906934e4eca7f77ca453f` |
 | Dev | `3ae9ba471ce87e7a7782beffb805a838a78c809e` (SWN-10a) |
 
-The Dev head is the one at the time of this refresh; it moves to this card's
-own commit when R1.3 is accepted. Review round R reviewed Agent `424ce871`
+The Dev head is historical: it was the head at the time of this refresh;
+it moves to this card's own commit when R1.3 is accepted. Review round R reviewed Agent `424ce871`
 (SWN-9); SWN-10 (`e488ed20`, the ffmpeg real route and the render-length
 rule) was accepted after it and was not reviewed in R.
 
@@ -92,8 +92,8 @@ At those heads the pinned statements below no longer hold:
   (`eb3da161b`): for audio only, the occurrence `source_offset` enters the
   child window on both readers, and occurrence `speed` stays metadata-only.
   Authoring a non-zero audio `source_offset` is still refused on both
-  clients in R18, so V5 is a read-side rule for stored documents until R1.2
-  records otherwise. No R18 projection writes a bus field; V7 stays carried
+  clients in R18. R1.2 records V5 as a read-side rule for stored documents.
+  No R18 projection writes a bus field; V7 stays carried
   to R19 (section 8.5).
 - **Two more pin statements are superseded.** Section 6's Copy/Sound cell
   "merged into one audio lane on both pinned projections" and section 7's
