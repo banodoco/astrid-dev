@@ -983,8 +983,13 @@ _dev_deployer_plan = _dev_dispatcher_plan
 def _dev_direct_mode(ctx):
     """Whether this plan's lane brief records direct mode (one **Execution mode:** direct
     line in Roles) and names no dispatcher at all. A brief recording both is refused
-    direct mode: fail closed, the dispatcher shape keeps its own guards."""
+    direct mode: fail closed, the dispatcher shape keeps its own guards. Any Dispatcher
+    or Deployer line in Roles refuses it, even a malformed or duplicated one that
+    `lane_dispatcher` cannot resolve to a session."""
     if not getattr(ctx, "lane", None):
+        return False
+    roles = _dev_section(getattr(ctx, "lane_text", "") or "", "Roles")
+    if re.search(r"^[-*]\s+\*\*(?:Dispatcher|Deployer):\*\*", roles, re.M):
         return False
     if _dev_dispatcher(ctx) is not None:
         return False
@@ -1087,10 +1092,12 @@ def _dev_task_claim_role(ctx, args):
 
 def _dev_direct_orchestrator(workspace, ctx, session):
     """Whether `session` is the recorded orchestrator of a direct-mode lane: the brief
-    records direct mode and names that session in its Orchestrator header field. Scoped
+    records direct mode, records no manager, and names that session in its Orchestrator
+    header field. Scoped
     to this plan's own lane by `_dev_context`, which resolves the lane from the plan's
     Run start pointer and the brief's Plans and order table."""
     return (_dev_direct_mode(ctx)
+            and not _dev_role_ids(workspace, ctx, "manager")
             and session in _dev_role_ids(workspace, ctx, "orchestrator"))
 
 

@@ -503,5 +503,18 @@ class ProjectRecordTests(unittest.TestCase):
                 records.projects(root)
 
 
+class LaneDirectModeTests(unittest.TestCase):
+    def test_only_the_exact_value_direct_records_direct_mode(self):
+        from records import lane_direct_mode
+
+        def roles(value):
+            return f"## Roles\n\n- **Execution mode:** {value}\n\n## Standing rulings\n"
+
+        self.assertTrue(lane_direct_mode(roles("direct — the orchestrator holds the manager duties.")))
+        self.assertTrue(lane_direct_mode(roles("direct.")))
+        self.assertFalse(lane_direct_mode(roles("direct-dispatch — via a dispatcher.")))
+        self.assertFalse(lane_direct_mode(roles("directly.")))
+
+
 if __name__ == "__main__":
     unittest.main()

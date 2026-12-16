@@ -545,7 +545,7 @@ def lane_dispatcher(text: str) -> dict | None:
 lane_deployer = lane_dispatcher
 
 
-LANE_EXECUTION_MODE_LINE = re.compile(r"^[-*]\s+\*\*Execution mode:\*\*\s*([A-Za-z]+)", re.M)
+LANE_EXECUTION_MODE_LINE = re.compile(r"^[-*]\s+\*\*Execution mode:\*\*\s*([A-Za-z]+)(?![A-Za-z-])", re.M)
 
 
 def lane_direct_mode(text: str) -> bool:
