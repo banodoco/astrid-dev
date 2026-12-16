@@ -2082,9 +2082,11 @@ class TaskDispatchTests(unittest.TestCase):
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(runner.wait)
         self.addCleanup(runner.kill)
-        self.wait_until(lambda: ledger.exists()
-                        and [a for a in json.loads(ledger.read_text()).get("attempts", {}).values() if a.get("worker")])
-        attempt, = json.loads(ledger.read_text())["attempts"].values()
+        # A ledger may hold earlier attempts under other labels, or under this one: wait for this runner's.
+        named = lambda: [a for a in json.loads(ledger.read_text()).get("attempts", {}).values()
+                         if a.get("label") == label and a.get("worker")] if ledger.exists() else []
+        self.wait_until(lambda: named())
+        attempt, = named()
         self.addCleanup(self.stop, attempt["worker"])
         return attempt["runner"]
 
@@ -2245,14 +2247,43 @@ class TaskDispatchTests(unittest.TestCase):
             os.chdir(cwd)
         taken = next(r for r in d.receipts(state) if r["holder"] == second)
         self.assertEqual(other.with_name("ledger.txt").read_text(), str(ledger.resolve()))
-        self.assertEqual(d.runner_state(taken), "gone")  # The ledger names no runner under this handoff.
-        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
-        self.assertEqual(next(r for r in d.receipts(state) if r["holder"] == second)["status"], d.DIED)
+        # Found from any directory, the ledger shows the GLM runner working under the second handoff.
+        self.live_runner(ledger, second)
+        self.assertEqual(d.runner_state(taken), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertEqual(next(r for r in d.receipts(state) if r["holder"] == second)["status"], "RUNNING")
+
+    def test_a_taken_handoff_whose_ledger_holds_no_open_attempt_is_unverified_never_died(self):
+        """`--take-native H --agent a --native-ledger L`, with L on disk: the supervising pass stopped
+        before the taker's GLM runner reserved. No record names that runner, which may be about to
+        run, yet the next pass read the handoff as gone, recorded DIED and admitted a recovery under
+        a holder whose runner then reserved and launched omp."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger, holder = state.parent / "glm-ledger.json", "timeline-fit-136-SWN-5b-e1"
+        self.dead_handoff(holder, state.parent / "handoff" / "start.txt")
+        ledger.write_text(json.dumps({"attempts": {}}))
+        self.take_native(holder, ledger)
+        row = next(r for r in d.receipts(state) if r["holder"] == holder)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.UNVERIFIED))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertEqual(d.queue(self.args)["attention"], [
+            f"UNVERIFIED [125] RS1.18: the runner of {holder} is gone and no readable ledger shows that its "
+            "worker is gone too; its paths stay reserved until it is reconciled by hand"])
+        # The taker's GLM runner then reserves and launches omp: an orphan, and still nothing recovers.
+        self.live_runner(ledger, holder)
+        self.assertEqual(d.runner_state(row), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
 
     def test_a_handoff_whose_glm_runner_died_before_naming_its_worker_is_unverified(self):
         """The taker's GLM runner reserved under the handoff and was killed before it named omp, which
         may still run under that reservation. Nothing is recovered until the charge is reconciled by
-        hand; then nothing of the handoff runs and the next pass records DIED."""
+        hand; the handoff then names its taker nowhere and stays unverified until its receipt is
+        archived by hand."""
         state, base = self.args.state_dir, self.args.base_dir
         holder = "timeline-fit-136-SWN-5b-e1"
         ledger = state.parent / "glm-ledger.json"
@@ -2266,11 +2297,13 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.recover_runners(state, base), [])
         self.assertFalse(d.recoverable(d.receipts(state), holder))
         self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
-        # By hand, once omp is checked stopped: no attempt is open, so the next pass records the handoff DIED.
+        # By hand, once omp is checked stopped, the charge is settled: no attempt is then open under the
+        # holder, so nothing names the taker's runner and no pass records the handoff DIED.
         d.modal.reconcile(ledger, attempt, 10.0, "omp stopped; booked at the reserve")
-        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
-        died = d.receipts(state)[0]
-        self.assertEqual((died["status"], died["ledger_settled"]), (d.DIED, []))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
 
     def test_a_taken_handoff_no_ledger_names_is_unverified_and_an_untaken_one_is_dead(self):
         """An S author, or a taker that named no ledger, is no process this host can check: its

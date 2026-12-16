@@ -1724,15 +1724,17 @@ def runner_state(row) -> str:
     reserved and its holder does not recover until the worker is stopped and its charge and receipt
     are reconciled by hand. Everything else is unverified and is left the same way: a Muse or Codex
     CLI worker, which no ledger names; a ledger that is missing, relative or unreadable; a worker
-    not yet named in its ledger; a runner or worker on another host or one this host cannot read.
+    not yet named in its ledger; a runner or worker on another host or one this host cannot read;
+    a taken handoff whose ledger holds no open attempt under its holder, since no record names the
+    GLM runner that took it until it reserves, and it may be about to run or between two of its runs.
     A handoff no author took is gone too: nothing was launched under it."""
     state = modal.liveness(row.get("runner"))
     if state != modal.GONE:
         return "alive" if state == modal.ALIVE else UNVERIFIED
     if "head_sha" in row:
         return "gone"  # The worker exited before the handoff; only the pass could still run.
-    if row.get("transport") == "native" and row.get("prompt") \
-            and not Path(row["prompt"]).with_name("author.txt").exists():
+    handoff = row.get("transport") == "native" and bool(row.get("prompt"))
+    if handoff and not Path(row["prompt"]).with_name("author.txt").exists():
         return "gone"  # No author took the handoff, so no GLM runner was launched under it.
     ledger = receipt_ledger(row)
     if ledger is None or not ledger.is_absolute() or not ledger.is_file():
@@ -1743,7 +1745,9 @@ def runner_state(row) -> str:
         return UNVERIFIED
     if states & {modal.ALIVE, modal.ORPHAN}:
         return ORPHAN
-    return UNVERIFIED if modal.UNKNOWN in states else "gone"
+    # With no open attempt under the holder of a taken handoff, nothing names its taker: a GLM runner
+    # no record names until it reserves may be about to run, or between two of its runs.
+    return UNVERIFIED if modal.UNKNOWN in states or (handoff and not states) else "gone"
 
 
 def dead_runner(row) -> bool:
