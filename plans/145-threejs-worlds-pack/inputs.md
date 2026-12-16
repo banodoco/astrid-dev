@@ -1,0 +1,35 @@
+# Inputs — Three.js Worlds as a removable pack
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Pending — The owner requested a Release 18 Portable Generation demo and orchestrator handoff on 16 December 2026. Next: confirm scope and placement with the orchestrator and Release Lead on [#4080](https://github.com/banodoco/astrid-dev/issues/4080).
+
+**Prior art:** [Plan 128](../128-pack-renderers-assembled/tasks.md) supplies world assembly. [47](../47-pack-stress-tests/plan.md) proves generation backend installation. [142](../142-pack-relationships/tasks.md) supplies bundled source management. None demonstrates removal of a renderer with an editor.
+
+**Approach:** Extend the installed lifecycle proof to a trusted bundled renderer. A separate pack keeps the ownership visible. An editor switch alone leaves the renderer installed. Store delivery needs a separate execution decision.
+
+**Challenge:** Pending — Static browser imports may outlive removal. Next: independently review the two-build experiment and installed inventory before moving production resources.
+
+**Proof and limits:** Require both a clean build without the pack and installed removal and restoration. Record which assets stay in the restore source. No claim for arbitrary installed code or cloud execution.
+
+**Review rounds:** Pending — Recommend one review of the installed demo and failure cases. Next: agree the review boundary at intake.
+
+**Run start:** Pending — The lane has an existing dispatch scope. Next: name the holder, pin landed revisions and record readiness, reservations and authorized commands before dispatch.
+
+## Owner decisions
+
+D1. The requested demonstration belongs with Portable Generation. The lane should escalate missed dependencies to the Release Lead before changing release scope. No new spend or retry authority is requested.
+
+## Source identities
+
+Inspection snapshots only. Refresh at intake and before each cross-lane handoff.
+
+- Agent [Release 18 main 071537de](https://github.com/banodoco/astrid-agent/blob/071537de40df1e04005ede995447e1cf7b5fdc9b/astrid/packs/rendering/editor/catalog.ts) imports the editor. [Plan 128 d7fce4e3](https://github.com/banodoco/astrid-agent/blob/d7fce4e35ece5bbc618c51fbf279a8f984b1157a/astrid/packs/rendering/rendering/renderers/ffmpeg/elements.py#L521) still identifies the Three.js runner directly.
+- App [b4bd88b4](https://github.com/banodoco/astrid-app/blob/b4bd88b4d09b6dc8be533cc3abe499867e829f9c/src/tools/video-editor/lib/renderRouter.ts#L677-L712) selects the older route. Runtime [889a4159](https://github.com/banodoco/astrid-runtime/blob/889a4159bb84699a6be51a7e886291446d3bb938/runtime_protocol/store.py) validates saved scenes.
+- Record actual plan branches and the candidate based on Release 18 main after placement. Keep planning on astrid-dev main through scope review.
+
+## References
+
+[Release assignments](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7754774211) · [Installer baseline](https://github.com/banodoco/astrid-dev/issues/4091#issuecomment-7645496955) · [Historical fixtures](../11-threejs-pack/evidence/2026-12-02-scope-review.md)
