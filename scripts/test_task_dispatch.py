@@ -8,9 +8,11 @@ import os
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import call, patch
@@ -1932,6 +1934,572 @@ class TaskDispatchTests(unittest.TestCase):
         reservation("h3-orchestrator")
         job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
         self.assertEqual((job.holder, job.reserved), (minted, True))
+
+    # Gap: a worker's pass that died left a RUNNING receipt, its paths reserved and its ledger open.
+
+    def dead_running(self, job, ledger=None, **fields):
+        """`job`'s RUNNING receipt, written by a process that has since exited: its runner is gone and
+        it wrote nothing terminal. With `ledger`, its open reservation names a worker that exited as
+        well: a verified death. Without one, a Muse or Codex CLI worker that no ledger names."""
+        code = ("import dataclasses, json, subprocess, sys; from pathlib import Path; sys.path.insert(0, %r)\n"
+                "import test_ember_runner as fixtures, glm_runner, task_dispatch as d\n"
+                "job, ledger, state, fields = json.loads(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), json.loads(sys.argv[4])\n"
+                "spec = dataclasses.replace(fixtures.EmberRunnerTests()._spec(), claims_left=job.pop('claims_left'),\n"
+                "                          plan=job.pop('plan'), card=job.pop('card'))\n"
+                "if ledger:\n"
+                "    attempt = glm_runner.reserve_attempt(Path(ledger), 50, 10, job['holder'], route='deepseek-flash')\n"
+                "    worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+                "                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "    glm_runner.name_worker(Path(ledger), attempt, glm_runner.process_identity(worker.pid))\n"
+                "    worker.kill()\n"
+                "    worker.wait()\n"
+                "d.record(state, d.Job(spec, job['holder'], 'deepseek-flash' if ledger else job['provider'],\n"
+                "                      d.runner.DEFAULT_MODEL, None, tuple(job['paths']),\n"
+                "                      recovery=job['recovery'],\n"
+                "                      modal_binding={'ledger': ledger, 'ceiling': 50, 'reserve': 10} if ledger else None),\n"
+                "         'RUNNING', **dict({'base_sha': 'a' * 40}, **fields))\n"
+                ) % str(Path(__file__).resolve().parent)
+        subprocess.run([sys.executable, "-c", code,
+                        json.dumps(dict(holder=job.holder, provider=job.provider, paths=job.paths, plan=job.spec.plan,
+                                        card=job.spec.card, recovery=job.recovery, claims_left=job.spec.claims_left)),
+                        str(ledger or ""), str(self.args.state_dir),
+                        json.dumps(dict(fields, **({"ledger": str(ledger)} if ledger else {})))],
+                       check=True, capture_output=True, env=dict(os.environ, MODAL_PROXY_TOKEN="fixture"))
+
+    def test_a_dead_runner_is_recorded_died_its_ledger_settled_and_its_paths_freed(self):
+        """Steerable Motion PK-1 and Fixes S35-2dL (16 Dec): a DeepSeek worker's pass died, its
+        receipt stayed RUNNING and blocked the next card by reserved path overlap, and its ledger
+        reservation stayed open. The next pass records DIED before it admits anything."""
+        state = self.args.state_dir
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        holder = "dependable-125-RS1.18-e1"
+        self.dead_running(replace(self.job, holder=holder), ledger)
+        live = replace(self.job, holder="dependable-125-R1.2-e1", spec=replace(self.spec, card="R1.2"),
+                       paths=("docs/other",))
+        d.record(state, live, "RUNNING")
+        self.assertIn(d.receipts(state)[0]["status"], d.ACTIVE)
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=10.0, uncertain=[]))
+        self.stub(d, "current")
+        # The next card writes the same path: it starts once the dead holder's receipt is terminal.
+        other = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        self.report["candidates"] = [("125", "R1.1", "EMBER")]
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", other)
+        self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="BLOCKED", card=job.spec.card))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual(err.getvalue().splitlines(), ["RECOVERED 125/RS1.18"])
+        self.assertEqual((report["recovered"], report["skipped"]), (["125/RS1.18"], []))
+        run.assert_called_once()
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        died, running = rows[holder], rows[live.holder]
+        self.assertEqual((died["status"], running["status"]), ("DIED", "RUNNING"))  # A live runner is left alone.
+        self.assertEqual(rows[other.holder]["status"], "CLAIMED")  # The next card was admitted.
+        self.assertRegex(died["reason"], r"^runner \d+ is gone and left no terminal receipt$")
+        self.assertIn(f"Grant holder {holder} for one recovery under its open reservation", died["action"])
+        attempt, = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual(died["ledger_settled"], [dict(attempt=attempt, label=holder, charge=10.0)])
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=10.0, reserved=0.0, uncertain=[]))
+        record = json.loads(d.modal.exit_record(ledger, attempt).read_text())
+        self.assertEqual((record["status"], record["exit"]), ("DIED", None))
+        self.assertNotIn("DIED", d.ACTIVE)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), [])  # Nothing is recovered twice.
+
+    def test_the_same_holder_recovers_once_under_its_open_reservation(self):
+        """A DIED receipt admits one more start under the same holder, never a new delivery; the dead
+        worker's checkout keeps its unpushed work but no longer holds the task branch."""
+        holder = self.reserved_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        main = self.git("rev-parse", "main")
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        self.dead_running(replace(self.job, holder=holder), ledger, base_sha=main)
+        self.git("fetch", "-q", "origin", cwd=clone)
+        retained = state / "worktrees" / "dead"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(retained.resolve()), "origin/main",
+                 cwd=clone)
+        (retained / "inputs.md").write_text("unpushed work\n")
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual(died["worktree"], str(retained.resolve()))
+        self.assertIn(f"Unpushed work is kept in {retained.resolve()}.", died["action"])
+        self.assertEqual((retained / "inputs.md").read_text(), "unpushed work\n")
+        for cwd, args in ((clone, ("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18")),
+                          (retained, ("symbolic-ref", "-q", "HEAD"))):
+            with self.subTest(cwd=cwd), self.assertRaises(subprocess.CalledProcessError):
+                self.git(*args, cwd=cwd)
+        # The board shows the holder as started: its grant admits it once, with the DIED receipt.
+        self.stub(d, "landing_card", False)
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: x |\n"))
+        started = f"HELD [125] RS1.18 by {holder} chat: ember:{holder} base: {main} state: stale act-on: 99"
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)),
+                         [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], []), [])
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="stale",
+                                            chat=f"ember:{holder}", base=main)]
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base), (holder, True, 1, main))
+        # A retry under the next holder is not held by the DIED receipt either.
+        self.held.return_value = None  # Once the board has released the holder.
+        retry = d.prepare("125/RS1.18", "EMBER", dict(self.permit, cards={
+            "125/RS1.18": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback",
+                               retry_after=holder)}), self.args)
+        self.assertEqual((retry.holder, retry.reserved, retry.recovery), ("dependable-125-RS1.18-e2", False, 0))
+        self.held.return_value = holder
+        self.assertEqual(d.record(state, job, "CLAIMED")["recovery"], 1)
+        # The recovery dies too: the same holder recovers no further.
+        self.dead_running(replace(self.job, holder=holder, recovery=1), ledger, base_sha=main)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        self.assertIn(f"{holder} died again after its recovery; release it on the board and grant retry_after",
+                      d.receipts(state)[0]["action"])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)), [])
+        with self.assertRaisesRegex(ValueError, "died again after its recovery"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
+        self.retry_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        main = self.git("rev-parse", "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        clean = state / "worktrees" / "clean"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(clean.resolve()), "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        self.assertFalse(clean.exists())
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18", cwd=clone)
+        kept = state / "worktrees" / "kept"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(kept.resolve()), "origin/main", cwd=clone)
+        (kept / "inputs.md").write_text("half done\n")
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), str(kept.resolve()))
+        self.assertEqual((kept / "inputs.md").read_text(), "half done\n")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=kept), main)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("symbolic-ref", "-q", "HEAD", cwd=kept)
+
+    def test_a_runner_that_died_after_its_proof_handoff_has_its_proof_resumed(self):
+        """The work is pushed and the handoff is recorded, but no proof was dispatched: the next
+        execution pass polls that proof instead of recording DIED or sending another author."""
+        permit = self.grant_ready()
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        base, head = "a" * 40, "b" * 40
+        fields = dict(worker_base=base, worker_sha=head, base_sha=base, ack_base=base, head_sha=head,
+                      branch="task/125/RS1.18", selectors="test_check_docs.py",
+                      workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                      proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        holder = "dependable-125-RS1.18-e1"
+        poll = self.stub(d, "proof_step", dict(status="PROOF_PENDING", proof_state="active"))
+        # A live runner polls its own proof: nothing resumes under it.
+        d.record(self.args.state_dir, job, "RUNNING", **fields)
+        self.assertIsNone(d.resume_proof(self.args, permit, holder))
+        poll.assert_not_called()
+        self.dead_running(job, **fields)
+        self.use_mode("execute").write_text(json.dumps(permit))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(status="PROOF_PENDING", proof_state="active")])
+        self.assertTrue(poll.call_args.kwargs["initial"])
+        self.assertEqual((poll.call_args.args[0].holder, poll.call_args.args[3]["status"]), (holder, "RUNNING"))
+        self.assertEqual(report["recovered"], [])
+
+    def test_status_and_preview_name_a_receipt_whose_runner_is_gone(self):
+        state = self.args.state_dir
+        self.dead_running(replace(self.job, holder="dependable-125-RS1.18-e1"), state.parent / "deepseek-flash-ledger.json")
+        live = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        d.record(state, live, "RUNNING")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(sys, "argv", ["task_dispatch.py", "--status",
+                                                                         "--state-dir", str(state)]):
+            self.assertEqual(d.main(), 0)
+        rows = {r["holder"]: r for r in json.loads(out.getvalue())["receipts"]}
+        self.assertEqual(rows["dependable-125-RS1.18-e1"]["runner"], "gone")
+        self.assertEqual(rows[live.holder]["runner"]["pid"], os.getpid())
+        self.empty_lane([125], [[]])
+        self.assertIn("DEAD [125] RS1.18: the runner of dependable-125-RS1.18-e1 is gone; the next pass "
+                      "records DIED and frees its paths", d.queue(self.args)["attention"])
+
+    def test_a_muse_or_codex_worker_no_ledger_names_is_unverified_never_died(self):
+        """A Muse or Codex CLI worker is named in no ledger. `kill -9` of its pass left it running, yet
+        the next pass read its receipt as gone, recorded DIED, freed its paths and admitted a recovery
+        beside that worker. Its death cannot be verified: the receipt stays RUNNING and its paths
+        reserved until it is reconciled by hand."""
+        state, base = self.args.state_dir, self.args.base_dir
+        muse = replace(self.job, holder="dependable-125-RS1.18-e1")
+        codex = replace(self.job, provider="codex", holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        for job in (muse, codex):
+            self.dead_running(job)
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        self.assertEqual({holder: d.runner_state(row) for holder, row in rows.items()},
+                         {muse.holder: d.UNVERIFIED, codex.holder: d.UNVERIFIED})
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), muse.holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED, "125/R1.1": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertEqual(sorted(n for n in d.queue(self.args)["attention"] if n.startswith("UNVERIFIED")), sorted(
+            f"UNVERIFIED [125] {card}: the runner of {holder} is gone and no readable ledger shows that its worker "
+            "is gone too; its paths stay reserved until it is reconciled by hand"
+            for holder, card in ((muse.holder, "RS1.18"), (codex.holder, "R1.1"))))
+        # A pass recovers nothing and names each one.
+        self.stub(d, "current")
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        self.stub(d, "run_one")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual((report["recovered"], err.getvalue().splitlines()), ([], [
+            "UNVERIFIED 125/R1.1: its paths stay reserved; check that nothing of it runs, then reconcile it by hand",
+            "UNVERIFIED 125/RS1.18: its paths stay reserved; check that nothing of it runs, then reconcile it by hand"]))
+        self.assertEqual({r["status"] for r in d.receipts(state)}, {"RUNNING"})
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(state)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(sorted(r["runner"] for r in json.loads(out.getvalue())["receipts"]), ["unverified"] * 2)
+
+    # Gap: a pass killed where it stood can leave its worker running: omp, or an X handoff's GLM runner.
+
+    def wait_until(self, check, timeout=20):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and not check():
+            time.sleep(0.02)
+        self.assertTrue(check(), "not reached in time")
+
+    def stop(self, identity):
+        try:
+            os.kill(identity["pid"], signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def in_subprocess(self, code, *args):
+        return subprocess.run([sys.executable, "-c", code, *args], check=True, capture_output=True, text=True,
+                              env=dict(os.environ, MODAL_PROXY_TOKEN="fixture"))
+
+    def orphaned_running(self, job, ledger, **fields):
+        """`job`'s RUNNING receipt and open ledger reservation, written by a pass that launched omp,
+        named it in the reservation and then died: the worker outlived it."""
+        code = ("import dataclasses, json, subprocess, sys; from pathlib import Path; sys.path.insert(0, %r)\n"
+                "import test_ember_runner as fixtures, glm_runner, task_dispatch as d\n"
+                "job, ledger, state, fields = json.loads(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), json.loads(sys.argv[4])\n"
+                "spec = dataclasses.replace(fixtures.EmberRunnerTests()._spec(), claims_left=job.pop('claims_left'))\n"
+                "attempt = glm_runner.reserve_attempt(Path(ledger), 50, 10, job['holder'], route='deepseek-flash')\n"
+                "d.record(state, d.Job(spec, job['holder'], 'muse', d.runner.DEFAULT_MODEL, None, tuple(job['paths']),\n"
+                "                      modal_binding={'ledger': ledger, 'ceiling': 50, 'reserve': 10}),\n"
+                "         'RUNNING', **dict({'base_sha': 'a' * 40, 'ledger': str(ledger)}, **fields))\n"
+                "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+                "                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "glm_runner.name_worker(Path(ledger), attempt, glm_runner.process_identity(worker.pid))\n"
+                ) % str(Path(__file__).resolve().parent)
+        self.in_subprocess(code, json.dumps(dict(holder=job.holder, paths=job.paths, claims_left=job.spec.claims_left)),
+                           str(ledger), str(self.args.state_dir), json.dumps(fields))
+        attempt, = json.loads(Path(ledger).read_text())["attempts"].values()
+        self.addCleanup(self.stop, attempt["worker"])
+
+    def dead_identity(self):
+        """The runner identity of a process that has since exited."""
+        code = ("import json, sys; sys.path.insert(0, %r); import glm_runner; "
+                "print(json.dumps(glm_runner.runner_identity()))") % str(Path(d.__file__).resolve().parent)
+        return json.loads(self.in_subprocess(code).stdout)
+
+    def dead_receipt(self, job, **fields):
+        """`job`'s RUNNING receipt, written as a pass that has since exited wrote it."""
+        with patch.object(d.modal, "runner_identity", return_value=self.dead_identity()):
+            return d.record(self.args.state_dir, job, "RUNNING", **fields)
+
+    def live_runner(self, ledger, label):
+        """A process that reserved `label` in `ledger`, launched and named a worker and runs until the
+        test stops it: an X handoff's GLM runner. Returns its identity."""
+        code = ("import subprocess, sys, time; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+                "attempt = glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n"
+                "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
+                "glm_runner.name_worker(Path(sys.argv[1]), attempt, glm_runner.process_identity(worker.pid))\n"
+                "time.sleep(600)\n") % str(Path(d.__file__).resolve().parent)
+        runner = subprocess.Popen([sys.executable, "-c", code, str(ledger), label], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(runner.wait)
+        self.addCleanup(runner.kill)
+        # A ledger may hold earlier attempts under other labels, or under this one: wait for this runner's.
+        named = lambda: [a for a in json.loads(ledger.read_text()).get("attempts", {}).values()
+                         if a.get("label") == label and a.get("worker")] if ledger.exists() else []
+        self.wait_until(lambda: named())
+        attempt, = named()
+        self.addCleanup(self.stop, attempt["worker"])
+        return attempt["runner"]
+
+    def take_native(self, holder, ledger):
+        """Take `holder`'s waiting handoff for an author, naming `ledger` as the one its GLM runner
+        reserves in."""
+        argv = ["task_dispatch.py", "--take-native", holder, "--agent", "author", "--native-ledger", str(ledger),
+                "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        return json.loads(out.getvalue())
+
+    def dead_handoff(self, holder, prompt):
+        """A native handoff whose supervising pass has since exited, its prompt waiting at `prompt`."""
+        prompt.parent.mkdir(parents=True, exist_ok=True)
+        prompt.write_text("do the X card")
+        self.dead_receipt(replace(self.job, holder=holder, native=True, provider=d.PARENT),
+                          prompt=str(prompt), dispatcher_pid=os.getpid())
+
+    def test_an_orphaned_worker_keeps_its_receipt_running_its_paths_and_its_charge(self):
+        """A DeepSeek pass killed where it stood left omp running. The next pass recorded DIED, freed
+        the paths, settled the ledger at its reserve and admitted a recovery beside that live worker."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        holder = "dependable-125-RS1.18-e1"
+        self.orphaned_running(replace(self.job, holder=holder), ledger)
+        attempt_id, = json.loads(ledger.read_text())["attempts"]
+        attempt = json.loads(ledger.read_text())["attempts"][attempt_id]
+        self.assertEqual(d.modal.liveness(attempt["worker"]), d.modal.ALIVE)  # omp outlived its pass.
+        self.assertEqual(d.recover_runners(state, base), [])
+        row, = d.receipts(state)
+        self.assertEqual((row["status"], d.runner_state(row), "worktree" in row), ("RUNNING", d.ORPHAN, False))
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=10.0, uncertain=[]))
+        self.assertFalse(d.recoverable(d.receipts(state), holder))  # Nothing is admitted under the holder.
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.ORPHAN})
+        self.empty_lane([125], [[]])
+        self.assertIn(f"ORPHAN [125] RS1.18: the runner of {holder} is gone but its worker still runs; its paths "
+                      "stay reserved and its holder does not recover: stop the worker, then reconcile its charge "
+                      "and receipt by hand", d.queue(self.args)["attention"])
+        argv = ["task_dispatch.py", "--status", "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(json.loads(out.getvalue())["receipts"][0]["runner"], "orphan")
+        # A pass names it and recovers nothing.
+        self.stub(d, "current")
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual((report["recovered"], err.getvalue().splitlines()), ([], [
+            "ORPHAN 125/RS1.18: its paths stay reserved; stop the worker and reconcile it by hand"]))
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+        # The worker stopped, the attempt is dead: DIED, its paths free and its reservation settled.
+        self.stop(attempt["worker"])
+        self.wait_until(lambda: d.modal.liveness(attempt["worker"]) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual(died["ledger_settled"], [dict(attempt=attempt_id, label=holder, charge=10.0)])
+        self.assertEqual((died["status"], d.recoverable(d.receipts(state), holder)), (d.DIED, True))
+
+    def test_a_taken_x_handoff_is_an_orphan_while_its_glm_runner_lives(self):
+        """Only the supervising pass died while the orchestrator's GLM runner still worked an X
+        handoff: its paths were released and the same holder recovered beside it. The taker names the
+        ledger that runner reserves in, so a later pass can check it."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger = state.parent / "glm-ledger.json"
+        holder = "timeline-fit-136-SWN-5b-e1"
+        prompt = state.parent / "handoff" / "start.txt"
+        prompt.parent.mkdir()
+        prompt.write_text("do the X card")
+        # The supervising pass is gone; its handoff waits to be taken.
+        self.dead_receipt(replace(self.job, holder=holder, native=True, provider=d.PARENT),
+                          prompt=str(prompt), dispatcher_pid=os.getpid())
+        argv = ["task_dispatch.py", "--take-native", holder, "--agent", "author", "--native-ledger", str(ledger),
+                "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual((json.loads(out.getvalue())["instructions"], prompt.with_name("ledger.txt").read_text()),
+                         ("do the X card", str(ledger)))
+        with patch.object(sys, "argv", argv[:1] + ["--reply-native", holder, "--agent", "author",
+                                                   "--native-ledger", str(ledger), "--state-dir", str(state)]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                d.main()  # A ledger belongs to the take alone.
+        runner = self.live_runner(ledger, holder)
+        self.assertEqual(d.modal.liveness(runner), d.modal.ALIVE)
+        self.assertEqual(d.recover_runners(state, base), [])
+        row, = d.receipts(state)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.ORPHAN))
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.ORPHAN})
+        self.empty_lane([125], [[]])
+        self.assertEqual(d.queue(self.args)["attention"], [
+            f"ORPHAN [125] RS1.18: the runner of {holder} is gone but its worker still runs; its paths stay reserved "
+            "and its holder does not recover: stop the worker, then reconcile its charge and receipt by hand"])
+        # Its runner killed where it stood, the worker it launched keeps the handoff an orphan.
+        self.stop(runner)
+        self.wait_until(lambda: d.modal.liveness(runner) == d.modal.GONE)
+        attempt, reservation = next(iter(json.loads(ledger.read_text())["attempts"].items()))
+        self.assertEqual((d.runner_state(row), d.recover_runners(state, base)), (d.ORPHAN, []))
+        # The worker stopped as well: nothing of the handoff runs, so its death is verified.
+        self.stop(reservation["worker"])
+        self.wait_until(lambda: d.modal.liveness(reservation["worker"]) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual((died["status"], died["ledger_settled"]),
+                         (d.DIED, [dict(attempt=attempt, label=holder, charge=10.0)]))
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=10.0, reserved=0.0, uncertain=[]))
+
+    def test_a_taken_handoff_whose_named_ledger_is_missing_or_relative_is_unverified(self):
+        """`--take-native H --agent a --native-ledger /typo/ledger.json`: the pass died and the GLM runner
+        still worked under H, but the next pass read the missing ledger as a dead handoff and admitted a
+        recovery beside it. A ledger that is missing, or relative to a directory no later pass knows,
+        verifies nothing."""
+        state, base = self.args.state_dir, self.args.base_dir
+        holder = "timeline-fit-136-SWN-5b-e1"
+        prompt = state.parent / "handoff" / "start.txt"
+        ledger = state.parent / "glm-ledger.json"
+        self.dead_handoff(holder, prompt)
+        self.take_native(holder, "/typo/ledger.json")
+        runner = self.live_runner(ledger, holder)  # The GLM runner works under the handoff.
+        row = next(r for r in d.receipts(state) if r["holder"] == holder)
+        named = prompt.with_name("ledger.txt")
+        cwd = os.getcwd()
+        os.chdir(state.parent)
+        try:
+            for path in ("/typo/ledger.json", "glm-ledger.json"):  # Missing; then relative to a directory no pass knows.
+                named.write_text(path)
+                self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+                self.assertEqual(d.recover_runners(state, base), [])
+                self.assertFalse(d.recoverable(d.receipts(state), holder))
+                self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+            # Named absolutely, the ledger shows the runner still working: an orphan.
+            named.write_text(str(ledger))
+            self.assertEqual((d.runner_state(row), d.recover_runners(state, base)), (d.ORPHAN, []))
+        finally:
+            os.chdir(cwd)
+        # Runner and worker stopped, the death is verified.
+        self.stop(runner)
+        self.wait_until(lambda: d.modal.liveness(runner) == d.modal.GONE)
+        worker = next(iter(json.loads(ledger.read_text())["attempts"].values()))["worker"]
+        self.stop(worker)
+        self.wait_until(lambda: d.modal.liveness(worker) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        # `relay` keeps the ledger as an absolute path, so a later pass finds it from any directory.
+        second = "timeline-fit-136-SWN-5b-e2"
+        other = state.parent / "second" / "start.txt"
+        self.dead_handoff(second, other)
+        os.chdir(state.parent)
+        try:
+            self.take_native(second, "glm-ledger.json")
+        finally:
+            os.chdir(cwd)
+        taken = next(r for r in d.receipts(state) if r["holder"] == second)
+        self.assertEqual(other.with_name("ledger.txt").read_text(), str(ledger.resolve()))
+        # Found from any directory, the ledger shows the GLM runner working under the second handoff.
+        self.live_runner(ledger, second)
+        self.assertEqual(d.runner_state(taken), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertEqual(next(r for r in d.receipts(state) if r["holder"] == second)["status"], "RUNNING")
+
+    def test_a_taken_handoff_whose_ledger_holds_no_open_attempt_is_unverified_never_died(self):
+        """`--take-native H --agent a --native-ledger L`, with L on disk: the supervising pass stopped
+        before the taker's GLM runner reserved. No record names that runner, which may be about to
+        run, yet the next pass read the handoff as gone, recorded DIED and admitted a recovery under
+        a holder whose runner then reserved and launched omp."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger, holder = state.parent / "glm-ledger.json", "timeline-fit-136-SWN-5b-e1"
+        self.dead_handoff(holder, state.parent / "handoff" / "start.txt")
+        ledger.write_text(json.dumps({"attempts": {}}))
+        self.take_native(holder, ledger)
+        row = next(r for r in d.receipts(state) if r["holder"] == holder)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.UNVERIFIED))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertEqual(d.queue(self.args)["attention"], [
+            f"UNVERIFIED [125] RS1.18: the runner of {holder} is gone and no readable ledger shows that its "
+            "worker is gone too; its paths stay reserved until it is reconciled by hand"])
+        # The taker's GLM runner then reserves and launches omp: an orphan, and still nothing recovers.
+        self.live_runner(ledger, holder)
+        self.assertEqual(d.runner_state(row), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+
+    def test_a_handoff_whose_glm_runner_died_before_naming_its_worker_is_unverified(self):
+        """The taker's GLM runner reserved under the handoff and was killed before it named omp, which
+        may still run under that reservation. Nothing is recovered until the charge is reconciled by
+        hand; the handoff then names its taker nowhere and stays unverified until its receipt is
+        archived by hand."""
+        state, base = self.args.state_dir, self.args.base_dir
+        holder = "timeline-fit-136-SWN-5b-e1"
+        ledger = state.parent / "glm-ledger.json"
+        self.dead_handoff(holder, state.parent / "handoff" / "start.txt")
+        self.take_native(holder, ledger)
+        code = ("import sys; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+                "glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n") % str(Path(d.__file__).resolve().parent)
+        self.in_subprocess(code, str(ledger), holder)
+        attempt, = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual(d.runner_state(d.receipts(state)[0]), d.UNVERIFIED)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        # By hand, once omp is checked stopped, the charge is settled: no attempt is then open under the
+        # holder, so nothing names the taker's runner and no pass records the handoff DIED.
+        d.modal.reconcile(ledger, attempt, 10.0, "omp stopped; booked at the reserve")
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+
+    def test_a_taken_handoff_no_ledger_names_is_unverified_and_an_untaken_one_is_dead(self):
+        """An S author, or a taker that named no ledger, is no process this host can check: its
+        handoff is never recorded DIED. A handoff no author took yet is dead."""
+        state, base = self.args.state_dir, self.args.base_dir
+        untaken = replace(self.job, holder="dependable-125-RS1.18-e1", native=True, provider="codex")
+        self.dead_receipt(untaken, prompt=str(state / "one.txt"), dispatcher_pid=1)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        taken = replace(untaken, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        prompt = state.parent / "handoff" / "start.txt"
+        prompt.parent.mkdir()
+        prompt.write_text("do the S card")
+        self.dead_receipt(taken, prompt=str(prompt), dispatcher_pid=os.getpid())
+        d.relay(state, taken.holder, "author")
+        row = next(r for r in d.receipts(state) if r["holder"] == taken.holder)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.UNVERIFIED))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), taken.holder))
+        self.assertEqual(d.stranded_runners(state), {"125/R1.1": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertIn("UNVERIFIED [125] R1.1: the runner of dependable-125-R1.1-e1 is gone and no readable ledger shows "
+                      "that its worker is gone too; its paths stay reserved until it is reconciled by hand",
+                      d.queue(self.args)["attention"])
+
+    def test_a_receipt_from_another_host_or_one_this_host_cannot_read_is_unverified_never_died(self):
+        """A runner on another host, alive there, and an unreadable process table both read as gone:
+        the admission lock was all that kept a live runner from being recorded DIED."""
+        state, base = self.args.state_dir, self.args.base_dir
+        far = replace(self.job, holder="far-125-RS1.18-e1")
+        local = replace(self.job, holder="local-125-R1.2-e1", spec=replace(self.spec, card="R1.2"))
+        self.dead_running(far)
+        self.dead_running(local, state.parent / "deepseek-flash-ledger.json")
+        target = state / (far.holder + ".json")
+        row = json.loads(target.read_text())
+        row["runner"]["host"] = "far-host pid:[4026531836]"
+        d.save(target, row)
+        self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+        with patch.object(d.modal, "process_state", side_effect=PermissionError("denied")):
+            self.assertEqual(d.recover_runners(state, base), [])
+            self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED, "125/R1.2": d.UNVERIFIED})
+        # Readable again, the local pass is dead; the far one is left to its own host.
+        self.assertEqual(d.recover_runners(state, base), ["125/R1.2"])
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        self.assertEqual((rows[far.holder]["status"], rows[far.holder]["runner"]["host"]),
+                         ("RUNNING", "far-host pid:[4026531836]"))
+        self.assertEqual(rows[local.holder]["status"], d.DIED)
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(state)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual({r["holder"]: r["runner"] for r in json.loads(out.getvalue())["receipts"]},
+                         {far.holder: "unverified", local.holder: rows[local.holder]["runner"]})
 
     def test_a_rerun_refuses_a_changed_permit_or_brief(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
