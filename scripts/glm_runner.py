@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one X attempt on GLM via Modal through oh-my-pi (omp), inside a spend ceiling.
+"""Run one attempt on GLM or DeepSeek Flash via Modal through oh-my-pi (omp), inside a spend ceiling.
 
 One call is one attempt on one isolated worktree. The runner:
 
@@ -11,10 +11,13 @@ One call is one attempt on one isolated worktree. The runner:
 3. settles the reservation from the token usage the run reports, or marks it
    uncertain (which holds every later attempt until someone reconciles it).
 
-The endpoint and model are private and never committed: they come from
-``GLM_BASE_URL`` and ``GLM_MODEL`` (or ``--base-url`` / ``--model``). The key
-is passed to omp by environment variable name only (``MODAL_PROXY_TOKEN``);
-it never appears in a file, argument or log written here.
+The endpoint and model come from ``GLM_BASE_URL`` and ``GLM_MODEL`` (or
+``--base-url`` / ``--model``); the ``deepseek-flash`` route preset (owner,
+16 Dec 2026) uses the same endpoint and key with its own model ID, so GLM
+stays the extra-hard route and DeepSeek Flash carries the cards Muse Ember
+can no longer start for free. The key is passed to omp by environment
+variable name only (``MODAL_PROXY_TOKEN``); it never appears in a file,
+argument or log written here.
 
 The runner never commits, pushes, posts or retries. The caller (the
 orchestrator) checks scope, commits, proves and records the holder's result.
@@ -40,6 +43,37 @@ PROVIDER = "modal-glm"
 # USD per million tokens (Lead, 12 Dec 2026). Cached input is charged as input.
 INPUT_PER_M = 1.40
 OUTPUT_PER_M = 4.40
+# The DeepSeek Flash route (owner, 16 Dec 2026): same Modal endpoint and key
+# as GLM, its own model ID. No DeepSeek price is recorded in this repository
+# (agent-tests, Dec 2026), so its rates are provisional at the GLM rate, a
+# conservative upper bound, until the provider's bill records the real ones.
+DEEPSEEK_FLASH_MODEL_ID = "peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct"
+
+
+@dataclass(frozen=True)
+class Route:
+    provider: str
+    display: str
+    attempt_prefix: str
+    input_per_m: float
+    output_per_m: float
+    short: str  # Name used in the uncertain-charge hold message.
+
+
+ROUTES = {
+    "glm": Route(PROVIDER, "GLM via Modal", "glm-", INPUT_PER_M, OUTPUT_PER_M, "GLM"),
+    "deepseek-flash": Route("modal-deepseek-flash", "DeepSeek V4.1 Flash via Modal",
+                            "deepseek-", INPUT_PER_M, OUTPUT_PER_M, "DeepSeek Flash"),
+}
+GLM_ROUTE = ROUTES["glm"]
+DEEPSEEK_FLASH_ROUTE = ROUTES["deepseek-flash"]
+
+
+def route_spec(route: str) -> Route:
+    try:
+        return ROUTES[route]
+    except KeyError:
+        raise ValueError(f"unknown route {route!r}; expected one of {', '.join(sorted(ROUTES))}") from None
 DEFAULT_RESERVE = 10.0
 DEFAULT_TIMEOUT = 45 * 60
 PASSTHROUGH_ENV = ("PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
@@ -81,7 +115,7 @@ def ledger_totals(data: dict) -> dict:
     return {"settled": round(settled, 6), "reserved": round(reserved, 6), "uncertain": uncertain}
 
 
-def reserve(ledger: Path, ceiling: float, amount: float, label: str) -> str:
+def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str = "glm") -> str:
     """Reserve ``amount`` against ``ceiling``; return the attempt ID or raise."""
     with _locked(ledger) as data:
         totals = ledger_totals(data)
@@ -91,7 +125,7 @@ def reserve(ledger: Path, ceiling: float, amount: float, label: str) -> str:
         if totals["settled"] + totals["reserved"] + amount > ceiling + 1e-9:
             raise LedgerRefused(f"ceiling {ceiling:.2f}: settled {totals['settled']:.2f} + reserved "
                                 f"{totals['reserved']:.2f} + {amount:.2f} would exceed it")
-        attempt_id = f"glm-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
+        attempt_id = f"{route_spec(route).attempt_prefix}{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
         data["attempts"][attempt_id] = {"label": label, "state": "reserved", "reserve": amount,
                                         "started": time.time()}
         return attempt_id
@@ -122,14 +156,15 @@ def reconcile(ledger: Path, attempt_id: str, charge: float, note: str) -> None:
 
 # --- omp run ----------------------------------------------------------------
 
-def models_yaml(base_url: str, model: str) -> str:
+def models_yaml(base_url: str, model: str, route: str = "glm") -> str:
+    spec = route_spec(route)
     # JSON is valid YAML, which avoids quoting surprises in URLs and IDs.
-    return json.dumps({"providers": {PROVIDER: {
+    return json.dumps({"providers": {spec.provider: {
         "baseUrl": base_url, "api": "openai-responses", "apiKey": KEY_ENV, "authHeader": True,
-        "models": [{"id": model, "name": "GLM via Modal", "reasoning": True,
+        "models": [{"id": model, "name": spec.display, "reasoning": True,
                     "contextWindow": 200000, "maxTokens": 32000,
-                    "cost": {"input": INPUT_PER_M, "output": OUTPUT_PER_M,
-                             "cacheRead": INPUT_PER_M, "cacheWrite": INPUT_PER_M}}],
+                    "cost": {"input": spec.input_per_m, "output": spec.output_per_m,
+                             "cacheRead": spec.input_per_m, "cacheWrite": spec.input_per_m}}],
     }}}, indent=2) + "\n"
 
 
@@ -173,23 +208,31 @@ def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
     return final_text, (usage if seen_usage else None), models
 
 
-def charge_for(usage: dict) -> float:
+def charge_for(usage: dict, route: str = "glm") -> float:
+    spec = route_spec(route)
     inputs = usage["input"] + usage["cacheRead"] + usage["cacheWrite"]
-    return inputs * INPUT_PER_M / 1e6 + usage["output"] * OUTPUT_PER_M / 1e6
+    return inputs * spec.input_per_m / 1e6 + usage["output"] * spec.output_per_m / 1e6
+
+
+def require_token(route: str = "glm") -> None:
+    """Fail closed before any reservation when the Modal key is absent."""
+    if not os.environ.get(KEY_ENV):
+        raise RuntimeError(f"{KEY_ENV} must be set for the {route} route via Modal; "
+                           f"without it the attempt fails closed and nothing is spent")
 
 
 def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
-            omp: str = "omp", events_path: Path | None = None) -> RunResult:
-    if not os.environ.get(KEY_ENV):
-        raise RuntimeError(f"{KEY_ENV} must be set")
+            omp: str = "omp", events_path: Path | None = None, route: str = "glm") -> RunResult:
+    spec = route_spec(route)
+    require_token(route)
     home = Path(tempfile.mkdtemp(prefix="glm-home-"))
     try:
         agent_dir = home / "omp-config"
         agent_dir.mkdir()
-        (agent_dir / "models.yml").write_text(models_yaml(base_url, model))
+        (agent_dir / "models.yml").write_text(models_yaml(base_url, model, route))
         env = {k: os.environ[k] for k in PASSTHROUGH_ENV if k in os.environ}
         env.update(HOME=str(home), PI_CODING_AGENT_DIR=str(agent_dir), **{KEY_ENV: os.environ[KEY_ENV]})
-        cmd = [omp, "-p", "--mode", "json", "--model", f"{PROVIDER}/{model}",
+        cmd = [omp, "-p", "--mode", "json", "--model", f"{spec.provider}/{model}",
                "--cwd", str(worktree), prompt]
         timed_out = False
         try:
@@ -204,10 +247,44 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
             events_path.write_text(stdout)
         final_text, usage, models = parse_events(stdout.splitlines())
         # A timeout can cut off a turn whose tokens were billed but not reported.
-        charge = None if (usage is None or timed_out) else charge_for(usage)
+        charge = None if (usage is None or timed_out) else charge_for(usage, route)
         return RunResult(exit_code, final_text, usage, charge, models, timed_out)
     finally:
         shutil.rmtree(home, ignore_errors=True)
+
+
+def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
+                    ledger: Path, ceiling: float, reserve_amount: float, label: str,
+                    route: str = "glm", omp: str = "omp",
+                    events_path: Path | None = None) -> tuple[str, RunResult]:
+    """Reserve, run one attempt and settle it. A missing token raises before
+    any reservation, so nothing is spent or held; ``LedgerRefused`` raises
+    before launch; any other runner error leaves the reservation uncertain
+    and re-raises, so every later attempt on the ledger holds until it is
+    reconciled."""
+    require_token(route)
+    attempt = reserve(ledger, ceiling, reserve_amount, label, route)
+    try:
+        result = run_omp(worktree, prompt, base_url, model, timeout,
+                         omp=omp, events_path=events_path, route=route)
+    except BaseException as exc:
+        settle(ledger, attempt, None, None, note=f"runner error: {type(exc).__name__}")
+        raise
+    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
+    settle(ledger, attempt, result.charge, result.usage, note=note)
+    return attempt, result
+
+
+def default_base_url(route: str) -> str | None:
+    if route == "deepseek-flash":
+        return os.environ.get("DEEPSEEK_BASE_URL") or os.environ.get("GLM_BASE_URL")
+    return os.environ.get("GLM_BASE_URL")
+
+
+def default_model(route: str) -> str | None:
+    if route == "deepseek-flash":
+        return os.environ.get("DEEPSEEK_MODEL") or DEEPSEEK_FLASH_MODEL_ID
+    return os.environ.get("GLM_MODEL")
 
 
 # --- CLI --------------------------------------------------------------------
@@ -226,8 +303,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--output", type=Path, required=True, help="File for the final message")
     run.add_argument("--events", type=Path, help="File for the raw JSON event stream")
     run.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
-    run.add_argument("--base-url", default=os.environ.get("GLM_BASE_URL"))
-    run.add_argument("--model", default=os.environ.get("GLM_MODEL"))
+    run.add_argument("--route", choices=sorted(ROUTES), default="glm",
+                     help="Model route preset; --base-url/--model override it")
+    run.add_argument("--base-url", default=None)
+    run.add_argument("--model", default=None)
     run.add_argument("--omp", default="omp")
 
     status = sub.add_parser("status", help="Print ledger totals")
@@ -248,29 +327,30 @@ def main(argv: list[str] | None = None) -> int:
         reconcile(args.ledger, args.attempt, args.charge, args.note)
         return 0
 
+    args.base_url = args.base_url or default_base_url(args.route)
+    args.model = args.model or default_model(args.route)
     if not args.base_url or not args.model:
+        if args.route == "deepseek-flash":
+            parser.error("set GLM_BASE_URL and DEEPSEEK_MODEL (or --base-url and --model) "
+                         "for the deepseek-flash route")
         parser.error("set GLM_BASE_URL and GLM_MODEL (or --base-url and --model)")
     if not args.worktree.is_dir():
         parser.error(f"worktree {args.worktree} does not exist")
     prompt = args.prompt_file.read_text()
     try:
-        attempt = reserve(args.ledger, args.ceiling, args.reserve, args.label)
+        attempt, result = run_with_ledger(
+            args.worktree, prompt, args.base_url, args.model, args.timeout,
+            args.ledger, args.ceiling, args.reserve, args.label,
+            route=args.route, omp=args.omp, events_path=args.events)
     except LedgerRefused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 3
-    try:
-        result = run_omp(args.worktree, prompt, args.base_url, args.model, args.timeout,
-                         omp=args.omp, events_path=args.events)
-    except BaseException as exc:
-        settle(args.ledger, attempt, None, None, note=f"runner error: {type(exc).__name__}")
-        raise
-    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
-    settle(args.ledger, attempt, result.charge, result.usage, note=note)
     args.output.write_text(result.final_text)
     print(json.dumps({"attempt": attempt, "exit": result.exit_code, "timed_out": result.timed_out,
                       "models": result.models, "usage": result.usage, "charge": result.charge}))
     if result.charge is None:
-        print("HOLD: charge uncertain; reconcile before the next GLM attempt", file=sys.stderr)
+        print(f"HOLD: charge uncertain; reconcile before the next {route_spec(args.route).short} attempt",
+              file=sys.stderr)
         return 4
     return 0 if result.exit_code == 0 else 1
 

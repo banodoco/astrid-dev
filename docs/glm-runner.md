@@ -2,6 +2,8 @@
 
 `scripts/glm_runner.py` runs one `X` attempt on GLM through [oh-my-pi](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent) (`omp`), headless, in one isolated worktree, inside a lane's own spend ceiling. It decides nothing about the card. The orchestrator or dispatcher that holds the reservation checks scope, commits, proves and records the result against the original holder.
 
+The same harness runs DeepSeek V4.1 Flash with `--route deepseek-flash` (owner, 16 Dec 2026): the same Modal endpoint (`GLM_BASE_URL`) and key (`MODAL_PROXY_TOKEN`), its own provider name, display name and model ID preset. The programmatic dispatcher uses it automatically for new `N` starts once the Muse Ember free window no longer fits the granted runtime; GLM stays the default route for extra-hard work. No DeepSeek price is recorded in this repository, so the preset charges provisional GLM rates (USD 1.40 / 4.40 per million) as a conservative upper bound until the provider's bill records the real price. Every ledger guard below applies to both routes.
+
 ## Set-up per host
 
 - `npm i -g @oh-my-pi/pi-coding-agent@19.5.1`.

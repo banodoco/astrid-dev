@@ -100,6 +100,7 @@ Use these within the dispatcher's authority; selecting one does not grant new pe
 - [Review and merge a pull request](../shared/workstreams/merge.md)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
 - [Plan a new Astrid project](../shared/workstreams/plan.md)
+  - [Assess task difficulty](../shared/workstreams/assess-task-difficulty.md)
 - [Prepare a development environment](../shared/workstreams/prepare-a-development-environment.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
 - [Release qualification](../shared/workstreams/release-qualification.md)

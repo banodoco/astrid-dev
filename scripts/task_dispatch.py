@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -24,6 +25,7 @@ from otto.config import load_workspace
 from otto.transitions import invoke
 
 import ember_runner as runner
+import glm_runner as modal
 import otto_dev as dev
 from records import lane_brief, lane_dispatcher, section
 
@@ -45,6 +47,7 @@ class Job:
     authority: str = ""
     codex_config: str = ""
     key_env: str = ""
+    modal_binding: dict | None = None  # DeepSeek Flash spend ledger for an N card past the Ember window.
     retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
     fork_base: str = ""  # Where that preserved branch joins the destination.
     timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
@@ -259,7 +262,8 @@ def acknowledge(job, base_sha):
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
     label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
-             else "ember" if job.provider == "muse" else "codex")
+             else "ember" if job.provider == "muse"
+             else "deepseek-flash" if job.provider == DEEPSEEK_FLASH_PROVIDER else "codex")
     body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
     if job.provider == PARENT:
         body += f"\neffort: {job.effort}"
@@ -630,6 +634,8 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
         if job.codex_config:
             options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
+        if job.modal_binding:
+            options["modal_binding"] = dict(job.modal_binding)
         if job.retry_tip:
             options["task_tip"] = job.retry_tip
         if job.timeout_seconds:
@@ -735,7 +741,8 @@ def preview_handoffs(candidates, routes, local):
             action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
                       "A permitted retry names the released holder in the grant's retry_after.")
         elif route == "N" and admission == "EMBER":
-            action = "Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT."
+            action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "After the Muse free window ends, new N starts use the DeepSeek Flash route.")
         elif route in ("X", "S") and admission == "START":
             action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
                       "Native Astra requires the supervising parent to include --native-astra MODEL. "
@@ -892,11 +899,28 @@ def admissions(lines, plan, cap, per_tick, active=()):
     return candidates[:free]
 
 
+FREE_WINDOW_END = datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc)
+DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
+
+
 def free_window(timeout_seconds=None):
     # Keep the entire maximum worker runtime inside the recorded Standard window.
     budget = timedelta(seconds=max(45 * 60, timeout_seconds or 0))
-    if datetime.now(timezone.utc) + budget >= datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc):
+    if datetime.now(timezone.utc) + budget >= FREE_WINDOW_END:
         raise ValueError("Ember free window exhausted, new owner decision required")
+
+
+def ember_route(timeout_seconds=None):
+    """The worker route for an Ember-class (N) card: Muse Ember while its free
+    window still fits the whole granted runtime, otherwise DeepSeek V4.1 Flash
+    on Modal (owner, 16 Dec 2026). Only called for cards whose route already
+    allows a Muse/Ember-class worker; GLM-bound and other routes never come
+    here. ``free_window`` keeps the single cutoff predicate."""
+    try:
+        free_window(timeout_seconds)
+    except ValueError:
+        return DEEPSEEK_FLASH_PROVIDER, modal.DEEPSEEK_FLASH_MODEL_ID, None
+    return "muse", runner.DEFAULT_MODEL, None
 
 
 def remote_base(clone, spec, pushed_head=None):
@@ -992,6 +1016,7 @@ def prepare(key, admission, permit, args):
     binding = route_binding(permit, spec.route) if spec.route in ("X", "S") else None
     parent = bool(getattr(args, "native_parent", False))
     config = key_env = ""
+    modal_binding = None
     if parent and (binding is None or binding["transport"] != "native"):
         raise ValueError("the --native-parent pass takes only native routes bindings")
     if binding is not None:
@@ -1008,10 +1033,35 @@ def prepare(key, admission, permit, args):
             provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
             runner.check_codex_config(config, key_env)
     elif spec.route == "N" and admission == "EMBER":
-        free_window(card_timeout(grant))
-        provider, model, effort = "muse", runner.DEFAULT_MODEL, None
-        if not args.muse_cli_login and not os.getenv("META_API_KEY"):
-            raise ValueError("Muse environment missing, verify approved login first")
+        # Before the free-window cutoff this is Muse Ember. From it, the same
+        # Ember-class card runs DeepSeek Flash instead of refusing (owner,
+        # 16 Dec 2026); every permit and ledger guard below still applies.
+        provider, model, effort = ember_route(card_timeout(grant))
+        if provider == "muse":
+            if not args.muse_cli_login and not os.getenv("META_API_KEY"):
+                raise ValueError("Muse environment missing, verify approved login first")
+        else:
+            if not os.environ.get(modal.KEY_ENV):
+                raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
+                                 "the Muse free window has ended and the attempt fails closed")
+            if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
+                raise ValueError("GLM_BASE_URL must be set for the DeepSeek Flash route; "
+                                 "the Muse free window has ended and the attempt fails closed")
+            ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
+            reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
+            if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):
+                raise ValueError("the DeepSeek Flash route needs a spend ceiling: set "
+                                 "deepseek_ceiling (USD) in the permit before preflight")
+            try:
+                ceiling, reserve = float(ceiling), float(reserve)
+            except (TypeError, ValueError):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be USD amounts") from None
+            if not math.isfinite(ceiling) or not math.isfinite(reserve):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be finite USD amounts")
+            if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
+                raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
+            ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / "deepseek-flash-ledger.json"
+            modal_binding = {"ledger": str(ledger), "ceiling": ceiling, "reserve": reserve}
     elif spec.route in ("X", "S") and admission == "START":
         provider, model = "codex", permit["astra"]
         effort = "high" if spec.route == "X" else "xhigh"
@@ -1025,7 +1075,10 @@ def prepare(key, admission, permit, args):
         raise ValueError("native handoff requires an approved matching Astra model and transport")
     if provider == "codex" and not native and transport(permit, spec.route) != "cli":
         raise ValueError("this permit does not allow the Codex CLI")
-    if not native and not shutil.which(provider):
+    binary = "omp" if provider == DEEPSEEK_FLASH_PROVIDER else provider
+    if not native and not shutil.which(binary):
+        if provider == DEEPSEEK_FLASH_PROVIDER:
+            raise ValueError("omp is unavailable (required for the DeepSeek Flash route)")
         raise ValueError(f"{provider} is unavailable")
     if provider == "codex" and not native and binding is None:
         models = json.loads(command("codex", "debug", "models"))["models"]
@@ -1078,7 +1131,7 @@ def prepare(key, admission, permit, args):
                              "grant integration clean or merge the destination into it first")
     holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}{number}"
     return Job(spec, holder, provider, model, effort, tuple(paths), base, native, integrate,
-               proof_authority(permit, spec), config, key_env, tip, fork if tip else "",
+               proof_authority(permit, spec), config, key_env, modal_binding, tip, fork if tip else "",
                card_timeout(grant))
 
 
