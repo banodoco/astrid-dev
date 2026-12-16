@@ -13,7 +13,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
@@ -1078,12 +1078,155 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "3")
         c.run("reset", "-q", "--hard", before, cwd=c.ctl)
         c.execs.reset_mock()
-        for count in ("3", "x"):
-            d.os.environ[d.REFRESH_ENV] = count
-            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "kept moving"):
-                d.current_or_refresh(b"{}")
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        with self.assertRaisesRegex(d.RefreshDeferred, "kept moving across 3 controller refreshes, retry next pass"):
+            d.current_or_refresh(b"{}")
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
+        # A count that is not a number counts as none: the checkout refreshes. A pass warns once,
+        # where it first reads its count; this read, before a fast-forward, is quiet.
+        d.os.environ[d.REFRESH_ENV] = "x"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            d.current_or_refresh(b"{}")
+        rerun, = err.getvalue().splitlines()
+        self.assertTrue(rerun.endswith(", rerunning (1/3)"), rerun)
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
+        d.current()  # The rerun finds the checkout at main.
+
+    def test_a_pass_that_cannot_catch_up_defers_to_the_next_pass(self):
+        """Timeline Fit, 16 Dec 2026: a self fast-forward must never leave a lane paused. A main that
+        kept moving through every refresh is no failed pass: nothing was claimed, and the pass exits
+        0 as deferred, leaving the last complete pass record for the scheduler to read."""
+        c = self.controller()
+        before = c.head()
+        c.land("first landing")
+        c.land("second landing")
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()
+        last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0)
+        receipt = self.args.state_dir / "passes" / "lane-tf.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps(last))
+        argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())), (0, {
+            "deferred": "main kept moving across 3 controller refreshes, retry next pass",
+            "controller": {"head": before, "refreshed": 3}}))
+        self.assertEqual(json.loads(receipt.read_text()), last)
+        self.assertEqual(c.head(), before)
+        c.execs.assert_not_called()
+        # The scheduler's own pull clears it: the same command then passes its refresh check.
+        c.run("fetch", "-q", "origin", cwd=c.ctl)
+        c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
+        d.os.environ.pop(d.REFRESH_ENV)
+        d.current_or_refresh(self.args.execute.read_bytes())
+        c.execs.assert_not_called()
+
+    def test_a_refreshed_pass_reports_the_controller_it_ran_on(self):
+        """Timeline Fit, 16 Dec 2026: the supervisor's controller-hash guard paused on the fast-forward
+        the pass itself made. The rerun names the checkout it finished on, so that guard re-snapshots."""
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        command = self.stub(d, "command", "47786c5ec0de")
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                return d.main(), json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}):
+            code, out, saved = run_cli()
+        controller = {"head": "47786c5ec0de", "refreshed": 1}
+        self.assertEqual((code, out["controller"], saved["controller"]), (0, controller, controller))
+        command.assert_called_once_with("git", "rev-parse", "HEAD")
+        # A pass that moved nothing reports no controller.
+        code, out, saved = run_cli()
+        self.assertEqual((code, "controller" in out, "controller" in saved), (0, False, False))
+        # A pass that moved nothing reports no controller.
+        code, out, saved = run_cli()
+        self.assertEqual((code, "controller" in out, "controller" in saved), (0, False, False))
+
+    def test_a_failed_rerun_still_reports_the_controller_it_ran_on(self):
+        """A rerun that fails after its fast-forward names the checkout it ran on in its JSON and pass
+        record, as a complete pass does: the scheduler re-snapshots either and never pauses on the
+        pass's own fast-forward."""
+        self.stub(d, "current")
+        command = self.stub(d, "command", "47786c5ec0de")
+        self.stub(d, "queue", side_effect=ValueError("permit expired"))
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out):
+            code = d.main()
+        controller = {"head": "47786c5ec0de", "refreshed": 1}
+        self.assertEqual((code, json.loads(out.getvalue())), (2, {
+            "error": "permit expired", "action": "reconcile before retry", "controller": controller}))
+        failed = json.loads(receipt.read_text())
+        self.assertEqual((failed["exit"], failed["error"], failed["controller"]), (2, "permit expired", controller))
+        # A rerun that finds the admission busy keeps that record and still names the head.
+        flock = self.stub(d.fcntl, "flock", side_effect=BlockingIOError)
+        out = io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())), (0, {
+            "deferred": "admission busy, retry next pass", "controller": controller}))
+        flock.assert_called_once()
+        self.assertEqual(json.loads(receipt.read_text()), failed)
+        self.assertEqual(command.call_args_list, [call("git", "rev-parse", "HEAD")] * 2)
+
+    def test_a_malformed_refresh_count_never_fails_a_pass_that_ran(self):
+        """The count is read before the pass runs. A value that is not a number counts as none, with
+        a warning: a pass that ran keeps its results, progress and exit code."""
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "x"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        report, saved = json.loads(out.getvalue()), json.loads(receipt.read_text())
+        self.assertEqual((code, [r["card"] for r in report["results"]], "error" in report, "controller" in report),
+                         (0, ["R1.1", "R1.2"], False, False))
+        self.assertEqual((saved["exit"], "error" in saved, "controller" in saved), (0, False, False))
+        # The warning precedes the pass's own lines.
+        self.assertEqual(err.getvalue().splitlines()[0],
+                         "ASTRID_DISPATCH_REFRESHES='x' is not a number of refreshes, counting 0")
+
+    def test_a_negative_refresh_count_is_malformed(self):
+        """A count below 0 is malformed, like one that is not a number: it counts as none, with
+        one warning per pass. It used to pass as a number, so the fast-forward re-executed with `0`
+        and the rerun reported no controller although HEAD had moved."""
+        c = self.controller()
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        for raw in ("-1", "x"):
+            before, tip = c.head(), c.land()
+            d.os.environ[d.REFRESH_ENV] = raw
+            err = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                d.main()
+            self.assertEqual(err.getvalue().splitlines(), [
+                f"{d.REFRESH_ENV}={raw!r} is not a number of refreshes, counting 0",
+                f"controller fast-forwarded {before[:12]}..{tip[:12]}, rerunning (1/3)"])
+            self.assertEqual((c.head(), c.execs.call_args[0][2][d.REFRESH_ENV]), (tip, "1"))
+        # The rerun counts that fast-forward, so it reports the controller it ran on.
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        d.os.environ[d.REFRESH_ENV] = c.execs.call_args[0][2][d.REFRESH_ENV]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())["controller"]), (0, dict(head=c.head(), refreshed=1)))
 
     def test_dirty_diverged_ahead_detached_or_operator_checkouts_still_refuse(self):
         c = self.controller()

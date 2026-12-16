@@ -10,6 +10,10 @@ written atomically so concurrent processes on one machine share them safely.
 one-line count of 304 and 200 responses to stderr when the process exits.
 Slow attempts (5s or more) and retries report only bounded metadata to stderr.
 A transient failure can retry once, with at most 10s of sleep.
+
+On a host where `gh` is not logged in (exit 4), reads fall back to public REST
+without credentials after one TOOL-FAULT line per process; later reads of that
+process no longer start `gh`.
 """
 from __future__ import annotations
 
@@ -23,11 +27,16 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 from pathlib import Path
 
 _STATUS = re.compile(r"HTTP/\S+\s+(\d{3})")
 _PRUNE_DAYS = 7
 STATS = {"304": 0, "200": 0}
+AUTH_EXIT = 4  # `gh api` before any request: the host is not logged in.
+AUTH_FAULT = ("TOOL-FAULT: gh is not logged in on this host (gh api exit 4); public reads continue "
+              "without credentials. Fix: gh auth login")
+_not_logged_in = False
 
 
 def enabled() -> bool:
@@ -135,8 +144,32 @@ if os.environ.get("ASTRID_GH_CACHE_STATS") == "1":
 _RATE_LIMIT_MAX_WAIT = 10
 
 
+def public_read(endpoint: str):
+    """A public REST read without credentials: what `gh` could not fetch for want of a login.
+
+    The fault is reported once per process, so a command that makes many reads prints one line.
+    GitHub's own refusal of the read (a private resource, or the anonymous limit of 60 reads an
+    hour) is a ValueError that names neither a payload nor a token."""
+    global _not_logged_in
+    if not _not_logged_in:
+        _not_logged_in = True
+        print(AUTH_FAULT, file=sys.stderr)
+    # Imported here: gh_cache otherwise reads nothing of the workspace, and only a host
+    # without a login needs this module.
+    import contribution_api
+    target = _target(endpoint)
+    try:
+        return contribution_api.public_get(endpoint)
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"gh api GET {target} failed without credentials http={exc.code}") from None
+    except OSError:  # URLError and a timeout: the read did not complete.
+        raise ValueError(f"gh api GET {target} failed without credentials: could not complete") from None
+
+
 def get(endpoint: str):
     """GET a GitHub REST endpoint as parsed JSON, free when it has not changed."""
+    if _not_logged_in:  # gh refused for want of a login earlier in this process.
+        return public_read(endpoint)
     cached = _load(endpoint)
     command = ["gh", "api", "--hostname", "github.com", "--include"]
     if cached is not None:
@@ -157,6 +190,8 @@ def get(endpoint: str):
             reason = f"http={status or 'none'} exit={result.returncode}"
             if (status == 304 and cached is not None) or (status == 200 and not result.returncode):
                 break
+            if result.returncode == AUTH_EXIT:
+                return public_read(endpoint)
             limited = re.search(r"(?:API|secondary) rate limit", result.stderr or "", re.I)
             if status in (403, 429) or (status is None and limited):
                 delay = _rate_limit_delay(headers)

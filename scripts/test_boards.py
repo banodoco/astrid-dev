@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 import boards
+import gh_cache
 
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 BODY = """| Role | Mailbox name | Who |
@@ -97,6 +100,20 @@ class BoardsTest(unittest.TestCase):
             with mock.patch.object(boards, "api", return_value=[]) as api:
                 self.assertEqual(boards.comments(5), [])
                 self.assertIn("/repos/other-owner/workspace-dev/issues/5/comments", api.call_args[0][0])
+
+    def test_api_without_the_cache_reads_public_rest_where_gh_is_not_logged_in(self):
+        path = "/repos/banodoco/astrid-dev/issues/5/comments"
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0", "GH_TOKEN": ""}), \
+                mock.patch.object(boards.shutil, "which", return_value="/usr/bin/gh"):
+            with mock.patch.object(boards.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 0, stdout='[{"id": 1}]', stderr="")) as run:
+                self.assertEqual(boards.api(path), [{"id": 1}])
+            self.assertEqual(run.call_args.args[0], ["gh", "api", path])
+            refused = subprocess.CompletedProcess([], gh_cache.AUTH_EXIT, stdout="", stderr="gh: log in")
+            with mock.patch.object(boards.subprocess, "run", return_value=refused), \
+                    mock.patch.object(gh_cache, "public_read", return_value=[]) as public:
+                self.assertEqual(boards.api(path), [])
+            public.assert_called_once_with(path)
 
     def test_comments_pages_until_short_page(self):
         pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
