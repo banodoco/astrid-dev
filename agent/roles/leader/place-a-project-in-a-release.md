@@ -14,6 +14,8 @@ The owner can choose where the plan fits. The receiving release records the choi
 
 ## Inputs
 
+Check the plan header for [proposed lanes](../../../plans/index.md#propose-a-lane). Include any proposal in the options and reconcile it with the agreed placement in the scope PR. A proposal alone grants no assignment or permission to start.
+
 The plan and scope PR, both release pages, lane briefs, board reports and the owner's recorded decisions.
 
 ## Procedure

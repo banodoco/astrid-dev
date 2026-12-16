@@ -90,6 +90,42 @@ class ProjectQueryTests(unittest.TestCase):
         self.assertEqual(next(r for r in rows if r["id"] == 102)["target_milestone"], None)
         self.assertEqual(next(r for r in rows if r["id"] == 100)["target_source"], "explicit")
 
+    def test_proposed_lanes_are_searchable_before_release_placement(self):
+        path = self.root / "plans/57-storage/plan.md"
+        path.write_text(plan("Storage", target="0.3").replace(
+            "## Outcome", "**Target lane:** 20/creative-workspace\n**Target lane:** 21/live-tools\n## Outcome"
+        ) + "**Target lane:** 99/ignore-body\n", encoding="utf-8")
+        parser = argparse.ArgumentParser()
+        query.add_arguments(parser)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            query.run(self.root, parser.parse_args(["--target-lane", "21/live-tools", "--unallocated", "--json"]))
+        row, = json.loads(output.getvalue())
+        self.assertEqual(row["target_lanes"], ["20/creative-workspace", "21/live-tools"])
+        self.assertEqual(row["target_milestone"], "0.3")
+        self.assertEqual(row["releases"], [])
+        self.assertFalse(query.filter_projects([row], lane="live-tools"))
+
+    def test_invalid_or_duplicate_target_lanes(self):
+        for value in ("", "workspace", "x/workspace", "20/Two Words", "20/tools\n**Target lane:** 20/tools"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "Target lane"):
+                records.project_fields(plan("Test").replace("## Outcome", f"**Target lane:** {value}\n## Outcome"))
+
+    def test_lane_matches_the_same_release_even_for_continuing_briefs(self):
+        (self.root / "releases/5.md").write_text(brief(5, "patch", "10-derived"), encoding="utf-8")
+        folder = self.root / "releases/2/briefs"
+        folder.mkdir(parents=True)
+        for name in ("tools", "editing"):
+            (folder / f"{name}.md").write_text(
+                f"**Lane:** {name}\n**Releases:** 2, continuing in 5\n\n## Plans and order\n"
+                "| Plan | Release | Starts when | Branches |\n| --- | --- | --- | --- |\n"
+                "| [10 Derived](../../../plans/10-derived/plan.md) | 5 | Ready | main |\n", encoding="utf-8")
+        rows = query.load_projects(self.root)
+        row, = query.filter_projects(rows, lane="tools", release=5)
+        self.assertEqual(row["id"], 10)
+        self.assertEqual(row["releases"][-1]["lanes"], ["editing", "tools"])
+        self.assertFalse(query.filter_projects(rows, lane="tools", release=2))
+
     def test_unknown_target_refused(self):
         p = self.root / "plans/57-storage/plan.md"
         p.write_text(plan("Storage", target="8.8"), encoding="utf-8")

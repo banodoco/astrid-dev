@@ -75,6 +75,21 @@ def project_target_milestone(plan_text: str) -> str | None:
     return value
 
 
+def project_target_lanes(plan_text: str) -> list[str]:
+    """Proposed release/lane pairs can precede both briefs."""
+    header = re.split(r"^## ", plan_text, maxsplit=1, flags=re.M)[0]
+    targets = []
+    for value in re.findall(r"^\*\*Target lane:\*\*([^\r\n]*)", header, re.M):
+        value = value.strip()
+        number, _, lane = value.partition("/")
+        if not re.fullmatch(RELEASE_ID, number) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", lane):
+            raise ValueError("Target lane must use release/lane, e.g. 19/timeline-integration")
+        if value in targets:
+            raise ValueError(f"Target lane duplicated: {value}")
+        targets.append(value)
+    return targets
+
+
 def strategy_milestones(text: str) -> tuple[str, ...]:
     """Read the authored milestone headings, never the generated release links."""
     body = section(text, "Versions", missing="none", boundary=r"^## ", strip=False)
@@ -97,6 +112,7 @@ def project_fields(plan_text: str) -> dict[str, str]:
             raise ValueError(f"{field} malformed; remove the | from the **{field}:** line")
         result[field] = value
     project_target_milestone(plan_text)
+    project_target_lanes(plan_text)
     return result
 
 

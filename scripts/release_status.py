@@ -114,11 +114,8 @@ def landing(text, number):
     return "open"
 
 
-def lanes_for_release(root, number):
-    """Map each plan folder in release `number` to its lane, from the lane briefs (contract §1).
-
-    A plan belongs to the lane whose brief lists it with Release `number`. Returns {folder: lane}.
-    """
+def project_lanes(root):
+    """Index by the release on each plan row, including lanes spanning releases."""
     settings = get_workspace()
     project_root = settings.relative_path("projects")
     lanes = {}
@@ -128,14 +125,20 @@ def lanes_for_release(root, number):
             continue
         brief = lane_brief(text, path.relative_to(root).as_posix())
         for plan in brief["plans"]:
-            if plan["release"] != number or not plan["path"]:
+            if plan["release"] is None or not plan["path"]:
                 continue
             target = Path(plan["path"])
             if not target.is_relative_to(project_root):
                 continue
             parts = target.relative_to(project_root).parts
             if len(parts) == 2 and parts[1] == "plan.md" and brief["lane"]:
-                lanes.setdefault(parts[0], set()).add(brief["lane"])
+                lanes.setdefault(plan["release"], {}).setdefault(parts[0], set()).add(brief["lane"])
+    return lanes
+
+
+def lanes_for_release(root, number):
+    """Map plan folders to display names for release status and owed work."""
+    lanes = project_lanes(root).get(number, {})
     return {folder: ", ".join(sorted(names)) for folder, names in lanes.items()}
 
 
