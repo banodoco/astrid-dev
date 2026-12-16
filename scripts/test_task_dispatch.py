@@ -1,6 +1,7 @@
 """Dispatcher policy tests. No network or provider calls."""
 import contextlib
 import fcntl
+import hashlib
 import io
 import json
 import os
@@ -291,7 +292,8 @@ class TaskDispatchTests(unittest.TestCase):
         # A permit that grants by `grant_ready`, or that grants cards, is not an empty permit.
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            for other in (dict(permit, grant_ready=True),
+            for other in (dict(permit, grant_ready=True, grant_defaults=dict(
+                              claims_left="none", paths={"astrid-dev": ["plans/142-steerable-motion/"]})),
                           dict(permit, cards={"142/PK-1": dict(paths=["docs/a"], claims_left="none")})):
                 report = d.queue(self.args, other)
                 self.assertNotIn("EMPTY PERMIT", report["attention"])
@@ -1282,6 +1284,12 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
                                                  "astrid-agent, astrid-app, astrid-runtime"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # One named by an alias that labels paths counts too: a grant never silently drops it.
+        self.two_repositories(scope="Agent `astrid/a.py`; App `src/b.ts`; Runtime `runtime_protocol/x.py`",
+                              proof="Agent `python -m pytest -q tests/test_a.py`; App `npm run test:app -- src/b.test.ts`")
+        with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
+                                                 "astrid-agent, astrid-app, astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         grant = self.two_repositories()
         # A repository the plan records no plan branch for, the records repository and one already granted.
         for also in ({"astrid-runtime": {"paths": ["x"]}}, {"astrid-dev": {"paths": ["x"]}},
@@ -1520,6 +1528,60 @@ class TaskDispatchTests(unittest.TestCase):
         report = d.tick(self.args)
         self.assertEqual((report["skipped"], "progress" in report), ([], False))
         progress_pr.assert_not_called()
+
+    def test_an_auto_granted_card_starts_under_the_reservation_the_board_holds(self):
+        """A `grant_ready` card claimed by hand, HELD and never started: no grant names its holder."""
+        permit = self.grant_ready()
+        holder = "dependable-125-RS1.18-e1"
+        held = f"HELD [125] RS1.18 by {holder} chat: none base: none state: unstarted act-on: 7766406779"
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            f"| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: {holder} |\n"))
+        reserved = ("125", "RS1.18", "EMBER")
+        # The reader admits it as a reserved start, ahead of any other candidate and without a free slot.
+        lines = [held, "ADMIT START [125] RS1.22"]
+        self.assertEqual(d.reserved_starts(permit, lines, None, True, 125, []), [reserved])
+        self.assertEqual(d.admissions(lines, 125, 1, 1, [], [reserved]), [reserved])
+        # A holder that already started admits nothing.
+        started = held.replace("chat: none base: none state: unstarted", "chat: ember:1 base: abcdef state: active")
+        self.assertEqual(d.reserved_starts(permit, [started], None, True, 125, []), [])
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, number=125))
+        self.chain = self.stub(d.dev, "_dev_holder_chain", [(holder, 1)])
+        self.held = self.stub(d.dev, "_dev_open_reservation", holder)
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_board_posts", [])
+        self.stub(d, "board_orchestrators", set())
+        self.unstarted = self.stub(d.dev, "_dev_holder_states", [
+            dict(card="RS1.18", holder=holder, state="unstarted", chat=None, base=None)])
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        grant = dict(self.DERIVED["125/RS1.18"], holder=holder)
+        self.assertEqual((job.holder, job.reserved, job.retry_tip), (holder, True, ""))
+        # The derived grant binds the reservation like a written one: the same guards and proof authority.
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec, grant))
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base, worker_sha="b" * 40,
+                 base_sha=job.expected_base, head_sha="b" * 40, branch=f"task/125/{job.spec.card}",
+                 selectors="test_check_docs.py", workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                 run_id=7, run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step", dict(status="READY-PROOF", proof_state="success"))
+        d.resume_proof(self.args, permit, holder)
+        self.assertEqual(poll.call_args.args[0].authority, job.authority)
+        # A holder that already started, or one the board released, is no first start: it needs a retry grant.
+        self.unstarted.return_value = [dict(card="RS1.18", holder=holder, state="active")]
+        with self.assertRaisesRegex(ValueError, "already started"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.held.return_value = None
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        # A card the permit grants itself still names its holder to start a reserved one.
+        permit["cards"]["125/RS1.18"] = dict(self.DERIVED["125/RS1.18"])
+        self.held.return_value = holder
+        self.unstarted.return_value = [dict(card="RS1.18", holder=holder, state="unstarted")]
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        lines = ["HELD [125] RS1.22 by dependable-125-RS1.22-e1 chat: none base: none state: unstarted act-on: 1"]
+        self.assertEqual(d.reserved_starts(permit, lines, None, True, 125, []), [])
 
     def test_a_rerun_refuses_a_changed_permit_or_brief(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
@@ -1826,6 +1888,352 @@ class TaskDispatchTests(unittest.TestCase):
             d.accept_product(self.args, self.permit, row, dict(repo="banodoco/steerable-motion",
                                                                accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+    def test_pack_pr_venue_replaces_the_focused_proof_workflow_only_when_recorded(self):
+        grant = dict(repo="banodoco/steerable-motion", paths=["README.md"], claims_left="runtime check")
+        # Without focused-proof.yml and without a recorded venue, the refusal stays.
+        permit = self.pack_venue(grant)
+        with self.assertRaisesRegex(ValueError, "missing focused proof workflow or repository access"):
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+        self.lookup.assert_called_once_with("banodoco/steerable-motion", "focused-proof.yml")
+        # The grant records the venue: no workflow is looked up and the job carries it.
+        job = d.prepare("141/EX-2", "EMBER", self.pack_venue(dict(grant, proof_venue="pack-pr")), self.args)
+        self.assertEqual((job.proof_venue, d.prepared(job)["proof_venue"]), ("pack-pr", "pack-pr"))
+        # So does the lane brief deploying the card, for any of its pack cards in that repository.
+        permit = self.pack_venue(dict(grant))
+        self.ctx.lane_text = ("## Roles\n\n- **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs` "
+                              "prove on their own PR checks.\n")
+        job = d.prepare("141/EX-2", "EMBER", permit, self.args)
+        self.assertEqual(job.proof_venue, "pack-pr")
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec, grant))
+        self.assertEqual(d.pack_pr_venues(self.ctx.lane_text),
+                         {"banodoco/steerable-motion", "banodoco/poms_packs"})
+        self.assertEqual(d.pack_pr_venues("## Roles\n\n- **Pack-PR proof venue:** Steerable-Motion, no backticks\n"), set())
+        # Another pack repository on that line, or a brief without the line, grants nothing.
+        for brief in ("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`\n",
+                      "## Roles\n\n- **Reviewer:** `lead`\n"):
+            self.ctx.lane_text = brief
+            with self.assertRaisesRegex(ValueError, "missing focused proof workflow"):
+                d.prepare("141/EX-2", "EMBER", permit, self.args)
+        # A venue card still needs its focused selectors on the card.
+        permit = self.pack_venue(dict(grant, proof_venue="pack-pr"))
+        self.stub(d.runner, "load_card_spec", replace(self.pack_spec(), proof=""))
+        with self.assertRaisesRegex(ValueError, "record focused test selectors"):
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+        # An unknown venue, or the venue on a card that does not land by pack PR, refuses.
+        with self.assertRaisesRegex(ValueError, 'proof_venue is "pack-pr" or absent'):
+            d.prepare("141/EX-2", "EMBER", self.pack_venue(dict(grant, proof_venue="pr")), self.args)
+        permit = self.pack_venue(dict(grant, proof_venue="pack-pr"))
+        self.stub(d.runner, "load_card_spec", self.spec)
+        with self.assertRaisesRegex(ValueError, "lands by pack PR"):
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+
+    def pack_venue(self, grant):
+        """`prepare`'s offline stubs for a pack-PR card at its recorded pin; the pack has no workflow."""
+        pack = self.pack_spec()
+        row = SimpleNamespace(task_id="EX-2", depends_on="—", outcome=pack.outcome, scope=pack.scope,
+                              proof=pack.proof, route="N")
+        self.ctx = SimpleNamespace(rows=[row], lane=True, lane_text="")
+        self.stub(d, "context", self.ctx)
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", self.PACK_PIN)
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window")
+        self.stub(d.runner, "load_card_spec", pack)
+        self.lookup = self.stub(d.runner, "proof_workflow_path", None)
+        self.permit = dict(self.permit, cards={"141/EX-2": grant})
+        return self.permit
+
+    def grant_ready(self, cards=None, **changes):
+        """A `grant_ready` permit whose ready reader admits two unlisted N cards in the records
+        repository, with `prepare` reading each card's row; `rows` can take more."""
+        rows = [SimpleNamespace(task_id=card, depends_on="—", outcome=f"Record {card}",
+                                scope=f"{repo} records: {card}", proof="test_check_docs.py", route="N")
+                for card, repo in (("RS1.18", "astrid-dev"), ("RS1.19", "astrid-agent"),
+                                                   ("RS1.22", "astrid-dev"))]
+        self.rows = rows
+        self.stub(d, "current")
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane=self.spec.lane, go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={125}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([125], 4, 4, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([125], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+
+        def ready(ws, args):
+            lines = [f"ADMIT EMBER [125] {row.task_id}" for row in rows
+                     if args.dispatch_filter(125, row.task_id, "N")]
+            if getattr(args, "dispatch_snapshot", None) is not None:
+                args.dispatch_snapshot.select = lambda excluded: [
+                    line for line in lines if line.split()[-1] not in {key.split("/")[1] for key in excluded}]
+            return lines
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        self.stub(d, "context", SimpleNamespace(rows=rows))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a" * 40)
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window")
+        self.stub(d.runner, "proof_workflow_path", ".github/workflows/focused-proof.yml")
+        self.stub(d.runner, "load_card_spec", side_effect=lambda root, plan, card, repo_override=None, **_:
+                  replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo))
+        self.stub(d.dev, "_dev_open_reservation", None)  # No hand claim holds a card of this lane.
+        permit = dict(self.permit, brief_sha256=hashlib.sha256(b"## Roles\n\n- **Programmatic dispatch:** on").hexdigest(),
+                      cards=cards or {}, grant_ready=True, grant_defaults=dict(
+                          claims_left="independent inspection of the records",
+                          paths={"astrid-dev": ["plans/125-element-runtime-adapters/"],
+                                 "astrid-agent": ["astrid/", "tests/"]}))
+        permit.update(changes)
+        return permit
+
+    DERIVED = {"125/RS1.18": dict(repo="banodoco/astrid-dev", paths=["plans/125-element-runtime-adapters/"],
+                                  claims_left="independent inspection of the records"),
+               "125/RS1.19": dict(repo="banodoco/astrid-agent", paths=["astrid/", "tests/"],
+                                 claims_left="independent inspection of the records")}
+
+    def test_grant_ready_grants_every_ready_card_and_preflight_prints_which(self):
+        permit = self.grant_ready()
+        self.assertEqual(d.queue(self.args, permit)["candidates"],
+                         [("125", "RS1.18", "EMBER"), ("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")])
+        # The same ready reader admits only what an ordinary permit lists.
+        self.assertEqual(d.queue(self.args, dict(self.permit))["candidates"], [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.queue(self.args, dict(self.permit, cards={}))["candidates"], [])
+        granted = self.DERIVED
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], granted)
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual({p["model"] for p in report["prepared"]}, {d.runner.DEFAULT_MODEL})
+        # Two derived grants of one repository share its default paths, so one reserves them per pass.
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # After the Muse window the same derived grant takes the permit's DeepSeek ceiling and reserve.
+        self.stub(d, "free_window", side_effect=ValueError("Ember free window exhausted"))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            self.use_mode("preflight").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+            report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], granted)
+        self.assertEqual({p["model"] for p in report["prepared"]}, {d.modal.MANAGED_DEEPSEEK_MODEL})
+        # Execution claims and runs every granted card.
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF"))
+        self.use_mode("execute").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            self.assertEqual(d.tick(self.args)["auto_granted"], granted)
+        self.assertEqual([j.spec.card for j in claim.call_args.args[0]], ["RS1.18", "RS1.19"])
+        self.assertEqual({call.args[0].provider for call in run.call_args_list}, {"deepseek-flash"})
+        self.assertEqual(run.call_count, 2)
+
+    def test_grant_ready_explicit_grants_override_and_ungoverned_cards_are_skipped(self):
+        explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
+        permit = self.grant_ready({"125/RS1.19": explicit})
+        # A card spanning two repositories keeps their guards (a selector under no label proves in
+        # neither), and one in a repository without default paths needs an explicit grant.
+        for card, scope in (("RS1.20", "astrid-agent `a.py`; astrid-app `b.ts`"), ("RS1.21", "astrid-runtime records")):
+            self.rows.append(SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope,
+                                             proof="test_check_docs.py", route="N"))
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {"125/RS1.18": self.DERIVED["125/RS1.18"]})
+        self.assertEqual(report["skipped"], [
+            dict(task="125/RS1.22", reason="reserved path overlap"),
+            dict(task="125/RS1.20", reason="multi-repository card: label every proof selector with its repository"),
+            dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly")])
+        prepared = {p["card"]: p for p in report["prepared"]}
+        self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19"])
+        self.assertEqual((prepared["RS1.19"]["repo"], prepared["RS1.19"]["base"]), ("banodoco/astrid-dev", "a" * 40))
+
+    def test_malformed_grant_ready_fails_the_pass_before_any_start(self):
+        permit = self.grant_ready()
+        claim = self.stub(d, "claim", "progress-url")
+        prepare = self.stub(d, "prepare")
+        defaults = permit["grant_defaults"]
+        for bad in (dict(grant_ready="yes"), dict(grant_ready=True, grant_defaults=None),
+                    dict(grant_defaults=dict(defaults, claims_left=" ")),
+                    dict(grant_defaults=dict(defaults, paths={})),
+                    dict(grant_defaults=dict(defaults, paths={"banodoco/astrid-dev": ["plans/"]})),
+                    dict(grant_defaults=dict(defaults, paths={"astrid-dev": ["../x"]})),
+                    dict(grant_defaults=dict(defaults, paths={"astrid-dev": "plans/"}))):
+            path = self.use_mode("preflight")
+            path.write_text(json.dumps(dict(permit, **bad)))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "grant_ready|grant_defaults"):
+                d.tick(self.args)
+        claim.assert_not_called()
+        prepare.assert_not_called()
+
+    def test_pending_proof_of_an_auto_granted_card_resumes_and_its_holder_guard_stays(self):
+        permit = self.grant_ready()
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base, worker_sha="b" * 40,
+                 base_sha=job.expected_base, head_sha="b" * 40, branch=f"task/125/{job.spec.card}",
+                 selectors="test_check_docs.py", workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                 run_id=7, run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step", dict(status="READY-PROOF", proof_state="success"))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        self.use_mode("execute").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(status="READY-PROOF", proof_state="success")])
+        self.assertEqual(poll.call_args.args[0].authority, job.authority)
+        # The card now has a holder: a later pass never grants it again; that needs an explicit retry.
+        self.assertEqual(report["auto_granted"], {"125/RS1.19": self.DERIVED["125/RS1.19"]})
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="prior receipt exists, reconcile before retry"),
+                                             dict(task="125/RS1.22", reason="reserved path overlap")])
+        # An ordinary permit does not list the card, so it resumes nothing.
+        poll.reset_mock()
+        self.args.execute.write_text(json.dumps({k: v for k, v in permit.items() if k != "grant_ready"}))
+        d.tick(self.args)
+        poll.assert_not_called()
+
+    def test_grant_ready_takes_each_cards_paths_from_its_own_scope(self):
+        permit = self.grant_ready()
+        # Two cards of one repository name paths of their own: neither reserves the other's.
+        scopes = {"RS1.18": "astrid-dev `plans/125-element-runtime-adapters/inputs.md` and `evidence/run.md`",
+                  "RS1.22": "astrid-dev `plans/125-element-runtime-adapters/evidence/`"}
+        for row in self.rows:
+            row.scope = scopes.get(row.task_id, row.scope)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        claims = permit["grant_defaults"]["claims_left"]
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/astrid-dev", claims_left=claims, paths=[
+                "plans/125-element-runtime-adapters/inputs.md", "evidence/run.md"]),
+            # A row naming no path keeps its repository's default paths.
+            "125/RS1.19": self.DERIVED["125/RS1.19"],
+            "125/RS1.22": dict(repo="banodoco/astrid-dev", claims_left=claims,
+                               paths=["plans/125-element-runtime-adapters/evidence"])})
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.18", "RS1.19", "RS1.22"])
+        # A card naming a path another holds still reserves it.
+        self.rows[2].scope = "astrid-dev `evidence/` and `plans/125-element-runtime-adapters/inputs.md`"
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # A Scope's paths belong to the repository it names before them.
+        scope = ("astrid-agent `.github/workflows/ci.yml`, `.github/workflows/lanes.yml` (the `on:` blocks "
+                 "and `-rA` only), `ci/agent-ceiling.tsv`; astrid-dev `env/x.py`")
+        self.assertEqual(d.card_paths(SimpleNamespace(scope=scope), "banodoco/astrid-agent"),
+                         [".github/workflows/ci.yml", ".github/workflows/lanes.yml", "ci/agent-ceiling.tsv"])
+        self.assertEqual(d.card_paths(SimpleNamespace(scope=scope), "banodoco/astrid-dev"), ["env/x.py"])
+        self.assertEqual(d.card_paths(SimpleNamespace(scope="read-only"), "banodoco/astrid-agent"), [])
+
+    def test_grant_ready_counts_neither_a_link_nor_a_glob_and_a_pack_document_names_no_repository(self):
+        permit = self.grant_ready()
+        document = "[identity map](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#upgrades)"
+        for row, scope in zip(self.rows, (f"astrid-dev records per {document} and `tests/**/test_all.py`",
+                                          f"astrid-agent `astrid/core/pack/` projection; {document}",
+                                          f"Agent pack transactions; apply {document}")):
+            row.scope = scope
+        # A pack repository the plan records by pack PR, named as such, is where such a card writes.
+        self.rows.append(SimpleNamespace(task_id="RS1.23", depends_on="—", outcome="Stage NKD",
+                                         scope=f"Steerable-Motion `subpacks/nkd/`; {document}",
+                                         proof="test_check_docs.py", route="N"))
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        self.stub(d.dev, "_dev_branch_pairs", {})
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {
+            # A link's target and a glob name no path: the repository's default paths stand in.
+            "125/RS1.18": self.DERIVED["125/RS1.18"],
+            "125/RS1.19": dict(self.DERIVED["125/RS1.19"], paths=["astrid/core/pack"]),
+            "125/RS1.23": dict(repo="banodoco/steerable-motion", paths=["subpacks/nkd"],
+                               claims_left=permit["grant_defaults"]["claims_left"])})
+        # A link into a pack repository's documents is evidence, not a write there.
+        self.assertEqual(report["skipped"], [dict(
+            task="125/RS1.22", reason="grant_ready cannot name one repository for the card; grant it explicitly")])
+
+    def test_grant_ready_resolves_aliases_and_grants_a_card_spanning_two_repositories(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            # An alias labels the paths after it; one in prose names no repository.
+                            ("RS1.18", "Agent `astrid/core/pack/` projection; Dev evidence",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`"),
+                            # A Scope naming two repositories is one holder's grant: `repo` then `also`.
+                            ("RS1.19", "Runtime `runtime_protocol/door.py`; App `src/integrations/runtime/client.ts`. "
+                                       "Reuse Agent receipts on retries",
+                             "Runtime `python -m pytest -q tests/test_door.py`; App `npm run test:app -- src/b.test.ts`"),
+                            # A bare path after an alias belongs to it.
+                            ("RS1.22", "App src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx and SchemaForm",
+                             "`npm run test:app -- src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.test.tsx`"),
+                            # A pack repository does not join a product repository under `also`.
+                            ("RS1.24", "Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                             "Agent `python -m pytest -q tests/sdk/test_shot_plan.py`"))]
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        permit["grant_defaults"]["paths"]["steerable-motion"] = ["docs/recipes"]
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if repo_override == "banodoco/steerable-motion" and pairs is None:
+                raise ValueError("target disagrees with the card or its recorded plan branches")
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.args.limit = 4
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/astrid-agent", paths=["astrid/core/pack"], claims_left=claims),
+            "125/RS1.19": dict(repo="banodoco/astrid-runtime", paths=["runtime_protocol/door.py"], claims_left=claims,
+                               also={"astrid-app": dict(paths=["src/integrations/runtime/client.ts"])}),
+            "125/RS1.22": dict(repo="banodoco/astrid-app",
+                               paths=["src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx"],
+                               claims_left=claims)})
+        self.assertEqual(report["skipped"], [dict(
+            task="125/RS1.24",
+            reason="a card spanning several repositories runs in product repositories on recorded plan branches")])
+        runtime, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in runtime["also"]],
+                         [("banodoco/astrid-app", ["src/integrations/runtime/client.ts"])])
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19", "RS1.22"])
+        # A pack repository the plan routes by pack PR but records no single pin for names none of
+        # the card's repositories: the rest is never granted alone.
+        row = SimpleNamespace(task_id="RS1.25", depends_on="—", outcome="Stage", route="N",
+                              scope="Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                              proof="Agent `python -m pytest -q tests/sdk/test_shot_plan.py`")
+        ctx = SimpleNamespace(rows=[row])
+        self.assertEqual(d.card_repositories(ctx, row), ["banodoco/astrid-agent", "banodoco/steerable-motion"])
+        self.stub(d.runner, "pack_pr_pins", {})
+        with self.assertRaisesRegex(ValueError, "cannot name one repository"):
+            d.ready_grant(permit, "125", "RS1.25", ctx)
+
+    def test_grant_ready_scopes_paths_after_vibecomfy_as_landing_scope_spells_it(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        # `landing_scope.scope_paths` recognises a repository only as `landing_scope.REPOSITORIES` spells it.
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            ("RS1.18", "VibeComfy `src/y.py` and `docs/z.md`", "test_check_docs.py"),
+                            ("RS1.19", "Agent `astrid/a.py`; VibeComfy `src/v/y.tsx`",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`; "
+                             "VibeComfy `npm run test -- src/v/y.test.ts`"))]
+        permit["grant_defaults"]["paths"]["vibecomfy"] = ["config/"]
+
+        def load(root, plan, card, repo_override=None, **_):
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/vibecomfy", paths=["src/y.py", "docs/z.md"], claims_left=claims),
+            # The paths after `VibeComfy` are granted to it alone: neither to the repository named before
+            # it nor as its default paths.
+            "125/RS1.19": dict(repo="banodoco/astrid-agent", paths=["astrid/a.py"], claims_left=claims,
+                               also={"vibecomfy": dict(paths=["src/v/y.tsx"])})})
+        agent, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in agent["also"]], [("banodoco/vibecomfy", ["src/v/y.tsx"])])
 
     def test_direct_landing_is_closed_by_pr_never_accepted(self):
         self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
