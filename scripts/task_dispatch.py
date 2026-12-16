@@ -727,6 +727,19 @@ def never_started(row):
     return all(r["status"] in {"CLAIMING", "CLAIMED"} for r in attempt_rows(row))
 
 
+def spent_deliveries(rows):
+    """{"plan/card": (holder, status)} of each card whose latest receipt shows a spent delivery: a
+    worker of that attempt started, in its repository or another one (`also`), so what it wrote,
+    proved or failed awaits review or reconciliation and the card is not new work. A receipt that
+    only claimed the card, of a holder since released or expired unstarted, shows none."""
+    latest = {}
+    for row in rows:
+        key = f"{row['plan']}/{row['card']}"
+        if key not in latest or (row.get("updated") or "") > (latest[key].get("updated") or ""):
+            latest[key] = row
+    return {key: (row["holder"], row["status"]) for key, row in latest.items() if not never_started(row)}
+
+
 def child_store(folder, job, repo):
     """Persist one other repository's row inside its holder's receipt."""
     def store(entry):
@@ -1491,7 +1504,18 @@ def queue(args, permit=None, *, snapshot=None):
     routes, ready = {}, []
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
-        ready.append((number, card))
+        # A card whose last attempt started a worker is not new work: what it wrote, proved or failed
+        # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
+        # `grant_ready`. Only an explicit grant, a retry's, takes it.
+        key = f"{number}/{card}"
+        delivery = spent.get(key) if permit is None or key not in permit["cards"] else None
+        if delivery:
+            note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
+                    f"({delivery[0]} {delivery[1]})")
+            if note not in result["attention"]:
+                result["attention"].append(note)
+        else:
+            ready.append((number, card))
         if permit is None:
             routes[str(number), card] = route
         # Otto collects each plan's review signals before allocating starts.
@@ -1516,10 +1540,11 @@ def queue(args, permit=None, *, snapshot=None):
         # A `grant_ready` permit also takes every card the ready reader admits on the pass's plans.
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
                 and (permit is None or f"{number}/{card}" in permit["cards"]
-                     or permit.get("grant_ready") is True))
+                     or (permit.get("grant_ready") is True and delivery is None)))
 
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
     active = [r for r in local if r["status"] in ACTIVE]
+    spent = spent_deliveries(local)
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
@@ -1531,10 +1556,11 @@ def queue(args, permit=None, *, snapshot=None):
         result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
         return result
     if permit is not None and not permit["cards"] and permit.get("grant_ready") is not True and ready:
-        # An empty permit while READY cards wait is a lane fault, not a queue state (R70). Say so
-        # loudly; the pass itself still succeeds.
-        warning = f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): " + ", ".join(
-            f"{number}/{card}" for number, card in ready)
+        # An empty permit while READY cards wait is a lane fault to fix by granting (R70), but the pass itself
+        # still succeeds and execution proceeds.
+        warning = (f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): "
+                   + ", ".join(f"{number}/{card}" for number, card in ready)
+                   + "; execute proceeds, then grant these cards (R70)")
         result["attention"].append(warning)
         print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
     limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],

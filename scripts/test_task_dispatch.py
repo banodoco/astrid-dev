@@ -281,7 +281,8 @@ class TaskDispatchTests(unittest.TestCase):
 
         lines = self.empty_lane([142], [ready, [], []])
         permit = dict(self.permit, cards={})
-        warning = "EMPTY PERMIT: 3 READY cards not granted (R70): 142/PK-1, 142/PK-10, 142/PK-8"
+        warning = ("EMPTY PERMIT: 3 READY cards not granted (R70): 142/PK-1, 142/PK-10, 142/PK-8"
+                    "; execute proceeds, then grant these cards (R70)")
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             report = d.queue(self.args, permit)
@@ -310,6 +311,74 @@ class TaskDispatchTests(unittest.TestCase):
             code = d.main()
         saved = json.loads((self.args.state_dir / "passes" / "lane-sm.json").read_text())
         self.assertEqual((code, saved["exit"], out.getvalue().count("EMPTY PERMIT")), (0, 0, 1))
+
+    def test_a_spent_delivery_is_not_ready_for_an_empty_permit_or_grant_ready(self):
+        """Timeline Format 12/E1 and Steerable Motion EX-1/EX-2, 16 Dec: a READY card whose worker
+        already ran (receipt RECONCILE, task head pushed, review pending) was listed as READY but
+        not granted, and the lane held execute every pass."""
+        seen = []
+
+        def ready(ws, args):
+            seen[:] = [args.dispatch_filter(142, card, "N") for card in ("EX-1", "EX-2", "PK-1")]
+            return []
+
+        self.empty_lane([142], [ready, ready, ready, ready])
+
+        def attempt(holder, card):
+            return replace(self.job, holder=holder, spec=replace(self.spec, plan="142", card=card, lane="sm"))
+
+        state = self.args.state_dir
+        d.record(state, attempt("steerable-motion-142-EX-1-e1", "EX-1"), "RECONCILE", head_sha="b" * 40)
+        d.record(state, attempt("steerable-motion-142-EX-2-e1", "EX-2"), "BLOCKED")
+        spent = ["SPENT [142] EX-1: spent delivery awaiting review/reconcile: not new work "
+                 "(steerable-motion-142-EX-1-e1 RECONCILE)",
+                 "SPENT [142] EX-2: spent delivery awaiting review/reconcile: not new work "
+                 "(steerable-motion-142-EX-2-e1 BLOCKED)"]
+        permit = dict(self.permit, cards={})
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        # Only the clean card is warned of, as advisory; each spent delivery is named as not new work.
+        self.assertEqual(seen, [False, False, False])
+        warning = ("EMPTY PERMIT: 1 READY cards not granted (R70): 142/PK-1"
+                   "; execute proceeds, then grant these cards (R70)")
+        self.assertEqual(report["attention"], [*spent, warning])
+        self.assertEqual((report["candidates"], report["holds"]), ([], []))
+        self.assertEqual(err.getvalue(), warning + "; write a grant for every READY card\n")
+        # A later attempt that only claimed the card and expired unstarted is its latest receipt: new work.
+        d.record(state, attempt("steerable-motion-142-EX-2-e2", "EX-2"), "CLAIMED")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        self.assertEqual(report["attention"], [spent[0], (
+            "EMPTY PERMIT: 2 READY cards not granted (R70): 142/EX-2, 142/PK-1"
+            "; execute proceeds, then grant these cards (R70)")])
+        self.assertIn("write a grant for every READY card\n", err.getvalue())
+        # `grant_ready` never grants a spent delivery, so none is rerun; the clean cards are granted.
+        permit = self.grant_ready()
+        d.record(self.args.state_dir, self.job, "RECONCILE")
+        note = ("SPENT [125] RS1.18: spent delivery awaiting review/reconcile: not new work "
+                "(dependable-125-RS1.18-e1 RECONCILE)")
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {"125/RS1.19": self.DERIVED["125/RS1.19"],
+                                                 "125/RS1.22": self.DERIVED["125/RS1.18"]})
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.19", "RS1.22"])
+        self.assertEqual(report["skipped"], [])
+        # An explicit grant, a retry's, still takes the card and is not called a spent delivery.
+        retry = dict(self.DERIVED["125/RS1.18"], retry_after="dependable-125-RS1.18-e1")
+        report = d.queue(self.args, dict(permit, cards={"125/RS1.18": retry}))
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.18", "EMBER"), ("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], []))
+        # A receipt that only claimed a card is no spent delivery: that card is still granted.
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.19-e1",
+                                              spec=replace(self.spec, card="RS1.19")), "CLAIMED")
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
 
     def test_empty_queue_changed_permit_refuses(self):
         self.stub(d, "current")
@@ -2218,10 +2287,12 @@ class TaskDispatchTests(unittest.TestCase):
         report = d.tick(self.args)
         self.assertEqual(report["proofs"], [dict(status="READY-PROOF", proof_state="success")])
         self.assertEqual(poll.call_args.args[0].authority, job.authority)
-        # The card now has a holder: a later pass never grants it again; that needs an explicit retry.
+        # The card's delivery is spent: a later pass never grants it again, which needs an explicit
+        # retry. Its paths stay reserved against later writers.
         self.assertEqual(report["auto_granted"], {"125/RS1.19": self.DERIVED["125/RS1.19"]})
-        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="prior receipt exists, reconcile before retry"),
-                                             dict(task="125/RS1.22", reason="reserved path overlap")])
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        self.assertIn("SPENT [125] RS1.18: spent delivery awaiting review/reconcile: not new work "
+                      "(dependable-125-RS1.18-e1 PROOF_PENDING)", report["attention"])
         # An ordinary permit does not list the card, so it resumes nothing.
         poll.reset_mock()
         self.args.execute.write_text(json.dumps({k: v for k, v in permit.items() if k != "grant_ready"}))
