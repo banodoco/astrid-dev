@@ -52,7 +52,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 
 - **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
 - **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
-- **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No automatic fallback.
+- **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No other automatic fallback; the DeepSeek switch in [worker routes](#worker-routes) is the only authorised one.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
 - **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
@@ -75,7 +75,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. At most 4 open writers and 4 new starts per tick across all routes, subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 4 workers within the shared limits.
-- **Dispatch routes:** N on Muse Ember 1.1 Standard, X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
+- **Dispatch routes:** N on Muse Ember 1.1 Standard until the free window no longer fits a new start, then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
 - **Reviewer:** one independent reviewer per agreed review.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
@@ -86,7 +86,7 @@ Owner selection, 14 December 2026. Record the [actual bindings](../../../agent/s
 
 | Route | Work | How to run it |
 | --- | --- | --- |
-| N · 37 | Bounded implementation, inventories and checks | Ordinary pass with `muse-ember-1.1` Standard, Contributor off, clean HOME. |
+| N · 37 | Bounded implementation, inventories and checks | Muse Ember 1.1 Standard (`muse-ember-1.1`), Contributor off, clean HOME, until the free window no longer fits a new start; then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash`. |
 | X · 7 | EX-7, EX-4, PK-8, RT-3, SM-5, SM-8, SM-16 | Supervising parent runs GLM 5.4 via Modal with the [GLM runner](../../../scripts/glm_runner.py). |
 | S · 1 author | SM-2 reference contract | Use `codex exec` with `gpt-6.3-astra` at `medium`. Supervise the external pack checkout as described below. |
 | S · 5 reviews | 140 RS1 and one R per plan | Orchestrator starts fresh read-only `codex exec` reviews on `gpt-6.3-astra` at `medium` outside the author queue. Exclude authors and their helpers from reviewing their work. |
@@ -108,7 +108,7 @@ Give X and S authors and reviewers fresh Ember helpers for fact finding, mechani
 
 1. Check the current go, brief hash, expiry and card grants. Preflight the ordinary pass for N and eligible S authors and the supervised `--native-parent` pass for X with the same permit and state. Omit the shared Astra fallback and `--native-astra`. Keep reviews, landings and multi-repository changes out of automated author grants. For cross-repository cards, split into single-repository grants at reconciliation or supervise the same route directly with one recorded holder.
 2. Take each waiting handoff immediately. For X, pass its worktree, prompt file and holder label to `scripts/glm_runner.py run` with one shared ledger, approved ceiling and output file. Verify the returned model and settled charge. Relay the result to the original holder. Hold mismatches or uncertain charges for reconciliation.
-3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) blocks starts from 16 December 2026 at 07:14 UTC, including helpers. Verify that the entire granted duration fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. Verify the worker host enforces the longer of 45 minutes and the granted runtime before each start. Hold affected work pending renewed terms or an explicit route decision. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
+3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) ends new Muse starts from 16 December 2026 at 07:14 UTC, including helpers, once the entire granted duration no longer fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. From then, new N starts and Ember helpers use DeepSeek V4.1 Flash instead (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); verify the worker host enforces the longer of 45 minutes and the granted runtime before each Muse start. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
 
 **Astra execution.** Check the host model and effort before launch. The shared Astra route hardcodes xhigh for S. The explicit CLI binding above preserves medium for eligible authors. A normal interactive login alone does not configure this private provider route.
 
