@@ -49,10 +49,10 @@ Reserve capacity for due reviews first. Count live, unstarted and uncertain writ
 
 ```sh
 python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-astra "$MODEL" --preflight "$PERMIT" --limit 1
-python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1
+python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1 --detach
 ```
 
-Confirm the prepared card, scope and base before executing. Keep the executing process alive. Immediately read `--status` in a second terminal and identify this pass’s waiting native holder by lane, plan, card and base. Use a new short agent name. Take once.
+Confirm the prepared card, scope and base before executing. Started with `--detach`, the executing process outlives your turn and waits through the handoff. Immediately read `--status` in a second terminal and identify this pass’s waiting native holder by lane, plan, card and base. Use a new short agent name. Take once.
 
 ```sh
 python3 scripts/task_dispatch.py --state-dir "$STATE" --take-native "$HOLDER" --agent "$NAME"

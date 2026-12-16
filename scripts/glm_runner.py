@@ -545,7 +545,36 @@ def recover_command(ledger: Path, label: str = "") -> int:
 
 # --- CLI --------------------------------------------------------------------
 
+def child_command(script, args):
+    """The command that starts `script` again with `args` in a child process: this interpreter with the options
+    it was itself started with, then the script by absolute path, so the command holds from any working
+    directory. `sys.orig_argv` has those options before the script, and the script is followed there by exactly
+    what `sys.argv` holds: `python3 -W ignore script.py` gives `-W ignore`. An interpreter whose command line
+    does not end in `sys.argv` gives none."""
+    original = list(getattr(sys, "orig_argv", None) or [])
+    at = len(original) - len(sys.argv)  # Where in `original` the script is.
+    return [sys.executable, *(original[1:at] if 0 < at < len(original) else []),
+            str(Path(script).resolve()), *args]
+
+
+def detached_run(args, argv):
+    """`--detach`: the same command again with `--detached`, in a session of its own with its output in a log
+    beside the ledger. Returns at once with one JSON line naming the runner's PID and its log. The attempt
+    then runs and settles as one started in the foreground does, and outlives the turn whose tool call
+    started it: a harness that ends that call kills its process tree, not a session of its own."""
+    logs = args.ledger.with_name(args.ledger.name + ".logs")
+    logs.mkdir(parents=True, exist_ok=True)
+    log = logs / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}.log"
+    with open(log, "a", encoding="utf-8") as output:
+        child = subprocess.Popen(child_command(__file__, [*argv, "--detached"]),
+                                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+    print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    command = sys.argv[1:] if argv is None else list(argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -566,6 +595,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--omp", default="omp")
     run.add_argument("--allow-uncertain", action="append", default=[], metavar="ATTEMPT_ID")
     run.add_argument("--owner-authority", default="", help="Recorded owner authorization reference")
+    run.add_argument("--detach", action="store_true",
+                     help="start the attempt in a session of its own and return at once with one JSON line naming "
+                          "its PID and log, so the attempt outlives the turn that ran this command")
+    run.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The run --detach started.
 
     status = sub.add_parser("status", help="Print ledger totals")
     status.add_argument("--ledger", type=Path, required=True)
@@ -580,7 +613,10 @@ def main(argv: list[str] | None = None) -> int:
     dead.add_argument("--ledger", type=Path, required=True)
     dead.add_argument("--label", default="", help="Only the attempts of this holder")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(command)
+    if args.command == "run" and args.detach and not args.detached:
+        # A run started with --detached keeps --detach on its command line and is itself the detached run.
+        return detached_run(args, command)
     if args.command == "status":
         data = json.loads(args.ledger.read_text()) if args.ledger.exists() else {}
         print(json.dumps(ledger_totals(data), indent=2))

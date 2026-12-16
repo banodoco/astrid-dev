@@ -18,13 +18,15 @@ The default is GLM. Choose `--route glm`, `--route deepseek-flash`, `--route kim
 python3 scripts/glm_runner.py run \
   --worktree <isolated worktree> --prompt-file <task start message> \
   --ledger <lane ledger file> --ceiling <lane USD cap> --label <holder> \
-  --output <final message file> --events <raw event file>
+  --output <final message file> --events <raw event file> --detach
 python3 scripts/glm_runner.py status --ledger <lane ledger file>
 python3 scripts/glm_runner.py reconcile --ledger <lane ledger file> --attempt <id> --charge <USD> --note <bill reference>
 python3 scripts/glm_runner.py recover --ledger <lane ledger file>
 ```
 
-Exit codes: `0` success, `1` the agent failed (charge settled), `3` refused by the ledger before launch, `4` charge uncertain, `128 + <signal number>` when a stop signal ended the attempt (charge uncertain). A signal the runner inherits as ignored stays so, as `nohup` leaves SIGHUP: a hangup then does not end the attempt.
+Exit codes of a run: `0` success, `1` the agent failed (charge settled), `3` refused by the ledger before launch, `4` charge uncertain, `128 + <signal number>` when a stop signal ended the attempt (charge uncertain). A signal the runner inherits as ignored stays so, as `nohup` leaves SIGHUP: a hangup then does not end the attempt.
+
+Workers must outlive your turn: always pass `--detach` to execute passes and `glm_runner run`. A harness that ends a tool call kills the process tree that ran it, and with it a runner started in the foreground and its omp worker. `--detach` starts the run in a session of its own and returns at once with exit 0 and one JSON line, `{"detached": true, "pid": <runner>, "log": <file beside the ledger, in `<ledger>.logs`>}`. The attempt then reserves, runs, settles and writes its exit record exactly as a foreground one does. The run's summary line and exit code, and any `REFUSED`, `STOPPED` or `HOLD` message, are in that log; the ledger row and the exit record are where they always were.
 
 ## Ledger and reservations
 
