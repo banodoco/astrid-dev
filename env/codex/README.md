@@ -10,6 +10,28 @@ Replace the entire field with this single command. It includes diagnostics. Save
 bash /workspace/astrid-dev/env/codex/install.sh
 ```
 
+## Optional Qwen4 for OMP
+
+Set `MODAL_QWEN4_BASE_URL` in the Cloud install environment to the shared
+[Qwen4 Model API](https://modal.com/library/qwen/qwen4-35b-a3b) service URL
+(HTTPS on `modal.direct`, with or without `/v1`). Supply `MODAL_PROXY_TOKEN`
+to the worker at runtime. Keep both values outside Git.
+
+The Codex installer manages the `modal-qwen4` entry in
+`/workspace/modal-omp/models.yml` (JSON syntax). It preserves other providers
+and skips the catalog when the URL is unset. It does not provision endpoints
+or change dispatcher routes. To refresh just this entry and check OMP discovery
+in an existing workspace with the URL set, run
+
+```bash
+python3 /workspace/astrid-dev/env/codex/qwen_catalog.py /workspace
+export PI_CODING_AGENT_DIR=/workspace/modal-omp
+omp models modal-qwen4
+omp --no-session --no-tools --no-context-files --model modal-qwen4/Qwen/Qwen4-35B-A3B -p "Reply only QWEN_OK"
+```
+
+The last command sends a billable test request.
+
 ## Start skill
 
 Paste this text into the separate Start skill field. It handles connection retries before the checkout is accessible. The [Cloud instructions](start.md) then load the [shared machine launch prompt](../launch.md).
