@@ -57,6 +57,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Roles
 
 - **Orchestrator:** accountable for Plans 135 and 30 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may verify-and-close an issue whose fixed check passes on the release branch, and split a row that spans repositories. It may route an owned or cause-class issue to its existing owner with a reason.
+- **Execution mode:** direct — the orchestrator holds the manager duties for Plans 135 and 30 itself; there is no separate manager.
 - **Plan boards:** Both plans report on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
 - **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per [review](../../../agent/roles/manager/review.md), never an author of the work reviewed.

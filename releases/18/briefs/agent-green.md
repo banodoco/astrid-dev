@@ -63,6 +63,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 ## Roles
 
 - **Orchestrator:** accountable for Plan 91 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may: cut and merge forward the plan branch; dispatch hosted runs within the pause rule; ratchet the ceiling down; split or re-route a card; move a card between Phases 1 and 2 as the held-file list changes; and edit Plan 91's records.
+- **Execution mode:** direct — the orchestrator holds the manager duties for Plan 91 itself; there is no separate manager.
 - **Plan boards:** Plan 91 uses the lane board; mailbox #1826 takes no new work.
 - **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per batch and per [review](../../../agent/roles/manager/review.md) row, never an author of the work reviewed.
