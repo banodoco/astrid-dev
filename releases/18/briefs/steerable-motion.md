@@ -67,7 +67,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 
 ## Roles
 
-- **Orchestrator:** accountable for all four plans and the shared candidate.
+- **Orchestrator:** accountable for all four plans and the shared candidate. It is the task merge authority for its cards, at least the records-only astrid-dev cards: it may merge tasks into their plan branch by [close a task](../../../agent/shared/workstreams/close-task.md) (`task close --as orchestrator`), and close a records-only astrid-dev card on its merged main records PR the same way.
 - **Plan board, Plan 141:** https://github.com/banodoco/astrid-dev/issues/4870
 - **Plan board, Plan 142:** https://github.com/banodoco/astrid-dev/issues/4871
 - **Plan board, Plan 143:** https://github.com/banodoco/astrid-dev/issues/4872
