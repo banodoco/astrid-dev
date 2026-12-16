@@ -637,6 +637,118 @@ class GlmRunnerTests(unittest.TestCase):
                           for a in self.attempts()}, {"SIGTERM", "SIGHUP"})
         self.assertEqual(self.totals(), dict(settled=0.0, reserved=20.0, uncertain=sorted(self.attempts())))
 
+    def gated_omp(self, gate, worker):
+        """A fake omp that needs nothing from this test's process, for a runner started as a real child
+        process (which inherits none of the patches): it names its PID in `worker`, waits for `gate`
+        and then succeeds."""
+        script = self.tmp / "omp-gated"
+        script.write_text("#!/usr/bin/env python3\nimport json, os, time\nfrom pathlib import Path\n"
+                          "agent = Path(os.environ['PI_CODING_AGENT_DIR'])\n"
+                          "provider, = json.loads((agent / 'models.yml').read_text())['providers'].values()\n"
+                          f"Path({str(worker)!r}).write_text(str(os.getpid()))\n"
+                          f"while not Path({str(gate)!r}).exists():\n"
+                          "    time.sleep(0.05)\n"
+                          "usage = {'input': 1000, 'output': 2000, 'cacheRead': 4000, 'cacheWrite': 0}\n"
+                          "msg = {'role': 'assistant', 'model': provider['models'][0]['id'],\n"
+                          "       'content': [{'type': 'text', 'text': 'COMMIT a.txt'}], 'usage': usage}\n"
+                          "print(json.dumps({'type': 'session', 'id': 's'}))\n"
+                          "print(json.dumps({'type': 'message_end', 'message': msg}))\n")
+        script.chmod(0o755)
+        return script
+
+    def detached(self, omp, label):
+        """The arguments of one `run ... --detach` of the fake `omp`, and the files its gate and worker name."""
+        gate, worker = self.tmp / f"gate-{label}", self.tmp / f"worker-{label}.json"
+        return gate, worker, ["run", "--worktree", str(self.worktree), "--prompt-file", str(self.prompt),
+                              "--ledger", str(self.ledger), "--ceiling", "100", "--label", label,
+                              "--output", str(self.tmp / f"final-{label}.txt"), "--omp", str(omp),
+                              "--timeout", "60", "--detach"]
+
+    def stop_detached(self, pid, worker):
+        """End a detached runner under test and its worker when a failed assertion left them running."""
+        def stop():
+            pids = [pid] + ([int(worker.read_text())] if worker.exists() else [])
+            for p in pids:
+                if p and glm_runner.liveness(glm_runner.process_identity(p)) == glm_runner.ALIVE:
+                    os.kill(p, SIGKILL)
+        self.addCleanup(stop)
+
+    def assert_detached(self, line, label):
+        """The one line a `--detach` command prints: the runner's PID and its log beside the ledger."""
+        launched = json.loads(line)
+        self.assertEqual(set(launched), {"detached", "pid", "log"})
+        self.assertIs(launched["detached"], True)
+        self.assertEqual(Path(launched["log"]).parent,
+                         (self.ledger.with_name(self.ledger.name + ".logs")).resolve())
+        self.stop_detached(launched["pid"], self.tmp / f"worker-{label}.json")
+        return launched
+
+    def settled_detached(self, launched, label):
+        """Wait for the detached attempt to end, and check it left what any attempt leaves: a settled charge,
+        an exit record, its final message and the run's summary in its log."""
+        attempt, = [a for a, row in self.attempts().items() if row["label"] == label]
+        self.wait_for(lambda: glm_runner.exit_record(self.ledger, attempt).exists(), "no exit record")
+        row = self.attempts()[attempt]
+        self.assertEqual((row["state"], row["charge"]), ("settled", 0.0158))
+        record = json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+        self.assertEqual((record["attempt"], record["exit"], record["timed_out"]), (attempt, 0, False))
+        self.assertEqual((self.tmp / f"final-{label}.txt").read_text(), "COMMIT a.txt")
+        summary, = [line for line in Path(launched["log"]).read_text().splitlines() if line.startswith("{")]
+        self.assertEqual(json.loads(summary)["exit_record"], str(glm_runner.exit_record(self.ledger, attempt)))
+
+    def test_a_detached_run_returns_at_once_and_then_ends_like_any_other_run(self):
+        """`--detach` is the launchers' way out of the orchestrator's process tree: the command prints its
+        runner's PID and log and exits 0 while the attempt has hardly begun. The run itself then reserves,
+        settles and writes its exit record exactly as a foreground one does."""
+        gate, worker, argv = self.detached(self.gated_omp(self.tmp / "gate-first", self.tmp / "worker-first.json"),
+                                           "first")
+        out = subprocess.run([sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), *argv],
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        self.assertEqual(out.stdout.count("\n"), 1)  # One line, while omp still waits for its gate.
+        launched = self.assert_detached(out.stdout, "first")
+        self.wait_for(worker.exists, "omp never started under the detached runner")
+        attempt, = [a for a, row in self.attempts().items() if row["label"] == "first"]
+        row = self.attempts()[attempt]
+        self.assertEqual(row["state"], "reserved")
+        self.assertEqual(row["runner"]["pid"], launched["pid"])
+        self.assertEqual(row["worker"], glm_runner.process_identity(int(worker.read_text())))
+        self.assertEqual(glm_runner.liveness(row["runner"]), glm_runner.ALIVE)
+        self.assertFalse(glm_runner.exit_record(self.ledger, attempt).exists())
+        self.assertFalse((self.tmp / "final-first.txt").exists())
+        gate.touch()
+        self.settled_detached(launched, "first")
+        self.wait_for(lambda: self.gone(row["runner"]), "the detached runner outlived its attempt")
+
+    def test_a_detached_runner_survives_its_parents_process_group_being_killed(self):
+        """A harness ends a tool call by killing the process group that ran it. A runner started with
+        `--detach` is in a session of its own: killing that group, with the command that started the
+        runner in it, leaves the attempt running, and it settles and records its exit as usual."""
+        gate, worker, argv = self.detached(self.gated_omp(self.tmp / "gate-group", self.tmp / "worker-group.json"),
+                                           "group")
+        # The session leader stands for the orchestrator's shell: it runs the --detach command in its
+        # own process group and stays in it afterwards.
+        leader = subprocess.Popen([sys.executable, "-c", (
+            "import subprocess, sys, time\n"
+            f"out = subprocess.run([sys.executable, {str(SCRIPTS_DIR / 'glm_runner.py')!r}, *{argv!r}],\n"
+            "                       capture_output=True, text=True)\n"
+            "print(out.returncode, out.stdout.strip(), out.stderr.strip(), sep='\\n', flush=True)\n"
+            "time.sleep(120)\n")], stdout=subprocess.PIPE, text=True, env=os.environ.copy(),
+            start_new_session=True)
+        self.addCleanup(leader.kill)
+        code, line, err = [leader.stdout.readline().strip() for _ in range(3)]
+        self.assertEqual((code, err), ("0", ""))
+        launched = self.assert_detached(line, "group")
+        self.wait_for(worker.exists, "omp never started under the detached runner")
+        self.assertEqual(os.getpgid(leader.pid), leader.pid)
+        os.killpg(leader.pid, SIGKILL)
+        self.assertEqual(leader.wait(timeout=20), -SIGKILL)
+        runner = next(row["runner"] for row in self.attempts().values() if row["label"] == "group")
+        self.assertEqual(glm_runner.liveness(runner), glm_runner.ALIVE)
+        gate.touch()
+        self.settled_detached(launched, "group")
+        self.wait_for(lambda: self.gone(runner), "the detached runner outlived its attempt")
+
     def test_an_open_reservation_without_a_runner_is_left_for_a_hand_reconcile(self):
         """Attempts reserved before a reservation named its runner cannot be judged: `recover`
         settles none of them and names each with the command that settles it by hand."""

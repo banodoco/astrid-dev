@@ -2586,10 +2586,25 @@ def receipts(folder):
             if isinstance(row, dict) and isinstance(row.get("holder"), str) and isinstance(row.get("status"), str)]
 
 
+def pass_record(args):
+    """The pass record of this pass's scope under the state directory: `lane-<lane>` or `plan-<plan>`."""
+    name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
+    return args.state_dir / "passes" / (name + ".json")
+
+
 def pass_records(folder):
     """Completed passes: `scope` names `lane-<lane>` or `plan-<plan>`, `finished` its end."""
     return [row for row in state_json(folder)
             if isinstance(row, dict) and isinstance(row.get("scope"), str) and isinstance(row.get("finished"), str)]
+
+
+def detached_passes(folder):
+    """Each pass record naming a detached pass that has not written its result, with that pass's `state`
+    (`alive`, `gone` or `unknown`). A detached pass records its own process under `detached` when it is
+    admitted and replaces the record when it ends, so a later reader verifies whether it still runs."""
+    return [dict(row, detached=dict(row["detached"], state=modal.liveness(row["detached"])))
+            for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("scope"), str) and isinstance(row.get("detached"), dict)]
 
 
 def binding_path(folder, holder):
@@ -2904,6 +2919,12 @@ def tick(args):
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if getattr(args, "detached", False):
+            # A detached pass names its own process in its pass record as soon as it is admitted. The last
+            # complete result stays there until this pass writes its own, and `detached` goes with it.
+            target = pass_record(args)
+            previous = json.loads(target.read_text()) if target.exists() else {}
+            save(target, dict(previous, scope=target.stem, detached=modal.runner_identity()))
         raw = (args.execute or args.preflight).read_bytes()
         current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
@@ -3068,6 +3089,31 @@ def _positive_int(text):
     return value
 
 
+def detach(args):
+    """`--detach`: this command again with `--detached`, in a session of its own, started from ROOT with its
+    output in a log under the state directory. Returns at once with one JSON line naming the pass's PID and
+    its log. The pass then runs as one started in the foreground does (admission lock, claims, receipts and
+    workers) and outlives the turn whose tool call started it: a harness that ends that call kills its
+    process tree, not a session of its own."""
+    passes = args.state_dir / "passes"
+    passes.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log = passes / f"{pass_record(args).stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
+    # The same interpreter options, script and arguments. The script and each path argument that is relative
+    # are given again as absolute ones, since the pass runs from ROOT: argparse keeps an option's last value.
+    original = list(getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv])
+    script = next((i for i, token in enumerate(original[1:], 1) if not token.startswith("-")), None)
+    if script and not Path(original[script]).is_absolute() and Path(original[script]).is_file():
+        original[script] = str(Path.cwd() / original[script])
+    for option, value in (("--execute", args.execute), ("--state-dir", args.state_dir), ("--base-dir", args.base_dir)):
+        if not value.is_absolute():
+            original += [option, str(Path.cwd() / value)]
+    with open(log, "a", encoding="utf-8") as output:
+        child = subprocess.Popen([sys.executable, *original[1:], "--detached"], cwd=ROOT, stdin=subprocess.DEVNULL,
+                                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope_args = parser.add_mutually_exclusive_group(required=True)
@@ -3100,6 +3146,10 @@ def main():
     parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
     parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
                         help="the card's original proof grant, for --bind-proof")
+    parser.add_argument("--detach", action="store_true",
+                        help="with --execute: start the pass in a session of its own and return at once with one JSON "
+                             "line naming its PID and log, so its workers outlive the turn that ran this command")
+    parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
     if args.bind_proof:
         if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
@@ -3122,6 +3172,8 @@ def main():
         parser.error("--status only reads local state")
     if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
         parser.error("--native-parent requires a lane or plan pass without --native-astra")
+    if args.detach and not args.execute:
+        parser.error("--detach belongs to an execute pass")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
@@ -3138,12 +3190,17 @@ def main():
                     row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
                 if row["status"] == "RUNNING" and (state := runner_state(row)) != "alive":
                     row["runner"] = state
-            report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows)}
+            report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
+                      "detached": detached_passes(passes)}
         elif args.inspect:
             report = inspect_scope(args)
         elif args.bind_proof:
             report = bind_proof(args)
         else:
+            # A pass started with --detached keeps --detach on its command line and is itself the detached
+            # pass: it never starts another.
+            if args.detach and not args.detached:
+                return detach(args)
             # Read before the pass runs: a malformed value must not fail a pass that has already
             # run, and a pass warns about it once, here.
             done = refresh_count()
@@ -3162,6 +3219,10 @@ def main():
         # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
         # pass: the next one retries, and the last complete pass record stays.
         print(json.dumps({"deferred": str(exc), **refreshed(done)}))
+        if getattr(args, "detached", False):
+            # A detached pass that wrote no result leaves its record as the last complete pass's.
+            target = pass_record(args)
+            save(target, {k: v for k, v in json.loads(target.read_text()).items() if k != "detached"})
         return 0
     except Exception as exc:
         # A failed pass names the checkout it ran on too, so a scheduler re-snapshots it as well.
@@ -3170,9 +3231,9 @@ def main():
     for line in refusal_lines(report.get("skipped", ())):
         print(line, file=sys.stderr, flush=True)
     if args.execute:
-        name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
-        save(passes / (name + ".json"),
-             dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
+        target = pass_record(args)
+        save(target,
+             dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                   **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
                                             "integrations", "auto_granted", "recovered", "controller") if k in report}))
     print(json.dumps(report, indent=2))

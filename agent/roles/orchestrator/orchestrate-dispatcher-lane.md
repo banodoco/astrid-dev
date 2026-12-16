@@ -26,7 +26,7 @@ Apply the [orchestrator’s dependency and escalation checks](../orchestrator.md
 | Recover a reservation or native handoff | `--status` | All local receipts and waiting handoffs. Verify the actual process, branch, board and CI. |
 | Explain the next admission or hold | `--lane <lane>` | Live queue preview. Does not verify a permit or start work. |
 | Verify a proposed pass | `--lane <lane> --preflight <permit>` | Authorized host only. May lock and refresh the checkout. An empty queue can return before authorization checks. |
-| First authorized batch | `--lane <lane> --execute <permit> --limit 1` | Can change records and launch or integrate work. Check receipts even on exit zero. Follow [Launch the queue](#launch-the-queue). |
+| First authorized batch | `--lane <lane> --execute <permit> --limit 1 --detach` | Can change records and launch or integrate work. Returns at once; the pass runs on in a session of its own. Check receipts and the pass record even on exit zero. Follow [Launch the queue](#launch-the-queue). |
 
 ## Procedure
 

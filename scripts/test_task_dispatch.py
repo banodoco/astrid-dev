@@ -529,6 +529,93 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((code, out["error"]), (2, "need current dispatcher, brief, activation reference and unexpired permission"))
         self.assertEqual(saved["exit"], 2)
 
+    def test_detach_starts_the_same_command_again_in_a_session_of_its_own(self):
+        """`--detach` only launches: the same command again with `--detached`, run from ROOT in a new session
+        with its output in a log under the state directory. It returns before any pass runs, and a relative
+        path reaches the pass as an absolute one. The native-parent execute pass launches the same way."""
+        relative = os.path.relpath(self.args.state_dir)
+        script = str(Path(d.__file__).resolve())
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir", relative,
+                "--base-dir", str(self.args.base_dir), "--limit", "1", "--detach"]
+        tick = self.stub(d, "tick")
+        out = io.StringIO()
+        with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch("subprocess.Popen") as popen, contextlib.redirect_stdout(out):
+            popen.return_value.pid = 4242
+            self.assertEqual(d.main(), 0)
+        command, options = popen.call_args.args[0], popen.call_args.kwargs
+        self.assertEqual(command, [sys.executable, "-BW", script, *argv[1:], "--state-dir",
+                                    str(Path.cwd() / relative), "--detached"])
+        self.assertEqual((options["cwd"], options["start_new_session"]), (d.ROOT, True))
+        self.assertEqual((options["stdin"], options["stderr"]), (subprocess.DEVNULL, subprocess.STDOUT))
+        log = Path(options["stdout"].name)
+        self.assertEqual((log.parent.resolve(), log.read_text()), ((self.args.state_dir / "passes").resolve(), ""))
+        self.assertEqual(out.getvalue(), json.dumps(dict(detached=True, pid=4242, log=str(log.resolve()))) + "\n")
+        tick.assert_not_called()
+        self.assertEqual(os.listdir(self.args.state_dir), ["passes"])  # No admission lock and no pass record.
+        for name, flags in (("plan-125", ["--plan", "125", "--native-parent"]),
+                            ("lane-tf", ["--lane", "tf", "--native-astra", "gpt-6.3-astra"])):
+            argv = ["task_dispatch.py", *flags, "--execute", str(self.args.execute), "--state-dir",
+                    str(self.args.state_dir), "--detach"]
+            with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, script, *argv[1:]]), \
+                    patch("subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
+                popen.return_value.pid = 4243
+                self.assertEqual(d.main(), 0)
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args[0], [sys.executable, script, *argv[1:], "--detached"])
+            self.assertTrue(Path(popen.call_args.kwargs["stdout"].name).name.startswith(name + "-"))
+        # Nothing but an execute pass detaches.
+        err = io.StringIO()
+        argv = ["task_dispatch.py", "--plan", "125", "--preflight", str(self.args.execute), "--detach"]
+        with patch("sys.argv", argv), patch("subprocess.Popen") as popen, \
+                contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            d.main()
+        self.assertIn("--detach belongs to an execute pass", err.getvalue())
+        popen.assert_not_called()
+
+    def test_a_detached_execute_returns_at_once_and_its_pass_completes_after_it_exits(self):
+        """A harness ends a tool call by killing the process tree that ran it, and with it every worker a pass
+        ran in its own process. `--detach` returns before any pass runs. The pass, in a session of its own, is
+        then admitted, names itself in its pass record and completes once that command has exited."""
+        release, config = self.args.base_dir / "release", self.args.base_dir / "detached.json"
+        config.write_text(json.dumps(dict(state_dir=str(self.args.state_dir), base_dir=str(self.args.base_dir),
+                                          release=str(release), report=self.report, holder=self.job.holder)))
+        launcher = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--detached-pass", str(config),
+                                   "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                                   str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detach"],
+                                  capture_output=True, text=True, timeout=120)
+        # The command has exited. Its one line names the pass it started and the log that pass writes to.
+        self.assertEqual((launcher.returncode, launcher.stderr), (0, ""))
+        launched, = [json.loads(line) for line in launcher.stdout.splitlines()]
+        self.assertEqual((set(launched), launched["detached"], Path(launched["log"]).parent),
+                          ({"detached", "pid", "log"}, True, self.args.state_dir / "passes"))
+        child = d.modal.process_identity(launched["pid"])
+        self.addCleanup(self.stop, child)
+        record = self.args.state_dir / "passes" / "plan-125.json"
+        self.wait_until(lambda: record.exists() and "detached" in json.loads(record.read_text()))
+        running = json.loads(record.read_text())
+        self.assertEqual((running["scope"], running["detached"]), ("plan-125", child))
+        self.wait_until(lambda: [r["status"] for r in d.receipts(self.args.state_dir)] == ["CLAIMED"])
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["runner"], child)  # Written by the detached pass itself, in its own session.
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(self.args.state_dir)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(json.loads(out.getvalue())["detached"], [dict(running, detached=dict(child, state="alive"))])
+        release.touch()
+        self.wait_until(lambda: "finished" in json.loads(record.read_text()))
+        finished = json.loads(record.read_text())
+        self.assertEqual((finished["scope"], finished["exit"], "error" in finished), ("plan-125", 0, False))
+        self.assertNotIn("detached", finished)  # The pass wrote its result: no detached pass is open any more.
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual((receipt["status"], receipt["runner"], receipt["head_sha"]), ("READY-PROOF", child, "b" * 40))
+        report = json.loads(Path(launched["log"]).read_text())  # The pass's own output, where the launcher sent it.
+        self.assertEqual(report["results"], [dict(status="READY-PROOF", card="RS1.18")])
+        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
+        # A later --status lists no detached pass any more.
+        self.assertEqual(d.detached_passes(self.args.state_dir / "passes"), [])
+
     def test_failed_board_delivery_preserves_proof_for_parent(self):
         self.stub(d, "check_holder")
         self.stub(d.runner, "run_card", {"status": "READY-PROOF", "post_failed": True, "run_id": 45})
@@ -1127,6 +1214,28 @@ class TaskDispatchTests(unittest.TestCase):
         d.os.environ.pop(d.REFRESH_ENV)
         d.current_or_refresh(self.args.execute.read_bytes())
         c.execs.assert_not_called()
+
+    def test_a_detached_pass_that_defers_leaves_the_last_complete_pass_record(self):
+        """A detached pass names itself in its pass record when it is admitted. One that then defers wrote no
+        result: its name goes again, and `--status` does not report a pass that is gone as if it had died."""
+        c = self.controller()
+        before = c.head()
+        c.land("first landing")
+        last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0)
+        receipt = self.args.state_dir / "passes" / "lane-tf.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps(last))
+        argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detached"]
+        env = {d.REFRESH_ENV: str(d.REFRESH_LIMIT),
+               d.REFRESH_PERMIT_ENV: d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()}
+        out = io.StringIO()
+        with patch.dict(d.os.environ, env), patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertIn("deferred", json.loads(out.getvalue()))
+        self.assertEqual(json.loads(receipt.read_text()), last)
+        self.assertEqual(d.detached_passes(receipt.parent), [])
+        self.assertEqual(c.head(), before)
 
     def test_a_refreshed_pass_reports_the_controller_it_ran_on(self):
         """Timeline Fit, 16 Dec 2026: the supervisor's controller-hash guard paused on the fast-forward
@@ -3308,5 +3417,30 @@ class CleanForwardTests(unittest.TestCase):
             d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
 
 
+def detached_pass(config_path):
+    """The pass that `test_a_detached_execute_returns_at_once_and_its_pass_completes_after_it_exits` launches
+    with --detach. This file stands in for task_dispatch.py on that pass's command line, since a real child
+    process inherits none of the stubs a pass runs under in a test. The launcher's command line is the
+    pass's own with this flag and the config in front of it, and `--detached` added."""
+    config = json.loads(Path(config_path).read_text())
+    sys.argv = [sys.argv[0], *sys.argv[3:]]
+    job = d.Job(fixtures.EmberRunnerTests()._spec(), config["holder"], "muse", d.runner.DEFAULT_MODEL, None, ("docs/a",))
+    for name, value in (("current", None), ("queue", config["report"]), ("prepare", job), ("claim", "progress-url")):
+        patch.object(d, name, return_value=value).start()
+    release = Path(config["release"])
+
+    def run_one(job, state_dir, base_dir, **_):
+        deadline = time.monotonic() + 300
+        while not release.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        d.record(state_dir, job, "READY-PROOF", head_sha="b" * 40, run_id=45)
+        return dict(status="READY-PROOF", card=job.spec.card)
+
+    patch.object(d, "run_one", side_effect=run_one).start()
+    return d.main()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--detached-pass"]:
+        raise SystemExit(detached_pass(sys.argv[2]))
     unittest.main()
