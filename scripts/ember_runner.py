@@ -1256,6 +1256,10 @@ class _WorkerBlocked(Exception):
     """A safe, local reason for refusing to publish the worker's result."""
 
 
+class _StartRefused(_WorkerBlocked):
+    """A refusal before the start acknowledgement: no worker started, so nothing is posted."""
+
+
 def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
     if allowed and any(not any(p == a or p.startswith(a + "/") for a in allowed) for p in paths):
         raise _WorkerBlocked("worker changed a path outside the authorized scope")
@@ -1380,28 +1384,36 @@ def _fetch_card_origin(base_git: list[str], deadline: float, spec: CardSpec) -> 
     _fetch_origin(base_git, deadline, "" if records_proof_route(spec.repo) else spec.plan_branch)
 
 
-def _run_deepseek_flash(worktree: Path, prompt_text: str, holder: str, binding: dict,
-                        timeout: int, events_path: Path, *, model: str) -> tuple[int | None, str]:
-    """One DeepSeek Flash attempt through the Modal OMP harness, inside its ledger.
+def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
+    """The attempt ID of one DeepSeek Flash reservation in its Modal ledger.
 
-    Returns (exit code, final text). Every guard of ``scripts/glm_runner.py``
-    applies: the reserve refuses before launch, a missing key or endpoint
-    fails closed with nothing spent, and an uncertain charge blocks the card
-    until the ledger is reconciled.
+    ``run_card`` reserves here before it acknowledges the start, so a refusal
+    (an uncertain charge, the ceiling) launches no worker and leaves the holder
+    unstarted on the board. A missing key or endpoint reserves and spends nothing.
     """
-    base_url = binding.get("base_url") or modal.default_base_url("deepseek-flash")
-    if not base_url:
-        raise _WorkerBlocked("missing catalog endpoint for the DeepSeek Flash route")
+    if not (binding.get("base_url") or modal.default_base_url("deepseek-flash")):
+        raise _StartRefused("missing catalog endpoint for the DeepSeek Flash route")
     try:
-        _, result = modal.run_with_ledger(
-            worktree, prompt_text, base_url, model, timeout,
+        return modal.reserve_attempt(
             Path(binding["ledger"]), float(binding["ceiling"]),
-            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder,
-            route="deepseek-flash", events_path=events_path)
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash")
     except modal.LedgerRefused as exc:
-        raise _WorkerBlocked(f"DeepSeek Flash ledger refused: {exc}") from exc
+        raise _StartRefused(f"DeepSeek Flash ledger refused: {exc}") from exc
     except RuntimeError as exc:
-        raise _WorkerBlocked(str(exc)) from exc
+        raise _StartRefused(str(exc)) from exc
+
+
+def _run_deepseek_flash(worktree: Path, prompt_text: str, binding: dict, timeout: int,
+                        events_path: Path, *, model: str, attempt: str) -> tuple[int | None, str]:
+    """One reserved DeepSeek Flash attempt (`_reserve_deepseek_flash`) through the Modal
+    OMP harness, run and settled inside its ledger.
+
+    Returns (exit code, final text). An uncertain charge blocks the card until the
+    ledger is reconciled.
+    """
+    result = modal.run_attempt(
+        worktree, prompt_text, binding.get("base_url") or modal.default_base_url("deepseek-flash"),
+        model, timeout, Path(binding["ledger"]), attempt, route="deepseek-flash", events_path=events_path)
     if result.charge is None:
         raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
                              "before the next attempt")
@@ -1583,9 +1595,21 @@ def run_card(
                 cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
                               "-c", "shell_environment_policy.ignore_default_excludes=true"]
             stdin = prompt_file.read_text(encoding="utf-8")
+        attempt = None
+        if provider == "deepseek-flash":
+            # The ledger reserves before the start acknowledgement: a refused reserve starts no
+            # worker, and a holder acknowledged as started with none could never start again.
+            attempt = _reserve_deepseek_flash(holder, modal_binding)
         if on_start:
             stage = "start acknowledgement"
-            on_start(base_sha)
+            try:
+                on_start(base_sha)
+            except BaseException:
+                if attempt is not None:
+                    # Nothing was launched under the reservation, so it cost nothing.
+                    modal.settle(Path(modal_binding["ledger"]), attempt, 0.0, None,
+                                 note="start acknowledgement failed; nothing was launched")
+                raise
             stage = f"{provider} exec"
         if native_handoff:
             awaiting_agent = True
@@ -1600,8 +1624,8 @@ def run_card(
             response.write_text(message, encoding="utf-8")
         elif provider == "deepseek-flash":
             exit_code, final_text = _run_deepseek_flash(
-                worktree_path, prompt_file.read_text(encoding="utf-8"), holder, modal_binding,
-                timeout_seconds, prompt_dir / "deepseek-events.jsonl", model=model)
+                worktree_path, prompt_file.read_text(encoding="utf-8"), modal_binding,
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl", model=model, attempt=attempt)
             response.write_text(final_text, encoding="utf-8")
             steps = 1 if final_text else 0
             if exit_code:
@@ -1743,6 +1767,12 @@ def run_card(
         if result["status"] == "RECONCILE":
             return result
         return publish_result(spec, result, no_post, before_post)
+    except _StartRefused as exc:
+        # No worker started and nothing was acknowledged, so nothing is posted: a BLOCKED from a
+        # holder that never started would end its reservation's unstarted state on the board, and
+        # no later pass could start it under that reservation.
+        return dict(status="BLOCKED", reason=str(exc), steps=steps, head_sha=head_sha, base_sha=base_sha,
+                    elapsed_seconds=round(time.monotonic() - start_time, 1))
     except _WorkerBlocked as exc:
         reason = str(exc)
     except subprocess.TimeoutExpired:

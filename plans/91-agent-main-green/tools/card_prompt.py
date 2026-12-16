@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the worker prompt for one Plan 91 card (route N, Muse), as Markdown.
+"""Build the worker prompt for one Plan 91 card (route N: Muse Ember, then DeepSeek Flash), as Markdown.
 
     python3 -I card_prompt.py --card card.json [--worktree PATH] [--attempt N] [--prior verdict.json ...]
 
@@ -197,7 +197,7 @@ FIX_TAIL = """
 
 - Never push, open a pull request, comment, post, call the GitHub API (`gh`), or dispatch a workflow.
 - Do not commit, amend, rebase, reset, stash or switch branch. Leave your edits in the working tree: the runner
-  commits them as `task/91/$card: attempt $attempt (muse)` when you finish.
+  commits them as `task/91/$card: attempt $attempt ($runner)` when you finish.
 - Do not edit outside the files above, and never the ceiling, a skip, deselect or baseline list, pytest config,
   workflow files or `scripts/worker-env/` unless the card's scope names them.
 - Do not weaken a test to make it pass, and do not change what a test asserts unless the kind is stale-test and
@@ -270,7 +270,10 @@ def _prior_block(priors: list) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_prompt(card: dict, *, worktree: str = "<worktree>", attempt: int = 1, priors: list | None = None) -> str:
+def build_prompt(card: dict, *, worktree: str = "<worktree>", attempt: int = 1, priors: list | None = None,
+                 runner: str = "muse") -> str:
+    """The prompt of one attempt. `runner` names the worker the runner commits the result for: `muse` or
+    `deepseek-flash`."""
     validate_card(card)
     mode = card.get("mode", "fix")
     jobs = ids_by_job(card)
@@ -297,7 +300,7 @@ def build_prompt(card: dict, *, worktree: str = "<worktree>", attempt: int = 1, 
         notes_block=("\n## Card notes\n\n" + "\n".join(f"- {n}" for n in card["notes"]) + "\n")
         if card.get("notes") else "",
         pytest_block="\n".join(pytest_lines), lanes_marker=LANES_MARKER,
-        triage=triage_rules(), d5=d5_row(), bar=BAR_LINE, kinds=", ".join(KINDS),
+        triage=triage_rules(), d5=d5_row(), bar=BAR_LINE, kinds=", ".join(KINDS), runner=runner,
     )
     tail = DIAGNOSE_TAIL if mode == "diagnose" else FIX_TAIL
     return Template(COMMON_HEAD + tail).substitute(values)

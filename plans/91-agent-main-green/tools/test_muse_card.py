@@ -1,7 +1,8 @@
 """Tests for muse_card.py, card_prompt.py, card.schema.json and new_worktree.sh.
 
 A fake `muse` on PATH stands in for the real one (no Muse/Meta call is ever made); one smoke test runs the real
-`muse exec --provider echo` (offline) when muse is installed.
+`muse exec --provider echo` (offline) when muse is installed. A fake `omp` stands in for the DeepSeek Flash
+route: no Modal call is ever made, and the spend ledger is the real scripts/glm_runner.py one.
 
 Run: python3 -I test_muse_card.py   (from anywhere)
 """
@@ -23,10 +24,17 @@ sys.path.insert(0, str(HERE))
 import card_prompt  # noqa: E402
 
 MUSE_CARD = HERE / "muse_card.py"
+GLM_RUNNER = HERE.parents[2] / "scripts" / "glm_runner.py"
 NEW_WT = HERE / "new_worktree.sh"
 FAKE_KEY = "sk-fake-test-key-0123456789abcdef"
+FAKE_TOKEN = "modal-fake"
 PLAN_BRANCH = "release/18/plan-91"
 REAL_MUSE = shutil.which("muse")
+# Muse Ember while its free window lasts: an explicit provider and a clock before the last start.
+MUSE = ("--provider", "meta", "--now", "2026-12-16T06:00:00Z")
+# After the last Muse start the default route is DeepSeek V4.1 Flash.
+AFTER_WINDOW = ("--now", "2026-12-16T09:00:00Z")
+DEEPSEEK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 
 CARD = {
     "card": "AG-T1",
@@ -89,6 +97,33 @@ elif MODE == "noop":
 LOG.write_text(json.dumps(rec))
 '''
 
+# Stands in for omp on the DeepSeek Flash route. glm_runner passes the prompt as the last argument and a
+# minimal environment; the fake records both and answers in omp's JSON event format.
+FAKE_OMP = r'''#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+MODE = __MODE__
+LOG = Path(__LOG__)
+model = sys.argv[sys.argv.index("--model") + 1].split("/", 1)[1]
+provider, = json.loads((Path(os.environ["PI_CODING_AGENT_DIR"]) / "models.yml").read_text())["providers"].values()
+Path(LOG).write_text(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "keys": sorted(os.environ),
+                                 "home": os.environ["HOME"], "token": provider["apiKey"],
+                                 "model": provider["models"][0]["id"], "prompt": sys.argv[-1]}))
+def end(text):
+    usage = {} if MODE == "nousage" else {"usage": {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}}
+    print(json.dumps({"type": "message_end", "message": {"role": "assistant",
+        "model": "some-other-model" if MODE == "mismatch" else model,
+        "content": [{"type": "text", "text": text}], **usage}}), flush=True)
+if MODE == "sleep":
+    time.sleep(30)
+elif MODE == "fail":
+    end("Could not find the cause\n")
+    sys.exit(3)
+else:
+    Path("fixed.txt").write_text("fixed\n")
+    end("Changed: fixed.txt\nIds now passing: all\n")
+'''
+
 
 def sh(*args, cwd=None, env=None, check=True):
     return subprocess.run(args, cwd=cwd, env=env, check=check, capture_output=True, text=True)
@@ -104,7 +139,7 @@ class Base(unittest.TestCase):
         (self.hosthome / ".gitconfig").write_text("[user]\n\tname = Runner\n\temail = runner@example.invalid\n")
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(HOME=str(self.hosthome), META_API_KEY=FAKE_KEY, GH_TOKEN="ghp_fake_token_value",
-                        ANTHROPIC_API_KEY="anthropic-fake", MODAL_PROXY_TOKEN="modal-fake")
+                        ANTHROPIC_API_KEY="anthropic-fake", MODAL_PROXY_TOKEN=FAKE_TOKEN)
         # remote (bare) with the plan branch; a source clone that the base symlink points at
         self.remote = self.tmp / "remote.git"
         sh("git", "init", "-q", "--bare", "-b", "main", str(self.remote), env=self.env)
@@ -131,12 +166,18 @@ class Base(unittest.TestCase):
         return r
 
     def fake(self, mode):
-        log = self.tmp / f"fake-{mode}.json"
-        path = self.bin / "muse"
-        path.write_text(FAKE_MUSE.replace("__MODE__", repr(mode)).replace("__LOG__", repr(str(log))))
+        return self.fake_binary("muse", FAKE_MUSE, mode)
+
+    def fake_binary(self, name, source, mode):
+        log = self.tmp / f"fake-{name}-{mode}.json"
+        path = self.bin / name
+        path.write_text(source.replace("__MODE__", repr(mode)).replace("__LOG__", repr(str(log))))
         path.chmod(0o755)
         self.env["PATH"] = f"{self.bin}:{os.environ['PATH']}"
         return log
+
+    def fake_omp(self, mode):
+        return self.fake_binary("omp", FAKE_OMP, mode)
 
     def card_file(self, **over):
         card = {**CARD, **over}
@@ -193,7 +234,7 @@ class MuseCard(Base):
 
     def test_success_commits_locally_and_writes_result(self):
         log = self.fake("ok")
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for k in ("card", "attempt", "route", "exit", "timed_out", "commit", "started", "ended"):
             self.assertIn(k, res)
@@ -226,7 +267,7 @@ class MuseCard(Base):
         venv_py.parent.mkdir(parents=True)
         venv_py.write_text("")
         log = self.fake("ok")
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         self.assertEqual(r.returncode, 0, r.stderr)
         rec = json.loads(log.read_text())
         env = rec["env"]
@@ -252,7 +293,7 @@ class MuseCard(Base):
 
     def test_key_echoed_by_worker_is_redacted(self):
         self.fake("leak")
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         self.assertTrue(res.get("key_redacted_from_output"))
         for f in out.rglob("*"):
             if f.is_file():
@@ -263,7 +304,7 @@ class MuseCard(Base):
     def test_timeout_kills_the_whole_process_group(self):
         log = self.fake("sleep")
         t0 = time.monotonic()
-        r, res, out = self.run_card(self.wt, "--timeout-min", "0.05", timeout=120)
+        r, res, out = self.run_card(self.wt, *MUSE, "--timeout-min", "0.05", timeout=120)
         elapsed = time.monotonic() - t0
         self.assertLess(elapsed, 60)
         self.assertEqual(r.returncode, 1)
@@ -278,7 +319,7 @@ class MuseCard(Base):
 
     def test_worker_push_is_blocked_and_runner_never_pushes(self):
         log = self.fake("push")
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         rec = json.loads(log.read_text())
         self.assertTrue(all(rc != 0 for rc in rec["push_rc"]), rec["push_rc"])
         self.assertFalse(self.remote_has_task_branch())
@@ -293,24 +334,31 @@ class MuseCard(Base):
         self.assertNotRegex(src, r'"push"|\'push\'|gh api|gh issue|workflow run')
 
     def test_refuses_at_and_after_the_cutoff(self):
+        """Muse itself never starts at or after the last start, even when asked for by name."""
         log = self.fake("ok")
         for now in ("2026-12-16T07:14:00Z", "2026-12-16T09:00:00Z", "2027-01-01T00:00:00Z"):
-            r, res, out = self.run_card(self.wt, "--now", now)
+            r, res, out = self.run_card(self.wt, "--provider", "meta", "--now", now)
             self.assertEqual(r.returncode, 2, now)
-            self.assertEqual(res["status"], "REFUSED_CUTOFF")
+            self.assertEqual((res["status"], res["provider"]), ("REFUSED_CUTOFF", "meta"))
             self.assertFalse(log.exists(), "muse ran after the cutoff")
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt).stdout.strip(), self.base_sha)
 
     def test_just_before_cutoff_runs_with_deadline_clamped_to_window_end(self):
         self.fake("ok")
-        r, res, out = self.run_card(self.wt, "--now", "2026-12-16T07:13:30Z")
+        r, res, out = self.run_card(self.wt, "--provider", "meta", "--now", "2026-12-16T07:13:30Z")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(res["deadline"], "2026-12-16T07:59:00Z")
+
+    def test_before_the_window_the_default_provider_is_muse(self):
+        log = self.fake("ok")
+        r, res, out = self.run_card(self.wt, "--now", "2026-12-16T06:00:00Z")
+        self.assertEqual((r.returncode, res["provider"], res["status"]), (0, "meta", "DONE"))
+        self.assertTrue(log.exists())
 
     def test_refuses_without_key(self):
         log = self.fake("ok")
         del self.env["META_API_KEY"]
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_KEY"))
         self.assertFalse(log.exists())
 
@@ -328,20 +376,20 @@ class MuseCard(Base):
     def test_refuses_reused_out_dir(self):
         self.fake("ok")
         out = self.tmp / "runs" / "same"
-        r, res, _ = self.run_card(self.wt, out=out)
+        r, res, _ = self.run_card(self.wt, *MUSE, out=out)
         self.assertEqual(r.returncode, 0)
         r2, _, _ = self.run_card(self.wt, out=out)
         self.assertEqual(r2.returncode, 2)
 
     def test_terminal_failure_is_failed(self):
         self.fake("fail")
-        r, res, out = self.run_card(self.wt)
+        r, res, out = self.run_card(self.wt, *MUSE)
         self.assertEqual((r.returncode, res["status"], res["exit"], res["terminal"]), (1, "FAILED", 3, "failed"))
 
     def test_diagnosis_card_never_commits(self):
         self.fake("edit_diag")
         card = self.card_file(mode="diagnose", kind="unknown")
-        r, res, out = self.run_card(self.wt, card=card)
+        r, res, out = self.run_card(self.wt, *MUSE, card=card)
         self.assertEqual(res["status"], "DIRTY")
         self.assertIsNone(res["commit"])
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt).stdout.strip(), self.base_sha)
@@ -349,9 +397,121 @@ class MuseCard(Base):
 
     def test_diagnosis_card_clean_is_done(self):
         self.fake("noop")
-        r, res, out = self.run_card(self.wt, card=self.card_file(mode="diagnose", kind="unknown"))
+        r, res, out = self.run_card(self.wt, *MUSE, card=self.card_file(mode="diagnose", kind="unknown"))
         self.assertEqual((r.returncode, res["status"]), (0, "DONE"))
         self.assertIn("Kind: stale-test", (out / "final.md").read_text())
+
+    # The owner's route once Muse Ember stopped being free (16 Dec 2026, 07:14 UTC): DeepSeek V4.1 Flash
+    # through scripts/glm_runner.py, inside a spend ledger.
+
+    def deepseek(self, *extra, **run):
+        ledger = self.tmp / "deepseek-ledger.json"
+        r, res, out = self.run_card(self.wt, *AFTER_WINDOW, "--ceiling", "20", "--ledger", str(ledger), *extra,
+                                    **run)
+        return r, res, out, ledger
+
+    def test_after_the_window_the_default_route_is_deepseek_flash_inside_the_ledger(self):
+        log = self.fake_omp("ok")
+        r, res, out, ledger = self.deepseek()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((res["provider"], res["model"], res["status"], res["exit"], res["timed_out"]),
+                         ("deepseek-flash", DEEPSEEK_MODEL, "DONE", 0, False))
+        self.assertEqual(sh("git", "log", "-1", "--format=%s", cwd=self.wt).stdout.strip(),
+                         "task/91/AG-T1: attempt 1 (deepseek-flash)")
+        self.assertEqual(res["changed_files"], ["fixed.txt"])
+        self.assertEqual((out / "final.md").read_text(), "Changed: fixed.txt\nIds now passing: all\n")
+        seen = json.loads(log.read_text())
+        self.assertEqual(seen["argv"][:6], ["-p", "--mode", "json", "--model", f"modal-deepseek/{DEEPSEEK_MODEL}",
+                                            "--cwd"])
+        self.assertEqual((seen["cwd"], seen["model"], seen["token"]), (str(self.wt), DEEPSEEK_MODEL, "MODAL_PROXY_TOKEN"))
+        self.assertFalse(Path(seen["home"]).exists())                     # glm_runner's temporary HOME is gone
+        self.assertIn("MODAL_PROXY_TOKEN", seen["keys"])                  # the key reaches omp by name only
+        self.assertNotIn(FAKE_TOKEN, seen["prompt"])
+        for name in ("META_API_KEY", "GH_TOKEN", "ANTHROPIC_API_KEY"):
+            self.assertNotIn(name, seen["keys"])
+        self.assertIn("test_native_batch_ingress.py::test_one[a b]", seen["prompt"])
+        self.assertIn("attempt 1 (deepseek-flash)", seen["prompt"])
+        self.assertNotIn("(muse)", seen["prompt"])
+        # One settled reservation from the reported usage (5000 input, 2000 output at the GLM rates).
+        attempts = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual([(a["label"], a["state"]) for a in attempts.values()],
+                         [("agent-green-91-AG-T1-a1", "settled")])
+        self.assertEqual((res["ledger_attempt"], res["charge_uncertain"], res["models"]),
+                         (next(iter(attempts)), False, [DEEPSEEK_MODEL]))
+        self.assertAlmostEqual(res["charge"], 0.0158, places=6)
+        self.assertFalse((out / "home").exists())
+        for f in out.rglob("*"):
+            if f.is_file():
+                self.assertNotIn(FAKE_TOKEN, f.read_text(errors="replace"), f)
+        self.assertNotIn(FAKE_TOKEN, r.stdout + r.stderr)
+
+    def test_deepseek_flash_fails_closed_before_anything_is_reserved(self):
+        log = self.fake_omp("ok")
+        ledger = self.tmp / "deepseek-ledger.json"
+        del self.env["MODAL_PROXY_TOKEN"]
+        r, res, _, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_KEY"))
+        self.assertIn("MODAL_PROXY_TOKEN is not set", res["reason"])
+        self.env["MODAL_PROXY_TOKEN"] = FAKE_TOKEN
+        r, res, _ = self.run_card(self.wt, *AFTER_WINDOW, "--ledger", str(ledger))  # no ceiling at all
+        self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_INPUT"))
+        self.assertIn("spend ceiling", res["reason"])
+        for extra, reason in ((("--ceiling", "-1"), "at least --reserve"), (("--ceiling", "5"), "at least --reserve"),
+                              (("--ceiling", "nan"), "finite")):
+            with self.subTest(extra=extra):
+                r, res, _, _ = self.deepseek(*extra)
+                self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_INPUT"))
+                self.assertIn(reason, res["reason"])
+        # No omp anywhere on the pass's PATH (the host's own included): still nothing is reserved.
+        (self.bin / "omp").unlink()
+        (self.bin / "git").symlink_to(shutil.which("git"))
+        self.env["PATH"] = str(self.bin)
+        r, res, _, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_INPUT"))
+        self.assertIn("omp is unavailable", res["reason"])
+        self.assertFalse(ledger.exists(), "a refusal reserved or spent nothing")
+        self.assertFalse(log.exists())
+
+    def test_an_uncertain_charge_holds_later_attempts_until_the_ledger_is_reconciled(self):
+        sleep = self.fake_omp("sleep")
+        r, res, out, ledger = self.deepseek("--timeout-min", "0.05", timeout=120)
+        self.assertEqual((r.returncode, res["status"], res["timed_out"], res["charge_uncertain"]),
+                         (1, "TIMEOUT", True, True))
+        self.assertIn(f"HOLD: charge uncertain for ledger attempt {res['ledger_attempt']}", r.stderr)
+        self.assertIsNone(res["commit"])
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt).stdout.strip(), self.base_sha)
+        # The timeout cut off a turn whose tokens may be billed: the ledger holds the reservation.
+        self.assertEqual([a["state"] for a in json.loads(ledger.read_text())["attempts"].values()], ["uncertain"])
+        ok = self.fake_omp("ok")
+        r, res, _, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_LEDGER"))
+        self.assertIn("uncertain charge", res["reason"])
+        self.assertFalse(ok.exists(), "omp ran under an uncertain charge")
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt).stdout.strip(), self.base_sha)
+        # Recording the real charge releases the hold; the ceiling still counts it.
+        sh(sys.executable, "-I", str(GLM_RUNNER), "reconcile", "--ledger", str(ledger), "--attempt",
+           next(iter(json.loads(ledger.read_text())["attempts"])), "--charge", "0.01", "--note", "provider bill",
+           env=self.env)
+        r, res, _, _ = self.deepseek("--ceiling", "10.005")
+        self.assertEqual((r.returncode, res["status"]), (2, "REFUSED_LEDGER"))
+        self.assertIn("would exceed it", res["reason"])
+        self.assertFalse(ok.exists())
+        r, res, _, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"]), (0, "DONE"))
+        self.assertEqual([a["state"] for a in json.loads(ledger.read_text())["attempts"].values()],
+                         ["settled", "settled"])
+        self.assertTrue(sleep.exists())
+
+    def test_deepseek_flash_fails_on_a_nonzero_exit_or_another_model(self):
+        self.fake_omp("fail")
+        r, res, _, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"], res["exit"], res["charge_uncertain"]), (1, "FAILED", 3, False))
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt).stdout.strip(), self.base_sha)
+        self.fake_omp("mismatch")
+        r, res, out, _ = self.deepseek()
+        self.assertEqual((r.returncode, res["status"]), (1, "FAILED"))
+        self.assertIn("some-other-model", res["failed"])
+        self.assertTrue(res["charge_uncertain"])
 
     @unittest.skipUnless(REAL_MUSE, "muse not installed")
     def test_smoke_real_muse_echo_provider(self):

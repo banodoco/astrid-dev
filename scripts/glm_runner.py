@@ -248,6 +248,33 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         shutil.rmtree(home, ignore_errors=True)
 
 
+def reserve_attempt(ledger: Path, ceiling: float, reserve_amount: float, label: str,
+                    route: str = "glm") -> str:
+    """The reservation half of ``run_with_ledger``. A missing token raises before
+    any reservation, so nothing is spent or held, and ``LedgerRefused`` raises
+    here, before any launch. A caller with a side effect that must not outlive a
+    refusal reserves here first and runs the attempt with ``run_attempt``."""
+    require_token(route)
+    return reserve(ledger, ceiling, reserve_amount, label, route)
+
+
+def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
+                ledger: Path, attempt: str, route: str = "glm", omp: str = "omp",
+                events_path: Path | None = None) -> RunResult:
+    """Run one attempt reserved by ``reserve_attempt`` and settle it. Any runner
+    error leaves the reservation uncertain and re-raises, so every later attempt
+    on the ledger holds until it is reconciled."""
+    try:
+        result = run_omp(worktree, prompt, base_url, model, timeout,
+                         omp=omp, events_path=events_path, route=route)
+    except BaseException as exc:
+        settle(ledger, attempt, None, None, note=f"runner error: {type(exc).__name__}")
+        raise
+    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
+    settle(ledger, attempt, result.charge, result.usage, note=note)
+    return result
+
+
 def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
                     ledger: Path, ceiling: float, reserve_amount: float, label: str,
                     route: str = "glm", omp: str = "omp",
@@ -257,17 +284,9 @@ def run_with_ledger(worktree: Path, prompt: str, base_url: str, model: str, time
     before launch; any other runner error leaves the reservation uncertain
     and re-raises, so every later attempt on the ledger holds until it is
     reconciled."""
-    require_token(route)
-    attempt = reserve(ledger, ceiling, reserve_amount, label, route)
-    try:
-        result = run_omp(worktree, prompt, base_url, model, timeout,
-                         omp=omp, events_path=events_path, route=route)
-    except BaseException as exc:
-        settle(ledger, attempt, None, None, note=f"runner error: {type(exc).__name__}")
-        raise
-    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
-    settle(ledger, attempt, result.charge, result.usage, note=note)
-    return attempt, result
+    attempt = reserve_attempt(ledger, ceiling, reserve_amount, label, route)
+    return attempt, run_attempt(worktree, prompt, base_url, model, timeout, ledger, attempt,
+                                route=route, omp=omp, events_path=events_path)
 
 
 def default_base_url(route: str) -> str:

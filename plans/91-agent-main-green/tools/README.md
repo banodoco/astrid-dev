@@ -1,13 +1,13 @@
 # Plan 91 lane tools (route N runner, cards, verifier)
 
-Local only: nothing here pushes, posts or dispatches. Muse attempts start only before 16 Dec 2026, 07:14 UTC.
+Local only: nothing here pushes, posts or dispatches. Muse attempts start only before 16 Dec 2026, 07:14 UTC; from then on every attempt runs on DeepSeek V4.1 Flash through `scripts/glm_runner.py --route deepseek-flash` (the owner's route, [releases/18.md](../../../releases/18.md)).
 
 ## The loop, in ten lines
 
 1. Write the card as JSON per [`card.schema.json`](card.schema.json) (`mode: fix`, or `diagnose` for read-only).
 2. `bash new_worktree.sh AG-A10 --setup` gives `/home/user/wt/91-AG-A10` on `task/91/AG-A10` from `origin/release/18/plan-91`, with its `.env`.
-3. Start the attempt in the background: `python3 -I muse_card.py --card AG-A10.json --worktree /home/user/wt/91-AG-A10 --attempt 1 --out ~/ember/runs/AG-A10/a1`.
-4. It refuses after the cutoff, runs Muse with a clean HOME and the key on stdin, kills the process group at `--timeout-min` (60), and commits locally.
+3. Start the attempt in the background: `python3 -I muse_card.py --card AG-A10.json --worktree /home/user/wt/91-AG-A10 --attempt 1 --out ~/ember/runs/AG-A10/a1 --ceiling 100`. Muse Ember is the provider before 07:14 UTC on 16 Dec 2026 and DeepSeek V4.1 Flash is the provider from then on (`--provider` overrides; `--ceiling` is the USD limit of the `--ledger` spend ledger, `~/ember/state/deepseek-flash-ledger.json` by default).
+4. It refuses a missing key or, on DeepSeek Flash, a missing `MODAL_PROXY_TOKEN`, `omp` or ceiling, and a ledger that holds an uncertain charge or would pass its ceiling. Muse runs with a clean HOME and the key on stdin and is killed as a process group at `--timeout-min` (60); DeepSeek Flash runs through the GLM runner with the same timeout. Both commit locally.
 5. Read `<out>/result.json`: `status` DONE, NO_CHANGE, FAILED, TIMEOUT, DIRTY, BRANCH_CHANGED or PUSHED (report PUSHED to the Lead).
 6. On DONE for a fix card, verify: `python3 -I verify_card.py --base <result.base> --head <result.commit> --ids ids.txt --kind <kind> --scope-file scope.txt --job ci|lanes --attempt 1 --out verdict.json`.
 7. Act on the verdict code alone (RUNBOOK §3). PASS queues the card for the batch and the Opus hiding review.
@@ -19,7 +19,7 @@ Local only: nothing here pushes, posts or dispatches. Muse attempts start only b
 
 | File | What |
 | --- | --- |
-| `muse_card.py` | One N attempt. `--provider echo` is the offline smoke test (no key, no model call). |
+| `muse_card.py` | One N attempt: Muse Ember before 16 Dec 2026 07:14 UTC, DeepSeek V4.1 Flash through `scripts/glm_runner.py` after it, each inside its own guards. `--provider echo` is the offline smoke test (no key, no model call). |
 | `card_prompt.py` | Builds the worker prompt from a card. It copies the triage rules from `../tasks.md` and the D5 row from `../inputs.md` word for word. Run it alone to preview a prompt. |
 | `card.schema.json` | Card format. `card_prompt.validate_card` enforces the same rules with the standard library only. |
 | `new_worktree.sh` | Fresh worktree per card. It links `~/ember/base/astrid-agent` to `/home/user/astrid-agent` and does a depth-1 fetch of the plan branch under a lock. |
