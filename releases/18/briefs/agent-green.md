@@ -68,7 +68,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan boards:** Plan 91's task claims, reservations, receipts and MERGED markers go on its plan board above; lane status stays on #4418. Mailbox #1826 takes no new work.
 - **Dispatcher:** `agent-green-orchestrator`. Plans: 91. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
 - **Programmatic dispatch:** on
-- **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
+- **Workers:** one per card on its route (Routes): DeepSeek V4.1 Flash for `N` after the Muse window (R79), GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per batch and per [review](../../../agent/roles/manager/review.md) row, never an author of the work reviewed.
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run); the Lead for cross-lane and release decisions.
 - **Owner:** see Owner only.
