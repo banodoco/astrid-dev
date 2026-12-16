@@ -740,7 +740,7 @@ class EmberRunnerTests(unittest.TestCase):
         # GitHub spells a repository as its name is cased; the card's repository is casefolded.
         repo, branch, head = "banodoco/steerable-motion", "task/141/EX-8", "c" * 40
         spec = dataclasses.replace(self._spec(), plan="141", card="EX-8", repo=repo, landing="pack-pr")
-        pr = {"number": 98, "state": "open", "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+        pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
               "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": branch, "sha": head}}
         with mock.patch.object(ember_runner, "_proof_api", return_value=[pr]) as api:
             self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
@@ -759,10 +759,11 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
         self.assertEqual(created, [{"head": branch, "base": "main", "draft": True, "title": "EX-8 pack proof",
                                     "body": f"{spec.board_url}\n\nHead: {head}"}])
-        # Two open PRs, one at another head or one of another repository refuse; one never listed
-        # after it opens refuses too.
+        # Two open PRs, one at another head, one of another repository or one marked ready for review
+        # refuse; one never listed after it opens refuses too.
         for pulls in ([pr, pr], [dict(pr, head=dict(pr["head"], sha="d" * 40))],
-                      [dict(pr, head=dict(pr["head"], repo={"full_name": "banodoco/poms_packs"}))]):
+                      [dict(pr, head=dict(pr["head"], repo={"full_name": "banodoco/poms_packs"}))],
+                      [dict(pr, draft=False)]):
             with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", return_value=pulls), \
                     self.assertRaisesRegex(ember_runner.ProofError, "pack PR"):
                 ember_runner.open_pack_pr(spec, branch, head, 100)

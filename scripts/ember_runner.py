@@ -804,8 +804,9 @@ PACK_PR_PASS = ("success", "neutral", "skipped")
 
 
 def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict | None:
-    """The one open PR of a pack-PR card's task branch when its head is exactly `head_sha`; None
-    when the branch has none. Any other shape refuses."""
+    """The one open draft PR of a pack-PR card's task branch when its head is exactly `head_sha`; None
+    when the branch has none. Any other shape refuses, a PR marked ready for review included: proof
+    publishes on a draft only."""
     from urllib.parse import urlencode
 
     query = urlencode({"state": "open", "head": f"{repo.split('/')[0]}:{branch}"})
@@ -817,13 +818,14 @@ def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict
     pr = pulls[0]
     # GitHub spells a repository as its name is cased (`banodoco/Steerable-Motion`); a card's is casefolded.
     if (pr["state"] != "open" or pr["head"]["repo"]["full_name"].casefold() != repo.casefold()
-            or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha):
-        raise ProofError(f"pack PR does not match {branch} at {head_sha}")
+            or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha
+            or pr.get("draft") is not True):
+        raise ProofError(f"pack PR does not match {branch} at {head_sha} as a draft")
     return pr
 
 
 def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) -> dict:
-    """The draft PR a pack-PR card proves on: the open PR of its task branch at `head_sha`, or one
+    """The draft PR a pack-PR card proves on: the open draft PR of its task branch at `head_sha`, or one
     opened from that branch to the repository's default branch. Draft only: the dispatcher never
     merges it or pushes the default branch."""
     pr = find_pack_pr(spec.repo, branch, head_sha, deadline)

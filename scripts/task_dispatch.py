@@ -386,13 +386,18 @@ _ALIASES = dev._DEV_LEGACY_REPOSITORIES
 # a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
 # 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
 _ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
+# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
+_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
+                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
+                 for alias, repo in _ALIASES.items()}
 
 
 def scope_text(scope):
-    """The Scope cell with each alias labelling paths replaced by the repository it names, so
-    `landing_scope.scope_paths` keys the paths after an alias by that repository, as it does after a
-    literal name."""
-    return _ALIAS_LABEL.sub(lambda found: _ALIASES[found[1]].rsplit("/", 1)[-1], scope or "")
+    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
+    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
+    alias by that repository, as it does after a literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], scope or "")
 
 
 def named_repositories(row):

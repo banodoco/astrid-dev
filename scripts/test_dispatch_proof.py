@@ -166,19 +166,20 @@ class HostedProofTests(unittest.TestCase):
                            proof_venue="pack-pr")
         self.load.return_value = pack
         # GitHub spells the repository as its name is cased; the card's repository is casefolded.
-        self.pr = {"number": 98, "state": "open", "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+        self.pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
                    "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": f"task/{self.key}",
                             "sha": self.head}}
-        self.pulls, self.checks = [], []
+        self.pulls, self.checks, self.listed = [], [], []
 
         def hosted(repo, endpoint, deadline, *, payload=None):
             if endpoint == "":
                 return {"default_branch": "main"}
             if endpoint == "pulls":
                 self.pulls.append(payload)
+                self.listed.append(self.pr)  # GitHub lists the draft once it exists.
                 return self.pr
             if endpoint.startswith("pulls?"):
-                return [self.pr] if self.pulls else []
+                return self.listed
             self.assertEqual(endpoint, f"commits/{self.head}/check-runs?per_page=100")
             return {"total_count": len(self.checks), "check_runs": self.checks}
 
@@ -211,6 +212,18 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.receipt()["status"], "BLOCKED")
         self.assertIn(f"recommendation: inspect {self.pr['html_url']} before retrying", self.comments[-1]["body"])
         self.post.assert_called_once()
+
+    def test_pack_pr_venue_refuses_a_pr_marked_ready_for_review(self):
+        self.use_pack_venue()
+        # An open PR at the exact head that someone marked ready for review is not the dispatcher's draft.
+        self.listed = [dict(self.pr, draft=False)]
+        self.checks = [dict(name="lint", status="completed", conclusion="success")]
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["reason"]), (
+            "RECONCILE", "pack PR outcome unknown: pack PR does not match "
+                         f"task/{self.key} at {self.head} as a draft"))
+        self.assertEqual((self.receipt()["status"], self.pulls), ("RECONCILE", []))
+        self.post.assert_not_called()
 
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
         self.use_manual_route()

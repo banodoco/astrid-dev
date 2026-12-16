@@ -1955,6 +1955,35 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot name one repository"):
             d.ready_grant(permit, "125", "RS1.25", ctx)
 
+    def test_grant_ready_scopes_paths_after_vibecomfy_as_landing_scope_spells_it(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        # `landing_scope.scope_paths` recognises a repository only as `landing_scope.REPOSITORIES` spells it.
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            ("RS1.18", "VibeComfy `src/y.py` and `docs/z.md`", "test_check_docs.py"),
+                            ("RS1.19", "Agent `astrid/a.py`; VibeComfy `src/v/y.tsx`",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`; "
+                             "VibeComfy `npm run test -- src/v/y.test.ts`"))]
+        permit["grant_defaults"]["paths"]["vibecomfy"] = ["config/"]
+
+        def load(root, plan, card, repo_override=None, **_):
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/vibecomfy", paths=["src/y.py", "docs/z.md"], claims_left=claims),
+            # The paths after `VibeComfy` are granted to it alone: neither to the repository named before
+            # it nor as its default paths.
+            "125/RS1.19": dict(repo="banodoco/astrid-agent", paths=["astrid/a.py"], claims_left=claims,
+                               also={"vibecomfy": dict(paths=["src/v/y.tsx"])})})
+        agent, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in agent["also"]], [("banodoco/vibecomfy", ["src/v/y.tsx"])])
+
     def test_direct_landing_is_closed_by_pr_never_accepted(self):
         self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
         reservation = self.stub(d, "reservation")
