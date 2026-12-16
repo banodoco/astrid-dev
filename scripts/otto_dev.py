@@ -1586,15 +1586,17 @@ def _dev_marker_post(ctx, board, marker):
 
 
 def _dev_merged_closure(ctx, board, row, merge, run):
-    """The one MERGED post task close wrote for `row` at `merge`, and its closed lines. `run` is the
-    recorded board's; a post on an earlier board, where the plan's close stayed when it changed
-    lanes, is read with that board's own run, the one task close wrote it with."""
+    """The one MERGED post task close wrote for `row` at `merge`, its closed lines, the run it is
+    read with and, last, the post and the board carrying it. `run` is the recorded board's; a post
+    on an earlier board, where the plan's close stayed when it changed lanes, is read with that
+    board's own run, the one task close wrote it with."""
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:merge:{merge} -->"
     item, carrier = _dev_marker_post(ctx, board, marker)
     if carrier is not board:
         run = _dev_board_run(ctx.workspace, carrier)
     merged = _dev_dependency_message(item.get("body") or "", "MERGED")
-    return merged, [line for line in merged.body.splitlines() if line.startswith("closed:")], run
+    return (merged, [line for line in merged.body.splitlines() if line.startswith("closed:")],
+            run, (item, carrier))
 
 
 def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims):
@@ -1602,7 +1604,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
     record and MERGED post agree, and the receipt it names exists."""
     if not _dev_pushes_nothing(row):
         raise ValueError("record the exact merge, linked READY-PROOF and closure proof")
-    merged, closed, run = _dev_merged_closure(ctx, board, row, "proof-only", run)
+    merged, closed, run, _ = _dev_merged_closure(ctx, board, row, "proof-only", run)
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, no branch \(nothing pushed\)")
@@ -1618,7 +1620,7 @@ def _dev_proof_only_dependency(ctx, row, board, run, receipt, ready_link, claims
 def _dev_landed_dependency(ctx, row, board, run, repository, sha, branch, receipt, ready_link, claims):
     """A carried card counts as done on the verified prior release landing its close recorded."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed, run = _dev_merged_closure(ctx, board, row, identity, run)
+    merged, closed, run, _ = _dev_merged_closure(ctx, board, row, identity, run)
     lines = merged.body.splitlines()
     shape = (rf"closed: proof {re.escape(receipt)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, prior landing {re.escape(branch)}")
@@ -1636,19 +1638,31 @@ def _dev_records_landed_dependency(ctx, row, board, run, repository, sha, proof,
                                    ready_link, claims):
     """An astrid-dev card counts as done on its merged records PR and green PR proof."""
     identity = f"landed:{repository}@{sha}"
-    merged, closed, run = _dev_merged_closure(ctx, board, row, identity, run)
+    merged, closed, run, post = _dev_merged_closure(ctx, board, row, identity, run)
     lines = merged.body.splitlines()
     head, pull = _dev_records_landing(ctx, row, repository, sha)
     shape = (rf"closed: proof {re.escape(proof)} \(READY-PROOF {re.escape(ready_link)}\), "
              rf"review \S.*?, claims left: {re.escape(claims)}, records PR {re.escape(pull)} "
-             rf"on main; accepted receipt {re.escape(receipt)}")
+             rf"on main; accepted receipt ")
     closer = merged.from_role in {"manager", "orchestrator"} or _dev_closer_mailbox(merged.from_role)
+    line = closed[0] if len(closed) == 1 else ""
+    current = re.fullmatch(shape + re.escape(receipt), line)
+    # The closed line names the record's receipt, or an earlier one that the recorded RULING
+    # superseded (Plan 12 R18-0: the retired orchestrator's, then the Lead's #4088 7761540663).
+    retired = None if current else re.fullmatch(shape + f"({_DEV_COMMENT_LINK.pattern})", line)
     if (merged.run != run or not closer
             or f"MERGED {row.task_id} landed {repository}@{sha}" not in lines
             or f"READY-PROOF {ready_link}" not in lines
-            or len(closed) != 1 or not re.fullmatch(shape, closed[0])):
+            or not (current or retired)):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
-    _dev_records_landing_receipt(ctx, row, receipt)
+    receipt, ruling = _dev_records_landing_receipt(ctx, row, receipt)
+    if retired:
+        item, carrier = post
+        closure = _dev_message_link(ctx, carrier, item)
+        if not _dev_supersedes_receipt(ruling, receipt, retired[1], closure, pull):
+            raise ValueError(f"receipt {receipt} does not supersede the closure's receipt {retired[1]}: "
+                             "a superseding RULING names the records PR, links the closure and follows "
+                             f"the receipt it replaces (records PR {pull}, closure {closure})")
     _dev_close_run(ctx, repository, head, proof, [], require_green=True)
     return head
 
@@ -1690,7 +1704,7 @@ def _dev_dependency_merge(ctx, row, board, run):
     if len(others) != also.count("also "):
         raise ValueError("record each other repository as `also <repo>@<sha> READY-PROOF #<id> run <url>; `")
 
-    merged, closed, run = _dev_merged_closure(ctx, board, row, merge, run)
+    merged, closed, run, _ = _dev_merged_closure(ctx, board, row, merge, run)
     lines = merged.body.splitlines()
     # A dependency asks whether the card landed: the proof, READY-PROOF and claims must match.
     # What follows the claims says how the branch was cleaned up ("branch deleted", "branch
@@ -4484,7 +4498,8 @@ def _dev_records_landing(ctx, row, repository, sha):
 
 
 def _dev_records_landing_receipt(ctx, row, reference):
-    """Require a recorded Lead or orchestrator RULING naming this card's records-PR proof venue."""
+    """Require a recorded Lead or orchestrator RULING naming this card's records-PR proof venue.
+    Return the receipt's URL and the parsed RULING."""
     item, receipt = _dev_issue_comment(ctx, reference)
     body = (item.get("body") or "").strip()
     if not body:
@@ -4504,7 +4519,28 @@ def _dev_records_landing_receipt(ctx, row, reference):
             or not re.search(r"\brecords? PR\b", ruling.body, re.I)):
         raise ValueError(f"receipt {receipt} does not explicitly authorize {row.task_id} "
                          "records-PR proof")
-    return receipt
+    return receipt, ruling
+
+
+def _dev_supersedes_receipt(ruling, receipt, retired, closure, pull):
+    """Whether the recorded RULING at `receipt` supersedes a closure's earlier receipt `retired`:
+    it names the closure's records PR `pull` (as `#<number>` or by URL), links the closure comment
+    itself, and is a later comment of the same repository. A closure that a later ruling keeps as
+    canonical is read with the receipt task close wrote, though the record now names the ruling
+    (Plan 12 R18-0)."""
+    def comment(reference):
+        repo, issue, identity = _DEV_COMMENT_LINK.fullmatch(reference).groups()
+        return repo.casefold(), issue, identity
+
+    body = ruling.body
+    repo, number = _DEV_PR_LINK.fullmatch(pull).groups()
+    named = (bool(re.search(rf"(?<![\w&#])#{number}(?!\d)", body))
+             or any(found[1].casefold() == repo and found[2] == number
+                    for found in _DEV_PR_LINK.finditer(body)))
+    later, earlier = comment(receipt), comment(retired)
+    linked = any((found[1].casefold(), found[2], found[3]) == comment(closure)
+                 for found in _DEV_COMMENT_LINK.finditer(body))
+    return bool(named and linked and earlier[:1] == later[:1] and int(earlier[2]) < int(later[2]))
 
 
 def _dev_direct_main_landing(ctx, row, merge, reference):
@@ -4921,7 +4957,7 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
     if records:
         head, pull = _dev_records_landing(ctx, row, repository, sha)
         proof = _dev_close_run(ctx, repository, head, run, warnings, require_green=True)
-        receipt = _dev_records_landing_receipt(ctx, row, receipt)
+        receipt, _ = _dev_records_landing_receipt(ctx, row, receipt)
     else:
         repository, sha, branch = _dev_prior_landing(ctx, row, repository, sha)
         receipt = _dev_landing_receipt(ctx, row, receipt, sha)
@@ -6345,7 +6381,7 @@ def _dev_review_release_landing(workspace, ctx, board, row, merge, ranges):
     is on it and has the plan tip as a parent. Otherwise no range.
     """
     try:
-        _, closed, _ = _dev_merged_closure(ctx, board, row, merge, _dev_board_run(workspace, board))
+        _, closed, _, _ = _dev_merged_closure(ctx, board, row, merge, _dev_board_run(workspace, board))
     except ValueError:
         return merge, []
     landed = _DEV_RELEASE_LANDING.search(closed[0]) if len(closed) == 1 else None
