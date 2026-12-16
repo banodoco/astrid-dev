@@ -966,6 +966,86 @@ class DevOutsideLaneDispatcherTests(unittest.TestCase):
                          otto_dev._dev_role_ids(self.ctx.workspace, self.ctx, "dispatcher"))
 
 
+class DevDirectModeClaimTests(unittest.TestCase):
+    """**Execution mode:** direct in a lane brief's Roles lets that brief's recorded
+    orchestrator satisfy the manager guard for task claim on its own lane's plans —
+    and nothing wider: another lane's orchestrator, a non-direct lane, and a brief
+    recording both direct mode and a Dispatcher line all stay refused."""
+
+    def ctx(self, orchestrator, number=135, *, direct=True, dispatcher=False):
+        roles = f"- **Orchestrator:** `{orchestrator}`.\n"
+        if direct:
+            roles += "- **Execution mode:** direct — the orchestrator holds the manager duties.\n"
+        if dispatcher:
+            roles += f"- **Dispatcher:** `lane-dispatcher`. Plans: {number}.\n"
+        text = (f"# Lane brief — fixture\n\n**Lane:** fixture\n"
+                f"**Orchestrator:** mailbox `{orchestrator}`\n\n## Roles\n\n{roles}\n"
+                "## Standing rulings\n")
+        return SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")),
+            lane={"lane": "fixture", "plans": [{"label": "Plan", "path": "p", "release": 18}]},
+            lane_text=text, number=number, release=18,
+            path=Path(f"plans/{number}-fixture"), repository="banodoco/astrid-dev")
+
+    def guard(self, ctx, session):
+        import otto_dev
+        from unittest import mock
+
+        args = SimpleNamespace(plan=str(ctx.number), session=session, holder="worker-1",
+                               card="D-1")
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx):
+            return otto_dev._dev_task_claim_role_guard(ctx.workspace, args)
+
+    def test_own_lane_orchestrator_satisfies_the_manager_claim_guard(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator")
+        self.assertTrue(otto_dev._dev_direct_mode(ctx))
+        self.assertEqual(otto_dev._dev_task_claim_role(
+            ctx, SimpleNamespace(session="fixes-orchestrator", holder="worker-1")), "manager")
+        self.assertEqual(self.guard(ctx, "fixes-orchestrator"), [])
+        # The release guard reads the same recorded orchestrator.
+        self.assertEqual(otto_dev._dev_release_role(ctx.workspace, ctx, "fixes-orchestrator"),
+                         "orchestrator")
+
+    def test_another_lanes_orchestrator_is_refused_on_this_lanes_plan(self):
+        import otto_dev
+
+        ctx = self.ctx("agent-green-orchestrator", number=91)
+        with self.assertRaisesRegex(ValueError, "'fixes-orchestrator' is not recorded for role manager"):
+            self.guard(ctx, "fixes-orchestrator")
+        self.assertEqual(self.guard(ctx, "agent-green-orchestrator"), [])
+
+    def test_a_non_direct_lane_is_unchanged(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator", direct=False)
+        self.assertFalse(otto_dev._dev_direct_mode(ctx))
+        with self.assertRaisesRegex(ValueError, "'fixes-orchestrator' is not recorded for role manager"):
+            self.guard(ctx, "fixes-orchestrator")
+
+    def test_direct_mode_with_a_dispatcher_line_is_not_direct(self):
+        import otto_dev
+
+        ctx = self.ctx("fixes-orchestrator", dispatcher=True)
+        self.assertFalse(otto_dev._dev_direct_mode(ctx))
+        with self.assertRaisesRegex(ValueError, "is not recorded for role dispatcher"):
+            self.guard(ctx, "fixes-orchestrator")
+
+    def test_only_one_direct_line_in_roles_records_direct_mode(self):
+        from records import lane_direct_mode
+
+        one = "## Roles\n\n- **Execution mode:** direct — itself.\n\n## Standing rulings\n"
+        self.assertTrue(lane_direct_mode(one))
+        self.assertFalse(lane_direct_mode(one.replace("direct", "dispatcher")))
+        # A second line outside Roles is prose, not a second recording.
+        self.assertTrue(lane_direct_mode(
+            one + "\n## Context\n\n- **Execution mode:** direct.\n"))
+        self.assertFalse(lane_direct_mode(one.replace(
+            "- **Execution mode:** direct — itself.\n",
+            "- **Execution mode:** direct — itself.\n- **Execution mode:** direct — itself.\n")))
+
+
 class DevReleaseBranchHeadTests(unittest.TestCase):
     """A RELEASE names the task branch head in the plan's code repository, not only in astrid-dev."""
 
@@ -4178,6 +4258,47 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.define()
         self.lane(dispatcher=False)
         self.refused("needs --manager", "plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+
+    def direct_lane_plan(self, *, direct=True):
+        """An active lane plan with no Dispatcher line. The plan is claimed while a
+        Manager line is recorded (the only way plan-claim activates it); afterwards the
+        brief reads as the direct lanes do: no manager line, and — when `direct` — one
+        **Execution mode:** direct line in Roles."""
+        self.define()
+        self.lane(dispatcher=False)
+        brief_path = self.releases / "17" / "briefs" / "dp.md"
+        text = brief_path.read_text(encoding="utf-8")
+        manager_line = f"- **Manager:** Plan {int(self.plan)} `{self.MANAGER}`.\n"
+        text = text.replace("## Standing rulings", manager_line + "\n## Standing rulings", 1)
+        brief_path.write_text(text, encoding="utf-8")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR,
+                      "--manager", self.MANAGER)
+        self.board = self.state()["issues"][0]["number"]
+        text = brief_path.read_text(encoding="utf-8")
+        replacement = ("- **Execution mode:** direct — the orchestrator holds the manager "
+                       "duties itself.\n" if direct else "")
+        text = text.replace(manager_line, replacement, 1)
+        brief_path.write_text(text, encoding="utf-8")
+
+    def test_direct_mode_orchestrator_claims_and_releases_its_lanes_cards(self):
+        self.direct_lane_plan()
+        card = (self.plan, "D-1")
+        # Another lane's orchestrator is not this lane's manager, direct mode or not.
+        self.refused_role("not recorded for role manager", "task-claim", *card,
+                          "--session", "other-lane-orchestrator", "--holder", self.WORKER)
+        self.accepted("task-claim", *card, "--session", self.ORCHESTRATOR,
+                      "--holder", self.WORKER)
+        self.assertIn(f"[ ] holder: {self.WORKER}", self.tasks.read_text(encoding="utf-8"))
+        result = self.invoke("task-release", *card, "--session", self.ORCHESTRATOR,
+                             "--expected-holder", self.WORKER, "--reason", "direct lane check")
+        self.assertTrue(result.ok, result.render())
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\n",
+                      self.state()["comments"][str(self.board)][-1]["body"])
+
+    def test_a_lane_without_direct_mode_still_refuses_the_orchestrator_at_task_claim(self):
+        self.direct_lane_plan(direct=False)
+        self.refused_role("not recorded for role manager", "task-claim", self.plan, "D-1",
+                          "--session", self.ORCHESTRATOR, "--holder", self.WORKER)
 
     def test_dispatcher_claims_only_its_plans_cards_and_cannot_start_a_review(self):
         self.lane_plan()

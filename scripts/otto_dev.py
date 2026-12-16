@@ -980,6 +980,19 @@ def _dev_dispatcher_plan(ctx):
 _dev_deployer_plan = _dev_dispatcher_plan
 
 
+def _dev_direct_mode(ctx):
+    """Whether this plan's lane brief records direct mode (one **Execution mode:** direct
+    line in Roles) and names no dispatcher at all. A brief recording both is refused
+    direct mode: fail closed, the dispatcher shape keeps its own guards."""
+    if not getattr(ctx, "lane", None):
+        return False
+    if _dev_dispatcher(ctx) is not None:
+        return False
+    from records import lane_direct_mode
+
+    return lane_direct_mode(getattr(ctx, "lane_text", "") or "")
+
+
 def _dev_role_ids(workspace, ctx, role):
     if role == "deployer":  # Pre-rename spelling still resolves.
         role = "dispatcher"
@@ -1070,6 +1083,36 @@ def _dev_task_claim_role(ctx, args):
     if args.session in orchestrator and getattr(args, "holder", None) in orchestrator:
         return "orchestrator"
     return "dispatcher"
+
+
+def _dev_direct_orchestrator(workspace, ctx, session):
+    """Whether `session` is the recorded orchestrator of a direct-mode lane: the brief
+    records direct mode and names that session in its Orchestrator header field. Scoped
+    to this plan's own lane by `_dev_context`, which resolves the lane from the plan's
+    Run start pointer and the brief's Plans and order table."""
+    return (_dev_direct_mode(ctx)
+            and session in _dev_role_ids(workspace, ctx, "orchestrator"))
+
+
+def _dev_task_claim_role_guard(workspace, args):
+    """The recorded-role guard for task claim. A direct-mode lane's orchestrator holds
+    the manager duties itself (no separate manager is recorded), so it satisfies the
+    manager guard on its own lane's plans; every other lane, session and role keeps
+    the recorded-role refusal exactly as before."""
+    ctx = _dev_context(workspace, args)
+    selected = _dev_task_claim_role(ctx, args)
+    if selected == "deployer":  # Pre-rename spelling still resolves.
+        selected = "dispatcher"
+    actual = getattr(args, "as_role", None)
+    if actual == "deployer":
+        actual = "dispatcher"
+    if actual not in (None, selected):
+        raise ValueError(f"--as must be {selected} for this recorded run")
+    if selected == "manager" and _dev_direct_orchestrator(workspace, ctx, args.session):
+        _dev_token(args.session, "session")
+        return []
+    _dev_require_role(workspace, ctx, selected, args.session)
+    return []
 
 
 def _dev_claim_role(ctx, args):
@@ -7538,7 +7581,7 @@ def _dev_transitions(settings):
          _dev_agent_rule(settings, "roles/manager/review.md#steps"))),), _dev_claim_effects),
     ("task-claim", "Reserve a task whose dependencies are merged",
      _dev_task_claim_args, (("recorded-role", _dev_link_guard(
-         _dev_role_guard(_dev_task_claim_role), _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"))),
+         _dev_task_claim_role_guard, _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"))),
                             ("dependencies-and-holder", _dev_link_guard(
          _dev_task_claim_guard, _dev_agent_rule(settings, "shared/workstreams/start-session.md#procedure"),
          _dev_agent_rule(settings, "roles/manager/chatgpt-chats.md#start"),

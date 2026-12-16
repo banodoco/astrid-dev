@@ -545,6 +545,18 @@ def lane_dispatcher(text: str) -> dict | None:
 lane_deployer = lane_dispatcher
 
 
+LANE_EXECUTION_MODE_LINE = re.compile(r"^[-*]\s+\*\*Execution mode:\*\*\s*([A-Za-z]+)", re.M)
+
+
+def lane_direct_mode(text: str) -> bool:
+    """Whether a lane brief's Roles section records direct mode: exactly one
+    `**Execution mode:** direct` line. Any other shape (no line, a different value, or
+    duplicates) is not direct mode, so a brief cannot widen itself by prose."""
+    roles = section(text, "Roles", missing="none") or ""
+    values = LANE_EXECUTION_MODE_LINE.findall(roles)
+    return len(values) == 1 and values[0].casefold() == "direct"
+
+
 def run_start_briefs(text: str, path: str) -> list[str]:
     """Root-relative paths that the first **Run start:** line of an inputs.md links to."""
     line = next((found for found in text.splitlines() if found.startswith("**Run start:**")), "")
