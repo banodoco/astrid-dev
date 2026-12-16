@@ -2093,6 +2093,21 @@ REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
 REFRESH_LIMIT = 3
 
 
+class RefreshDeferred(Exception):
+    """Main kept moving through every refresh of one command. Nothing was claimed, posted or
+    launched, so the pass is not a failure: the next pass retries on a controller its scheduler
+    has pulled."""
+
+
+def refreshed():
+    """What a pass reports when the dispatcher itself fast-forwarded its checkout onto new code:
+    the HEAD it then ran on, and how many of its own fast-forwards it took. A scheduler that
+    compares the checkout's HEAD before and after a pass takes `head` as its next snapshot. That
+    change is the pass's own, made to origin main before anything was claimed: never a mismatch."""
+    done = int(os.environ.get(REFRESH_ENV, "0"))
+    return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
+
+
 def current_or_refresh(permit_bytes):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
@@ -2122,8 +2137,10 @@ def fast_forward(permit_digest):
     if not tip or tip == head:
         return
     done = os.environ.get(REFRESH_ENV, "0")
-    if not done.isdigit() or int(done) >= REFRESH_LIMIT:
-        raise ValueError(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
+    if not done.isdigit():
+        raise ValueError(f"{REFRESH_ENV}={done!r} is not a number of refreshes")
+    if int(done) >= REFRESH_LIMIT:
+        raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
     command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
     target = command("git", "rev-parse", "refs/remotes/origin/main")
     # Strictly behind: the checkout and the main tip just read are both in the fetched main.
@@ -2892,6 +2909,7 @@ def main():
             report = bind_proof(args)
         else:
             report = tick(args)
+            report.update(refreshed())
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
                    or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
@@ -2901,6 +2919,11 @@ def main():
         print(json.dumps({"deferred": "admission busy, retry next pass"}))
         # A bind is one explicit command: its caller must learn that it did not run.
         return 2 if args.bind_proof else 0
+    except RefreshDeferred as exc:
+        # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
+        # pass: the next one retries, and the last complete pass record stays.
+        print(json.dumps({"deferred": str(exc), **refreshed()}))
+        return 0
     except Exception as exc:
         report = {"error": reason(exc), "action": "reconcile before retry"}
         code = 2
@@ -2911,7 +2934,7 @@ def main():
         save(passes / (name + ".json"),
              dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                   **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                            "integrations", "auto_granted") if k in report}))
+                                            "integrations", "auto_granted", "controller") if k in report}))
     print(json.dumps(report, indent=2))
     return code
 
