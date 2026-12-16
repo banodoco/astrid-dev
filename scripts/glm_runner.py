@@ -234,16 +234,21 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         cmd = [omp, "-p", "--mode", "json", "--model", f"{spec.provider}/{model}",
                "--cwd", str(worktree), prompt]
         timed_out = False
-        try:
-            proc = subprocess.run(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, timeout=timeout)
-            stdout, exit_code = proc.stdout, proc.returncode
-        except subprocess.TimeoutExpired as exc:
-            timed_out = True
-            stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-            exit_code = None
-        if events_path:
-            events_path.write_text(stdout)
+        # Give the child the event file itself: a parent crash must not discard
+        # events already emitted into a pipe that only the parent could drain.
+        # Never put stderr in this file: it may contain provider diagnostics.
+        with (open(events_path, "w+", encoding="utf-8") if events_path
+              else tempfile.TemporaryFile(mode="w+", encoding="utf-8")) as events, \
+             tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
+            try:
+                proc = subprocess.run(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
+                                      stdout=events, stderr=errors, text=True, timeout=timeout)
+                exit_code = proc.returncode
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                exit_code = None
+            events.seek(0)
+            stdout = events.read()
         final_text, usage, models = parse_events(stdout.splitlines())
         # A timeout can cut off a turn whose tokens were billed but not reported.
         mismatch = any(m not in (model, f"{spec.provider}/{model}") for m in models)
