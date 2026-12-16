@@ -431,10 +431,23 @@ def native_reply(job, state_dir, prompt, worktree, deadline):
 
 
 def check_permit(args, permit):
-    source = getattr(args, "permit", None) or args.execute
-    if (json.loads(source.read_text()) != permit
+    source = (getattr(args, "permit", None) or getattr(args, "execute", None)
+              or getattr(args, "preflight", None))
+    if (source is None or json.loads(source.read_text()) != permit
             or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
         raise ValueError("permission changed or expired")
+
+
+def validate_permit(permit, report):
+    """Session, brief, activation and expiry must match the lane being dispatched."""
+    try:
+        expired = datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        expired = True
+    if (permit.get("session") != report.get("session")
+            or permit.get("brief_sha256") != report.get("brief_sha256")
+            or not permit.get("activation") or expired):
+        raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
 
 
 def authorize_refresh(args, permit, spec):
@@ -1844,10 +1857,18 @@ def tick(args):
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
+            if report.get("mode") == "programmatic" and report.get("session"):
+                # An empty queue is still an admitted pass: check the permit before
+                # reporting that nothing started. Holds returned before a session
+                # exists (paused, no go, no active plan) keep their hold untouched.
+                validate_permit(permit, report)
+                check_routes(permit)
+                check_permit(args, permit)
+                report["permit"] = "checked"
+                report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
             return report
-        if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
-                or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
-            raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
+        validate_permit(permit, report)
+        report["permit"] = "checked"
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"
