@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -380,7 +381,11 @@ class TwoRepositoryTests(unittest.TestCase):
     def test_a_proof_still_running_in_another_repository_publishes_nothing_until_green(self):
         self.dispatch_two(pending="astrid-app")
 
-    def dispatch_two(self, failed=None, pending=None):
+    def test_a_green_proof_that_outlasts_the_first_repositorys_window_publishes_once(self):
+        # The second worker and its proof outlast the first repository's 210-minute proof window.
+        self.dispatch_two(hours=4)
+
+    def dispatch_two(self, failed=None, pending=None, hours=0):
         phase = ["run"]
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -415,6 +420,9 @@ class TwoRepositoryTests(unittest.TestCase):
         branch, ids = self.BRANCH, {agent.repo: 45, app.repo: 46}
         repos = {name: f"banodoco/{name}" for name in remotes}
         prompts, comments = [], []
+        # The dispatcher's clock: the second repository's worker takes `hours` hours.
+        now = [datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)]
+        clock = SimpleNamespace(now=lambda tz: now[0], fromisoformat=datetime.fromisoformat)
 
         def git(name, *args):
             return subprocess.check_output(["git", "-C", str(remotes[name]), *args], text=True).strip()
@@ -442,6 +450,7 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
                     # The second worker starts only once the first repository awaits its proof.
                     self.assertEqual((row["status"], row["proof_state"]), ("PROOF_PENDING", "success"))
                     git("astrid-agent", "rev-parse", branch)
+                    now[0] += timedelta(hours=hours)
                 spec = app if repo == app.repo else agent
                 (root / "proof").write_text(dispatch.runner.extract_proof_selectors("", spec.proof, repo))
                 prompts.append(kwargs["input"])
@@ -482,6 +491,7 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
         with mock.patch.object(subprocess, "run", run), \
                 mock.patch.object(dispatch, "time", SimpleNamespace(monotonic=time.monotonic,
                                                                      sleep=lambda s: None)), \
+                mock.patch.object(dispatch, "datetime", clock), \
                 mock.patch.object(dispatch, "repository_identity", side_effect=identity), \
                 mock.patch.object(dispatch, "_origin_identity",
                                   side_effect=lambda url: repos[Path(url).name[:-4]]), \

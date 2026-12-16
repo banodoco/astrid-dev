@@ -837,7 +837,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
             result = holder_result(job, row, others)
 
         def before_post(_):
-            check_deadline()
+            if not settled:  # A settled green proof (above) is not held to its deadline here either.
+                check_deadline()
             guard()
             for other in others:
                 if remote_base(other["clone"], other["job"].spec, other["row"]["head_sha"]) != other["row"]["base_sha"]:
@@ -2225,7 +2226,10 @@ def tick(args):
         report["holds"].extend(holds)
         if not report["candidates"]:
             return report
-        active = [r for r in receipts(folder) if r["status"] in ACTIVE]
+        # Every repository an active receipt wrote is reserved against later writers: a holder's
+        # other repositories (`also`) as much as the first.
+        active = [dict(repo=r["repo"], paths=r["paths"])
+                  for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
         # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit

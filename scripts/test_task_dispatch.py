@@ -1270,6 +1270,28 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
         claim.assert_not_called()
 
+    def test_a_two_repository_receipt_reserves_its_other_repositorys_paths(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        app = replace(self.job, holder="dependable-125-RS1.18-e0", spec=replace(self.spec, repo="banodoco/astrid-app"),
+                      paths=("docs/app/other.py",))
+        holder = replace(app, spec=self.spec, paths=("docs/a",), also=(app,))
+        # The first repository awaits its proof while the second repository's worker runs under `also`.
+        d.record(self.args.state_dir, holder, "PROOF_PENDING")
+        d.record(self.args.state_dir, holder, "RUNNING", child=app)
+        # A single-repository App card overlapping that repository's paths starts no second writer;
+        # one outside them is still admitted.
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/app",)))
+        claim = self.stub(d, "claim", "progress-url")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        claim.assert_not_called()
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/other",)))
+        d.tick(self.args)
+        claim.assert_called_once()
+
     def test_other_repositorys_native_prompt_is_found_and_never_accepted_or_bound_alone(self):
         app = replace(self.job, spec=replace(self.spec, repo="banodoco/astrid-app"), paths=("docs/app",))
         prompt = self.args.state_dir / "prompt" / "start.txt"
