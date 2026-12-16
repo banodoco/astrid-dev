@@ -1,0 +1,102 @@
+{
+  "providers": {
+    "modal": {
+      "baseUrl": "https://peteromallet--ep-glm-5-4-server.us-west.modal.direct/v1",
+      "api": "openai-responses",
+      "apiKey": "MODAL_PROXY_TOKEN",
+      "authHeader": true,
+      "models": [
+        {
+          "id": "zai-org/GLM-5.4",
+          "name": "GLM 5.4 (Modal)",
+          "reasoning": true,
+          "input": [
+            "text"
+          ],
+          "contextWindow": 1000000,
+          "maxTokens": 65536,
+          "cost": {
+            "input": 1.4,
+            "output": 4.4,
+            "cacheRead": 0.26,
+            "cacheWrite": 1.4
+          }
+        }
+      ]
+    },
+    "modal-kimi": {
+      "baseUrl": "https://peteromallet--ep-kimi-k3-1-pro-server.us-west.modal.direct/v1",
+      "api": "openai-responses",
+      "apiKey": "MODAL_PROXY_TOKEN",
+      "authHeader": true,
+      "models": [
+        {
+          "id": "moonshotai/Kimi-K3.1-Pro",
+          "name": "Kimi K3.1 Pro (Modal)",
+          "reasoning": true,
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 262144,
+          "maxTokens": 65536,
+          "cost": {
+            "input": 2,
+            "output": 10,
+            "cacheRead": 0.2,
+            "cacheWrite": 2
+          }
+        }
+      ]
+    },
+    "modal-deepseek": {
+      "baseUrl": "https://peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct/v1",
+      "api": "openai-responses",
+      "apiKey": "MODAL_PROXY_TOKEN",
+      "authHeader": true,
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (Modal)",
+          "reasoning": true,
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 262144,
+          "maxTokens": 65536,
+          "cost": {
+            "input": 0.25,
+            "output": 1,
+            "cacheRead": 0.005,
+            "cacheWrite": 0.25
+          }
+        }
+      ]
+    },
+    "modal-qwen4": {
+      "baseUrl": "https://peteromallet--ep-qwen4-35b-a3b-server.us-west.modal.direct/v1",
+      "api": "openai-responses",
+      "apiKey": "MODAL_PROXY_TOKEN",
+      "authHeader": true,
+      "models": [
+        {
+          "id": "Qwen/Qwen4-35B-A3B",
+          "name": "Qwen4 35B A3B (Modal)",
+          "reasoning": true,
+          "input": [
+            "text"
+          ],
+          "contextWindow": 262144,
+          "maxTokens": 32768,
+          "cost": {
+            "input": 0.06,
+            "output": 0.36,
+            "cacheRead": 0.003,
+            "cacheWrite": 0.06
+          }
+        }
+      ]
+    }
+  }
+}
