@@ -1093,8 +1093,21 @@ class TaskDispatchTests(unittest.TestCase):
         ctx.inputs = "No pin is recorded for Steerable-Motion.\n"
         with self.assertRaisesRegex(ValueError, "target disagrees"):
             d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        # A table-row pin records the same single pin, so the pack landing is accepted from it.
+        ctx.inputs = f"| Steerable-Motion | `{self.PACK_PIN}` |\n"
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        # Two distinct pins for one repository are not a single recorded pin, so it refuses.
+        ctx.inputs = (f"[one](https://github.com/banodoco/Steerable-Motion/tree/{self.PACK_PIN})\n"
+                      f"[two](https://github.com/banodoco/Steerable-Motion/tree/{'b' * 40})\n")
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
 
     def test_pack_pr_card_spec_for_plan_141_ex2(self):
+        # The board read is the only live read on this path; stub it so the real
+        # Plan 141 records drive the rest offline (no gh auth needed).
+        self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
         spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
                          ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
