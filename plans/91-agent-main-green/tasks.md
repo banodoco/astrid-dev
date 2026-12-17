@@ -189,6 +189,8 @@ Each row is one cause found by triage; rule 2 confirms the kind. AG-B3, AG-B6 an
 
 Release 17's open Plans 38, 121, 63, 09, 94 and 122, the H3 and dependable lanes' Agent work, and other Release 18 lanes' reservations hold files until Release 17's freeze or a function-level agreement on the holder's board. The orchestrator refreshes the list before each batch and moves cards between Phases 1 and 2 as it changes. Read-only diagnosis cards are always free.
 
+Lead R118 reports `task ready 91` as READY for AG-A5, AG-A8, AG-A9, AG-B2, AG-B4, AG-B10, AG-B11, AG-B19 and AG-B22. This is a task-readiness report, not proof that the file reservations, function-level agreements, D8/D13 decisions, or other exit conditions listed below have cleared. Reconcile those conditions and the current holder before a claim or write. The Release 17 candidate froze on 16 Dec at 22:37 UTC; its shared-CI hold remains in force.
+
 | Card | Free or held | Holder | Exit |
 | --- | --- | --- | --- |
 | AG-1 | held | `ci.yml`: Plan 63 (fast-checks step), Plan 38 (E1) | the `ci.yml` split agreed on #2686, else Release 17's freeze |
