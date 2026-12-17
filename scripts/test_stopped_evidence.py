@@ -253,5 +253,22 @@ class StoppedEvidenceTests(unittest.TestCase):
         self.assertIn("refused", err.getvalue())
 
 
+class ProcessScanTests(unittest.TestCase):
+    def test_ignores_zombies_but_detects_client_and_bun_daemon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table = Path(tmp)
+            for pid, comm, argv in [(101, 'omp', b'omp\0'),
+                                    (102, 'omp', b'omp\0-p\0'),
+                                    (103, 'bun', b'bun\0/path/cli.js\0__omp_worker_daemon\0'),
+                                    (104, 'python', b'python\0other.py\0')]:
+                folder = table / str(pid)
+                folder.mkdir()
+                (folder / 'comm').write_text(comm)
+                (folder / 'cmdline').write_bytes(argv)
+            states = {101: ('old', 'Z'), 102: ('new', 'S'), 103: ('new', 'S'), 104: ('new', 'S')}
+            with patch.object(glm_runner, 'process_state', side_effect=lambda pid: states[pid]):
+                self.assertEqual(evidence.live_omp_processes(table), [102, 103])
+
+
 if __name__ == "__main__":
     unittest.main()

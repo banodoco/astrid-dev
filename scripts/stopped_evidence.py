@@ -64,15 +64,14 @@ class EvidenceRefused(RuntimeError):
 def _is_omp(name: str) -> bool:
     """Whether a process name is the omp client or daemon. The client is ``omp``; a daemon
     renames itself ``omp daemon`` (``comm`` is truncated by the kernel, so match its prefix)."""
-    return name == "omp" or name.startswith("omp ")
+    return name in ("omp", "__omp_worker_daemon") or name.startswith("omp ")
 
 
-def live_omp_processes() -> list[int]:
+def live_omp_processes(table: Path = Path("/proc")) -> list[int]:
     """PIDs of live omp clients or daemons on this host, sorted.
 
     Raises ``EvidenceRefused`` when the process table cannot be read: a host that cannot be
     inspected is never evidence that nothing is running."""
-    table = Path("/proc")
     if not table.is_dir():
         raise EvidenceRefused("cannot read the process table on this host")
     try:
@@ -82,6 +81,9 @@ def live_omp_processes() -> list[int]:
     found = []
     for pid in pids:
         try:
+            _, state = glm_runner.process_state(pid)
+            if not state or state in ("Z", "X"):
+                continue  # Gone and zombie processes cannot execute or spawn.
             comm = (table / str(pid) / "comm").read_text(errors="replace").strip()
             argv = (table / str(pid) / "cmdline").read_bytes().split(b"\0")
         except FileNotFoundError:
