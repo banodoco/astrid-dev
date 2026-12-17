@@ -49,6 +49,7 @@ class LocalStageTests(unittest.TestCase):
         self.test_text = "def test_cpu():\n    assert True\n"
         self.stub(d, "current")
         self.stub(stage, "pytest_version", "test")
+        self.read_queue = d.queue
         self.stub(d, "queue", self.report)
         self.prepare = self.stub(d, "prepare", self.job)
         self.authority = self.stub(d, "local_authority", "reservation-1")
@@ -113,6 +114,9 @@ class LocalStageTests(unittest.TestCase):
         row, = d.tick(self.args)["results"]
         self.assertEqual(row["status"], "LOCAL_HELD", row)
         self.assertIn("skipped", row["reason"])
+        self.assertEqual(row["hold_scope"], "focused_check")
+        self.assertEqual(stage.capacity([], [row], self.ledger), (4, 4))
+        self.assertFalse(stage.isolated_failure(row, {}))
         self.assertTrue(Path(row["worktree"]).is_dir())
         with self.assertRaisesRegex(ValueError, "failed"):
             stage.validate(self.clone, row["head_sha"], dict(local_cwd="pack",
@@ -239,6 +243,35 @@ class LocalStageTests(unittest.TestCase):
         self.assertEqual(start.call_count, 4)
         self.assertEqual(stage.capacity(self.report["lines"], [], self.ledger), (4, 0))
 
+    def test_queue_rechecks_provisional_receipt_and_isolates_a_stale_consumer(self):
+        self.args.reserve_on_board = True
+        self.stub(d, "scope", ("brief", "", dict(lane=stage.LANE, state="running", go="approved")))
+        self.stub(d, "lane_dispatcher", dict(plans=[125], session="deploy"))
+        self.stub(d, "dispatch_mode", "programmatic")
+        self.stub(d, "load_workspace")
+        self.stub(d.dev, "_dev_lane_limits", ([125], None, None, None))
+        self.stub(d.dev, "_dev_split_active_plans", ([125], []))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d, "landing_card", False)
+        seen = []
+        def ready(ws, args):
+            seen.append(set(args.local_inputs))
+            return [f"ADMIT EMBER [125] {c}" for c in "BC" if args.dispatch_filter(125, c, "N")]
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        d.record(self.folder, self.job, "LOCAL_TESTED", base_sha=self.sha, head_sha="c" * 40,
+                 local_results=[{"passed": 1}], reservation_id="reservation-1")
+        path = self.folder / "holder-A.json"
+        pin = dict(holder="holder-A", head_sha="c" * 40, receipt_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        fresh = dict(self.grant, reserve_on_board=True)
+        del fresh["holder"]
+        self.permit["cards"] = {"125/B": dict(fresh, provisional_dependency="A", stage_input=pin), "125/C": fresh}
+        self.assertEqual(len(self.read_queue(self.args, self.permit)["candidates"]), 2)
+        path.write_text(path.read_text() + "\n")
+        report = self.read_queue(self.args, self.permit)
+        self.assertEqual(seen, [{"125/B"}, set()])
+        self.assertEqual(report["candidates"], [("125", "C", "EMBER")])
+        self.assertEqual(report["skipped"][0]["task"], "125/B")
+
     def supervisor_queue(self, keys="ABCDE"):
         self.args.supervise_local = True
         self.permit["supervise_local"] = True
@@ -257,15 +290,20 @@ class LocalStageTests(unittest.TestCase):
 
         d.queue.side_effect = queue
 
-    def test_refill_starts_a_fifth_only_after_one_finishes_under_one_scheduler_lock(self):
+    def existing_writer(self):
+        d.record(self.folder, replace(self.job, spec=replace(self.spec, card="Y"),
+                                     holder="existing", paths=("Y",)), "LOCAL_RUNNING")
+
+    def test_refill_starts_a_fourth_only_after_one_finishes_under_one_scheduler_lock(self):
         self.supervisor_queue()
-        fourth = threading.Barrier(4)
+        self.existing_writer()
+        first_three = threading.Barrier(3)
         refilled, release = threading.Event(), threading.Event()
 
         def run(job, args, permit):
-            if job.spec.card != "E":
-                fourth.wait(5)
-            if job.spec.card == "E":
+            if job.spec.card in "ABC":
+                first_three.wait(5)
+            if job.spec.card == "D":
                 refilled.set()
             if job.spec.card != "A":
                 self.assertTrue(release.wait(10))
@@ -278,14 +316,16 @@ class LocalStageTests(unittest.TestCase):
                 self.assertTrue(refilled.wait(8))
                 self.assertFalse(supervisor.done())
                 self.assertEqual(sorted(row["status"] for row in d.receipts(self.folder)),
-                                 ["LOCAL_RESERVED"] * 4 + ["LOCAL_TESTED"])
+                                 ["LOCAL_RESERVED"] * 3 + ["LOCAL_RUNNING", "LOCAL_TESTED"])
                 with self.assertRaises(BlockingIOError):
                     d.supervise_local(self.args)
             finally:
                 release.set()
             report = supervisor.result()
-        self.assertEqual((report["passes"], report["starts"], len(report["results"])), (2, 5, 5))
+        self.assertEqual((report["passes"], report["starts"], len(report["results"])), (2, 4, 4))
+        self.assertEqual(start.call_count, 4)
         self.assertEqual(d.supervisor_status(self.folder)["state"], "finished")
+        self.assertEqual(d.supervise_local(self.args)["starts"], 1)
         self.assertEqual(d.supervise_local(self.args)["starts"], 0)
         self.assertEqual(start.call_count, 5)
         for forbidden in self.forbidden:
@@ -304,8 +344,46 @@ class LocalStageTests(unittest.TestCase):
         self.assertEqual(d.queue.call_count, 1)
         self.assertEqual(len(d.receipts(self.folder)), 1)
 
+    def test_supervisor_does_not_exceed_four_starts_even_with_a_larger_flag(self):
+        self.supervisor_queue()
+        self.args.limit = 12
+        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_TESTED"))
+        self.assertEqual(d.supervise_local(self.args)["starts"], 4)
+        self.assertEqual(d.queue.call_count, 1)
+        self.assertEqual(len(d.receipts(self.folder)), 4)
+
+    def test_settled_failure_retains_paths_and_allows_only_disjoint_refill(self):
+        self.supervisor_queue()
+        self.existing_writer()
+        original = self.prepare.side_effect
+        def prepare(key, *args):
+            job = original(key, *args)
+            return replace(job, paths=("A",)) if key == "125/D" else job
+        self.prepare.side_effect = prepare
+        refilled = threading.Event()
+
+        def run(job, args, permit):
+            if job.spec.card == "A":
+                attempt = d.modal.reserve(self.ledger, 10, 1, job.holder)
+                d.modal.settle(self.ledger, attempt, 0.1, {"input": 1})
+                return d.record(self.folder, job, "LOCAL_HELD", hold_scope="focused_check", ledger_attempt=attempt)
+            if job.spec.card == "E":
+                refilled.set()
+            self.assertTrue(refilled.wait(5))
+            return d.record(self.folder, job, "LOCAL_TESTED")
+
+        self.stub(d, "run_local", side_effect=run)
+        report = d.supervise_local(self.args)
+        self.assertEqual(report["starts"], 4)
+        self.assertFalse(report["holds"])
+        self.assertEqual(report["isolated_failures"], ["holder-A"])
+        self.assertFalse((self.folder / "holder-D.json").exists())
+        self.assertTrue((self.folder / "holder-E.json").exists())
+        self.assertEqual(d.supervisor_status(self.folder)["isolated_failures"], ["holder-A"])
+
     def test_changed_permit_aborts_refill_without_new_admission(self):
         self.supervisor_queue()
+        self.existing_writer()
         changed = threading.Event()
 
         def run(job, args, permit):
@@ -318,15 +396,17 @@ class LocalStageTests(unittest.TestCase):
         start = self.stub(d, "run_local", side_effect=run)
         with self.assertRaisesRegex(ValueError, "permit changed"):
             d.supervise_local(self.args)
-        self.assertEqual(start.call_count, 4)
+        self.assertEqual(start.call_count, 3)
         self.assertEqual(d.supervisor_status(self.folder)["state"], "failed")
 
     def test_hold_drains_without_new_admission(self):
         self.supervisor_queue()
-        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_HELD"))
+        self.existing_writer()
+        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(
+            self.folder, job, "LOCAL_HELD", hold_scope="focused_check", ledger_attempt="missing"))
         report = d.supervise_local(self.args)
         self.assertTrue(report["holds"])
-        self.assertEqual((report["starts"], len(report["results"])), (4, 4))
+        self.assertEqual((report["starts"], len(report["results"])), (3, 3))
         self.assertEqual(d.supervisor_status(self.folder)["state"], "held")
 
     def test_interrupted_supervisor_cannot_overwrite_a_checkpoint_or_replay(self):
@@ -342,6 +422,7 @@ class LocalStageTests(unittest.TestCase):
 
     def test_incoming_lane_hold_prevents_refill(self):
         self.supervisor_queue()
+        self.existing_writer()
         normal = d.queue.side_effect
         def hold(*args, **kwargs):
             report = normal(*args, **kwargs)
@@ -351,7 +432,7 @@ class LocalStageTests(unittest.TestCase):
         d.queue.side_effect = hold
         self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_TESTED"))
         report = d.supervise_local(self.args)
-        self.assertEqual(report["starts"], 4)
+        self.assertEqual(report["starts"], 3)
         self.assertEqual(report["holds"], ["release paused"])
 
     def test_detached_supervisor_can_progress_after_launching_parent_exits(self):

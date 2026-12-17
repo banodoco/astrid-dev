@@ -1517,12 +1517,15 @@ def queue(args, permit=None, *, snapshot=None):
         result["holds"].append("no active plan in this lane")
         return result
     routes, ready = {}, []
+    refused_inputs = set()
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
         # A card whose last attempt started a worker is not new work: what it wrote, proved or failed
         # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
         # `grant_ready`. Only an explicit grant, a retry's, takes it.
         key = f"{number}/{card}"
+        if key in refused_inputs:
+            return False
         delivery = spent.get(key) if permit is None or key not in permit["cards"] else None
         if delivery:
             note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
@@ -1581,7 +1584,11 @@ def queue(args, permit=None, *, snapshot=None):
     if permit and getattr(args, "local_stage", False) and getattr(args, "reserve_on_board", False):
         for key, grant in permit["cards"].items():
             if grant.get("reserve_on_board") and grant.get("provisional_dependency"):
-                local_inputs[key] = local_stage.dependency(args.state_dir, key.split("/")[0], grant)
+                try:
+                    local_inputs[key] = local_stage.dependency(args.state_dir, key.split("/")[0], grant)
+                except (ValueError, KeyError, OSError) as exc:
+                    refused_inputs.add(key)
+                    result["skipped"].append(refusal(key, exc))
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
         lane=str(path), local_inputs=local_inputs, free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
@@ -3085,10 +3092,21 @@ def run_local(job, args, permit):
                 or result["ledger_attempt"] != fields["ledger_attempt"]):
             raise ValueError(result.get("reason", "missing local delivery"))
         record(folder, job, "LOCAL_VALIDATING", **fields)
-        fields.update(local_stage.validate(clone, fields["head_sha"], job.stage))
+        failure = None
+        try:
+            fields.update(local_stage.validate(clone, fields["head_sha"], job.stage))
+        except local_stage.FocusedFailure as exc:
+            failure = exc
         guard()
         if command("git", "rev-parse", f"refs/heads/task/{spec.plan}/{spec.card}", cwd=clone) != fields["head_sha"]:
             raise ValueError("local task branch moved during validation")
+        if failure is not None:
+            # Release compute only after successful delivery, focused test
+            # completion, reverified custody and a known charge. Retain paths.
+            row = dict(status="LOCAL_HELD", holder=job.holder, hold_scope="focused_check", **fields)
+            if local_stage.isolated_failure(row, json.loads(Path(fields["ledger"]).read_text())["attempts"]):
+                fields["hold_scope"] = "focused_check"
+            raise failure
         return record(folder, job, "LOCAL_TESTED", **fields)
     except Exception as exc:
         return record(folder, job, "LOCAL_HELD", **fields, reason=reason(exc),
@@ -3214,14 +3232,14 @@ def tick(args, *, refill=None):
                     raise ValueError("writer slots reserved for existing holders")
                 if not job.reserved and (folder / (job.holder + ".json")).exists():
                     raise ValueError("prior receipt exists, reconcile before retry")
-                if job.reserved:
-                    # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
-                    # The repositories of a job prepared earlier in this pass have no holder of their own.
-                    active = [r for r in active if r.get("holder") != job.holder]
                 if job.spec.lane != report["lane"]:
                     raise ValueError("plan points to a different lane")
+                # Ignore only this candidate's own reservation for its overlap check.
+                # If preparation later refuses the holder, its paths still protect
+                # every subsequent candidate in the same admission snapshot.
                 if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
-                       for c in job.repositories for r in active):
+                       for c in job.repositories for r in active
+                       if not job.reserved or r.get("holder") != job.holder):
                     raise ValueError("reserved path overlap")
                 if local:
                     clone = args.base_dir / job.spec.repo.split("/")[1]
@@ -3341,7 +3359,8 @@ def supervise_local(args):
         status = dict(scope=pass_record(args).stem, runner=modal.runner_identity(),
                       permit_sha256=hashlib.sha256(raw).hexdigest(), passes=0, starts=0)
         pending, results, skipped, holds = {}, [], [], []
-        limit = min(len(permit["cards"]), getattr(args, "limit", None) or len(permit["cards"]))
+        limit = min(local_stage.LIMIT, len(permit["cards"]), getattr(args, "limit", None) or local_stage.LIMIT)
+        isolated = []
 
         def checkpoint(state, **extra):
             save(target, dict(status, state=state, pending=sorted(pending.values()),
@@ -3377,10 +3396,15 @@ def supervise_local(args):
                         result = future.result()
                         results.append(result)
                         if result["status"] != "LOCAL_TESTED":
-                            holds.append(f"{holder} needs reconciliation before supervisor refill")
-            checkpoint("held" if holds else "finished", holds=holds)
+                            ledger = folder / DEEPSEEK_LEDGER
+                            attempts = json.loads(ledger.read_text())["attempts"] if ledger.exists() else {}
+                            if local_stage.isolated_failure(result, attempts):
+                                isolated.append(holder)
+                            else:
+                                holds.append(f"{holder} needs reconciliation before supervisor refill")
+            checkpoint("held" if holds else "finished", holds=holds, isolated_failures=isolated)
             return dict(report, results=results, skipped=skipped, holds=holds,
-                        supervised=True, passes=status["passes"], starts=status["starts"])
+                        supervised=True, passes=status["passes"], starts=status["starts"], isolated_failures=isolated)
         except Exception as exc:
             # Pool shutdown has joined the remaining workers. Their receipts are
             # authoritative even if an exception interrupted result collection.

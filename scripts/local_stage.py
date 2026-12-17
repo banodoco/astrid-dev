@@ -65,11 +65,24 @@ def mode(args, permit):
     return True
 
 
+class FocusedFailure(ValueError):
+    """Pytest completed and reported a failed or skipped case in a clean tree."""
+
+
+def isolated_failure(row, attempts):
+    attempt = attempts.get(row.get("ledger_attempt"), {})
+    return (row.get("status") == "LOCAL_HELD" and row.get("hold_scope") == "focused_check"
+            and attempt.get("label") == row["holder"] and attempt.get("state") == "settled"
+            and "charge" in attempt and "finished" in attempt)
+
+
 def capacity(lines, receipts, ledger):
     """Count live writers once. An unstarted reservation protects its own
     seat against fresh claims, but can start in that seat. A finished local
     author retains its scope, not a compute slot, even without a board ACK."""
-    busy = {r["holder"] for r in receipts if r["status"] in {
+    attempts = json.loads(ledger.read_text())["attempts"] if ledger.exists() else {}
+    finished = {r["holder"] for r in receipts if r["status"] == "LOCAL_TESTED" or isolated_failure(r, attempts)}
+    busy = {r["holder"] for r in receipts if r["holder"] not in finished and r["status"] in {
         "CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "LOCAL_RESERVING", "LOCAL_RESERVED",
         "LOCAL_RUNNING", "LOCAL_VALIDATING", "LOCAL_HELD"}}
     waiting = set()
@@ -80,11 +93,9 @@ def capacity(lines, receipts, ledger):
         match = re.match(r"HELD \[\d+\] \S+ by (\S+) chat: .* state: (active|stale|nudged|resume admitted) act-on:", line)
         if match:
             busy.add(match[1])
-    if ledger.exists():
-        attempts = json.loads(ledger.read_text())["attempts"]
-        busy.update(r["label"] for r in attempts.values() if r["state"] == "reserved")
+    busy.update(r["label"] for r in attempts.values() if r["state"] == "reserved")
     resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
-    waiting -= busy | {r["holder"] for r in receipts if r["status"] == "LOCAL_TESTED"}
+    waiting -= busy | finished
     free = max(0, LIMIT - len(busy) - resumes)
     return free, max(0, free - len(waiting))
 
@@ -221,14 +232,18 @@ def validate(clone, head, stage, timeout=600):
                    "-q", "-o", "addopts=", "-p", "no:cacheprovider",
                    "--junitxml", str(report), selector]
             proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, timeout=timeout)
-            if proc.returncode or not report.is_file():
+            if proc.returncode not in (0, 1) or not report.is_file():
                 raise ValueError(f"focused local proof failed for {selector} (exit {proc.returncode})")
             raw = report.read_bytes()
             cases = ElementTree.fromstring(raw).findall(".//testcase")
-            if not cases or any(c.find(tag) is not None for c in cases for tag in ("failure", "error", "skipped")):
-                raise ValueError(f"empty, skipped or failing local proof for {selector}")
             if git(root, "rev-parse", "HEAD") != head or git(root, "status", "--porcelain"):
                 raise ValueError("local test changed the checkout")
+            if not cases or any(c.find("error") is not None for c in cases):
+                raise ValueError(f"empty or errored local proof for {selector}")
+            if any(c.find(tag) is not None for c in cases for tag in ("failure", "skipped")):
+                raise FocusedFailure(f"skipped or failing local proof for {selector}")
+            if proc.returncode:
+                raise ValueError(f"focused local proof failed for {selector} (exit {proc.returncode})")
             results.append(dict(selector=selector, passed=len(cases), junit_sha256=hashlib.sha256(raw).hexdigest(),
                                 cases=[[c.get("classname"), c.get("name")] for c in cases]))
     return dict(tree=tree, local_results=results, python=sys.version, platform=platform.platform())
