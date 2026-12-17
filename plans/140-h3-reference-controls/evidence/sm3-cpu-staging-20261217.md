@@ -1,0 +1,5 @@
+# SM-3 partial CPU staging, 17 December 2026
+
+The owner-directed local DeepSeek attempt `steerable-motion-140-SM-3-cpu-1` exited successfully. Its [reservation](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7809826938) and [start acknowledgement](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7809844983) retain the original holder. Agent commit `c95d6adec3e6262655b63a9f9fbb171a70629577` is local and unpushed, based on Agent `release/18/main` at `20a90665a9f9c14fa14efca9e54fde4ef38cec4a`. The independent focused local run of `tests/packs/steerable_motion/test_reference_probe.py` passed 12 tests with two pytest warnings.
+
+This is a synthetic CPU fixture. Its example.invalid node and repeated-a commit are placeholders, not an actual node source or observed worker. The fixture documents that an approved isolated worker identity and receipt transport are unavailable. It does not prove real emitted-class delivery, installation, GPU behavior or hosted checks. SM-3 remains open; its retained RECONCILE receipt and scoped work need review and eventual proof. The prior uncertain ledger charges remain uncertain; no attempt was replayed.
