@@ -315,6 +315,16 @@ class GlmRunnerTests(unittest.TestCase):
                                    omp=str(self.omp_ds), route="deepseek-flash")
         self.assertFalse(self.seen.exists())
 
+    def test_relative_worktree_is_absolute_for_omp(self):
+        self.omp.write_text(FAKE_OMP.replace(
+            'mode = os.environ.get("FAKE_MODE", "ok")',
+            'assert Path(sys.argv[sys.argv.index("--cwd") + 1]).is_absolute()\n'
+            'mode = os.environ.get("FAKE_MODE", "ok")'))
+        relative = Path(os.path.relpath(self.worktree, Path.cwd()))
+        result = glm_runner.run_omp(relative, "reply OK", "https://example.invalid/v1",
+                                    "zai-org/GLM-5.4", 10, omp=str(self.omp))
+        self.assertEqual(result.exit_code, 0)
+
     def test_missing_token_reserves_nothing_and_next_attempt_runs(self):
         def attempt():
             return glm_runner.run_with_ledger(
