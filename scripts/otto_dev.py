@@ -2141,56 +2141,6 @@ def _dev_read_once(reads, endpoint):
     return outcome
 
 
-_DEV_API_CREDENTIALS = None
-_DEV_API_CREDENTIALS_LOCK = threading.Lock()
-
-
-def _dev_api_credentials(endpoint):
-    """The explicit board credentials for Dev's REST reads and writes.
-
-    Otto's current effects helper takes destination-scoped credentials rather
-    than resolving a token implicitly. Resolve them once through Otto's own
-    board binding (the configured shared store and permitted poster) and
-    reuse that exact destination for every later read in this process; the
-    fake transport in tests answers the same `/user` check locally.
-    """
-    global _DEV_API_CREDENTIALS
-    if _DEV_API_CREDENTIALS is None:
-        # Concurrent readers must not each resolve credentials again. The
-        # resolution itself must not spend a provider read: Dev reads need
-        # only the token Otto's `_api` extracts, so build the scoped
-        # credentials directly (Otto's post paths still verify via `/user`).
-        with _DEV_API_CREDENTIALS_LOCK:
-            if _DEV_API_CREDENTIALS is None:
-                import os
-                import subprocess
-
-                from otto.effects import Credentials, Destination, _board_binding
-
-                token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-                if not token:
-                    try:
-                        result = subprocess.run(
-                            ["gh", "auth", "token", "--hostname", "github.com"],
-                            capture_output=True, encoding="utf-8", timeout=15,
-                            check=False)
-                        token = result.stdout.strip() if result.returncode == 0 else None
-                    except (OSError, UnicodeError, subprocess.TimeoutExpired):
-                        token = None
-                if not token:
-                    raise ValueError(
-                        "GitHub credentials unavailable for Dev API reads; "
-                        "configure GH_TOKEN/GITHUB_TOKEN or gh auth")
-                try:
-                    _path, poster = _board_binding()
-                except Exception:
-                    poster = os.environ.get("OTTO_BOARD_POSTER") or "otto-dev"
-                _DEV_API_CREDENTIALS = Credentials(
-                    Destination("github", endpoint, poster, poster),
-                    (("token", token),))
-    return _DEV_API_CREDENTIALS
-
-
 def _dev_api_send(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
     # Reads go through the conditional-request cache, where an unchanged read
@@ -2201,7 +2151,7 @@ def _dev_api_send(method, endpoint, payload=None):
     if (method == "GET" and payload is None and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
-    return _api(method, endpoint, payload, credentials=_dev_api_credentials(endpoint))
+    return _api(method, endpoint, payload)
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
