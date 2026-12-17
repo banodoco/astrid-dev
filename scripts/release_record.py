@@ -155,6 +155,13 @@ def change_errors(number: int, before: str | bytes | None,
         return []
     body = before.decode("utf-8") if isinstance(before, bytes) else before
     if release_brief(body, strict=False)["state"] in ("Final", "Released") and before != after:
+        # The v0.5.0 canonical vocabulary migration (DT-7) may change only
+        # the State value Final -> Released; every other byte stays frozen.
+        after_text = after.decode("utf-8") if isinstance(after, bytes) else after
+        if isinstance(after_text, str) and release_brief(after_text, strict=False)["state"] == "Released":
+            migrated = after_text.replace("**State:** Released", "**State:** Final", 1)
+            if migrated == body:
+                return []
         return ["Final release record cannot be changed or deleted"]
     return []
 
