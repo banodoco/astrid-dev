@@ -465,18 +465,18 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
                 repo, run_id, spec = repos[name], ids[repos[name]], specs[name]
                 head = git(name, "rev-parse", branch)
                 selectors = dispatch.runner.extract_proof_selectors("", spec.proof, repo)
-                # Agent proves on the push; App's proof is dispatched by the controller.
+                # Both stock workflows start proof on the task branch push.
                 proof = dict(fixture._push_run(head, selectors, id=run_id, head_branch=branch),
                              repository={"full_name": repo},
-                             event="push" if name == "astrid-agent" else "workflow_dispatch",
                              conclusion="failure" if failed == name else "success")
                 if pending == name and phase[0] == "run":
                     proof.update(status="in_progress", conclusion=None)
                 if "/contents/" in cmd[2]:
                     reply = ".github/workflows/focused-proof.yml"
                 elif cmd[2].endswith("/dispatches"):
-                    reply = json.dumps({"workflow_run_id": run_id})
+                    self.fail(f"unexpected duplicate proof dispatch for {repo}")
                 elif "/runs?" in cmd[2]:
+                    self.assertIn("event=push", cmd[2])
                     reply = json.dumps({"total_count": 1, "workflow_runs": [proof]})
                 elif cmd[2].endswith(f"/runs/{run_id}"):
                     reply = json.dumps(proof)
@@ -504,6 +504,7 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
             result = dispatch.run_one(job, state, base)
             row = dispatch.holder_row(state, job)
             app_row = row["also"][app.repo]
+            self.assertEqual((row["proof_event"], app_row["proof_event"]), ("push", "push"))
             self.assertEqual((result["status"], result["proof_state"], row["run_id"]),
                              ("PROOF_PENDING", "success", 45))
             self.assertEqual([(r["repo"], r["status"], r.get("proof_state"), r["run_id"])
