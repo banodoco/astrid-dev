@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 from types import SimpleNamespace
+import zipfile
 import unittest
 from unittest import mock
 
@@ -238,6 +239,7 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.holder = f"{self.spec.lane}-{self.spec.plan}-{self.spec.card}-1"
         self.run_url = f"https://github.com/{self.spec.repo}/actions/runs/{self.RUN}"
         self.comment_url = self.spec.board_url + "#issuecomment-3"
+        self.review_url, self.tip = self.REVIEW, self.JOIN
         self.grant = dict(repo=self.spec.repo, paths=["src"], claims_left="none", integration="clean",
                           accept_sha=self.HEAD, proof_run=self.RUN, review=self.REVIEW)
         self.permit = dict(session="deploy", brief_sha256="hash", activation="approved",
@@ -253,15 +255,18 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.report = dict(lane=self.spec.lane, mode="programmatic", session="deploy", brief_sha256="hash",
                            candidates=[], attention=[], holds=[])
         self.run = test_ember_runner.EmberRunnerTests()._push_run(self.HEAD, self.spec.proof, id=self.RUN)
-        self.jobs = {"total_count": 1, "jobs": [dict(name="proof", run_id=self.RUN, run_attempt=1,
+        self.jobs = {"total_count": 1, "jobs": [dict(id=5, name="proof", run_id=self.RUN, run_attempt=1,
                                                      head_sha=self.HEAD, status="completed",
                                                      conclusion="success")]}
+        # The proof's own record: its artifact's `source-binding.json` names the head and the selectors
+        # it ran, and its job log holds no pytest command.
+        self.source_binding = dict(head_sha=self.HEAD, selectors=[self.spec.proof])
         self.review_body = (
             "run: release-18-lead\nmessage_id: r18-lead-opus-e1\nfrom: release-18-lead\n"
             "from_session: session_lead\nto: orchestrator, owner\nto_session: all\ntype: REVIEW\n"
             "reply_to: 7774493950\n\n"
-            f"**Independent Opus review of Plan {self.spec.plan} {self.spec.card}, joined head "
-            f"`{self.HEAD[:8]}`.** Read-only throughout.\n\nACCEPT\n\n**Reviewed.** "
+            f"ACCEPT\n\n**Independent Opus review of Plan {self.spec.plan} {self.spec.card}, joined head "
+            f"`{self.HEAD[:8]}`.** Read-only throughout.\n\n**Reviewed.** "
             f"{self.spec.repo} `{self.branch}` at joined head {self.HEAD}. Run {self.RUN} used "
             f"`focused-proof.yml` on a push to `{self.branch}`.\n")
         self.board = []
@@ -286,6 +291,7 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.stub(d, "remote_base", side_effect=self.destination)
         self.stub(d, "command", side_effect=lambda *a, **k: self.JOIN if a[:2] == ("git", "merge-base") else "")
         self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
+        self.stub(d.runner, "_proof_download", side_effect=self.download)
         run = d.runner._run
         self.post = mock.Mock(side_effect=self.comment)
         self.stub(d.runner, "_run", side_effect=lambda cmd, **kw: (
@@ -302,17 +308,29 @@ class ReviewedDeliveryTests(unittest.TestCase):
         """What `remote_base` reads: the destination tip, once the task branch holds `head`."""
         if head != self.HEAD:
             raise ValueError("remote task head changed during proof")
-        return self.JOIN
+        return self.tip
 
     def hosted(self, repo, endpoint, deadline, *, payload=None):
         if endpoint == f"actions/runs/{self.RUN}":
             return self.run
         if endpoint == f"actions/runs/{self.RUN}/attempts/1/jobs?per_page=100":
             return self.jobs
+        if endpoint == f"actions/runs/{self.RUN}/artifacts?per_page=100":
+            return dict(total_count=1, artifacts=[dict(id=7, name=f"focused-proof-{self.RUN}-1", expired=False)])
         self.assertEqual((repo, endpoint), (d.runner.RECORDS_PROOF_REPO, f"issues/comments/{self.REVIEW_ID}"))
         if self.review_body is None:
             raise d.runner.ProofUnavailable(f"GitHub request failed at {endpoint}")
-        return dict(id=self.REVIEW_ID, body=self.review_body)
+        return dict(id=self.REVIEW_ID, html_url=self.review_url, body=self.review_body)
+
+    def download(self, repo, endpoint, deadline):
+        if endpoint == "actions/artifacts/7/zip":
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("proof-1.xml", "<testsuites/>")
+                z.writestr("reports/source-binding.json", json.dumps(self.source_binding))
+            return archive.getvalue()
+        self.assertEqual(endpoint, "actions/jobs/5/logs")
+        return b""
 
     def comment(self, cmd, input_text, **kwargs):
         self.assertEqual(json.loads(self.binding.read_text())["status"], "PUBLISHING")
@@ -322,6 +340,14 @@ class ReviewedDeliveryTests(unittest.TestCase):
 
     def binding_record(self):
         return json.loads(self.binding.read_text())
+
+    def unbind(self):
+        """Back to the delivery before its binding, for another binding of the same receipt."""
+        self.binding.unlink()
+        self.board.clear()
+        self.invoke.reset_mock()
+        self.post.reset_mock(side_effect=True)
+        self.post.side_effect = self.comment
 
     def refused(self, message, **change):
         """One unmet condition: a `REFUSED` line naming it, and no binding, post or acceptance."""
@@ -373,10 +399,11 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.assertIn(f"from_session: {self.holder}\n", self.board[0]["body"])
         self.invoke.assert_called_once()
         self.assertEqual(self.invoke.call_args.args[2][-2:], ["--ready-proof", self.comment_url])
-        # The existing read path read the run, its jobs and the review comment, then acceptance
-        # revalidated the same run. Nothing was dispatched.
+        # The binding read the run, its jobs, the proof's own artifact and log and the review comment;
+        # acceptance then revalidated the same run. Nothing was dispatched.
         bound = [f"actions/runs/{self.RUN}", f"actions/runs/{self.RUN}/attempts/1/jobs?per_page=100"]
-        read = bound[:1] + bound + [f"issues/comments/{self.REVIEW_ID}"]
+        read = bound[:1] * 2 + bound[1:] * 2 + [f"actions/runs/{self.RUN}/artifacts?per_page=100",
+                                               f"issues/comments/{self.REVIEW_ID}"]
         self.assertEqual([call.args[1] for call in self.api.call_args_list], read + bound)
         self.assertTrue(all(call.kwargs.get("payload") is None for call in self.api.call_args_list))
         # A later pass accepts and posts nothing more.
@@ -393,7 +420,8 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.refused("hosted proof failure", run=dict(self.run, conclusion="failure"))
         self.refused("was triggered by schedule", run=dict(self.run, event="schedule"))
         self.refused("is a push of .github/workflows/other.yml", run=dict(self.run, path=".github/workflows/other.yml"))
-        self.refused("does not say ACCEPT", review=self.review_body.replace("\nACCEPT\n", "\nHOLD\n"))
+        self.refused("does not open with ACCEPT or state Verdict: ACCEPT",
+                     review=self.review_body.replace("\nACCEPT\n", "\nHOLD\n"))
         self.refused(f"does not name head {self.HEAD}", review=self.review_body.replace(self.HEAD, other))
         self.refused(f"does not name card {self.key}", review=self.review_body.replace(f"{plan}/{card}", "12/E1"))
         self.refused("is a STATUS, not a REVIEW", review=self.review_body.replace("type: REVIEW", "type: STATUS"))
@@ -519,3 +547,171 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.assertEqual(len(self.board), 1)
         self.invoke.assert_not_called()
         self.assertEqual(self.receipt.read_bytes(), self.original)
+
+    def test_a_push_or_dispatch_run_must_prove_the_cards_selectors_from_its_own_record(self):
+        """The run object omits `inputs`: a green run of other selectors, or one recording none, binds nothing."""
+        other, none = dict(head_sha=self.HEAD, selectors=["tests/test_other.py"]), dict(head_sha=self.HEAD)
+        dispatch = test_ember_runner.EmberRunnerTests()._product_run(self.HEAD, id=self.RUN, run_attempt=1)
+        for run in (self.run, dispatch):
+            for record in (other, none):
+                with self.subTest(event=run["event"], record=record):
+                    self.run, self.source_binding = run, record
+                    self.refused("proof selector is not proven as")
+        self.post.assert_not_called()
+        # Each event's own record of exactly the card's selectors is the proof.
+        for run in (self.run, dispatch):
+            with self.subTest(event=run["event"]):
+                self.run, self.source_binding = run, dict(head_sha=self.HEAD, selectors=[self.spec.proof])
+                d.tick(self.args)
+                self.assertEqual((self.binding_record()["status"], self.binding_record()["proof_event"]),
+                                 ("ACCEPTED", run["event"]), self.binding_record().get("reason"))
+                self.unbind()
+
+    def test_the_review_comment_must_be_the_granted_one_on_the_cards_or_the_leads_board(self):
+        records = f"https://github.com/{d.runner.RECORDS_PROOF_REPO}/issues/"
+        card = f"{records}{self.spec.board_number}#issuecomment-{self.REVIEW_ID}"
+        other = f"{records}1#issuecomment-{self.REVIEW_ID}"
+        # A comment is fetched by id alone: a URL on another board, a comment that is not at the granted
+        # URL, or one that reports no URL of its own, is refused before anything is written.
+        self.refused(f"review comment {self.REVIEW_ID} is at {self.REVIEW}, not at {other} on the card's board",
+                     grant=dict(review=other))
+        self.review_url = other
+        self.refused(f"review comment {self.REVIEW_ID} is at {other}, not at {card} on the card's board",
+                     grant=dict(review=card))
+        self.review_url = None
+        self.refused(f"review comment {self.REVIEW_ID} is at None, not at {card} on the card's board",
+                     grant=dict(review=card))
+        self.review_url = card
+        d.tick(self.args)
+        self.assertEqual((self.binding_record()["status"], self.binding_record()["review"]),
+                         ("ACCEPTED", card), self.binding_record().get("reason"))
+        self.unbind()
+
+    def test_a_destination_that_moved_is_refused_never_forward_merged_into_new_ci(self):
+        clean = self.stub(d, "clean_forward", ("d" * 40, None))
+        dispatch = self.stub(d.runner, "dispatch_focus", 11)
+        push = self.stub(d.runner, "push_focus", 11)
+        self.tip = "c" * 40  # The plan branch moved on from the commit the head joined.
+        self.refused("destination moved: join and prove first")
+        # A preflight refuses the same way: it proposes no integration and focused rerun.
+        self.args.preflight, self.args.execute = self.args.execute, None
+        for name in ("skipped", "integrations"):
+            self.report.pop(name, None)
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task=self.key, reason="destination moved: join and prove first")])
+        self.assertNotIn("integrations", report)
+        # Published, then the destination moved before acceptance: refused again and recorded, with no
+        # merge, push, dispatch or acceptance.
+        self.args.execute, self.args.preflight = self.args.preflight, None
+        self.tip = self.JOIN
+        with mock.patch.object(d, "accept_product", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "READY-PROOF")
+        self.tip = "c" * 40
+        report = d.tick(self.args)
+        self.assertEqual((self.binding_record()["status"], self.binding_record()["reason"]),
+                         ("RECONCILE", "destination moved: join and prove first"))
+        self.assertEqual(report["integrations"], [f"{self.key}: orchestrator: reconcile holder, remote heads, "
+                         "proof and progress before retry (destination moved: join and prove first)"])
+        for called in (clean, dispatch, push):
+            called.assert_not_called()
+        self.invoke.assert_not_called()
+        self.assertEqual(len(self.board), 1)
+
+    def test_the_verdict_is_the_first_line_or_an_explicit_verdict_line_never_a_later_accept(self):
+        plan, card, head = self.spec.plan, self.spec.card, self.HEAD[:8]
+        header, body = self.review_body.split("\n\n", 1)
+        title = f"**Independent Opus review of Plan {plan} {card}, joined head `{head}`.** Read-only throughout."
+        reviewed = body.split("\n\n", 2)[2]  # "**Reviewed.** ..." closing lines
+        hold = f"HOLD\n\n{title}\n\nACCEPT criteria: none open.\n\n{reviewed}"
+        for refused in (hold, f"{title}\n\nACCEPT\n\n{reviewed}", f"Verdict: HOLD\n\n{title}\n\n{reviewed}"):
+            with self.subTest(body=refused.splitlines()[0]):
+                self.refused("does not open with ACCEPT or state Verdict: ACCEPT", review=f"{header}\n\n{refused}")
+        # The body's first line opens with ACCEPT, or an explicit Verdict: ACCEPT line stands anywhere.
+        for accepted in (body, f"{title}\n\nVerdict: ACCEPT\n\n{reviewed}",
+                         f"ACCEPT R round 1 of 1 by session_lead {self.HEAD}\n\n{title} task/{plan}/{card}"):
+            with self.subTest(body=accepted.splitlines()[0]):
+                self.review_body = self.review_body.replace(body, accepted)
+                d.tick(self.args)
+                self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+                self.unbind()
+                self.review_body = self.review_body.replace(accepted, body)
+
+    def test_a_stale_sidecar_is_refused_never_overwritten_and_never_posted_twice(self):
+        digest = hashlib.sha256(self.original).hexdigest()
+        stale = dict(kind="reviewed-delivery", receipt=self.holder + ".json", receipt_sha256=digest,
+                     plan=self.spec.plan, card=self.spec.card, lane=self.spec.lane, holder=self.holder,
+                     repo=self.spec.repo, branch=self.branch, base_sha=self.JOIN, head_sha=self.HEAD,
+                     selectors=self.spec.proof, status="READY-PROOF", run_id=self.RUN, run_url=self.run_url,
+                     proof_event="push", review=self.REVIEW, comment=self.comment_url)
+        other_head = "c" * 40
+        for change, reason in ((dict(receipt_sha256="0" * 64),
+                                "a binding for another run, review or receipt state already exists for this attempt"),
+                               (dict(head_sha=other_head), f"grant accept_sha {self.HEAD!r} (binding: {other_head}) "
+                                "differs from the published binding")):
+            with self.subTest(change=change):
+                d.save(self.binding, dict(stale, **change))
+                before = self.binding.read_bytes()
+                self.report["skipped"] = []
+                d.tick(self.args)
+                self.assertEqual(self.report["skipped"], [dict(task=self.key, reason=reason)])
+                self.assertEqual(self.binding.read_bytes(), before)
+        self.post.assert_not_called()
+        self.invoke.assert_not_called()
+
+    def test_a_preflight_over_a_publishing_binding_writes_nothing(self):
+        save = d.save
+
+        def interrupted(target, entry):
+            if target == self.binding and entry.get("status") == "READY-PROOF":
+                raise OSError("disk unavailable")
+            save(target, entry)
+
+        with mock.patch.object(d, "save", interrupted):
+            with self.assertRaises(OSError):
+                d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "PUBLISHING")
+        before = self.binding.read_bytes()
+        self.holder_check.side_effect = lambda job, proof=None: (
+            self.comment_url if proof and proof["status"] == "PUBLISHING" else None)
+        self.args.preflight, self.args.execute = self.args.execute, None
+        for name in ("skipped", "integrations"):
+            self.report.pop(name, None)
+        report = d.tick(self.args)
+        self.assertEqual(report["integrations"], [f"{self.key}: proposed confirmation of the READY-PROOF posted "
+                                                   f"for reviewed head {self.HEAD}, revalidate at execution"])
+        self.assertNotIn("skipped", report)
+        self.assertEqual(self.binding.read_bytes(), before)
+        self.assertEqual(len(self.board), 1)
+        self.invoke.assert_not_called()
+        # The next executing pass reads the original post back and accepts on it.
+        self.args.execute, self.args.preflight = self.args.preflight, None
+        d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+        self.assertEqual(len(self.board), 1)
+        self.invoke.assert_called_once()
+
+    def test_a_published_binding_is_accepted_only_while_the_grant_still_names_its_run_and_review(self):
+        with mock.patch.object(d, "accept_product", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "READY-PROOF")
+        before = self.binding.read_bytes()
+        other_review = f"https://github.com/{d.runner.RECORDS_PROOF_REPO}/issues/{d.LEAD_BOARD}#issuecomment-1"
+        for change, reason in ((dict(proof_run=self.RUN + 1), f"grant proof_run {self.RUN + 1!r} (binding: {self.RUN})"),
+                              (dict(review=other_review), f"grant review {other_review!r} (binding: {self.REVIEW})")):
+            with self.subTest(change=change):
+                self.grant.update(change)
+                self.args.execute.write_text(json.dumps(self.permit))
+                self.report["skipped"] = []
+                d.tick(self.args)
+                self.assertEqual(self.report["skipped"], [dict(
+                    task=self.key, reason=reason + " differs from the published binding")])
+                self.assertEqual(self.binding.read_bytes(), before)
+                self.grant.update(proof_run=self.RUN, review=self.REVIEW)
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.assertEqual(len(self.board), 1)
+        d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+        self.assertEqual(len(self.board), 1)

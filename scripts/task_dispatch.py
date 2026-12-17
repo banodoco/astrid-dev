@@ -2415,8 +2415,9 @@ def progress_pr(jobs, change, transition):
                        "--jq", ".html_url", cwd=path)
 
 
-def accept_product(args, permit, row, grant, persist):
-    """One bounded step. No waiting on a workflow while holding admission."""
+def accept_product(args, permit, row, grant, persist, *, reviewed=False):
+    """One bounded step. No waiting on a workflow while holding admission. A reviewed delivery
+    (`reviewed`) is accepted on its reviewed head as it is: never through a forward merge and new CI."""
     if "also" in grant or row.get("also"):
         # A holder that wrote several repositories proves them together; the orchestrator accepts
         # that one proof for every repository (`task accept --also-ready-proof`).
@@ -2468,6 +2469,8 @@ def accept_product(args, permit, row, grant, persist):
     base = remote_base(clone, spec, tip)
     if grant.get("base_sha", base) != base or row.get("forward_base", base) != base:
         raise ValueError("pinned base or pending integration moved")
+    if reviewed and base != row["base_sha"]:
+        raise ValueError("destination moved: join and prove first")
     check_upstream(ctx, spec, base)
     path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
     deadline = time.monotonic() + 60
@@ -2533,6 +2536,11 @@ def unacted(row, binding, grant):
     or None when the row is a proof acceptance takes as it is, a RECONCILE delivery the grant's
     `proof_run` and `review` bind, or an acceptance already recorded."""
     status, reviewed = row["status"], bool(binding) and binding.get("kind") == REVIEWED_DELIVERY
+    if reviewed and (differs := ", ".join(
+            f"{name} {grant.get(name)!r} (binding: {binding[field]})" for name, field in (
+                ("accept_sha", "head_sha"), ("proof_run", "run_id"), ("review", "review"))
+            if grant.get(name) != binding[field])):
+        return f"grant {differs} differs from the published binding"
     if status in {"READY-PROOF", "PROVING"}:
         if any(name in grant for name in REVIEWED_GRANT[1:]) and not reviewed:
             return (f"proof_run and review bind a RECONCILE delivery, but this receipt is {status}: "
@@ -2578,7 +2586,7 @@ def integrate_ready(args, permit, report):
                 raise ValueError(unmet)
             if row["status"] not in {"READY-PROOF", "PROVING"}:
                 # A RECONCILE delivery binds to its reviewed joined head here.
-                bound = bind_reviewed(args, permit, row, grant, bound)
+                bound = bind_reviewed(args, permit, row, grant)
                 row, binding = bound_row(args.state_dir, receipt)
                 if not args.execute:
                     entries.append(f"{key}: {bound}")
@@ -2604,7 +2612,8 @@ def integrate_ready(args, permit, report):
                 save(binding_path(args.state_dir, row["holder"]), binding)
 
         try:
-            action = accept_product(args, permit, row, grant, persist)
+            action = accept_product(args, permit, row, grant, persist,
+                                    reviewed=binding is not None and binding.get("kind") == REVIEWED_DELIVERY)
         except Exception as exc:
             action = "orchestrator: reconcile holder, remote heads, proof and progress before retry"
             if args.execute:
@@ -2713,6 +2722,7 @@ def read_binding(folder, row):
 BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
 REVIEWED_DELIVERY = "reviewed-delivery"  # The `kind` of the binding a grant's `proof_run` and `review` write.
 REVIEWED_GRANT = ("accept_sha", "proof_run", "review")  # What accepts a RECONCILE receipt's joined head.
+LEAD_BOARD = 4341  # The Lead's board on the records repository: where a review may stand besides the card's own.
 # What acceptance persists into the binding, read back as the row's own later fields.
 BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
                   "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
@@ -2869,6 +2879,16 @@ def check_proof_results(results, selectors, expected, detail):
                          + ", ".join(map(str, unlogged)))
 
 
+def check_proven_selectors(detail, head, selectors):
+    """Refuse unless the proof's own record proves it ran exactly the card's selectors for `head`.
+    The run object normally omits `inputs`: the artifact's `source-binding.json`, the job log's proven
+    `focused-proof.py` step and its pytest commands must record them, and nothing else."""
+    recorded = runner.proven_selectors(detail, head)
+    if not recorded or recorded.split() != selectors.split():
+        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding, focused-proof "
+                         f"step and pytest commands record {recorded!r}")
+
+
 def bind_proof(args):
     """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
     publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
@@ -2968,11 +2988,7 @@ def bind_step(args, permit, row):
     results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
     check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
                         detail)
-    # The run object normally omits `inputs`: the proof itself must name exactly the card's selectors.
-    recorded = runner.proven_selectors(detail, head)
-    if not recorded or recorded.split() != selectors.split():
-        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding, focused-proof "
-                         f"step and pytest commands record {recorded!r}")
+    check_proven_selectors(detail, head, selectors)
     guard()
     if binding is None:
         binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,
@@ -2999,20 +3015,23 @@ def bind_step(args, permit, row):
     return save_binding("READY-PROOF", comment=sent["comment"])
 
 
-def bind_reviewed(args, permit, row, grant, binding):
+def bind_reviewed(args, permit, row, grant):
     """Bind one RECONCILE receipt that recorded no proof of its own to the joined head its task
     branch holds. The grant names that head (`accept_sha`), a successful hosted proof of exactly it
-    (`proof_run`: a workflow dispatch, or a push that ran the card's proof workflow) and the
-    independent review accepting it (`review`). Everything is read before anything is written, and
-    only the binding sidecar and one READY-PROOF post are written: never the receipt, a worker or
-    a workflow run. The pass then accepts the bound proof as any other. A preflight only reads.
-    Returns the binding, published or awaiting its post's confirmation."""
+    (`proof_run`: a workflow dispatch, or a push that ran the card's proof workflow; either way its
+    own record must prove the card's selectors) and the independent review accepting it (`review`:
+    a REVIEW on the card's board or the Lead board whose first line is ACCEPT). Everything is read
+    before anything is written, and only the binding sidecar and one READY-PROOF post are written:
+    never the receipt, a worker or a workflow run. A sidecar that does not describe this run, review
+    and receipt is refused, never overwritten. The pass then accepts the bound proof as any other,
+    on that head as it is: a destination that moved since the join is refused, never forward-merged.
+    A preflight only reads. Returns the binding, published or awaiting its post's confirmation."""
     folder = args.state_dir
     plan, card, holder = row["plan"], row["card"], row["holder"]
     key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
     head, run_id, review = (grant.get(name) for name in REVIEWED_GRANT)
-    link = re.fullmatch(rf"https://github\.com/{re.escape(runner.RECORDS_PROOF_REPO)}/issues/"
-                        r"[1-9]\d*#issuecomment-([1-9]\d*)", review if isinstance(review, str) else "")
+    link = re.fullmatch(rf"(https://github\.com/{re.escape(runner.RECORDS_PROOF_REPO)}/issues/[1-9]\d*)"
+                        r"#issuecomment-([1-9]\d*)", review if isinstance(review, str) else "")
     if not isinstance(head, str) or not re.fullmatch("[0-9a-f]{40}", head):
         raise ValueError("accept_sha must be the full 40-character SHA of the card's joined head")
     if type(run_id) is not int or run_id <= 0:
@@ -3038,6 +3057,7 @@ def bind_reviewed(args, permit, row, grant, binding):
                          "claims_left none")
     if grant.get("integration") != "clean":
         raise ValueError('the grant needs "integration": "clean" for acceptance')
+    boards = (spec.board_url, f"https://github.com/{runner.RECORDS_PROOF_REPO}/issues/{LEAD_BOARD}")
     clone = args.base_dir / spec.repo.split("/")[1]
     job = SimpleNamespace(spec=spec, holder=holder)
     try:
@@ -3055,6 +3075,9 @@ def bind_reviewed(args, permit, row, grant, binding):
         raise ValueError(f"{head} does not join {spec.plan_branch} at {tip}")
     if base == head:
         raise ValueError(f"{head} is already on {spec.plan_branch}: nothing is left to accept")
+    if base != tip:
+        # Acceptance takes this head as it is: a forward merge onto a newer destination would run new CI.
+        raise ValueError("destination moved: join and prove first")
     path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
     deadline = time.monotonic() + 60
     info = runner._proof_api(spec.repo, f"actions/runs/{run_id}", deadline)
@@ -3068,7 +3091,15 @@ def bind_reviewed(args, permit, row, grant, binding):
     if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path, run_attempt=1,
                               event=event):
         raise ValueError(f"proof run {run_id} has not completed")
-    comment = runner._proof_api(runner.RECORDS_PROOF_REPO, f"issues/comments/{link[1]}", deadline)
+    # The run object omits `inputs`: only the proof's own artifact and log prove what it ran.
+    detail = {}
+    runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    check_proven_selectors(detail, head, selectors)
+    comment = runner._proof_api(runner.RECORDS_PROOF_REPO, f"issues/comments/{link[2]}", deadline)
+    # The comment is read by id alone: its own URL must be the granted one, on the card's board or the Lead's.
+    if comment.get("html_url") != review or link[1] not in boards:
+        raise ValueError(f"review comment {link[2]} is at {comment.get('html_url')}, not at {review} on the "
+                         f"card's board {boards[0]} or the Lead board {boards[1]}")
     try:
         message = dev._dev_parse_message(load_workspace(ROOT, validate_registrations=False),
                                          comment.get("body") or "")
@@ -3076,17 +3107,20 @@ def bind_reviewed(args, permit, row, grant, binding):
         message = None
     named = (rf"(?<![\w./-])(?:{re.escape(plan)}/{re.escape(card)}|task/{plan}/{re.escape(card)})(?![\w-])")
     if message is None:
-        raise ValueError(f"review comment {link[1]} is not a board message")
+        raise ValueError(f"review comment {link[2]} is not a board message")
     if message.message_type != "REVIEW":
-        raise ValueError(f"review comment {link[1]} is a {message.message_type}, not a REVIEW")
+        raise ValueError(f"review comment {link[2]} is a {message.message_type}, not a REVIEW")
     if {message.from_session, dev._dev_author(message)} & {holder}:
-        raise ValueError(f"review comment {link[1]} is the holder's own, not an independent review")
-    if not re.search(r"(?m)^ACCEPT\b", message.body):
-        raise ValueError(f"review comment {link[1]} does not say ACCEPT")
+        raise ValueError(f"review comment {link[2]} is the holder's own, not an independent review")
+    # The verdict is the body's first non-empty line, or an explicit "Verdict: ACCEPT" line; never a
+    # later line that merely opens with the word.
+    verdict_line = r"(?im)^[ \t]*verdict:[ \t]*accept\b"
+    if not (re.match(r"\s*ACCEPT\b", message.body) or re.search(verdict_line, message.body)):
+        raise ValueError(f"review comment {link[2]} does not open with ACCEPT or state Verdict: ACCEPT")
     if head not in message.body:
-        raise ValueError(f"review comment {link[1]} does not name head {head}")
+        raise ValueError(f"review comment {link[2]} does not name head {head}")
     if not re.search(named, message.body):
-        raise ValueError(f"review comment {link[1]} does not name card {key}")
+        raise ValueError(f"review comment {link[2]} does not name card {key}")
     proof = dict(row, worker_base=row.get("base_sha"), worker_sha=head)
     target = binding_path(folder, holder)
 
@@ -3106,13 +3140,20 @@ def bind_reviewed(args, permit, row, grant, binding):
         return binding
 
     digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    # The sidecar as written, not only as read_binding accepts it: one that no longer describes this
+    # run, review and receipt is refused, never overwritten, and no second READY-PROOF is ever posted.
+    binding = json.loads(target.read_text()) if target.exists() else None
     if binding is not None:
-        if (binding["receipt_sha256"] != digest or binding["run_id"] != run_id or binding["head_sha"] != head
-                or binding["review"] != review):
+        if (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id
+                or binding.get("head_sha") != head or binding.get("review") != review):
             raise ValueError("a binding for another run, review or receipt state already exists for this attempt")
         if binding["status"] == "PUBLISHING":
             # The post may have landed. Read back the exact message; never resend it.
-            return save_binding("READY-PROOF", comment=guard(binding))
+            comment = guard(binding)
+            if not args.execute:
+                return (f"proposed confirmation of the READY-PROOF posted for reviewed head {head}, "
+                        "revalidate at execution")
+            return save_binding("READY-PROOF", comment=comment)
         if binding["status"] != "BOUND":
             raise ValueError(f"binding already {binding['status']}: "
                              f"{binding.get('reason') or binding.get('comment', '')}")
