@@ -89,6 +89,15 @@ class LocalStageTests(unittest.TestCase):
         pin = dict(holder="holder-A", head_sha=row["head_sha"],
                    receipt_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
         self.assertEqual(stage.lineage(self.folder, self.clone, consumer, pin), row["head_sha"])
+        grant = dict(self.grant, holder="holder-B", stage_input=pin, provisional_dependency="A")
+        provisional = stage.prepare(consumer, grant, self.folder, self.clone)
+        self.assertEqual(provisional["worker_base"], row["head_sha"])
+        self.assertEqual(provisional["provisional_dependency"],
+                         dict(card="A", holder="holder-A", reservation_id="reservation-1"))
+        with self.assertRaisesRegex(ValueError, "direct tested input"):
+            stage.prepare(consumer, dict(grant, provisional_dependency="other"), self.folder, self.clone)
+        with self.assertRaisesRegex(ValueError, "without a holder"):
+            stage.mode(self.args, dict(self.permit, cards={"125/B": dict(grant, reserve_on_board=True)}))
         with self.assertRaisesRegex(ValueError, "foreign"):
             stage.lineage(self.folder, self.clone, replace(consumer, expected_base="a" * 40), pin)
         path.write_text(path.read_text() + "\n")
@@ -281,3 +290,169 @@ class LocalStageTests(unittest.TestCase):
         self.worker.assert_not_called()
         for forbidden in self.forbidden:
             forbidden.assert_not_called()
+
+    def test_fresh_reservation_needs_both_switches_and_does_not_run_on_preflight(self):
+        grant = dict(self.grant, reserve_on_board=True)
+        self.permit["cards"]["125/A"] = grant
+        with self.assertRaisesRegex(ValueError, "without a holder"):
+            stage.mode(self.args, self.permit)
+        del grant["holder"]
+        with self.assertRaisesRegex(ValueError, "reserve-on-board"):
+            stage.mode(self.args, self.permit)
+        self.args.reserve_on_board = True
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.args.preflight, self.args.execute = self.args.execute, None
+        self.prepare.return_value = replace(self.job, reserved=False)
+        reserve = self.stub(d, "reserve_local")
+        report = d.tick(self.args)
+        preview = report["prepared"][0]["local_stage"]
+        self.assertIsNone(preview["reservation_id"])
+        self.assertTrue(preview["reserve_on_board"])
+        reserve.assert_not_called()
+        self.assertEqual(d.receipts(self.folder), [])
+        self.worker.assert_not_called()
+
+    def test_uncertain_board_claim_stays_held_and_cannot_replay(self):
+        self.grant.pop("holder")
+        self.grant["reserve_on_board"] = self.args.reserve_on_board = True
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.prepare.return_value = replace(self.job, reserved=False)
+        self.stub(d, "context")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d.dev, "_dev_board")
+        self.stub(d, "check_upstream")
+        self.stub(d, "remote_base", self.sha)
+        invoke = self.stub(d, "invoke", side_effect=ValueError("board reply lost"))
+        self.assertIn("board reply lost", d.tick(self.args)["holds"][0])
+        self.assertEqual(d.receipts(self.folder)[0]["status"], "LOCAL_HELD")
+        self.assertIn("prior receipt", d.tick(self.args)["skipped"][0]["reason"])
+        invoke.assert_called_once()
+        self.worker.assert_not_called()
+        self.assertFalse(self.ledger.exists())
+
+
+class LocalBoardTests(unittest.TestCase):
+    def test_real_otto_claim_in_scratch_clone_only_posts_one_fake_reservation(self):
+        from test_dev_transitions import DevWorkflowTransitionsTests
+        fixture = DevWorkflowTransitionsTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()  # isolated repository and a file-backed gh replacement
+        fixture.define(two_tasks=True)
+        fixture.lane(plans=f"{fixture.plan}. At most 4 open writers and 4 new starts per tick.\n"
+                           "- **Programmatic dispatch:** on\n- **Ember:** on")
+        old = fixture.releases / "17/briefs/dp.md"
+        new = old.with_name("steerable-motion.md")
+        old.rename(new)
+        new.write_text(new.read_text().replace("**Lane:** dp", "**Lane:** steerable-motion").replace("briefs/dp.md", "briefs/steerable-motion.md"))
+        fixture.inputs.write_text(fixture.inputs.read_text().replace("[dp]", "[steerable-motion]").replace("briefs/dp.md", "briefs/steerable-motion.md"))
+        fixture.invoke("plan-ready", fixture.plan)
+        fixture.accepted("plan-claim", fixture.plan, "--session", fixture.ORCHESTRATOR)
+        fixture.git("add", "-A")
+        fixture.git("commit", "-qm", "Activate lane")
+        home = fixture.root.parent
+        self.enterContext(patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file"}))
+        self.enterContext(patch.object(d, "ROOT", fixture.root))
+        self.enterContext(patch.object(d, "current"))
+        self.enterContext(patch.object(d, "remote_base", return_value="1" * 40))
+        progress = self.enterContext(patch.object(d, "progress_pr", side_effect=AssertionError))
+        spec = d.runner.load_card_spec(fixture.root, fixture.plan, "D-1")
+        job = d.Job(spec, "dp-D-1-e1", "deepseek-flash", d.modal.MANAGED_DEEPSEEK_MODEL, None,
+                    ("demo.py",), expected_base="1" * 40, stage=dict(stage_input=None,
+                    controller_sha=fixture.git("rev-parse", "HEAD"), worker_base="1" * 40))
+        grant = dict(reserve_on_board=True, base_sha=job.expected_base, local_tests=["tests/test_cpu.py"])
+        permit = dict(session=fixture.DISPATCHER, expires="2099-01-01T00:00:00Z",
+                      local_stage=True, cards={f"{fixture.plan}/D-1": grant})
+        args = SimpleNamespace(execute=home / "permit", base_dir=home, state_dir=home / "state",
+                               local_stage=True, reserve_on_board=True)
+        args.execute.write_text(json.dumps(permit))
+        original = fixture.tasks.read_bytes()
+        held = d.reserve_local(job, args, permit)
+        self.assertTrue(held.reserved)
+        self.assertTrue(held.stage["reservation_id"])
+        self.assertEqual(original, fixture.tasks.read_bytes())
+        self.assertEqual(fixture.git("status", "--porcelain"), "")
+        with self.assertRaisesRegex(ValueError, "reconcile"):
+            d.reserve_local(job, args, permit)
+        comments = fixture.state()["comments"][str(spec.board_number)]
+        self.assertEqual(sum(f"RESERVATION D-1 holder: {job.holder}" in c["body"] for c in comments), 1)
+        self.assertFalse(fixture.state()["pulls"])
+        progress.assert_not_called()
+
+        # The registered claim still refuses an open dependency. A local grant
+        # can reserve its consumer only against this exact producer receipt.
+        key = f"{fixture.plan}/D-2"
+        clone = home / "astrid-dev"
+        fixture.git("clone", "--local", ".", str(clone))
+        fixture.git("-C", str(clone), "switch", "-c", f"task/{fixture.plan}/D-1")
+        fixture.git("-C", str(clone), "-c", "user.name=Test", "-c", "user.email=t@example.com",
+                    "commit", "--allow-empty", "-m", "simulated author")
+        base, sha = stage.git(clone, "rev-parse", "HEAD^"), stage.git(clone, "rev-parse", "HEAD")
+        d.remote_base.return_value = base
+        d.record(args.state_dir, held, "LOCAL_TESTED", base_sha=base, head_sha=sha,
+                 worker_base=base, tree=stage.git(clone, "rev-parse", "HEAD^{tree}"),
+                 local_results=[{"passed": 1}], reservation_id=held.stage["reservation_id"])
+        pin = dict(holder=held.holder, head_sha=sha, receipt_sha256=hashlib.sha256(
+                   d.receipt_path(args.state_dir, held).read_bytes()).hexdigest())
+        consumer_grant = dict(grant, base_sha=base, stage_input=pin, provisional_dependency="D-1")
+        permit["cards"] = {key: consumer_grant}
+        args.execute.write_text(json.dumps(permit))
+        dependency = stage.dependency(args.state_dir, fixture.plan, consumer_grant)
+        plain = SimpleNamespace(plan=fixture.plan)
+        self.assertIn("WAITING D-2 on D-1", d.dev._dev_task_ready_lines(fixture.workspace, plain))
+        self.assertFalse(fixture.invoke("task-claim", fixture.plan, "D-2", "--session", fixture.DISPATCHER,
+                                        "--holder", "dp-D-2-e1", dry_run=True).ok)
+        named = SimpleNamespace(plan=fixture.plan, local_inputs={key: dependency})
+        self.assertIn("READY D-2", d.dev._dev_task_ready_lines(fixture.workspace, named))
+        consumer = replace(job, spec=replace(spec, card="D-2"), holder="dp-D-2-e1", paths=("consumer.py",),
+                           expected_base=base, stage=dict(job.stage, stage_input=pin,
+                           provisional_dependency=dependency, worker_base=sha))
+        child = d.reserve_local(consumer, args, permit)
+        self.assertTrue(child.reserved)
+        self.assertEqual(original, fixture.tasks.read_bytes())
+        comments = fixture.state()["comments"][str(spec.board_number)]
+        self.assertEqual(sum(f"RESERVATION D-2 holder: {child.holder}" in c["body"] for c in comments), 1)
+        self.assertIn(f"Provisional CPU input: D-1 at {sha}", comments[-1]["body"])
+        self.assertFalse(fixture.state()["pulls"])
+        progress.assert_not_called()
+
+    def test_provisional_edge_is_local_and_preserves_every_other_dependency(self):
+        rows = d.dev._dev_rows("""| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
+| SM-1 Producer | N | — | tests/a | check | [ ] |
+| SM-2 Consumer | N | SM-1 | tests/b | check | [ ] |
+| SM-3 Other | N | — | tests/c | check | [ ] |
+| RS1 Review | S | SM-1 | read only | review | [ ] |
+""")
+        ctx = SimpleNamespace(fields={"Status": "active"}, rows=rows, number=140, release=18, workspace=None,
+                              repository="banodoco/astrid-dev", lane={"lane": "steerable-motion"})
+        holders = {"SM-1": "producer", "SM-2": "consumer"}
+        source = dict(card="SM-1", holder="producer", reservation_id="original")
+        args = SimpleNamespace(holder="consumer", card="SM-2")
+        self.enterContext(patch.object(d.dev, "_dev_context", return_value=ctx))
+        self.enterContext(patch.object(d.dev, "_dev_board", return_value={}))
+        self.enterContext(patch.object(d.dev, "_dev_plan_closures", return_value={}))
+        self.enterContext(patch.object(d.dev, "_dev_plan_posts", return_value=[]))
+        self.enterContext(patch.object(d.dev, "_dev_holder_states", return_value=[
+            dict(card="SM-1", holder="producer", state="unstarted")]))
+        self.enterContext(patch.object(d.dev, "_dev_open_reservation", side_effect=lambda _, b, c: holders[c]))
+        self.enterContext(patch.object(d.dev, "_dev_reservation_message_id", return_value="original"))
+        guard = d.dev._dev_task_claim_guard
+        with self.assertRaisesRegex(ValueError, "unmerged dependencies SM-1"):
+            guard(None, args)
+        self.assertEqual(guard(None, args, local_input=source), [])
+        self.assertEqual(rows[1].depends_on, "SM-1")
+        with self.assertRaisesRegex(ValueError, "unmerged dependencies SM-1"):
+            guard(None, args)
+        for other in ("SM-3", "RS1"):
+            ctx.rows = [rows[0], replace(rows[1], depends_on=f"SM-1, {other}"), *rows[2:]]
+            with self.assertRaisesRegex(ValueError, f"unmerged dependencies {other}"):
+                guard(None, args, local_input=source)
+        ctx.rows = [rows[0], replace(rows[1], progress="[ ] waiting on an installed worker"), *rows[2:]]
+        with self.assertRaisesRegex(ValueError, "recorded wait"):
+            guard(None, args, local_input=source)
+        ctx.rows = rows
+        with self.assertRaisesRegex(ValueError, "unchanged reservations"):
+            guard(None, args, local_input=dict(source, reservation_id="stale"))
+        holders["SM-1"] = "replacement"
+        with self.assertRaisesRegex(ValueError, "unchanged reservations"):
+            guard(None, args, local_input=source)

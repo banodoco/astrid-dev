@@ -2851,7 +2851,41 @@ def _dev_unclaimed_progress(progress):
             or _DEV_OPEN_NOTE.fullmatch(progress) is not None)
 
 
-def _dev_task_claim_guard(workspace, args):
+def _dev_local_input_row(ctx, row, holder, source, closures):
+    """For local staging only. Recheck the producer's original reservation,
+    require the expected consumer state and preserve every other edge for
+    the ordinary dependency guard. No changes to the canonical record."""
+    from dataclasses import replace
+
+    producer = _dev_task_row(ctx, source["card"])
+    board = _dev_board(ctx)
+    names = [name.strip() for name in row.depends_on.split(",")]
+    if (not ctx.lane or ctx.lane["lane"] != "steerable-motion"
+            or row.route.strip() != "N" or producer.route.strip() != "N"
+            or producer.task_id == row.task_id or _DEV_REVIEW.fullmatch(producer.task_id)
+            or producer.task_id in closures or _dev_closed(producer, ctx)
+            or _dev_recorded_wait(row, ctx) or _dev_recorded_wait(producer, ctx)
+            or len(set(names)) != len(names) or producer.task_id not in names
+            or names != [dep.task_id for dep in _dev_dependencies(ctx, row)]
+            or _dev_open_reservation(ctx, board, row.task_id) != holder
+            or _dev_open_reservation(ctx, board, producer.task_id) != source["holder"]
+            or source["holder"] == holder
+            or _dev_reservation_message_id(ctx.workspace, ctx, board, producer.task_id, source["holder"])
+            != source["reservation_id"]):
+        raise ValueError("need a direct named local input with unchanged reservations and no recorded wait")
+    states = _dev_holder_states(_dev_plan_posts(ctx), ctx.number, set(), None)
+    if not any(s["card"] == producer.task_id and s["holder"] == source["holder"]
+               and s["state"] == "unstarted" for s in states):
+        raise ValueError("provisional input requires the producer's original unstarted reservation")
+    problems = _dev_claim_problems(ctx, producer, source["holder"], closures)
+    if problems:
+        raise ValueError(", ".join(problems))
+    # Only a plain comma-separated list of local IDs reaches this point.
+    remaining = [name for name in names if name != producer.task_id]
+    return replace(row, depends_on=", ".join(remaining) or "—")
+
+
+def _dev_task_claim_guard(workspace, args, *, local_input=None):
     ctx = _dev_context(workspace, args)
     row = _dev_task_row(ctx, args.card)
     if ctx.fields["Status"] != "active":
@@ -2870,6 +2904,12 @@ def _dev_task_claim_guard(workspace, args):
         # A holder the board released no longer holds the card, though main still names it.
         if _dev_names_releasable_holder(ctx, row):
             row = _dev_admission_row(ctx, row, _dev_plan_posts(ctx))
+        # Only the local dispatcher can supply this in-memory argument to
+        # run_transition. The CLI has no switch for provisional inputs.
+        if getattr(args, "_local_stage_input", None) is not None:
+            row = _dev_local_input_row(ctx, row, None, args._local_stage_input, closures)
+        elif local_input is not None:
+            row = _dev_local_input_row(ctx, row, args.holder, local_input, closures)
         # A holder released from this card may claim it again: the new RESERVATION takes its own
         # marker (`_dev_reservation_key`), so it is posted and holds the card (H3 TS-M-agent, #2090).
         return (_dev_claim_problems(ctx, row, args.holder, closures)
@@ -3091,6 +3131,9 @@ def _dev_task_ready_run(workspace, args):
             if waiting:
                 return "WAITING", waiting
             try:
+                local_source = getattr(args, "local_inputs", {}).get(f"{ctx.number}/{row.task_id}")
+                if local_source:
+                    row = _dev_local_input_row(ctx, row, None, local_source, closures)
                 problems = _dev_claim_problems(ctx, row, None, closures)
             except _DevWaiting as exc:
                 return "WAITING", f"{row.task_id} on {exc.waiting}"
@@ -3928,7 +3971,8 @@ def _dev_task_holder_lines(workspace, args):
                f"ember running {ember_opens}")
     # Each lane plan's READY cards are checked while the account's other lanes are read.
     readies = _dev_concurrently(lambda number: _dev_task_ready_lines(
-        workspace, SimpleNamespace(plan=str(number), posts=posts.get(number))), plans)
+        workspace, SimpleNamespace(plan=str(number), posts=posts.get(number),
+                                   local_inputs=getattr(args, "local_inputs", {}))), plans)
     room, account = None, ""
     release = _dev_context(workspace, SimpleNamespace(plan=str(plans[0]))).release
     page = workspace.root / get_workspace().relative_path("releases") / f"{release}.md"
@@ -4114,6 +4158,9 @@ def _dev_task_claim_effects(workspace, args):
         return (record,)
     marker = _dev_reservation_key(ctx, board, row.task_id, args.holder)
     body = f"RESERVATION {row.task_id} holder: {args.holder}" + (f"\nnotes: {notes}" if notes else "")
+    if source := getattr(args, "_local_stage_input", None):
+        body += (f"\nProvisional CPU input: {source['card']} at {args._local_stage_head}."
+                 " Local work only. Canonical dependency and hosted proof remain open.")
     if marker != holder_marker:
         body += f"\n\n{holder_marker}"
     return (record, _dev_post(workspace, ctx, board, args, "STATUS", body, marker))

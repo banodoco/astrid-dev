@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import uuid
 
 from otto.config import load_workspace
-from otto.transitions import invoke
+from otto.transitions import invoke, run_transition, workspace_registry
 
 import ember_runner as runner
 import glm_runner as modal
@@ -1577,8 +1577,13 @@ def queue(args, permit=None, *, snapshot=None):
                     "ledger shows that its worker is gone too; its paths stay reserved until it is reconciled by hand")
         if note not in result["attention"]:
             result["attention"].append(note)
+    local_inputs = {}
+    if permit and getattr(args, "local_stage", False) and getattr(args, "reserve_on_board", False):
+        for key, grant in permit["cards"].items():
+            if grant.get("reserve_on_board") and grant.get("provisional_dependency"):
+                local_inputs[key] = local_stage.dependency(args.state_dir, key.split("/")[0], grant)
     lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
-        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+        lane=str(path), local_inputs=local_inputs, free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
         dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
         proof_holders={(int(r["plan"]), r["holder"]) for r in active
                        if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
@@ -2962,6 +2967,7 @@ def local_controller(permit):
         raise ValueError("need a clean local controller at the approved head and current main base")
     allowed = {"scripts/task_dispatch.py", "scripts/ember_runner.py", "scripts/glm_runner.py",
                "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/ci_selection_groups.json",
+               "scripts/otto_dev.py",
                "docs/task-dispatch.md"}
     changes = command("git", "diff", "--no-renames", "--name-only", "-z", pin["base_sha"], pin["head_sha"])
     if changes and set(changes.rstrip("\0").split("\0")) - allowed:
@@ -2973,8 +2979,9 @@ def local_authority(job, clone):
     claiming, acknowledging or changing a dependency's recorded state."""
     spec = job.spec
     ctx, board = reservation(job)
+    dependency = (job.stage or {}).get("provisional_dependency")
     problems = dev._dev_task_claim_guard(ctx.workspace, SimpleNamespace(
-        plan=spec.plan, card=spec.card, holder=job.holder))
+        plan=spec.plan, card=spec.card, holder=job.holder), local_input=dependency)
     if problems:
         raise ValueError(", ".join(problems))
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
@@ -2982,10 +2989,66 @@ def local_authority(job, clone):
     if not any(r["card"] == spec.card and r["holder"] == job.holder
                and r["state"] == "unstarted" for r in states):
         raise ValueError("reservation no longer awaits a first start")
+    if dependency and not any(r["card"] == dependency["card"] and r["holder"] == dependency["holder"]
+                              and r["state"] == "unstarted" for r in states):
+        raise ValueError("provisional producer no longer holds its original local reservation")
     if remote_base(clone, spec) != job.expected_base:
         raise ValueError("local staging destination changed")
     check_upstream(ctx, spec, job.expected_base)
     return dev._dev_reservation_message_id(ctx.workspace, ctx, board, spec.card, job.holder)
+
+
+def reserve_local(job, args, permit):
+    """Apply Otto's normal task claim once, without a records branch push.
+    The board holds the reservation. Its task edit stays in the scratch clone.
+    Write intent before invoking Otto, and never retry an uncertain post."""
+    spec, folder = job.spec, args.state_dir
+    key = f"{spec.plan}/{spec.card}"
+    if (job.reserved or not local_stage.mode(args, permit)
+            or permit["cards"][key].get("reserve_on_board") is not True):
+        raise ValueError("missing explicit local board reservation grant")
+    if receipt_path(folder, job).exists():
+        raise ValueError("a local claim already exists, reconcile before retry")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    with tempfile.TemporaryDirectory(prefix="stage-reservation-") as tmp:
+        path = Path(tmp) / "records"
+        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        command("git", "remote", "set-url", "origin", f"https://github.com/{runner.RECORDS_PROOF_REPO}.git", cwd=path)
+        ws = load_workspace(path, validate_registrations=False)
+        ctx = context(spec.plan)
+        if (command("git", "rev-parse", "HEAD", cwd=path) != job.stage["controller_sha"]
+                or dev._dev_holder_chain(ctx, dev._dev_board(ctx), spec.card)
+                or remote_base(clone, spec) != job.expected_base
+                or local_stage.lineage(folder, clone, job, job.stage["stage_input"]) != job.stage["worker_base"]):
+            raise ValueError("controller, input, destination or prior holder changed before reservation")
+        check_upstream(ctx, spec, job.expected_base)
+        local_controller(permit)
+        check_permit(args, permit)
+        record(folder, job, "LOCAL_RESERVING", base_sha=job.expected_base, **job.stage)
+        try:
+            dependency = job.stage.get("provisional_dependency")
+            if dependency:
+                if local_stage.dependency(folder, spec.plan, permit["cards"][key]) != dependency:
+                    raise ValueError("provisional input changed before claim")
+                # Preserve the registered role, dependency and effects protocol.
+                # CLI callers cannot pass the private local input.
+                transition, = (t for t in workspace_registry(ws) if t.name == "task-claim")
+                result = run_transition(ws, transition, argparse.Namespace(
+                    plan=spec.plan, card=spec.card, session=permit["session"], holder=job.holder,
+                    _local_stage_input=dependency, _local_stage_head=job.stage["worker_base"]))
+            else:
+                result = invoke(ws, "task-claim", [spec.plan, spec.card, "--session", permit["session"],
+                                                    "--holder", job.holder])
+            if not result.ok:
+                raise ValueError(f"claim refused for {key}: {result.render()[-240:]}")
+            reservation_id = local_authority(job, clone)
+            if not reservation_id:
+                raise ValueError("missing board reservation identity")
+            return replace(job, reserved=True, stage=dict(job.stage, reservation_id=reservation_id))
+        except Exception as exc:
+            record(folder, job, "LOCAL_HELD", base_sha=job.expected_base, **job.stage,
+                   reason=reason(exc), action="Read back the original board reservation before any retry.")
+            raise
 
 
 def run_local(job, args, permit):
@@ -3156,9 +3219,14 @@ def tick(args):
                 if local:
                     clone = args.base_dir / job.spec.repo.split("/")[1]
                     stage = local_stage.prepare(job, permit["cards"][key], folder, clone)
+                    if any(j.holder == job.holder for j in jobs):
+                        raise ValueError("duplicate local holder")
                     stage.update(controller_sha=command("git", "rev-parse", "HEAD"),
                                  controller_base=permit.get("local_controller", {}).get("base_sha"),
-                                 reservation_id=local_authority(job, clone))
+                                 reserve_on_board=not job.reserved,
+                                 holder_id=job.holder,
+                                 reservation_id=local_authority(replace(job, stage=stage), clone)
+                                 if job.reserved else None)
                     job = replace(job, stage=stage)
                 jobs.append(job)
                 active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
@@ -3188,8 +3256,19 @@ def tick(args):
         if local:
             local_controller(permit)
             check_permit(args, permit)
+            admitted = []
             for job in jobs:
+                if not job.reserved:
+                    try:
+                        job = reserve_local(job, args, permit)
+                    except Exception as exc:
+                        report["holds"].append(f"{job.holder}: {reason(exc)}")
+                        continue
                 record(folder, job, "LOCAL_RESERVED", base_sha=job.expected_base, **job.stage)
+                admitted.append(job)
+            jobs = admitted
+            if not jobs:
+                return report
         else:
             if pending or integrations:
                 # A resumed proof or acceptance may already have posted or pushed. Never rerun those
@@ -3289,6 +3368,8 @@ def main():
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
     parser.add_argument("--local-stage", action="store_true",
                         help="only run explicitly reserved local CPU grants, never publish or resume proof")
+    parser.add_argument("--reserve-on-board", action="store_true",
+                        help="with --local-stage, allow an explicit fresh grant to post one Otto reservation")
     parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
                         help="new starts this pass; omitted dispatches every eligible card "
                              "(timer pass), use --limit 1 for a supervised first pass")
@@ -3308,6 +3389,8 @@ def main():
                              "line naming its PID and log, so its workers outlive the turn that ran this command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
+    if args.reserve_on_board and not args.local_stage:
+        parser.error("--reserve-on-board requires --local-stage")
     if args.local_stage and not (args.execute or args.preflight):
         parser.error("--local-stage requires --preflight or --execute")
     if args.bind_proof:

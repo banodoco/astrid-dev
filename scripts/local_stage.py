@@ -19,7 +19,7 @@ LANE = "steerable-motion"
 LIMIT = 4
 # A local attempt is never a hosted-proof candidate. Even a crash after a
 # commit needs reconciliation, not automatic replay or hosted proof resumption.
-STATES = {"LOCAL_RESERVED", "LOCAL_RUNNING", "LOCAL_VALIDATING", "LOCAL_TESTED", "LOCAL_HELD"}
+STATES = {"LOCAL_RESERVING", "LOCAL_RESERVED", "LOCAL_RUNNING", "LOCAL_VALIDATING", "LOCAL_TESTED", "LOCAL_HELD"}
 SHA = re.compile("[a-f0-9]{40}")
 HOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SELECTOR = re.compile(r"(?:[\w.-]+/)*test_[\w.-]+\.py(?:::[\w.\[\]-]+)*")
@@ -29,7 +29,7 @@ def mode(args, permit):
     enabled = getattr(args, "local_stage", False)
     if not enabled:
         if "local_stage" in permit or "local_controller" in permit or any(
-                isinstance(g, dict) and {"local_cwd", "local_tests", "stage_input"} & g.keys()
+                isinstance(g, dict) and {"local_cwd", "local_tests", "stage_input", "reserve_on_board", "provisional_dependency"} & g.keys()
                 for g in permit.get("cards", {}).values()):
             raise ValueError("local staging grants require --local-stage")
         return False
@@ -38,13 +38,26 @@ def mode(args, permit):
         raise ValueError("--local-stage requires local_stage: true and explicit first-start CPU grants")
     holders = set()
     for key, grant in permit["cards"].items():
-        if (not isinstance(grant, dict) or not HOLDER.fullmatch(str(grant.get("holder", "")))
-                or not SHA.fullmatch(str(grant.get("base_sha", "")))
+        if not isinstance(grant, dict):
+            raise ValueError(f"{key}: need an explicit local grant")
+        if "provisional_dependency" in grant and (
+                not isinstance(grant.get("stage_input"), dict)
+                or not isinstance(grant["provisional_dependency"], str)
+                or not HOLDER.fullmatch(grant["provisional_dependency"])):
+            raise ValueError(f"{key}: a provisional dependency requires an explicit card and pinned stage_input")
+        if "reserve_on_board" in grant:
+            if (grant["reserve_on_board"] is not True or not getattr(args, "reserve_on_board", False)
+                    or "holder" in grant):
+                raise ValueError(f"{key}: use --reserve-on-board and reserve_on_board: true without a holder")
+        elif not isinstance(grant.get("holder"), str) or not HOLDER.fullmatch(grant["holder"]):
+            raise ValueError(f"{key}: name an existing holder or explicitly request a board reservation")
+        if (not SHA.fullmatch(str(grant.get("base_sha", "")))
                 or not isinstance(grant.get("local_tests"), list) or not grant["local_tests"]
                 or {"retry_after", "accept_sha", "integration", "also", "start_tip"}
-                & grant.keys() or grant["holder"] in holders):
+                & grant.keys() or grant.get("holder") in holders):
             raise ValueError(f"{key}: need unique holder, base_sha and local_tests, no retry or integration")
-        holders.add(grant["holder"])
+        if "holder" in grant:
+            holders.add(grant["holder"])
     return True
 
 
@@ -53,7 +66,7 @@ def capacity(lines, receipts, ledger):
     seat against fresh claims, but can start in that seat. A finished local
     author retains its scope, not a compute slot, even without a board ACK."""
     busy = {r["holder"] for r in receipts if r["status"] in {
-        "CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "LOCAL_RESERVED",
+        "CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "LOCAL_RESERVING", "LOCAL_RESERVED",
         "LOCAL_RUNNING", "LOCAL_VALIDATING", "LOCAL_HELD"}}
     waiting = set()
     for line in lines:
@@ -128,14 +141,40 @@ def pytest_version():
     return proc.stdout.strip()
 
 
+def dependency(folder, plan, grant):
+    """Read the exact direct producer for a provisional admission. The
+    consumer's repository and complete Git lineage are checked at prepare."""
+    if "provisional_dependency" not in grant:
+        return None
+    pin = grant["stage_input"]
+    if not isinstance(pin.get("holder"), str) or not HOLDER.fullmatch(pin["holder"]):
+        raise ValueError("invalid provisional input holder")
+    raw = (folder / (pin["holder"] + ".json")).read_bytes()
+    producer = json.loads(raw)
+    if (hashlib.sha256(raw).hexdigest() != pin.get("receipt_sha256")
+            or producer.get("status") != "LOCAL_TESTED" or producer.get("lane") != LANE
+            or producer.get("plan") != plan or producer.get("card") != grant["provisional_dependency"]
+            or producer.get("holder") != pin["holder"] or producer.get("head_sha") != pin.get("head_sha")
+            or producer.get("base_sha") != grant["base_sha"] or producer.get("stage_input")
+            or not producer.get("local_results") or not producer.get("reservation_id")):
+        raise ValueError("need a direct tested input from the explicitly named local dependency")
+    return dict(card=producer["card"], holder=producer["holder"], reservation_id=producer["reservation_id"])
+
+
 def prepare(job, grant, folder, clone):
-    if (not job.reserved or job.recovery or job.also or job.native or job.spec.route != "N"
+    if (job.reserved == bool(grant.get("reserve_on_board")) or job.recovery or job.also or job.native or job.spec.route != "N"
             or job.provider != "deepseek-flash" or job.spec.lane != LANE
             or runner.records_proof_route(job.spec.repo) or not job.modal_binding
             or job.spec.claims_left.strip().lower() == "none"):
         raise ValueError("local staging takes only first reserved Steerable Motion N product cards with claims left")
     if (folder / (job.holder + ".json")).exists():
         raise ValueError("local holder already has a receipt, reconcile without replay")
+    if not job.reserved:
+        for path in folder.glob("*.json"):
+            old = json.loads(path.read_text())
+            if (isinstance(old, dict) and (old.get("plan"), old.get("card")) == (job.spec.plan, job.spec.card)
+                    and old.get("holder")):
+                raise ValueError("previous local delivery, reconcile before claiming")
     ledger = Path(job.modal_binding["ledger"])
     data = json.loads(ledger.read_text()) if ledger.exists() else {"attempts": {}}
     override = job.modal_binding.get("uncertain_override", {})
@@ -147,7 +186,8 @@ def prepare(job, grant, folder, clone):
     cwd, tests = focused(job, grant)
     source = grant.get("stage_input")
     base = lineage(folder, clone, job, source)
-    return dict(local_cwd=cwd, local_tests=tests, stage_input=source, worker_base=base, pytest=pytest_version())
+    return dict(local_cwd=cwd, local_tests=tests, stage_input=source, worker_base=base,
+                provisional_dependency=dependency(folder, job.spec.plan, grant), pytest=pytest_version())
 
 
 def validate(clone, head, stage, timeout=600):
