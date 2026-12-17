@@ -2981,6 +2981,7 @@ def local_controller(permit):
         raise ValueError("need a clean local controller at the approved head and current main base")
     allowed = {"scripts/task_dispatch.py", "scripts/ember_runner.py", "scripts/glm_runner.py",
                "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/test_task_dispatch.py", "scripts/ci_selection_groups.json",
+               "scripts/stopped_evidence.py", "scripts/test_stopped_evidence.py",
                "scripts/otto_dev.py",
                "docs/task-dispatch.md"}
     changes = command("git", "diff", "--no-renames", "--name-only", "-z", pin["base_sha"], pin["head_sha"])
