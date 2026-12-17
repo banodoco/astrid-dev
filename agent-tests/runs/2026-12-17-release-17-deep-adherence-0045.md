@@ -4,7 +4,9 @@
 **Commit:** Dev `6056a6bb7ceb6f32476a3e368d936350e1125eca`
 **Run by:** Release 17 Lead with five independent read-only Astra High reviewers, each with a separate fresh Luna helper
 **Trigger:** [Six-hour check](../../releases/17/lead-schedule.md) received in the appointed thread. The scheduler recorded 00:44:36 UTC.
-**Cases:** Lead, Core, Dependable, H3 and Qualification. [Lead report and rulings](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7790909564).
+**Cases:** Lead, Core, Dependable, H3 and Qualification.
+
+[Lead report and rulings](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7790909564).
 
 ## Governing finding
 
