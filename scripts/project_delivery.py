@@ -39,13 +39,31 @@ def load_delivery(root: Path = ROOT) -> _RelationshipIndex:
 def deliveries_for_goal(
     graph: _RelationshipIndex, goal: _RecordRef
 ) -> tuple[DeliveryPath, ...]:
-    """Prove authored goal → gap → project → release links, not gap closure."""
+    """Prove authored goal → gap → project → release links, not gap closure.
+
+    DT-7 migration: the vision segment walks the retained measures and
+    addresses relations; the release segment walks the package's canonical
+    path (includes-project lane ← has-lane release), with the direct
+    authored includes edge still accepted where a project has no lane.
+    """
     if goal.kind != "goal":
         raise RelationshipError(f"expected goal, got {goal}")
-    return tuple(
-        DeliveryPath(*path.refs, path.edges[0].role, path.edges[1].role)
-        for path in traverse(load_dev_pipeline("delivery"), graph, goal)
-    )
+    found: dict[tuple[str, str, str, str, str], DeliveryPath] = {}
+    for measures in graph.incoming(goal, "measures"):
+        gap = measures.source
+        for addresses in graph.incoming(gap, "addresses"):
+            project = addresses.source
+            releases = set()
+            for included in graph.incoming(project, "includes-project"):
+                for has_lane in graph.incoming(included.source, "has-lane"):
+                    releases.add(has_lane.source)
+            for included in graph.incoming(project, "includes"):
+                releases.add(included.source)
+            for release in releases:
+                key = (gap.id, project.id, release.id, measures.role, addresses.role)
+                found[key] = DeliveryPath(goal, gap, project, release,
+                                          measures.role, addresses.role)
+    return tuple(found[key] for key in sorted(found))
 
 
 def frozen_releases_for_issue(

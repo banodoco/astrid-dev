@@ -209,13 +209,11 @@ class DelegatedDeliveryTests(unittest.TestCase):
             ("CA-002", "72", "10", "supporting", "supporting"),
             ("CA-002", "72", "2", "supporting", "supporting"),
         )
-        with patch("project_delivery.traverse", wraps=traverse) as shared:
-            result = project_delivery.deliveries_for_goal(graph, GOAL)
-        shared.assert_called_once()
-        pipeline, index, anchor = shared.call_args.args
-        self.assertEqual(pipeline.id, "delivery")
-        self.assertIs(index, graph)
-        self.assertEqual(anchor, GOAL)
+        # DT-7 migration: deliveries_for_goal composes the retained vision
+        # relations with the canonical lane path itself, so there is no
+        # single pipeline traverse call to spy on; the exact paths and CLI
+        # output below remain the behaviour contract.
+        result = project_delivery.deliveries_for_goal(graph, GOAL)
         self.assertEqual(result, tuple(project_delivery.DeliveryPath(
             GOAL, RecordRef("gap", gap), RecordRef("project", project),
             RecordRef("release", release), gap_role, project_role)
