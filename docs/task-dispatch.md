@@ -17,6 +17,54 @@ On current main, `--inspect` shows local configuration, plans, go and next actio
 
 Only running lanes with a named dispatcher and a standalone `- **Programmatic dispatch:** on` line in Roles get candidates. Otherwise, leave Otto suggestions to the existing dispatcher. A plan with no lane of its own, such as Plan 124, is dispatched by the one lane brief whose Dispatcher line lists it, as Otto grants that session the dispatcher role. `--plan`, preflight, execution, proof and acceptance then use that lane, brief and orchestrator. If two lane briefs list the plan, every step refuses as ambiguous. Read `attention` for reviews, waits and checks, `lines` for holds, replies and capacity. Plan filters preserve sibling reservations and resumes. Lane and pass limits span providers. Reviewers, resumes and multi-repository writers require separate handling.
 
+## Stage CPU work without publishing
+
+This experimental path is limited to Steerable Motion. Use it only with an active lane, explicit local CPU authority, a clean controller and the single supervising host. It still reads GitHub, fetches the source and uses the approved paid DeepSeek route. A normal execute pass can open PRs and resume pending hosted proofs. Keep that scheduler stopped during a shared CI hold. The local path neither detects the hold nor changes other schedulers.
+
+By default the controller must exactly match current astrid-dev main. During a hold an operator can authorize a reviewed local controller by adding `"local_controller": {"base_sha": "<current astrid-dev main SHA>", "head_sha": "<reviewed local controller SHA>"}` to the local permit. Use full commit IDs. The clean checkout must be at that head and descend from that exact main commit. The controller checks that differences are confined to its dispatcher files, tests and instructions. If main moves, reconcile and review the new pin. Local passes never update the checkout. The ordinary dispatcher still requires main.
+
+Use the same state directory, base clones, permits and spend ledger as ordinary dispatch. Install pytest and the product's CPU dependencies in the controller interpreter. The worker and tests execute code on the host. A clean checkout and a limited test environment provide isolation of files, not a process or network sandbox. Use a dedicated CPU host with appropriate access limits. Admit only reviewed offline test commands.
+
+Add `"local_stage": true` to an expiring permit and pass `--local-stage` to both preflight and execution. Either one alone refuses. Supply explicit grants under `cards`. This illustrative fragment needs real values before use.
+
+```json
+{
+  "local_stage": true,
+  "cards": {
+    "140/EXAMPLE": {
+      "holder": "existing-unstarted-holder",
+      "repo": "banodoco/steerable-motion",
+      "base_sha": "<full canonical base SHA>",
+      "paths": ["subpacks/example/tests/"],
+      "local_cwd": "subpacks/example",
+      "local_tests": ["tests/test_example.py"],
+      "claims_left": "hosted proof, review and installed behavior"
+    }
+  }
+}
+```
+
+```sh
+python3 scripts/task_dispatch.py --lane steerable-motion --local-stage --preflight "$permit" --state-dir "$state" --base-dir "$base"
+```
+
+Inspect `prepared`, `writer_slots`, `fresh_slots`, `holds` and `skipped`. For an authorized first pass use the same arguments with `--execute` in place of `--preflight`, adding `--limit 1 --detach`. Check the detached log and `--status` with that state directory.
+
+- Only the first delivery under an existing, unstarted board reservation is supported. A fresh claim, ACK, release and any change to the board or task records stay outside local mode. The normal Otto claim guard, review, destination and dependency checks still apply. Keep all existing active scopes reserved. No automatic retry, proof resume, acceptance, hosted workflow or PR runs here.
+- Use only a single-repository product card routed N to DeepSeek Flash. X, S, records, native handoffs, multi-repository cards, grant defaults, retry grants and landings remain outside this path. Use the approved spend ceiling. The normal per-card `uncertain_override` requires the exact current set of attempt IDs and explicit owner authority. The controller checks again under the ledger lock. Unknown charges remain reserved. An override cannot repeat the same holder or release an orphaned worker.
+- `local_tests` must match the literal pytest selectors extracted from the card. `local_cwd` defaults to the repository root. The controller replays each selector against the committed tree in a clean temporary clone without an origin. Missing, empty, skipped, failing or dirty results hold the attempt. The private receipt includes the base, worker start and head, Git tree, reservation, ledger attempt, runner, test versions, case names and report digests. It preserves outstanding claims.
+- For an optional provisional input, add `"stage_input": {"holder": "<producer>", "head_sha": "<full tested SHA>", "receipt_sha256": "<sha256 of the producer receipt bytes>"}` to the consumer grant. A linear stack may consume a disjoint, locally tested producer in the same repository and plan on the same canonical base. Each link must retain its exact receipt, local task ref, tree and ancestry. A changed pin requires a fresh decision. An input never satisfies a missing canonical dependency, review or explicit wait. Cross-plan stacks, automatic fan-in, imports of older manual results and publication of staged commits are unsupported.
+- The host admits at most four writers and four starts per Steerable Motion pass, subject to tighter lane and command limits. Existing unstarted holders can use their reserved slots. Active receipt and board holders count once. The admission lock covers reservation of every path and local start. A `LOCAL_TESTED` result frees compute capacity and retains its paths. `LOCAL_RESERVED`, `LOCAL_RUNNING`, `LOCAL_VALIDATING` or `LOCAL_HELD` after interruption require manual reconciliation of the original board reservation, process identity, retained work and spend ledger. Keep receipts intact. A staged result cannot become READY-PROOF automatically.
+- The existing scheduler still controls check-in frequency. This mode does not implement automatic refill, a new scheduler, global coordination across hosts or retroactive invalidation of downstream receipts. Verify the complete stack again before any handoff. A local receipt is private evidence for an orchestrator to inspect.
+
+### Reuse evidence through release qualification
+
+For each change, run the focused tests that exercise it. For each new interaction, check the combined behavior where it first exists. Preserve the exact source SHA and Git tree, dependency and fixture pins, selectors and executed cases, build configuration, environment and artifact identities with the result. Reuse an existing result only while its relevant inputs remain equivalent. A merge commit with the same tree can still affect a build that embeds the commit ID. A changed tree requires a defensible account of unaffected inputs. Recheck uncertain or changed interactions. Protected exact-head claims always follow their own rules.
+
+The Lead integrates approved plan changes into each product release branch. The Qualifier checks the frozen set of commits, installed artifacts and pins against the release bar, including the served baseline, cross-product journeys, update, rollback and platform coverage. After a fix, amend the candidate and repeat affected checks. The generated App manifest lands through the release branch after initial qualification. Verify the actual landed SHA, manifest, pins and affected checks.
+
+A fast-forward to the exact approved qualified SHA adds no new behavior. The proposed policy schedules zero duplicate test executions solely for that promotion. Verify target ancestry, exact source and authority before moving any ref. Verify what was actually deployed afterward. The [release procedure](../agent/shared/workstreams/release.md#promote-or-publish), [plan landing checks](../agent/shared/pipeline.md#branches-and-pull-requests), repository workflows and protections still govern. Local staging changes none of them. Pack repositories without release branches retain their designated PR and pin process.
+
 ## Prepare a supervised first pass
 
 For [managed projects](#managed-projects), use the profile's model checks and permit fields in steps 3 and 4.

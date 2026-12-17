@@ -28,6 +28,7 @@ from otto.transitions import invoke
 import ember_runner as runner
 import glm_runner as modal
 import landing_scope
+import local_stage
 import otto_dev as dev
 from records import lane_brief, lane_dispatcher, section
 
@@ -58,6 +59,8 @@ class Job:
     reserved: bool = False  # A first start under the holder's own reservation: claimed already, never started.
     proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
     recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
+
+    stage: dict | None = None  # Pinned private execution inputs, never a proof grant.
 
     @property
     def repositories(self):
@@ -1692,7 +1695,7 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
     return found
 
 
-ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
+ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES | local_stage.STATES
 DIED = "DIED"  # Terminal: its runner and every worker a ledger names are verified gone. Not active, so its paths and later attempts are free.
 ORPHAN = "orphan"  # The runner is gone but a worker it launched still runs: paths stay reserved, nothing is admitted.
 UNVERIFIED = "unverified"  # The runner is gone and no readable ledger verifies that its worker is too: the same, until reconciled by hand.
@@ -2823,6 +2826,7 @@ def bind_proof(args):
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         permit = json.loads(args.permit.read_text())
+        local_stage.mode(args, permit)
         if (not permit.get("activation") or not permit.get("session")
                 or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
             raise ValueError("need the original dispatcher session, activation reference and unexpired permission")
@@ -2941,6 +2945,93 @@ def bind_step(args, permit, row):
     return save_binding("READY-PROOF", comment=sent["comment"])
 
 
+def local_controller(permit):
+    """Allow an explicitly reviewed local dispatcher commit while the records
+    service is on hold. Never change which task records or authority we read."""
+    if "local_controller" not in permit:
+        current()
+        return
+    pin = permit["local_controller"]
+    if (not isinstance(pin, dict) or set(pin) != {"base_sha", "head_sha"}
+            or any(not isinstance(sha, str) or not local_stage.SHA.fullmatch(sha) for sha in pin.values())
+            or os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain", "--untracked-files=all")
+            or command("git", "rev-parse", "HEAD") != pin["head_sha"]
+            or dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main") != pin["base_sha"]
+            or not reaches(ROOT, pin["base_sha"], pin["head_sha"])):
+        raise ValueError("need a clean local controller at the approved head and current main base")
+    allowed = {"scripts/task_dispatch.py", "scripts/ember_runner.py", "scripts/glm_runner.py",
+               "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/ci_selection_groups.json",
+               "docs/task-dispatch.md"}
+    changes = command("git", "diff", "--no-renames", "--name-only", "-z", pin["base_sha"], pin["head_sha"])
+    if changes and set(changes.rstrip("\0").split("\0")) - allowed:
+        raise ValueError("local controller differs from main outside the dispatcher files")
+
+
+def local_authority(job, clone):
+    """Check the original unstarted board reservation and Otto guards, without
+    claiming, acknowledging or changing a dependency's recorded state."""
+    spec = job.spec
+    ctx, board = reservation(job)
+    problems = dev._dev_task_claim_guard(ctx.workspace, SimpleNamespace(
+        plan=spec.plan, card=spec.card, holder=job.holder))
+    if problems:
+        raise ValueError(", ".join(problems))
+    states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
+                                    board_orchestrators(ctx), None)
+    if not any(r["card"] == spec.card and r["holder"] == job.holder
+               and r["state"] == "unstarted" for r in states):
+        raise ValueError("reservation no longer awaits a first start")
+    if remote_base(clone, spec) != job.expected_base:
+        raise ValueError("local staging destination changed")
+    check_upstream(ctx, spec, job.expected_base)
+    return dev._dev_reservation_message_id(ctx.workspace, ctx, board, spec.card, job.holder)
+
+
+def run_local(job, args, permit):
+    folder, spec = args.state_dir, job.spec
+    clone = args.base_dir / spec.repo.split("/")[1]
+    fields = dict(job.stage, base_sha=job.expected_base, ledger=job.modal_binding["ledger"])
+
+    def guard():
+        check_permit(args, permit)
+        local_controller(permit)
+        if (command("git", "rev-parse", "HEAD") != fields["controller_sha"]
+                or local_authority(job, clone) != fields["reservation_id"]
+                or local_stage.lineage(folder, clone, job, fields["stage_input"]) != fields["worker_base"]):
+            raise ValueError("local staging authority or input changed")
+
+    def start(base, attempt, worktree):
+        fields.update(ledger_attempt=attempt, worktree=str(worktree))
+        if base != fields["worker_base"]:
+            raise ValueError("local staging base changed")
+        guard()
+        record(folder, job, "LOCAL_RUNNING", **fields)
+
+    try:
+        guard()
+        result = runner.run_card(
+            root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
+            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
+            base_ref=fields["worker_base"], no_post=True, local_start=start,
+            modal_binding=dict(job.modal_binding, first_delivery=True), managed_profile=job.managed_profile,
+            base_dir=args.base_dir, worktree_dir=folder / "worktrees", cache_dir=folder / "cache",
+            **({"timeout_seconds": job.timeout_seconds} if job.timeout_seconds else {}))
+        fields.update({k: result[k] for k in ("head_sha", "worktree") if k in result})
+        if (result["status"] != "LOCAL_COMMITTED" or result["base_sha"] != fields["worker_base"]
+                or result["ledger_attempt"] != fields["ledger_attempt"]):
+            raise ValueError(result.get("reason", "missing local delivery"))
+        record(folder, job, "LOCAL_VALIDATING", **fields)
+        fields.update(local_stage.validate(clone, fields["head_sha"], job.stage))
+        guard()
+        if command("git", "rev-parse", f"refs/heads/task/{spec.plan}/{spec.card}", cwd=clone) != fields["head_sha"]:
+            raise ValueError("local task branch moved during validation")
+        return record(folder, job, "LOCAL_TESTED", **fields)
+    except Exception as exc:
+        return record(folder, job, "LOCAL_HELD", **fields, reason=reason(exc),
+                      action="Reconcile reservation, retained work and ledger before any other attempt.")
+
+
 def tick(args):
     if not args.execute and not getattr(args, "preflight", None):
         return queue(args)
@@ -2958,22 +3049,30 @@ def tick(args):
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
-        current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        permit = json.loads(raw)
+        local = local_stage.mode(args, permit)
+        if local:
+            local_controller(permit)  # Never rewrite the controller or exec into another version on a local pass.
+        else:
+            current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
-        recovered = recover_runners(folder, args.base_dir)
+        recovered = [] if local else recover_runners(folder, args.base_dir)
         for key in recovered:
             print(f"RECOVERED {key}", file=sys.stderr, flush=True)
         for key, state in sorted(stranded_runners(folder).items()):
             print(f"{state.upper()} {key}: its paths stay reserved; "
                   + ("stop the worker and reconcile it by hand" if state == ORPHAN
                      else "check that nothing of it runs, then reconcile it by hand"), file=sys.stderr, flush=True)
-        permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         report["recovered"] = recovered
-        accepting = any("accept_sha" in g for g in permit["cards"].values())
-        pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
+        if local:
+            report["local_stage"] = True
+            if report["lane"] != local_stage.LANE:
+                raise ValueError("local staging is scoped to Steerable Motion")
+        accepting = not local and any("accept_sha" in g for g in permit["cards"].values())
+        pending = [r for r in receipts(folder) if not local and args.execute and report.get("mode") == "programmatic"
                    and (r["status"] in PROOF_STATES
                         # Its runner died between the proof handoff and the first poll.
                         or r["status"] == "RUNNING" and "head_sha" in r and dead_runner(r))
@@ -3030,12 +3129,19 @@ def tick(args):
         # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
         # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
         limit = getattr(args, "limit", None)
+        fresh_slots = None
+        if report["lane"] == local_stage.LANE:
+            free, fresh_slots = local_stage.capacity(report.get("lines", []), receipts(folder), folder / DEEPSEEK_LEDGER)
+            report.update(writer_slots=free, fresh_slots=fresh_slots)
+            limit = min(limit, free) if limit is not None else free
         while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
                               len(report["candidates"])):
             plan, card, target = report["candidates"][len(jobs)]
             key = plan + "/" + card
             try:
                 job = prepare(key, target, permit, args)
+                if not job.reserved and fresh_slots is not None and sum(not j.reserved for j in jobs) >= fresh_slots:
+                    raise ValueError("writer slots reserved for existing holders")
                 if not job.reserved and (folder / (job.holder + ".json")).exists():
                     raise ValueError("prior receipt exists, reconcile before retry")
                 if job.reserved:
@@ -3047,6 +3153,13 @@ def tick(args):
                 if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
                        for c in job.repositories for r in active):
                     raise ValueError("reserved path overlap")
+                if local:
+                    clone = args.base_dir / job.spec.repo.split("/")[1]
+                    stage = local_stage.prepare(job, permit["cards"][key], folder, clone)
+                    stage.update(controller_sha=command("git", "rev-parse", "HEAD"),
+                                 controller_base=permit.get("local_controller", {}).get("base_sha"),
+                                 reservation_id=local_authority(job, clone))
+                    job = replace(job, stage=stage)
                 jobs.append(job)
                 active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
@@ -3072,28 +3185,37 @@ def tick(args):
         if not args.execute or not jobs:
             report["prepared"] = [prepared(j) for j in jobs]
             return report
-        if pending or integrations:
-            # A resumed proof or acceptance may already have posted or pushed. Never rerun those
-            # steps: a moved main defers new admissions to the next pass.
-            try:
-                current()
-            except ValueError as exc:
-                report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
-                return report
+        if local:
+            local_controller(permit)
+            check_permit(args, permit)
+            for job in jobs:
+                record(folder, job, "LOCAL_RESERVED", base_sha=job.expected_base, **job.stage)
         else:
-            current_or_refresh(raw)
-        check_permit(args, permit)
-        try:
-            progress = claim(jobs, report["session"], folder)
-            if progress:
-                report["progress"] = progress
-            for job in jobs:
-                record(folder, job, "CLAIMED", **({"progress": progress} if progress else {}))
-        except Exception as exc:
-            for job in jobs:
-                record(folder, job, "RECONCILE", reason=reason(exc))
-            raise
+            if pending or integrations:
+                # A resumed proof or acceptance may already have posted or pushed. Never rerun those
+                # steps: a moved main defers new admissions to the next pass.
+                try:
+                    current()
+                except ValueError as exc:
+                    report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
+                    return report
+            else:
+                current_or_refresh(raw)
+            check_permit(args, permit)
+            try:
+                progress = claim(jobs, report["session"], folder)
+                if progress:
+                    report["progress"] = progress
+                for job in jobs:
+                    record(folder, job, "CLAIMED", **({"progress": progress} if progress else {}))
+            except Exception as exc:
+                for job in jobs:
+                    record(folder, job, "RECONCILE", reason=reason(exc))
+                raise
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        if local:
+            report["results"] = list(pool.map(lambda j: run_local(j, args, permit), jobs))
+            return report
         report["results"] = list(pool.map(lambda j: run_one(j, folder, args.base_dir,
                                                             muse_cli_login=args.muse_cli_login,
                                                             authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
@@ -3109,6 +3231,8 @@ def prepared(job):
     if job.also:
         entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
                               paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
+    if job.stage:
+        entry["local_stage"] = job.stage
     if job.proof_venue:
         entry["proof_venue"] = job.proof_venue
     return entry
@@ -3163,6 +3287,8 @@ def main():
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
+    parser.add_argument("--local-stage", action="store_true",
+                        help="only run explicitly reserved local CPU grants, never publish or resume proof")
     parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
                         help="new starts this pass; omitted dispatches every eligible card "
                              "(timer pass), use --limit 1 for a supervised first pass")
@@ -3182,6 +3308,8 @@ def main():
                              "line naming its PID and log, so its workers outlive the turn that ran this command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
+    if args.local_stage and not (args.execute or args.preflight):
+        parser.error("--local-stage requires --preflight or --execute")
     if args.bind_proof:
         if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
             parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
@@ -3240,7 +3368,7 @@ def main():
             report.update(refreshed(done))
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
-                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
+                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING", "LOCAL_TESTED"} for r in report.get("results", [])))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.

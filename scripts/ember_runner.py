@@ -1039,7 +1039,7 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
 
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
-                             start_ref: str | None = None, native: bool = False) -> str:
+                             start_ref: str | None = None, native: bool = False, local: bool = False) -> str:
     author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
               "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
@@ -1059,6 +1059,8 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
         f"{trailer} a trailer line, `Proof: <selectors>` "
         f"(space-separated pytest node ids or Vitest files).\n"
+        + ("Local CPU staging only. No pushes, PRs, board posts, hosted checks, GPU, publication "
+           "or delegation. Leave work here for controller validation.\n" if local else
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
         f"posts READY-PROOF or BLOCKED when you finish, "
@@ -1070,6 +1072,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
                  f"draft PR only, never merge it yourself and never push the default branch.\n"
             if getattr(spec, "landing", "") == "pack-pr"
             else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
+        )
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
         f"Then stop. Do not merge, tick tasks.md or start another task.\n"
@@ -1399,7 +1402,8 @@ def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
             Path(binding["ledger"]), float(binding["ceiling"]),
             float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash",
             allow_uncertain=tuple(override.get("attempts", ())),
-            owner_authority=override.get("authority", ""))
+            owner_authority=override.get("authority", ""),
+            **({"first_delivery": True} if binding.get("first_delivery") else {}))
     except modal.LedgerRefused as exc:
         raise _StartRefused(f"DeepSeek Flash ledger refused: {exc}") from exc
     except RuntimeError as exc:
@@ -1444,6 +1448,7 @@ def run_card(
     on_start: Callable[[str], None] | None = None,
     integrate: Callable | None = None,
     focused_handoff: Callable | None = None,
+    local_start: Callable[[str, str, Path], None] | None = None,
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
     task_tip: str = "",
@@ -1463,6 +1468,13 @@ def run_card(
     no_post: bool = False,
 ) -> dict:
     spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
+    if local_start is not None:
+        if (provider != "deepseek-flash" or not no_post or not allowed_paths or not base_ref
+                or not re.fullmatch(r"[a-f0-9]{40}", base_ref) or not modal_binding
+                or not modal_binding.get("first_delivery")
+                or any((on_start, before_push, before_post, integrate, focused_handoff,
+                        task_tip, create_records_pr, native_handoff))):
+            raise ValueError("local staging requires a pinned, scoped, first DeepSeek delivery without publishing")
     if (str(plan), card) != (spec.plan, spec.card):
         raise ValueError("resolved card does not match request")
     if managed_profile:
@@ -1555,7 +1567,7 @@ def run_card(
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
                                           provider="codex-bound" if codex_binding else provider,
-                                          start_ref=start_ref, native=bool(native_handoff))
+                                          start_ref=start_ref, native=bool(native_handoff), local=local_start is not None)
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
         if prior_work:
@@ -1603,10 +1615,13 @@ def run_card(
             # The ledger reserves before the start acknowledgement: a refused reserve starts no
             # worker, and a holder acknowledged as started with none could never start again.
             attempt = _reserve_deepseek_flash(holder, modal_binding)
-        if on_start:
+        if on_start or local_start is not None:
             stage = "start acknowledgement"
             try:
-                on_start(base_sha)
+                if local_start is not None:
+                    local_start(base_sha, attempt, worktree_path)
+                else:
+                    on_start(base_sha)
             except BaseException:
                 if attempt is not None:
                     # Nothing was launched under the reservation, so it cost nothing.
@@ -1688,6 +1703,10 @@ def run_card(
             changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
                             "--name-only", "-z", f"{base_sha}..{head_sha}"])
             _check_scope(changed.stdout.rstrip("\0").split("\0"), allowed_paths)
+        if local_start is not None:
+            retain = True
+            return dict(status="LOCAL_COMMITTED", head_sha=head_sha, base_sha=base_sha,
+                        worktree=str(worktree_path), ledger_attempt=attempt)
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
         if before_push:
             stage = "rechecking reservation"
@@ -1799,6 +1818,9 @@ def run_card(
                 _run([*base_git, "update-ref", "-d", f"refs/heads/{task_branch}", safe_head],
                      check=False)
 
+    if local_start is not None:
+        return dict(status="BLOCKED", reason=reason, head_sha=head_sha, base_sha=base_sha,
+                    worktree=str(worktree_path))
     if pushed:
         reason += f" ({task_branch} pushed at {head_sha})"
     body = (f"BLOCKED {spec.card} {reason}\n"

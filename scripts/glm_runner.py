@@ -217,19 +217,35 @@ def ledger_totals(data: dict) -> dict:
     return {"settled": round(settled, 6), "reserved": round(reserved, 6), "uncertain": uncertain}
 
 
+def check_reservation(data, ledger, ceiling, amount, label, allow_uncertain, owner_authority, first_delivery):
+    """Read-only preflight. Repeat under the ledger lock immediately before reserving."""
+    # A local-only holder cannot acknowledge remotely. Retain the delivery fence
+    # even if a controller dies before it can persist the attempt id.
+    if first_delivery:
+        if any(row.get("label") == label for row in data["attempts"].values()):
+            raise LedgerRefused(f"{label} already has a delivery, reconcile before retry")
+        if any(state != ALIVE and not (state == GONE and attempt in allow_uncertain)
+               for attempt, state in open_attempts(data, ledger).items()):
+            raise LedgerRefused("unverified provider attempt, reconcile before starting")
+    totals = ledger_totals(data)
+    if ((totals["uncertain"] or allow_uncertain or owner_authority)
+            and (set(allow_uncertain) != set(totals["uncertain"])
+                 or not totals["uncertain"] or not owner_authority.strip())):
+        raise LedgerRefused("uncertain charge on " + ", ".join(totals["uncertain"])
+                            + "; reconcile before starting another attempt")
+    if totals["settled"] + totals["reserved"] + amount > ceiling + 1e-9:
+        raise LedgerRefused(f"ceiling {ceiling:.2f}: settled {totals['settled']:.2f} + reserved "
+                            f"{totals['reserved']:.2f} + {amount:.2f} would exceed it")
+    return totals
+
+
 def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str = "glm",
-            *, allow_uncertain: tuple[str, ...] = (), owner_authority: str = "") -> str:
+            *, allow_uncertain: tuple[str, ...] = (), owner_authority: str = "",
+            first_delivery: bool = False) -> str:
     """Reserve ``amount`` against ``ceiling``; return the attempt ID or raise."""
     with _locked(ledger) as data:
-        totals = ledger_totals(data)
-        if ((totals["uncertain"] or allow_uncertain or owner_authority)
-                and (set(allow_uncertain) != set(totals["uncertain"])
-                     or not totals["uncertain"] or not owner_authority.strip())):
-            raise LedgerRefused("uncertain charge on " + ", ".join(totals["uncertain"])
-                                + "; reconcile before starting another attempt")
-        if totals["settled"] + totals["reserved"] + amount > ceiling + 1e-9:
-            raise LedgerRefused(f"ceiling {ceiling:.2f}: settled {totals['settled']:.2f} + reserved "
-                                f"{totals['reserved']:.2f} + {amount:.2f} would exceed it")
+        totals = check_reservation(data, ledger, ceiling, amount, label,
+                                   allow_uncertain, owner_authority, first_delivery)
         attempt_id = f"{route_spec(route).attempt_prefix}{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
         data["attempts"][attempt_id] = {"label": label, "state": "reserved", "reserve": amount,
                                         "started": time.time(), "runner": runner_identity()}
@@ -435,13 +451,14 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
 
 def reserve_attempt(ledger: Path, ceiling: float, reserve_amount: float, label: str,
                     route: str = "glm", *, allow_uncertain: tuple[str, ...] = (),
-                    owner_authority: str = "") -> str:
+                    owner_authority: str = "", first_delivery: bool = False) -> str:
     """The reservation half of ``run_with_ledger``. A missing token raises before
     any reservation, so nothing is spent or held, and ``LedgerRefused`` raises
     here, before any launch. A caller with a side effect that must not outlive a
     refusal reserves here first and runs the attempt with ``run_attempt``."""
     require_token(route)
-    return reserve(ledger, ceiling, reserve_amount, label, route, allow_uncertain=allow_uncertain, owner_authority=owner_authority)
+    return reserve(ledger, ceiling, reserve_amount, label, route, allow_uncertain=allow_uncertain,
+                   owner_authority=owner_authority, first_delivery=first_delivery)
 
 
 def usage_so_far(events_path: Path | None, began: float) -> dict | None:
