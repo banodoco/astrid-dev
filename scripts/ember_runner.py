@@ -98,9 +98,9 @@ _APP_SELECTOR_RE = re.compile(r"(?:src|config/vite|supabase/functions)/(?:[A-Za-
                               r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.tsx?")
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
 _SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
-# Keep whole paths and node suffixes for validation. Never turn nested/src/a.test.ts
-# or src/a.test.ts::case into a valid but different App selector.
-_APP_CARD_RE = re.compile(r"[\w./-]+\.test\.tsx?(?:::[\w:.\[\]-]+)?|" + _SELECTOR_RE.pattern)
+# Keep the entire Vitest token, including unsupported prefixes and suffixes.
+# The push validator must see e.g. a line number or .snap and refuse it.
+_APP_CARD_RE = re.compile(r"\S+\.test\.tsx?\S*|" + _SELECTOR_RE.pattern)
 
 
 @dataclass(frozen=True)
@@ -1088,7 +1088,18 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
     m = _PROOF_TRAILER_RE.search(commit_msg)
     if m and m[1].strip():
         return m[1].strip()
-    found = (_APP_CARD_RE if repo == "banodoco/astrid-app" else _SELECTOR_RE).findall(card_proof)
+    if repo == "banodoco/astrid-app":
+        found = []
+        for index, part in enumerate(card_proof.split("`")):
+            for token in _APP_CARD_RE.findall(part):
+                # Backticks delimit literal code. Only strip prose punctuation outside it.
+                if index % 2 == 0:
+                    token = token.rstrip(",;").removesuffix(".")
+                    if token.startswith("(") and token.endswith(")"):
+                        token = token[1:-1]
+                found.append(token)
+    else:
+        found = _SELECTOR_RE.findall(card_proof)
     if found:
         normalized = []
         for sel in found:

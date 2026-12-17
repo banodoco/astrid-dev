@@ -640,12 +640,21 @@ class EmberRunnerTests(unittest.TestCase):
 
     def test_app_card_does_not_narrow_an_invalid_selector_to_a_valid_file(self):
         repo = "banodoco/astrid-app"
-        for invalid in ("nested/src/a.test.ts", "src/a.test.tsx::case", "tests/test_a.py"):
+        for invalid in ("nested/src/a.test.ts", "src/a.test.tsx::case", "tests/test_a.py",
+                        "config/vite/setup.test.ts:15", "supabase/functions/a.test.ts.snap",
+                        "src/a.test.tsx#case", "src/a.test.ts?test=one", "src/a.test.ts(x)",
+                        "src/a.test.ts.", "src/a.test.ts;other", "src/a.test.ts/other"):
             with self.subTest(invalid=invalid):
                 selectors = ember_runner.extract_proof_selectors("", f"`src/good.test.ts` and `{invalid}`", repo)
                 self.assertEqual(selectors, f"src/good.test.ts {invalid}")
                 with self.assertRaises(ember_runner.ProofError):
                     ember_runner.check_push_trailer(f"Update\n\nProof: {selectors}", selectors, repo=repo)
+
+    def test_app_card_allows_prose_and_backtick_delimiters(self):
+        proof = ("Check `src/view.test.tsx`, (config/vite/setup.test.ts), then "
+                 "`npm run test -- supabase/functions/a.test.ts` and src/end.test.ts.")
+        self.assertEqual(ember_runner.extract_proof_selectors("", proof, "banodoco/astrid-app"),
+                         "src/view.test.tsx config/vite/setup.test.ts supabase/functions/a.test.ts src/end.test.ts")
 
     def test_app_push_binds_exact_vitest_files_and_unique_run(self):
         repo, branch, head = "banodoco/astrid-app", "task/125/RS1.18", "b"*40
