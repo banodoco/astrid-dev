@@ -2,10 +2,12 @@
 
 17 December 2026 · [Plan 142](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · [Card check](card-check.md) · [Lane brief](../../../releases/18/briefs/steerable-motion.md)
 
-This file records one authoring session. A fresh author — this chat, holding no prior
-Plan 142 context — was given the approved local test install of `astrid-agent`, the public
-author guide it ships, and an empty workspace. Nothing else was read: no host source, no
-private import, no App transport and no production pin. The trial is replayed by
+This file records one scripted authoring trial using a local test install of `astrid-agent`,
+its author guide and an empty workspace. The worker was a fresh dispatch, but the retained
+record does not independently establish everything it read. The trial directly imports
+installed `astrid.core` modules, including transaction helpers; it does not establish an
+author journey using only public interfaces. No App transport or production pin was tested.
+The trial is replayed by
 [`independent_author/run_trial.py`](independent_author/run_trial.py) and its raw session is
 [`independent_author/transcript.json`](independent_author/transcript.json)
 (`sha256:0a832a1ad303b74d41a6c48186441ea0f5854338524b0ed31664b3160633b011`).
@@ -19,8 +21,9 @@ command on both hosts, was refused with a fix for a deliberate bad API version, 
 diagnosed — with both paths and a suggested name — for reusing one contribution key
 across two points, was refused actionably when the colour service was withheld, and drove
 the real transaction through install, update, rollback and removal. Every one of the 35
-recorded checks passed. The two hosts rendered different swatches; the update changed the
-host output; rollback restored it byte-for-byte; removal left no contribution behind and
+recorded checks passed. The two hosts rendered different swatches. The update changed the
+recorded contribution declarations and rollback restored them; the trial did not rerun the
+rendered swatch after update and rollback. Removal left no contribution behind and
 the caption palette and the swatch command kept working; and neither host pack's digest
 moved. The contribution is not a copy of the guide's example: the guide's video example is
 a provider for `h3_av.provider`, while this trial authors a colour toolkit for two
@@ -90,7 +93,7 @@ Every command below was run in the trial workspace; the full stdout is in the tr
    it from that list, left the caption palette `active`, and re-enabling restored it.
 9. **Update, rollback, removal.** Five packs were installed from one Git origin through
    `install_group`. Updating `chroma_caption` to `colors: ["#123456", "#abcdef"]` changed
-   the host output; `rollback_group` restored the first output exactly; removing
+   the recorded declarations; `rollback_group` restored the first declarations exactly; removing
    `chroma_chart` and `chart_tool` left only `chroma_caption.caption_palette`, and the
    installed `chroma.swatch` still produced the same 160-byte swatch. `caption_tool` and
    `chart_tool` digests were `a29633fa…` and `b3cf6cd9…` before and after — **unchanged host
@@ -98,10 +101,12 @@ Every command below was run in the trial workspace; the full stdout is in the tr
 
 ## What this proves, and what it does not
 
-Proved here: the authoring path works end to end for a non-video host on the installed
-fixture — discovery, a novel contribution, a caller, an absent colour service, the swatch
-command, the identical-key diagnosis, the deliberate bad API version, disable, update,
-rollback, clean removal and an unchanged host digest.
+Recorded here: discovery, a novel contribution, a caller, an absent colour service, two
+different swatches, the identical-key diagnosis, the deliberate bad API version, disable,
+changed and restored contribution declarations, clean removal and an unchanged host digest.
+The record does not prove that an independent author used only the public author guide,
+or that rendered output changed and was restored across update and rollback. Those PK-7
+acceptance requirements remain open.
 
 Not proved here, and left to the card's dependants: the App transport and the Runtime
 connection (PK-9/PK-3), the production pins and bundled sources (PK-10), the installed

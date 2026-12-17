@@ -117,7 +117,7 @@ class IndependentAuthorTrialTests(unittest.TestCase):
         self.assertEqual([edge["state"] for edge in step["chart_tool_extended_by"]], ["disabled"])
         self.assertEqual([edge["state"] for edge in step["caption_tool_extended_by"]], ["active"])
 
-    def test_lifecycle_changes_host_output_and_removes_cleanly(self) -> None:
+    def test_lifecycle_changes_declarations_and_removes_cleanly(self) -> None:
         step = self.steps["lifecycle"]
         self.assertEqual(sorted(step["installed"]),
                          ["caption_tool", "chart_tool", "chroma", "chroma_caption", "chroma_chart"])
@@ -139,7 +139,7 @@ class IndependentAuthorTrialTests(unittest.TestCase):
                     "ebce92abb03a5f669ccbaf33cb96c39528bd800d",
                     "9f88ef7640bc664f697112d966ecefa123d44340"):
             self.assertIn(pin, self.record, f"the record omits pin {pin}")
-        for claim in ("changed the host output", "bad api version", "identical keys",
+        for claim in ("changed the recorded contribution declarations", "bad api version", "identical keys",
                       "absent colour service", "disable", "rollback", "unchanged host digest"):
             self.assertIn(claim, self.record_flat, f"the record omits {claim!r}")
         self.assertRegex(self.record, r"^# PK-7\b", re.M)
