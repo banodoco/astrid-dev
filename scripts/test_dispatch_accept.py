@@ -16,6 +16,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
 import test_ember_runner
 
+STAMP = "2026-12-15T10:00:00.1234567Z "  # Each line of a GitHub Actions job log carries a timestamp.
+PASSED_CASE = '<testcase classname="tests.test_inputs" name="test_one" time="0.1"/>'
+SKIPPED_CASE = '<testcase classname="tests.test_inputs" name="test_two"><skipped type="pytest.skip"/></testcase>'
+PROOF_XML = f'<testsuites><testsuite name="tests/test_inputs.py" tests="1">{PASSED_CASE}</testsuite></testsuites>'
+PROOF_LOG = (f"{STAMP}PASSED tests/test_inputs.py::test_one\n"
+             f"{STAMP}========== 1 passed in 0.10s ==========\n")
+
 
 class DispatchAcceptTests(unittest.TestCase):
     def setUp(self):
@@ -259,8 +266,9 @@ class ReviewedDeliveryTests(unittest.TestCase):
                                                      head_sha=self.HEAD, status="completed",
                                                      conclusion="success")]}
         # The proof's own record: its artifact's `source-binding.json` names the head and the selectors
-        # it ran, and its job log holds no pytest command.
+        # it ran, its JUnit report holds the one test passed and its job log holds no pytest command.
         self.source_binding = dict(head_sha=self.HEAD, selectors=[self.spec.proof])
+        self.xml, self.log, self.head_message = PROOF_XML, PROOF_LOG, ""
         self.review_body = (
             "run: release-18-lead\nmessage_id: r18-lead-opus-e1\nfrom: release-18-lead\n"
             "from_session: session_lead\nto: orchestrator, owner\nto_session: all\ntype: REVIEW\n"
@@ -289,7 +297,8 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session=self.holder),
                   (None, self.spec.repo, self.branch, self.HEAD, f"{self.spec.proof} ({self.run_url})", "none")))
         self.stub(d, "remote_base", side_effect=self.destination)
-        self.stub(d, "command", side_effect=lambda *a, **k: self.JOIN if a[:2] == ("git", "merge-base") else "")
+        self.stub(d, "command", side_effect=lambda *a, **k: (
+            self.JOIN if a[:2] == ("git", "merge-base") else self.head_message if a[:2] == ("git", "show") else ""))
         self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
         self.stub(d.runner, "_proof_download", side_effect=self.download)
         run = d.runner._run
@@ -326,11 +335,11 @@ class ReviewedDeliveryTests(unittest.TestCase):
         if endpoint == "actions/artifacts/7/zip":
             archive = io.BytesIO()
             with zipfile.ZipFile(archive, "w") as z:
-                z.writestr("proof-1.xml", "<testsuites/>")
+                z.writestr("proof-1.xml", self.xml)
                 z.writestr("reports/source-binding.json", json.dumps(self.source_binding))
             return archive.getvalue()
         self.assertEqual(endpoint, "actions/jobs/5/logs")
-        return b""
+        return self.log.encode()
 
     def comment(self, cmd, input_text, **kwargs):
         self.assertEqual(json.loads(self.binding.read_text())["status"], "PUBLISHING")
@@ -715,3 +724,75 @@ class ReviewedDeliveryTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
         self.assertEqual(len(self.board), 1)
+
+    def test_the_proof_must_have_passed_exactly_the_cards_selectors_as_bind_proof_requires(self):
+        """A green run with a skipped case, a deselected count or a trailer test it did not pass binds nothing."""
+        self.xml = PROOF_XML.replace("</testsuite>", SKIPPED_CASE + "</testsuite>")
+        self.refused("proof job has skipped, failed or unreported tests")
+        self.xml = PROOF_XML
+        self.log = PROOF_LOG.replace("1 passed in", "1 passed, 5 deselected in")
+        self.refused(r"proof job summaries are not passes only: \['1 passed, 5 deselected")
+        self.log = PROOF_LOG
+        # The joined head's `Proof:` trailer names a test the proof never passed, then one its log
+        # claims but its JUnit report cannot confirm.
+        self.head_message = f"Update\n\nProof: tests/test_inputs.py::test_one tests/test_inputs.py::test_two\n"
+        self.refused("proof job did not pass the pushed trailer's tests/test_inputs.py::test_two")
+        other = PASSED_CASE.replace("test_one", "test_other")
+        self.xml = PROOF_XML.replace("</testsuite>", other + "</testsuite>")
+        self.log = (f"{STAMP}PASSED tests/test_inputs.py::test_one\n{STAMP}PASSED tests/test_inputs.py::test_two\n"
+                    f"{STAMP}========== 2 passed in 0.10s ==========\n")
+        self.refused("proof report lacks the pushed trailer's tests/test_inputs.py::test_two")
+        # A proof that passed and reported exactly the trailer's tests binds and is accepted.
+        self.head_message = "Update\n\nProof: tests/test_inputs.py::test_one\n"
+        self.xml, self.log = PROOF_XML, PROOF_LOG
+        d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+        self.assertEqual(len(self.board), 1)
+
+    def test_an_explicit_verdict_line_states_the_verdict_alone_never_a_condition(self):
+        header, body = self.review_body.split("\n\n", 1)
+        title, reviewed = body.split("\n\n", 1)[1], body.split("\n\n", 2)[2]
+        for verdict in ("Verdict: ACCEPT once the trailer is fixed.", "**Verdict: ACCEPT.** The base must be rebuilt.",
+                        "Verdict: ACCEPT if the base is rebuilt", "Verdict: ACCEPTED", "- Verdict: ACCEPT"):
+            with self.subTest(verdict=verdict):
+                self.review_body = f"{header}\n\nHOLD\n\n{title}\n\n{verdict}\n\n{reviewed}"
+                self.refused("does not open with ACCEPT or state Verdict: ACCEPT")
+        # The verdict alone, bold or not, followed by nothing but punctuation, stands on any line.
+        for verdict in ("**Verdict: ACCEPT.**", "Verdict: ACCEPT", "Verdict: ACCEPT!", "**Verdict: ACCEPT**"):
+            with self.subTest(verdict=verdict):
+                self.review_body = f"{header}\n\n{title}\n\n{verdict}\n\n{reviewed}"
+                d.tick(self.args)
+                self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+                self.unbind()
+
+    def test_a_malformed_sidecar_is_refused_never_raised_on_or_overwritten(self):
+        """Not a JSON object naming its status and base, or a PUBLISHING one without its post: REFUSED."""
+        named = dict(kind="reviewed-delivery", receipt=self.holder + ".json",
+                     receipt_sha256=hashlib.sha256(self.original).hexdigest(), run_id=self.RUN,
+                     head_sha=self.HEAD, review=self.REVIEW)
+        for content in ("[]", "null", '"text"', "{", "{}", json.dumps(named), json.dumps(dict(named, status=5)),
+                        json.dumps(dict(named, status="PUBLISHING")),
+                        json.dumps(dict(named, status="PUBLISHING", base_sha=self.JOIN))):
+            with self.subTest(content=content):
+                self.binding.write_text(content)
+                for name in ("skipped", "integrations"):
+                    self.report.pop(name, None)
+                report = d.tick(self.args)
+                self.assertEqual(report["skipped"], [dict(task=self.key, reason=mock.ANY)])
+                self.assertRegex(report["skipped"][0]["reason"], r"binding .*binding\.json is malformed")
+                self.assertEqual(self.binding.read_text(), content)
+                self.assertEqual(self.receipt.read_bytes(), self.original)
+                self.assertNotIn("integrations", report)
+        self.post.assert_not_called()
+        self.invoke.assert_not_called()
+        # A BOUND sidecar at another base is refused by name; removed, the same grant binds and accepts.
+        d.save(self.binding, dict(named, status="BOUND", base_sha="c" * 40))
+        self.report.pop("skipped", None)
+        d.tick(self.args)
+        self.assertEqual(self.report["skipped"], [dict(task=self.key, reason="the joined head's base changed, "
+                                                         "inspect the board")])
+        self.assertEqual(self.binding_record()["base_sha"], "c" * 40)
+        self.binding.unlink()
+        self.report.pop("skipped", None)
+        d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))

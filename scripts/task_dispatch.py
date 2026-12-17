@@ -2719,9 +2719,29 @@ def read_binding(folder, row):
     return binding if valid else None
 
 
+def written_binding(target):
+    """The binding sidecar exactly as written, or None when none exists. One that is not a JSON
+    object naming its `status` and `base_sha`, or that is PUBLISHING without the `post` and
+    `publication` it may have delivered, is malformed: refused by name, never raised on or overwritten."""
+    if not target.exists():
+        return None
+    try:
+        binding = json.loads(target.read_text())
+    except ValueError:
+        binding = None
+    if (not isinstance(binding, dict) or not isinstance(binding.get("status"), str) or "base_sha" not in binding
+            or (binding["status"] == "PUBLISHING" and not {"post", "publication"} <= binding.keys())):
+        raise ValueError(f"binding {target.name} is malformed: not a JSON object naming its status and base, "
+                         "and the post it may have delivered while PUBLISHING; inspect it, it is never overwritten")
+    return binding
+
+
 BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
 REVIEWED_DELIVERY = "reviewed-delivery"  # The `kind` of the binding a grant's `proof_run` and `review` write.
 REVIEWED_GRANT = ("accept_sha", "proof_run", "review")  # What accepts a RECONCILE receipt's joined head.
+# An explicit `Verdict: ACCEPT` line: at line start, bold or not, and followed by nothing but punctuation,
+# so a condition ("Verdict: ACCEPT once ...") is no verdict.
+VERDICT_LINE = re.compile(r"(?im)^(?:\*\*)?verdict:[ \t]*accept[^\w\s]*[ \t\r]*$")
 LEAD_BOARD = 4341  # The Lead's board on the records repository: where a review may stand besides the card's own.
 # What acceptance persists into the binding, read back as the row's own later fields.
 BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
@@ -2941,7 +2961,7 @@ def bind_step(args, permit, row):
         raise ValueError("receipt and card disagree on repository, scope, pinned base or selectors")
     target = binding_path(folder, holder)
     digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
-    binding = json.loads(target.read_text()) if target.exists() else None
+    binding = written_binding(target)
     if binding is not None and (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id):
         raise ValueError("a binding for another run or receipt state already exists for this attempt")
     if binding is not None and binding["status"] not in {"BOUND", "PUBLISHING", "READY-PROOF"}:
@@ -3019,11 +3039,13 @@ def bind_reviewed(args, permit, row, grant):
     """Bind one RECONCILE receipt that recorded no proof of its own to the joined head its task
     branch holds. The grant names that head (`accept_sha`), a successful hosted proof of exactly it
     (`proof_run`: a workflow dispatch, or a push that ran the card's proof workflow; either way its
-    own record must prove the card's selectors) and the independent review accepting it (`review`:
-    a REVIEW on the card's board or the Lead board whose first line is ACCEPT). Everything is read
-    before anything is written, and only the binding sidecar and one READY-PROOF post are written:
-    never the receipt, a worker or a workflow run. A sidecar that does not describe this run, review
-    and receipt is refused, never overwritten. The pass then accepts the bound proof as any other,
+    own record must prove the card's selectors and it must have passed exactly them, as for
+    --bind-proof) and the independent review accepting it (`review`: a REVIEW on the card's board or
+    the Lead board whose verdict is ACCEPT on its body's first non-empty line, or on an explicit
+    `Verdict: ACCEPT` line that states the verdict alone). Everything is read before anything is
+    written, and only the binding sidecar and one READY-PROOF post are written: never the receipt, a
+    worker or a workflow run. A sidecar that does not describe this run, review and receipt, or that
+    is malformed, is refused, never overwritten. The pass then accepts the bound proof as any other,
     on that head as it is: a destination that moved since the join is refused, never forward-merged.
     A preflight only reads. Returns the binding, published or awaiting its post's confirmation."""
     folder = args.state_dir
@@ -3091,9 +3113,14 @@ def bind_reviewed(args, permit, row, grant):
     if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path, run_attempt=1,
                               event=event):
         raise ValueError(f"proof run {run_id} has not completed")
-    # The run object omits `inputs`: only the proof's own artifact and log prove what it ran.
+    # As --bind-proof: the proof must have passed exactly the card's selectors and the head's `Proof:`
+    # trailer, nothing skipped, deselected or unreported. The run object omits `inputs`, so only the
+    # proof's own artifact and log prove what it ran.
     detail = {}
-    runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
+                        detail)
     check_proven_selectors(detail, head, selectors)
     comment = runner._proof_api(runner.RECORDS_PROOF_REPO, f"issues/comments/{link[2]}", deadline)
     # The comment is read by id alone: its own URL must be the granted one, on the card's board or the Lead's.
@@ -3112,10 +3139,10 @@ def bind_reviewed(args, permit, row, grant):
         raise ValueError(f"review comment {link[2]} is a {message.message_type}, not a REVIEW")
     if {message.from_session, dev._dev_author(message)} & {holder}:
         raise ValueError(f"review comment {link[2]} is the holder's own, not an independent review")
-    # The verdict is the body's first non-empty line, or an explicit "Verdict: ACCEPT" line; never a
-    # later line that merely opens with the word.
-    verdict_line = r"(?im)^[ \t]*verdict:[ \t]*accept\b"
-    if not (re.match(r"\s*ACCEPT\b", message.body) or re.search(verdict_line, message.body)):
+    # As every verdict document opens: ACCEPT on the body's first non-empty line. Or an explicit
+    # `Verdict: ACCEPT` line standing anywhere, bold or not and followed by nothing but punctuation:
+    # never a condition, and never a later line that merely opens with ACCEPT.
+    if not (re.match(r"\s*ACCEPT\b", message.body) or VERDICT_LINE.search(message.body)):
         raise ValueError(f"review comment {link[2]} does not open with ACCEPT or state Verdict: ACCEPT")
     if head not in message.body:
         raise ValueError(f"review comment {link[2]} does not name head {head}")
@@ -3141,8 +3168,9 @@ def bind_reviewed(args, permit, row, grant):
 
     digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
     # The sidecar as written, not only as read_binding accepts it: one that no longer describes this
-    # run, review and receipt is refused, never overwritten, and no second READY-PROOF is ever posted.
-    binding = json.loads(target.read_text()) if target.exists() else None
+    # run, review and receipt, or that is malformed, is refused, never overwritten, and no second
+    # READY-PROOF is ever posted.
+    binding = written_binding(target)
     if binding is not None:
         if (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id
                 or binding.get("head_sha") != head or binding.get("review") != review):
