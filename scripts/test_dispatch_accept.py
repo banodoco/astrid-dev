@@ -1,4 +1,7 @@
 """Bounded integration on a later pass, including the actual Otto acceptance transition."""
+import contextlib
+import hashlib
+import io
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -209,3 +212,310 @@ class DispatchAcceptTests(unittest.TestCase):
         self.assertIn(f"[x] merged {f.head}; READY-PROOF {f.ready};", f.tasks.read_text())
         self.assertIn("type: MERGED", f.state()["comments"][str(f.board)][-1]["body"])
         pr.assert_called_once()
+
+
+class ReviewedDeliveryTests(unittest.TestCase):
+    """A RECONCILE receipt that recorded no head is accepted on its reviewed joined head: the
+    Timeline Format 12/E1 delivery of 16 December 2026."""
+    RUN = 49820952563
+    HEAD = "82d4e8a5ad4376e6fc93b89bac74c4a4126c96cd"  # task/12/E1, joined onto the plan branch
+    JOIN = "80db47616970bd25cbb59a22537118db19776d47"  # Where that head joins release/18/plan-12
+    OLD_BASE = "7488101504f317d35bb6d35169e17a67bc75959e"  # What the receipt alone recorded
+    REVIEW_ID = "7788334912"
+    REVIEW = f"https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-{REVIEW_ID}"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=home / "state", execute=home / "permit", preflight=None,
+                                    plan=None, lane=None, base_dir=home, limit=3, muse_cli_login=True)
+        self.spec = test_ember_runner.EmberRunnerTests()._spec(repo="banodoco/astrid-agent",
+                                                               proof="tests/test_inputs.py")
+        self.args.plan = int(self.spec.plan)
+        self.key = f"{self.spec.plan}/{self.spec.card}"
+        self.branch = f"task/{self.key}"
+        self.holder = f"{self.spec.lane}-{self.spec.plan}-{self.spec.card}-1"
+        self.run_url = f"https://github.com/{self.spec.repo}/actions/runs/{self.RUN}"
+        self.comment_url = self.spec.board_url + "#issuecomment-3"
+        self.grant = dict(repo=self.spec.repo, paths=["src"], claims_left="none", integration="clean",
+                          accept_sha=self.HEAD, proof_run=self.RUN, review=self.REVIEW)
+        self.permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+                           expires="2099-01-01T00:00:00Z", cards={self.key: self.grant})
+        self.args.execute.write_text(json.dumps(self.permit))
+        # The delivery as E1 left it: RECONCILE on the parked base, no head and no proof of its own.
+        job = d.Job(self.spec, self.holder, "codex", "gpt-6.3-astra", "high", ("src",))
+        d.record(self.args.state_dir, job, "RECONCILE", reason="Proof trailer differs from the card",
+                 base_sha=self.OLD_BASE)
+        self.receipt = self.args.state_dir / (self.holder + ".json")
+        self.original = self.receipt.read_bytes()
+        self.binding = d.binding_path(self.args.state_dir, self.holder)
+        self.report = dict(lane=self.spec.lane, mode="programmatic", session="deploy", brief_sha256="hash",
+                           candidates=[], attention=[], holds=[])
+        self.run = test_ember_runner.EmberRunnerTests()._push_run(self.HEAD, self.spec.proof, id=self.RUN)
+        self.jobs = {"total_count": 1, "jobs": [dict(name="proof", run_id=self.RUN, run_attempt=1,
+                                                     head_sha=self.HEAD, status="completed",
+                                                     conclusion="success")]}
+        self.review_body = (
+            "run: release-18-lead\nmessage_id: r18-lead-opus-e1\nfrom: release-18-lead\n"
+            "from_session: session_lead\nto: orchestrator, owner\nto_session: all\ntype: REVIEW\n"
+            "reply_to: 7774493950\n\n"
+            f"**Independent Opus review of Plan {self.spec.plan} {self.spec.card}, joined head "
+            f"`{self.HEAD[:8]}`.** Read-only throughout.\n\nACCEPT\n\n**Reviewed.** "
+            f"{self.spec.repo} `{self.branch}` at joined head {self.HEAD}. Run {self.RUN} used "
+            f"`focused-proof.yml` on a push to `{self.branch}`.\n")
+        self.board = []
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d.runner, "load_card_spec", self.spec)
+        self.stub(d.runner, "_fetch_origin")
+        self.stub(d, "check_upstream")
+        self.stub(d, "authorize_refresh")
+        self.holder_check = self.stub(d, "check_holder")
+        self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=self.spec.plan), {}))
+        self.dispatcher = self.stub(d.dev, "_dev_dispatcher", dict(session="deploy"))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_role_ids", set())
+        self.stub(d.dev, "_dev_task_row", SimpleNamespace(progress="holder: " + self.holder))
+        self.stub(d.dev, "_dev_check_dependencies")
+        self.states = self.stub(d.dev, "_dev_holder_states", side_effect=lambda *a, **k: [
+            dict(card=self.spec.card, holder=self.holder, state="proof", ref="3")] if self.board else [])
+        self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session=self.holder),
+                  (None, self.spec.repo, self.branch, self.HEAD, f"{self.spec.proof} ({self.run_url})", "none")))
+        self.stub(d, "remote_base", side_effect=self.destination)
+        self.stub(d, "command", side_effect=lambda *a, **k: self.JOIN if a[:2] == ("git", "merge-base") else "")
+        self.api = self.stub(d.runner, "_proof_api", side_effect=self.hosted)
+        run = d.runner._run
+        self.post = mock.Mock(side_effect=self.comment)
+        self.stub(d.runner, "_run", side_effect=lambda cmd, **kw: (
+            run(cmd, **kw) if cmd[0] == "git" else self.post(cmd, **kw)))
+        self.invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
+        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+
+    def stub(self, obj, name, value=None, **options):
+        patch = mock.patch.object(obj, name, return_value=value, **options)
+        self.addCleanup(patch.stop)
+        return patch.start()
+
+    def destination(self, clone, spec, head):
+        """What `remote_base` reads: the destination tip, once the task branch holds `head`."""
+        if head != self.HEAD:
+            raise ValueError("remote task head changed during proof")
+        return self.JOIN
+
+    def hosted(self, repo, endpoint, deadline, *, payload=None):
+        if endpoint == f"actions/runs/{self.RUN}":
+            return self.run
+        if endpoint == f"actions/runs/{self.RUN}/attempts/1/jobs?per_page=100":
+            return self.jobs
+        self.assertEqual((repo, endpoint), (d.runner.RECORDS_PROOF_REPO, f"issues/comments/{self.REVIEW_ID}"))
+        if self.review_body is None:
+            raise d.runner.ProofUnavailable(f"GitHub request failed at {endpoint}")
+        return dict(id=self.REVIEW_ID, body=self.review_body)
+
+    def comment(self, cmd, input_text, **kwargs):
+        self.assertEqual(json.loads(self.binding.read_text())["status"], "PUBLISHING")
+        self.assertEqual(cmd[:3], ["gh", "issue", "comment"])
+        self.board.append(dict(id=3, body=input_text))
+        return SimpleNamespace(stdout=self.comment_url)
+
+    def binding_record(self):
+        return json.loads(self.binding.read_text())
+
+    def refused(self, message, **change):
+        """One unmet condition: a `REFUSED` line naming it, and no binding, post or acceptance."""
+        run, review, grant = self.run, self.review_body, dict(self.grant)
+        self.run, self.review_body = change.get("run", run), change.get("review", review)
+        self.grant.update(change.get("grant", {}))
+        for name in ("proof_run", "review"):
+            if self.grant.get(name) is None:
+                self.grant.pop(name)
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.dispatcher.return_value = dict(session=change.get("dispatcher", "deploy"))
+        for name in ("skipped", "integrations"):
+            self.report.pop(name, None)
+        report = d.tick(self.args)
+        try:
+            self.assertEqual(report["skipped"], [dict(task=self.key, reason=mock.ANY)])
+            self.assertRegex(report["skipped"][0]["reason"], message)
+            self.assertEqual(d.refusal_lines(report["skipped"]),
+                             [f"REFUSED {self.key}: {report['skipped'][0]['reason']}"])
+        finally:
+            self.run, self.review_body = run, review
+            self.grant.clear()
+            self.grant.update(grant)
+            self.dispatcher.return_value = dict(session="deploy")
+        self.assertFalse(self.binding.exists())
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.assertEqual(self.report.get("integrations", []), [])
+        self.post.assert_not_called()
+        self.invoke.assert_not_called()
+
+    def test_e1_delivery_binds_publishes_once_and_is_accepted_without_rewriting_its_receipt(self):
+        d.tick(self.args)
+        binding = self.binding_record()
+        self.assertEqual(binding["status"], "ACCEPTED", binding.get("reason"))
+        self.assertEqual({k: binding[k] for k in ("kind", "head_sha", "base_sha", "run_id", "run_url",
+                                                  "proof_event", "review", "comment", "closure_pr")},
+                         dict(kind="reviewed-delivery", head_sha=self.HEAD, base_sha=self.JOIN, run_id=self.RUN,
+                              run_url=self.run_url, proof_event="push", review=self.REVIEW,
+                              comment=self.comment_url, closure_pr="pr"))
+        self.assertEqual(binding["receipt_sha256"], hashlib.sha256(self.original).hexdigest())
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.assertEqual(d.receipts(self.args.state_dir), [json.loads(self.original)])
+        self.assertEqual(self.report["integrations"], [f"{self.key}: accepted, confirm closure PR lands"])
+        self.assertNotIn("skipped", self.report)  # Nothing was refused on the way to ACCEPTED.
+        # One READY-PROOF as the holder, naming the joined head, the card's selectors and the push run.
+        self.post.assert_called_once()
+        self.assertIn(f"READY-PROOF {self.spec.repo} {self.branch} {self.HEAD} {self.spec.proof} "
+                      f"({self.run_url}) claims left: none", self.board[0]["body"])
+        self.assertIn(f"from_session: {self.holder}\n", self.board[0]["body"])
+        self.invoke.assert_called_once()
+        self.assertEqual(self.invoke.call_args.args[2][-2:], ["--ready-proof", self.comment_url])
+        # The existing read path read the run, its jobs and the review comment, then acceptance
+        # revalidated the same run. Nothing was dispatched.
+        bound = [f"actions/runs/{self.RUN}", f"actions/runs/{self.RUN}/attempts/1/jobs?per_page=100"]
+        read = bound[:1] + bound + [f"issues/comments/{self.REVIEW_ID}"]
+        self.assertEqual([call.args[1] for call in self.api.call_args_list], read + bound)
+        self.assertTrue(all(call.kwargs.get("payload") is None for call in self.api.call_args_list))
+        # A later pass accepts and posts nothing more.
+        d.tick(self.args)
+        self.assertEqual((self.post.call_count, self.invoke.call_count), (1, 1))
+        self.assertNotIn("skipped", self.report)
+
+    def test_refuses_a_moved_head_another_heads_run_a_failed_run_and_a_missing_or_negative_review(self):
+        other = "c" * 40
+        plan, card = self.spec.plan, self.spec.card
+        self.refused(f"accept_sha {other} is not the head of {self.branch}", grant=dict(accept_sha=other))
+        self.refused("does not match expected workflow and head",
+                     run=dict(self.run, head_sha=other, head_commit=dict(id=other)))
+        self.refused("hosted proof failure", run=dict(self.run, conclusion="failure"))
+        self.refused("was triggered by schedule", run=dict(self.run, event="schedule"))
+        self.refused("is a push of .github/workflows/other.yml", run=dict(self.run, path=".github/workflows/other.yml"))
+        self.refused("does not say ACCEPT", review=self.review_body.replace("\nACCEPT\n", "\nHOLD\n"))
+        self.refused(f"does not name head {self.HEAD}", review=self.review_body.replace(self.HEAD, other))
+        self.refused(f"does not name card {self.key}", review=self.review_body.replace(f"{plan}/{card}", "12/E1"))
+        self.refused("is a STATUS, not a REVIEW", review=self.review_body.replace("type: REVIEW", "type: STATUS"))
+        self.refused("is not a board message", review="Accepted after a look.")
+        self.refused("is the holder's own, not an independent review",
+                     review=self.review_body.replace("from_session: session_lead", f"from_session: {self.holder}"))
+        self.refused("GitHub request failed at issues/comments/", review=None)
+        self.refused("grant review beside accept_sha", grant=dict(review=None))
+        self.refused("grant proof_run and review beside accept_sha", grant=dict(proof_run=None, review=None))
+        self.refused("accept_sha must be the full 40-character SHA", grant=dict(accept_sha=self.HEAD[:12]))
+        self.refused("proof_run must be the id", grant=dict(proof_run=str(self.RUN)))
+        self.refused("review must be the URL of the review comment", grant=dict(review=self.REVIEW_ID))
+        self.refused('the grant needs "integration": "clean"', grant={"integration": None})
+        self.refused("grant claims_left 'visual' differs from the receipt's 'none'", grant=dict(claims_left="visual"))
+        self.refused("wrong dispatcher for binding a reviewed delivery", dispatcher="other")
+
+    def test_the_receipt_leaving_claims_unproved_is_refused_as_before(self):
+        row = json.loads(self.original)
+        d.save(self.receipt, dict(row, claims_left="visual"))
+        self.grant["claims_left"] = "visual"
+        self.args.execute.write_text(json.dumps(self.permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(
+            task=self.key, reason="the receipt leaves claims unproved (visual): acceptance needs claims_left none")])
+        self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
+        self.invoke.assert_not_called()
+
+    def test_an_explicit_grant_that_cannot_act_is_refused_by_name_never_skipped(self):
+        row = json.loads(self.original)
+        ready = dict(row, status="READY-PROOF", head_sha=self.HEAD, run_id=9, selectors=self.spec.proof,
+                     run_url=self.run_url, comment=self.comment_url)
+        alone = dict(self.grant)
+        for name in ("proof_run", "review"):
+            alone.pop(name)
+        for status, grant, reason in (
+                ("RECONCILE", alone, "RECONCILE receipt has no published proof: grant proof_run and review "
+                                    "beside accept_sha to accept its reviewed joined head, or bind a dispatched "
+                                    "proof with --bind-proof"),
+                ("READY-PROOF", dict(self.grant), "proof_run and review bind a RECONCILE delivery, but this "
+                                                  "receipt is READY-PROOF: accept its own proof with accept_sha alone"),
+                ("CLAIMED", alone, "receipt is CLAIMED: accept_sha accepts a READY-PROOF or PROVING receipt, "
+                                   "or a RECONCILE receipt with proof_run and review"),
+                ("ACCEPTED", dict(self.grant), None)):
+            with self.subTest(status=status):
+                d.save(self.receipt, dict(ready if status != "RECONCILE" else row, status=status))
+                self.grant.clear()
+                self.grant.update(grant)
+                self.args.execute.write_text(json.dumps(self.permit))
+                self.report["skipped"] = []
+                d.tick(self.args)
+                self.assertEqual(self.report["skipped"], [dict(task=self.key, reason=reason)] if reason else [])
+
+    def test_the_pass_prints_each_refused_grant_and_records_it(self):
+        d.save(self.receipt, dict(json.loads(self.original), status="CLAIMED"))
+        refused = dict(task=self.key, reason="receipt is CLAIMED: accept_sha accepts a READY-PROOF or PROVING "
+                                            "receipt, or a RECONCILE receipt with proof_run and review")
+        argv = ["task_dispatch.py", "--plan", self.spec.plan, "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        # The JSON, the printed line and the pass record each carry the card and its unmet condition.
+        self.assertEqual((code, json.loads(out.getvalue())["skipped"]), (0, [refused]))
+        self.assertEqual(err.getvalue().splitlines(), [f"REFUSED {self.key}: {refused['reason']}"])
+        saved = json.loads((self.args.state_dir / "passes" / f"plan-{self.spec.plan}.json").read_text())
+        self.assertEqual((saved["exit"], saved["skipped"]), (0, [refused]))
+
+    def test_preflight_proposes_the_acceptance_and_writes_nothing(self):
+        self.args.preflight, self.args.execute = self.args.execute, None
+        report = d.tick(self.args)
+        self.assertEqual(report["integrations"],
+                         [f"{self.key}: proposed acceptance of reviewed head {self.HEAD}, revalidate at execution"])
+        self.assertFalse(self.binding.exists())
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.post.assert_not_called()
+        self.invoke.assert_not_called()
+        self.assertEqual([call.args[1] for call in self.api.call_args_list][-1],
+                         f"issues/comments/{self.REVIEW_ID}")
+
+    def test_a_crash_around_the_post_publishes_once_then_reads_back_the_original(self):
+        with mock.patch.object(d.runner, "focus_result", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "BOUND")
+        self.post.assert_not_called()
+        save = d.save
+
+        def interrupted(target, entry):
+            if target == self.binding and entry.get("status") == "READY-PROOF":
+                raise OSError("disk unavailable")
+            save(target, entry)
+
+        with mock.patch.object(d, "save", interrupted):
+            with self.assertRaises(OSError):
+                d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "PUBLISHING")
+        self.assertEqual(len(self.board), 1)
+        # The next pass reads the posted READY-PROOF back through the holder check. Never a resend.
+        self.holder_check.side_effect = lambda job, proof=None: (
+            self.comment_url if proof and proof["status"] == "PUBLISHING" else None)
+        d.tick(self.args)
+        self.assertEqual((self.binding_record()["status"], self.binding_record()["comment"]),
+                         ("ACCEPTED", self.comment_url), self.binding_record().get("reason"))
+        self.assertEqual(len(self.board), 1)
+        self.invoke.assert_called_once()
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+
+    def test_a_refused_acceptance_is_recorded_in_the_binding_and_named_on_later_passes(self):
+        self.states.side_effect = lambda *a, **k: []  # The board no longer awaits this proof.
+        d.tick(self.args)
+        binding = self.binding_record()
+        self.assertEqual((binding["status"], binding["reason"]),
+                         ("RECONCILE", "the board no longer awaits this exact proof"))
+        self.assertEqual(self.report["integrations"], [f"{self.key}: orchestrator: reconcile holder, remote "
+                         "heads, proof and progress before retry (the board no longer awaits this exact proof)"])
+        self.assertEqual(self.report["holds"], self.report["integrations"])
+        self.invoke.assert_not_called()
+        self.assertEqual(len(self.board), 1)
+        d.tick(self.args)
+        self.assertEqual(self.report["skipped"], [dict(
+            task=self.key, reason="binding already RECONCILE: the board no longer awaits this exact proof")])
+        self.assertEqual(len(self.board), 1)
+        self.invoke.assert_not_called()
+        self.assertEqual(self.receipt.read_bytes(), self.original)

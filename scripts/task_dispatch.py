@@ -2528,8 +2528,35 @@ def accept_product(args, permit, row, grant, persist):
     return "accepted, confirm closure PR lands"
 
 
+def unacted(row, binding, grant):
+    """Why an explicit acceptance grant cannot act on a row of this status: the one unmet condition,
+    or None when the row is a proof acceptance takes as it is, a RECONCILE delivery the grant's
+    `proof_run` and `review` bind, or an acceptance already recorded."""
+    status, reviewed = row["status"], bool(binding) and binding.get("kind") == REVIEWED_DELIVERY
+    if status in {"READY-PROOF", "PROVING"}:
+        if any(name in grant for name in REVIEWED_GRANT[1:]) and not reviewed:
+            return (f"proof_run and review bind a RECONCILE delivery, but this receipt is {status}: "
+                    "accept its own proof with accept_sha alone")
+        return None
+    if status != "RECONCILE":
+        return (f"receipt is {status}: accept_sha accepts a READY-PROOF or PROVING receipt, or a RECONCILE "
+                "receipt with proof_run and review")
+    if binding is None:
+        missing = [name for name in REVIEWED_GRANT if name not in grant]
+        return (f"RECONCILE receipt has no published proof: grant {' and '.join(missing)} beside accept_sha "
+                "to accept its reviewed joined head, or bind a dispatched proof with --bind-proof"
+                if missing else None)
+    if not reviewed:
+        return (f"its bound proof is {binding['status']}, not published: rerun --bind-proof to publish it"
+                if binding["status"] in {"BOUND", "PUBLISHING"} else
+                f"acceptance of its bound proof already refused: {binding.get('reason', '')}")
+    return None
+
+
 def integrate_ready(args, permit, report):
-    """One card per plan at a time. Persist intent before non-repeatable writes."""
+    """One card per plan at a time. Persist intent before non-repeatable writes. An explicit
+    acceptance grant never skips a row of this pass silently: one it cannot act on is refused
+    by the one unmet condition."""
     entries = []
     rows = receipts(args.state_dir)
     bindings = {r["holder"]: read_binding(args.state_dir, r) for r in rows}
@@ -2540,8 +2567,28 @@ def integrate_ready(args, permit, report):
         key = f"{row['plan']}/{row['card']}"
         grant = permit["cards"].get(key, {})
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
-                or "accept_sha" not in grant or row["status"] not in {"READY-PROOF", "PROVING"}
-                or row["plan"] in busy):
+                or "accept_sha" not in grant or row["plan"] in busy):
+            continue
+        bound = bindings[receipt["holder"]]
+        if row["status"] == "ACCEPTED" or bound is not None and bound["status"] == "ACCEPTED":
+            continue  # This grant already accepted the card.
+        try:
+            unmet = unacted(row, bound, grant)
+            if unmet:
+                raise ValueError(unmet)
+            if row["status"] not in {"READY-PROOF", "PROVING"}:
+                # A RECONCILE delivery binds to its reviewed joined head here.
+                bound = bind_reviewed(args, permit, row, grant, bound)
+                row, binding = bound_row(args.state_dir, receipt)
+                if not args.execute:
+                    entries.append(f"{key}: {bound}")
+                    continue
+                if row["status"] != "READY-PROOF":
+                    entries.append(f"{key}: orchestrator: READY-PROOF post not confirmed, inspect the "
+                                   "board before the next pass")
+                    continue
+        except (ValueError, runner.ProofError) as exc:
+            report.setdefault("skipped", []).append(refusal(key, exc))
             continue
         busy.add(row["plan"])
         if any(s.startswith(f"REVIEW [{row['plan']}] ") for s in report["attention"]):
@@ -2643,25 +2690,33 @@ def binding_path(folder, holder):
 
 
 def read_binding(folder, row):
-    """The binding sidecar of one RECONCILE receipt, when it still describes exactly those bytes."""
+    """The binding sidecar of one RECONCILE receipt, when it still describes exactly that receipt.
+    An external proof's binding names the receipt's own head and base. A reviewed delivery's names
+    the joined head and its base, which the receipt never recorded, so the receipt's bytes tie it."""
     target = binding_path(folder, row["holder"])
     if row["status"] != "RECONCILE" or not target.exists():
         return None
     try:
         binding = json.loads(target.read_text())
         digest = hashlib.sha256((folder / (row["holder"] + ".json")).read_bytes()).hexdigest()
+        reviewed = binding.get("kind") == REVIEWED_DELIVERY
+        same = ("plan", "card", "repo") if reviewed else ("plan", "card", "repo", "head_sha", "base_sha")
+        needed = ("status", "run_id", "run_url", "proof_event", "selectors") + (("head_sha", "base_sha", "review")
+                                                                               if reviewed else ())
         valid = (binding.get("receipt_sha256") == digest and binding.get("holder") == row["holder"]
-                 and all(binding.get(k) == row.get(k) for k in ("plan", "card", "repo", "head_sha", "base_sha"))
-                 and all(binding.get(k) for k in ("status", "run_id", "run_url", "proof_event", "selectors")))
+                 and all(binding.get(k) == row.get(k) for k in same) and all(binding.get(k) for k in needed))
     except (OSError, ValueError, AttributeError):
         return None
     return binding if valid else None
 
 
 BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
+REVIEWED_DELIVERY = "reviewed-delivery"  # The `kind` of the binding a grant's `proof_run` and `review` write.
+REVIEWED_GRANT = ("accept_sha", "proof_run", "review")  # What accepts a RECONCILE receipt's joined head.
 # What acceptance persists into the binding, read back as the row's own later fields.
 BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
                   "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
+REVIEWED_FIELDS = ("head_sha", "base_sha")  # A reviewed delivery's head and base, which the receipt lacks.
 
 
 def bound_row(folder, row):
@@ -2671,7 +2726,8 @@ def bound_row(folder, row):
     binding = read_binding(folder, row)
     if not binding or binding.get("status") not in BINDING_STATES or not binding.get("comment"):
         return row, None
-    return dict(row, **{k: binding[k] for k in BINDING_FIELDS if k in binding}), binding
+    fields = BINDING_FIELDS + (REVIEWED_FIELDS if binding.get("kind") == REVIEWED_DELIVERY else ())
+    return dict(row, **{k: binding[k] for k in fields if k in binding}), binding
 
 
 def resume_proof(args, permit, holder):
@@ -2943,6 +2999,151 @@ def bind_step(args, permit, row):
     return save_binding("READY-PROOF", comment=sent["comment"])
 
 
+def bind_reviewed(args, permit, row, grant, binding):
+    """Bind one RECONCILE receipt that recorded no proof of its own to the joined head its task
+    branch holds. The grant names that head (`accept_sha`), a successful hosted proof of exactly it
+    (`proof_run`: a workflow dispatch, or a push that ran the card's proof workflow) and the
+    independent review accepting it (`review`). Everything is read before anything is written, and
+    only the binding sidecar and one READY-PROOF post are written: never the receipt, a worker or
+    a workflow run. The pass then accepts the bound proof as any other. A preflight only reads.
+    Returns the binding, published or awaiting its post's confirmation."""
+    folder = args.state_dir
+    plan, card, holder = row["plan"], row["card"], row["holder"]
+    key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
+    head, run_id, review = (grant.get(name) for name in REVIEWED_GRANT)
+    link = re.fullmatch(rf"https://github\.com/{re.escape(runner.RECORDS_PROOF_REPO)}/issues/"
+                        r"[1-9]\d*#issuecomment-([1-9]\d*)", review if isinstance(review, str) else "")
+    if not isinstance(head, str) or not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("accept_sha must be the full 40-character SHA of the card's joined head")
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("proof_run must be the id of the hosted run that proved accept_sha")
+    if not link:
+        raise ValueError("review must be the URL of the review comment: "
+                         f"https://github.com/{runner.RECORDS_PROOF_REPO}/issues/<n>#issuecomment-<id>")
+    if row.get("also") or "also" in grant:
+        raise ValueError("a card spanning several repositories is accepted by the orchestrator with "
+                         "--also-ready-proof, never with accept_sha")
+    spec = replace(card_spec(plan, card, grant.get("repo")), claims_left=grant.get("claims_left"))
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row.get("plan_branch")
+            or spec.board_url != row["board"] or grant.get("paths") != row["paths"] or not selectors
+            or direct_main(spec) or pack_pr(spec) or runner.records_proof_route(spec.repo)):
+        raise ValueError("grant and receipt disagree on repository, landing route, lane, board or scope, "
+                         "or the card names no focused proof")
+    if grant.get("claims_left") != row["claims_left"]:
+        raise ValueError(f"grant claims_left {grant.get('claims_left')!r} differs from the receipt's "
+                         f"{row['claims_left']!r}")
+    if row["claims_left"].casefold() != "none":
+        raise ValueError(f"the receipt leaves claims unproved ({row['claims_left']}): acceptance needs "
+                         "claims_left none")
+    if grant.get("integration") != "clean":
+        raise ValueError('the grant needs "integration": "clean" for acceptance')
+    clone = args.base_dir / spec.repo.split("/")[1]
+    job = SimpleNamespace(spec=spec, holder=holder)
+    try:
+        tip = remote_base(clone, spec, head)  # The task branch itself must hold accept_sha.
+    except ValueError as exc:
+        if str(exc).startswith("remote task head"):
+            raise ValueError(f"accept_sha {head} is not the head of {branch}: the branch moved") from None
+        raise
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    try:
+        base = command("git", "merge-base", tip, head, cwd=clone).strip()
+    except subprocess.CalledProcessError:
+        base = ""
+    if not re.fullmatch("[0-9a-f]{40}", base):
+        raise ValueError(f"{head} does not join {spec.plan_branch} at {tip}")
+    if base == head:
+        raise ValueError(f"{head} is already on {spec.plan_branch}: nothing is left to accept")
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    info = runner._proof_api(spec.repo, f"actions/runs/{run_id}", deadline)
+    event = info.get("event")
+    if event == "push":
+        if not runner.automatic_focus(spec.repo, branch) or info.get("path") != path:
+            raise ValueError(f"proof run {run_id} is a push of {info.get('path')}, not the card's "
+                             f"proof workflow {path}")
+    elif event != "workflow_dispatch":
+        raise ValueError(f"proof run {run_id} was triggered by {event}, not a push or a workflow dispatch")
+    if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path, run_attempt=1,
+                              event=event):
+        raise ValueError(f"proof run {run_id} has not completed")
+    comment = runner._proof_api(runner.RECORDS_PROOF_REPO, f"issues/comments/{link[1]}", deadline)
+    try:
+        message = dev._dev_parse_message(load_workspace(ROOT, validate_registrations=False),
+                                         comment.get("body") or "")
+    except ValueError:
+        message = None
+    named = (rf"(?<![\w./-])(?:{re.escape(plan)}/{re.escape(card)}|task/{plan}/{re.escape(card)})(?![\w-])")
+    if message is None:
+        raise ValueError(f"review comment {link[1]} is not a board message")
+    if message.message_type != "REVIEW":
+        raise ValueError(f"review comment {link[1]} is a {message.message_type}, not a REVIEW")
+    if {message.from_session, dev._dev_author(message)} & {holder}:
+        raise ValueError(f"review comment {link[1]} is the holder's own, not an independent review")
+    if not re.search(r"(?m)^ACCEPT\b", message.body):
+        raise ValueError(f"review comment {link[1]} does not say ACCEPT")
+    if head not in message.body:
+        raise ValueError(f"review comment {link[1]} does not name head {head}")
+    if not re.search(named, message.body):
+        raise ValueError(f"review comment {link[1]} does not name card {key}")
+    proof = dict(row, worker_base=row.get("base_sha"), worker_sha=head)
+    target = binding_path(folder, holder)
+
+    def guard(published=None):
+        dispatcher = plan_dispatcher(reservation(job)[0])
+        if not dispatcher or dispatcher["session"] != permit["session"]:
+            raise ValueError("wrong dispatcher for binding a reviewed delivery")
+        authorize_refresh(args, permit, spec)
+        if published is not None:
+            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
+                                                publication=published["publication"]))
+        return check_holder(job, proof=proof)
+
+    def save_binding(status, **changes):
+        binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, binding)
+        return binding
+
+    digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    if binding is not None:
+        if (binding["receipt_sha256"] != digest or binding["run_id"] != run_id or binding["head_sha"] != head
+                or binding["review"] != review):
+            raise ValueError("a binding for another run, review or receipt state already exists for this attempt")
+        if binding["status"] == "PUBLISHING":
+            # The post may have landed. Read back the exact message; never resend it.
+            return save_binding("READY-PROOF", comment=guard(binding))
+        if binding["status"] != "BOUND":
+            raise ValueError(f"binding already {binding['status']}: "
+                             f"{binding.get('reason') or binding.get('comment', '')}")
+        if binding["base_sha"] != base:
+            raise ValueError("the joined head's base changed, inspect the board")
+    guard()
+    if not args.execute:
+        return f"proposed acceptance of reviewed head {head}, revalidate at execution"
+    if binding is None:
+        binding = dict(kind=REVIEWED_DELIVERY, receipt=holder + ".json", receipt_sha256=digest, plan=plan,
+                       card=card, lane=spec.lane, holder=holder, repo=spec.repo, branch=branch, base_sha=base,
+                       head_sha=head, selectors=selectors, workflow=path, proof_event=event, run_id=run_id,
+                       run_attempt=1, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                       review=review, bound_at=datetime.now(timezone.utc).isoformat())
+        save_binding("BOUND")
+    result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+
+    def before_post(_):
+        guard()
+        if remote_base(clone, spec, head) != tip:
+            raise ValueError("destination changed before publication")
+        save_binding("PUBLISHING", publication=result["status"], post=result["post"])
+
+    sent = runner.publish_result(spec, result, False, before_post)
+    if sent["status"] == "RECONCILE":
+        raise ValueError("proof not published: " + sent["reason"])
+    if not sent.get("comment"):
+        return binding  # A timeout or missing URL is not permission to resend.
+    return save_binding("READY-PROOF", comment=sent["comment"])
+
+
 def tick(args):
     if not args.execute and not getattr(args, "preflight", None):
         return queue(args)
@@ -3013,8 +3214,11 @@ def tick(args):
                 holds.append(f"{key}: {reason(exc)}")
         integrations = integrate_ready(args, permit, report) if accepting else []
         if args.execute and (integrations or any(p["status"] != "PROOF_PENDING" for p in proofs)):
+            refused = report.get("skipped")  # What acceptance refused above outlives the fresh queue.
             report = queue(args, permit, snapshot=snapshot)
             report["recovered"] = recovered
+            if refused and (fresh := report.setdefault("skipped", [])) is not refused:
+                fresh[:0] = refused
         if proofs:
             report["proofs"] = proofs
         if integrations:
@@ -3221,7 +3425,8 @@ def main():
             for row in rows:
                 binding = read_binding(args.state_dir, row)
                 if binding:
-                    row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment", "bound_at")}
+                    row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment",
+                                                                  "bound_at", "head_sha", "review")}
                 if row["status"] == "RUNNING" and (state := runner_state(row)) != "alive":
                     row["runner"] = state
             report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
