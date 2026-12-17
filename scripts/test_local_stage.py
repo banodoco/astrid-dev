@@ -244,6 +244,68 @@ class LocalStageTests(unittest.TestCase):
             self.assertEqual(stage.capacity(lines, [row], self.ledger)[0], 3)
         self.assertIn('RECONCILE', d.ACTIVE)
 
+    def test_exact_pinned_stop_evidence_unblocks_unknown_without_settling_it(self):
+        self.folder.mkdir()
+        old = 'deepseek-20261216T000000Z-12345678'
+        oldrow = dict(label='old-holder', state='uncertain', reserve=10, started=1234.0)
+        self.ledger.write_text(json.dumps({'attempts': {old: oldrow}}))
+        with self.assertRaises(stage.modal.LedgerRefused):
+            stage.modal.reserve(self.ledger, 100, 1, 'new-holder', allow_uncertain=(old,),
+                                owner_authority='owner', first_delivery=True)
+        folder = self.folder / 'stopped-evidence'
+        folder.mkdir()
+        proof_file = folder / 'reviewed.json'
+        proof_doc = dict(version=1, host=stage.modal._host(), boot_id=stage.modal._boot_id(),
+                         checked_at=time.time(), no_live_omp_observed=True,
+                         attempts={old: dict(label='old-holder', started=1234.0,
+                           pids=[99999999], evidence=['history'],
+                           release='https://github.com/banodoco/astrid-dev/issues/1#issuecomment-2')})
+        proof_file.write_text(json.dumps(proof_doc))
+        proof = dict(path=str(proof_file), sha256=hashlib.sha256(proof_file.read_bytes()).hexdigest())
+        self.stub(stage.modal, 'reviewed_release', True)
+        self.stub(stage.modal, 'reviewed_history', True)
+        attempt = stage.modal.reserve(self.ledger, 100, 1, 'new-holder', allow_uncertain=(old,),
+                                      owner_authority='owner', first_delivery=True, stopped_evidence=proof)
+        saved = json.loads(self.ledger.read_text())['attempts']
+        self.assertEqual(saved[old], oldrow)
+        self.assertEqual(saved[attempt]['owner_override']['stopped_evidence_sha256'], proof['sha256'])
+        proof_file.write_text(json.dumps(dict(proof_doc, boot_id='wrong')))
+        with self.assertRaises(stage.modal.LedgerRefused):
+            stage.modal.reserve(self.ledger, 100, 1, 'another', allow_uncertain=(old,),
+                                owner_authority='owner', first_delivery=True, stopped_evidence=proof)
+        proof_doc['attempts'][old]['pids'] = [os.getpid()]
+        proof_file.write_text(json.dumps(proof_doc))
+        proof['sha256'] = hashlib.sha256(proof_file.read_bytes()).hexdigest()
+        with self.assertRaises(stage.modal.LedgerRefused):
+            stage.modal.reserve(self.ledger, 100, 1, 'another', allow_uncertain=(old,),
+                                owner_authority='owner', first_delivery=True, stopped_evidence=proof)
+
+    def test_release_evidence_requires_the_matching_owner_and_holder(self):
+        def result(body, user='owner'):
+            return SimpleNamespace(stdout=json.dumps(dict(issue_url='https://api.github.com/repos/banodoco/astrid-dev/issues/1',
+                                                           user={'login': user}, body=body)))
+        url = 'https://github.com/banodoco/astrid-dev/issues/1#issuecomment-2'
+        body = 'type: RELEASE\nRELEASE A holder: holder-a\nreason: worker stopped\n<!-- otto:plan:1:task:A:release:holder-a -->'
+        login = SimpleNamespace(stdout=json.dumps({'login': 'owner'}))
+        with patch.object(stage.modal.subprocess, 'run', side_effect=[login, result(body)]):
+            self.assertTrue(stage.modal.reviewed_release(url, 'holder-a'))
+        with patch.object(stage.modal.subprocess, 'run', side_effect=[login, result(body, 'other')]):
+            self.assertFalse(stage.modal.reviewed_release(url, 'holder-a'))
+        with patch.object(stage.modal.subprocess, 'run', side_effect=[login, result(body)]):
+            self.assertFalse(stage.modal.reviewed_release(url, 'holder-b'))
+
+    def test_historical_process_evidence_must_match_holder_pid_and_hash(self):
+        workspace = self.folder.parent
+        logs = workspace / 'logs'
+        logs.mkdir()
+        source = logs / 'history.json'
+        source.write_text('holder-a original process 12345')
+        record = dict(kind='file', path=str(source), sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertTrue(stage.modal.reviewed_history([record], 'holder-a', [12345], workspace))
+        self.assertFalse(stage.modal.reviewed_history([record], 'holder-b', [12345], workspace))
+        self.assertFalse(stage.modal.reviewed_history([record], 'holder-a', [1234], workspace))
+        source.write_text('holder-a original process 12346')
+        self.assertFalse(stage.modal.reviewed_history([record], 'holder-a', [12345], workspace))
     def test_four_waiting_holders_start_once_despite_concurrent_pass(self):
         keys = "ABCD"
         self.report["lines"] = [f"HELD [125] {c} by holder-{c} chat: none base: none state: unstarted act-on: later"

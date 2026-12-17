@@ -31,8 +31,10 @@ from collections.abc import Callable
 import contextlib
 import fcntl
 import functools
+import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -217,14 +219,107 @@ def ledger_totals(data: dict) -> dict:
     return {"settled": round(settled, 6), "reserved": round(reserved, 6), "uncertain": uncertain}
 
 
-def check_reservation(data, ledger, ceiling, amount, label, allow_uncertain, owner_authority, first_delivery):
+def reviewed_release(url, holder):
+    """Require the original holder's owner-authored release, not free text."""
+    match = re.fullmatch(r"https://github\.com/banodoco/astrid-dev/issues/(\d+)#issuecomment-(\d+)", str(url))
+    if not match:
+        return False
+    issue, comment = match.groups()
+    try:
+        def gh(*args):
+            return subprocess.run(["gh", "api", *args], check=True, capture_output=True,
+                                  text=True, timeout=15).stdout
+        login = json.loads(gh("user"))["login"]
+        item = json.loads(gh(f"repos/banodoco/astrid-dev/issues/comments/{comment}"))
+        body = item["body"]
+        return (item["user"]["login"] == login
+                and item["issue_url"].endswith(f"/repos/banodoco/astrid-dev/issues/{issue}")
+                and "type: RELEASE" in body and f" holder: {holder}" in body
+                and f":release:{holder} -->" in body and bool(re.search(r"stopp|defunct|timed out", body, re.I)))
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def reviewed_history(sources, holder, pids, workspace):
+    """Check pinned local logs or owner-authored comments identify the PIDs."""
+    try:
+        if not isinstance(sources, list) or not sources or len(sources) > 5:
+            return False
+        texts = []
+        for source in sources:
+            if source.get("kind") == "file":
+                path = Path(source["path"])
+                allowed = [(workspace / name).resolve() for name in ("logs", "archive")]
+                if (not path.is_absolute() or path.is_symlink()
+                        or not any(path.resolve().is_relative_to(root) for root in allowed)):
+                    return False
+                raw = path.read_bytes()
+                if len(raw) > 1048576 or hashlib.sha256(raw).hexdigest() != source["sha256"]:
+                    return False
+                texts.append(raw.decode())
+            elif source.get("kind") == "comment":
+                url = source["url"]
+                match = re.fullmatch(r"https://github\.com/banodoco/astrid-dev/issues/(\d+)#issuecomment-(\d+)", url)
+                if not match:
+                    return False
+                def gh(*args):
+                    return subprocess.run(["gh", "api", *args], check=True, capture_output=True,
+                                          text=True, timeout=15).stdout
+                login = json.loads(gh("user"))["login"]
+                item = json.loads(gh(f"repos/banodoco/astrid-dev/issues/comments/{match[2]}"))
+                if (item["user"]["login"] != login or not item["issue_url"].endswith(
+                        f"/repos/banodoco/astrid-dev/issues/{match[1]}")):
+                    return False
+                texts.append(item["body"])
+            else:
+                return False
+        text = "\n".join(texts)
+        return holder in text and all(re.search(rf"(?<!\d){pid}(?!\d)", text) for pid in pids)
+    except (OSError, KeyError, TypeError, ValueError, UnicodeError, subprocess.SubprocessError):
+        return False
+
+
+def verified_historical_stop(ledger, attempt_id, row, proof):
+    """Check a pinned, operator-reviewed liveness record, never a charge."""
+    try:
+        if not isinstance(proof, dict) or set(proof) != {"path", "sha256"}:
+            return False
+        path = Path(proof["path"])
+        directory = (ledger.parent / "stopped-evidence").resolve()
+        if not path.is_absolute() or path.resolve().parent != directory or path.is_symlink():
+            return False
+        raw = path.read_bytes()
+        if len(raw) > 32768 or hashlib.sha256(raw).hexdigest() != proof["sha256"]:
+            return False
+        doc = json.loads(raw)
+        entry = doc["attempts"][attempt_id]
+        pids = entry["pids"]
+        if (doc.get("version") != 1 or doc.get("host") != _host() or doc.get("boot_id") != _boot_id()
+                or doc.get("no_live_omp_observed") is not True
+                or not isinstance(doc.get("checked_at"), (int, float))
+                or not row.get("started", 0) <= doc["checked_at"] <= time.time()
+                or entry.get("label") != row.get("label") or entry.get("started") != row.get("started")
+                or not isinstance(entry.get("evidence"), list) or not entry["evidence"]
+                or not reviewed_release(entry.get("release"), row["label"])
+                or not isinstance(pids, list) or not pids or any(type(p) is not int or p < 2 for p in pids)):
+            return False
+        return (reviewed_history(entry["evidence"], row["label"], pids, ledger.parent.parent)
+                and all(not state or state in ("Z", "X") for _, state in map(process_state, pids)))
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
+def check_reservation(data, ledger, ceiling, amount, label, allow_uncertain, owner_authority, first_delivery,
+                      stopped_evidence=None):
     """Read-only preflight. Repeat under the ledger lock immediately before reserving."""
     # A local-only holder cannot acknowledge remotely. Retain the delivery fence
     # even if a controller dies before it can persist the attempt id.
     if first_delivery:
         if any(row.get("label") == label for row in data["attempts"].values()):
             raise LedgerRefused(f"{label} already has a delivery, reconcile before retry")
-        if any(state != ALIVE and not (state == GONE and attempt in allow_uncertain)
+        if any(state != ALIVE and not (attempt in allow_uncertain and
+               (state == GONE or state == UNKNOWN and owner_authority.strip()
+                and verified_historical_stop(ledger, attempt, data["attempts"][attempt], stopped_evidence)))
                for attempt, state in open_attempts(data, ledger).items()):
             raise LedgerRefused("unverified provider attempt, reconcile before starting")
     totals = ledger_totals(data)
@@ -241,16 +336,18 @@ def check_reservation(data, ledger, ceiling, amount, label, allow_uncertain, own
 
 def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str = "glm",
             *, allow_uncertain: tuple[str, ...] = (), owner_authority: str = "",
-            first_delivery: bool = False) -> str:
+            first_delivery: bool = False, stopped_evidence=None) -> str:
     """Reserve ``amount`` against ``ceiling``; return the attempt ID or raise."""
     with _locked(ledger) as data:
         totals = check_reservation(data, ledger, ceiling, amount, label,
-                                   allow_uncertain, owner_authority, first_delivery)
+                                   allow_uncertain, owner_authority, first_delivery, stopped_evidence)
         attempt_id = f"{route_spec(route).attempt_prefix}{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
         data["attempts"][attempt_id] = {"label": label, "state": "reserved", "reserve": amount,
                                         "started": time.time(), "runner": runner_identity()}
         if totals["uncertain"]:
             data["attempts"][attempt_id]["owner_override"] = {"authority": owner_authority, "uncertain": sorted(totals["uncertain"])}
+            if stopped_evidence is not None:
+                data["attempts"][attempt_id]["owner_override"]["stopped_evidence_sha256"] = stopped_evidence["sha256"]
         return attempt_id
 
 
@@ -451,14 +548,14 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
 
 def reserve_attempt(ledger: Path, ceiling: float, reserve_amount: float, label: str,
                     route: str = "glm", *, allow_uncertain: tuple[str, ...] = (),
-                    owner_authority: str = "", first_delivery: bool = False) -> str:
+                    owner_authority: str = "", first_delivery: bool = False, stopped_evidence=None) -> str:
     """The reservation half of ``run_with_ledger``. A missing token raises before
     any reservation, so nothing is spent or held, and ``LedgerRefused`` raises
     here, before any launch. A caller with a side effect that must not outlive a
     refusal reserves here first and runs the attempt with ``run_attempt``."""
     require_token(route)
     return reserve(ledger, ceiling, reserve_amount, label, route, allow_uncertain=allow_uncertain,
-                   owner_authority=owner_authority, first_delivery=first_delivery)
+                   owner_authority=owner_authority, first_delivery=first_delivery, stopped_evidence=stopped_evidence)
 
 
 def usage_so_far(events_path: Path | None, began: float) -> dict | None:

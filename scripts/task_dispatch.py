@@ -2095,7 +2095,7 @@ def prepare(key, admission, permit, args):
             modal_binding = {"ledger": str(Path(ledger).resolve()), "ceiling": ceiling, "reserve": reserve}
             override = grant.get("uncertain_override")
             if override is not None:
-                if (not isinstance(override, dict) or set(override) != {"attempts", "authority"}
+                if (not isinstance(override, dict) or set(override) not in ({"attempts", "authority"}, {"attempts", "authority", "stopped_evidence"})
                         or not isinstance(override["attempts"], list) or not override["attempts"]
                         or any(not isinstance(x, str) or not x.strip() for x in override["attempts"])
                         or len(set(override["attempts"])) != len(override["attempts"])

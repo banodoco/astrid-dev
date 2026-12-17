@@ -220,7 +220,8 @@ def prepare(job, grant, folder, clone):
     override = job.modal_binding.get("uncertain_override", {})
     try:
         modal.check_reservation(data, ledger, job.modal_binding["ceiling"], job.modal_binding["reserve"],
-                                job.holder, override.get("attempts", ()), override.get("authority", ""), True)
+                                job.holder, override.get("attempts", ()), override.get("authority", ""), True,
+                                override.get("stopped_evidence"))
     except modal.LedgerRefused as exc:
         raise ValueError(str(exc)) from exc
     cwd, tests = focused(job, grant)

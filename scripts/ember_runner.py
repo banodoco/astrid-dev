@@ -1403,6 +1403,7 @@ def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
             float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash",
             allow_uncertain=tuple(override.get("attempts", ())),
             owner_authority=override.get("authority", ""),
+            **({"stopped_evidence": override["stopped_evidence"]} if "stopped_evidence" in override else {}),
             **({"first_delivery": True} if binding.get("first_delivery") else {}))
     except modal.LedgerRefused as exc:
         raise _StartRefused(f"DeepSeek Flash ledger refused: {exc}") from exc
