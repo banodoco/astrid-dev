@@ -93,8 +93,14 @@ RECORDS_PROOF_JOB = "documentation-tests"
 # head makes a conflicting PR, and a conflicting PR runs no workflow at all.
 RECORDS_PROOF_BASE_REF = "origin/main"
 
+# Keep in sync with astrid-app/.github/focused-proof.py.
+_APP_SELECTOR_RE = re.compile(r"(?:src|config/vite|supabase/functions)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*"
+                              r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.tsx?")
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
 _SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
+# Keep whole paths and node suffixes for validation. Never turn nested/src/a.test.ts
+# or src/a.test.ts::case into a valid but different App selector.
+_APP_CARD_RE = re.compile(r"[\w./-]+\.test\.tsx?(?:::[\w:.\[\]-]+)?|" + _SELECTOR_RE.pattern)
 
 
 @dataclass(frozen=True)
@@ -232,17 +238,19 @@ def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAUL
 
 
 def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
-    return (repo == "banodoco/astrid-agent" and task_branch.startswith("task/")
+    return (repo in {"banodoco/astrid-agent", "banodoco/astrid-app"} and task_branch.startswith("task/")
             and proof_workflow == DEFAULT_PROOF_WORKFLOW)
 
 
-def check_push_trailer(message, selectors):
-    """Match the stock Agent workflow's git trailer parser, without a card fallback."""
+def check_push_trailer(message, selectors, *, repo=None):
+    """Match the stock Agent and App workflows' git trailer parser, without a card fallback."""
     parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
     values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
     if (parsed.returncode or not selectors or values != [selectors]
             or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
         raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+    if repo == "banodoco/astrid-app" and not all(_APP_SELECTOR_RE.fullmatch(word) for word in selectors.split()):
+        raise ProofError("expected App focused proof Vitest file selectors")
 
 
 def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event):
@@ -254,8 +262,8 @@ def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, eve
     if event == "push":
         if (not automatic_focus(repo, task_branch) or path != f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
                 or info["head_commit"]["id"] != head_sha or info.get("inputs")):
-            raise ProofError(f"run {run_id} does not match the automatic Agent proof")
-        check_push_trailer(info["head_commit"]["message"], selectors)
+            raise ProofError(f"run {run_id} does not match the automatic push proof")
+        check_push_trailer(info["head_commit"]["message"], selectors, repo=repo)
     elif event != "workflow_dispatch":
         raise ProofError("unexpected proof event")
     elif "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
@@ -273,7 +281,7 @@ def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
         runs = page["workflow_runs"]
         if (not isinstance(runs, list) or type(page["total_count"]) is not int
                 or page["total_count"] != len(runs) or len(runs) > 1):
-            raise ProofError("could not identify a unique automatic Agent proof")
+            raise ProofError("could not identify a unique automatic push proof")
         if runs:
             run_id = runs[0]["id"]
             _check_focus(runs[0], repo, task_branch, head_sha, selectors, run_id,
@@ -283,7 +291,7 @@ def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
             return None
         if remaining:
             time.sleep(min(5, _remaining(deadline)))
-    raise ProofError("no automatic Agent proof found for the pushed head")
+    raise ProofError("no automatic push proof found for the pushed head")
 
 
 def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *,
@@ -1080,7 +1088,7 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
     m = _PROOF_TRAILER_RE.search(commit_msg)
     if m and m[1].strip():
         return m[1].strip()
-    found = _SELECTOR_RE.findall(card_proof)
+    found = (_APP_CARD_RE if repo == "banodoco/astrid-app" else _SELECTOR_RE).findall(card_proof)
     if found:
         normalized = []
         for sel in found:
@@ -1717,7 +1725,7 @@ def run_card(
                     or (expected and selectors.split() != expected.split())):
                 raise ProofError("missing focused selectors or Proof trailer differs from the card")
             if event == "push":
-                check_push_trailer(commit_msg, expected or selectors)
+                check_push_trailer(commit_msg, expected or selectors, repo=spec.repo)
 
         if focused_handoff and not records_proof_route(spec.repo):
             # The dispatcher owns publication after this point. Keep the checkout

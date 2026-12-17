@@ -137,8 +137,39 @@ class HostedProofTests(unittest.TestCase):
         for action in (self.worker, self.claim, self.ack, self.post):
             action.assert_called_once()
 
-    def use_manual_route(self):
-        spec = self.spec = replace(self.spec, repo="banodoco/astrid-runtime")
+    def use_app_route(self):
+        self.use_product_route("banodoco/astrid-app", "src/editor.test.tsx src/save.test.ts")
+        self.run.update(event="push", head_commit=dict(id=self.head, message=f"Update\n\nProof: {self.spec.proof}"))
+
+    def test_app_waits_for_its_push_across_restart_without_dispatch(self):
+        self.use_app_route()
+        self.api.side_effect = [{"total_count": 0, "workflow_runs": []}]
+        initial = self.start()
+        self.assertEqual((initial["proof_event"], initial["proof_state"], initial["run_id"]),
+                         ("push", "listing", None))
+        self.api.side_effect = self.hosted
+        d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual((row["status"], row["run_id"], row["selectors"], row["attempt"]),
+                         ("READY-PROOF", self.run["id"], self.spec.proof, initial["attempt"]))
+        self.assertEqual(self.dispatches, [])
+        self.worker.assert_called_once()
+        self.post.assert_called_once()
+
+    def test_app_preserves_existing_dispatch_receipt(self):
+        self.use_app_route()
+        self.run.update(event="workflow_dispatch")
+        with patch.object(d.runner, "automatic_focus", return_value=False):
+            initial = self.start()
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], self.receipt()["run_id"], self.receipt()["proof_event"]),
+                         ("READY-PROOF", initial["run_id"], "workflow_dispatch"))
+        self.assertEqual(len(self.dispatches), 1)
+        self.assertEqual(self.listings, 0)
+        self.post.assert_called_once()
+
+    def use_product_route(self, repo="banodoco/astrid-runtime", proof="tests/test_inputs.py"):
+        spec = self.spec = replace(self.spec, repo=repo, proof=proof)
         self.load.return_value = spec
         self.permit["cards"][self.key]["repo"] = spec.repo
         self.args.execute.write_text(json.dumps(self.permit))
@@ -146,7 +177,7 @@ class HostedProofTests(unittest.TestCase):
         self.run.update(repository={"full_name": spec.repo}, event="workflow_dispatch")
 
     def test_manual_product_keeps_one_dispatch_and_polls_its_receipt(self):
-        self.use_manual_route()
+        self.use_product_route()
         self.start()
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "READY-PROOF", self.receipt())
@@ -226,7 +257,7 @@ class HostedProofTests(unittest.TestCase):
         self.post.assert_not_called()
 
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
-        self.use_manual_route()
+        self.use_product_route()
         self.api.side_effect = d.runner.ProofUnavailable("lost response")
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "RECONCILE")

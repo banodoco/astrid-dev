@@ -957,7 +957,7 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
     message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
     if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
         selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors)
+        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors, repo=spec.repo)
         message += f"\n\nProof: {selectors}"
     merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
     guard()
