@@ -7910,7 +7910,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
              "finding R1.1 already exists with different card fields"),
             # A ruling that does not exist on this repository is not a record.
             (recorded.replace(ruling, ruling.rsplit("-", 1)[0] + "-999999", 1),
-             "comments/999999 failed"),
+             "comment unavailable"),
             # The rescoped row's own dependencies are still validated.
             (recorded.replace(f" rescoped by {ruling} | N | D-1 | disposition scope",
                               f" rescoped by {ruling} | N | missing-card | disposition scope",
