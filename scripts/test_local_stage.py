@@ -212,6 +212,38 @@ class LocalStageTests(unittest.TestCase):
         self.assertIn("reserved path overlap", d.tick(self.args)["skipped"][0]["reason"])
         self.worker.assert_not_called()
 
+    def test_completed_reconciliation_frees_compute_but_never_owned_paths(self):
+        self.folder.mkdir()
+        stage.git(self.clone, 'checkout', '--detach', self.sha)
+        attempt = 'deepseek-20261217T000000Z-12345678'
+        runner = {'host': 'original', 'pid': 12, 'started': 'boot:1'}
+        worker = {'host': 'original', 'pid': 13, 'started': 'boot:2'}
+        row = dict(holder='finished', status='RECONCILE', ledger_attempt=attempt,
+                   runner=runner, worktree=str(self.clone), head_sha=stage.git(self.clone, 'rev-parse', 'HEAD'))
+        self.ledger.write_text(json.dumps({'attempts': {attempt: dict(label='finished', state='settled',
+            charge=1, runner=runner, worker=worker)}}))
+        exitfile = stage.modal.exit_record(self.ledger, attempt)
+        exitfile.parent.mkdir()
+        exitfile.write_text(json.dumps(dict(attempt=attempt, exit=0, timed_out=False)))
+        lines = ['HELD [125] A by finished chat: worker base: x state: stale act-on: later']
+        with patch.object(stage.modal, 'liveness', return_value=stage.modal.GONE):
+            self.assertEqual(stage.capacity(lines, [row], self.ledger)[0], 4)
+            without_attempt = dict(row)
+            del without_attempt['ledger_attempt']
+            self.assertEqual(stage.capacity(lines, [without_attempt], self.ledger)[0], 4)
+            ambiguous = json.loads(self.ledger.read_text())
+            ambiguous['attempts']['different-attempt'] = dict(ambiguous['attempts'][attempt])
+            self.ledger.write_text(json.dumps(ambiguous))
+            self.assertEqual(stage.capacity(lines, [without_attempt], self.ledger)[0], 3)
+            del ambiguous['attempts']['different-attempt']
+            self.ledger.write_text(json.dumps(ambiguous))
+            exitfile.unlink()
+            self.assertEqual(stage.capacity(lines, [row], self.ledger)[0], 3)
+            exitfile.write_text(json.dumps(dict(attempt=attempt, exit=0, timed_out=False)))
+        with patch.object(stage.modal, 'liveness', return_value=stage.modal.UNKNOWN):
+            self.assertEqual(stage.capacity(lines, [row], self.ledger)[0], 3)
+        self.assertIn('RECONCILE', d.ACTIVE)
+
     def test_four_waiting_holders_start_once_despite_concurrent_pass(self):
         keys = "ABCD"
         self.report["lines"] = [f"HELD [125] {c} by holder-{c} chat: none base: none state: unstarted act-on: later"

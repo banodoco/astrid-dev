@@ -334,6 +334,11 @@ class TaskDispatchTests(unittest.TestCase):
         state = self.args.state_dir
         d.record(state, attempt("steerable-motion-142-EX-1-e1", "EX-1"), "RECONCILE", head_sha="b" * 40)
         d.record(state, attempt("steerable-motion-142-EX-2-e1", "EX-2"), "BLOCKED")
+        # A closed receipt may leave the active root, but it must still fence
+        # automatic grants if the canonical row ever becomes READY again.
+        archive = state / "archived-attempts"
+        archive.mkdir()
+        (state / "steerable-motion-142-EX-1-e1.json").rename(archive / "steerable-motion-142-EX-1-e1.json")
         spent = ["SPENT [142] EX-1: spent delivery awaiting review/reconcile: not new work "
                  "(steerable-motion-142-EX-1-e1 RECONCILE)",
                  "SPENT [142] EX-2: spent delivery awaiting review/reconcile: not new work "

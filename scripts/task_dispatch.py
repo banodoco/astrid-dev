@@ -1562,7 +1562,9 @@ def queue(args, permit=None, *, snapshot=None):
 
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
     active = [r for r in local if r["status"] in ACTIVE]
-    spent = spent_deliveries(local)
+    # Archived receipts retain the delivery fence even when a closed task no
+    # longer consumes an active writer slot. Never turn archival into replay.
+    spent = spent_deliveries([*local, *archived_receipts(args.state_dir)]) if hasattr(args, "state_dir") else spent_deliveries(local)
     for r in [r for row in local for r in attempt_rows(row)]:
         state = runner_state(r)
         if r["status"] != "RUNNING" or state == "alive":
@@ -2602,6 +2604,11 @@ def receipts(folder):
             if isinstance(row, dict) and isinstance(row.get("holder"), str) and isinstance(row.get("status"), str)]
 
 
+def archived_receipts(folder):
+    archive = folder / "archived-attempts"
+    return receipts(archive) if archive.is_dir() else []
+
+
 def pass_record(args):
     """The pass record of this pass's scope under the state directory: `lane-<lane>` or `plan-<plan>`."""
     name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
@@ -2973,7 +2980,7 @@ def local_controller(permit):
             or not reaches(ROOT, pin["base_sha"], pin["head_sha"])):
         raise ValueError("need a clean local controller at the approved head and current main base")
     allowed = {"scripts/task_dispatch.py", "scripts/ember_runner.py", "scripts/glm_runner.py",
-               "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/ci_selection_groups.json",
+               "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/test_task_dispatch.py", "scripts/ci_selection_groups.json",
                "scripts/otto_dev.py",
                "docs/task-dispatch.md"}
     changes = command("git", "diff", "--no-renames", "--name-only", "-z", pin["base_sha"], pin["head_sha"])

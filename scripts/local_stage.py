@@ -76,12 +76,37 @@ def isolated_failure(row, attempts):
             and "charge" in attempt and "finished" in attempt)
 
 
+def stopped_reconcile(row, attempts, ledger):
+    """Free a compute seat, never its paths, only for a proven ended delivery."""
+    try:
+        attempt_id = row.get("ledger_attempt")
+        if attempt_id is None:
+            matches = [key for key, value in attempts.items() if value.get("label") == row.get("holder")]
+            if len(matches) != 1:
+                return False
+            attempt_id = matches[0]
+        attempt = attempts[attempt_id]
+        if (row["status"] != "RECONCILE" or attempt["label"] != row["holder"]
+                or attempt["state"] != "settled" or "charge" not in attempt
+                or row.get("runner") != attempt.get("runner")
+                or not SHA.fullmatch(str(row.get("head_sha", "")))
+                or any(modal.liveness(attempt.get(k)) != modal.GONE for k in ("runner", "worker"))):
+            return False
+        exit_data = json.loads(modal.exit_record(ledger, attempt_id).read_text())
+        return (exit_data.get("attempt") == attempt_id and exit_data.get("exit") == 0
+                and exit_data.get("timed_out") is False
+                and git(Path(row["worktree"]), "rev-parse", "HEAD") == row["head_sha"])
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        return False
+
+
 def capacity(lines, receipts, ledger):
     """Count live writers once. An unstarted reservation protects its own
     seat against fresh claims, but can start in that seat. A finished local
     author retains its scope, not a compute slot, even without a board ACK."""
     attempts = json.loads(ledger.read_text())["attempts"] if ledger.exists() else {}
-    finished = {r["holder"] for r in receipts if r["status"] == "LOCAL_TESTED" or isolated_failure(r, attempts)}
+    finished = {r["holder"] for r in receipts if r["status"] == "LOCAL_TESTED"
+                or isolated_failure(r, attempts) or stopped_reconcile(r, attempts, ledger)}
     busy = {r["holder"] for r in receipts if r["holder"] not in finished and r["status"] in {
         "CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "LOCAL_RESERVING", "LOCAL_RESERVED",
         "LOCAL_RUNNING", "LOCAL_VALIDATING", "LOCAL_HELD"}}
@@ -91,7 +116,7 @@ def capacity(lines, receipts, ledger):
         if unstarted:
             waiting.add(unstarted[1])
         match = re.match(r"HELD \[\d+\] \S+ by (\S+) chat: .* state: (active|stale|nudged|resume admitted) act-on:", line)
-        if match:
+        if match and match[1] not in finished:
             busy.add(match[1])
     busy.update(r["label"] for r in attempts.values() if r["state"] == "reserved")
     resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
