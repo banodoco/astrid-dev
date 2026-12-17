@@ -5,6 +5,7 @@ Nothing here contacts GitHub, starts a model, takes a lock or writes outside a t
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -214,6 +215,27 @@ class WatchTests(unittest.TestCase):
         self.assertEqual((report["state"], report["exit"]), ("held", 2))
         self.assertEqual(len(self.executed), 1)
 
+    def test_nonzero_preflight_never_executes(self):
+        self.runner.preflight = [dict(self.runner.clean_preflight(), _exit=1)]
+        report = self.watcher().watch()
+        self.assertEqual(report['state'], 'held')
+        self.assertIn('preflight failed', report['reason'])
+        self.assertEqual(self.executed, [])
+
+    def test_nonzero_dispatcher_is_not_treated_as_idle(self):
+        self.runner.reports = [dict(starts=0, holds=[], _exit=1)]
+        report = self.watcher().watch()
+        self.assertEqual(report['state'], 'held')
+        self.assertIn('dispatcher failed', report['reason'])
+
+    def test_recognized_isolated_failure_keeps_disjoint_refill(self):
+        self.runner.reports = [dict(starts=1, holds=[], supervised=True, _exit=1,
+                                    isolated_failures=['a'], results=[dict(holder='a',status='LOCAL_HELD',hold_scope='focused_check')]),
+                               dict(starts=0, holds=[])]
+        report = self.watcher(idle_limit=1).watch()
+        self.assertEqual(report['starts'], 1)
+        self.assertEqual(len(self.executed), 2)
+
     # --- permit change, expiry, pause and drift ------------------------------------------------
 
     def test_changed_permit_stops_the_watch_without_a_second_invocation(self):
@@ -273,7 +295,8 @@ class WatchTests(unittest.TestCase):
     def test_a_crashed_watcher_checkpoint_is_adopted_without_resetting_the_budget(self):
         watch.save(self.state / "supervisor" / watch.CHECKPOINT,
                    dict(runner={"pid": 999999, "started": "boot-1", "host": "test-host"},
-                        state="invoking", starts=3, cycles=2))
+                        state="invoking", starts=3, cycles=2,
+                        permit_sha256=watch.digest(self.permit.read_bytes())))
         self.runner.reports = [{"starts": 1, "holds": []}]
         report = self.watcher(max_starts=4).watch()
         self.assertEqual(report["starts"], 4)
@@ -304,7 +327,23 @@ class WatchTests(unittest.TestCase):
         self.watcher(once=True).watch()
         written = sorted(str(path.relative_to(self.state))
                          for path in self.state.rglob("*") if path.is_file())
-        self.assertEqual(written, ["supervisor/watch.json"])
+        self.assertEqual(written, ["supervisor/watch.json", "supervisor/watch.lock"])
+
+    def test_watcher_lock_prevents_concurrent_checkpoint_owners(self):
+        folder = self.state / 'supervisor'
+        folder.mkdir(parents=True)
+        with (folder / 'watch.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaisesRegex(watch.Refused, 'watch lock'):
+                self.watcher().watch()
+        self.assertEqual(self.runner.calls, [])
+
+    def test_non_object_checkpoint_is_not_treated_as_absent(self):
+        folder = self.state / 'supervisor'
+        folder.mkdir(parents=True)
+        (folder / watch.CHECKPOINT).write_text('[]')
+        with self.assertRaisesRegex(watch.Refused, 'checkpoint object'):
+            self.watcher().watch()
 
     def test_interrupt_stops_after_the_running_supervisor_drains(self):
         watcher = self.watcher()

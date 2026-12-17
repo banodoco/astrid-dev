@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -153,7 +154,9 @@ def read_json(path: Path):
         row = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         raise Refused(f"{path.name} is unreadable: {exc}") from None
-    return row if isinstance(row, dict) else None
+    if not isinstance(row, dict):
+        raise Refused(f"{path.name} is not a checkpoint object")
+    return row
 
 
 class Watcher:
@@ -291,6 +294,8 @@ class Watcher:
             return
         if self.liveness(row.get("runner")) != "gone":
             raise Refused("another watcher may be running; verify it has stopped before starting a second")
+        if row.get("permit_sha256") != self.permit_sha256:
+            raise Refused("unfinished watcher checkpoint belongs to a different permit")
         self.check_supervisor()
         self.starts = int(row.get("starts") or 0)
         self.cycles = int(row.get("cycles") or 0)
@@ -315,6 +320,8 @@ class Watcher:
             raise Refused(f"unreadable preflight report (exit {proc.returncode})")
         if "deferred" in report:
             raise Paused(f"preflight deferred: {report['deferred']}")
+        if proc.returncode:
+            raise Refused(f"preflight failed (exit {proc.returncode})")
         if report.get("error"):
             raise Refused(f"preflight refused: {report['error']}")
         holds = [str(hold) for hold in report.get("holds") or []]
@@ -349,6 +356,15 @@ class Watcher:
                 return WAIT, holds[0], 0
             return STOP, "; ".join(holds), 3
         self.isolated = [str(holder) for holder in report.get("isolated_failures") or []]
+        if code:
+            results = report.get("results")
+            isolated_ok = (report.get("supervised") is True and self.isolated and isinstance(results, list)
+                           and all(isinstance(r, dict) and (r.get("status") == "LOCAL_TESTED" or
+                                   (r.get("status") == "LOCAL_HELD" and r.get("holder") in self.isolated
+                                    and r.get("hold_scope") == "focused_check")) for r in results)
+                           and any(r.get("status") == "LOCAL_HELD" for r in results))
+            if not isolated_ok:
+                return STOP, f"dispatcher failed (exit {code})", 3
         starts = int(report.get("starts") or 0)
         self.starts += starts
         self.last = dict(exit=code, starts=starts, passes=report.get("passes"))
@@ -386,6 +402,15 @@ class Watcher:
                     isolated_failures=self.isolated)
 
     def watch(self) -> dict:
+        self.checkpoint_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (self.checkpoint_path.parent / "watch.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Refused("another watcher owns the local watch lock") from None
+            return self._watch_locked()
+
+    def _watch_locked(self) -> dict:
         self.adopt()
         while True:
             if self.stop_event.is_set():
