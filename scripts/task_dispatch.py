@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import contextlib
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
@@ -3095,7 +3095,10 @@ def run_local(job, args, permit):
                       action="Reconcile reservation, retained work and ledger before any other attempt.")
 
 
-def tick(args):
+def tick(args, *, refill=None):
+    """Admit one pass. A local supervisor may own the pool and collect completions."""
+    if refill is not None and not (args.execute and args.local_stage and args.supervise_local):
+        raise ValueError("a refill requires supervised local execution")
     if not args.execute and not getattr(args, "preflight", None):
         return queue(args)
     folder = args.state_dir
@@ -3112,6 +3115,8 @@ def tick(args):
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
+        if refill is not None and raw != refill.permit:
+            raise ValueError("supervisor permit changed")
         permit = json.loads(raw)
         local = local_stage.mode(args, permit)
         if local:
@@ -3141,6 +3146,8 @@ def tick(args):
                         or r["status"] == "RUNNING" and "head_sha" in r and dead_runner(r))
                    and (f"{r['plan']}/{r['card']}" in permit["cards"] or permit.get("grant_ready") is True)
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
+        if refill is not None and report["holds"]:
+            return report
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
             if report.get("mode") == "programmatic" and report.get("session"):
@@ -3291,6 +3298,10 @@ def tick(args):
                 for job in jobs:
                     record(folder, job, "RECONCILE", reason=reason(exc))
                 raise
+    if refill is not None:
+        for job in jobs:
+            refill.submit(job, args, permit)
+        return report
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         if local:
             report["results"] = list(pool.map(lambda j: run_local(j, args, permit), jobs))
@@ -3299,6 +3310,83 @@ def tick(args):
                                                             muse_cli_login=args.muse_cli_login,
                                                             authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
     return report
+
+
+def supervisor_status(folder):
+    target = folder / "supervisor" / "local.json"
+    if target.exists():
+        row = json.loads(target.read_text())
+        return dict(row, liveness=modal.liveness(row["runner"]))
+    return None
+
+
+def supervise_local(args):
+    """Drain one immutable local grant set, re-entering admission at each completion.
+    The host scheduler lock remains held until every worker has returned."""
+    folder = args.state_dir
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "scheduler.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        raw = args.execute.read_bytes()
+        permit = json.loads(raw)
+        if not args.supervise_local or not local_stage.mode(args, permit):
+            raise ValueError("supervisor requires explicit local grants")
+        check_permit(args, permit)
+        previous = supervisor_status(folder)
+        if previous and previous.get("state") != "finished":
+            raise ValueError("reconcile the previous supervisor and archive its checkpoint before restarting")
+        # A detached supervisor registers its identity with just the first admission.
+        scope = SimpleNamespace(**vars(args))
+        target = folder / "supervisor" / "local.json"
+        status = dict(scope=pass_record(args).stem, runner=modal.runner_identity(),
+                      permit_sha256=hashlib.sha256(raw).hexdigest(), passes=0, starts=0)
+        pending, results, skipped, holds = {}, [], [], []
+        limit = min(len(permit["cards"]), getattr(args, "limit", None) or len(permit["cards"]))
+
+        def checkpoint(state, **extra):
+            save(target, dict(status, state=state, pending=sorted(pending.values()),
+                              updated=datetime.now(timezone.utc).isoformat(), **extra))
+
+        def submit(job, options, grant):
+            pending[pool.submit(run_local, job, options, grant)] = job.holder
+            status["starts"] += 1
+
+        refill = SimpleNamespace(permit=raw, submit=submit)
+        report = {}
+        try:
+            with ThreadPoolExecutor(max_workers=local_stage.LIMIT) as pool:
+                while True:
+                    if not holds and status["starts"] < limit:
+                        slots = min(local_stage.LIMIT - len(pending), limit - status["starts"])
+                        checkpoint("admitting")
+                        try:
+                            report = tick(SimpleNamespace(**dict(vars(scope), limit=slots)), refill=refill)
+                        except BlockingIOError:
+                            holds.append("admission busy, check before restarting supervision")
+                        else:
+                            scope.detached = False
+                            status["passes"] += 1
+                            skipped.extend(report.get("skipped", ()))
+                            holds.extend(report["holds"])
+                    if not pending:
+                        break
+                    checkpoint("draining" if holds else "waiting", holds=holds)
+                    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        holder = pending.pop(future)
+                        result = future.result()
+                        results.append(result)
+                        if result["status"] != "LOCAL_TESTED":
+                            holds.append(f"{holder} needs reconciliation before supervisor refill")
+            checkpoint("held" if holds else "finished", holds=holds)
+            return dict(report, results=results, skipped=skipped, holds=holds,
+                        supervised=True, passes=status["passes"], starts=status["starts"])
+        except Exception as exc:
+            # Pool shutdown has joined the remaining workers. Their receipts are
+            # authoritative even if an exception interrupted result collection.
+            pending.clear()
+            checkpoint("failed", error=reason(exc))
+            raise
 
 
 def prepared(job):
@@ -3368,6 +3456,8 @@ def main():
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
     parser.add_argument("--local-stage", action="store_true",
                         help="only run explicitly reserved local CPU grants, never publish or resume proof")
+    parser.add_argument("--supervise-local", action="store_true",
+                        help="refill on local worker completion until blocked or drained; --limit caps total starts")
     parser.add_argument("--reserve-on-board", action="store_true",
                         help="with --local-stage, allow an explicit fresh grant to post one Otto reservation")
     parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
@@ -3389,6 +3479,8 @@ def main():
                              "line naming its PID and log, so its workers outlive the turn that ran this command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
+    if args.supervise_local and not args.local_stage:
+        parser.error("--supervise-local requires --local-stage")
     if args.reserve_on_board and not args.local_stage:
         parser.error("--reserve-on-board requires --local-stage")
     if args.local_stage and not (args.execute or args.preflight):
@@ -3435,6 +3527,8 @@ def main():
                     row["runner"] = state
             report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
                       "detached": detached_passes(passes)}
+            if supervisor := supervisor_status(args.state_dir):
+                report["local_supervisor"] = supervisor
         elif args.inspect:
             report = inspect_scope(args)
         elif args.bind_proof:
@@ -3447,7 +3541,7 @@ def main():
             # Read before the pass runs: a malformed value must not fail a pass that has already
             # run, and a pass warns about it once, here.
             done = refresh_count()
-            report = tick(args)
+            report = supervise_local(args) if args.supervise_local and args.execute else tick(args)
             report.update(refreshed(done))
         code = int(bool((args.execute or args.preflight) and report.get("holds"))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
@@ -3455,9 +3549,11 @@ def main():
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
-        print(json.dumps({"deferred": "admission busy, retry next pass", **refreshed(done)}))
+        message = ("scheduler busy, verify the existing scheduler" if args.supervise_local
+                   else "admission busy, retry next pass")
+        print(json.dumps({"deferred": message, **refreshed(done)}))
         # A bind is one explicit command: its caller must learn that it did not run.
-        return 2 if args.bind_proof else 0
+        return 2 if args.bind_proof or args.supervise_local else 0
     except RefreshDeferred as exc:
         # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
         # pass: the next one retries, and the last complete pass record stays.

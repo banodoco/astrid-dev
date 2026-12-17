@@ -27,6 +27,10 @@ SELECTOR = re.compile(r"(?:[\w.-]+/)*test_[\w.-]+\.py(?:::[\w.\[\]-]+)*")
 
 def mode(args, permit):
     enabled = getattr(args, "local_stage", False)
+    supervised = getattr(args, "supervise_local", False)
+    if (supervised or "supervise_local" in permit) and (
+            not enabled or not supervised or permit.get("supervise_local") is not True):
+        raise ValueError("local refill requires --local-stage, --supervise-local and supervise_local: true")
     if not enabled:
         if "local_stage" in permit or "local_controller" in permit or any(
                 isinstance(g, dict) and {"local_cwd", "local_tests", "stage_input", "reserve_on_board", "provisional_dependency"} & g.keys()

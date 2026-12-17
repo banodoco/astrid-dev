@@ -3,6 +3,9 @@ import importlib.util
 import hashlib
 import json
 import os
+import subprocess
+import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 import tempfile
@@ -235,6 +238,157 @@ class LocalStageTests(unittest.TestCase):
             self.assertEqual(first.result()["results"], ["holder-" + c for c in keys])
         self.assertEqual(start.call_count, 4)
         self.assertEqual(stage.capacity(self.report["lines"], [], self.ledger), (4, 0))
+
+    def supervisor_queue(self, keys="ABCDE"):
+        self.args.supervise_local = True
+        self.permit["supervise_local"] = True
+        self.permit["cards"] = {f"125/{c}": dict(self.grant, holder=f"holder-{c}") for c in keys}
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.prepare.side_effect = lambda key, *_: replace(
+            self.job, holder="holder-" + key[-1], paths=(key[-1],), spec=replace(self.spec, card=key[-1]))
+
+        def queue(args, permit, snapshot):
+            lines = [f"HELD [125] {c} by holder-{c} chat: none base: none state: unstarted act-on: later"
+                     for c in keys]
+            reserved = [("125", c, "EMBER") for c in keys]
+            snapshot.limits = (None, None, 4, (), reserved)
+            snapshot.select = lambda excluded: lines
+            return dict(self.report, lines=lines, candidates=d.admissions(lines, *snapshot.limits), skipped=[], holds=[])
+
+        d.queue.side_effect = queue
+
+    def test_refill_starts_a_fifth_only_after_one_finishes_under_one_scheduler_lock(self):
+        self.supervisor_queue()
+        fourth = threading.Barrier(4)
+        refilled, release = threading.Event(), threading.Event()
+
+        def run(job, args, permit):
+            if job.spec.card != "E":
+                fourth.wait(5)
+            if job.spec.card == "E":
+                refilled.set()
+            if job.spec.card != "A":
+                self.assertTrue(release.wait(10))
+            return d.record(self.folder, job, "LOCAL_TESTED")
+
+        start = self.stub(d, "run_local", side_effect=run)
+        with ThreadPoolExecutor(1) as pool:
+            supervisor = pool.submit(d.supervise_local, self.args)
+            try:
+                self.assertTrue(refilled.wait(8))
+                self.assertFalse(supervisor.done())
+                self.assertEqual(sorted(row["status"] for row in d.receipts(self.folder)),
+                                 ["LOCAL_RESERVED"] * 4 + ["LOCAL_TESTED"])
+                with self.assertRaises(BlockingIOError):
+                    d.supervise_local(self.args)
+            finally:
+                release.set()
+            report = supervisor.result()
+        self.assertEqual((report["passes"], report["starts"], len(report["results"])), (2, 5, 5))
+        self.assertEqual(d.supervisor_status(self.folder)["state"], "finished")
+        self.assertEqual(d.supervise_local(self.args)["starts"], 0)
+        self.assertEqual(start.call_count, 5)
+        for forbidden in self.forbidden:
+            forbidden.assert_not_called()
+
+    def test_refill_requires_explicit_paired_permission_and_respects_total_limit(self):
+        self.args.supervise_local = True
+        with self.assertRaisesRegex(ValueError, "supervise_local"):
+            d.supervise_local(self.args)
+        self.supervisor_queue()
+        with self.assertRaisesRegex(ValueError, "supervise_local"):
+            stage.mode(SimpleNamespace(local_stage=True), self.permit)
+        self.args.limit = 1
+        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_TESTED"))
+        self.assertEqual(d.supervise_local(self.args)["starts"], 1)
+        self.assertEqual(d.queue.call_count, 1)
+        self.assertEqual(len(d.receipts(self.folder)), 1)
+
+    def test_changed_permit_aborts_refill_without_new_admission(self):
+        self.supervisor_queue()
+        changed = threading.Event()
+
+        def run(job, args, permit):
+            if job.spec.card == "A":
+                args.execute.write_text(json.dumps(dict(self.permit, session="changed")))
+                changed.set()
+            self.assertTrue(changed.wait(5))
+            return d.record(self.folder, job, "LOCAL_TESTED")
+
+        start = self.stub(d, "run_local", side_effect=run)
+        with self.assertRaisesRegex(ValueError, "permit changed"):
+            d.supervise_local(self.args)
+        self.assertEqual(start.call_count, 4)
+        self.assertEqual(d.supervisor_status(self.folder)["state"], "failed")
+
+    def test_hold_drains_without_new_admission(self):
+        self.supervisor_queue()
+        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_HELD"))
+        report = d.supervise_local(self.args)
+        self.assertTrue(report["holds"])
+        self.assertEqual((report["starts"], len(report["results"])), (4, 4))
+        self.assertEqual(d.supervisor_status(self.folder)["state"], "held")
+
+    def test_interrupted_supervisor_cannot_overwrite_a_checkpoint_or_replay(self):
+        self.supervisor_queue()
+        path = self.folder / "supervisor" / "local.json"
+        d.save(path, dict(runner={}, state="admitting", pending=["holder-A"]))
+        previous = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "reconcile the previous supervisor"):
+            d.supervise_local(self.args)
+        self.assertEqual(path.read_bytes(), previous)
+        d.queue.assert_not_called()
+        self.worker.assert_not_called()
+
+    def test_incoming_lane_hold_prevents_refill(self):
+        self.supervisor_queue()
+        normal = d.queue.side_effect
+        def hold(*args, **kwargs):
+            report = normal(*args, **kwargs)
+            if d.queue.call_count > 1:
+                report["holds"].append("release paused")
+            return report
+        d.queue.side_effect = hold
+        self.stub(d, "run_local", side_effect=lambda job, *_: d.record(self.folder, job, "LOCAL_TESTED"))
+        report = d.supervise_local(self.args)
+        self.assertEqual(report["starts"], 4)
+        self.assertEqual(report["holds"], ["release paused"])
+
+    def test_detached_supervisor_can_progress_after_launching_parent_exits(self):
+        self.supervisor_queue("A")
+        # A standalone child harness blocks on a private sentinel until the parent
+        # has returned. It never reaches product, board, provider or controller code.
+        harness = self.folder.parent / "harness.py"
+        harness.write_text("""
+import sys, time
+sys.path.insert(0, %r)
+import task_dispatch as d
+d.__file__ = __file__
+def empty(args, *, refill):
+    assert refill is not None
+    for _ in range(200):
+        if (args.state_dir / 'continue').exists():
+            return dict(holds=[])
+        time.sleep(0.05)
+    raise RuntimeError('parent still running')
+d.tick = empty
+raise SystemExit(d.main())
+""" % str(Path(d.__file__).resolve().parent))
+        launched = subprocess.run([sys.executable, str(harness), "--detach", "--supervise-local",
+                                   "--local-stage", "--lane", stage.LANE, "--execute", str(self.args.execute),
+                                   "--state-dir", str(self.folder), "--base-dir", str(self.args.base_dir)],
+                                  text=True, capture_output=True, check=True, timeout=10)
+        child = json.loads(launched.stdout)
+        (self.folder / "continue").touch()
+        for _ in range(150):
+            row = d.supervisor_status(self.folder)
+            if row and row["state"] == "finished" and d.pass_record(self.args).exists():
+                break
+            time.sleep(0.05)
+        else:
+            self.fail(Path(child["log"]).read_text())
+        self.assertEqual(row["runner"]["pid"], child["pid"])
+        self.assertEqual((row["passes"], row["starts"]), (1, 0))
 
     def test_ledger_fences_lost_receipt_and_uncertain_charge(self):
         attempt = d.modal.reserve(self.ledger, 10, 1, "holder-A", first_delivery=True)
