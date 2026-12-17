@@ -11,13 +11,13 @@ no path to ordinary execute, hosted proof, PR, push, publication, native handoff
 because the only arguments it builds are the ones above (plus ``--preflight`` for its own check).
 
 The loop re-evaluates at once after every completed worker and, when nothing is eligible, waits
-``--interval`` seconds before checking again. It holds no lock of its own: the dispatcher takes
-``scheduler.lock`` for a supervised run and ``admission.lock`` for each admission, so a second
-supervisor or an ordinary pass is serialized by the same files. A busy lock is a deferral.
+``--interval`` seconds before checking again. It holds ``supervisor/watch.lock`` to serialize
+watchers. The dispatcher takes ``scheduler.lock`` for a supervised run and ``admission.lock`` for
+each admission. A busy dispatcher lock is a deferral.
 
 SERVICE NOTES
-Run this in the foreground under a service manager. It installs nothing and is not a daemon; it
-holds no lock of its own, so the manager must own this process directly.
+Run this in the foreground under a service manager. It installs nothing and is not a daemon; the
+manager must own this process directly.
 
 systemd (user unit at ~/.config/systemd/user/astrid-local-watch.service):
     [Unit]
@@ -164,7 +164,7 @@ class Watcher:
 
     def __init__(self, *, permit, lane, state_dir, base_dir, dispatch, interval=60.0,
                  max_starts=LIMIT, limit=None, reserve_on_board=False, idle_limit=0,
-                 pause_file=None, once=False, preflight=True, python=sys.executable,
+                 pause_file=None, once=False, python=sys.executable,
                  run=subprocess.run, sleep=None, now=None, identity=None, liveness=None,
                  git=None, err=None):
         self.permit = Path(permit)
@@ -180,7 +180,6 @@ class Watcher:
         self.idle_limit = int(idle_limit)
         self.pause_file = Path(pause_file) if pause_file is not None else None
         self.once = bool(once)
-        self.preflight_first = bool(preflight)
         self.python = python
         self.run = run
         self.stop_event = threading.Event()
@@ -379,8 +378,15 @@ class Watcher:
     def cycle(self):
         self.cycles += 1
         self.checkpoint("invoking")
-        if self.preflight_first:
-            self.preflight()
+        preflight = self.preflight()
+        prepared = preflight.get("prepared", [])
+        if not isinstance(prepared, list):
+            raise Refused("preflight prepared list is malformed")
+        if not prepared:
+            self.idle_cycles += 1
+            self.last = dict(exit=0, starts=0, passes=0)
+            self.log("preflight: no eligible local work; no execute pass")
+            return IDLE, "no eligible local work", 0
         code, report = self.invoke()
         verdict, detail, exit_code = self.classify(code, report)
         self.log(f"exit {code}: {verdict} ({detail})")
@@ -487,8 +493,6 @@ def main(argv=None) -> int:
     parser.add_argument("--pause-file", type=Path, default=None,
                         help=f"while this file exists, wait instead of starting work (default "
                              f"<state-dir>/supervisor/{PAUSE})")
-    parser.add_argument("--no-preflight", dest="preflight", action="store_false",
-                        help="skip the read-only preflight pass before each supervised one")
     parser.add_argument("--once", action="store_true", help="one supervisor invocation, then exit")
     parser.add_argument("--status", action="store_true", help="print the watch and supervisor checkpoints")
     parser.add_argument("--print-service", action="store_true",
@@ -510,7 +514,7 @@ def main(argv=None) -> int:
         watcher = Watcher(permit=args.permit, lane=args.lane, state_dir=args.state_dir, base_dir=args.base_dir,
                           dispatch=args.dispatch, interval=args.interval, max_starts=args.max_starts,
                           limit=args.limit, reserve_on_board=args.reserve_on_board, idle_limit=args.idle_limit,
-                          pause_file=pause_file, once=args.once, preflight=args.preflight)
+                          pause_file=pause_file, once=args.once)
         watcher.install_signals()
         report = watcher.watch()
     except (Refused, OSError, ValueError) as exc:

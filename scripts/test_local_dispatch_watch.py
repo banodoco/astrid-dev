@@ -41,7 +41,7 @@ class FakeDispatcher:
 
     @staticmethod
     def clean_preflight():
-        return {"lane": stage.LANE, "local_stage": True, "permit": "checked", "holds": [], "prepared": []}
+        return {"lane": stage.LANE, "local_stage": True, "permit": "checked", "holds": [], "prepared": [{"card": "EXAMPLE"}]}
 
 
 class WatchTests(unittest.TestCase):
@@ -220,6 +220,19 @@ class WatchTests(unittest.TestCase):
         report = self.watcher().watch()
         self.assertEqual(report['state'], 'held')
         self.assertIn('preflight failed', report['reason'])
+        self.assertEqual(self.executed, [])
+
+    def test_empty_preflight_waits_without_an_execute_pass(self):
+        self.runner.preflight = [dict(self.runner.clean_preflight(), prepared=[])]
+        report = self.watcher(idle_limit=1).watch()
+        self.assertIn('idle limit', report['reason'])
+        self.assertEqual(self.executed, [])
+
+    def test_malformed_prepared_list_is_held(self):
+        self.runner.preflight = [dict(self.runner.clean_preflight(), prepared='not-a-list')]
+        report = self.watcher().watch()
+        self.assertEqual(report['state'], 'held')
+        self.assertIn('prepared list', report['reason'])
         self.assertEqual(self.executed, [])
 
     def test_nonzero_dispatcher_is_not_treated_as_idle(self):

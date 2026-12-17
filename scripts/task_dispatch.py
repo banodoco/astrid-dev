@@ -2982,6 +2982,7 @@ def local_controller(permit):
     allowed = {"scripts/task_dispatch.py", "scripts/ember_runner.py", "scripts/glm_runner.py",
                "scripts/local_stage.py", "scripts/test_local_stage.py", "scripts/test_task_dispatch.py", "scripts/ci_selection_groups.json",
                "scripts/stopped_evidence.py", "scripts/test_stopped_evidence.py",
+               "scripts/local_dispatch_watch.py", "scripts/test_local_dispatch_watch.py",
                "scripts/otto_dev.py",
                "docs/task-dispatch.md"}
     changes = command("git", "diff", "--no-renames", "--name-only", "-z", pin["base_sha"], pin["head_sha"])
