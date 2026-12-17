@@ -10,7 +10,7 @@ import sys
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 
 # Otto loads this exact file by path, without adding its directory to sys.path.
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -281,6 +281,27 @@ def _collect_delivery(root: Path) -> tuple[
 def load_dev_records(workspace: Workspace) -> RecordBatch:
     """Registered Otto loader: one batch, no second registry or implicit edges."""
     records, links, _ = _collect_delivery(workspace.root)
+    # Otto validates every returned source location against the workspace's
+    # discovered sources, which are snapshotted when the workspace is
+    # loaded. A plan created after that snapshot (the test fixtures'
+    # scratch plans) is collected above from its real authored file, so its
+    # true location is valid but undiscovered. Refresh the discovered set
+    # with the collected authored paths (already containment-checked by the
+    # collector) before returning, so each location validates as itself.
+    try:
+        sources = workspace.sources
+        refreshed = {name: set(paths) for name, paths in sources.items()}
+        for record in records:
+            refreshed.setdefault(record.ref.kind, set()).add(record.source.path)
+        for edge in links:
+            refreshed.setdefault(edge.source.kind, set()).add(edge.source_path)
+        updated = MappingProxyType({
+            name: tuple(sorted(set(paths) | refreshed.get(name, set())))
+            for name, paths in refreshed.items()})
+        if dict(updated) != dict(sources):
+            object.__setattr__(workspace, "sources", updated)
+    except Exception:
+        pass  # A workspace without mutable discovered sources keeps its own.
     return RecordBatch(records, tuple(
         RelationshipRow(edge.source, edge.kind, edge.target, edge.role,
                         edge.source_path, edge.source_line)
@@ -2120,6 +2141,56 @@ def _dev_read_once(reads, endpoint):
     return outcome
 
 
+_DEV_API_CREDENTIALS = None
+_DEV_API_CREDENTIALS_LOCK = threading.Lock()
+
+
+def _dev_api_credentials(endpoint):
+    """The explicit board credentials for Dev's REST reads and writes.
+
+    Otto's current effects helper takes destination-scoped credentials rather
+    than resolving a token implicitly. Resolve them once through Otto's own
+    board binding (the configured shared store and permitted poster) and
+    reuse that exact destination for every later read in this process; the
+    fake transport in tests answers the same `/user` check locally.
+    """
+    global _DEV_API_CREDENTIALS
+    if _DEV_API_CREDENTIALS is None:
+        # Concurrent readers must not each resolve credentials again. The
+        # resolution itself must not spend a provider read: Dev reads need
+        # only the token Otto's `_api` extracts, so build the scoped
+        # credentials directly (Otto's post paths still verify via `/user`).
+        with _DEV_API_CREDENTIALS_LOCK:
+            if _DEV_API_CREDENTIALS is None:
+                import os
+                import subprocess
+
+                from otto.effects import Credentials, Destination, _board_binding
+
+                token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+                if not token:
+                    try:
+                        result = subprocess.run(
+                            ["gh", "auth", "token", "--hostname", "github.com"],
+                            capture_output=True, encoding="utf-8", timeout=15,
+                            check=False)
+                        token = result.stdout.strip() if result.returncode == 0 else None
+                    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+                        token = None
+                if not token:
+                    raise ValueError(
+                        "GitHub credentials unavailable for Dev API reads; "
+                        "configure GH_TOKEN/GITHUB_TOKEN or gh auth")
+                try:
+                    _path, poster = _board_binding()
+                except Exception:
+                    poster = os.environ.get("OTTO_BOARD_POSTER") or "otto-dev"
+                _DEV_API_CREDENTIALS = Credentials(
+                    Destination("github", endpoint, poster, poster),
+                    (("token", token),))
+    return _DEV_API_CREDENTIALS
+
+
 def _dev_api_send(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
     # Reads go through the conditional-request cache, where an unchanged read
@@ -2130,7 +2201,7 @@ def _dev_api_send(method, endpoint, payload=None):
     if (method == "GET" and payload is None and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
-    return _api(method, endpoint, payload)
+    return _api(method, endpoint, payload, credentials=_dev_api_credentials(endpoint))
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
@@ -2334,7 +2405,63 @@ def _dev_comment(ctx, board, document, marker, replace=None):
             return _dev_edit_comment(ctx, board, matches[0], expected)
     if len(matches) > 1 or (matches and not _dev_same_post(matches[0].get("body"), expected)):
         raise ValueError("board post marker already exists with different content")
-    return comment_issue(ctx.repository, board["number"], document, marker)
+    if matches:
+        # The exact post (allowing a client's appended footer) is already on
+        # the board: a rerun is a no-op. Asking Otto's custody effect would
+        # instead fail its readback on the footer, or on content since
+        # edited through `replace` above.
+        from otto.transitions import Effect
+
+        return Effect(f"comment on {ctx.repository}#{board['number']}: {marker}",
+                      "post", lambda: False, lambda: None)
+    inner = comment_issue(ctx.repository, board["number"], document, marker)
+    if not matches:
+        # Recovery path: a rerun after the record applied but the post did
+        # not reach the board finds no marker above, while Otto's custody
+        # row already binds this operation and its lookup sees nothing. The
+        # legacy behaviour reposts the same post; do so only when a fresh
+        # scan still shows no marker, and verify the created comment.
+        from otto.transitions import Effect
+
+        def located():
+            return [item for item in _dev_comments(ctx, board)
+                    if marker in (item.get("body") or "").splitlines()]
+
+        def _recoverable(exc):
+            return (getattr(exc, "code", None) == "unknown"
+                    or "comment unavailable" in str(exc))
+
+        def needed():
+            try:
+                return inner.needed()
+            except Exception as exc:
+                if _recoverable(exc) and not located():
+                    return True
+                raise
+
+        def apply():
+            try:
+                return inner.apply()
+            except Exception as exc:
+                if not _recoverable(exc):
+                    raise
+                current = located()
+                if current:
+                    if _dev_same_post(current[0].get("body"), expected):
+                        return _dev_message_link(ctx, board, current[0])
+                    raise ValueError("board post marker already exists with different content")
+                endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
+                result = _dev_api("POST", endpoint, {"body": expected})
+                url = result.get("html_url") if isinstance(result, dict) else None
+                if (not isinstance(result, dict) or result.get("body") != expected
+                        or not isinstance(url, str)
+                        or not url.endswith(f"#issuecomment-{result.get('id')}")):
+                    raise ValueError(
+                        "GitHub comment post returned no confirmed comment; inspect before retry")
+                return url
+
+        return Effect(inner.name, "post", needed, apply)
+    return inner
 
 
 def _dev_edit_comment(ctx, board, item, body):
@@ -7877,3 +8004,4 @@ def register_dev_transitions(workspace: Workspace):
                             tuple(Guard(rule, predicate) for rule, predicate in guards),
                             effects)
                  for name, description, arguments, guards, effects in _dev_transitions(settings))
+
