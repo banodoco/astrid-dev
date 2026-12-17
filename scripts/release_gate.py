@@ -71,7 +71,7 @@ def approval(repo, pr, release, owner):
         raise Refused(failure)
     patch = matches[0].get("patch", "")
     if (patch_states(patch, "-").count("Draft") != 1
-            or patch_states(patch, "+").count("Final") != 1):
+            or patch_states(patch, "+").count("Final") + patch_states(patch, "+").count("Released") != 1):
         raise Refused(failure)
     head = sha(info["head"]["sha"])
     merged = sha(info["merge_commit_sha"])
@@ -82,7 +82,7 @@ def approval(repo, pr, release, owner):
     def record(ref):
         return api(f"{root}/contents/{path}?ref={ref}", raw=True)
     before, after, approved = record(parent), record(merged), record(head)
-    if after != approved or state(before, release) != "Draft" or state(after, release) != "Final":
+    if after != approved or state(before, release) != "Draft" or state(after, release) not in ("Final", "Released"):
         raise Refused(failure)
     # GitHub returns reviews in chronological order; retain every owner review,
     # including comments and dismissals, rather than searching for any approval.

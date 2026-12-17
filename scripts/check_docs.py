@@ -285,9 +285,9 @@ def release_errors(filename: str, body: str, *, root: Path | None = None) -> lis
         issues.append(f'{RELEASES}/{filename}: Release must equal the numeric filename')
     if brief['title_number'] != stem:
         issues.append(f'{RELEASES}/{filename}: title must be # Release {stem} — <title>')
-    state = brief['state'] if brief['state'] in ('Draft', 'Final') else None
+    state = brief['state'] if brief['state'] in ('Draft', 'Final', 'Released') else None
     if not state:
-        issues.append(f'{RELEASES}/{filename}: State must be Draft or Final')
+        issues.append(f'{RELEASES}/{filename}: State must be Draft, Final or Released')
     sections = brief['sections']
     for name, content in sections.items():
         if not content:
@@ -312,7 +312,7 @@ def release_errors(filename: str, body: str, *, root: Path | None = None) -> lis
         issues.extend(f'{RELEASES}/{filename}: {e}' for e in release_branch_errors(
             body, stem, [number for number, _ in plans]))
         issues.extend(f'{RELEASES}/{filename}: {e}' for e in release_fix_issue_errors(body, stem, root=root))
-    if state == 'Final' and brief['issues_present'] and not brief['issues_frozen']:
+    if state in ('Final', 'Released') and brief['issues_present'] and not brief['issues_frozen']:
         issues.append(f'{RELEASES}/{filename}: Final Issues block must be frozen')
     if state:
         if state == 'Draft':

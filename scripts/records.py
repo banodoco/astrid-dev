@@ -281,7 +281,7 @@ def release_branch_errors(text: str, number: str, plan_numbers) -> list[str]:
 
 def active_plan_errors(active: dict[str, str], briefs) -> list[str]:
     """An active plan (folder by plan number) must be listed by a brief whose State is not Final."""
-    joined = {number for brief in briefs if brief["state"] != "Final" for number, _ in brief["plan_links"]}
+    joined = {number for brief in briefs if brief["state"] not in ("Final", "Released") for number, _ in brief["plan_links"]}
     return [f"{PROJECTS}/{folder}/plan.md: Status is active but plan {number} is in no unpublished release brief; "
             "a plan joins a release by its line under a brief's Included plans (owner's decision) and does not run until then"
             for number, folder in sorted(active.items()) if number not in joined]
