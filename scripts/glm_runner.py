@@ -385,6 +385,7 @@ def require_token(route: str = "glm") -> None:
 def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
             omp: str = "omp", events_path: Path | None = None, route: str = "glm",
             on_spawn: Callable[[dict], None] | None = None) -> RunResult:
+    worktree = worktree.resolve()
     spec = route_spec(route)
     require_token(route)
     home = Path(tempfile.mkdtemp(prefix="glm-home-"))
