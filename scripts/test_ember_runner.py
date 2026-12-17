@@ -638,8 +638,52 @@ class EmberRunnerTests(unittest.TestCase):
             with self.subTest(suffix=suffix), self.assertRaises(ember_runner.ProofError):
                 ember_runner.check_push_trailer("Update\n\n" + suffix, selectors)
 
+    def test_app_card_does_not_narrow_an_invalid_selector_to_a_valid_file(self):
+        repo = "banodoco/astrid-app"
+        for invalid in ("nested/src/a.test.ts", "src/a.test.tsx::case", "tests/test_a.py",
+                        "config/vite/setup.test.ts:15", "supabase/functions/a.test.ts.snap",
+                        "src/a.test.tsx#case", "src/a.test.ts?test=one", "src/a.test.ts(x)",
+                        "src/a.test.ts.", "src/a.test.ts;other", "src/a.test.ts/other"):
+            with self.subTest(invalid=invalid):
+                selectors = ember_runner.extract_proof_selectors("", f"`src/good.test.ts` and `{invalid}`", repo)
+                self.assertEqual(selectors, f"src/good.test.ts {invalid}")
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.check_push_trailer(f"Update\n\nProof: {selectors}", selectors, repo=repo)
+
+    def test_app_card_allows_prose_and_backtick_delimiters(self):
+        proof = ("Check `src/view.test.tsx`, (config/vite/setup.test.ts), then "
+                 "`npm run test -- supabase/functions/a.test.ts` and src/end.test.ts.")
+        self.assertEqual(ember_runner.extract_proof_selectors("", proof, "banodoco/astrid-app"),
+                         "src/view.test.tsx config/vite/setup.test.ts supabase/functions/a.test.ts src/end.test.ts")
+
+    def test_app_push_binds_exact_vitest_files_and_unique_run(self):
+        repo, branch, head = "banodoco/astrid-app", "task/125/RS1.18", "b"*40
+        selectors = "src/editor.test.tsx config/vite/setup.test.ts supabase/functions/a-b/test.test.ts"
+        self.assertEqual(ember_runner.extract_proof_selectors("", selectors, repo), selectors)
+        run = self._push_run(head, selectors, repository={"full_name": repo})
+        with mock.patch.object(ember_runner, "_proof_api") as api:
+            api.return_value = {"total_count": 1, "workflow_runs": [run]}
+            self.assertEqual(ember_runner.push_focus(repo, branch, head, selectors, 100), run["id"])
+            for runs in ([run, dict(run, id=2)], [dict(run, event="workflow_dispatch")],
+                         [dict(run, head_branch="other")], [dict(run, head_sha="wrong")],
+                         [dict(run, path="other.yml")], [dict(run, head_commit=dict(id=head, message="Update"))]):
+                api.return_value = {"total_count": len(runs), "workflow_runs": runs}
+                with self.subTest(runs=runs), self.assertRaises(ember_runner.ProofError):
+                    ember_runner.push_focus(repo, branch, head, selectors, 100)
+            api.return_value = run
+            with self.assertRaises(ember_runner.ProofError):
+                ember_runner.focus_green(repo, branch, head, "src/editor.test.tsx", run["id"], 100,
+                                         run["path"], event="push")
+            for invalid in ("tests/test_editor.py", "src/../editor.test.ts", "src/b.test.ts --help",
+                            "tests/e2e/editor.spec.ts", "src/editor.test.tsx::case"):
+                api.return_value = self._push_run(head, invalid, repository={"full_name": repo})
+                with self.subTest(invalid=invalid), self.assertRaises(ember_runner.ProofError):
+                    ember_runner.focus_green(repo, branch, head, invalid, run["id"], 100, run["path"], event="push")
+
     def test_manual_proof_routes_keep_the_dispatch_receipt(self):
         for repo, branch, workflow in (("banodoco/astrid-runtime", "task/126/TS-2", "focused-proof.yml"),
+                                       ("banodoco/astrid-app", "other", "focused-proof.yml"),
+                                       ("banodoco/astrid-app", "task/126/TS-2", "custom.yml"),
                                        ("banodoco/astrid-agent", "other", "focused-proof.yml"),
                                        ("banodoco/astrid-agent", "task/126/TS-2", "custom.yml")):
             with self.subTest(repo=repo, branch=branch, workflow=workflow):
