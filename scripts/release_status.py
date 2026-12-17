@@ -184,7 +184,7 @@ def report(root, number, text):
 def plan_table(root, number, text):
     """The per-plan table and reconciliation findings of release `number`."""
     brief = release_brief(text, root=root)
-    if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
+    if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final", "Released"):
         raise ValueError("release number or state does not match brief")
     lanes = lanes_for_release(root, int(number))
     settings = get_workspace()
@@ -397,7 +397,7 @@ def cards_data(workspace, root, number, text):
     """What `release status --cards` reports for Draft release `number`: its lanes, each included
     plan's Status and cards with Otto's verdicts, chokepoints, cycles and totals."""
     brief = release_brief(text, root=root)
-    if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final"):
+    if brief["number"] != str(number) or brief["state"] not in ("Draft", "Final", "Released"):
         raise ValueError("release number or state does not match brief")
     lanes = lane_records(root, number)
     settings = get_workspace()
@@ -590,11 +590,11 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
         current = snapshot(after)
         old_state = release_brief(before, strict=False, root=root)["state"] if before else None
         new_state = release_brief(after, strict=False, root=root)["state"]
-        if old_state == "Final":
+        if old_state in ("Final", "Released"):
             if previous != current:
                 return ["Final plan status snapshot is historical; restore it"]
             return []
-        finalizing = new_state == "Final"
+        finalizing = new_state in ("Final", "Released")
         if current is None:
             if previous is not None or (finalizing and number >= SNAPSHOT_FIRST_RELEASE):
                 return ["plan status snapshot required; refresh and check it while Draft"]
@@ -617,7 +617,7 @@ def run(root: Path, number: int, *, refresh=False, check=False, cards=False, as_
     brief = release_brief(text, root=root)
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
-    if brief["state"] == "Final":
+    if brief["state"] in ("Final", "Released"):
         if refresh or check or cards or as_json:
             raise ValueError("Final release is historical; do not refresh or compare with live plan state")
         print(snapshot(text) or "No recorded plan status snapshot for this historical release.")

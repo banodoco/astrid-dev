@@ -1123,7 +1123,7 @@ b.build_packages(root)
         parent = self.root / ".generated"
         orphans = list(parent.glob(".skills-build-*"))
         self.assertEqual(len(orphans), 1)
-        artifact = orphans[0] / "skills" / "astrid-dev-start" / "SKILL.md"
+        artifact = orphans[0] / "astrid-dev-start" / "SKILL.md"  # DT-7: staged generation sits at public depth
         before = artifact.read_bytes()
         with TemporaryDirectory() as temp:
             foreign = Path(temp) / "foreign"
@@ -1161,7 +1161,7 @@ b.build_packages(root)
         self.assertEqual(result.returncode, 72)
         self.assertIn("Changed.", (package / "SKILL.md").read_text())
         self.assertEqual((package / "repo" / "agent" / "start.md").resolve(), source.resolve())
-        orphans = list((self.root / ".generated").glob(".skills-build-*/skills/astrid-dev-start"))
+        orphans = list((self.root / ".generated").glob(".skills-build-*/astrid-dev-start"))  # DT-7: staged generation sits at public depth
         self.assertEqual(len(orphans), 1)
         orphan = orphans[0]
         self.assertEqual(((orphan / "SKILL.md").read_bytes(),

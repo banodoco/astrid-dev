@@ -333,7 +333,7 @@ def current_release(workspace):
             state[int(page.stem)] = found[1].lower() if found else ""
     if not state:
         raise ValueError("no release pages found")
-    final = max((n for n, s in state.items() if s == "final"), default=0)
+    final = max((n for n, s in state.items() if s in ("final", "released")), default=0)
     return min((n for n, s in state.items() if s == "draft" and n > final), default=max(state))
 
 
