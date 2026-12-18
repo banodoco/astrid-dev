@@ -976,7 +976,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.prepared("N")
         self.stub(d.shutil, "which", "/bin/omp")
         self.stub(d, "ember_route", side_effect=AssertionError)
-        n = dict(model="deepseek-ai/DeepSeek-V4.1-Flash-1214", effort="default", transport="cli")
+        n = dict(model=d.modal.MANAGED_DEEPSEEK_MODEL, effort="default", transport="cli")
         permit = dict(self.permit, managed_profile="modal-v1", deepseek_ceiling=50, routes={"N": n})
         del permit["astra"]
         with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
@@ -1003,25 +1003,23 @@ class TaskDispatchTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     d.prepare("125/RS1.18", "EMBER", bad, self.args)
             for card in ("R", "RS1", "RS2a"):
-                with self.assertRaisesRegex(ValueError, "independent gpt-6.3-astra high"):
+                with self.assertRaisesRegex(ValueError, "independent aws/us.openai.gpt-6.3-astra high"):
                     d.prepare("125/" + card, "START", permit, self.args)
 
-    def test_managed_x_requires_supervisor_and_matching_local_deployment(self):
+    def test_managed_x_requires_supervisor_and_omp_on_the_host(self):
         self.prepared("X")
-        self.stub(d.shutil, "which", "/bin/omp")
-        binding = dict(transport="native", model="fixture-glm-5.4", effort="default")
+        binding = dict(d.MANAGED_XHARD, model="fixture-x")
         permit = dict(self.permit, managed_profile="modal-v1", routes={"X": binding})
         del permit["astra"]
-        with patch.dict(d.os.environ):
-            with self.assertRaisesRegex(ValueError, "GLM catalog entry"):
-                d.prepare("125/RS1.18", "START", permit, self.args)
-            binding["model"] = d.modal.default_model("glm")
-            with self.assertRaisesRegex(ValueError, "--native-parent"):
-                d.prepare("125/RS1.18", "START", permit, self.args)
-            self.args.native_parent = True
-            d.os.environ.pop("MODAL_PROXY_TOKEN", None)
-            with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN"):
-                d.prepare("125/RS1.18", "START", permit, self.args)
+        with self.assertRaisesRegex(ValueError, "managed routes must match"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        binding["model"] = d.MANAGED_XHARD["model"]
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        self.args.native_parent = True
+        self.stub(d.shutil, "which")
+        with self.assertRaisesRegex(ValueError, "requires omp"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
 
     def test_n_card_before_cutoff_prepares_muse_and_after_it_deepseek(self):
         self.prepared("N")

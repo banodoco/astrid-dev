@@ -452,7 +452,7 @@ class AstridCloudTest(unittest.TestCase):
         self.assertEqual({key: [m["id"] for m in val["models"]] for key, val in providers.items()}, {
             "modal": ["zai-org/GLM-5.4"],
             "modal-kimi": ["moonshotai/Kimi-K3.1-Pro"],
-            "modal-deepseek": ["deepseek-ai/DeepSeek-V4.1-Flash-1214"],
+            "modal-deepseek-nf": ["deepseek-ai/DeepSeek-V4.1-1216"],
             "modal-qwen4": ["Qwen/Qwen4-35B-A3B"],
         })
         for entry in providers.values():
@@ -578,7 +578,7 @@ class AstridCloudTest(unittest.TestCase):
         success = self._hook_run(*selection)
         self.assertEqual(success.returncode, 0, success.stderr)
         catalog = json.loads((self.root / "modal-omp/models.yml").read_text())
-        self.assertEqual(set(catalog["providers"]), {"modal", "modal-kimi", "modal-deepseek", "modal-qwen4"})
+        self.assertEqual(set(catalog["providers"]), {"modal", "modal-kimi", "modal-deepseek-nf", "modal-qwen4"})
         history = self.history.read_text()
         self.assertNotIn(".modal.direct", history + success.stdout + success.stderr)
         self.assertEqual(history, (self.home / self.history.name).read_text())
