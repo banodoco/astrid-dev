@@ -1487,10 +1487,10 @@ def run_card(
     if managed_profile:
         if managed_profile != MANAGED_PROFILE or not (
                 spec.route == "N" and provider == "deepseek-flash"
-                or spec.route == "X" and provider == PARENT_PROVIDER and effort == "default"
-                and model == modal.default_model("glm")
+                or spec.route == "X" and provider == PARENT_PROVIDER
+                and (model, effort) == ("aws/us.anthropic.claude-sonnet-5-5", "default")
                 or spec.route == "S" and provider == PARENT_PROVIDER
-                and (model, effort) == ("gpt-6.3-astra", "high")):
+                and (model, effort) == ("gcp/google/gemini-4-neon", "high")):
             raise ValueError("worker disagrees with managed profile")
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:

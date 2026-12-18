@@ -65,7 +65,7 @@ class Route:
 
 ROUTES = {
     "glm": Route("modal", "glm-", "GLM"),
-    "deepseek-flash": Route("modal-deepseek", "deepseek-", "DeepSeek Flash"),
+    "deepseek-flash": Route("modal-deepseek-nf", "deepseek-", "DeepSeek"),
     "kimi": Route("modal-kimi", "kimi-", "Kimi"),
     "qwen4": Route("modal-qwen4", "qwen4-", "Qwen4"),
 }

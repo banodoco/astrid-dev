@@ -1,8 +1,8 @@
 # Run budgeted OMP attempts on Modal
 
-`scripts/glm_runner.py` runs one `X` attempt on GLM through [oh-my-pi](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent) (`omp`), headless, in one isolated worktree, inside a lane's own spend ceiling. It decides nothing about the card. The orchestrator or dispatcher that holds the reservation checks scope, commits, proves and records the result against the original holder.
+`scripts/glm_runner.py` runs one budgeted attempt on a Modal model through [oh-my-pi](https://www.npmjs.com/package/@oh-my-pi/pi-coding-agent) (`omp`), headless, in one isolated worktree, inside a lane's own spend ceiling. It decides nothing about the card. The orchestrator or dispatcher that holds the reservation checks scope, commits, proves and records the result against the original holder.
 
-The same harness runs DeepSeek V4.1 Flash with `--route deepseek-flash` (owner, 16 Dec 2026): its own endpoint and versioned model ID, with the same `MODAL_PROXY_TOKEN` as GLM. The programmatic dispatcher uses it automatically for new `N` starts once the Muse Ember free window no longer fits the granted runtime; GLM stays the default route for extra-hard work. The dispatcher retains provisional GLM rates (USD 1.40 / 4.40 per million) as a conservative upper bound until the provider's bill records the real price. Every ledger guard below applies to both routes.
+The same harness runs DeepSeek V4.1 1216 with `--route deepseek-flash` (owner, 16 Dec 2026): its own endpoint and versioned model ID, with the same `MODAL_PROXY_TOKEN` as GLM. The programmatic dispatcher uses it automatically for new `N` starts once the Muse Ember free window no longer fits the granted runtime; `X` runs Claude Sonnet 5.5 on the supervising parent. The dispatcher retains provisional GLM rates (USD 1.40 / 4.40 per million) as a conservative upper bound until the provider's bill records the real price. Every ledger guard below applies to both routes.
 
 ## Set-up per host
 

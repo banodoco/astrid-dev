@@ -49,15 +49,15 @@
         }
       ]
     },
-    "modal-deepseek": {
+    "modal-deepseek-nf": {
       "baseUrl": "https://peteromallet--ep-deepseek-v4-1-flash-server.us-west.modal.direct/v1",
       "api": "openai-responses",
       "apiKey": "MODAL_PROXY_TOKEN",
       "authHeader": true,
       "models": [
         {
-          "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
-          "name": "DeepSeek V4.1 Flash 1214 (Modal)",
+          "id": "deepseek-ai/DeepSeek-V4.1-1216",
+          "name": "DeepSeek V4.1 1216 (Modal)",
           "reasoning": true,
           "input": [
             "text",

@@ -163,7 +163,7 @@ class WorkerTests(unittest.TestCase):
                 self.assertNotIn("META_API_KEY", env)
 
     def test_managed_n_uses_ledger_and_rejects_an_unverified_model(self):
-        expected = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        expected = runner.modal.MANAGED_DEEPSEEK_MODEL
         result = runner.modal.RunResult(0, "OK", {}, 0.01, [expected], False)
         binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
         def attempt():
@@ -182,7 +182,7 @@ class WorkerTests(unittest.TestCase):
     def test_managed_parent_brief_delegates_bounded_work_and_keeps_controller_commit(self):
         def author(prompt, worktree, deadline):
             text = prompt.read_text()
-            self.assertIn("Delegate most separable work to deepseek-ai/DeepSeek-V4.1-Flash-1214", text)
+            self.assertIn(f"Delegate most separable work to {runner.modal.MANAGED_DEEPSEEK_MODEL}", text)
             self.assertIn("approved helper capacity and ledger reservations", text)
             self.assertIn("Leave edits uncommitted", text)
             self.assertIn("Writable paths only: inputs.md", text)
@@ -190,7 +190,7 @@ class WorkerTests(unittest.TestCase):
             return "COMMIT inputs.md\nProof: test_check_docs.py\n"
 
         result = runner.run_card(**self.options, spec=replace(self.spec, route="S"),
-                                 provider=runner.PARENT_PROVIDER, model="gpt-6.3-astra", effort="high",
+                                 provider=runner.PARENT_PROVIDER, model="gcp/google/gemini-4-neon", effort="high",
                                  managed_profile="modal-v1", native_handoff=author)
         self.assertEqual(result["status"], "READY-PROOF")
         self.worker.assert_not_called()

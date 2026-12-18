@@ -23,7 +23,7 @@ Setup needs no model variables, credentials or inference calls. Supply
 | --- | --- |
 | GLM 5.4 | `modal/zai-org/GLM-5.4` |
 | Kimi K3.1 Pro | `modal-kimi/moonshotai/Kimi-K3.1-Pro` |
-| DeepSeek V4.1 Flash 1214 | `modal-deepseek/deepseek-ai/DeepSeek-V4.1-Flash-1214` |
+| DeepSeek V4.1 1216 | `modal-deepseek-nf/deepseek-ai/DeepSeek-V4.1-1216` |
 | Qwen4 35B A3B | `modal-qwen4/Qwen/Qwen4-35B-A3B` |
 
 New Cloud sessions can restore the published filesystem without repeating

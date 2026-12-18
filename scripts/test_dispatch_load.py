@@ -130,18 +130,18 @@ class DispatchLoadTests(unittest.TestCase):
         self.stub(d.shutil, "which", lambda n: n if n == "omp" else None)
         with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
             ordinary = d.tick(args)
-            self.assertEqual(ordinary["review"], dict(transport="native", model="gpt-6.3-astra",
+            self.assertEqual(ordinary["review"], dict(transport="native", model="aws/us.openai.gpt-6.3-astra",
                                                        effort="high", independent=True, launch=False))
             author, = ordinary["results"]
             self.assertEqual((author["card"], author["model"], author["provider"], author["transport"]),
-                             ("C-0", "deepseek-ai/DeepSeek-V4.1-Flash-1214", "deepseek-flash", "cli"))
+                             ("C-0", "deepseek-ai/DeepSeek-V4.1-1216", "deepseek-flash", "cli"))
             (args.state_dir / d.DEEPSEEK_LEDGER).write_text('{"attempts": {}}')
             args.native_parent = True
             parent = d.tick(args)
             self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
                               for r in parent["results"]],
-                             [("C-1", "zai-org/GLM-5.4", "default", "native"),
-                              ("C-2", "gpt-6.3-astra", "high", "native")])
+                             [("C-1", "aws/us.anthropic.claude-sonnet-5-5", "default", "native"),
+                              ("C-2", "gcp/google/gemini-4-neon", "high", "native")])
 
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})

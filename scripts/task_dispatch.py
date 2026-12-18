@@ -70,7 +70,9 @@ TRANSPORTS = ("cli", "native")
 MANAGED_PROFILE = runner.MANAGED_PROFILE
 DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
 DEEPSEEK_LEDGER = "deepseek-flash-ledger.json"
-MANAGED_ASTRA = dict(transport="native", model="gpt-6.3-astra", effort="high")
+MANAGED_ASTRA = dict(transport="native", model="aws/us.openai.gpt-6.3-astra", effort="high")
+MANAGED_XHARD = dict(transport="native", model="aws/us.anthropic.claude-sonnet-5-5", effort="default")
+MANAGED_SHARD = dict(transport="native", model="gcp/google/gemini-4-neon", effort="high")
 
 
 TIMEOUT_MINUTES = (10, 240)
@@ -88,20 +90,20 @@ def card_timeout(grant):
 
 
 def managed_routes(permit):
-    """Resolve the opt-in profile. The deployment ID for GLM is local to the supervising host."""
+    """Resolve the opt-in profile to its canonical author routes. A native binding runs on the supervising parent."""
     if permit["managed_profile"] != MANAGED_PROFILE:
         raise ValueError("unknown managed_profile")
     if "astra" in permit or "astra_transport" in permit:
         raise ValueError("remove legacy astra and astra_transport from a managed permit")
     bindings = {
         "N": dict(transport="cli", model=modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
-        "X": dict(transport="native", model=modal.default_model("glm"), effort="default"),
-        "S": MANAGED_ASTRA.copy(),
+        "X": MANAGED_XHARD.copy(),
+        "S": MANAGED_SHARD.copy(),
     }
     routes = permit.get("routes", {})
     if not isinstance(routes, dict) or any(
             route not in bindings or binding != bindings[route] for route, binding in routes.items()):
-        raise ValueError("managed routes must match modal-v1 and the GLM catalog entry")
+        raise ValueError("managed routes must match the modal-v1 bindings")
     return bindings
 
 
@@ -695,10 +697,10 @@ def acknowledge(job, base_sha):
     label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
              else "ember" if job.provider == "muse"
              else "deepseek-flash" if job.provider == DEEPSEEK_FLASH_PROVIDER else "codex")
-    # A handoff is a request, not observed provider evidence. Keep deployment IDs private.
+    # A handoff is a request, not observed provider evidence. Every managed binding names a public catalog ID.
     model = job.model
     if job.managed_profile:
-        model = ("GLM-5.4 via Modal" if job.spec.route == "X" else model) + " (requested)"
+        model += " (requested)"
     body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {model}"
     if job.provider == PARENT:
         body += f"\neffort: {job.effort}"
@@ -1462,7 +1464,7 @@ def preview_handoffs(candidates, routes, local, *, managed=False):
             action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
                       "A permitted retry names the released holder in the grant's retry_after.")
         elif managed:
-            action = ("Preflight modal-v1 for DeepSeek V4.1 Flash 1214 via Modal."
+            action = (f"Preflight modal-v1 for {modal.MANAGED_DEEPSEEK_MODEL} via Modal."
                       if route == "N" else "Preflight modal-v1 with the supervising --native-parent pass.")
         elif route == "N" and admission == "EMBER":
             action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
@@ -1984,7 +1986,7 @@ def prepare(key, admission, permit, args):
     if "managed_profile" in permit:
         check_routes(permit)
         if dev._DEV_REVIEW.fullmatch(card):
-            raise ValueError("independent gpt-6.3-astra high review requires a separate review grant")
+            raise ValueError(f"independent {MANAGED_ASTRA['model']} high review requires a separate review grant")
     ctx = context(plan)
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:
@@ -2037,9 +2039,9 @@ def prepare(key, admission, permit, args):
                 raise ValueError("a native routes binding needs the parent's --native-parent pass")
             if "managed_profile" in permit and spec.route == "X":
                 if not runner.parent_binding_ok(model, effort):
-                    raise ValueError("invalid GLM-5.4 catalog entry")
-                if not modal.default_base_url("glm") or not os.environ.get(modal.KEY_ENV) or not shutil.which("omp"):
-                    raise ValueError("GLM-5.4 requires a catalog endpoint, MODAL_PROXY_TOKEN and omp on the supervising host")
+                    raise ValueError("invalid managed X binding")
+                if not shutil.which("omp"):
+                    raise ValueError("managed X requires omp on the supervising host")
             provider = PARENT
         else:
             if getattr(args, "native_astra", None):

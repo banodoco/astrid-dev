@@ -53,10 +53,10 @@ import json, os, sys
 from pathlib import Path
 agent = Path(os.environ["PI_CODING_AGENT_DIR"])
 cfg = json.loads((agent / "models.yml").read_text())
-provider = cfg["providers"]["modal-deepseek"]
+provider = cfg["providers"]["modal-deepseek-nf"]
 assert provider["apiKey"] == "MODAL_PROXY_TOKEN"
-assert provider["models"][0]["name"] == "DeepSeek V4.1 Flash 1214 (Modal)"
-assert provider["models"][0]["id"] == "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+assert provider["models"][0]["name"] == "DeepSeek V4.1 1216 (Modal)"
+assert provider["models"][0]["id"] == "deepseek-ai/DeepSeek-V4.1-1216"
 Path(os.environ["FAKE_SEEN"]).write_text(json.dumps({
     "config": cfg, "argv": sys.argv[1:], "home": os.environ["HOME"], "keys": sorted(os.environ)}))
 usage = {"input": 1000, "output": 2000, "cacheRead": 4000, "cacheWrite": 0}
@@ -301,7 +301,7 @@ class GlmRunnerTests(unittest.TestCase):
         # One message: (1000+4000) input at the provisional 1.40/M + 2000 output at 4.40/M.
         self.assertAlmostEqual(self.totals()["settled"], 0.0158, places=6)
         seen = json.loads(self.seen.read_text())
-        self.assertIn(f"modal-deepseek/{glm_runner.MANAGED_DEEPSEEK_MODEL}", seen["argv"])
+        self.assertIn(f"modal-deepseek-nf/{glm_runner.MANAGED_DEEPSEEK_MODEL}", seen["argv"])
         attempt, = json.loads(self.ledger.read_text())["attempts"]
         self.assertTrue(attempt.startswith("deepseek-"), attempt)
         self.assertEqual((self.tmp / "final.txt").read_text(), "OK")
