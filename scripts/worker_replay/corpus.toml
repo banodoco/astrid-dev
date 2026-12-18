@@ -1,0 +1,243 @@
+# The 30 Astrid worker-replay calibration tasks: ten dev-side (N), ten
+# harness-side (X) and ten worker-side (S) cases, each reproducible from a
+# frozen base commit and a recorded human reference. Read by
+# ``otto.calibration.corpus.load_corpus``.
+id = "astrid-worker-replay"
+description = "Astrid worker-replay: N/X dev-harness tasks plus the S worker tasks."
+
+[repos]
+agent = "https://github.com/banodoco/astrid-agent.git"
+runtime = "https://github.com/banodoco/astrid-runtime.git"
+dev = "https://github.com/banodoco/astrid-dev.git"
+
+# The S tasks are graded by the legacy S-worker selector logic, whose single
+# home is ``checks.check``; this bridge is the only surface the corpus names.
+[runners.astrid-s]
+cmd = ["python3", "-B", "s_check_bridge.py"]
+
+[rubrics]
+path = "rubrics.json"
+
+# --- N/X: the checked-in per-case specs (base, reference, brief, scope and the
+# visible/hidden checks) are reused verbatim; only the owning repo is added. ---
+[cases."108-L-8"]
+spec = "corpus/N/108-L-8.json"
+repo = "dev"
+
+[cases."108-L-R.12"]
+spec = "corpus/N/108-L-R.12.json"
+repo = "dev"
+
+[cases."111-R1.1"]
+spec = "corpus/N/111-R1.1.json"
+repo = "dev"
+
+[cases."111-R1.2"]
+spec = "corpus/N/111-R1.2.json"
+repo = "dev"
+
+[cases."111-R1.3"]
+spec = "corpus/N/111-R1.3.json"
+repo = "dev"
+
+[cases."111-S-1"]
+spec = "corpus/N/111-S-1.json"
+repo = "dev"
+
+[cases."111-S-2"]
+spec = "corpus/N/111-S-2.json"
+repo = "dev"
+
+[cases."117-R1.13"]
+spec = "corpus/N/117-R1.13.json"
+repo = "dev"
+
+[cases."127-DP-5"]
+spec = "corpus/N/127-DP-5.json"
+repo = "dev"
+
+[cases."58-SR-6"]
+spec = "corpus/N/58-SR-6.json"
+repo = "dev"
+
+[cases."117-R1.1"]
+spec = "corpus/X/117-R1.1.json"
+repo = "dev"
+
+[cases."117-R1.16"]
+spec = "corpus/X/117-R1.16.json"
+repo = "dev"
+
+[cases."117-R1.2"]
+spec = "corpus/X/117-R1.2.json"
+repo = "dev"
+
+[cases."117-R1.3"]
+spec = "corpus/X/117-R1.3.json"
+repo = "dev"
+
+[cases."117-R1.4"]
+spec = "corpus/X/117-R1.4.json"
+repo = "dev"
+
+[cases."117-R1.5"]
+spec = "corpus/X/117-R1.5.json"
+repo = "dev"
+
+[cases."117-R1.8"]
+spec = "corpus/X/117-R1.8.json"
+repo = "dev"
+
+[cases."127-DP-1"]
+spec = "corpus/X/127-DP-1.json"
+repo = "dev"
+
+[cases."127-R1.1"]
+spec = "corpus/X/127-R1.1.json"
+repo = "dev"
+
+[cases."127-R1.6"]
+spec = "corpus/X/127-R1.6.json"
+repo = "dev"
+
+# --- S: cases.json holds the pin, briefs/<id>.md the prose and its recorded
+# prompt_sha256. 32-RS1 is a review task with no recorded solution commit,
+# so it carries no reference pin -- exactly as cases.json records it. ---
+[cases."32-RS1"]
+route = "S"
+kind = "review"
+repo = "agent"
+base = "65f3dd526527510feb3e8811d7b7530641b2c8fc"
+brief_file = "briefs/32-RS1.md"
+brief_sha256 = "18f4b966854b656d324df96777e8da40dd1158dcdad5dbcff263565d0fd55b17"
+visible = { runner = "astrid-s", selectors = ["--task", "32-RS1"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "32-RS1", "--hidden"] }
+title = "Review the machine contract before downstream work"
+plan = 32
+proof = "https://github.com/banodoco/astrid-dev/issues/4087#issuecomment-7650964473"
+
+[cases."38-L7"]
+route = "S"
+kind = "implementation"
+repo = "runtime"
+base = "6887d5ffa3791ea2751a3b3cac453f561c82bd47"
+reference = "054a9fa945858d4488c04fd608977aed12948ff0"
+brief_file = "briefs/38-L7.md"
+brief_sha256 = "b34919c5fc780fb57ac73846c19fe4968dcea5cba0a1f6b963a099453e6f95b5"
+visible = { runner = "astrid-s", selectors = ["--task", "38-L7"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "38-L7", "--hidden"] }
+title = "Deliver original Linux pack-host launch evidence"
+plan = 38
+proof = "https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7648565456"
+
+[cases."38-RS1a"]
+route = "S"
+kind = "review"
+repo = "runtime"
+base = "1b6efbd4914fc3dc0161b890981a366db86ac05e"
+reference = "054a9fa945858d4488c04fd608977aed12948ff0"
+brief_file = "briefs/38-RS1a.md"
+brief_sha256 = "66ecbe112dbf991d37d4bde941e85795424d86890a467fc0b6b192d6b1e60b3c"
+visible = { runner = "astrid-s", selectors = ["--task", "38-RS1a"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "38-RS1a", "--hidden"] }
+title = "Review the Linux launch interface and its consumer"
+plan = 38
+proof = "https://github.com/banodoco/astrid-dev/issues/2693#issuecomment-7649411523"
+
+[cases."CS-16.1"]
+route = "S"
+kind = "integration"
+repo = "agent"
+base = "faf6e35c831f903a8d56bc521810deb1a2acf2f0"
+reference = "e1d03f694d7f7cdcaeeb59862c7f4831369a172a"
+brief_file = "briefs/CS-16.1.md"
+brief_sha256 = "03eff6bfb0975ceec6775cb4053cdeaeddc32c5bf99655f21b14be0559d59d54"
+visible = { runner = "astrid-s", selectors = ["--task", "CS-16.1"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "CS-16.1", "--hidden"] }
+title = "Resolve runner conflicts and preserve selector routing"
+plan = 116
+proof = "https://github.com/banodoco/astrid-dev/issues/2825#issuecomment-7655705050"
+
+[cases."ID-2"]
+route = "S"
+kind = "implementation"
+repo = "agent"
+base = "d7f95abfbe240e242c8312ebdb1864c331fcd2a0"
+reference = "84e4163bb6e5ae426ab2ebb8650185fd8d457135"
+brief_file = "briefs/ID-2.md"
+brief_sha256 = "10614b5d3123125d504d9a5f19e27c40982db7ec98ad9aeb68cc0fd42179ed0f"
+visible = { runner = "astrid-s", selectors = ["--task", "ID-2"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "ID-2", "--hidden"] }
+title = "Reject invalid H3 output before staging or side effects"
+plan = 70
+proof = "https://github.com/banodoco/astrid-dev/issues/2824#issuecomment-7655348647"
+
+[cases."MAN-1"]
+route = "S"
+kind = "implementation"
+repo = "agent"
+base = "4f338e9ad39fa5b5a604b138cfec68587c3d4382"
+reference = "089d265c89709eecf888e52f187d89c6b29360e4"
+brief_file = "briefs/MAN-1.md"
+brief_sha256 = "7b459974f38ed3b81133bd495766fcab199d9bc14b3e7ebaf35ee4f203d3320c"
+visible = { runner = "astrid-s", selectors = ["--task", "MAN-1"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "MAN-1", "--hidden"] }
+title = "Restore default H3 requirements without a build"
+plan = 70
+proof = "https://github.com/banodoco/astrid-dev/issues/2824#issuecomment-7656928208"
+
+[cases."OCD-4"]
+route = "S"
+kind = "design"
+repo = "dev"
+base = "85d1b241b175f3dec332d99b70124a06fe67d8bb"
+reference = "56d129c8c1e4d6645c786c37847e22977ce85006"
+brief_file = "briefs/OCD-4.md"
+brief_sha256 = "433cfca721ec9e283033688aa796636e799fc58119cc14ce0de9afad4366c276"
+visible = { runner = "astrid-s", selectors = ["--task", "OCD-4"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "OCD-4", "--hidden"] }
+title = "Define a declarative producer contract for the open timeline"
+plan = 129
+proof = "https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7643927028"
+
+[cases."R1.3"]
+route = "S"
+kind = "offline repair"
+repo = "agent"
+base = "0fe6d1f3be32edcf1f0fee508f23a474c9aea69b"
+reference = "d34327d2afee2b6051b539074d2d6aeb50fa2abe"
+brief_file = "briefs/R1.3.md"
+brief_sha256 = "b848bb1cdbddbdcbf3ace2e91530a277d74a19e211c34e7e9ffc5c9a3ca41bc0"
+visible = { runner = "astrid-s", selectors = ["--task", "R1.3"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "R1.3", "--hidden"] }
+title = "Recover ambiguous submissions without charging twice"
+plan = 32
+proof = "https://github.com/banodoco/astrid-dev/issues/4087#issuecomment-7661186752"
+
+[cases."R18-1"]
+route = "S"
+kind = "implementation"
+repo = "agent"
+base = "895d941de01a5443f1d8098fb32e0e41a144511d"
+reference = "65f3dd526527510feb3e8811d7b7530641b2c8fc"
+brief_file = "briefs/R18-1.md"
+brief_sha256 = "04ef7f808d4094734d751778e5de893c0ad80740f2d2fa8d0b7a3c8c6384b1a1"
+visible = { runner = "astrid-s", selectors = ["--task", "R18-1"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "R18-1", "--hidden"] }
+title = "Version the machine contract and preserve v1 drivers"
+plan = 32
+proof = "https://github.com/banodoco/astrid-dev/issues/4087#issuecomment-7650849744"
+
+[cases."R18-6"]
+route = "S"
+kind = "implementation"
+repo = "agent"
+base = "c3cb8992b887c71229744c0e4a9e1353121bfcf0"
+reference = "53ca3b93fc8b3185a51012d87fda9d4df4a92d65"
+brief_file = "briefs/R18-6.md"
+brief_sha256 = "8341fc1d3ed54441cc2420feca5c5719d2430fcadb2229203b749c5abecfb60d"
+visible = { runner = "astrid-s", selectors = ["--task", "R18-6"] }
+hidden = { runner = "astrid-s", selectors = ["--task", "R18-6", "--hidden"] }
+title = "Bind paid calls to a trusted approval and prevent double charges"
+plan = 32
+proof = "https://github.com/banodoco/astrid-dev/issues/4087#issuecomment-7656810329"
