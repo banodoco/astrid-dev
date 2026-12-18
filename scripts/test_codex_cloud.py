@@ -400,6 +400,66 @@ class AstridCloudTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("Unknown profile", result.stderr)
 
+    # `python3 -m venv` needs the distribution's python3-venv package, which a
+    # fresh Ubuntu 24.04 image does not install, so it exits 1. These stand-ins
+    # reproduce that host: a python3 whose `venv` fails and a uv that writes the
+    # environment the way the real one does.
+    UBUNTU_PYTHON3 = "#!/bin/sh\nexit 1\n"
+    DISTRO_PYTHON3 = (
+        "#!/bin/sh\n"
+        'if [ "$1" = -m ] && [ "$2" = venv ]; then\n'
+        "  for dir; do :; done\n"
+        '  mkdir -p "$dir/bin"\n'
+        '  : > "$dir/bin/python3"\n'
+        "fi\n"
+    )
+    FAKE_UV = (
+        "#!/bin/sh\n"
+        "for dir; do :; done\n"
+        'mkdir -p "$dir/bin"\n'
+        'printf "#!/bin/sh\\nexit 0\\n" > "$dir/bin/python3"\n'
+        'chmod +x "$dir/bin/python3"\n'
+        ': > "$dir/bin/activate"\n'
+    )
+
+    def _setup_venv(self, tools, target):
+        bin = self.root / "bin"
+        bin.mkdir(exist_ok=True)
+        for name, body in tools.items():
+            (bin / name).write_text(body)
+            (bin / name).chmod(0o755)
+        helper = ENV / "dev/venv.sh"
+        script = f'source "{helper}"\nensure_python_venv "{target}"\n'
+        return subprocess.run(
+            ["bash", "-c", script],
+            env={"PATH": f"{bin}:/usr/bin:/bin", "HOME": str(self.root)},
+            capture_output=True,
+            text=True,
+        )
+
+    def test_venv_setup_survives_a_host_without_python3_venv(self):
+        """A fresh Ubuntu 24.04 host has no python3-venv, so `python3 -m venv`
+        exits 1; setup must still build the environment, using uv."""
+        target = self.root / "otto-pinned"
+        result = self._setup_venv({"python3": self.UBUNTU_PYTHON3, "uv": self.FAKE_UV}, target)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((target / "bin/python3").is_file())
+        self.assertTrue((target / "bin/activate").is_file())
+
+    def test_venv_setup_falls_back_to_the_distribution_python(self):
+        """A host with no uv and a usable python3-venv still builds the venv."""
+        target = self.root / "otto-pinned"
+        result = self._setup_venv({"python3": self.DISTRO_PYTHON3}, target)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((target / "bin/python3").is_file())
+
+    def test_venv_setup_reports_a_host_it_cannot_use(self):
+        """With neither uv nor python3-venv the failure names the fix."""
+        target = self.root / "otto-pinned"
+        result = self._setup_venv({"python3": self.UBUNTU_PYTHON3}, target)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("python3-venv", result.stderr)
+
     def test_installed_cli_uses_saved_physical_path(self):
         selected = self._make_current()
         base = self.root / "installed"
