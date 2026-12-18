@@ -197,17 +197,23 @@ VIEWS = (
          ((Path(target).with_suffix("") / "*.md").as_posix(),),
          target, lambda root, target=target: _agent_index(root, target), "workstreams")
     for target in ROLE_INDEX_TARGETS
-) + tuple(
-    View(f"shared-workstream-index-{Path(target).stem}",
-         (f"{AGENT_SOURCE_ROOT}/shared/workstreams/*.md",), target,
-         lambda root, target=target: _agent_index(root, target, shared=True), "shared-workstreams")
-    for target in ROLE_INDEX_TARGETS
-) + (
-    View("shared-workstream-index", (f"{AGENT_SOURCE_ROOT}/shared/workstreams/*.md",), f"{AGENT_SOURCE_ROOT}/README.md",
-         lambda root: _agent_index(root, f"{AGENT_SOURCE_ROOT}/README.md"), "shared-workstreams"),
 ) + tuple(View(f"strategy-{version}", (f"{RELEASES}/*.md", f"{PROJECTS}/*/plan.md", f"{PROJECTS}/priority.md"), "strategy.md",
                lambda root, version=version: _strategy(root, version), f"strategy-{version}")
           for version in [*(f"0.{n}" for n in range(1, 10)), "1.0"])
+
+
+def otto_index_views(root: Path) -> tuple[_OttoView, ...]:
+    """Otto's built-in agent indexes for every target Dev declares no copy of.
+
+    Otto owns the shared-workstream indexes outright: its declaration reads both
+    the role and shared folders, so Dev keeps no rival copy. Return the built-ins
+    Dev does not declare so its own sync, check and preflight still cover them.
+    """
+    from agent_documents import skill_config_for_root
+    declared = {view.name for view in VIEWS}
+    indexes, _ = _otto_views.workstream_index_views(
+        Path(root), skill_config_for_root(root), marker_prefix=MARKER_PREFIX)
+    return tuple(view for view in indexes if view.name not in declared)
 
 
 def check_view(view: _OttoView, root: Path) -> list[str]:
@@ -352,6 +358,7 @@ def release_carry_views(root: Path) -> tuple[_OttoView, ...]:
 
 
 def views_for(root: Path) -> tuple[tuple[_OttoView, ...], list[str]]:
-    """The declared views plus the shared-block copies found under `root`, and any block errors."""
+    """Dev's declared views, Otto's agent indexes, the shared-block copies and any block errors."""
     found, errors = block_views(root)
-    return tuple(VIEWS) + found + release_carry_views(root), [*errors, *agent_index_errors(root, found)]
+    return (tuple(VIEWS) + otto_index_views(root) + found + release_carry_views(root),
+            [*errors, *agent_index_errors(root, found)])
