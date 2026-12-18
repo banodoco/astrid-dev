@@ -2,14 +2,18 @@
 
 **Project:** Release 17 friction sweep
 **Goal:** Existing advertised creative journeys work dependably: eliminate reproducible bounded failures, and route deeper causes to the right owner without patching symptoms.
-**Status:** active
+**Status:** done
 **Owner:** core-orchestrator
-**Estimate:** TBD
-**Waiting on:** Release 16 completion and hardening lane launch.
+**Estimate:** None left.
+**Waiting on:** —
 
 **Vision role:** Foundational enabler — reliable everyday product journeys.
 
 **Template:** sweep
+
+## Release 17 closeout
+
+Complete. The owner's [Release 17 publication ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7854644710) (18 Dec 2026) closed the release with the sweep listed in it: all 16 rows, both review rounds included, landed with their merged SHA and READY-PROOF and are in `release/17/main`. Frictions found after the freeze are filed through [Follow-up](../../agent/shared/workstreams/follow-up.md), and a still-broken supported journey stays a Plan 124 gate rather than a new sweep row.
 
 ## Outcome and scope
 
