@@ -2044,9 +2044,16 @@ def _dev_legacy_merge(ctx, row):
     # own main or this release's main also counts as merged.
     own = ["main"] + ([f"release/{ctx.release}/main"] if isinstance(ctx.release, int) else [])
     earlier = [name for name in own + earlier]
+    targets = [(repository, [branch] + [b for b in earlier if b != branch])
+               for repository, branch in pairs.items()]
+    workspace_repo = ctx.repository.casefold()
+    if workspace_repo not in pairs:
+        # Records-only cards in a multi-repository plan merge straight to this
+        # workspace's main even when the brief lists only product plan branches.
+        targets.append((workspace_repo, ["main"]))
     tips = {}
     for label, sha in candidates:
-        for repository, branch in pairs.items():
+        for repository, branches in targets:
             if label and repository != _DEV_LEGACY_REPOSITORIES[label]:
                 continue
             try:
@@ -2056,7 +2063,7 @@ def _dev_legacy_merge(ctx, row):
             full = commit.get("sha") if isinstance(commit, dict) else None
             if not (isinstance(full, str) and _DEV_SHA.fullmatch(full) and full.startswith(sha)):
                 continue
-            for name in [branch] + [b for b in earlier if b != branch]:
+            for name in branches:
                 if (repository, name) not in tips:
                     try:
                         ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(name, safe='/')}")
