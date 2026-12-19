@@ -64,6 +64,16 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Trust scope (Plan 78).** Local project-pack code is the creator's own and stays trusted build source. This lane adds no sandbox, provenance tier or silence; it removes ceremony rather than checks. Isolation and new grants stay with Plan 15 and the reviewed bridge.
 - **Witness, not a lane product.** The joined [Molten demo](../../../docs/proposals/molten-03-witness.md) is a qualification witness on a pinned tuple, not a second product implementation. No aggregate F/M percentage is claimed.
 
+## Owner amendments (19 Dec 2026)
+
+The founder's three amendments fix the human/writer and panel/tool semantics this lane witnesses; each plan carries its own copy at `## Owner amendments (19 Dec 2026)`. Where they differ they supersede the looser wording in the plan pages. This is recorded, not launched: the lane stays `prepared` and the gate below is unchanged.
+
+1. **Plan 24 — two-state panels and Full Screen.** A panel is `hidden` (live instance and state preserved) or `removed` (instance destroyed); Full Screen hides every sibling panel and, on exit, restores only the siblings it hid. Multiple side-by-side live video players plus conversational layout operations (*"show me that full screen"*, *"put takes A and B side by side"*) are the primary witness, absorbing the minimal conversational layout control from Plan 46. A persistent mounted portal/slot registry, decoupled from React layout topology, keeps `<video>` decoders and gestures alive across moves and Full Screen.
+2. **Plan 41 — unwelded host, one-step loop.** A compatible tool hot-swaps with zero App bundle coupling, App re-render or App restart; the normal loop is `edit → verify → atomic swap` with automatic rollback on crash, inside existing grants. Heavy ceremony triggers only when a tool requests a brand-new capability or permission. Each activation carries a generation-scoped `AbortSignal`/token that disposes stale listeners and timers and rejects late callbacks. The R19 witness is one trusted-local Plan 78 witness; hosted delivery (Plans 101/47) and the Plan 15 execution-elevation paths defer to Release 20.
+3. **Plan 76 — human precedence (the consumed co-editing seam).** When a human is editing, or finishes first, and an overlapping agent edit arrives, the human always wins and Runtime answers the agent `superseded_by_human`; an agent race never shows the human a conflict bar. The frozen `106 → 100` contract seam, the no-split-write-path rule and the atomic R20 `130 + 102` cutover are recorded in [Release 19's Rulings](../../19.md#rulings).
+
+**Cross-plan ruling.** Layout, Timeline and Tool each own a separate undo stack, so `Cmd+Z` on an agent timeline edit never exits Full Screen or resurrects a broken tool; the canonical statement is in [Release 19's Rulings](../../19.md#rulings).
+
 ## Context
 
 - [Molten 0.3 witness](../../../docs/proposals/molten-03-witness.md) is the acceptance target. The [strategy 0.3 aim](../../../strategy.md) remains broader than this single witness.
