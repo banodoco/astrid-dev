@@ -12,7 +12,7 @@
 
 **Estimate:** Provisional 15–25 human engineering days (3–5 five-day weeks; central estimate 20) for product edit-provider cutover and qualification. Replaces the prior 30–60 day estimate: the production Rust+WASM core is built here as `TE-3a` over Plan 129's open format specification, schema and conformance corpus; see [Shared end-state and ownership](../129-open-creative-documents/end-state.md).
 
-**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted semantic engine and conformance artifacts; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope review and release base; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
+**Waiting on:** Plan 100's reviewed authoring seam; Plan 129's accepted open format specification, schema, conformance corpus and Python reference oracle; Plan 130's reviewed mapping and staged integration candidate for cutover; independent scope review and release base; pin accepted Plans 63/75/76/77/89 and Plan 88 reference.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 

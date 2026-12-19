@@ -8,7 +8,7 @@
 
 **Owner:** Unassigned
 
-**Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the shared engine in Plan 129 and authoritative edit cutover in Plan 102. See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
+**Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the open format spec and conformance oracle in Plan 129 and the Rust+WASM production core and authoritative edit cutover in Plan 102 (Release 20). See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
 **Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and an agreed Release 19 base.
 
@@ -38,7 +38,7 @@ Pin the accepted Plan 129 artifacts and actual integrated Astrid tuple; inventor
 
 ## Interfaces and handoff
 
-Consumes exact independent specification/grammar, supported profiles, semantic engine/bindings, reference parser/validator/formatter/edit tools, renderer/adapter boundary, conformance corpus and compatibility reports from Plan 129. Provides the approved mapping and staged migration/adapter candidate to Plan 102; consumes its authoritative commit and preview parity receipt (TE-5) before AOT-6. Share one integrated baseline and review rather than count integration twice. Consumes the actual Astrid Runtime/Agent/App/schema and pack revisions, current supported behavior and Plan 100/102/125/126/128 handoffs. Produces source-linked inventory and migration mapping, versioned conversion and compatibility tools, host resource resolver and renderer adapters, supported integrated candidate, data-preservation and rollback evidence, and a retirement ledger. Preserve one authoritative workspace writer. Product repository landing, release qualification and old-path removal require their separately authorized routes.
+Consumes exact independent specification/grammar, supported profiles, Python reference parser/validator/formatter/oracle tools, renderer/adapter boundary, conformance corpus and compatibility reports from Plan 129 (production Rust+WASM semantic core and bindings are built solely in Plan 102 TE-3a for Release 20). Provides the approved mapping and staged migration/adapter candidate to Plan 102; consumes its authoritative commit and preview parity receipt (TE-5) before AOT-6. Share one integrated baseline and review rather than count integration twice. Consumes the actual Astrid Runtime/Agent/App/schema and pack revisions, current supported behavior and Plan 100/102/125/126/128 handoffs. Produces source-linked inventory and migration mapping, versioned conversion and compatibility tools, host resource resolver and renderer adapters, supported integrated candidate, data-preservation and rollback evidence, and a retirement ledger. Preserve one authoritative workspace writer. Product repository landing, release qualification and old-path removal require their separately authorized routes.
 
 ## Completion
 

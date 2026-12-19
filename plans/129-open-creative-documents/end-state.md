@@ -119,7 +119,7 @@ Central breakdown (engineering days, indicative only):
 
 - **129 (55):** specification/model 8; parser/formatter/validator 8; timing/evaluation/operations 12; references/extension boundary 7; reference renderer/adapters 10; bindings/CLI 5; conformance/docs/examples 5.
 - **130 (40):** existing semantics/dependency mapping 5; conversion/migration 8; Python read/inspection integration 5; TypeScript read/editor representation integration 6; renderer adapters 5; Runtime persistence/revision representation 5; integrated migration/parity and representation retirement 6.
-- **102 (20):** authoritative commit integration 5; editing and optimistic preview routes 5; conflict/undo/recovery parity 4; performance qualification 3; duplicate operation retirement 3. Previous 30–60 day estimate reduced on the condition Plan 129 supplies a qualified reusable engine, not on an assumption Rust is automatically faster.
+- **102 (20):** authoritative commit integration 5; editing and optimistic preview routes 5; conflict/undo/recovery parity 4; performance qualification 3; duplicate operation retirement 3. Under Move A (19 Dec 2026), Plan 129 supplies the qualified spec, schema, conformance corpus and Python reference oracle rather than a separate runtime engine, and Plan 102 `TE-3a` (Release 20) builds the sole production Rust+WASM semantic core against those fixtures.
 
 | Useful milestone | Indicative cumulative human engineering days |
 | --- | ---: |
