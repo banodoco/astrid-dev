@@ -42,6 +42,8 @@ class DispatchIntegrationTests(unittest.TestCase):
         prs = []
 
         def local_command(*args, cwd=fixture.root):
+            if args[:3] == ("gh", "api", "--paginate") and "/pulls?" in args[3]:
+                return ""  # offline: the lane has no open progress PR yet
             if args[:2] == ("gh", "api") and args[2].endswith("/pulls") and "POST" in args:
                 prs.append(args)
                 return "https://example.invalid/pull/42"
