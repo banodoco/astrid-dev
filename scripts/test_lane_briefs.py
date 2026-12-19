@@ -1,4 +1,7 @@
 """Lane-brief check: one injected-failure test per contract §5 failure, and the real h3 brief passes."""
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from unittest import mock
@@ -129,6 +132,48 @@ class LaneBriefCheckTests(unittest.TestCase):
         entries = [entry for entry in checks.REGISTRY if entry.id == "lane-briefs"]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].trigger, "always")
+
+    def test_lane_release_targets_before_and_after_assignment(self):
+        import astrid_dev
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = "releases/16/briefs/alpha.md"
+            make_root(root, {
+                path: brief().replace("**State:**", "**Target release:** 20\n**State:**")
+                + "\n## Example\n**Target release:** 99\n",
+                "releases/targets/new-tools.md": "# Tools\n**Target release:** 20\n**Target release:** 21\n",
+            })
+            self.assertEqual(lane_errors(root), [])
+            self.assertEqual(list(checks._lane_brief_files(root)), [path])
+
+            def query(*args):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(astrid_dev.main(["lanes", "--json", *args], root=root), 0)
+                return json.loads(out.getvalue())
+
+            existing, proposed = query("--targeted-release", "20")
+            self.assertEqual(existing["target_releases"], [20])
+            self.assertEqual(existing["releases"], [16])
+            self.assertEqual(proposed["lane"], "new-tools")
+            self.assertEqual(proposed["releases"], [])
+            self.assertEqual(query("--release", "20"), [])
+            self.assertEqual(query("--release", "16", "--target-release", "20"), [existing])
+            self.assertEqual(query("--target-release", "21"), [proposed])
+
+    def test_lane_target_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_root(root, {
+                "releases/16/briefs/alpha.md": brief().replace("**State:**", "**Target release:** TBD\n**State:**"),
+                "releases/targets/alpha.md": "**Target release:** 20\n**Target release:** 20\n",
+                "releases/targets/beta.md": "**Releases:** 16\n**Go:** Pending\n",
+            })
+            errors = lane_errors(root)
+            for message in ("positive release number", "duplicate **Target release:**", "already has a brief",
+                            "add a **Target release:**", "delivery fields"):
+                assert_reports(self, errors, (message,))
 
     def test_valid_fixture_passes(self):
         with tempfile.TemporaryDirectory() as directory:
