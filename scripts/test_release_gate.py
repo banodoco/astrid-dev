@@ -84,7 +84,9 @@ class ApprovalTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, value.encode("utf-8") if isinstance(value, str) else json.dumps(value))
 
         out, err = io.StringIO(), io.StringIO()
-        with patch("release_gate.subprocess.run", side_effect=run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (patch("release_gate.subprocess.run", side_effect=run),
+              patch("release_gate._unresolved_contributions", return_value=[]),
+              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
             result = release_gate.main(["approval", "--repo", "banodoco/astrid-dev", "--pr", str(pr), "--release", "16", "--owner", "peteromallet"])
         self.assertEqual(result, expected)
         if expected:
@@ -191,3 +193,39 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(out.getvalue(), "")
         self.assertIn("approval refused", err.getvalue())
+
+
+class ContributionGateTests(unittest.TestCase):
+    """Publication is refused while a miscellaneous release contribution is unresolved."""
+
+    class Request:
+        def __init__(self, sender, id, state):
+            self.post = type("Post", (), {"sender": sender, "id": id})()
+            self.state = state
+
+    def test_a_release_with_nothing_owed_publication_proceeds(self):
+        self.assertEqual(release_gate.refuse_unresolved_contributions(16, find=lambda release: []), None)
+
+    def test_an_unresolved_contribution_refuses_publication(self):
+        open_ones = [self.Request("fix-session", 5082, "pushed")]
+        with self.assertRaisesRegex(release_gate.Refused,
+                                    r"release 16 has 1 unresolved contribution\(s\): "
+                                    r"fix-session REQUEST 5082 \(pushed\)"):
+            release_gate.refuse_unresolved_contributions(16, find=lambda release: open_ones)
+
+    def test_an_unknown_repository_is_named_in_the_refusal(self):
+        open_ones = [self.Request("fix-session", 5082, "landed"), self.Request("app-intro-mockup", 5083, "placed")]
+        with self.assertRaisesRegex(release_gate.Refused, r"2 unresolved contribution\(s\): .*app-intro-mockup REQUEST 5083"):
+            release_gate.refuse_unresolved_contributions(16, find=lambda release: open_ones)
+
+    def test_main_refuses_publication_when_a_contribution_is_unresolved(self):
+        out, err = io.StringIO(), io.StringIO()
+        open_ones = [self.Request("fix-session", 5082, "PR open")]
+        with (patch("release_gate.approval", return_value="deadbeef"),
+              patch("release_gate._unresolved_contributions", return_value=open_ones),
+              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
+            result = release_gate.main(["approval", "--repo", "banodoco/astrid-dev", "--pr", "42",
+                                        "--release", "16", "--owner", "peteromallet"])
+        self.assertEqual(result, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("approval refused: release 16 has 1 unresolved contribution(s)", err.getvalue())

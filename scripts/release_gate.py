@@ -1,9 +1,11 @@
-"""Read-only account approval gate for a merged Final release PR."""
+"""Read-only account approval gate for a merged Final release PR, and the contribution check its
+publication step runs: no release publishes while a miscellaneous contribution is unresolved."""
 import argparse
 import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from otto.markdown import key_value_lines
 
@@ -95,6 +97,26 @@ def approval(repo, pr, release, owner):
     return merged
 
 
+def _unresolved_contributions(release):
+    """The release's unresolved contributions, read from its Lead board."""
+    import release_contributions
+    return release_contributions.unresolved(release, root=Path(__file__).resolve().parents[1])
+
+
+def refuse_unresolved_contributions(release, find=None):
+    """Refuse publication while any miscellaneous release contribution is unresolved.
+
+    [Release step 11] asks the owner for the go only once every contribution has landed, been
+    carried or been declined; a request that still owes a step, or that names a repository the
+    readers cannot look in, is unresolved. Fails closed: a reader error propagates to the caller.
+    """
+    open_ones = (find or _unresolved_contributions)(release)
+    if open_ones:
+        named = "; ".join(f"{request.post.sender} REQUEST {request.post.id} ({request.state})"
+                          for request in open_ones)
+        raise Refused(f"release {release} has {len(open_ones)} unresolved contribution(s): {named}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -108,7 +130,9 @@ def main(argv=None):
             or not re.fullmatch(r"[A-Za-z0-9-]+", args.owner) or min(args.pr, args.release) < 1):
         parser.error("invalid repository, owner, PR or release")
     try:
-        print(approval(args.repo, args.pr, args.release, args.owner))
+        merged = approval(args.repo, args.pr, args.release, args.owner)
+        refuse_unresolved_contributions(args.release)
+        print(merged)
     except (Refused, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"approval refused: {exc}", file=sys.stderr)
         return 1

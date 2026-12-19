@@ -42,7 +42,7 @@ Preparing reads and records: it starts no plan, cuts no release or plan branch, 
 
 ## Completion
 
-The owner has approved the Included plans pull request, or sent it back with reasons. Every carried entry, open `release:<N>` issue and open pull request has a disposition. Every research report is on `main`. Every included plan's records match the locked scope; lane briefs are prepared or the owner chose no lanes.
+The owner has approved the Included plans pull request, or sent it back with reasons. Every carried entry, open `release:<N>` issue and open pull request has a disposition. Every research report is on `main`. Every included plan's records match the locked scope; lane briefs are prepared or the owner chose no lanes. Every release also names a standing contributions home — the REQUESTs on its Lead board ([`release contributions <N>`](release.md#track-release-contributions)), or, when it runs a sweep, that sweep's items board — and assigns it to an active lane (`fixes`, or the sweep's own lane) before any lane starts, so [every contribution has an owner from its first push](release.md#track-release-contributions).
 
 ## Decide what can start early
 
