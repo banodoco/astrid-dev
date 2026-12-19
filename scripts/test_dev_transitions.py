@@ -642,6 +642,64 @@ class DevCutContainsTests(unittest.TestCase):
             self.assertFalse(self.contains(self.CUT, status)[0])
 
 
+class DevLegacyWorkspaceMainTests(unittest.TestCase):
+    """Records-only cards on workspace main count done when the brief lists only product branches."""
+
+    RECORDS = "3" * 40
+    ELSEWHERE = "4" * 40
+    MAIN_TIP = "9" * 40
+
+    def run_legacy(self, progress):
+        import otto_dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(
+            release=18,
+            number=135,
+            repository="banodoco/astrid-dev",
+            branch_record="astrid-agent: `release/18/plan-135`; astrid-runtime: `release/18/plan-135`",
+        )
+        row = SimpleNamespace(progress=progress)
+
+        def api(method, path):
+            if path == f"/repos/banodoco/astrid-dev/commits/{self.RECORDS}":
+                return {"sha": self.RECORDS}
+            if path == f"/repos/banodoco/astrid-dev/commits/{self.ELSEWHERE}":
+                return {"sha": self.ELSEWHERE}
+            if path == "/repos/banodoco/astrid-dev/git/ref/heads/main":
+                return {"object": {"sha": self.MAIN_TIP}}
+            if path == f"/repos/banodoco/astrid-dev/compare/{self.RECORDS}...{self.MAIN_TIP}?per_page=1":
+                return {
+                    "status": "ahead",
+                    "base_commit": {"sha": self.RECORDS},
+                    "merge_base_commit": {"sha": self.RECORDS},
+                }
+            if path == f"/repos/banodoco/astrid-dev/compare/{self.ELSEWHERE}...{self.MAIN_TIP}?per_page=1":
+                return {
+                    "status": "diverged",
+                    "base_commit": {"sha": self.ELSEWHERE},
+                    "merge_base_commit": {"sha": "1" * 40},
+                }
+            raise ValueError(f"unexpected api call: {path}")
+
+        with mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            return otto_dev._dev_legacy_merge(ctx, row)
+
+    def test_records_commit_on_workspace_main_counts_without_dev_plan_branch(self):
+        progress = f"[x] done 13 Dec 2026 (checks recorded per row; Dev PR #4553 merged to main as {self.RECORDS})"
+        self.assertEqual(self.run_legacy(progress), self.RECORDS)
+
+    def test_records_commit_not_on_workspace_main_still_refuses(self):
+        progress = f"[x] done 13 Dec 2026 (Dev PR #4553 merged to main as {self.ELSEWHERE})"
+        with self.assertRaisesRegex(ValueError, "not on a recorded plan branch"):
+            self.run_legacy(progress)
+
+    def test_product_repo_label_does_not_match_workspace_main(self):
+        progress = f"[x] Agent {self.RECORDS}"
+        with self.assertRaisesRegex(ValueError, "not on a recorded plan branch"):
+            self.run_legacy(progress)
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
