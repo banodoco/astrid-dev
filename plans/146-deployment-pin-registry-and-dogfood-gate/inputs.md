@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — Owner has not yet confirmed Release 19 placement (`D1`). Next: owner confirms placement of these four unowned cards (`DP-1`..`DP-4`, split out from Release 18 folded rows Plan 133 `M9` [#5091](https://github.com/banodoco/astrid-dev/pull/5091), Plan 135 `I31` [#5092](https://github.com/banodoco/astrid-dev/pull/5092), and Plan 142 `PK-11` [#5093](https://github.com/banodoco/astrid-dev/pull/5093)) in [Release 19](../../releases/19.md).
+**Scope decision:** Accepted — Owner placed Plan 146 (`DP-1`..`DP-4`, split out from Release 18 folded rows Plan 133 `M9` [#5091](https://github.com/banodoco/astrid-dev/pull/5091), Plan 135 `I31` [#5092](https://github.com/banodoco/astrid-dev/pull/5092), and Plan 142 `PK-11` [#5093](https://github.com/banodoco/astrid-dev/pull/5093)) in [Release 19](../../releases/19.md) on 19 Dec 2026.
 
 **Prior art:** Inspected Plans 133 (`modal_worker.py`, `baked_preparation.py`, `M7a`/`M9`), 90 (`generate requirements --apply DIGEST`), 68 (`Status: done`, `vibecomfy/node_packs/_install.py`, `comfy_core@cpu-runtime.json`), 25 (`resolve_runtime_data_root()`), 37 (`placement.py` coordination in Draft Release 19), 135 (`I3`/`I31`), and 142 (`PK-1`/`PK-11`). Reuse Plan 133's `object_info_sha256` binding, Plan 90's exact-plan verb, and Plan 25's runtime-data-root layout; do not build parallel schemes or touch folded Release 18 seams.
 
@@ -20,7 +20,7 @@
 
 ## Owner decisions
 
-- **D1 — Release 19 placement (open):** Confirm placement of Plan 146 in [Release 19](../../releases/19.md) (Draft) alongside [Plan 37](../37-generate-time-destination/plan.md) when Release 19 is scoped, and confirm `astrid/core/generation/placement.py` reservation between `DP-2` and Plan 37 before dispatch. Recommended: include in Release 19 (`releases/19.md` untouched until owner scope PR).
+- **Release 19 placement (`D1`, owner, 19 Dec 2026):** Included in [Release 19](../../releases/19.md) alongside [Plan 37](../37-generate-time-destination/plan.md). Coordinate `astrid/core/generation/placement.py` file reservation between `DP-2` and Plan 37 before Release 19 dispatch.
 
 ## Verified Snapshot & Upstream Origin Provenance (Opus R2 #1 / R3 #1 / R4 #1)
 
