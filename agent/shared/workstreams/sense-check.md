@@ -80,22 +80,23 @@ Use the [agent test runner](improve.md#agent-tests) on an isolated checkout with
 
 ## Tiered multi-lens sense check
 
-A release, or a multi-plan delivery package, is checked by several lenses, not one reading. Choose the lightest [complexity tier](#three-complexity-tiers) that covers the proposal, run that tier's [lenses](#the-six-lenses) on the Dev routes below, and land the findings under the proposal's `evidence/` by the [procedure](#procedure). A lens is a question with one verdict, not another gate: the [taste filter](#anti-bloat-taste-filter) keeps the ceremony down.
+A release, or a multi-plan delivery package, is checked by several lenses, not one reading. Choose the lightest [complexity tier](#three-complexity-tiers) that covers the proposal, run that tier's [lenses](#the-seven-lenses) on the Dev routes below, and land the findings under the proposal's `evidence/` by the [procedure](#procedure). A lens is a question with one verdict, not another gate: the [taste filter](#anti-bloat-taste-filter) keeps the ceremony down.
 
 ### Three complexity tiers
 
 | Tier | Applies to | Lenses |
 | --- | --- | --- |
 | **Tier 1 · scoped / reversible** | One plan, or a small reversible package inside a single surface | 1, 3 |
-| **Tier 2 · load-bearing / multi-plan** | A contract, data model, shared interface, cross-repository order, or a package spanning plans | 1–5 |
-| **Tier 3 · whole release / architectural inflection** | A release's Included plans, or a change that resets the architecture | 1–6, ending at the [convergence gate](#convergence-gate-tier-3) |
+| **Tier 2 · load-bearing / multi-plan** | A contract, data model, shared interface, cross-repository order, or a package spanning plans | 0–5 |
+| **Tier 3 · whole release / architectural inflection** | A release's Included plans, or a change that resets the architecture | 0–6, ending at the [convergence gate](#convergence-gate-tier-3) |
 
 The tier judges blast radius, not size: a one-line change to a shared interface is Tier 2. The planner or incoming Lead records the tier, and why, in one line with the proposal.
 
-### The six lenses
+### The seven lenses
 
 Run each lens on a Dev route ([run contract](../run-contract.md#routing-and-bindings)); record the route with the report, and take the lightest route that carries the judgment. Routes are labels here, never model ids.
 
+0. **Vision and strategy alignment.** (`plan_judgment`) Read `vision/README.md`, its `principles/`, `pillars/` and `gaps/`, and `strategy.md` alongside the release or plan draft. Surface contradictions with stated principles, missing high-leverage gaps, milestone or kind mismatches, and vision documents a new ruling leaves stale. Required on Tier 2 (for the relevant gaps and principles) and Tier 3 (a full release check before the scope is locked).
 1. **Codebase reality and technical fidelity.** (`plan_judgment`) Does the proposal match the code as it stands? Read every claim in the live checkout: the file, its callers, its migration or its fixture.
 2. **Cross-plan seams and execution sequencing.** (`plan_judgment`) Where do these plans share files, machines, capacity or order? Name every hot-path file and its reserved writer, and every wait with the input, shared write or decision it protects.
 3. **Anti-caution and anti-ceremony.** (`plan_judgment`) What gate, abstraction, migration or test is being added that the outcome does not need? Cut it, or justify it in one line.
