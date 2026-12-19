@@ -191,7 +191,7 @@ Release 17's open Plans 38, 121, 63, 09, 94 and 122, the H3 and dependable lanes
 
 | Card | Free or held | Holder | Exit |
 | --- | --- | --- | --- |
-| AG-1 | held | `ci.yml`: Plan 63 (fast-checks step), Plan 38 (E1) | the `ci.yml` split agreed on #2686, else Release 17's freeze |
+| AG-1 | free — hold lifted | merged 13 Dec 2026 at `92c6e5335` | #2686 split agreed for `release/18/*`; hold lifted by R167 (19 Dec 2026) |
 | AG-1d, AG-2, AG-A1d | free | — | — |
 | AG-P1 | split; installer part held | installer tests: Plan 09 | Release 17's freeze |
 | AG-P1a to AG-P1f, AG-P2, AG-P2a, AG-P2b | free | — | — |

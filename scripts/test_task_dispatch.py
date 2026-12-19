@@ -1984,6 +1984,63 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["skipped"], "progress" in report), ([], False))
         progress_pr.assert_not_called()
 
+    def progress_github(self):
+        """A `command` stand-in for the real `progress_pr`: a tiny GitHub holding the lane's open
+        PRs, and no real git (every non-`gh` command is a no-op string)."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        github = {"open": [], "next": 900, "calls": []}
+
+        def command(*argv, cwd=None):
+            github["calls"].append(list(argv))
+            if argv[:2] != ("gh", "api"):
+                return ""
+            if "--paginate" in argv:
+                return "\n".join(f"{pr['number']}\t{pr['ref']}\t{pr['url']}" for pr in github["open"])
+            if argv[2] == f"repos/{repo}/pulls":
+                github["next"] += 1
+                head = next(a.split("=", 1)[1] for a in argv if a.startswith("head="))
+                url = f"https://github.com/{repo}/pull/{github['next']}"
+                github["open"].append({"number": github["next"], "ref": head, "url": url})
+                return url
+            self.fail(f"unexpected request {argv}")
+
+        return github, command
+
+    def test_repeated_progress_passes_keep_one_open_pr_per_lane(self):
+        """Each claim pass used to open a fresh `progress/<lane>-<hex>` PR, so main advancing made the
+        older ones dirty and they piled up. A lane's existing open progress PR is now reused: the
+        pass bases its record on that PR's own head and advances it in place."""
+        github, command = self.progress_github()
+        with patch.object(d, "command", side_effect=command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            first = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+            branch = github["open"][0]["ref"]
+            second = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+        self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
+        self.assertEqual([pr["ref"] for pr in github["open"]], [branch])
+        self.assertEqual(first, second, "the second pass reuses the lane's one open PR")
+        self.assertEqual(len(github["open"]), 1, "the lane keeps exactly one open progress PR")
+        posts = [c for c in github["calls"] if c[:2] == ["gh", "api"] and c[2].endswith("/pulls")]
+        self.assertEqual(len(posts), 1, "only the first pass opens a PR")
+        # The second pass fetched and based its commit on the open PR's own branch, then pushed it.
+        self.assertIn(["git", "fetch", "--quiet", "origin", f"refs/heads/{branch}"], github["calls"])
+        self.assertIn(["git", "switch", "--quiet", "-c", branch, "FETCH_HEAD"], github["calls"])
+
+    def test_a_lane_with_no_open_progress_pr_opens_one_branch_named_for_the_lane(self):
+        github, command = self.progress_github()
+        with patch.object(d, "command", side_effect=command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+        self.assertEqual(url, github["open"][0]["url"])
+        self.assertTrue(github["open"][0]["ref"].startswith(f"progress/{self.spec.lane}-"))
+        self.assertIn(["git", "switch", "-c", github["open"][0]["ref"]], github["calls"])
+
     def test_several_reserved_starts_run_in_one_pass(self):
         """Two claimed holders that never started both run in one pass. A third whose start is
         refused is skipped once, and the paths the first two reserve still hold for what follows."""
