@@ -11,7 +11,13 @@ def run(root, args):
             continue
         if args.release is not None and args.release not in item["releases"]:
             continue
-        rows.append({key: item[key] for key in ("lane", "state", "target_releases", "releases", "path")})
+        rows.append({
+            "lane": item["lane"],
+            "state": item["state"],
+            "target_releases": item["target_releases"],
+            "releases": item["releases"],
+            "path": item["path"],
+        })
     if args.json:
         print(json.dumps(rows, indent=2))
     else:
