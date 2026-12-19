@@ -188,6 +188,47 @@ class ContributionStateTests(unittest.TestCase):
         self.assertEqual(request.state, "PR open")
         self.assertIn(("astrid-agent", 760), request.prs)
 
+    def test_a_vibecomfy_contribution_tracks_its_pr_into_the_release(self):
+        # VibeComfy ships with the release through its pin, so its contributions are tracked like the
+        # product repositories': a `contribution:` block line and a PR (VibeComfy #241) into
+        # release/17/main. VibeComfy was missing from REPOSITORIES, so its PR was silently dropped.
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic", repo="VibeComfy"))
+        ruling = post(11, 200, LEAD, "RULING", "Placed.", reply_to="m-10")
+        branch = ("VibeComfy", "release/17/topic")
+        request = self.one([ask, ruling], Stub([branch], {"VibeComfy": [pr(241, "release/17/topic")]}))
+        self.assertEqual(set(request.branches), {branch})
+        self.assertEqual(request.unknown, set())
+        self.assertEqual((request.state, request.owner), ("PR open", "contributor"))
+        self.assertIn(("VibeComfy", 241), request.prs)
+        rendered = "\n".join(bi.render([request], NOW))
+        self.assertIn("VibeComfy release/17/topic 1a2b3c4d: pushed, no Branches row", rendered)
+        self.assertIn("VibeComfy#241 -> release/17/main: open", rendered)
+
+    def test_a_vibecomfy_pr_link_and_prose_name_read_as_the_same_repository(self):
+        # `banodoco/VibeComfy/pull/241` and the prose "VibeComfy `release/17/topic`" both name the
+        # repository, spelled as REPOSITORIES spells it, so the PR is looked for in VibeComfy.
+        ask = post(10, 300, "fix-session", "REQUEST",
+                   "Release contribution: VibeComfy `release/17/topic`, PR banodoco/VibeComfy/pull/241.")
+        request = self.one([ask], Stub([("VibeComfy", "release/17/topic")],
+                                       {"VibeComfy": [pr(241, "release/17/topic")]}))
+        self.assertIn(("VibeComfy", "release/17/topic"), request.branches)
+        self.assertIn(("VibeComfy", 241), request.prs)
+
+    def test_an_unknown_repository_is_reported_loudly_never_silently_dropped(self):
+        # astrid-pinokio is a workspace repository this script does not track. A contribution naming it
+        # is reported in the list and flagged for the Lead, and its branch is still shown, not dropped.
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic", repo="astrid-pinokio"))
+        request = self.one([ask])
+        self.assertEqual(request.unknown, {"astrid-pinokio"})
+        self.assertIn(("astrid-pinokio", "release/17/topic"), request.branches)
+        self.assertIn("  UNKNOWN REPOSITORY astrid-pinokio: not one of astrid-agent, astrid-runtime, "
+                      "astrid-app, VibeComfy; its PRs are not looked for (add it to release_contributions.py)",
+                      "\n".join(bi.render([request], NOW)))
+        self.assertEqual(bi.flags([request], NOW),
+                         ["CONTRIBUTION UNPLACED: fix-session REQUEST 10, 5.0 h with no Lead ruling",
+                          "CONTRIBUTION UNKNOWN REPOSITORY: astrid-pinokio (REQUEST 10) is not one of "
+                          "astrid-agent, astrid-runtime, astrid-app, VibeComfy; its PRs are not looked for"])
+
     def test_lead_flags_unplaced_after_an_hour_and_ready_when_ci_finished(self):
         early = post(10, 50, "fix-a", "REQUEST", block("release/17/a"))
         late = post(11, 120, "fix-b", "REQUEST", block("release/17/b"))

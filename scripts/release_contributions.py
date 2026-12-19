@@ -8,6 +8,8 @@ and who owes it. Nothing is typed in: the REQUEST, the Lead's replies and the PR
 
 A contribution leaks when nobody owns its next step; each state names an owner, and `task pulse`
 raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead.
+A contribution naming a repository outside `REPOSITORIES` is reported (`UNKNOWN REPOSITORY`), never
+silently dropped: its branches are listed with no PR looked for, and `task pulse` raises it for the Lead.
 """
 from __future__ import annotations
 
@@ -21,18 +23,24 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 OWNER = "banodoco"
-REPOSITORIES = ("astrid-agent", "astrid-runtime", "astrid-app")
-# Short names used in prose requests ("App `release/17/shots-panel`").
-_SHORT = {"agent": "astrid-agent", "runtime": "astrid-runtime", "app": "astrid-app"}
+REPOSITORIES = ("astrid-agent", "astrid-runtime", "astrid-app", "VibeComfy")
+# Short names a prose request may use ("App `release/17/shots-panel`"), and the repository each names.
+_SHORT = {"agent": "astrid-agent", "runtime": "astrid-runtime", "app": "astrid-app", "vibecomfy": "VibeComfy"}
+# Every name a post may use, casefolded, -> the repository `REPOSITORIES` spells it as. Built from the
+# two tables above, so a name added to `REPOSITORIES` is recognised everywhere the module reads text.
+_NAMES = {name.casefold(): name for name in REPOSITORIES}
+_NAMES.update(_SHORT)
+# One alternation over every name, longest first so `astrid-agent` is read before its `agent` short name.
+_ALTERNATION = "|".join(sorted(_NAMES, key=len, reverse=True))
 
 # The fixed block, one line per branch: `contribution: <repo> <branch> <sha> issues: #a #b`
 # (`bring-in:` in requests posted before the rename).
 BLOCK = re.compile(r"(?m)^(?:contribution|bring-in):[ \t]+(\S+)[ \t]+(\S+)[ \t]+([0-9a-fA-F]{7,40})(?:[ \t]+issues:[ \t]*(.*))?$")
 _BRANCH = r"((?:release/\d+|claude|fix|feat|docs)/[A-Za-z0-9._/-]+)"
 # Prose: a repository name, optionally "and <other>", then a backticked branch.
-_PROSE_BRANCH = re.compile(r"(?i)\b(astrid-agent|astrid-runtime|astrid-app|agent|runtime|app)"
-                           r"(?:\s+and\s+(astrid-agent|astrid-runtime|astrid-app|agent|runtime|app))?\s+`" + _BRANCH + "`")
-_PR_LINK = re.compile(r"(?:https://github\.com/)?banodoco/(astrid-agent|astrid-runtime|astrid-app)(?:#|/pull/)(\d+)")
+_PROSE_BRANCH = re.compile(r"(?i)\b(" + _ALTERNATION + r")"
+                           r"(?:\s+and\s+(" + _ALTERNATION + r"))?\s+`" + _BRANCH + "`")
+_PR_LINK = re.compile(r"(?i)(?:https://github\.com/)?banodoco/(" + _ALTERNATION + r")(?:#|/pull/)(\d+)")
 _ISSUE = re.compile(r"(?:banodoco/astrid-dev)?#(\d{3,5})\b")
 _HANDED = re.compile(r"(?i)(?:hand(?:ed)?\s+(?:them|it|these|this)?\s*to|belongs?\s+to|become[s]?\s+an?)\s+[^.\n]*?Plan\s+(\d+)")
 _DECLINED = re.compile(r"(?m)^\s*(?:\*\*)?DECLINED\b")
@@ -74,6 +82,7 @@ class Request:
     ready: list = field(default_factory=list)      # (repo, number): CI finished, waiting on the Lead's gate
     pushed: dict = field(default_factory=dict)     # (repo, branch) -> bool
     contained: set = field(default_factory=set)    # (repo, branch) whose head is already in release/<N>/main
+    unknown: set = field(default_factory=set)     # repositories named outside `REPOSITORIES`
 
 
 def parse_post(comment: dict) -> Post:
@@ -101,8 +110,9 @@ def is_contribution(post: Post) -> bool:
 
 
 def _repo(name: str) -> str:
-    name = name.casefold()
-    return _SHORT.get(name, name)
+    """The repository `REPOSITORIES` names for `name` (`App` -> `astrid-app`, `VibeComfy` -> `VibeComfy`).
+    An unconfigured name keeps the post's own spelling, so `render` can report it rather than drop it."""
+    return _NAMES.get(name.casefold(), name)
 
 
 def read_request(post: Post, release: int) -> Request:
@@ -114,7 +124,10 @@ def read_request(post: Post, release: int) -> Request:
 def add_text(request: Request, text: str, release: int) -> None:
     """Branches, PRs and issues a post names."""
     for repo, branch, sha, issues in BLOCK.findall(text):
-        request.branches[(_repo(repo.split("/")[-1]), branch)] = sha
+        name = _repo(repo.split("/")[-1])
+        request.branches[(name, branch)] = sha
+        if name not in REPOSITORIES:
+            request.unknown.add(name)
         for issue in _ISSUE.findall(issues or ""):
             if issue not in request.issues:
                 request.issues.append(issue)
@@ -124,7 +137,7 @@ def add_text(request: Request, text: str, release: int) -> None:
         for name in filter(None, (first, second)):
             request.branches.setdefault((_repo(name), branch), None)
     for repo, number in _PR_LINK.findall(text):
-        request.prs.setdefault((repo, int(number)), None)
+        request.prs.setdefault((_repo(repo), int(number)), None)
     if not BLOCK.search(text):
         for issue in _ISSUE.findall(text):
             if issue not in request.issues and len(request.issues) < 30:
@@ -310,6 +323,9 @@ def flags(requests: list[Request], now: datetime) -> list[str]:
             out.append(f"CONTRIBUTION UNPLACED: {post.sender} REQUEST {post.id}, {age:.1f} h with no Lead ruling")
         for repo, number in request.ready:
             out.append(f"CONTRIBUTION READY: {repo}#{number} (REQUEST {post.id}) CI finished; run the by-id gate")
+        for name in sorted(request.unknown):
+            out.append(f"CONTRIBUTION UNKNOWN REPOSITORY: {name} (REQUEST {post.id}) is not one of "
+                       f"{', '.join(REPOSITORIES)}; its PRs are not looked for")
     return out
 
 
@@ -328,6 +344,9 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
         if request.issues:
             lines.append(f"  issues: {' '.join('#' + issue for issue in request.issues[:15])}"
                          + (" …" if len(request.issues) > 15 else ""))
+        for name in sorted(request.unknown):
+            lines.append(f"  UNKNOWN REPOSITORY {name}: not one of {', '.join(REPOSITORIES)}; its PRs "
+                         "are not looked for (add it to release_contributions.py)")
         for (repo, branch), sha in sorted(request.branches.items()):
             there = ("in the release main branch" if (repo, branch) in request.contained
                      else "pushed" if request.pushed.get((repo, branch)) else "not on GitHub")
