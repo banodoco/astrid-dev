@@ -72,9 +72,10 @@ class ContributionStateTests(unittest.TestCase):
         branch = ("astrid-agent", "release/17/topic")
         cases = [
             ("requested", [ask], Stub(), "Lead"),
-            ("placed", [ask, ruling], Stub(), "contributor"),
-            ("pushed", [ask, ruling], Stub([branch]), "contributor"),
-            ("PR open", [ask, ruling], Stub([branch], {"astrid-agent": [pr(5, "release/17/topic")]}), "contributor"),
+            ("placed", [ask, ruling], Stub(), "lead (fixes lane)"),
+            ("pushed", [ask, ruling], Stub([branch]), "lead (fixes lane)"),
+            ("PR open", [ask, ruling], Stub([branch], {"astrid-agent": [pr(5, "release/17/topic")]}),
+             "lead (fixes lane)"),
             ("PR open", [ask, ruling], Stub([branch], {"astrid-agent": [pr(5, "release/17/topic")]},
                                              [("astrid-agent", "feed01")]), "Lead"),
             # A squash merge closes the PR with merged_at set: landed.
@@ -198,7 +199,7 @@ class ContributionStateTests(unittest.TestCase):
         request = self.one([ask, ruling], Stub([branch], {"VibeComfy": [pr(241, "release/17/topic")]}))
         self.assertEqual(set(request.branches), {branch})
         self.assertEqual(request.unknown, set())
-        self.assertEqual((request.state, request.owner), ("PR open", "contributor"))
+        self.assertEqual((request.state, request.owner), ("PR open", "lead (fixes lane)"))
         self.assertIn(("VibeComfy", 241), request.prs)
         rendered = "\n".join(bi.render([request], NOW))
         self.assertIn("VibeComfy release/17/topic 1a2b3c4d: pushed, no Branches row", rendered)
@@ -228,6 +229,62 @@ class ContributionStateTests(unittest.TestCase):
                          ["CONTRIBUTION UNPLACED: fix-session REQUEST 10, 5.0 h with no Lead ruling",
                           "CONTRIBUTION UNKNOWN REPOSITORY: astrid-pinokio (REQUEST 10) is not one of "
                           "astrid-agent, astrid-runtime, astrid-app, VibeComfy; its PRs are not looked for"])
+
+    def test_a_direct_pr_into_the_release_carrying_the_block_is_the_requests_pr(self):
+        # The landing pull request may be opened from a fresh integration branch, not from the branch
+        # the REQUEST recorded; its own `contribution:` block is then the only link back to the request.
+        ask = post(7484286673, 300, "fix-session", "REQUEST", block("release/17/topic"))
+        ruling = post(11, 200, LEAD, "RULING", "Placed.", reply_to="7484286673")
+        pulls = {"astrid-agent": [pr(770, "release/17/integrate-topic",
+                                     body="Integrates the contribution.\n\n" + block("release/17/topic"))]}
+        request = self.one([ask, ruling], Stub([("astrid-agent", "release/17/integrate-topic")], pulls))
+        self.assertEqual((request.state, request.owner), ("PR open", "lead (fixes lane)"))
+        self.assertIn(("astrid-agent", 770), request.prs)
+
+    def test_only_landed_carried_declined_or_handed_requests_are_resolved(self):
+        # `unresolved()` is the publish gate's rule: everything else still owes the release a step.
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic"))
+        request = bi.read_request(ask, 17)
+        for state, expected in (("requested", False), ("placed", False), ("pushed", False),
+                                ("PR open", False), ("pushed (part handed to Plan 122)", False),
+                                ("landed", True), ("landed (remainder declined)", True),
+                                ("carried to Release 18", True), ("declined", True),
+                                ("handed to Plan 122", True)):
+            with self.subTest(state=state):
+                request.state = state
+                self.assertEqual(bi.resolved(request), expected)
+
+    def test_a_request_that_names_an_unknown_repository_is_never_resolved(self):
+        # Its pull requests are never looked for, so the release cannot claim it landed: it stays
+        # unresolved until the repository is added to REPOSITORIES or the block is fixed.
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic", repo="astrid-pinokio"))
+        request = self.one([ask, post(11, 200, LEAD, "RULING", "Placed.", reply_to="m-10")])
+        self.assertEqual(request.state, "placed")
+        self.assertFalse(bi.resolved(request))
+        with patch("release_contributions.collect", return_value=[request]):
+            self.assertEqual(bi.unresolved(17), [request])
+
+    def test_unresolved_lists_every_request_the_release_still_owes(self):
+        ask = post(10, 300, "fix-session", "REQUEST", block("release/17/topic"))
+        ruling = post(11, 200, LEAD, "RULING", "Placed.", reply_to="m-10")
+        landed = post(12, 200, "fix-landed", "REQUEST", block("release/17/landed"))
+        landed_ruling = post(13, 100, LEAD, "RULING", "Placed.", reply_to="m-12")
+        declined = post(14, 200, "fix-declined", "REQUEST", block("release/17/no"))
+        declined_ruling = post(15, 100, LEAD, "RULING", "DECLINED: an idea, not a fix", reply_to="m-14")
+        github = Stub([("astrid-agent", "release/17/landed")],
+                      {"astrid-agent": [pr(7, "release/17/landed", merged=True)]})
+        requests = derive([ask, ruling, landed, landed_ruling, declined, declined_ruling], github)
+        self.assertEqual(sorted(r.state for r in requests), ["declined", "landed", "placed"])
+        with patch("release_contributions.collect", return_value=requests):
+            self.assertEqual([r.post.id for r in bi.unresolved(17)], [10])
+
+    def test_a_handed_request_is_the_plans_and_not_the_releases(self):
+        prose = post(20, 300, "app-intro-mockup", "REQUEST", "Bring-in request: #3292 and #3294 for Plan 122.")
+        handed = post(21, 200, LEAD, "RULING", "These belong to Plan 122, so its manager decides. Hand them to r17-p122-manager.",
+                      reply_to="m-20")
+        request = self.one([prose, handed])
+        self.assertEqual((request.state, request.owner), ("handed to Plan 122", "orchestrator"))
+        self.assertTrue(bi.resolved(request))
 
     def test_lead_flags_unplaced_after_an_hour_and_ready_when_ci_finished(self):
         early = post(10, 50, "fix-a", "REQUEST", block("release/17/a"))
