@@ -8,6 +8,7 @@ skill: true
 ## Responsibility
 
 Complete one authorized bounded assignment. If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
+**Admitted jobs.** When you admit a generation or render task with `--no-wait`, follow it rather than polling: one `astrid tasks follow <task> --project <P>` per admitted task, in the background on a session that may be woken. Take the job's success, failure or cancellation from the follow's exit, report each outcome with its task id, and never wait by re-reading `astrid tasks list`.
 
 ## Taking this role
 

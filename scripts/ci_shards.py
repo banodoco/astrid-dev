@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 
 WEIGHTS = Path(__file__).resolve().parent / "ci_shard_weights.json"
-SHARDS = 6
+SHARDS = 12
 
 
 def _number(value):

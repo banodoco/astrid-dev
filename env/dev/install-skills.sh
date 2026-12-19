@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$here/venv.sh"
 skills="${2:?expected skills directory}"
 workflow="${3:?expected workflow Python}"
 workspace="${ASTRID_WORKSPACE:?missing workspace}"
@@ -33,9 +35,7 @@ git -C "$joint" merge-base --is-ancestor "$pin" HEAD
 install_editable() (
   cd "$dev"
   local venv="$envs/$1" src="$2"
-  if [[ ! -x "$venv/bin/python3" ]]; then
-    python3 -m venv "$venv"
-  fi
+  ensure_python_venv "$venv"
   source "$venv/bin/activate"
   # Resolve the package even from /workspace, where otto/ is also a checkout name.
   printf '%s\n' "$src" > "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/astrid-otto-source.pth"

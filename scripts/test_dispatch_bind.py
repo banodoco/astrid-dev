@@ -329,6 +329,13 @@ class BindProofTests(unittest.TestCase):
         self.post.assert_called_once()
         self.args.run_id = RUN + 1
         self.refused("another run or receipt state")
+        # A malformed sidecar, not a JSON object naming its status, is refused by name, never raised on.
+        self.args.run_id = RUN
+        original = self.binding.read_bytes()
+        for content in ("[]", json.dumps({k: v for k, v in self.record().items() if k != "status"})):
+            self.binding.write_text(content)
+            self.refused("is malformed")
+        self.binding.write_bytes(original)
         # A receipt edited after the binding leaves a binding of other bytes: nothing reads it as proof.
         d.save(self.receipt, dict(self.row, reason="edited"))
         self.assertEqual(d.bound_row(self.args.state_dir, json.loads(self.receipt.read_bytes())),

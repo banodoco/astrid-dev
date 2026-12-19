@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import ember_runner  # noqa: E402
+from ci_shards import SHARDS  # noqa: E402
 
 
 class EmberRunnerTests(unittest.TestCase):
@@ -564,7 +565,7 @@ class EmberRunnerTests(unittest.TestCase):
 
     def _jobs(self):
         return [{"name": name, "status": "completed", "conclusion": "success"}
-                for name in ["documentation", *(f"documentation-tests ({i})" for i in range(6))]]
+                for name in ["documentation", *(f"documentation-tests ({i})" for i in range(SHARDS))]]
 
     def _product_run(self, sha, **overrides):
         return {"id": 99901, "path": ".github/workflows/focused-proof.yml", "event": "workflow_dispatch",

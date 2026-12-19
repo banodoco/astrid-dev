@@ -3,6 +3,10 @@
 set -euo pipefail
 unset META_API_KEY MODAL_PROXY_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+
+# Robust virtual-environment creation: see venv.sh for why a bare
+# `python3 -m venv` aborts a fresh Ubuntu 24.04 host.
+source "$here/dev/venv.sh"
 dev="$(dirname "$here")"
 workspace="${ASTRID_WORKSPACE:-$(dirname "$dev")}"
 export ASTRID_WORKSPACE="$workspace"
@@ -102,7 +106,7 @@ workflow=$(command -v python3)
 stdlib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
 if [[ -f $stdlib/EXTERNALLY-MANAGED ]]; then
   pinned="$workspace/astrid-dev.env/otto-pinned"
-  if [[ ! -x "$pinned/bin/python3" ]]; then python3 -m venv "$pinned"; fi
+  ensure_python_venv "$pinned"
   workflow="$pinned/bin/python3"
   echo "For workflow commands run: source $pinned/bin/activate"
 fi
