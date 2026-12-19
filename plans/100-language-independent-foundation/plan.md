@@ -12,7 +12,7 @@
 
 **Estimate:** Provisional 12–28 engineering days, excluding the separate 8–12 day Plan 106 investigation; combined prior allowance 20–40 days. Includes thin second-domain witness; re-estimate after investigation and scope review.
 
-**Waiting on:** [Plan 106 — Creative foundation investigation](../106-creative-foundation-investigation/plan.md) reviewed handoff; independent architecture and gap-boundary review, owner scope decision and release placement; pin the current integrated reference and coordinate Plans 38 and 83.
+**Waiting on:** independent architecture and gap-boundary review, owner scope decision and release placement; pin the current integrated reference and coordinate Plans 38 and 83. Plan 106 feeds `NF-1` asynchronously as a **non-blocking read-only trace**, so nothing here blocks on it.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
@@ -40,7 +40,7 @@ The current Runtime already owns the public protocol and generated clients, but 
 
 ## Sequence and readiness
 
-Require the reviewed [Plan 106 investigation](../106-creative-foundation-investigation/plan.md) handoff before contract/conformance design. NF-1 verifies its source identities, accepted recommendations, negative-case corpus and any drift since the investigation; re-open only materially changed findings with evidence. Then agree the contract and the independent conformance harness; then remove private authority imports in small parity-proven slices, preserving the current product. Deliver an independent consumer and worker before declaring the seam ready. Plan 101 may prototype its bootstrap in parallel, but ownership transfer depends on the accepted lifecycle contract; Plan 102 consumes the reviewed timeline seam. Plan 103 consumes the complete conformance baseline. Review migration scope before any code starts. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+Plan 106 is a **non-blocking read-only trace**: `NF-1` starts immediately as the R19 contract draft and folds in Plan 106's source identities, accepted recommendations, negative-case corpus and any drift as they land; re-open only materially changed findings with evidence. No consumer waits on 106. Then agree the contract and the independent conformance harness; then remove private authority imports in small parity-proven slices, preserving the current product. Deliver an independent consumer and worker before declaring the seam ready. Plan 101 may prototype its bootstrap in parallel, but ownership transfer depends on the accepted lifecycle contract; Plan 102 consumes the reviewed timeline seam. Plan 103 consumes the complete conformance baseline. Review migration scope before any code starts. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
 
 ## Interfaces and handoff
 

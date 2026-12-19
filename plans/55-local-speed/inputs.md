@@ -147,7 +147,7 @@ The 30.2 s warm job on a person's own ComfyUI, measured by the test lane on `9ac
 | SP-13 completion by push; SP-32 progress to the caller | LS-5 |
 | SP-14 read once, hash once; SP-35 failed fetch leaves nothing; thumbnail after the result | LS-6 |
 | SP-15 no polling on the local path; durable-write budget | LS-7 |
-| SP-25 one execution path (local half); local resident executor | LS-8 (core capability), LS-15 (the VibeComfy pack on it) |
+| SP-0a the early **Move D** shared execution contract — one shared execution request, content-digest, receipt and lifecycle, implemented behind the local transport (local half); local resident executor | LS-8 (core capability), LS-15 (the VibeComfy pack on it) |
 | SP-24 errors translated; SP-31 unknown inputs are ComfyUI's to judge | LS-9 |
 | SP-17 thin command line; SP-27 start-up hygiene | LS-10 |
 | SP-12 inputs by content | LS-11 |
