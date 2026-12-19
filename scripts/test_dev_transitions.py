@@ -642,6 +642,60 @@ class DevCutContainsTests(unittest.TestCase):
             self.assertFalse(self.contains(self.CUT, status)[0])
 
 
+class DevRemoteTipFallbackTests(unittest.TestCase):
+    """A refused `gh api` read still resolves the branch through `git ls-remote`."""
+
+    TIP = "a" * 40
+    REMOTE = "https://github.com/banodoco/astrid-dev"
+
+    def refused_api(self):
+        from unittest import mock
+
+        def api(method, path):
+            raise ValueError("gh api refused this read")
+
+        import otto_dev
+
+        return mock.patch.object(otto_dev, "_dev_api", side_effect=api)
+
+    def test_a_refused_api_read_resolves_through_ls_remote(self):
+        import otto_dev
+        from unittest import mock
+
+        completed = SimpleNamespace(returncode=0, stdout=f"{self.TIP}\trefs/heads/release/18/main\n")
+        with self.refused_api(), mock.patch("subprocess.run", return_value=completed) as run:
+            tip = otto_dev._dev_remote_tip("banodoco/astrid-dev", "release/18/main")
+        self.assertEqual(tip, self.TIP)
+        self.assertEqual(run.call_args[0][0], [
+            "git", "ls-remote", "--heads", self.REMOTE, "refs/heads/release/18/main"])
+
+    def test_a_gone_branch_a_bad_sha_or_a_failed_command_is_none(self):
+        import otto_dev
+        from unittest import mock
+
+        cases = (SimpleNamespace(returncode=0, stdout=""),
+                 SimpleNamespace(returncode=0, stdout="not-a-sha\trefs/heads/release/18/main\n"),
+                 SimpleNamespace(returncode=0, stdout=f"{'b' * 40}\trefs/heads/other\n"),
+                 SimpleNamespace(returncode=128, stdout=f"{self.TIP}\trefs/heads/release/18/main\n"))
+        for completed in cases:
+            with self.subTest(stdout=completed.stdout, returncode=completed.returncode):
+                with self.refused_api(), mock.patch("subprocess.run", return_value=completed):
+                    self.assertIsNone(
+                        otto_dev._dev_remote_tip("banodoco/astrid-dev", "release/18/main"))
+
+    def test_a_successful_api_read_never_shells_out(self):
+        import otto_dev
+        from unittest import mock
+
+        def api(method, path):
+            return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.TIP}}
+
+        with mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_ls_remote_tip") as fallback:
+            self.assertEqual(otto_dev._dev_remote_tip("banodoco/astrid-dev", "main"), self.TIP)
+        fallback.assert_not_called()
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
@@ -762,6 +816,7 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
                 mock.patch.object(otto_dev, "_dev_verified_review_record",
                                   return_value=reviewed), \
                 mock.patch.object(otto_dev, "_dev_api", side_effect=api), \
+                mock.patch.object(otto_dev, "_dev_ls_remote_tip", return_value=None), \
                 mock.patch.object(otto_dev, "_dev_cut_contains",
                                   side_effect=lambda *_: cut_contains) as cut:
             try:

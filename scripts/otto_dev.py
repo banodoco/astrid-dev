@@ -4487,19 +4487,45 @@ _DEV_ACTIONS_RUN = re.compile(
 
 
 def _dev_remote_tip(repository, branch):
-    """The commit `branch` names on GitHub, or None when the branch is gone."""
+    """The commit `branch` names on GitHub, or None when the branch is gone.
+
+    A worker whose `gh` wrapper serves Git credentials but refuses API reads
+    still resolves the branch: the refused read falls back to `git ls-remote`
+    over the same HTTPS remote.
+    """
     from urllib.parse import quote
 
     try:
         ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
     except ValueError:
-        return None
+        return _dev_ls_remote_tip(repository, branch)
     obj = ref.get("object") if isinstance(ref, dict) else None
     tip = obj.get("sha") if isinstance(obj, dict) else None
     if (not isinstance(tip, str) or not _DEV_SHA.fullmatch(tip)
             or ref.get("ref") != f"refs/heads/{branch}" or obj.get("type") != "commit"):
         return None
     return tip
+
+
+def _dev_ls_remote_tip(repository, branch):
+    """`branch`'s tip from `git ls-remote --heads`, or None when it is gone.
+
+    The Git-over-HTTPS fallback for a host whose `gh` wrapper serves only Git
+    credentials and refuses API reads. The SHA is validated exactly as the REST
+    read validates it, so a refused read is never mistaken for a resolved branch.
+    """
+    import subprocess
+
+    result = subprocess.run(
+        ["git", "ls-remote", "--heads", f"https://github.com/{repository}", f"refs/heads/{branch}"],
+        capture_output=True, text=True, timeout=60, check=False)
+    if result.returncode:
+        return None
+    for line in result.stdout.splitlines():
+        sha, _, ref = line.partition("\t")
+        if ref == f"refs/heads/{branch}":
+            return sha if _DEV_SHA.fullmatch(sha) else None
+    return None
 
 
 def _dev_merge_repository(ctx, merge, run=None):
