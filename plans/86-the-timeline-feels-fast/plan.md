@@ -44,6 +44,12 @@ Two plans already cover part of timeline speed. [Plan 77](../77-saving-holds-on-
 
 **Not included:** what Plan 77 and Plan 75 already own (the save holding on a heavy timeline; the Runtime's acceptance time), which are scenarios here only so that their numbers sit in the same table; generation speed; export quality; anything on a GPU.
 
+## End-artist UX fixes (Gemini 4 Neon, 19 Dec 2026)
+
+- **NLE transport** (`useKeyboardShortcuts.ts:264-274`). Bind `←/→` to ±1 frame (`Shift` = ±1 s) and add a `J/K/L` shuttle, so the editor moves at an editor's cadence.
+- **Non-destructive preview click** (`PreviewPanel.tsx:128`). A preview click no longer wipes the timeline clip selection.
+- **Engineer chrome out of the artist view.** Strip the `Dirty`/`Saved` pills, raw `revisionId` hashes, centisecond readouts (show `MM:SS:FF`) and picture error overlays from the artist surface; they belong in the developer drawer ([Release 19 ruling](../../releases/19.md#rulings)).
+
 ## Existing work and decision
 
 - **The harness exists and found real things:** the App's `scripts/save-loop/` separates Runtime time from browser time, records each request and where a clip is on screen. Pointed at one edit it located a refusal in a single run.

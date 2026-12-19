@@ -56,6 +56,11 @@ The founder's three amendments make the clash rule **asymmetric on who wins**, r
 
 **Cross-plan ruling.** There is **one `⌘Z` timeline undo stack**, and this plan owns it. **Layout** has no stack of its own — `Esc`/the Full Screen toggle reverses Full Screen and a panel is moved back by hand — and a **tool rollback is a 1-click version revert**; neither enters `⌘Z`, so timeline undo never exits Full Screen, moves a panel or resurrects a broken tool. The canonical statement is in [Release 19's Rulings](../../releases/19.md#rulings). **ET-6 proves the asymmetry:** an agent edit that overlaps an active human edit is `superseded_by_human` and lands only on the human's revision, and the human's screen never jumps and never shows a bar.
 
+## End-artist UX fixes (Gemini 4 Neon, 19 Dec 2026)
+
+- **Mid-playback calm** (`TimelineEditorShellToolbar.tsx:48-55`). Defer agent visual timeline landings until playback pauses, so a mid-review agent cut never jumps the picture under the artist.
+- **Chat upload undo safety** (`AgentChat.tsx:680`). Scope `historyPausedForUploads` strictly to timeline media, so attaching reference videos in chat never disables the timeline `⌘Z`.
+
 ## Existing work and decision
 
 We build on the server's merge by address (it exists; this plan changes what writers declare), on Plan 63's four outcomes and parked change, on the commit's stored `label`, `source.via` and publisher (the "who and what" line reads fields already stored), and on the server's undo by inverse (`test_real_inverse_preserves_newer_disjoint_work…`, reported). The smallest sound approach is to change what each writer declares, not to add a merge mechanism. The evidence and the independent check are in [inputs.md](inputs.md#planning-evidence); this draft is not accepted.

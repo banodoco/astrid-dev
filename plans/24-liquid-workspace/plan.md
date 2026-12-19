@@ -40,6 +40,14 @@ The founder's amendments fix the panel model before LW-2; where they differ they
 
 **Cross-plan ruling.** There is **one `⌘Z` timeline undo stack**. Layout needs no stack of its own — `Esc`/the Full Screen toggle reverses Full Screen and a panel is moved back by hand — and a tool rollback is a **1-click version revert**; neither enters `⌘Z`, so `⌘Z` never exits Full Screen, moves a panel or resurrects a broken tool. The canonical statement is in [Release 19's Rulings](../../releases/19.md#rulings).
 
+## End-artist UX fixes (Gemini 4 Neon, 19 Dec 2026)
+
+Three real-code fixes so side-by-side players and chat feel like an artist's tool, not an engineer's console:
+
+- **Audio and focus for side-by-side players** (`previewPlaybackPreferences.ts:51`, `RemotionPreview.tsx:480-496`). Replace the module-global volume/mute/rate and the single `previewRef` with **auto-solo** audio, and route `Space`/`F`/`←/→` to the **focused** player, so one live video is never deafened or hijacked by another.
+- **One Full Screen shortcut** (`usePreviewFullscreen.ts`, `RemotionPreview.tsx:565-610`, `VideoEditorRightPanelDock.tsx:167`). Route `F`/`Esc` to hide-siblings **everywhere** with identical shortcuts; reserve OS native fullscreen for a dedicated theater icon.
+- **Chat context and focus handoff** (`VideoEditorProvider.tsx:1079-1091`). Include `{ currentTime, fps, focusedPanelId }` in `editorContext` so *"cut here"* / *"fullscreen that"* resolve to the focused panel, and return focus from `AgentChatComposer` to `shellRootRef` on send/`Esc`.
+
 ## Existing foundation
 
 Reuse the App's real `TimelineEditor`, `PreviewPanel`, `PropertiesPanel`, gallery/transcript candidates and existing two-pane example in [inputs](inputs.md) and [component reference](components.md). Runtime remains the domain/project authority. Don't reimplement editing primitives from [Plan 18](../18-timeline-editing/plan.md).
