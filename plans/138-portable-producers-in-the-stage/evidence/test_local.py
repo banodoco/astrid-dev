@@ -16,6 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FIXTURE = json.loads((HERE / "samples.json").read_text(encoding="utf-8"))
 RECORD = (HERE / "local.md").read_text(encoding="utf-8")
+JOIN = json.loads((HERE / "join.json").read_text(encoding="utf-8"))
+JOIN_RECORD = (HERE / "join.md").read_text(encoding="utf-8")
 
 _spec = importlib.util.spec_from_file_location("compare_local", HERE / "compare_local.py")
 assert _spec is not None and _spec.loader is not None
@@ -66,6 +68,33 @@ REQUIRED_TOKENS = [
     "remotion-js",
     "py-fixture-rgba-B",
     CASES["py-fixture-rgba"]["expected"]["frames"][1]["sha256"],
+]
+
+JOIN_CONTROLS = {control["id"]: control for control in JOIN["negative_controls"]}
+
+# Tokens join.md must carry for TF-4 and R19 to replay it.
+JOIN_REQUIRED_TOKENS = [
+    "pg5.joined-receipt/v1",
+    "pg5.pinned-manifest/v1",
+    "target_swapped:",
+    "build_mismatch:",
+    "unpinned_build:",
+    "extra_transcript:",
+    "excluded_transcript_present:",
+    "opaque_lookalike_counted:",
+    "missing_transcript:",
+    "missing_comparison:",
+    "comparison_mismatch:",
+    "stale_presented_as_current",
+    "copy_stale",
+    "cafe-twice",
+    "288000",
+    JOIN["manifest"]["build"]["dev"],
+    JOIN["manifest"]["build"]["agent"],
+    JOIN["manifest"]["build"]["app"],
+    JOIN["manifest"]["build"]["runtime"],
+    JOIN["manifest"]["receipts"]["swn7"],
+    JOIN["manifest"]["receipts"]["arc6"],
 ]
 
 
@@ -390,6 +419,81 @@ class TimingTest(unittest.TestCase):
         self.assertIn("invalid_timing:cache_state", _problems(sample))
 
 
+def _control(case_id: str) -> dict:
+    return copy.deepcopy(JOIN_CONTROLS[case_id]["receipt"])
+
+
+class JoinedReplayTest(unittest.TestCase):
+    def test_join_fixture_matches_record(self) -> None:
+        self.assertEqual(cl.join_fixture_problems(JOIN), [])
+        self.assertEqual(cl.build_join_fixture(), JOIN)
+        for token in JOIN_REQUIRED_TOKENS:
+            self.assertIn(token, JOIN_RECORD, token)
+
+    def test_good_joined_receipt_passes(self) -> None:
+        result = cl.compare_join(JOIN["receipt"], JOIN["manifest"])
+        self.assertEqual(result["problems"], [])
+        self.assertTrue(result["ok"])
+
+    def test_swapped_target_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("swapped-target"), JOIN["manifest"])["problems"]
+        self.assertIn("target_swapped:project", problems)
+        self.assertNotIn("target_swapped:timeline", problems)
+
+    def test_stale_copy_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("stale-copy"), JOIN["manifest"])["problems"]
+        self.assertIn("stale_presented_as_current", problems)
+        self.assertIn("identity_mismatch:revision", problems)
+        self.assertIn("identity_mismatch:snapshot", problems)
+
+    def test_extra_transcript_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("extra-transcript"), JOIN["manifest"])["problems"]
+        self.assertIn("extra_transcript:pg5-extra-transcript", problems)
+
+    def test_excluded_draft_and_opaque_lookalike_are_named(self) -> None:
+        excluded = cl.compare_join(_control("excluded-draft"), JOIN["manifest"])["problems"]
+        self.assertIn("excluded_transcript_present:pg5-draft-transcript", excluded)
+        opaque = cl.compare_join(_control("opaque-lookalike"), JOIN["manifest"])["problems"]
+        self.assertIn("opaque_lookalike_counted:pg5-opaque-lookalike", opaque)
+        # The cause is named once: an opaque payload is not an extra reference.
+        self.assertNotIn("extra_transcript:pg5-opaque-lookalike", opaque)
+
+    def test_mismatched_build_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("mismatched-build"), JOIN["manifest"])["problems"]
+        self.assertIn("build_mismatch:rendering_pack", problems)
+
+    def test_a_missing_frame_sample_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        del receipt["comparisons"]["frames"]["132"]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("missing_comparison:frames:132", problems)
+
+    def test_a_different_frame_sample_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["comparisons"]["frames"]["131"] = [0, 0, 0]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("comparison_mismatch:frames:131", problems)
+
+    def test_undetected_control_fails_the_fixture(self) -> None:
+        fixture = copy.deepcopy(JOIN)
+        fixture["negative_controls"][0]["rule"] = "never_reported"
+        problems = cl.join_fixture_problems(fixture)
+        self.assertTrue(
+            any(p.startswith("negative_control_not_detected") for p in problems), problems
+        )
+
+    def test_manifest_pins_the_joined_receipts_and_the_pg4_matrix(self) -> None:
+        self.assertEqual(
+            sorted(JOIN["manifest"]["receipts"]), ["arc6", "pg4", "swn10a", "swn7"]
+        )
+        for commit in JOIN["manifest"]["receipts"].values():
+            self.assertEqual(len(commit), 40)
+            self.assertEqual(commit, commit.lower())
+        self.assertEqual(
+            JOIN["manifest"]["comparisons"]["pg4_cases"], [case["id"] for case in FIXTURE["cases"]]
+        )
+
+
 class CliTest(unittest.TestCase):
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -424,6 +528,29 @@ class CliTest(unittest.TestCase):
             result = self._run("--emit-fixture", str(emitted))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(emitted.read_text(encoding="utf-8")), FIXTURE)
+
+    def test_cli_join_and_emit_round_trip(self) -> None:
+        result = self._run("--join", str(HERE / "join.json"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK joined-replay", result.stdout)
+        self.assertIn(
+            "OK rejected mismatched-build (build_mismatch:rendering_pack)", result.stdout
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            emitted = Path(tmp) / "join.json"
+            result = self._run("--emit-join", str(emitted))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(emitted.read_text(encoding="utf-8")), JOIN)
+
+    def test_cli_rejects_a_tampered_join(self) -> None:
+        fixture = copy.deepcopy(JOIN)
+        fixture["receipt"]["build"]["app"] = "0" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "join.json"
+            path.write_text(json.dumps(fixture), encoding="utf-8")
+            result = self._run("--join", str(path))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL join_receipt_not_good:build_mismatch:app", result.stdout)
 
 
 if __name__ == "__main__":

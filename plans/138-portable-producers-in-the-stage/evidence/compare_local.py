@@ -36,6 +36,14 @@ the py_fixture adapter test fixture (Agent
 tests/packs/rendering/test_python_element_adapter.py): no installed Python
 producer exists at the pinned shas (capabilities.md, Missing paths; Lead
 RULING on astrid-dev#4341).
+
+PG-5 adds the joined replay on top of the same rules: one receipt is
+checked against the pinned manifest recorded in join.md - the build pins,
+the replay target, the declared transcript set, the SWN-7 frame samples
+and the PG-4 case matrix. A swapped target, a stale copy, an extra
+transcript, an excluded draft, an opaque lookalike and a mismatched
+build each report their own problem code. join.json pins the manifest,
+the good receipt and every negative control.
 """
 
 import hashlib
@@ -79,6 +87,10 @@ TIMING_COUNT_FIELDS = {
 }
 CONTEXT_FIELDS = ["command", "host", "versions", "cache_state"]
 CACHE_STATES = {"cold", "warm"}
+JOIN_RECEIPT_SCHEMA = "pg5.joined-receipt/v1"
+JOIN_MANIFEST_SCHEMA = "pg5.pinned-manifest/v1"
+JOIN_FIXTURE_SCHEMA = "pg5.join-fixture/v1"
+JOIN_TARGET_FIELDS = ["project", "timeline"]
 
 SHIFT_RANGE = range(-3, 4)
 
@@ -429,6 +441,146 @@ def compare_sample(sample: dict) -> dict:
     return {"ok": not problems, "problems": problems, **report}
 
 
+def check_build(receipt_build, manifest_build) -> list[str]:
+    """Every pinned build field must be present and equal, and nothing extra.
+
+    A receipt that pins a different value, or pins a field the manifest
+    does not, ran on a different build and cannot stand in for the join.
+    """
+    if not isinstance(receipt_build, dict):
+        return ["missing_build"]
+    if not isinstance(manifest_build, dict):
+        return ["missing_pinned_build"]
+    problems = []
+    for field in sorted(manifest_build):
+        if field not in receipt_build:
+            problems.append(f"missing_build:{field}")
+        elif receipt_build[field] != manifest_build[field]:
+            problems.append(f"build_mismatch:{field}")
+    for field in sorted(receipt_build):
+        if field not in manifest_build:
+            problems.append(f"unpinned_build:{field}")
+    return problems
+
+
+def check_target(receipt_target, manifest_target) -> list[str]:
+    """The replay must have run on the pinned project, timeline and graphics."""
+    if not isinstance(receipt_target, dict):
+        return ["missing_target"]
+    if not isinstance(manifest_target, dict):
+        return ["missing_pinned_target"]
+    problems = []
+    for field in JOIN_TARGET_FIELDS:
+        if field not in receipt_target:
+            problems.append(f"missing_target:{field}")
+        elif receipt_target[field] != manifest_target[field]:
+            problems.append(f"target_swapped:{field}")
+    pinned = manifest_target.get("graphic_ids")
+    seen = receipt_target.get("graphic_ids")
+    if pinned is not None:
+        if not isinstance(seen, list):
+            problems.append("missing_target:graphic_ids")
+        else:
+            for graphic in seen:
+                if graphic not in pinned:
+                    problems.append(f"target_swapped:graphic:{graphic}")
+            for graphic in pinned:
+                if graphic not in seen:
+                    problems.append(f"missing_target:graphic:{graphic}")
+    return problems
+
+
+def check_transcripts(receipt, manifest) -> list[str]:
+    """Only the declared references travel; an opaque lookalike is not one.
+
+    An id that appears solely inside an opaque extension payload is not a
+    declared reference (ARC-4): presenting it as one is
+    opaque_lookalike_counted, not extra_transcript, so the cause is named.
+    """
+    pinned = manifest.get("transcripts")
+    recorded = receipt.get("transcripts")
+    if not isinstance(recorded, dict):
+        return ["missing_transcripts"]
+    declared = pinned.get("declared") if isinstance(pinned, dict) else None
+    if not isinstance(declared, list):
+        return ["missing_pinned_transcripts"]
+    excluded = pinned.get("excluded") or []
+    presented = recorded.get("present")
+    if not isinstance(presented, list):
+        return ["missing_transcripts:present"]
+    opaque = recorded.get("opaque") or []
+    problems = []
+    for reference in presented:
+        if reference in excluded:
+            problems.append(f"excluded_transcript_present:{reference}")
+        elif reference not in declared:
+            if reference in opaque:
+                problems.append(f"opaque_lookalike_counted:{reference}")
+            else:
+                problems.append(f"extra_transcript:{reference}")
+    for reference in declared:
+        if reference not in presented:
+            problems.append(f"missing_transcript:{reference}")
+    return problems
+
+
+def check_comparisons(receipt, manifest) -> list[str]:
+    """The joined receipt carries the SWN-7 frame samples and the PG-4 cases."""
+    pinned = manifest.get("comparisons")
+    recorded = receipt.get("comparisons")
+    if not isinstance(recorded, dict):
+        return ["missing_comparisons"]
+    if not isinstance(pinned, dict):
+        return ["missing_pinned_comparisons"]
+    problems = []
+    cases = recorded.get("pg4_cases")
+    pinned_cases = pinned.get("pg4_cases")
+    if not isinstance(cases, list):
+        problems.append("missing_comparisons:pg4_cases")
+    elif isinstance(pinned_cases, list):
+        for case_id in pinned_cases:
+            if case_id not in cases:
+                problems.append(f"missing_comparison:pg4_cases:{case_id}")
+    frames = recorded.get("frames")
+    pinned_frames = pinned.get("frames")
+    if not isinstance(frames, dict):
+        problems.append("missing_comparisons:frames")
+    elif isinstance(pinned_frames, dict):
+        for frame in sorted(pinned_frames, key=int):
+            if frame not in frames:
+                problems.append(f"missing_comparison:frames:{frame}")
+            elif frames[frame] != pinned_frames[frame]:
+                problems.append(f"comparison_mismatch:frames:{frame}")
+    for field in ("score_samples_per_channel", "fps"):
+        if field not in recorded:
+            problems.append(f"missing_comparison:{field}")
+        elif pinned.get(field) != recorded.get(field):
+            problems.append(f"comparison_mismatch:{field}")
+    return problems
+
+
+def compare_join(receipt, manifest) -> dict:
+    """Compare one joined receipt against the pinned manifest."""
+    report = {"build": [], "target": [], "transcripts": [], "comparisons": [], "copy": []}
+    if not isinstance(receipt, dict):
+        return {"ok": False, "problems": ["malformed_receipt"], **report}
+    problems = []
+    if receipt.get("schema") != JOIN_RECEIPT_SCHEMA:
+        problems.append("unknown_receipt_schema")
+    if not isinstance(manifest, dict):
+        manifest = {}
+        problems.append("missing_manifest")
+    report["build"] = check_build(receipt.get("build"), manifest.get("build"))
+    report["target"] = check_target(receipt.get("target"), manifest.get("target"))
+    report["transcripts"] = check_transcripts(receipt, manifest)
+    report["comparisons"] = check_comparisons(receipt, manifest)
+    report["copy"] = check_status(receipt.get("saved_identity"), receipt.get("copy"))
+    for section in ("build", "target", "transcripts", "comparisons", "copy"):
+        problems.extend(report[section])
+    return {"ok": not problems, "problems": problems, **report}
+
+
+
 RECIPE = {
     "width": 16,
     "height": 12,
@@ -570,6 +722,206 @@ def fixture_problems(fixture: dict) -> list[str]:
     return problems
 
 
+JOIN_PG4_CASES = ["managed-file", "py-fixture-rgba", "remotion-js", "py-fixture-rgba-B"]
+
+# The SWN-7 fixed request samples (evidence/audio.md, remotion-mix.md):
+# frames 71, 72, 131 carry the picture and 132 is black past the cut.
+JOIN_FRAMES = {
+    "71": [95, 95, 95],
+    "72": [24, 24, 24],
+    "131": [83, 83, 83],
+    "132": [0, 0, 0],
+}
+
+
+def _join_identity():
+    return {
+        "contract": "astrid.clip-copy.v1",
+        "timeline": "pg5-joined-timeline",
+        "revision": "rev-B",
+        "clip": "pg5-graphic-b",
+        "renderer": "py-fixture-rgba",
+        "snapshot": snapshot_digest(
+            {"size": 20, "color": TINT_B}, {"plate": "pg5-plate"}, PROFILE_NAME
+        ),
+        "checked_sources": ["pg5-plate", "pg5-transcript-main"],
+    }
+
+
+def build_join_manifest() -> dict:
+    """The pinned Plan 138 manifest the joined replay must run against."""
+    return {
+        "schema": JOIN_MANIFEST_SCHEMA,
+        "note": (
+            "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are "
+            "release/18/plan-138, runtime is release/18/main (no Runtime plan-138 "
+            "branch exists), dev is this plan branch's PG-4 tip."
+        ),
+        "build": {
+            "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+            "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+            "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+            "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+            "archive_format": "astrid.timeline/1",
+            "rendering_pack": "1.0.0",
+            "remotion_npm": "4.0.509",
+            "timeline_composition_tgz": "0.0.19",
+        },
+        "target": {
+            "project": "cafe-twice",
+            "timeline": "pg5-joined-timeline",
+            "graphic_ids": ["pg5-graphic-a", "pg5-graphic-b"],
+        },
+        "transcripts": {
+            "declared": ["pg5-transcript-main"],
+            "excluded": ["pg5-draft-transcript"],
+        },
+        "comparisons": {
+            "pg4_cases": list(JOIN_PG4_CASES),
+            "frames": {frame: list(pixel) for frame, pixel in JOIN_FRAMES.items()},
+            "score_samples_per_channel": 288000,
+            "fps": 24,
+        },
+        "receipts": {
+            "swn7": "1f30c185ad84495d93b16b9ff82f10fdc69481b5",
+            "swn10a": "3ae9ba471ce87e7a7782beffb805a838a78c809e",
+            "arc6": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
+            "pg4": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+        },
+    }
+
+
+def _join_receipt(manifest) -> dict:
+    identity = _join_identity()
+    return {
+        "id": "joined-replay",
+        "schema": JOIN_RECEIPT_SCHEMA,
+        "build": dict(manifest["build"]),
+        "target": {
+            "project": manifest["target"]["project"],
+            "timeline": manifest["target"]["timeline"],
+            "graphic_ids": list(manifest["target"]["graphic_ids"]),
+        },
+        "transcripts": {
+            "present": ["pg5-transcript-main"],
+            "opaque": ["pg5-draft-transcript"],
+        },
+        "comparisons": {
+            "pg4_cases": list(JOIN_PG4_CASES),
+            "frames": {frame: list(pixel) for frame, pixel in JOIN_FRAMES.items()},
+            "score_samples_per_channel": 288000,
+            "fps": 24,
+        },
+        "saved_identity": dict(identity),
+        "copy": {"status": "current", "identity": dict(identity)},
+    }
+
+
+def _mutated(receipt: dict, mutate) -> dict:
+    mutated = json.loads(json.dumps(receipt))
+    mutate(mutated)
+    return mutated
+
+
+def _swapped_target(receipt: dict) -> None:
+    receipt["target"]["project"] = "some-other-film"
+
+
+def _stale_copy(receipt: dict) -> None:
+    older = dict(receipt["copy"]["identity"])
+    older["revision"] = "rev-A"
+    older["snapshot"] = snapshot_digest(
+        {"size": 20, "color": TINT_A}, {"plate": "pg5-plate"}, PROFILE_NAME
+    )
+    receipt["copy"] = {"status": "current", "identity": older}
+
+
+def _extra_transcript(receipt: dict) -> None:
+    receipt["transcripts"]["present"].append("pg5-extra-transcript")
+
+
+def _excluded_draft(receipt: dict) -> None:
+    receipt["transcripts"]["present"].append("pg5-draft-transcript")
+
+
+def _opaque_lookalike(receipt: dict) -> None:
+    receipt["transcripts"]["present"].append("pg5-opaque-lookalike")
+    receipt["transcripts"]["opaque"].append("pg5-opaque-lookalike")
+
+
+def _mismatched_build(receipt: dict) -> None:
+    receipt["build"]["rendering_pack"] = "0.9.0"
+
+
+JOIN_NEGATIVE_CONTROLS = [
+    ("swapped-target", "target_swapped:project", _swapped_target),
+    ("stale-copy", "stale_presented_as_current", _stale_copy),
+    ("extra-transcript", "extra_transcript:pg5-extra-transcript", _extra_transcript),
+    ("excluded-draft", "excluded_transcript_present:pg5-draft-transcript", _excluded_draft),
+    ("opaque-lookalike", "opaque_lookalike_counted:pg5-opaque-lookalike", _opaque_lookalike),
+    ("mismatched-build", "build_mismatch:rendering_pack", _mismatched_build),
+]
+
+
+def build_join_fixture() -> dict:
+    """Build the committed joined-replay fixture (join.json)."""
+    manifest = build_join_manifest()
+    receipt = _join_receipt(manifest)
+    return {
+        "schema": JOIN_FIXTURE_SCHEMA,
+        "purpose": (
+            "Synthetic PG-5 joined receipt pinned by join.md. No product command "
+            "ran; test_local.py re-derives the manifest, the good receipt and "
+            "every negative control."
+        ),
+        "manifest": manifest,
+        "receipt": receipt,
+        "negative_controls": [
+            {"id": case_id, "rule": rule, "receipt": _mutated(receipt, mutate)}
+            for case_id, rule, mutate in JOIN_NEGATIVE_CONTROLS
+        ],
+    }
+
+
+def join_fixture_problems(fixture: dict) -> list[str]:
+    """Return every way a joined-replay fixture disagrees with its rules."""
+    problems: list[str] = []
+    if not isinstance(fixture, dict):
+        return ["malformed_join_fixture"]
+    if fixture.get("schema") != JOIN_FIXTURE_SCHEMA:
+        problems.append("unknown_join_fixture_schema")
+    manifest = fixture.get("manifest")
+    receipt = fixture.get("receipt")
+    if not isinstance(manifest, dict):
+        return problems + ["missing_manifest"]
+    if manifest.get("schema") != JOIN_MANIFEST_SCHEMA:
+        problems.append("unknown_manifest_schema")
+    if not isinstance(receipt, dict):
+        return problems + ["missing_receipt"]
+    receipts = manifest.get("receipts")
+    if not isinstance(receipts, dict) or not receipts:
+        problems.append("missing_pinned_receipts")
+    else:
+        for name, commit in sorted(receipts.items()):
+            if not isinstance(commit, str) or len(commit) != 40:
+                problems.append(f"invalid_pinned_receipt:{name}")
+    for problem in compare_join(receipt, manifest)["problems"]:
+        problems.append(f"join_receipt_not_good:{problem}")
+    controls = fixture.get("negative_controls")
+    if not isinstance(controls, list) or not controls:
+        return problems + ["missing_negative_controls"]
+    for control in controls:
+        case_id = control.get("id", "?") if isinstance(control, dict) else "?"
+        if not isinstance(control, dict):
+            problems.append(f"negative_control_malformed:{case_id}")
+            continue
+        got = compare_join(control.get("receipt"), manifest)["problems"]
+        if control.get("rule") not in got:
+            problems.append(f"negative_control_not_detected:{case_id}:{control.get('rule')}")
+    return problems
+
+
+
 def _dump(data) -> str:
     return json.dumps(data, indent=2, sort_keys=True) + "\n"
 
@@ -578,6 +930,10 @@ def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) == 2 and args[0] == "--emit-fixture":
         Path(args[1]).write_text(_dump(build_fixture()), encoding="utf-8")
+        print(f"Wrote {args[1]}")
+        return 0
+    if len(args) == 2 and args[0] == "--emit-join":
+        Path(args[1]).write_text(_dump(build_join_fixture()), encoding="utf-8")
         print(f"Wrote {args[1]}")
         return 0
     if len(args) == 2 and args[0] == "--fixture":
@@ -590,6 +946,17 @@ def main(argv=None) -> int:
         for case in fixture["cases"]:
             print(f"OK {case['id']}")
         return 0
+    if len(args) == 2 and args[0] == "--join":
+        fixture = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+        problems = join_fixture_problems(fixture)
+        if problems:
+            for problem in problems:
+                print(f"FAIL {problem}")
+            return 1
+        print(f"OK {fixture['receipt']['id']}")
+        for control in fixture["negative_controls"]:
+            print(f"OK rejected {control['id']} ({control['rule']})")
+        return 0
     if len(args) == 1 and not args[0].startswith("-"):
         sample = json.loads(Path(args[0]).read_text(encoding="utf-8"))
         result = compare_sample(sample)
@@ -601,7 +968,8 @@ def main(argv=None) -> int:
             print(f"FAIL {problem}")
         return 1
     print(
-        "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | --emit-fixture PATH",
+        "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | "
+        "--emit-fixture PATH | --join JOIN.json | --emit-join PATH",
         file=sys.stderr,
     )
     return 2
