@@ -7,7 +7,7 @@
 **Estimate:** 4
 **Waiting on:** Owner placement in [Release 19](../../releases/19.md) (recommended) and Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830), and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241) landed on the Release 19 base.
 
-**Start:** [Astrid agent start document](../../agent/start.md) · [Generation domain](../../agent/shared/domains/generation.md) · [Dogfooding evidence #5082](https://github.com/banodoco/astrid-dev/issues/5082)
+**Start:** [Astrid agent start document](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Dogfooding evidence #5082](https://github.com/banodoco/astrid-dev/issues/5082)
 
 **Vision gaps:** [F-008 — Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary).
 
