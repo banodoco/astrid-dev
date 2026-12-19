@@ -64,6 +64,7 @@ class Gh:
     """The only network surface: REST through the gh CLI. Tests substitute an object with the same two methods."""
 
     def api(self, path):
+        path = "/" + path.lstrip("/")
         r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
         if r.returncode != 0:
             raise GhError(f"gh api {path}: {(r.stderr or r.stdout).strip()[:300]}")
@@ -73,7 +74,7 @@ class Gh:
             raise GhError(f"gh api {path}: not JSON ({e})")
 
     def job_log(self, repo, job_id):
-        path = f"repos/{repo}/actions/jobs/{job_id}/logs"
+        path = f"/repos/{repo}/actions/jobs/{job_id}/logs"
         r = subprocess.run(["gh", "api", path], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             raise GhError(f"gh api {path}: {(r.stderr or '').strip()[:300]}")

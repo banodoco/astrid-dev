@@ -340,5 +340,34 @@ class CiCompareTests(unittest.TestCase):
         self.assertIn(test, out)
 
 
+
+    def test_gh_prefixes_leading_slash_for_wrapper_compatibility(self):
+        seen = []
+
+        class FakeCompleted:
+            returncode = 0
+            stdout = '{"ok": true}'
+            stderr = ""
+
+        orig = cc.subprocess.run
+        def fake_run(cmd, **kwargs):
+            seen.append(cmd)
+            return FakeCompleted()
+
+        cc.subprocess.run = fake_run
+        try:
+            self.assertEqual(cc.Gh().api("repos/o/r/actions/runs/1"), {"ok": True})
+            self.assertEqual(cc.Gh().api("/repos/o/r/actions/runs/2"), {"ok": True})
+            cc.Gh().job_log("o/r", 42)
+        finally:
+            cc.subprocess.run = orig
+
+        self.assertEqual(seen, [
+            ["gh", "api", "/repos/o/r/actions/runs/1"],
+            ["gh", "api", "/repos/o/r/actions/runs/2"],
+            ["gh", "api", "/repos/o/r/actions/jobs/42/logs"],
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
