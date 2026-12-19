@@ -52,7 +52,7 @@ Plan 41's task table is a draft (`Estimate: TBD`; `Scope decision: Pending`). Th
 | Card | Outcome | Provisional effort | Exact dependencies | Acceptance (LS-005 closure evidence) |
 | --- | --- | --- | --- | --- |
 | 41-1 | Identify missing agent-facing operations in current pack authoring, tests and updates | 2–3 d | Pinned Agent/App source and Plans 06/17/78/100; Plan 24's component/slot definition | A source-backed gap list with real success and negative cases |
-| 41-2 | Implement narrow create/adapt/test/preview and proposed activation on existing extension interfaces | 5–7 d | 41-1; Plan 24's component/slot contract; Plan 78 trusted local authoring scope; Plan 100 resource/operation boundary | A tool authored, compiled and previewed through public seams; activation is **proposed**, never silent |
+| 41-2 | Implement narrow create/adapt/test/preview and proposed activation on existing extension interfaces | 5–7 d | 41-1; Plan 24's component/slot contract; Plan 78 trusted local authoring scope; Plan 100 resource/operation boundary | A tool authored, compiled and previewed through public seams; activation auto-swaps **inside existing grants** (disclosed, never silent), bounded by the owned **error boundaries + 1-click safe-mode revert** exit gate |
 | 41-3 | Track dependency versions; propose tested repairs when upstream changes | 3–4 d | 41-2; [Plan 57](../../../plans/57-pack-database-extensions/plan.md) extension state and migration | A compatibility check and a tested repair proposal |
 | 41-4 | Demonstrate creation, real creative use, a later breaking update, refusal and rollback | 3–4 d | 41-3 | The Plan 41 completion list, including refusal and rollback negative cases |
 | 41-5 | Whole React tool and an alternate view of the same resource, modified live, returning to default, on the single trusted-local Plan 78 witness | 4–6 d | 41-4; Plan 100 resource contract (Plan 46 open/bind, hosted [Plan 101](../../../plans/101-native-astrid-application/plan.md)/[47](../../../plans/47-pack-stress-tests/plan.md) and Plan 15 execution-elevation are deferred to Release 20) | Same resource IDs, revisions and undo across views; a bad build or mount retains the last working version; denied grants and incompatible versions refuse |
@@ -73,12 +73,12 @@ Its consequence for this draft: Release 19 proves the experience on the **existi
 
 ---
 
-## 5. Two unowned backlog blind spots (tracked follow-ups)
+## 5. Backlog blind spots (tracked follow-ups)
 
-Gemini 4 Neon records two backlog blind spots that **no existing plan owns**. Neither gets an invented plan number here; both are routed to the owner for future scoping, and both name the adjacent owners that already touch them.
+Gemini 4 Neon records two backlog blind spots. One is **now owned** (containment, resolved 19 Dec 2026); the other stays **unowned** and is routed to the owner for future scoping, naming the adjacent owners that already touch it.
 
 1. **Audio UX and A/V preview craft** — waveforms, volume/fade envelopes, level meters and audio-synced scrubbing. Within Release 19 this is only touched indirectly by Plan 130 AOT-5d (audio parity comparisons in the renderer bridge); no plan owns the interactive audio-editing experience. Adjacent owners: Plan 130 (audio parity), Plan 86 (playback/scrub measurement, whose audio stand-ins may expose a gap). **Follow-up:** owner scoping decision; route to a future project, no number assigned.
-2. **Molten failure containment and recovery UX** — UI error boundaries, safe-mode rollback and one-click recovery when an agent-built component crashes an active session. Adjacent owners: [Plan 15](../../../plans/15-openshell-safe-execution/plan.md) (isolation and the reviewed bridge), [Plan 41](../../../plans/41-agent-managed-tools/plan.md) (rollback of an agent-authored tool), [Plan 24](../../../plans/24-liquid-workspace/plan.md) (mount-failure refusal). The [molten-workspace brief](../briefs/molten-workspace.md) records containment UX as **proposed, not owned**. **Follow-up:** owner scoping decision; no number assigned.
+2. **Molten failure containment and recovery UX — now owned by [Plan 41](../../../plans/41-agent-managed-tools/plan.md) (resolved 19 Dec 2026).** UI error boundaries, safe-mode rollback and one-click recovery when an agent-built component crashes an active session are an **owned Plan 41 exit gate** for the scoped-grant auto-swap: a failed extension is contained and never strands the creator ([liquid-software pillar](../../../vision/pillars/liquid-software.md#real-time-functionality)). Adjacent owners stay [Plan 15](../../../plans/15-openshell-safe-execution/plan.md) (isolation and the reviewed bridge) and [Plan 24](../../../plans/24-liquid-workspace/plan.md) (mount-failure refusal). The [molten-workspace brief](../briefs/molten-workspace.md) records the ruling. **No longer an unowned blind spot.**
 
 ---
 
