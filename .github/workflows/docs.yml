@@ -38,6 +38,21 @@ jobs:
           echo "Candidate $GITHUB_SHA tree $tree"
       - name: Install pinned Otto
         run: bash env/otto-setup.sh
+      - name: Require an exact, complete unittest-module inventory
+        # Fast pre-flight, in parallel with the shards: refuse an unregistered
+        # scripts/test_*.py module here instead of inside a late shard assertion.
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
+          import subprocess
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import ci_selection
+          revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          modules = ci_selection.require_complete_inventory(Path.cwd(), revision)
+          print(f"{len(modules)} tracked unittest modules, all declared")
+          PY
       - name: Check generated agent skill packages
         run: |
           set -euo pipefail
@@ -115,7 +130,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.head_ref == 'task/change-aware-validation/CI-2' && '["0","1","2","3","4","5","serial"]' || '["0","1","2","3","4","5"]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.head_ref == 'task/change-aware-validation/CI-2' && '["0","1","2","3","4","5","6","7","8","9","10","11","serial"]' || '["0","1","2","3","4","5","6","7","8","9","10","11"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
