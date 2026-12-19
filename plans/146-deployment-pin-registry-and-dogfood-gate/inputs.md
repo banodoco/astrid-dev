@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Proposed split following [Opus 5.5 R1 sense-check](evidence/sense-check-opus-r1.md) and owner request (19 Dec 2026) to add folded rows to existing Release 18 plans and author the remaining unowned work as a new plan: [Plan 133 `M9`](../133-modal-execution/tasks.md) ([#5091](https://github.com/banodoco/astrid-dev/pull/5091)), [Plan 135 `I31`](../135-release-18-friction-sweep/items.md) ([#5092](https://github.com/banodoco/astrid-dev/pull/5092)), and [Plan 142 `PK-11`](../142-pack-relationships/tasks.md) ([#5093](https://github.com/banodoco/astrid-dev/pull/5093)). Remaining four unowned cards (`DP-1`..`DP-4`) live here for Release 19 placement.
+**Scope decision:** Pending — Owner has not yet confirmed Release 19 placement (`D1`). Next: owner confirms placement of these four unowned cards (`DP-1`..`DP-4`, split out from Release 18 folded rows Plan 133 `M9` [#5091](https://github.com/banodoco/astrid-dev/pull/5091), Plan 135 `I31` [#5092](https://github.com/banodoco/astrid-dev/pull/5092), and Plan 142 `PK-11` [#5093](https://github.com/banodoco/astrid-dev/pull/5093)) in [Release 19](../../releases/19.md).
 
 **Prior art:** Inspected Plans 133 (`modal_worker.py`, `baked_preparation.py`, `M7a`/`M9`), 90 (`generate requirements --apply DIGEST`), 68 (`Status: done`, `vibecomfy/node_packs/_install.py`, `comfy_core@cpu-runtime.json`), 25 (`resolve_runtime_data_root()`), 37 (`placement.py` coordination in Draft Release 19), 135 (`I3`/`I31`), and 142 (`PK-1`/`PK-11`). Reuse Plan 133's `object_info_sha256` binding, Plan 90's exact-plan verb, and Plan 25's runtime-data-root layout; do not build parallel schemes or touch folded Release 18 seams.
 
@@ -15,6 +15,8 @@
 **Proof and limits:** Offline CPU proof is required for completion: (1) interleaving redeploy-race test proving worker-side refusal on manifest SHA, `object_info_sha256`, or runtime-detected GPU mismatch (honest limit: refusal stops silent execution; container startup time remains billable), (2) multi-overlay switching + `max(pinned, reference)` budget-cap enforcement + missing-reference fail-closed, (3) exact 668-class core / 291-class spend-bearing split verified against committed class-level upstream manifest at `Comfy-Org/ComfyUI@6bfaacc67c2103481e5f0c84d75257cd0581d86a` + host-side `node_approvals.py` pre-dispatch refusal, and (4) cold-start `then_argv` traversal including `cpu_import_failed` recovery. Live Modal GPU execution and live fresh-agent timing (`<1 s`) stay in Release 19 Qualification.
 
 **Review rounds:** Two review stops: `RS1` (1 round, Route `S`) covering all three `X`-route spend/consent boundary cards (`DP-1`, `DP-2`, `DP-3`, including capture-script reproducibility), plus final `R` (1 round, Route `S`) after `DP-4`. Pending owner confirmation at Release 19 scoping.
+
+**Run start:** Pending — No run is authorized. Next: once the owner confirms Release 19 placement and authorizes dispatch, record the run-start contract here.
 
 ## Owner decisions
 

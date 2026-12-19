@@ -26,7 +26,7 @@ This plan owns the **four unowned pieces** that remain:
 3. **Consent-safe generated `CORE_COMFY_CLASSES` in VibeComfy (`DP-3`)**: replace the stale ~90-name hand-maintained literal in `vibecomfy/node_packs/_install.py` (previously touched by now-`done` [Plan 68](../68-h3-guides-and-stills/plan.md)) with a generated module strictly filtered to `python_module == "nodes"` or `python_module.startswith("comfy_extras.")` from `comfy_core@cpu-runtime.json` (668 exact core classes: 65 `nodes` + 603 `comfy_extras.*`), separating all 291 `comfy_api_nodes.*` classes into `SPEND_BEARING_API_CLASSES`, failing on any entry outside `{"nodes"} ∪ comfy_extras.* ∪ comfy_api_nodes.*` or missing from the class-level upstream manifest, and explicitly refusing spend-bearing API classes in host-side `node_approvals.py` admission before Modal dispatch unless separately authorized (closing Opus R1 `F6`/`F7`, R2 #1/#9, R4 #1, R5 #4).
 4. **Cold-start dogfooding contract test (`DP-4`)**: keep Plan 90 as the sole `generate requirements` producer (no duplicate `generate plan` verb per Opus R1 `F11`) and enforce a deterministic offline contract test walking machine-emitted `fixes[].then_argv` end-to-end — including `cpu_import_failed` recovery and spend-bearing API class refusal — through to the priced human approval stop.
 
-## Non-goals
+### Non-goals
 
 - Do not add a fifth `astrid generate` orchestrator verb (`generate plan` was deleted per Opus `F11`; Plan 90 owns `generate requirements --apply DIGEST`).
 - Do not add any agent-callable spend-approval command; `PaidCallApproval` remains human/operator-only.
@@ -34,7 +34,15 @@ This plan owns the **four unowned pieces** that remain:
 - Do not run live paid Modal GPU calls in this plan's tasks; live qualification remains under Release 19 Qualification.
 - Do not re-edit seams owned by Plan 133 `M9`, Plan 135 `I31`, or Plan 142 `PK-11`.
 
-## Design & Invariants
+## Existing work and decision
+
+Builds on [Plan 133](../133-modal-execution/plan.md) (`M7a` and `M9`), [Plan 90](../90-workflow-setup-exact-plan/plan.md), [Plan 25](../25-cloud-assist-v1/plan.md), and now-done [Plan 68](../68-h3-guides-and-stills/plan.md). Full prior-art review, rejected alternatives, upstream snapshot provenance, and the 5-round independent Claude Opus 5.5 sense-check (`R5 ACCEPT`) are recorded in [inputs.md](inputs.md#planning-evidence).
+
+## Sequence and readiness
+
+Shortest path: `(DP-1 → DP-2)` and `DP-3` in parallel → `RS1` → `DP-4` → `R` (see [tasks.md](tasks.md)). Requires Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830), and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241) on the Release 19 base, plus `placement.py` coordination with [Plan 37](../37-generate-time-destination/plan.md). Recording this plan does not authorize implementation.
+
+### Design & Invariants
 
 ### 1. Runtime-Data-Root Deployment Pin Registry & Worker-Side Self-Check (`DP-1`, `DP-2`)
 
