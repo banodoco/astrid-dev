@@ -2,51 +2,57 @@
   "version": 1,
   "authority": {
     "plan": "Plan 91 AG-2 (Agent main green)",
-    "decision": "D4 (owner, 24 Nov 2026; release names read as Release 18 by Lead ruling 12 Dec 2026)",
+    "decision": "D4 (owner, 24 Nov 2026; release names read as Release 18 by Lead ruling, 12 Dec 2026)",
     "source": "plans/91-agent-main-green/inputs.md#owner-decisions",
-    "note": "One cross-repo record in astrid-dev; Plan 39 extends it with the Runtime and App entries (GM-7)."
+    "schema": "banodoco/astrid-agent ci/required-checks.json @ b1e53baf (Release 14 D2 two-tier); Plan 39 K2/K3 adds the Runtime and App rows",
+    "note": "One cross-repo record in astrid-dev; Plan 39 extends `repositories` with the Runtime and App entries (GM-7)."
   },
   "tiers": {
     "merge": "Runs on every pull request; the jobs that run there go into branch protection (a skipped job counts as passing).",
-    "release": "Must be green on the pinned commit; checked by the release contract and the nightly report, not required per pull request."
+    "release": "Must be green on the pinned commit; checked by the release contract (Plan 31 RL-1b) and the nightly report, not required per pull request."
   },
   "repositories": {
     "banodoco/astrid-agent": {
       "merge": [
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "fast checks", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "unit", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "boundary", "confirmed": true }
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "fast checks", "job_id": "checks" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit", "job_id": "unit" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "boundary", "job_id": "boundary" }
       ],
       "release": [
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "fast checks", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "unit", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "boundary", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "darwin native", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "windows-native-and-installer", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "landing reference", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "release wheel / Python 3.11", "confirmed": true },
-        { "workflow": "CI", "workflow_file": ".github/workflows/ci.yml", "job": "release wheel / Python 3.12", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "installed wheel", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "opt-in", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "integration shard 1 / 4", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "integration shard 2 / 4", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "integration shard 3 / 4", "confirmed": true },
-        { "workflow": "Lanes", "workflow_file": ".github/workflows/lanes.yml", "job": "integration shard 4 / 4", "confirmed": true },
-        { "workflow": "Chat service", "workflow_file": ".github/workflows/chat.yml", "job": "Chat service", "confirmed": false },
-        { "workflow": "Windows task host journey", "workflow_file": "TBD", "job": "Windows task host journey", "confirmed": false },
-        { "workflow": "Windows runtime retention", "workflow_file": "TBD", "job": "Windows runtime retention", "confirmed": false }
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "fast checks", "job_id": "checks" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 1 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 2 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 3 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 4 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 5 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 6 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 7 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit shard 8 / 8 (ubuntu-latest)", "job_id": "unit-shard" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit test durations (merged)", "job_id": "unit-durations" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "unit", "job_id": "unit" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "engine deps", "job_id": "engine-deps" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "darwin native", "job_id": "darwin-native" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "windows-native-and-installer", "job_id": "windows-native-and-installer" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "release wheel / Python 3.11", "job_id": "release" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "release wheel / Python 3.12", "job_id": "release" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "boundary", "job_id": "boundary" },
+        { "workflow": "CI", "workflow_file": "ci.yml", "job": "landing reference", "job_id": "landing-reference" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "integration shard 1 / 4", "job_id": "integration" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "integration shard 2 / 4", "job_id": "integration" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "integration shard 3 / 4", "job_id": "integration" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "integration shard 4 / 4", "job_id": "integration" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "opt-in", "job_id": "opt-in" },
+        { "workflow": "Lanes", "workflow_file": "lanes.yml", "job": "installed wheel", "job_id": "installed" },
+        { "workflow": "Chat service", "workflow_file": "chat.yml", "job": "chat", "job_id": "chat" },
+        { "workflow": "Chat service", "workflow_file": "chat.yml", "job": "windows-launchers", "job_id": "windows-launchers" },
+        { "workflow": "Windows task host journey", "workflow_file": "windows-journey.yml", "job": "Windows task host journey (powershell.exe)", "job_id": "windows-journey" },
+        { "workflow": "Windows task host journey", "workflow_file": "windows-journey.yml", "job": "Windows task host journey (pwsh.exe)", "job_id": "windows-journey" },
+        { "workflow": "Windows runtime retention", "workflow_file": "windows-runtime-retention.yml", "job": "windows-runtime-retention", "job_id": "windows-runtime-retention" }
       ]
     }
   },
-  "incomplete": true,
-  "pending": [
-    "Confirm the exact GitHub job name and workflow_file for the Chat service job.",
-    "Confirm the exact GitHub job names and workflow_files for the two Windows workflows (D4: 'Windows task host journey', 'Windows runtime retention').",
-    "Decide the per-job 'commands' detail (the astrid-agent ci/required-checks.json carries it); not included in this first cut.",
-    "AG-2 lands only after AG-1's comparison passes on an unchanged tree (already recorded merged at astrid-agent release/18/plan-91 92c6e5335)."
-  ],
   "provenance": {
-    "job_names_from": "banodoco/astrid-agent CI run 49066581873 and Lanes run 49066584122 (AG-1 hosted proof, ag/91-AG-1, 09140fb2)",
+    "job_names_from": "banodoco/astrid-agent check runs on main 4b85af52 (2026-12-19), and the workflow files .github/workflows/{ci,lanes,chat,windows-journey,windows-runtime-retention}.yml",
     "schema_from": "banodoco/astrid-agent ci/required-checks.json @ b1e53baf (Release 14, D2 two-tier)"
   }
 }
