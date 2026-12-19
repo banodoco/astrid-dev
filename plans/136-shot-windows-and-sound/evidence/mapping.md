@@ -30,7 +30,7 @@ left; see [inputs](../inputs.md)). The revised mapping goes to review R, not to
 a second RS1 (decision (e)). Every changed citation was re-read with
 `git show` at the pins above.
 
-## State at the plan heads (R1.3, 13 Dec 2026)
+## State at the plan heads (R1.3, refreshed 19 Dec 2026)
 
 Sections 1 to 8 below trace the pinned bases, which predate this plan's
 implementation cards. They are the pre-plan behaviour, not the shipped state.
@@ -39,15 +39,17 @@ plan is the heads of `release/18/plan-136`:
 
 | Repository | Plan head |
 | --- | --- |
-| Agent | `e488ed20486ec9809e8c90f3730b3681dddc3da9` |
-| App | `0c4d4703071260288cb4bb547104dcba7e043555` |
+| Agent | `541e7a04993b8cb533e6bed7f62280ef636a98f5` (SWN-5b) |
+| App | `015cfa78a0bf82964d7f437ee309640db924cecc` (SWN-5b) |
 | Runtime | `eb3da161bde950cc273906934e4eca7f77ca453f` |
 | Dev | `3ae9ba471ce87e7a7782beffb805a838a78c809e` (SWN-10a) |
 
 The Dev head is historical: it was the head at the time of this refresh;
 it moves to this card's own commit when R1.3 is accepted. Review round R reviewed Agent `424ce871`
 (SWN-9); SWN-10 (`e488ed20`, the ffmpeg real route and the render-length
-rule) was accepted after it and was not reviewed in R.
+rule) was accepted after it and was not reviewed in R. SWN-5b (`541e7a049`,
+`015cfa78a`) landed on Agent and App on 19 Dec 2026, after R, and was not
+reviewed in R.
 
 At those heads the pinned statements below no longer hold:
 
