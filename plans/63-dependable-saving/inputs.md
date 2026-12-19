@@ -52,7 +52,7 @@ Alternatives rejected: **the first draft's wider form** (an independent check cu
 
 **Review rounds:** R (R0, including DS-R) at most 1 round; total review budget 1 round. The owner confirms: one final review, with no review stop. DS-R is the narrowed R0, sharing that single budget; it is not an extra round; retain R0’s broader scope unless the owner accepts a cut. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
 
 ### What Release 14 already ships
 
