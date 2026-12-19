@@ -9,7 +9,7 @@ skill: true
 
 Before the owner decides something consequential:
 - a plan's scope, where [Plan](plan.md) requires a critique;
-- a release's scope ([Prepare a release](scope-release.md), step 8);
+- a release's scope or a multi-plan delivery package ([Prepare a release](scope-release.md), step 8), by the [tiered multi-lens sense check](#tiered-multi-lens-sense-check);
 - a proposed lane before the owner gives the go, by [rehearsing the lane](#rehearse-a-lane) against its release.
 - a cause's options in [Triage](triage.md);
 - a running release's bottlenecks, order and scope ([lanes](../../roles/leader/lane-orchestrators.md));
@@ -78,6 +78,43 @@ Use the [agent test runner](improve.md#agent-tests) on an isolated checkout with
 - Check manager, chat and programmatic routes separately. For a programmatic lane replay a healthy hour, a failed pass and a repeated card problem. Compare the proposed actions with [dispatcher supervision](../../roles/orchestrator/orchestrate-dispatcher-lane.md). Check who starts work, which schedules fired, what moved, where messages go and who verifies recovery. Pass a real draft escalation to a fresh Lead.
 - Follow missed decisions back to the first misleading pointer, template or rule. Fix that shared source. Repeat with fresh readers and changed facts. Keep the actual launch short.
 
+## Tiered multi-lens sense check
+
+A release, or a multi-plan delivery package, is checked by several lenses, not one reading. Choose the lightest [complexity tier](#three-complexity-tiers) that covers the proposal, run that tier's [lenses](#the-six-lenses) on the Dev routes below, and land the findings under the proposal's `evidence/` by the [procedure](#procedure). A lens is a question with one verdict, not another gate: the [taste filter](#anti-bloat-taste-filter) keeps the ceremony down.
+
+### Three complexity tiers
+
+| Tier | Applies to | Lenses |
+| --- | --- | --- |
+| **Tier 1 · scoped / reversible** | One plan, or a small reversible package inside a single surface | 1, 3 |
+| **Tier 2 · load-bearing / multi-plan** | A contract, data model, shared interface, cross-repository order, or a package spanning plans | 1–5 |
+| **Tier 3 · whole release / architectural inflection** | A release's Included plans, or a change that resets the architecture | 1–6, ending at the [convergence gate](#convergence-gate-tier-3) |
+
+The tier judges blast radius, not size: a one-line change to a shared interface is Tier 2. The planner or incoming Lead records the tier, and why, in one line with the proposal.
+
+### The six lenses
+
+Run each lens on a Dev route ([run contract](../run-contract.md#routing-and-bindings)); record the route with the report, and take the lightest route that carries the judgment. Routes are labels here, never model ids.
+
+1. **Codebase reality and technical fidelity.** (`plan_judgment`) Does the proposal match the code as it stands? Read every claim in the live checkout: the file, its callers, its migration or its fixture.
+2. **Cross-plan seams and execution sequencing.** (`plan_judgment`) Where do these plans share files, machines, capacity or order? Name every hot-path file and its reserved writer, and every wait with the input, shared write or decision it protects.
+3. **Anti-caution and anti-ceremony.** (`plan_judgment`) What gate, abstraction, migration or test is being added that the outcome does not need? Cut it, or justify it in one line.
+4. **End-user-in-the-chair UX.** (`T`) Walk the path the user actually takes, over the live product UI rather than a description of it. Does the result read as intended where the user sees it, including its refusal and failure states?
+5. **End-state elegance and deletion audit.** (`plan_judgment`) Is the end state the simplest that meets the intent, governed by *"Unify identity, authority, and evidence — not lifecycle, execution, or state representation"*? Name what this change lets us delete, and delete it.
+6. **Fresh-eyes convergence gate.** (`plan_judgment`, a reader with zero prior conversation history) Do the records agree? See the [convergence gate](#convergence-gate-tier-3).
+
+### Rule 0: live tool-enabled grounding
+
+A lens reads the live repository (`read`, `grep`, `glob`) before it judges; a lens that only summarises the proposal's own text is not a sense check, and its finding does not count. Each finding cites the file and line, or the commit, it read, so the planner can check it against source.
+
+### Anti-bloat taste filter
+
+The planner or Lead weighs every finding and records its disposition. Adopt what earns its cost; for a declined overzealous or timid finding write **one line** naming the change and why it is not taken. Record it once — never answer it with another gate, document or review round. Only a blocking finding holds the proposal.
+
+### Convergence gate (Tier 3)
+
+A Tier 3 proposal does not leave Draft for the owner's decision until one fresh-eyes reader (lens 6) confirms, against the live records, that the release page's **Highlight**, **Intent** and **Qualification** bar, every lane brief, every included plan's prose and every `tasks.md`/`inputs.md` row agree: no plan is owned by nobody, no lane names a plan outside the Included list, and no "superseded", "historical", "TBD" or "kept as history" hedge remains. The gate is one reading with a recorded verdict, not a second review round.
+
 ## Card check
 
 Every plan gets one before `plan ready`, whatever its size, and its orchestrator asks the same questions of a card again before it starts ([lane orchestrator](../../roles/orchestrator/lane-orchestrator.md#rules)). Ask of each open card: **could a capable stranger pick this up now and finish it without asking anyone?**
@@ -105,4 +142,4 @@ The planner verifies findings, including delegated reading, fixes rows before `p
 
 ## Completion
 
-The report is on `main`, or in the plan's scope pull request, with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding. Once the planner has recorded the accepted decision, resolved outstanding readiness items and recorded the review budget and run authority, the planner uses `plan ready` by [Readiness](plan.md#readiness) (and `plan new` by [planning](plan.md#steps) for initial draft creation). A sense-check report alone is not a started plan review and does not go through `review verdict`.
+The report is on `main`, or in the plan's scope pull request, with its verdict. Every finding has a recorded outcome. The owner sees the verdict before deciding. A Tier 3 proposal does not go to the owner until its [convergence gate](#convergence-gate-tier-3) has passed. Once the planner has recorded the accepted decision, resolved outstanding readiness items and recorded the review budget and run authority, the planner uses `plan ready` by [Readiness](plan.md#readiness) (and `plan new` by [planning](plan.md#steps) for initial draft creation). A sense-check report alone is not a started plan review and does not go through `review verdict`.
