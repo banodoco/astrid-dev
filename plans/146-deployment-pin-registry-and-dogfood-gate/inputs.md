@@ -6,11 +6,21 @@
 
 **Scope decision:** Proposed split following [Opus 5.5 R1 sense-check](evidence/sense-check-opus-r1.md) and owner request (19 Dec 2026) to add folded rows to existing Release 18 plans and author the remaining unowned work as a new plan: [Plan 133 `M9`](../133-modal-execution/tasks.md) ([#5091](https://github.com/banodoco/astrid-dev/pull/5091)), [Plan 135 `I31`](../135-release-18-friction-sweep/items.md) ([#5092](https://github.com/banodoco/astrid-dev/pull/5092)), and [Plan 142 `PK-11`](../142-pack-relationships/tasks.md) ([#5093](https://github.com/banodoco/astrid-dev/pull/5093)). Remaining four unowned cards (`DP-1`..`DP-4`) live here for Release 19 placement.
 
+**Prior art:** Inspected Plans 133 (`modal_worker.py`, `baked_preparation.py`, `M7a`/`M9`), 90 (`generate requirements --apply DIGEST`), 68 (`Status: done`, `vibecomfy/node_packs/_install.py`, `comfy_core@cpu-runtime.json`), 25 (`resolve_runtime_data_root()`), 37 (`placement.py` coordination in Draft Release 19), 135 (`I3`/`I31`), and 142 (`PK-1`/`PK-11`). Reuse Plan 133's `object_info_sha256` binding, Plan 90's exact-plan verb, and Plan 25's runtime-data-root layout; do not build parallel schemes or touch folded Release 18 seams.
+
+**Approach:** Four-card focused plan (`DP-1`..`DP-4`, 4 engineering days) targeting Release 19, gated on Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830), and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241). Rejected (1) a 6-track Release 18 mega-plan (collides with live Plan 133/135 writers), (2) host-only pin checking without worker-side manifest/seal/GPU self-assertion (`F5` TOCTOU race), and (3) blindly exporting all 959 snapshot classes into `CORE_COMFY_CLASSES` (would launder 291 `comfy_api_nodes.*` partner API nodes past consent/spend gates, `F6`).
+
 **Challenge:** Independent Claude Opus 5.5 sense-check completed across 5 rounds: R1–R4 `HOLD` (`evidence/sense-check-opus-r{1..4}.md`) closed all blocking findings; **R5 `ACCEPT`** recorded in [evidence/sense-check-opus-r5.md](evidence/sense-check-opus-r5.md) (with non-blocking R5 #2, #4, #5, #6 cleanups applied).
 
-**Owner decision still open (for Release 19 scoping):** Confirm placement of Plan 146 in [Release 19](../../releases/19.md) (Draft) alongside [Plan 37](../37-generate-time-destination/plan.md) when Release 19 is scoped, and check `astrid/core/generation/placement.py` reservation against Plan 37 before dispatch. This plan makes no edit to `releases/19.md`'s `## Included plans`.
+**Proof and limits:** Offline CPU proof is required for completion: (1) interleaving redeploy-race test proving worker-side refusal on manifest SHA, `object_info_sha256`, or runtime-detected GPU mismatch (honest limit: refusal stops silent execution; container startup time remains billable), (2) multi-overlay switching + `max(pinned, reference)` budget-cap enforcement + missing-reference fail-closed, (3) exact 668-class core / 291-class spend-bearing split verified against committed class-level upstream manifest at `Comfy-Org/ComfyUI@6bfaacc67c2103481e5f0c84d75257cd0581d86a` + host-side `node_approvals.py` pre-dispatch refusal, and (4) cold-start `then_argv` traversal including `cpu_import_failed` recovery. Live Modal GPU execution and live fresh-agent timing (`<1 s`) stay in Release 19 Qualification.
 
-## Verified Snapshot & Upstream Origin Provenance (Opus R2 #1 / R3 #1)
+**Review rounds:** Two review stops: `RS1` (1 round, Route `S`) covering all three `X`-route spend/consent boundary cards (`DP-1`, `DP-2`, `DP-3`, including capture-script reproducibility), plus final `R` (1 round, Route `S`) after `DP-4`. Pending owner confirmation at Release 19 scoping.
+
+## Owner decisions
+
+- **D1 — Release 19 placement (open):** Confirm placement of Plan 146 in [Release 19](../../releases/19.md) (Draft) alongside [Plan 37](../37-generate-time-destination/plan.md) when Release 19 is scoped, and confirm `astrid/core/generation/placement.py` reservation between `DP-2` and Plan 37 before dispatch. Recommended: include in Release 19 (`releases/19.md` untouched until owner scope PR).
+
+## Verified Snapshot & Upstream Origin Provenance (Opus R2 #1 / R3 #1 / R4 #1)
 
 Inspected directly on 19 Dec 2026:
 
@@ -28,22 +38,6 @@ Inspected directly on 19 Dec 2026:
 | `comfy_extras.*` | 603 | Admitted to `CORE_COMFY_CLASSES` (must resolve at class granularity in ComfyUI `6bfaacc67c2103481e5f0c84d75257cd0581d86a` tree) | `MiniMaxH3FunControlNetApply` (`comfy_extras/nodes_minimax_h3.py` @ `1baa33cb`), `ModelPatchLoader` (`comfy_extras/nodes_model_patch.py`), `BasicGuider` (`comfy_extras/nodes_custom_sampler.py`) |
 | `comfy_api_nodes.*` | 291 | **Excluded** from `CORE_COMFY_CLASSES`; emitted to `SPEND_BEARING_API_CLASSES` | Partner/remote API nodes; refused host-side before Modal dispatch |
 | Anything else (including `custom_nodes.*`, empty, `.`) | 0 | **Hard generator failure** | Prevents custom-node laundering into core |
-## Prior art
-
-- **Plan 133 (`133-modal-execution`)** — Owns Modal worker packaging (`M7`, `M7a`), paid commitment / `PaidCallApproval` integration (`M3`), and build-time `/object_info` sealing + `object_info_sha256` binding into `paid_request_sha256` (`M9`, [#5091](https://github.com/banodoco/astrid-dev/pull/5091)). `DP-1` consumes `M9`'s binding without re-editing `M9`'s seam.
-- **Plan 90 (`90-workflow-setup-exact-plan`)** — Owns `astrid generate requirements` and its `--apply DIGEST` flow. Reuse its exact-plan surface; `DP-4` adds no new `generate` verb (`F11`).
-- **Plan 68 (`68-h3-guides-and-stills`, `Status: done`)** — Previously edited `vibecomfy/node_packs/_install.py` and `vibecomfy/porting/cache/object_info/provenance.json` (`comfy_core@cpu-runtime.json`, locked at ComfyUI `6bfaacc6`). Because Plan 68 is finished, `DP-3` owns the consent-safe generation follow-up directly.
-- **Plan 25 (`25-cloud-assist-v1`)** — Owns host-owned attempt storage under `resolve_runtime_data_root()`. `DP-1` follows the same runtime-data-root layout (`resolve_runtime_data_root() / "deployments"`) while treating pinned prices as untrusted against `deployment_pricing()`.
-- **Plan 37 (`37-generate-time-destination`)** — Scheduled in Draft Release 19; may also touch `astrid/core/generation/placement.py` alongside `DP-2`. Coordinate file reservation before Release 19 dispatch.
-- **Plan 135 (`135-release-18-friction-sweep`) & Plan 142 (`142-pack-relationships`)** — Own Runtime `_legacy_collision` / `bootstrap.py` (`I3` + `I31`) and read-only pack/node discovery (`PK-1`/`PK-5` + `PK-11`) respectively. Excluded from Plan 146 to prevent parallel writers.
-
-## Approach
-
-- **Chosen:** Four-card focused plan (`DP-1`..`DP-4`, 4 engineering days) targeting Release 19, gated on Plan 133 `M7a` + `M9`, `astrid-agent#830`, and `VibeComfy#241`, with worker-side manifest/seal verification (`F5`), budget caps on `max(pinned, reference)` (`F9`), strict 668-class `nodes`/`comfy_extras.*` filtering + 291-class `SPEND_BEARING_API_CLASSES` refusal (`F6`), `RS1` covering `DP-1`+`DP-2`+`DP-3` (`F15`), and a pure `then_argv` contract test without an extra `generate plan` verb (`F11`).
-- **Rejected alternative 1 (6-track monolithic Release 18 plan):** Rejected after R1 Opus sense-check (`F2`) because Plans 133 and 135 are actively merging PRs on `modal_worker.py` and `bootstrap.py`, risking merge conflicts and Release 18's cut.
-- **Rejected alternative 2 (host-only pin check without worker self-assertion):** Rejected under `F5` because Modal dispatches by app/function name, leaving a concrete TOCTOU window if `cloud_tools deploy` runs concurrently.
-- **Rejected alternative 3 (blindly exporting all 959 classes from `comfy_core@cpu-runtime.json`):** Rejected under `F6` because 291 `comfy_api_nodes.*` classes would bypass code consent and spend gating.
-
 ## Source identities
 
 Verified on 19 Dec 2026:

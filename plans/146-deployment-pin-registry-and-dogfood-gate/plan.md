@@ -11,7 +11,7 @@
 
 **Vision gaps:** [F-008 — Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary).
 
-## Purpose
+## Outcome and scope
 
 During real-world Mozart Experiment 1 dogfooding ([#5082](https://github.com/banodoco/astrid-dev/issues/5082)) and two fresh DeepSeek cold-start passes, five structural workflow frictions surfaced. Following an independent [Claude Opus 5.5 R1 sense-check](evidence/sense-check-opus-r1.md), the three seams already owned by active Release 18 plans were proposed as additive rows in their existing plans to prevent parallel writers and merge conflicts:
 
