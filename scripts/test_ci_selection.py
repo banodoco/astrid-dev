@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import astrid_dev
 import ci_selection as selection
+import ci_shadow
 from otto.cli import main as otto_main
 from otto.impact import Snapshot
 
@@ -711,6 +712,7 @@ class Hidden(unittest.TestCase):
         self.assertEqual(receipt["mode"], "affected", receipt["fallback_reasons"])
         census, full, affected, identity = self.execute_pair("f1-control", candidate, receipt)
         _require_scratch_parity(census, full, affected, **identity)
+        self.assertEqual(ci_shadow.omissions(receipt, set()), [])
 
         candidate, event = self.pair("f1-hidden", {"layouts/project/a.md": "# BROKEN\n"})
         receipt = self.report(candidate, event)
@@ -721,6 +723,27 @@ class Hidden(unittest.TestCase):
         self.assertEqual(full["exit"], 1)
         self.assertEqual(full["verdicts"][key], [["fail", key, ""]])
         self.assertNotIn(key, affected["started"])
+        # Pass actual subprocess verdicts through the hosted reader and comparator.
+        control = self.root.parent / "control"
+        for shard in range(6):
+            directory = control / f"docs-shard-1-{shard}"
+            directory.mkdir(parents=True)
+            row = dict(full, shard=str(shard), attempt="1",
+                       verdicts=full["verdicts"] if shard == 0 else {})
+            (directory / "docs-shard.json").write_text(json.dumps(row))
+        failed = ci_shadow.failures(control, candidate, identity["tree"], "f1-hidden", "1")
+        self.assertEqual(failed, {key})
+        self.assertEqual(ci_shadow.omissions(receipt, failed), [key])
+        with self.assertRaises(ValueError):
+            ci_shadow.failures(control, candidate, identity["tree"], "wrong-run", "1")
+        for base, tree, expected in ((self.base, identity["tree"], 1),
+                                     (self.base, "0" * 40, 0), ("0" * 40, identity["tree"], 0)):
+            with patch.object(ci_shadow, "merged_receipt", return_value=receipt), patch.object(
+                    ci_shadow, "git", side_effect=[base, tree]), redirect_stdout(io.StringIO()) as output:
+                result = ci_shadow.audit([candidate], failed)
+            self.assertEqual(result, expected)
+            self.assertIn("would skip failing test " + key, output.getvalue())
+            self.assertIn("::error::" if expected else "::warning::", output.getvalue())
         self.assertEqual(affected["exit"], 0)  # the selection alone would look green
         with self.assertRaises(ValueError):
             _require_scratch_parity(census, full, affected, **identity)

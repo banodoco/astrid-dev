@@ -10,6 +10,7 @@
     "scripts/ci_selection.py",
     "scripts/ci_shard_weights.json",
     "scripts/ci_shards.py",
+    "scripts/ci_shadow.py",
     "scripts/ci_records_only.py"
   ],
   "case_inputs": {
