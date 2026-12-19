@@ -1379,6 +1379,12 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         home = Path(temporary.name).resolve()
         self.root = home / "repo"
         golden._copy_tree(self.root)
+        # The scratch tree is an in-flight Release 17 that still accepts this
+        # run's plan. Once the committed page is published (`Released`),
+        # release_carry treats it as closed and the synthetic plan resolves no
+        # release placement, so the fixture restores the open Draft page its
+        # plan is allocated into and refreshes the Moved-in-and-out views.
+        self._open_scratch_release()
         self.state_file = home / "github.json"
         self.state_file.write_text(json.dumps({
             "issues": [], "comments": {}, "runs": {}, "pulls": {},
@@ -1490,6 +1496,26 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.projects = self.workspace.paths["projects"]
         self.releases = self.workspace.paths["releases"]
         self.document = home / "message.txt"
+
+    def _open_scratch_release(self):
+        """Make the scratch tree's Release 17 an open Draft that accepts this run's plan.
+
+        The committed page may already be published (`Released`), which release_carry treats as
+        closed; without an open page the synthetic plan resolves no release placement. Restore the
+        Draft state (including the unpinned publication) and refresh the derived Moved-in-and-out
+        views the published page carried, exactly as `astrid_dev.py sync` would."""
+        from otto import views as otto_views
+        import views
+
+        release = self.root / "releases" / "17.md"
+        body = release.read_text(encoding="utf-8")
+        body = re.sub(r"(?m)^\*\*State:\*\*.*$", "**State:** Draft", body, count=1)
+        heading = re.search(r"(?m)^## Publication\s*$", body)
+        self.assertIsNotNone(heading, "scratch release page has no Publication section")
+        release.write_text(
+            body[:heading.start()] + "## Publication\n\nNot pinned. A Draft is a strategy "
+            "document, never an instruction to publish.\n", encoding="utf-8")
+        otto_views.sync(self.root, views.release_carry_views(self.root))
 
     def git(self, *args):
         import subprocess

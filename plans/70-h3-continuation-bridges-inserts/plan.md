@@ -4,19 +4,23 @@
 
 **Goal:** An agent continues a clip, bridges two clips or inserts a clip mid-shot just by placing them on the canvas, at any size and with any references, and the hand-captured continuation workflows are gone.
 
-**Status:** active
+**Status:** done
 
 **Owner:** session_011EzfW4exucHx4FeFWbexak
 
 **Target milestone:** 0.2
 
-**Estimate:** 4–8 days (CPU only; re-estimated 28 Nov 2026 as units of at most 3 days; the live check comes after)
+**Estimate:** None left.
 
-**Waiting on:** Plan 66's contract review (RS1) and composition by occurrence (CC-10); Plan 68 CC-4 for guides inside a continuation.
+**Waiting on:** —
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
 **Vision gaps:** [F-003 — Creative execution isn't yet dependable end to end](../../vision/gaps/F-003-creative-execution.md) (primary).
+
+## Release 17 closeout
+
+Complete. The owner's [Release 17 publication ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7854644710) (18 Dec 2026) closed the release with this plan listed in it. Every row landed on `release/17/main` — LAND-1, LAND-2, R1.1 to R1.4, LF-1 to LF-3 and AAC-1 each with its merged SHA and READY-PROOF — and the frozen candidate carries them. Later H3 continuation work starts as its own plan.
 
 ## Outcome and scope
 
