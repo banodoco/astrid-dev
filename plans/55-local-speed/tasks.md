@@ -1,6 +1,7 @@
 # Tasks — Local speed
 
 [Plan](plan.md) · [Inputs](inputs.md)
+**Move D:** Plan 55 implements the **local** transport against Plan 54's **one shared execution request, content-digest, receipt and lifecycle contract** — landed early as `SP-0a` in [Plan 54's tasks](../54-warm-latency/tasks.md) — so Plan 55 runs **in parallel** with Plan 54 rather than waiting behind the late `SP-25`. This is not a second resident-executor design and not a replayable Plan 100 document edit log.
 
 ## Rulings
 

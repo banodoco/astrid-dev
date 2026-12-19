@@ -47,7 +47,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 15 min, shared parent | Current candidate pins, contract-freeze status, next join and any recovery risk | Lane closes or pauses |
+| Parent check-in | 15 min, shared parent | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
 | Zoom-out | off | none | — |
 
 ## Roles
@@ -68,7 +68,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Owner amendments (19 Dec 2026)
 
-The founder's three amendments fix the human/writer and panel/tool semantics this lane witnesses; each plan carries its own copy at `## Owner amendments (19 Dec 2026)`. Where they differ they supersede the looser wording in the plan pages. This is recorded, not launched: the lane stays `prepared`, and Plan 24's own freeze gate is removed in the standing rulings below.
+The founder's three amendments fix the human/writer and panel/tool semantics this lane witnesses; each plan carries its own copy at `## Owner amendments (19 Dec 2026)`. Where they differ they supersede the looser wording in the plan pages. This is recorded, not launched: the lane stays `prepared`, and Plan 24's own freeze gate is removed in the standing rulings above.
 
 1. **Plan 24 — two-state panels and Full Screen.** A panel is `hidden` (live instance and state preserved) or `removed` (instance destroyed); Full Screen hides every sibling panel and, on exit, restores only the siblings it hid. Multiple side-by-side live video players plus conversational layout operations (*"show me that full screen"*, *"put takes A and B side by side"*) are the primary witness, absorbing the minimal conversational layout control from Plan 46. The shell today re-parents **one singleton portal player** (`useVideoEditorPreviewSurface.tsx:119-145`, `TimelineEditorShellCore.tsx:557-558,939-949`), `lib/timeline-view-store.ts:1-31` holds one snapshot per provider and `TimelineCanvas.tsx:478-488` disposes the viewport/playhead stores on unmount; Plan 24 replaces that with per-player surface ownership and hides by visibility, never by unmount. **Calm layout:** a hidden player auto-pauses (frame and state kept, no CPU/GPU burn against Plan 86); the `TimelineEditorShellToolbar` "Maximize timeline" toggle is **replaced by Full Screen** (`Esc` exits) rather than overlapping it; and the agent changes layout **only when asked, never mid-drag**.
 2. **Plan 41 — unwelded host, one-step loop.** A compatible tool hot-swaps with zero App bundle coupling, App re-render or App restart; the normal loop is `edit → verify → atomic swap` with automatic rollback on crash, inside existing grants. Heavy ceremony triggers only when a tool requests a brand-new capability or permission. Each activation carries a generation-scoped `AbortSignal`/token that disposes stale listeners and timers and rejects late callbacks. A swap happens only when the artist is not mid-drag or mid-tweak, and the artist's parameter values survive it. The R19 witness is one trusted-local Plan 78 witness; hosted delivery (Plans 101/47) and the Plan 15 execution-elevation paths defer to Release 20.
@@ -92,14 +92,14 @@ The founder's three amendments fix the human/writer and panel/tool semantics thi
 
 ## Owner only
 
-- Start, release bases, the contract freeze, support and review budgets, new grants or trust elevation, any live write or default change, migration cohorts, spend, rollback risk, retirement and publication. A successful comparison on copies grants no live rollout authority.
+- Start, release bases, support and review budgets, new grants or trust elevation, any live write or default change, migration cohorts, spend, rollback risk, retirement and publication. A successful comparison on copies grants no live rollout authority.
 
 ## Launch
 
 No orchestrator is appointed and no run is authorized. This section is the recovery pointer only; confirm the current scope and freeze evidence before resuming.
 
 ```text
-Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/molten-workspace.md on banodoco/astrid-dev main. Verify the owner ruling, the timeline-integration contract-freeze evidence and the current activation record before starting, then sign as molten-workspace-orchestrator.
+Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/molten-workspace.md on banodoco/astrid-dev main. Verify the owner ruling and the current activation record before starting, then sign as molten-workspace-orchestrator.
 ```
 
 ## Status

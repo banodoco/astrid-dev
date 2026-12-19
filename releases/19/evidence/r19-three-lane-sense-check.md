@@ -2,7 +2,7 @@
 
 **Verdict:** HOLD, 19 Dec 2026, from GPT-6.3 Astra (`aws/us.openai.gpt-6.3-astra`, thinking: high). The three-lane architecture is accepted; the proposed release boundary is rejected. Four findings are blocking, and this draft was refined to incorporate all four before any launch. A second, independent audit by Gemini 4 Neon (`gcp/google/gemini-4-neon`, thinking: high) adds quality multipliers and two backlog blind spots as non-blocking input.
 
-The reviewer read the three-lane proposal against the plan set under the [sense-check procedure](../../../agent/shared/workstreams/sense-check.md). The planner checked each finding against the sources and recorded the dispositions below. This review grants no readiness, run, migration or publication authority: Release 19 stays `Draft`, and both new lanes stay `prepared`.
+The reviewer read the three-lane proposal against the plan set under the [sense-check procedure](../../../agent/shared/workstreams/sense-check.md). The planner checked each finding against the sources and recorded the dispositions below. This review grants no readiness, run, migration or publication authority: Release 19 stays `Draft`, and all three lanes stay `prepared`.
 
 ## 1. GPT-6.3 Astra adversarial sense-check (verbatim, 2026-12-19)
 
@@ -37,4 +37,4 @@ The reviewer read the three-lane proposal against the plan set under the [sense-
 
 ## 4. Verdict boundary
 
-A HOLD is a review outcome, not a launch refusal for the release page. This evidence supports a `Draft` release page and two `prepared` lane briefs only; it does not authorize a sweep, an orchestrator, a worker start, migration, spend or publication. Route each such decision to the owner.
+A HOLD is a review outcome, not a launch refusal for the release page. This evidence supports a `Draft` release page and three `prepared` lane briefs only; it does not authorize a sweep, an orchestrator, a worker start, migration, spend or publication. Route each such decision to the owner.

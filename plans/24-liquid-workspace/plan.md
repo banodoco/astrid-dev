@@ -2,7 +2,7 @@
 
 **Project:** Portable, resizable creative components
 
-**Goal:** Make real timeline, player, inspector and other-domain components dockable, nestable and responsive to resizing, without losing editing state; Plan 45 connects data and Plan 46 exposes safe agent operations.
+**Goal:** Make the real timeline, player, inspector and other-domain components movable, resizable and replaceable without losing editing state; Plan 45 connects data, and Plan 24 owns the conversational layout operations directly (absorbing the minimal layout control previously pointed at Plan 46).
 
 **Status:** queued
 
@@ -20,7 +20,7 @@
 
 ## Goal and scope
 
-Make the real Astrid UI **components portable and container-responsive**. Creators can move, dock, float, nest and resize the actual timeline, player, inspector and a different-domain view without losing functionality, project identity or editing state.
+Make the real Astrid UI **components portable and container-responsive**. Creators can move, resize, replace and take full screen the actual timeline, player, inspector and a different-domain view without losing functionality, project identity or editing state.
 
 **Included:** component definitions versus instances; declarative 2D layout; size and adaptation protocol (minimum/ideal/maximum sizes and compact modes); lifecycle and input/focus boundaries; reversible placement/resizing; saved layouts with restoration against real components.
 
@@ -28,7 +28,7 @@ Make the real Astrid UI **components portable and container-responsive**. Creato
 
 ## Owner amendments (19 Dec 2026)
 
-The founder's amendments fix the panel model before LW-2; where they differ they **supersede** the looser "dock, float, nest, resize and maximize" wording above. The outcome, the LS-001 acceptance and the LW-1…LW-4 order are preserved.
+The founder's amendments fix the panel model before LW-2; where they differ they **supersede** the looser box-model wording above. The outcome, the LS-001 acceptance and the LW-1…LW-4 order are preserved.
 
 1. **Two-state panel lifecycle.** A panel is either **`hidden`** — the live instance stays mounted in the registry's portal/slot and keeps all state (playback, selection, scroll, undo, gestures) — or **`removed`** — the instance is destroyed and its state released. There is no third "detached/remounted" state: a move, a resize or a Full Screen must never unmount a live instance.
 2. **Full Screen hides siblings; it is not a mode.** Taking a panel full screen is exactly "hide every sibling panel" (each sibling set to `hidden`). **Exiting Full Screen restores only the siblings that this Full Screen call hid**, to their prior visibility, sizes and order; it never reveals a panel the user had hidden before, and never resurrects a removed instance.
@@ -58,12 +58,12 @@ Reuse the App's real `TimelineEditor`, `PreviewPanel`, `PropertiesPanel`, galler
 
 1. Audit mounting/state assumptions, gesture/focus ownership, container dimensions and layout constraints of real views.
 2. Define a minimal versioned component definition/instance contract, container-aware sizing/adaptation, mount/unmount and stable identity.
-3. Prove dock, float, nest, resize, maximize and saved/restore layouts with real player, timeline and inspector.
+3. Prove move, resize, Full Screen and saved/restore layouts with the real player, timeline and inspector, plus the conversational layout operations the agent drives.
 4. Qualify a distinct-domain view, mobile/compact sizing, permission boundaries, failures and restoration without corrupted creative work.
 
 ## Handoff and completion
 
-**Produces:** versioned portable component and adaptive sizing contracts with tested reversible 2D layout operations. [Plan 45](../45-component-connections/plan.md) consumes instance identities to bind resources; [Plan 46](../46-agent-workspace-operations/plan.md) consumes safe layout operations. Freeze actual accepted revisions at execution.
+**Produces:** versioned portable component and adaptive sizing contracts with tested reversible 2D layout operations, plus the conversational layout operations the agent drives. [Plan 45](../45-component-connections/plan.md) consumes instance identities to bind resources; Plan 24 keeps its own layout operations, and [Plan 46](../46-agent-workspace-operations/plan.md) keeps only the broader workspace-operation surface beyond these panels. Freeze actual accepted revisions at execution.
 
 On the existing editor, a user rearranges and resizes the real timeline/player/inspector and one other-domain component, preserving playback, edits, selection and project authority. Reopen the layout and recover from invalid sizes or failed mounts. Mock UIs alone are not acceptable proof.
 
