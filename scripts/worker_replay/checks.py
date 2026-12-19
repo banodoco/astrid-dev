@@ -130,6 +130,7 @@ def _local(source, out, env):
         PYTHONSAFEPATH="1", PYTHONPATH=os.pathsep.join(map(str, (source, env / "vibecomfy", env / "runtime"))),
         ASTRID_RUNTIME_CHECKOUT=str(env / "runtime"), ASTRID_VIBECOMFY_CHECKOUT=str(env / "vibecomfy"),
         ASTRID_TEST_LIFECYCLE_CHECKOUT=str(env / "lifecycle"),
+        ASTRID_RUNPOD_LIFECYCLE_CHECKOUT=str(env / "lifecycle"),
     )
     def paths(*values):
         return " ".join(f"(subpath {json.dumps(str(v))})" for v in values)
