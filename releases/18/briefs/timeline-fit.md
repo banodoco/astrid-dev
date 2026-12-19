@@ -60,9 +60,10 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 ## Roles
 
 - **Orchestrator:** accountable for all three projects, permits, acceptances, joins and status. Record its live session at activation.
-- **Deployer:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: retained Claude Code Sonnet 5.5 session `session_011EzfW3SABzR8hdbAU5mw5P`. One shared host and ledger. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
+- **Dispatcher:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: retained Claude Code Sonnet 5.5 session `session_011EzfW3SABzR8hdbAU5mw5P`. One shared host and ledger. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
 - **Programmatic dispatch:** on
 - **Dispatch routes:** `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
+- **Permit at activation:** write one expiring local permit for `timeline-fit-deployer`, outside the checkout. Grant each READY card explicitly, or set `grant_ready: true` with `grant_defaults.claims_left` (what the hosted runs leave unproved) and a `grant_defaults.paths` entry for each repository's short name; a permit that sets `grant_ready` and omits either field fails the pass before anything starts ([grant every READY card](../../../docs/task-dispatch.md#grant-every-ready-card)).
 - **Ember:** on, inside the free window.
 - **Plan boards:** reuse #4450, #4451 and #4452 after verification. Keep task receipts on their plan board.
 - **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md), never an author of that work.
