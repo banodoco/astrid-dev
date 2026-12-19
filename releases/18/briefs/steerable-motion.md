@@ -20,6 +20,9 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 | [142 Pack relationships](../../../plans/142-pack-relationships/plan.md) | 18 | R18-0 after launch. PK-10 stages bundled sources, PK-1 uses fixtures, PK-8 owns the transaction, PK-9 connects Runtime to Agent for PK-3, PK-4 needs installed 141. PK-5/6/7 use independent fixtures. | `banodoco/astrid-agent: release/18/plan-142`; `banodoco/astrid-runtime: release/18/plan-142`; `banodoco/astrid-app: release/18/plan-142`; `banodoco/astrid-dev: release/18/plan-142` |
 | [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 18 | R18-0 after launch. RT-1 and RT-2 can stage independently. RT-3 joins the 141 host and PK-5 preflight contract. | `banodoco/astrid-agent: release/18/plan-143`; `banodoco/astrid-dev: release/18/plan-143`, Steerable-Motion and poms_packs by pack PR |
 | [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 18 | R18-0 after launch. SM-3, SM-4 and SM-15 probe independently. SM-2 uses EX-1, SM-5 takes EX-3 hooks, SM-10 needs EX-5, PK-4 and all four provider proofs. | `banodoco/astrid-agent: release/18/plan-140`; `banodoco/astrid-app: release/18/plan-140`; `banodoco/astrid-dev: release/18/plan-140`, Steerable-Motion and poms_packs by pack PR |
+| [107 H3 passes](../../../plans/107-h3-passes/plan.md) | 18 | Carried from Release 17 (owner, 9 Dec 2026; continue `release/17/plan-107` 942cef2a0dd31aed680926fde219e3a4284698a9). Several H3 sampling passes in one exact, explainable job, with media transforms, a hold-capable time map, per-pass budget and provenance, and MAINodes de-rope as the proof pack; completes the Release 16 H3 extension contract. | astrid-agent: `release/18/plan-107` (not yet cut) |
+| [66 H3 composable core](../../../plans/66-h3-composable-core/plan.md) | 18 | Carried from Release 17. Review with 67; FM-1 was released after three attempts and LAND-1 shipped. | astrid-agent: `release/18/plan-66` (not yet cut) |
+| [118 Recast checklist](../../../plans/118-recast-checklist/plan.md) | 18 | Carried from Release 17. RC-9 is the owner-only proving run on a real scene and the only row open when Release 17 closed; the Lead and workers must not dispatch it or infer it from CPU integration (Lead, 11 Dec 2026). | astrid-agent: `release/18/plan-118` (not yet cut) |
 
 **Sources.** All listed plan branches are uncut. Before dispatch record reconciled release heads and retained changes in each plan. Compare [inspection pins and rehearsal](../evidence/scoping/steerable-motion.md) with the actual donors. Use the [landing rule](../../../agent/shared/pipeline.md#branches-and-pull-requests). Product release branches feed `release/18/main`. Dev records land by PR to `main`. Steerable-Motion and poms_packs have no release branch. Stage reviewed candidates in isolation and pin the resulting commits from approved PRs to their respective main branches. No pack publication or default-branch cutover during preparation.
 
@@ -41,28 +44,31 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 - [142 execution units](../../../plans/142-pack-relationships/tasks.md)
 - [143 execution units](../../../plans/143-retake-workflow/tasks.md)
 - [140 execution units](../../../plans/140-h3-reference-controls/tasks.md)
+- [107 execution units](../../../plans/107-h3-passes/tasks.md)
+- [66 execution units](../../../plans/66-h3-composable-core/tasks.md)
+- [118 execution units](../../../plans/118-recast-checklist/tasks.md)
 
 ## How it runs
 
 **Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) for the lane.
 
-**Execution until handoff.** Use Astrid Dev's [task dispatcher](../../../docs/task-dispatch.md) with the workspace's pinned Otto. This lane can launch under its existing release gates independently of the Otto migration. Check `python3 scripts/task_dispatch.py --inspect --lane steerable-motion` on current main before activation. Expect `steerable-motion-deployer` for exactly 140, 141, 142 and 143. The lane is running: a pass that admits nothing while `python3 scripts/astrid_dev.py task ready` lists READY cards is a lane fault, not a queue state, so write a grant for every READY card ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
+**Execution until handoff.** Use Astrid Dev's [task dispatcher](../../../docs/task-dispatch.md) with the workspace's pinned Otto. This lane can launch under its existing release gates independently of the Otto migration. Check `python3 scripts/task_dispatch.py --inspect --lane steerable-motion` on current main before activation. Expect `steerable-motion-deployer` for exactly 140, 141, 142, 143, 107, 66 and 118. The lane is running: a pass that admits nothing while `python3 scripts/astrid_dev.py task ready` lists READY cards is a lane fault, not a queue state, so write a grant for every READY card ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 
 Keep one dispatcher and one host state directory. Any [Otto comparison](../evidence/scoping/steerable-motion-readiness.md#otto-records-and-dispatch-comparison) is read-only. Keep claims, receipts, budgets and recovery with their original holder. Transfer a cleared scope only through the [Release 18 adoption ruling](../../18.md#rulings) after reconciling outstanding work, disabling the previous entry point and verifying rollback. Do not start a second scheduler.
 
-- **Start.** Wait for release resumption and the owner's launch. Confirm sessions, recorded limits, source identities, release branches, board links, CI capacity and first eligible cards before activation.
+- **Start.** Prepare the inventory and board details while the Lead reconciles shared exclusions. Verify sessions, limits, sources, branches and CI capacity. At activation open and link the boards before admission.
 - **Readiness.** Once scope lands and the authorized brief is running, run `python3 scripts/astrid_dev.py plan ready <number>` for 141, 142, 143 and 140 before claim. Save the checklists and refresh after source changes. The [card checks](../evidence/scoping/steerable-motion-readiness.md) describe waits while prepared.
 - **Dispatch.** The dispatcher reserves eligible cards across the four plans under one [route policy](#worker-routes). The orchestrator approves permits and serializes shared writers. Hold unavailable routes and report the reason. No other automatic fallback; the DeepSeek switch in [worker routes](#worker-routes) is the only authorised one.
 - **Proof.** The dispatcher returns evidence to each plan board. The orchestrator inspects task results, tests merged trees and verifies the installed journey on the joined candidate. The Lead owns release qualification.
 - **Reviews.** The [owner agreed](../../18.md#rulings) to five rounds at most, one final R per plan and one early RS1 on the shared reference contract in 140. The orchestrator records independent verdicts and verifies fixes before dependent work. Escalate any additional round.
-- **Check-ins.** At activation [launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Record the approved worker interval separately. No scheduled work during the pause.
+- **Check-ins.** On personal launch [start supervision](../../../agent/shared/workstreams/check-in.md#switch-from-transfer-to-operations). Keep worker starts and their timer off until cleared. Record the approved worker interval separately.
 - **Merges.** The orchestrator owns task acceptance and integration, escalating landing conflicts to the Lead. Lead lands ready release PRs singly. Prefer 141 then 142, followed by 143 and 140. Allow independent ready work to land early. Merge forward and retest after each shared writer.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | Orchestrator [supervision and lane report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from activation until pause or lane closure |
+| Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/4341) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
 | Zoom-out | off | none | — |
 
 ## Roles
@@ -72,7 +78,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Plan board, Plan 142:** https://github.com/banodoco/astrid-dev/issues/4871
 - **Plan board, Plan 143:** https://github.com/banodoco/astrid-dev/issues/4872
 - **Plan board, Plan 140:** https://github.com/banodoco/astrid-dev/issues/4873
-- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143 and 140. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
+- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143, 140, 107, 66 and 118. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
 - **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks. These repositories have no release branch and no focused-proof workflow to dispatch: a card that writes there runs its focused proof in the isolated checkout on the exact head, lands as a draft pack PR, and pins the approved PR's commit to that repository's main branch ([sources](#plans-and-order)). A pack repository without that workflow never holds the lane's other cards ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 - **Ember:** on, within the shared limits.
@@ -147,12 +153,12 @@ The owner personally appointed this thread for recovery and directed eligible wo
 
 Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all other worker, review and spending limits.
 
-**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+**First turn after launch.** Verify your check-in and post STATUS immediately. Trace 141/R18-0 through plan readiness, claim, board, recorded wait and activation dependency. Prepare the required changes. Verify the first eligible inventory after clearance. Follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) for one supervised pass before repeats.
 
 Use this role and brief pointer inside the complete owner launch.
 
 ```text
-Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/steerable-motion.md on banodoco/astrid-dev main. Set or reuse your hourly check-in and post STATUS now. Resolve any admission hold. Verify or start the dispatcher as soon as cleared.
 ```
 
 ## Status
