@@ -23,8 +23,9 @@ When the model is already loaded, a generation returns in about the time the mod
 | [132 Faster cloud takes](../../../plans/132-faster-cloud-takes/plan.md) | 19 | After the latency breakdown ranks transfer and repeated-check costs highest. Changes only how Astrid moves files and what it re-checks; no change to the agent on the machine, so no re-pin. | `banodoco/astrid-agent: release/19/plan-132`; `banodoco/astrid-dev: release/19/plan-132` |
 | [54 Generation speed](../../../plans/54-warm-latency/plan.md) | 19 | After Plan 132 lands the transfer and re-check wins, or in parallel on disjoint surfaces. The resident process and sub-second targets change the agent on the machine and need a re-pin. | `banodoco/astrid-agent: release/19/plan-54`; `banodoco/astrid-runtime: release/19/plan-54`; `banodoco/astrid-dev: release/19/plan-54` |
 | [55 Local speed](../../../plans/55-local-speed/plan.md) | 19 | After Plan 54's resident executor and the shared fast-lane key exist; local reuses the same resident path with a different transport. | `banodoco/astrid-agent: release/19/plan-55`; `banodoco/astrid-runtime: release/19/plan-55`; `banodoco/astrid-dev: release/19/plan-55` |
+| [146 Deployment pin registry and dogfood gate](../../../plans/146-deployment-pin-registry-and-dogfood-gate/plan.md) | 19 | Needs Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830) and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241) on the Release 19 base; runs offline on CPU and is independent of the latency breakdown. Coordinate `astrid/core/generation/placement.py` with Plan 37. | `banodoco/astrid-agent: release/19/plan-146`; `banodoco/VibeComfy: release/19/plan-146` |
 
-The astrid-dev rows are provisional records destinations only. Planning PRs target main. Record actual repository paths and base SHAs in each plan before dispatch. Plan 132 preserves the full custody chain (manifest digest equality, per-file digest and size, `not_fetched` records, `terminal["machine"]`). Plan 54 owns the resident process; Plan 55 reuses one path for local and remote and always measures. Sequence each shared path through its Plan 132 candidate before the corresponding Plan 54/55 change.
+The astrid-dev rows are provisional records destinations only. Planning PRs target main. Record actual repository paths and base SHAs in each plan before dispatch. Plan 132 preserves the full custody chain (manifest digest equality, per-file digest and size, `not_fetched` records, `terminal["machine"]`). Plan 54 owns the resident process; Plan 55 reuses one path for local and remote and always measures. Sequence each shared path through its Plan 132 candidate before the corresponding Plan 54/55 change. Plan 146 is the deployment pin registry and cold-start dogfood gate: it needs Plan 133 `M7a` + `M9`, `astrid-agent#830` and `VibeComfy#241` on the Release 19 base, runs offline on CPU independent of the latency breakdown, and must coordinate `astrid/core/generation/placement.py` file ownership with Plan 37 before dispatch.
 
 **Outside mandatory acceptance.** Plans 92 (resident host and thin client) and 62 (one manifest, one stack) are recorded as optional/Release 20 stretch. Plan 92 changes process topology and is not merely another speed patch; it starts only after the breakdown shows the topology, not the phases, is the bottleneck. Neither plan gates R19 acceptance unless it is independently demonstrated as a release blocker (Astra finding 5).
 
@@ -33,6 +34,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - [132 fetch, upload, re-check and settlement tasks](../../../plans/132-faster-cloud-takes/tasks.md)
 - [54 resident executor and target-overhead tasks](../../../plans/54-warm-latency/tasks.md)
 - [55 local fast-lane and single-output tasks](../../../plans/55-local-speed/tasks.md)
+- [146 deployment pin registry and dogfood-gate tasks](../../../plans/146-deployment-pin-registry-and-dogfood-gate/tasks.md)
 
 ## How it runs
 
@@ -54,15 +56,15 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Roles
 
-- **Orchestrator:** accountable for Plans 132, 54 and 55; signs as `generation-speed-orchestrator` once the owner names it. Owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
-- **Deployer:** `generation-speed-deployer-manager`. Plans: 132, 54 and 55. At most 3 open writers and 3 new starts per tick. Maintain one heavy-run lock per machine. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and machine or cost gaps to the orchestrator. Use `board: lane generation-speed deployer` once opened. No plan managers.
+- **Orchestrator:** accountable for Plans 132, 54, 55 and 146; signs as `generation-speed-orchestrator` once the owner names it. Owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
+- **Deployer:** `generation-speed-deployer-manager`. Plans: 132, 54, 55 and 146. At most 3 open writers and 3 new starts per tick. Maintain one heavy-run lock per machine. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and machine or cost gaps to the orchestrator. Use `board: lane generation-speed deployer` once opened. No plan managers.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only, including any paid or rented run.
 
 ## Standing rulings
 
-- **One breakdown first (owner to record).** No intervention starts before one unified cold/warm × local/cloud latency breakdown exists and ranks the costs (Astra finding 3). 132/54/55 optimise overlapping initialization, residency and execution costs; sequence them against the measured bottleneck rather than assuming additive wins.
+- **One breakdown first (owner to record).** No intervention starts before one unified cold/warm × local/cloud latency breakdown exists and ranks the costs (Astra finding 3). 132/54/55 optimise overlapping initialization, residency and execution costs; sequence them against the measured bottleneck rather than assuming additive wins. Plan 146 is deployment pinning and class provenance, not a fourth speed patch: it runs offline and gates no latency claim.
 - **Custody is never traded for speed.** Every Plan 132 change keeps the manifest digest equality, per-file digest and size, `not_fetched` records and `terminal["machine"]`. Money safety is decided by the control plane, never recomputed on the job path.
 - **Machine and spend are owner decisions.** A rented or paid run needs the owner's go and a recorded bound; a busy machine is a wait, never evidence.
 
@@ -72,6 +74,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - [Plan 54](../../../plans/54-warm-latency/plan.md) states the target architecture; [Plan 132](../../../plans/132-faster-cloud-takes/plan.md) takes the changes that need no re-pin; [Plan 55](../../../plans/55-local-speed/plan.md) reuses one path for local and remote.
 - Reuse the shared executor and engine seams with the portable-generation plans rather than inventing another runtime; bring a shared change through its owner first.
 - Gemini 4 Neon records [Plan 82 stage 2](../../../plans/82-reuse-across-commands/plan.md) (the ~5.8 s local CLI stall split out of Plan 55) as a small high-ROI candidate; it stays optional/R20 with Plans 92 and 62 until the owner decides otherwise.
+- [Plan 146](../../../plans/146-deployment-pin-registry-and-dogfood-gate/plan.md) is the Deployment Pin Registry, `CORE_COMFY_CLASSES` provenance and cold-start dogfood gate (owner, 19 Dec 2026, Opus 5.5 `R5 ACCEPT`). It is offline and CPU-only, runs independent of the latency breakdown, and shares `astrid/core/generation/placement.py` with Plan 37.
 
 ## Cut line and coordination
 
