@@ -695,6 +695,21 @@ class DevRemoteTipFallbackTests(unittest.TestCase):
             self.assertEqual(otto_dev._dev_remote_tip("banodoco/astrid-dev", "main"), self.TIP)
         fallback.assert_not_called()
 
+    def test_a_replaced_transport_never_shells_out(self):
+        import otto.effects
+        import otto_dev
+        from unittest import mock
+
+        def fake_api(method, path, payload=None, *, credentials=None):
+            raise ValueError("branch is gone in fake transport")
+
+        with mock.patch.object(otto.effects, "_api", fake_api), \
+                self.refused_api(), \
+                mock.patch.object(otto_dev, "_dev_ls_remote_tip") as fallback:
+            self.assertIsNone(
+                otto_dev._dev_remote_tip("banodoco/astrid-dev", "release/17/main"))
+        fallback.assert_not_called()
+
 
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""

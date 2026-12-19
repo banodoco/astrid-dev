@@ -4494,10 +4494,15 @@ def _dev_remote_tip(repository, branch):
     over the same HTTPS remote.
     """
     from urllib.parse import quote
+    from otto.effects import _api
 
     try:
         ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
     except ValueError:
+        # Keep the same rule as `_dev_api_send`: a test that replaces Otto's
+        # transport keeps its fake instead of reaching live GitHub.
+        if getattr(_api, "__module__", None) != "otto.effects":
+            return None
         return _dev_ls_remote_tip(repository, branch)
     obj = ref.get("object") if isinstance(ref, dict) else None
     tip = obj.get("sha") if isinstance(obj, dict) else None
