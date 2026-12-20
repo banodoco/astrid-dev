@@ -44,6 +44,13 @@ class TaskDispatchTests(unittest.TestCase):
         self.report = dict(lane=self.spec.lane, session="deploy", brief_sha256="hash",
                            candidates=[("125", "RS1.18", "EMBER")], holds=[], skipped=[])
 
+        # A managed permit resolves its routes from the routing file. Point that source at a path
+        # that is not there so the suite never reads the developer's real ~/.omp/agent table; the
+        # managed-routing tests below opt in to a routing file of their own.
+        routing = patch.dict(d.os.environ, {"OTTO_MODEL_ROUTING": str(home / "absent-model-routing.yaml")})
+        routing.start()
+        self.addCleanup(routing.stop)
+
     def stub(self, obj, name, value=None, **kwargs):
         p = patch.object(obj, name, return_value=value, **kwargs)
         self.addCleanup(p.stop)
@@ -936,6 +943,25 @@ class TaskDispatchTests(unittest.TestCase):
                   "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
         with self.assertRaisesRegex(ValueError, "already exists"):
             d.remote_base(self.args.base_dir, self.spec)
+
+
+    def test_remote_base_names_the_clone_and_base_dir_of_a_missing_base_clone(self):
+        """A pass whose `--base-dir` holds no clone of the card's repository names the path it looked
+        at and says to pass `--base-dir` (20 Dec 2026: a lane whose supervisor passed none stopped with
+        no word of the directory it used)."""
+        clone = self.args.base_dir / "base" / "astrid-dev"
+        with self.assertRaises(ValueError) as raised:
+            d.remote_base(clone, self.spec)
+        self.assertEqual(d.reason(raised.exception),
+                         f"missing or incorrect base clone for {self.spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
+        # The runner's own refusal, which a receipt records in place of the exception's type, names
+        # the path the same way.
+        with self.assertRaises(ValueError) as raised:
+            d.runner.check_base_repo(clone, self.spec.repo)
+        self.assertEqual(d.reason(raised.exception),
+                         f"base clone of {self.spec.repo} not found: {clone} does not exist; "
+                         "pass --base-dir <directory holding a clone of astrid-dev>")
 
     def test_moving_base_before_launch_push_or_proof_stops_publication(self):
         base = "a" * 40
@@ -2327,6 +2353,11 @@ class TaskDispatchTests(unittest.TestCase):
                     "create": lambda endpoint: endpoint == f"repos/{repo}/pulls"}.get(refused)
 
         def command(*argv, cwd=None):
+            if argv[:3] == ("gh", "pr", "create"):
+                # The fallback after a refused REST creation: a host that refuses one refuses both.
+                if refused == "create":
+                    raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+                self.fail(f"unexpected request {argv}")
             if argv[:2] != ("gh", "api"):
                 return real(*argv, cwd=cwd)
             if unserved and unserved(argv[2]):
@@ -4097,6 +4128,78 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+
+class ManagedRoutingOverrideTests(unittest.TestCase):
+    """`managed_routes` reads the routing file when one is configured and its static MANAGED_*
+    defaults when none is, so a managed model change is one line in one file, never a Python edit."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.permit = dict(managed_profile="modal-v1", session="deploy", brief_sha256="hash",
+                           activation="approved", cards={})
+
+    def routing_file(self, text):
+        """Write a routing table and make it the one `OTTO_MODEL_ROUTING` names."""
+        path = self.home / "model-routing.yaml"
+        path.write_text(text)
+        env = patch.dict(d.os.environ, {"OTTO_MODEL_ROUTING": str(path)})
+        env.start()
+        self.addCleanup(env.stop)
+        return path
+
+    def test_routing_file_switches_managed_routes_with_no_code_change(self):
+        self.routing_file(
+            "default_route: N\n"
+            "defaults_by_role:\n  worker: N\n  reviewer: review\n"
+            "aliases:\n  sonnet: aws/us.anthropic.claude-sonnet-5-5\n"
+            "routes:\n"
+            "  N:\n    model: deepseek-flash\n    effort: default\n    transport: cli\n"
+            "  X:\n    model: sonnet\n    effort: default\n    transport: native\n"
+            "  S:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  review:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  plan_judgment:\n    model: codex-astra\n    effort: high\n    transport: native\n")
+        bindings = d.managed_routes(self.permit)
+        # `codex-astra` is a Codex CLI worker: its declared `native` transport is corrected to cli.
+        self.assertEqual(bindings["S"], {"transport": "cli", "model": "codex-astra", "effort": "high"})
+        # An alias is expanded to the concrete model id the file names, with transport preserved.
+        self.assertEqual(bindings["X"], {"transport": "native",
+                                         "model": "aws/us.anthropic.claude-sonnet-5-5",
+                                         "effort": "default"})
+        self.assertEqual(bindings["N"], {"transport": "cli", "model": "deepseek-flash", "effort": "default"})
+        # The review roles read the same file rather than a second hard-coded id.
+        self.assertEqual(d._load_routing_overrides()["plan_judgment"],
+                         {"transport": "cli", "model": "codex-astra", "effort": "high"})
+        self.assertEqual(d.managed_review(),
+                         {"transport": "cli", "model": "codex-astra", "effort": "high",
+                          "independent": True, "launch": False})
+
+    def test_a_permit_that_pins_a_stale_model_is_refused(self):
+        self.routing_file(
+            "default_route: S\n"
+            "defaults_by_role:\n  worker: S\n"
+            "routes:\n"
+            "  N:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  X:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  S:\n    model: codex-astra\n    effort: high\n    transport: native\n")
+        with self.assertRaisesRegex(ValueError, "managed routes must match"):
+            d.managed_routes(dict(self.permit, routes={"S": dict(d.MANAGED_SHARD)}))
+        bound = d.managed_routes(dict(self.permit, routes={
+            "S": {"transport": "cli", "model": "codex-astra", "effort": "high"}}))
+        self.assertEqual(bound["S"], {"transport": "cli", "model": "codex-astra", "effort": "high"})
+
+    def test_no_routing_file_falls_back_to_the_static_managed_defaults(self):
+        with patch.dict(d.os.environ), patch.object(Path, "home", return_value=self.home):
+            d.os.environ.pop("OTTO_MODEL_ROUTING", None)
+            bindings = d.managed_routes(self.permit)
+            review = d.managed_review()
+        self.assertEqual(bindings["N"], {"transport": "cli", "model": d.modal.MANAGED_DEEPSEEK_MODEL,
+                                         "effort": "default"})
+        self.assertEqual(bindings["X"], d.MANAGED_XHARD)
+        self.assertEqual(bindings["S"], d.MANAGED_SHARD)
+        self.assertEqual(review, dict(**d.MANAGED_ASTRA, independent=True, launch=False))
 
 
 class CleanForwardTests(unittest.TestCase):

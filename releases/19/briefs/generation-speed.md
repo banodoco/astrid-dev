@@ -45,6 +45,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 **Option:** hosted with one [deployer](../../../agent/roles/dispatcher.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). Before dispatch confirm the owner's go, the latency breakdown, review budget, plan readiness, run limits, actual base, branch availability and machine access. Open the board and post the checks including artifact hashes, product pins, the measured baseline and the recovery owner.
+- **Board posting (R207 / Release 19 Lead ruling, 20 Dec 2026).** Every host exports `OTTO_BOARD_SEND_STORE="$HOME/.local/state/astrid-dispatch/board-send.sqlite3"` and `OTTO_BOARD_POSTER="astrid-worker-c954b8f9"` before any Otto board command (`mkdir -p "$HOME/.local/state/astrid-dispatch"` once if absent; one shared store, never reset or replace a live one). Verified against pinned otto `otto.effects._board_binding()`.
 - **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start the breakdown task alone. Then overlap Plan 132 with Plan 54 only on disjoint surfaces; stagger changes to the same provider, manifest, lockfile or engine-runner path through the Plan 132 candidate first. One writer per shared function.
 - **Proof.** Every result carries a timing breakdown whose parts sum to the wall time, with any remainder shown as `unaccounted`. Budget tests count remote operations, process starts, polls and hash passes on a warm job and fail over a budget. Prove the integrated candidate on the approved pinned install and rented machine; coordinate exclusive heavy runs and record workload, machine and revision.
 - **Reviews.** Plan 132's RS1 protects the custody chain and the settlement/reset order; Plan 54's RS1 protects the control-plane/data-plane boundary and the money-safety facts; Plan 55's R covers the shared local/remote path. Reopen affected evidence on any changed pin. Planning checks do not replace these reviews.
@@ -67,6 +68,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Owner:** retains the decisions under Owner only, including any paid or rented run.
 
 - **Manager board, Plan 54:** https://github.com/banodoco/astrid-dev/issues/5185
+
+- **Manager board, Plan 80:** https://github.com/banodoco/astrid-dev/issues/5202
 
 - **Manager board, Plan 146:** https://github.com/banodoco/astrid-dev/issues/5205
 

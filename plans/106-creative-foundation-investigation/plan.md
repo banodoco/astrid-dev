@@ -4,9 +4,9 @@
 
 **Goal:** Astrid's contributors have a source-backed, independently reviewed route to simpler, interchangeable creative tools and domains, with concrete reuse and removal decisions before the native foundation is implemented.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Target milestone:** 0.3
 

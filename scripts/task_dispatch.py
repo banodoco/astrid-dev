@@ -25,6 +25,7 @@ import uuid
 
 from otto.config import load_workspace
 from otto.transitions import invoke
+import otto.runtime.routing as otto_routing
 
 import ember_runner as runner
 import glm_runner as modal
@@ -75,6 +76,13 @@ MANAGED_ASTRA = dict(transport="native", model="aws/us.openai.gpt-6.3-astra", ef
 MANAGED_XHARD = dict(transport="native", model="aws/us.anthropic.claude-sonnet-5-5", effort="default")
 MANAGED_SHARD = dict(transport="native", model="gcp/google/gemini-4-neon", effort="high")
 
+#: The managed routes the routing file may define: N, X and S bind an author, review and
+#: plan_judgment the read-only review roles. Nothing else in a managed permit is overridable.
+MANAGED_ROUTES = ("N", "X", "S", "review", "plan_judgment")
+
+#: A resolved model whose leading segment names a Codex CLI worker (`codex-astra`, `codex-sol`).
+CODEX_WORKER = re.compile(r"^codex(?:[/-]|$)")
+
 
 TIMEOUT_MINUTES = (10, 240)
 
@@ -90,8 +98,41 @@ def card_timeout(grant):
     return minutes * 60
 
 
+def _binding_from_route(entry):
+    """One routing-file entry as a managed binding: its exact model and effort, and its declared
+    transport — except that a Codex CLI worker (`codex-astra`, `codex-sol`, …) always runs cli."""
+    transport = "cli" if CODEX_WORKER.match(entry["model"]) else entry["transport"]
+    binding = dict(transport=transport, model=entry["model"], effort=entry["effort"])
+    if transport == "cli":
+        binding.update({k: entry[k] for k in ("codex_config", "key_env") if entry.get(k)})
+    return binding
+
+
+def _load_routing_overrides():
+    """The managed route bindings the routing file defines, or {} when none is configured.
+
+    The routing file — `OTTO_MODEL_ROUTING`, else `<workspace>/model-routing.yaml`, else
+    `~/.omp/agent/model-routing.yaml` — is the one place a model choice lives, so a managed permit
+    resolves its routes here rather than pinning an id in Python. No file anywhere leaves every
+    route on its static MANAGED_* default, so an isolated run behaves exactly as before."""
+    table = otto_routing.optional_routing(workspace=ROOT)
+    if not table:
+        return {}
+    return {route: _binding_from_route(table["routes"][route])
+            for route in MANAGED_ROUTES if route in table["routes"]}
+
+
+def managed_review():
+    """The managed review route's binding: the routing file's `review` route when it defines one,
+    else the static Astra default. Always independent, never a launch grant."""
+    return dict(**(_load_routing_overrides().get("review") or MANAGED_ASTRA),
+                independent=True, launch=False)
+
+
 def managed_routes(permit):
-    """Resolve the opt-in profile to its canonical author routes. A native binding runs on the supervising parent."""
+    """Resolve the opt-in profile to its canonical author routes. A native binding runs on the
+    supervising parent. Each route comes from the routing file when it defines one; with no file
+    anywhere every route keeps its static MANAGED_* default."""
     if permit["managed_profile"] != MANAGED_PROFILE:
         raise ValueError("unknown managed_profile")
     if "astra" in permit or "astra_transport" in permit:
@@ -101,6 +142,8 @@ def managed_routes(permit):
         "X": MANAGED_XHARD.copy(),
         "S": MANAGED_SHARD.copy(),
     }
+    bindings.update({route: binding for route, binding in _load_routing_overrides().items()
+                     if route in bindings})
     routes = permit.get("routes", {})
     if not isinstance(routes, dict) or any(
             route not in bindings or binding != bindings[route] for route, binding in routes.items()):
@@ -827,6 +870,10 @@ NAMED_COMMANDS = {"gh", "git"}
 
 
 def reason(exc):
+    """One failure as a receipt, a hold or a pass report records it. A failed gh or git command is named
+    in full (`runner.command_failure`): program, exit code, its argv with credentials removed and the
+    tail of its stderr; any other program (a worker, a provider CLI) only by name and exit code. The call that failed is what nobody could see (20 Dec 2026: "gh exited 4", then a lane
+    stopped at "git exited 128" with no word of the command or of the clone it ran in)."""
     if isinstance(exc, (runner.ProofRefused, runner.PrRefused)):
         return str(exc)  # Bounded and redacted by `runner.command_failure` already.
     if isinstance(exc, runner.ProofError):
@@ -1541,7 +1588,7 @@ def queue(args, permit=None, *, snapshot=None):
     managed = bool(profiles or permit and "managed_profile" in permit)
     if managed:
         result.update(managed_profile=MANAGED_PROFILE,
-                      review=dict(**MANAGED_ASTRA, independent=True, launch=False))
+                      review=managed_review())
     cards = permit_cards(permit) if permit is not None else {}
     first = permit.get("first") if permit else None
     if first is not None and (not isinstance(first, str) or first not in cards
@@ -1951,7 +1998,8 @@ def remote_base(clone, spec, pushed_head=None):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
-        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
     if re.fullmatch(r"[0-9a-f]{40}", base):
@@ -2025,7 +2073,9 @@ def prepare(key, admission, permit, args):
     if "managed_profile" in permit:
         check_routes(permit)
         if dev._DEV_REVIEW.fullmatch(card):
-            raise ValueError(f"independent {MANAGED_ASTRA['model']} high review requires a separate review grant")
+            review = managed_review()
+            raise ValueError(f"independent {review['model']} {review['effort']} "
+                             "review requires a separate review grant")
     ctx = context(plan)
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:

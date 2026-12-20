@@ -888,15 +888,92 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertEqual(ember_runner.command_failure(
             ["git", "push", "origin", "HEAD:refs/heads/x"], 128, "remote: rejected\nfatal: failed to push\n"),
             "git exited 128: git push origin HEAD:refs/heads/x | stderr: remote: rejected | fatal: failed to push")
-        # The last three lines of stderr, one line for an argument's line breaks, nothing without stderr.
+        # The last twenty lines of stderr, one line for an argument's line breaks, nothing without stderr.
         self.assertEqual(ember_runner.command_failure(["gh", "api", "x"], 4, "one\ntwo\nthree\nfour\n\n"),
-                         "gh exited 4: gh api x | stderr: two | three | four")
+                         "gh exited 4: gh api x | stderr: one | two | three | four")
         self.assertEqual(ember_runner.command_failure(["gh", "api", "x", "-f", "body=a\n\nb"], 4, None),
                          "gh exited 4: gh api x -f 'body=a  b'")
         self.assertEqual(ember_runner.command_failure("gh api x", 1, b"bytes stderr"), "gh exited 1: gh api x | stderr: bytes stderr")
         # The argv and the stderr tail are each bounded, so a reason stays a line a receipt can hold.
         long = ember_runner.command_failure(["gh", "api", "x" * 700], 1, "\n".join("line" for _ in range(50)))
-        self.assertEqual(long, f"gh exited 1: gh api {'x' * 592}… | stderr: line | line | line")
+        self.assertEqual(long, f"gh exited 1: gh api {'x' * 592}… | stderr: " + " | ".join(["line"] * 20))
+
+    def test_a_failed_command_carries_the_tail_of_its_stderr_and_no_credential(self):
+        """A failed command's reason holds the tail of its stderr, its last 20 lines within 2000
+        characters, and a longer tail keeps its end, where a command says why it failed. No credential
+        survives in it, from the argv or the stderr: tokens, a URL's userinfo, an `x-access-token:` or
+        `Authorization:` header and a token or signed query string are removed."""
+        lines = [f"line {n}" for n in range(1, 26)]
+        self.assertEqual(ember_runner.command_failure(["git", "fetch", "origin"], 128, "\n".join(lines)),
+                         "git exited 128: git fetch origin | stderr: " + " | ".join(lines[5:]))
+        wide = " | ".join(f"{n:04d} " + "y" * 190 for n in range(20))
+        cut = ember_runner.command_failure(["git", "x"], 1, "\n".join(wide.split(" | ")))
+        self.assertEqual(cut, f"git exited 1: git x | stderr: …{wide[-1999:]}")
+        text = ember_runner.command_failure(
+            ["git", "-C", "/home/u/ember/base/astrid-agent", "fetch", "origin",
+             "https://x-access-token:ghs_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567@github.com/o/r.git?token=abc123"], 128,
+            "fatal: unable to access 'https://user:s3cr3t@github.com/o/r.git/': Could not resolve host\n"
+            "curl -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.eyJhIjoiYiJ9' "
+            "https://h.example/p?sig=s3cr3t&x=1\n"
+            "GITHUB_TOKEN=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234 remote: denied\n"
+            "fatal: Authentication failed")
+        self.assertNotRegex(text, r"ghs_|ghp_|eyJ|s3cr3t|abc123|user:|Bearer [A-Za-z0-9]")
+        self.assertIn("git exited 128: git -C /home/u/ember/base/astrid-agent fetch origin "
+                     "'https://***@github.com/o/r.git?token=***", text)
+        self.assertIn(" | stderr: fatal: unable to access 'https://***@github.com/o/r.git/': Could not resolve host"
+                      " | curl -H 'Authorization: Bearer *** https://h.example/p?sig=***"
+                      " | GITHUB_TOKEN=*** remote: denied | fatal: Authentication failed", text)
+
+    def test_a_missing_or_non_git_base_clone_is_refused_by_its_path_and_base_dir(self):
+        """No worker starts from a directory that is missing or is no git repository of its own: the
+        refusal names the clone's path and says to pass `--base-dir`. A lane whose supervisor passed
+        none stopped at the default directory with no word of the path it looked in (20 Dec 2026)."""
+        spec = self._spec(repo="banodoco/astrid-agent")
+        hint = "pass --base-dir <directory holding a clone of astrid-agent>"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, base_dir = self._seed_remote(tmp_path, "astrid-agent")
+            (tmp_path / "empty" / "astrid-agent").mkdir(parents=True)
+            (tmp_path / "seed" / "astrid-agent").mkdir()  # Only a directory inside another checkout.
+            for name, wrong in (("elsewhere", "not found: {} does not exist"),
+                                ("empty", "is not a git repository of its own: {}"),
+                                ("seed", "is not a git repository of its own: {}")):
+                with self.subTest(base_dir=name), self.assertRaises(ValueError) as raised:
+                    ember_runner.run_card(root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card,
+                                          holder="h3-RS1.18-e1", provider="muse", model=ember_runner.DEFAULT_MODEL,
+                                          spec=spec, base_dir=tmp_path / name, worktree_dir=tmp_path / "worktrees")
+                self.assertEqual(str(raised.exception), "base clone of banodoco/astrid-agent "
+                                 + wrong.format(tmp_path / name / "astrid-agent") + f"; {hint}")
+                self.assertFalse((tmp_path / "worktrees").exists(), "no worktree is made for a refused clone")
+            # A clone reached through a symlinked directory is still the clone.
+            (tmp_path / "linked").mkdir()
+            (tmp_path / "linked" / "astrid-agent").symlink_to(base_dir / "astrid-agent")
+            self.assertIsNone(ember_runner.check_base_repo(tmp_path / "linked" / "astrid-agent", spec.repo))
+
+    def test_a_failed_runner_git_call_is_named_in_the_blocked_reason(self):
+        """A git call of the runner that fails inside a card is named in the BLOCKED reason after its
+        stage: its argv and the tail of its stderr, with credentials removed. The worker's own failed
+        command stays out of it (`test_dispatch_workers`)."""
+        token = "ghs_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567"
+        url = f"https://x-access-token:{token}@github.com/"
+        failed = subprocess.CalledProcessError(128, ["git", "-C", "/home/u/ember/base/astrid-agent", "fetch", "origin"],
+                                                stderr=f"remote: Invalid username or password. Authentication failed for '{url}'\n"
+                                                       f"fatal: Authentication failed for '{url}'\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, base_dir = self._seed_remote(tmp_path)
+            with mock.patch.object(ember_runner, "_fetch_origin", side_effect=failed):
+                result = ember_runner.run_card(root=SCRIPTS_DIR.parent, plan="125", card="RS1.18",
+                                               holder="h3-RS1.18-e1", provider="muse", model=ember_runner.DEFAULT_MODEL,
+                                               spec=self._spec(), base_dir=base_dir, worktree_dir=tmp_path / "worktrees",
+                                               cache_dir=tmp_path / "cache", no_post=True)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["reason"],
+                             "fetch failed (git exited 128: git -C /home/u/ember/base/astrid-agent fetch origin"
+                             " | stderr: remote: Invalid username or password. Authentication failed for"
+                             " 'https://***@github.com/' | fatal: Authentication failed for 'https://***@github.com/')")
+            self.assertNotIn(token, str(result))
+            self.assertEqual(list((tmp_path / "worktrees").iterdir()), [])
 
     def test_proof_workflow_path_is_a_plain_rest_read_that_names_a_failed_lookup(self):
         """The workflow read is `gh api <endpoint>` with the JSON decoded here, a form a restricted

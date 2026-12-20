@@ -437,7 +437,9 @@ class WorkerTests(unittest.TestCase):
         self.worker.side_effect = commit
         self.fail_push = True
         result = self.codex()
-        self.assertEqual(result["reason"], "push failed")
+        # The refused push is named after its stage: the git call and its stderr, nothing of the worker's.
+        self.assertRegex(result["reason"], r"^push failed \(git exited 1: git -C \S+ push origin [0-9a-f]{40}"
+                         r":refs/heads/task/125/RS1\.18 \| stderr: private\)$")
         self.assertNotEqual(result["base_sha"], result["head_sha"])
         self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
 
