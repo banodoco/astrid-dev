@@ -700,6 +700,79 @@ class DevLegacyWorkspaceMainTests(unittest.TestCase):
             self.run_legacy(progress)
 
 
+class DevPackPrDirectLandingTests(unittest.TestCase):
+    """task close --pr accepts a pack repository the plan explicitly routes `by pack PR` and a receipt."""
+
+    PACK_REPO = "banodoco/Steerable-Motion"
+    MERGE = "2e30449add5c05fff467f02e6a4930f8d42a320a"
+
+    def context(self):
+        return SimpleNamespace(
+            repository="banodoco/astrid-dev",
+            release=18,
+            number=141,
+            branch_record=("`banodoco/astrid-agent: release/18/plan-141`; "
+                           "`banodoco/astrid-dev: release/18/plan-141`, "
+                           "Steerable-Motion and poms_packs by pack PR"),
+        )
+
+    def row(self):
+        return SimpleNamespace(task_id="EX-12", outcome="EX-12 Simplify stock H3",
+                               scope="Steerable-Motion h3/")
+
+    def pull(self, repo=PACK_REPO):
+        return {
+            "number": 102, "merged": True, "merged_at": "2026-12-20T10:42:45Z", "state": "closed",
+            "merge_commit_sha": self.MERGE,
+            "head": {"sha": self.MERGE, "ref": "task/141/EX-12", "repo": {"full_name": repo}},
+            "base": {"ref": "release/18/main", "repo": {"full_name": repo}},
+        }
+
+    def test_direct_main_landing_accepts_recorded_pack_pr_repo_and_receipt(self):
+        import otto_dev as dev
+        from unittest import mock
+
+        ctx, row, pull_obj = self.context(), self.row(), self.pull()
+        self.assertEqual(dev._dev_pack_pr_repositories(ctx),
+                         {"banodoco/steerable-motion", "banodoco/poms_packs"})
+
+        def fake_api(method, path):
+            if path == "/repos/banodoco/steerable-motion/pulls/102":
+                return pull_obj
+            if path == f"/repos/banodoco/steerable-motion/commits/{self.MERGE}":
+                return {"sha": self.MERGE}
+            if path == "/repos/banodoco/astrid-dev/issues/comments/7885211968":
+                return {"id": 7885211968,
+                        "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/4870",
+                        "body": f"READY-PROOF EX-12 {self.MERGE}\n37 passed"}
+            if path == "/repos/banodoco/astrid-dev/issues/comments/999":
+                return {"id": 999,
+                        "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/4870",
+                        "body": "READY-PROOF EX-12 without full sha"}
+            raise AssertionError(f"unexpected {method} {path}")
+
+        receipt = "https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-7885211968"
+        with mock.patch.object(dev, "_dev_api", side_effect=fake_api), \
+                mock.patch.object(dev, "_dev_remote_tip", return_value=self.MERGE), \
+                mock.patch.object(dev, "_dev_dependency_ancestor", return_value=True):
+            repo, pull, link = dev._dev_direct_main_landing(
+                ctx, row, self.MERGE, f"https://github.com/{self.PACK_REPO}/pull/102")
+            self.assertEqual((repo, link),
+                             ("banodoco/steerable-motion", "https://github.com/banodoco/steerable-motion/pull/102"))
+            self.assertEqual(dev._dev_direct_main_run(ctx, repo, pull, self.MERGE, receipt, []), receipt)
+            # An unrecorded pack repository is still refused.
+            with self.assertRaisesRegex(ValueError, "not one of the workspace's code repositories"):
+                dev._dev_direct_main_landing(ctx, row, self.MERGE,
+                                             "https://github.com/banodoco/unknown-pack/pull/102")
+            # A receipt comment missing the exact 40-character merged SHA is refused.
+            with self.assertRaisesRegex(ValueError, "does not contain the exact merged SHA"):
+                dev._dev_direct_main_run(ctx, repo, pull, self.MERGE,
+                                         "https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-999", [])
+            # A non-pack repository still requires an Actions run URL for --pr.
+            with self.assertRaisesRegex(ValueError, "--run for a direct release-main landing must be"):
+                dev._dev_direct_main_run(ctx, "banodoco/astrid-agent", pull, self.MERGE, receipt, [])
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
