@@ -1994,12 +1994,16 @@ def ember_route(timeout_seconds=None):
     return "muse", runner.DEFAULT_MODEL, None
 
 
-def remote_base(clone, spec, pushed_head=None):
+def _check_base_clone(clone, spec):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
         raise ValueError(f"missing or incorrect base clone for {spec.repo}: {clone}; "
                          "pass --base-dir <directory holding its clone>")
+
+
+def remote_base(clone, spec, pushed_head=None):
+    _check_base_clone(clone, spec)
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
     if re.fullmatch(r"[0-9a-f]{40}", base):
@@ -2300,6 +2304,7 @@ def fork_point(part, clone, spec, tip, base, retry, integrate):
 
 def remote_task_tip(clone, spec):
     """The task branch a previous attempt pushed, or "" when it has none."""
+    _check_base_clone(clone, spec)
     branch = f"refs/heads/task/{spec.plan}/{spec.card}"
     refs = command("git", "ls-remote", "--heads", "origin", branch, cwd=clone)
     if not refs:
@@ -2361,8 +2366,14 @@ def retry_fork(clone, spec, tip, base):
     """Where the preserved task branch joins the current destination."""
     branch = f"task/{spec.plan}/{spec.card}"
     target = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
-    command("git", "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
-            f"+refs/heads/{target}:refs/remotes/origin/{target}", cwd=clone)
+    is_pin = bool(re.fullmatch(r"[0-9a-f]{40}", target))
+    refspecs = [f"+refs/heads/{branch}:refs/remotes/origin/{branch}"]
+    if not is_pin:
+        refspecs.append(f"+refs/heads/{target}:refs/remotes/origin/{target}")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", *refspecs, cwd=clone)
+    if is_pin and subprocess.run(["git", "cat-file", "-e", f"{target}^{{commit}}"], cwd=clone,
+                                 capture_output=True, timeout=120).returncode:
+        command("git", "fetch", "--quiet", "--no-tags", "origin", cwd=clone)
     if command("git", "rev-parse", f"refs/remotes/origin/{branch}", cwd=clone) != tip:
         raise ValueError("preserved task branch moved, verify it before a retry")
     return command("git", "merge-base", tip, base, cwd=clone)
