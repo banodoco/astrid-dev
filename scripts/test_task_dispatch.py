@@ -3714,8 +3714,9 @@ class TaskDispatchTests(unittest.TestCase):
         # Plan 141 records drive the rest offline (no gh auth needed).
         self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
         spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        r18_pack_pin = "2e30449add5c05fff467f02e6a4930f8d42a320a"
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
-                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+                         ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
         self.assertEqual(spec.task_branch, "task/141/EX-2")
         agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
         self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
