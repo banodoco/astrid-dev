@@ -51,26 +51,29 @@ class AstridCloudTest(unittest.TestCase):
         (self.root / "current").symlink_to(old.name)
         return old
 
-    def _run(self, argv, states=None, fake_runner=None):
+    def _run(self, argv, states=None, fake_runner=None, pins=None):
         self.out = io.StringIO()
         self.err = io.StringIO()
         self.branches = []
         self.checkouts = []
+        self.checkout_pins = {}
         catalog_states = dict(MIXED_STATES if states is None else states)
+        resolved_pins = dict(PINS if pins is None else pins)
 
         def fake_resolve(repo, branch):
             self.branches.append(branch)
             return HEADS[repo]
 
-        def fake_checkout(repo, branch, expected, folder):
+        def fake_checkout(repo, branch, expected, folder, pin=None):
             self.checkouts.append((repo, branch, expected))
+            self.checkout_pins[repo] = pin
             (folder / repo).mkdir(parents=True, exist_ok=True)
 
         patches = {
             "ROOT": self.root,
             "catalog": lambda: (DEV_SHA, catalog_states),
             "resolve": fake_resolve,
-            "agent_pins": lambda *args: PINS,
+            "agent_pins": lambda *args: dict(resolved_pins),
             "checkout": fake_checkout,
         }
         if fake_runner is not None:
@@ -149,11 +152,13 @@ class AstridCloudTest(unittest.TestCase):
                 "astrid-dev_main": DEV_SHA,
                 "development_heads": HEADS,
                 "agent_pins": PINS,
+                "lock_pins": {},
             },
         )
         self.assertCountEqual([repo for repo, _branch, _expected in self.checkouts], HEADS)
         for repo, branch, expected in self.checkouts:
             self.assertEqual((branch, expected), ("release/17/main", HEADS[repo]))
+            self.assertIsNone(self.checkout_pins[repo])
 
     def test_setup_failure_preserves_previous_symlink(self):
         old = self._make_current()
@@ -672,6 +677,93 @@ class AstridCloudTest(unittest.TestCase):
         receipt = (self.root / ".astrid-cloud-setup").read_text()
         self.assertTrue(receipt.startswith("failed "))
         self.assertIn("stage=bootstrap", receipt)
+
+
+# F5 (astrid-dev release-18): the development selector keeps the Runtime checkout
+# coherent with the selected Agent's runtime.lock.json so the schema digest matches
+# the pin, while an explicit ahead-of-Agent Runtime selection is preserved and
+# reported rather than silently repinned. Both modes are covered, including a
+# changed lock.
+class LockPinSelectionTests(unittest.TestCase):
+    def _heads(self):
+        return dict(HEADS)
+
+    def test_coherent_mode_follows_the_agent_lock_pin(self):
+        heads = self._heads()
+        pins = {"astrid-runtime": "9" * 40, "VibeComfy": HEADS["VibeComfy"]}
+        got, pinned = cloud.lock_pin_selection({}, dict.fromkeys(HEADS, "release/18/main"), heads, pins)
+        self.assertEqual(got["astrid-runtime"], "9" * 40)
+        self.assertEqual(pinned, {"astrid-runtime": "9" * 40})
+        self.assertEqual(got["astrid-agent"], HEADS["astrid-agent"])
+        self.assertEqual(heads["astrid-runtime"], HEADS["astrid-runtime"])  # input untouched
+
+    def test_a_matching_pin_is_not_reapplied(self):
+        heads = self._heads()
+        pins = {"astrid-runtime": HEADS["astrid-runtime"], "VibeComfy": HEADS["VibeComfy"]}
+        got, pinned = cloud.lock_pin_selection({}, dict.fromkeys(HEADS, "release/18/main"), heads, pins)
+        self.assertEqual(got, HEADS)
+        self.assertEqual(pinned, {})
+
+    def test_an_explicit_runtime_override_is_preserved(self):
+        heads = self._heads()
+        pins = {"astrid-runtime": "9" * 40, "VibeComfy": HEADS["VibeComfy"]}
+        overrides = {"astrid-runtime": "integration"}
+        got, pinned = cloud.lock_pin_selection(overrides, {"astrid-runtime": "integration"}, heads, pins)
+        self.assertEqual(got, HEADS)
+        self.assertEqual(pinned, {})
+
+    def test_a_changed_lock_moves_the_followed_commit(self):
+        heads = self._heads()
+        first, _ = cloud.lock_pin_selection({}, {}, heads, {"astrid-runtime": "1" * 40})
+        second, _ = cloud.lock_pin_selection({}, {}, heads, {"astrid-runtime": "2" * 40})
+        self.assertEqual(first["astrid-runtime"], "1" * 40)
+        self.assertEqual(second["astrid-runtime"], "2" * 40)
+
+
+class RuntimeLockPinTests(AstridCloudTest):
+    PIN = "f" * 40  # differs from HEADS["astrid-runtime"] ("c" * 40)
+
+    def _pins(self, runtime=None):
+        return {"astrid-runtime": self.PIN if runtime is None else runtime,
+                "VibeComfy": HEADS["VibeComfy"]}
+
+    def test_coherent_mode_checks_out_the_pin_and_reports_it(self):
+        self._run(["18"], pins=self._pins())
+        folder = (self.root / "current").resolve()
+        data = json.loads((folder / "snapshot.json").read_text())
+        self.assertEqual(data["development_heads"]["astrid-runtime"], self.PIN)
+        self.assertEqual(data["lock_pins"], {"astrid-runtime": self.PIN})
+        self.assertEqual(data["repository_branches"]["astrid-runtime"], "release/18/main")
+        self.assertEqual(self.checkout_pins["astrid-runtime"], self.PIN)
+        self.assertIsNone(self.checkout_pins["astrid-agent"])
+        self.assertIn("runtime.lock.json", self.out.getvalue())
+
+    def test_ahead_of_agent_mode_preserves_the_explicit_runtime_branch(self):
+        self._run(["18", "--branch", "astrid-runtime=integration"], pins=self._pins())
+        data = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertEqual(data["repository_branches"]["astrid-runtime"], "integration")
+        self.assertEqual(data["development_heads"]["astrid-runtime"], HEADS["astrid-runtime"])
+        self.assertEqual(data["lock_pins"], {})
+        self.assertIsNone(self.checkout_pins["astrid-runtime"])
+        self.assertIn("differs from the astrid-agent pin", self.err.getvalue())
+
+    def test_a_changed_lock_moves_the_runtime_checkout(self):
+        self._run(["18"], pins={"astrid-runtime": "1" * 40, "VibeComfy": HEADS["VibeComfy"]})
+        first = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertEqual(first["development_heads"]["astrid-runtime"], "1" * 40)
+        self._run(["18"], pins={"astrid-runtime": "2" * 40, "VibeComfy": HEADS["VibeComfy"]})
+        second = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertEqual(second["development_heads"]["astrid-runtime"], "2" * 40)
+        self.assertEqual(self.checkout_pins["astrid-runtime"], "2" * 40)
+
+    def test_resolve_json_reports_the_lock_pin(self):
+        self._run(["resolve", "--release", "18", "--json"], pins=self._pins())
+        data = json.loads(self.out.getvalue())
+        self.assertEqual(data["runtime_lock_pin"], self.PIN)
+        self.assertEqual(data["lock_pins"], {"astrid-runtime": self.PIN})
+        self.assertEqual(data["development_heads"]["astrid-runtime"], self.PIN)
+        self.assertEqual(data["different_from_pin"], [])
+        self.assertEqual(self.checkouts, [])
 
 
 if __name__ == "__main__":
