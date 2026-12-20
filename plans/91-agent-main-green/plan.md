@@ -10,7 +10,7 @@
 
 **Estimate:** 55–72: Phase 1 (the gate, the prune pass and the large causes) 23–27, Phase 2 (the middle) 17–22, Phase 3 (the long tail) 12–20, Phase 4 (green runs and review) 3–5
 
-**Waiting on:** the `ci.yml` split with Release 17 core on [#2686](https://github.com/banodoco/astrid-dev/issues/2686), which gates AG-1 and every merge; Release 17's freeze, for the held cards
+**Waiting on:** nothing. The `ci.yml` split with Release 17 core on [#2686](https://github.com/banodoco/astrid-dev/issues/2686) is agreed for `release/18/*`, AG-1 merged on 13 Dec 2026, and Release 17 released on 18 Dec 2026, so its file holds are lifted.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -34,7 +34,7 @@ Every Agent workflow is green on `release/18/main`, and on `main` once Release 1
 | `CI` | red | All eight `unit` shards and `darwin native`: 1,086, in 259 files, of about 36,800 tests. `fast checks`, `boundary`, `windows-native-and-installer` and both release wheels are green. |
 | `Lanes` | red | The four `integration` shards and `opt-in`: 844, in 132 files. `installed wheel` is green. |
 
-That is 1,930 in all, against 1,945 at `514499de`: 51 stopped failing and 36 started. They fall into about 60 named causes and a tail of about 150 small ones ([how](inputs.md#planning-evidence)). The prune pass (AG-P1, AG-P2) holds 118 ids and sorts 399 candidates, most of them false leads, before anything is fixed. Nine Wave A cards hold 993 ids; 19 Wave B cards hold 387; Wave C holds the rest, 432 in 225 files. About half the ids sit in files Release 17's open plans hold until its freeze.
+That is 1,930 in all, against 1,945 at `514499de`: 51 stopped failing and 36 started. They fall into about 60 named causes and a tail of about 150 small ones ([how](inputs.md#planning-evidence)). The prune pass (AG-P1, AG-P2) holds 118 ids and sorts 399 candidates, most of them false leads, before anything is fixed. Nine Wave A cards hold 993 ids; 19 Wave B cards hold 387; Wave C holds the rest, 432 in 225 files. About half the ids sat in files Release 17's open plans held until its freeze; Release 17 released on 18 Dec 2026, so every one of those files is free.
 
 **Included:** the Agent workflows on push to `main` and to `release/18/main`:
 - `CI`: `fast checks`, the eight `unit` shards and the aggregate `unit`, `darwin native`, `windows-native-and-installer`, `release wheel` (3.11, 3.12), `boundary`;
@@ -67,7 +67,7 @@ The measurement, the triage, the alternatives and the independent critique are i
 
 ## Sequence and readiness
 
-Four phases; Phase 1 carries most of the value. In Release 18 the [lane brief](../../releases/18/briefs/agent-green.md#plans-and-order) runs them as its Phases 0–3, holding the cards whose files Release 17's open plans touch until Release 17's freeze. Up to **four workers run at once** (six with headroom), each card on the ladder `N` → `X` → `S`, kept full from one [dispatch queue](tasks.md#dispatch-order). Cards are written early and merge only after AG-1's gate passes for their range.
+Four phases; Phase 1 carries most of the value. In Release 18 the [lane brief](../../releases/18/briefs/agent-green.md#plans-and-order) runs them as its Phases 0–3, holding until Release 17's freeze the cards whose files its open plans touched; Release 17 released on 18 Dec 2026, so those cards are free. Up to **four workers run at once** (six with headroom), each card on the ladder `N` → `X` → `S`, kept full from one [dispatch queue](tasks.md#dispatch-order). Cards are written early and merge only after AG-1's gate passes for their range.
 
 1. **The gate, the prune pass and the large causes** (AG-0 to AG-2, AG-P1, Wave A, RS1).
    - R18-0 cut `release/18/plan-91` and re-measured on its base (13 December), after AG-0's first cut (24 November).
@@ -83,7 +83,7 @@ Four phases; Phase 1 carries most of the value. In Release 18 the [lane brief](.
 - **Proof needs hosted CI.** A pull request into a `release/*/main` branch runs only fast checks, unit shard 1 and boundary; pushes to plan branches start nothing; Lanes has no pull-request trigger; and the worker environment differs from CI (Python 3.13, shallow fetches, no Node, Remotion, Pinokio or ComfyUI). So env cards prove on hosted card runs, and the gate runs on the orchestrator's dispatched batch runs ([How work is proved](tasks.md#how-work-is-proved)).
 - **CI time sets the pace,** not workers: a full run takes up to about 2.5 hours. The orchestrator merges up to five cards per batch, and Release 17's runs go first.
 - **Release-branch push runs get cancelled:** AG-0 traced Release 15's to manual cancels, and the 12 December scoping counted 13 cancellations in `release/17/main`'s last 100 CI and Lanes runs. So AG-10 doesn't depend on the release branch's push runs.
-- **Overlapping plans.** Files Release 17's open plans touch wait for Release 17's freeze, and overlaps with other Release 18 lanes are settled function by function ([brief](../../releases/18/briefs/agent-green.md#cut-line-and-coordination)). The frame-rate schema is vendored from the Runtime, so D8's schema option needs a Runtime PR and a pin bump.
+- **Overlapping plans.** Release 17 released on 18 Dec 2026, so the files its open plans touched are free. Overlaps with a live Release 18 lane are settled function by function ([brief](../../releases/18/briefs/agent-green.md#cut-line-and-coordination)); Plan 32's machine-host files ([portable generation](../../releases/18/briefs/portable-generation.md)) are the one open reservation. The frame-rate schema is vendored from the Runtime, so D8's schema option needs a Runtime PR and a pin bump.
 - Recording this plan does not authorize implementation. Details are in [tasks.md](tasks.md).
 
 ## Interfaces and handoff
