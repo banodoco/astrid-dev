@@ -823,6 +823,32 @@ _DEV_REVIEW_RECORD = re.compile(
     r"\[x\]\s+rounds used:\s*\d+\s*of\s*\d+; reviewer: ([^\s;]+); "
     r"(.+?); verdict: (ACCEPT|HOLD) (https://github\.com/[^\s;,)<]+)"
     r"(?:; findings: ([A-Za-z0-9.,-]+))?")
+_DEV_FINDING_RANGE = re.compile(r"^([A-Za-z][A-Za-z0-9-]*)\.(\d+)\.\.\1\.(\d+)$")
+_DEV_FINDING_ITEM = re.compile(r"^([A-Za-z][A-Za-z0-9-]*)\.(\d+)$")
+
+
+def _dev_parse_finding_ids(recorded):
+    if not recorded:
+        return []
+    out = []
+    for token in recorded.split(","):
+        span = _DEV_FINDING_RANGE.fullmatch(token)
+        if span and int(span[2]) < int(span[3]):
+            out.extend(f"{span[1]}.{n}" for n in range(int(span[2]), int(span[3]) + 1))
+        else:
+            out.append(token)
+    return out
+
+
+def _dev_format_finding_ids(ids, *, compact=False):
+    if compact and len(ids) >= 2:
+        parsed = [_DEV_FINDING_ITEM.fullmatch(identity) for identity in ids]
+        if all(parsed):
+            prefixes = {match[1] for match in parsed}
+            numbers = [int(match[2]) for match in parsed]
+            if len(prefixes) == 1 and numbers == list(range(numbers[0], numbers[0] + len(numbers))):
+                return f"{ids[0]}..{ids[-1]}"
+    return ",".join(ids)
 # A carried review row whose round ran before review start existed records it by hand, with the
 # ACCEPT receipt it closes on (Plan 31's R16-31-R, #2696 7491755265):
 #   [ ] Round 1/1; original [HOLD](…), then … **ACCEPT for R1.1–R1.9** … [#2795/7422007837](<receipt>) …
@@ -1981,7 +2007,7 @@ def _dev_dependency_review(ctx, row, board, run):
         findings = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)$", row.progress)
         if used != maximum or not findings:
             raise ValueError("review HOLD needs its round limit and finding dispositions")
-        for identity in findings[1].split(","):
+        for identity in _dev_parse_finding_ids(findings[1]):
             finding = _dev_task_row(ctx, identity)
             pattern = (r"R\d+\.\d+" if row.task_id == "R"
                        else re.escape(row.task_id) + r"\.\d+")
@@ -6463,7 +6489,7 @@ def _dev_review_stop_spent(ctx, stop):
     by_id = {other.task_id: other for other in ctx.rows}
     named = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", stop.progress)
     findings = list(_dev_review_findings(ctx, stop))
-    for identity in (named[1].split(",") if named else ()):
+    for identity in (_dev_parse_finding_ids(named[1]) if named else ()):
         if identity not in by_id:
             return False
         if by_id[identity] not in findings:
@@ -7009,7 +7035,7 @@ def _dev_review_verdict_state(workspace, args):
         raise ValueError("review already closed without this recorded verdict")
     prior = re.search(r"\bfindings: ([A-Za-z0-9.,-]+)", row.progress)
     if prior:
-        ids = prior[1].split(",")
+        ids = _dev_parse_finding_ids(prior[1])
     elif card == "R":
         ids = [f"R{used}.{n}" for n in range(1, len(findings) + 1)]
     else:
@@ -7091,7 +7117,9 @@ def _dev_verdict_record(workspace, state, link):
     started = started.split("; verdict:", 1)[0]
     progress = f"{prefix}{started}; verdict: {verdict} {link}"
     if ids:
-        progress += "; findings: " + ",".join(ids)
+        full = f"{progress}; findings: {_dev_format_finding_ids(ids)}"
+        progress = (full if len(full) <= 600
+                    else f"{progress}; findings: {_dev_format_finding_ids(ids, compact=True)}")
     if len(progress) > 600:
         raise ValueError("review Progress exceeds the documented cell limit")
     old_line = lines[row.line - 1]
@@ -7379,7 +7407,7 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     # Final-review IDs are round-qualified. Review-stop IDs accumulate across
     # rounds; recover the offset from prior marked verdicts, not editable rows.
     offset = 0
-    ids = recorded_ids.split(",") if recorded_ids else []
+    ids = _dev_parse_finding_ids(recorded_ids)
     if row.task_id != "R" and findings:
         for earlier in range(1, used):
             prior_marker = (
