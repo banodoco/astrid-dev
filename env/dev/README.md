@@ -37,7 +37,7 @@ astrid-env resolve --release 17 --plan 63 --json
 astrid-env status
 ```
 
-Before installation use `python3 env/dev/releases.py` in place of `astrid-env`. Only `status` needs a previous selection. In the JSON, `branch` is the release baseline. Read `repository_branches` and `development_heads` for the actual per-repository bases. Integration heads can differ from `agent_pins`.
+Before installation use `python3 env/dev/releases.py` in place of `astrid-env`. Only `status` needs a previous selection. In the JSON, `branch` is the release baseline. Read `repository_branches` and `development_heads` for the actual per-repository bases. When a release baseline is used, `development_heads.astrid-runtime` follows the selected Agent's `runtime.lock.json` `source_commit` (`runtime_lock_pin`), so the schema digest matches the pin; `lock_pins` records the repinned repository. An explicit `--branch astrid-runtime=...` or `--plan` entry is ahead of the Agent: it is preserved, never silently repinned, and any mismatch is reported. Integration heads can differ from `agent_pins`.
 
 ## Prepare one selection
 
@@ -71,6 +71,21 @@ python -c 'import astrid, astrid_runtime, vibecomfy; print(astrid.__file__, astr
 For a product-only setup, use the physical path printed at the end of setup instead of `astrid-env path` and check `python3 env/dev/releases.py status`.
 
 The physical path stays fixed when another shell switches `current`. Each snapshot keeps its edits and can use several GB. Set `ASTRID_RELEASES` to an absolute directory before setup to change the default location. Status flags changes to origin, branch or commit, including intentional task work. Keep the checkout and reconcile any differences with the assignment before resuming.
+
+## Prepare the Runtime source workspace
+
+Setup runs [source-workspace.sh](source-workspace.sh) so the CLI reaches a Runtime workspace from a clean checkout. It writes `data/source-manifest.json`, declares the pack host and chat service with `python -m astrid.services declare` (when bun is present), then calls the existing `astrid-runtime workspace create`. The Runtime validates the manifest and persists the retained profile at `data/runtime/source-profiles/astrid.json`, which `status`, `timelines` and `hivemind search` read. See the Runtime's `astrid_runtime/bootstrap.py` and the source-checkout steps in `astrid-agent`'s `docs/setup/run-from-source.md`.
+
+To run just this step after a switch:
+
+```bash
+source "$snapshot/activate.sh"
+bash env/dev/source-workspace.sh "$snapshot"
+python -m astrid status
+python -m astrid timelines
+```
+
+`bash env/dev/setup-source.sh --workspace-only "$snapshot"` prepares the same Python environment and profile without the editor toolchain, npm dependencies or Remotion build.
 
 ## Work on Otto
 
