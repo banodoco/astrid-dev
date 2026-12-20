@@ -2,7 +2,7 @@
 # SETUP for an astrid-agent checkout in a single-repo cloud worker (shared astrid-dev utility; see env/README.md).
 # Worker-safe: other repositories are fetched only with git at their pinned commit; nothing downloads a GitHub archive.
 # Run from the root of an astrid-agent checkout. Builds <checkout>.env/ next to the checkout (never inside it):
-#   venv (Python 3.13, `-e .[dev]`, the Runtime + client pinned by runtime.lock.json, as CI's scripts/ci_install_runtime.py),
+#   venv (Python 3.13, `-e .[dev]`, the Runtime + client pinned by runtime.lock.json, installed editable from the checkout as CI's `darwin native` job),
 #   runtime/   = banodoco/astrid-runtime at runtime.lock.json source_commit (ASTRID_RUNTIME_CHECKOUT),
 #   vibecomfy/ = VibeComfy at the checkout's own VIBECOMFY_ENGINE_REVISION (on PYTHONPATH and in VIBECOMFY_SOURCE),
 #   lifecycle/ = runpod-lifecycle at astrid/packs/runpod/pins.json (for agent-pytest-pod.sh).
@@ -20,8 +20,8 @@ fetch_at() { # url dir sha: exact commit, detached, verified
   test "$(git -C "$2" rev-parse HEAD)" = "$3" || { echo "ENV: $1 did not give $3" >&2; exit 3; }; }
 RT=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["source_commit"])' "$CO/runtime.lock.json")
 fetch_at https://github.com/banodoco/astrid-runtime "$E/runtime" "$RT"
-# Runtime and its Python client, --no-deps, from the verified checkout (as scripts/ci_install_runtime.py, without the archive URL).
-uv pip install -q --python "$PY" --no-deps "$E/runtime" "$E/runtime/packages/python"
+# Runtime and its Python client, --no-deps, editable from the verified checkout (as CI's `darwin native` job).
+uv pip install -q --python "$PY" --no-deps -e "$E/runtime" -e "$E/runtime/packages/python"
 VC=$(cd "$E" && "$PY" -c 'from astrid.core.generation.vibecomfy_dependency import VIBECOMFY_ENGINE_REVISION as r; print(r)')
 fetch_at https://github.com/banodoco/VibeComfy "$E/vibecomfy" "$VC"
 LC=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["sources"]["lifecycle"]["revision"])' "$CO/astrid/packs/runpod/pins.json")
