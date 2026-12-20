@@ -168,21 +168,32 @@ def redact(text: str) -> str:
     return _SECRET.sub(lambda m: (m["name"] or m["scheme"] or m["flag"] or "") + "***", text)
 
 
+# What a recorded reason carries of a failed command's stderr: its last lines, within this many characters.
+STDERR_TAIL_LINES = 20
+STDERR_TAIL_CHARS = 2000
+
+
 def command_failure(cmd, returncode, stderr) -> str:
-    """`<program> exited <code>: <argv> | stderr: <last lines>` for one failed gh or git command: its
-    argv with credentials redacted, then the last lines of its stderr. A recorded reason names the
-    call, so one refusal can be told from another."""
+    """`<program> exited <code>: <argv> | stderr: <tail>` for one failed command: its argv with credentials
+    redacted, then the tail of its stderr, its last `STDERR_TAIL_LINES` lines within `STDERR_TAIL_CHARS`
+    characters. A recorded reason names the call, so one failure can be told from another."""
     name = Path(shlex.split(cmd)[0] if isinstance(cmd, str) else cmd[0]).name
     # One line: an argument's line breaks (a PR body) read as spaces.
     argv = cmd.replace("\n", " ") if isinstance(cmd, str) else shlex.join(str(a).replace("\n", " ") for a in cmd)
     tail = stderr.decode("utf-8", "replace") if isinstance(stderr, bytes) else stderr or ""
     text = f"{name} exited {returncode}: {_cut(redact(argv), 600)}"
     lines = [line.strip() for line in tail.splitlines() if line.strip()]
-    return text + (f" | stderr: {_cut(redact(' | '.join(lines[-3:])), 400)}" if lines else "")
+    return text + (f" | stderr: {_tail(redact(' | '.join(lines[-STDERR_TAIL_LINES:])), STDERR_TAIL_CHARS)}"
+                   if lines else "")
 
 
 def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _tail(text: str, limit: int) -> str:
+    """The last `limit` characters of `text`: a failed command says why in its last lines."""
+    return text if len(text) <= limit else "…" + text[1 - limit:]
 
 
 def proof_workflow_path(repo: str, workflow: str, *, timeout: float = 30) -> str | None:
@@ -358,8 +369,8 @@ def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 
         try:
             done = _run(cmd, check=False, timeout=timeout, input_text=payload)
             if done.returncode:
-                print(f"warning: ephemeral PR #{number} cleanup {cmd[2]} exited {done.returncode}",
-                      file=sys.stderr)
+                print(f"warning: ephemeral PR #{number} cleanup failed: "
+                      f"{command_failure(done.args, done.returncode, done.stderr)}", file=sys.stderr)
         except Exception as exc:  # A transient failure must never mask the proof result.
             print(f"warning: ephemeral PR #{number} cleanup failed at {cmd[2]}: {exc}", file=sys.stderr)
 
@@ -469,7 +480,8 @@ def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
     except subprocess.TimeoutExpired as exc:
         raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
     if result.returncode:
-        raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+        raise ProofUnavailable(f"GitHub request failed at {endpoint}: "
+                               f"{command_failure(result.args, result.returncode, result.stderr)}")
     return result.stdout
 
 
@@ -1573,6 +1585,18 @@ def _fetch_card_origin(base_git: list[str], deadline: float, spec: CardSpec) -> 
     _fetch_origin(base_git, deadline, "" if records_proof_route(spec.repo) else spec.plan_branch)
 
 
+def check_base_repo(base_repo: Path, repo: str) -> None:
+    """Fail, naming the path and `--base-dir`, unless `base_repo` is a base clone: the top level of a
+    git repository of its own. A missing directory, or one that is no git repository (or only sits
+    inside another checkout), is what a wrong or missing `--base-dir` leaves behind."""
+    which, hint = f"base clone of {repo}", f"pass --base-dir <directory holding a clone of {base_repo.name}>"
+    if not base_repo.is_dir():
+        raise ValueError(f"{which} not found: {base_repo} does not exist; {hint}")
+    top = _run(["git", "-C", str(base_repo), "rev-parse", "--show-toplevel"], check=False)
+    if top.returncode or Path(top.stdout.strip()).resolve() != base_repo.resolve():
+        raise ValueError(f"{which} is not a git repository of its own: {base_repo}; {hint}")
+
+
 def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
     """The attempt ID of one DeepSeek Flash reservation in its Modal ledger.
 
@@ -1701,8 +1725,7 @@ def run_card(
     task_branch = branch or f"task/{spec.plan}/{spec.card}"
     repo_short = spec.repo.split("/", 1)[-1]
     base_repo = base_dir / repo_short
-    if not base_repo.is_dir():
-        raise FileNotFoundError(f"Base clone not found: {base_repo}")
+    check_base_repo(base_repo, spec.repo)
 
     plan_folders = sorted(p for p in get_workspace(root).paths["projects"].glob("*-*")
                           if p.name.split("-", 1)[0].lstrip("0") == spec.plan.lstrip("0"))
@@ -1971,7 +1994,15 @@ def run_card(
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         reason = f"{stage} timed out"
-    except (subprocess.CalledProcessError, OSError, UnicodeError):
+    except subprocess.CalledProcessError as exc:
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        # Only the runner's own git or gh calls raise this (the worker's command runs without `check`),
+        # so the failed call is named with its stderr, and no worker output is published with it.
+        program = Path(exc.cmd[0] if not isinstance(exc.cmd, str) else shlex.split(exc.cmd)[0]).name
+        reason = (f"{stage} failed ({command_failure(exc.cmd, exc.returncode, exc.stderr)})"
+                  if program in {"gh", "git"} else f"{stage} failed ({program} exited {exc.returncode})")
+    except (OSError, UnicodeError):
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         # Keep worker output, command arguments and environment out of public posts.

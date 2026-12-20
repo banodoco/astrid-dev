@@ -827,6 +827,10 @@ NAMED_COMMANDS = {"gh", "git"}
 
 
 def reason(exc):
+    """One failure as a receipt, a hold or a pass report records it. A failed gh or git command is named
+    in full (`runner.command_failure`): program, exit code, its argv with credentials removed and the
+    tail of its stderr; any other program (a worker, a provider CLI) only by name and exit code. The call that failed is what nobody could see (20 Dec 2026: "gh exited 4", then a lane
+    stopped at "git exited 128" with no word of the command or of the clone it ran in)."""
     if isinstance(exc, (runner.ProofRefused, runner.PrRefused)):
         return str(exc)  # Bounded and redacted by `runner.command_failure` already.
     if isinstance(exc, runner.ProofError):
@@ -1951,7 +1955,8 @@ def remote_base(clone, spec, pushed_head=None):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
-        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
     if re.fullmatch(r"[0-9a-f]{40}", base):

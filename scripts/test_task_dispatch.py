@@ -937,6 +937,25 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             d.remote_base(self.args.base_dir, self.spec)
 
+
+    def test_remote_base_names_the_clone_and_base_dir_of_a_missing_base_clone(self):
+        """A pass whose `--base-dir` holds no clone of the card's repository names the path it looked
+        at and says to pass `--base-dir` (20 Dec 2026: a lane whose supervisor passed none stopped with
+        no word of the directory it used)."""
+        clone = self.args.base_dir / "base" / "astrid-dev"
+        with self.assertRaises(ValueError) as raised:
+            d.remote_base(clone, self.spec)
+        self.assertEqual(d.reason(raised.exception),
+                         f"missing or incorrect base clone for {self.spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
+        # The runner's own refusal, which a receipt records in place of the exception's type, names
+        # the path the same way.
+        with self.assertRaises(ValueError) as raised:
+            d.runner.check_base_repo(clone, self.spec.repo)
+        self.assertEqual(d.reason(raised.exception),
+                         f"base clone of {self.spec.repo} not found: {clone} does not exist; "
+                         "pass --base-dir <directory holding a clone of astrid-dev>")
+
     def test_moving_base_before_launch_push_or_proof_stops_publication(self):
         base = "a" * 40
         self.stub(d, "check_holder")
@@ -2327,6 +2346,11 @@ class TaskDispatchTests(unittest.TestCase):
                     "create": lambda endpoint: endpoint == f"repos/{repo}/pulls"}.get(refused)
 
         def command(*argv, cwd=None):
+            if argv[:3] == ("gh", "pr", "create"):
+                # The fallback after a refused REST creation: a host that refuses one refuses both.
+                if refused == "create":
+                    raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+                self.fail(f"unexpected request {argv}")
             if argv[:2] != ("gh", "api"):
                 return real(*argv, cwd=cwd)
             if unserved and unserved(argv[2]):
