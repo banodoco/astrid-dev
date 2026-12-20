@@ -2647,6 +2647,69 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]],
                          "one throwaway local clone to claim in, and no branch or push")
 
+    def test_refused_claim_in_batch_writes_no_phantom_reconcile_for_unclaimed_jobs(self):
+        """TOOL-FAULT dispatch-phantom-reconcile-on-abort: when a batch's task-claim refuses one
+        card without posting, neither the refused card nor later unreached cards leave phantom
+        RECONCILE receipts on disk; only cards whose claim actually posted (or failed uncertainly)
+        record RECONCILE."""
+        first = replace(self.job, holder="dependable-125-R1.1-e1",
+                        spec=replace(self.spec, card="R1.1"), paths=("docs/a",))
+        refused = replace(self.job, holder="dependable-125-R1.2-e1",
+                          spec=replace(self.spec, card="R1.2"), paths=("docs/b",))
+        later = replace(self.job, holder="dependable-125-R1.3-e1",
+                        spec=replace(self.spec, card="R1.3"), paths=("docs/c",))
+        by_key = {"125/R1.1": first, "125/R1.2": refused, "125/R1.3": later}
+        self.stub(d, "current")
+        self.stub(d, "queue", dict(self.report, candidates=[
+            ("125", "R1.1", "START"), ("125", "R1.2", "START"), ("125", "R1.3", "START"),
+        ]))
+        self.stub(d, "prepare", side_effect=lambda key, *a, **k: by_key[key])
+        self.stub(d, "check_holder")
+        self.stub(d, "run_one")
+
+        def fake_invoke(ws, transition, argv):
+            if argv[1] == "R1.1":
+                return SimpleNamespace(ok=True, posted=[RESERVATION], render=lambda: "ok")
+            return SimpleNamespace(ok=False, posted=[], render=lambda: "guard refused R1.2")
+
+        self.stub(d, "invoke", side_effect=fake_invoke)
+        with self.assertRaisesRegex(ValueError, "claim refused for 125/R1.2"):
+            d.tick(self.args)
+        rows = d.receipts(self.args.state_dir)
+        self.assertEqual([(r["holder"], r["status"]) for r in rows],
+                         [(first.holder, "RECONCILE")],
+                         "only the already-claimed card records RECONCILE; refused and unreached cards write nothing")
+        self.assertFalse((self.args.state_dir / f"{refused.holder}.json").exists())
+        self.assertFalse((self.args.state_dir / f"{later.holder}.json").exists())
+
+    def test_cli_pass_surfaces_native_only_x_card_in_attention(self):
+        """An ordinary CLI pass that skips a READY X/S card bound to a native transport records
+        an explicit TRANSPORT attention note rather than silently dropping the card."""
+        self.args.plan = None
+        permit = dict(self.permit, managed_profile="modal-v1",
+                      routes={"N": dict(transport="cli", model=d.modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+                              "X": dict(d.MANAGED_XHARD), "S": dict(d.MANAGED_SHARD)})
+        del permit["astra"]
+        brief = dict(lane="portable-generation", state="running", go="go",
+                     plans=[("133", "Modal")], branches=[], role="dispatcher")
+        self.stub(d, "scope", (Path("releases/18/briefs/portable-generation.md"), "Programmatic dispatch: on\nEmber: on", brief))
+        self.stub(d, "lane_dispatcher", {"name": "disp", "session": "s", "plans": ["133"]})
+        self.stub(d, "dispatch_mode", "programmatic")
+        self.stub(d.dev, "_dev_lane_limits", (["133"], 4, 4, None))
+        self.stub(d.dev, "_dev_split_active_plans", (["133"], []))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d.dev, "_dev_reads_once", side_effect=contextlib.nullcontext)
+        self.stub(d, "load_workspace", SimpleNamespace())
+
+        def fake_ready(ws, opts):
+            self.assertFalse(opts.dispatch_filter("133", "M9", "X"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=fake_ready)
+        report = d.queue(self.args, permit)
+        self.assertTrue(any("TRANSPORT [133] M9" in line and "--native-parent" in line for line in report["attention"]),
+                        report["attention"])
+
     def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
         repo = d.runner.RECORDS_PROOF_REPO
         calls = []
@@ -4401,6 +4464,22 @@ class CleanForwardTests(unittest.TestCase):
                 ValueError, "integration changes the worker delta"):
             d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
 
+
+class ClaimRefusalSummaryTests(unittest.TestCase):
+    def test_refusal_summary_surfaces_cause_instead_of_rule_urls(self):
+        receipt = SimpleNamespace(
+            ok=False,
+            missing=(
+                "dependencies-and-holder: unverified dependency Plan 141 EX-1: record the exact merge — "
+                "governing rule: https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/shared/workstreams/close-task.md#the-closed-line; "
+                "https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/roles/manager/review.md#steps",
+            ),
+            errors=(),
+            render=lambda: "transition task-claim: refused\n" + "x" * 300 + "close-task.md#the-closed-line",
+        )
+        summary = d._claim_refusal_summary(receipt)
+        self.assertIn("unverified dependency Plan 141 EX-1", summary)
+        self.assertNotIn("close-task.md#the-closed-line", summary)
 
 def detached_pass(config_path):
     """One execute pass under the stubs a real child process cannot inherit, for the tests that start a pass
