@@ -1436,6 +1436,93 @@ class DevReleaseBranchHeadTests(unittest.TestCase):
                           ("banodoco/vibecomfy:task/67/CS-3", "unreadable")])
 
 
+class DevLegacyReservationReleaseTests(unittest.TestCase):
+    """`task release` replies to a legacy RESERVATION's GitHub comment id when `message_id` is absent."""
+
+    LEGACY = (
+        "run: r18-steerable-motion\n"
+        "from: steerable-motion-orchestrator\n"
+        "from_session: steerable-motion-deployer\n"
+        "to: all\n"
+        "type: STATUS\n\n"
+        "RESERVATION SM-3 holder: steerable-motion-140-SM-3-cpu-1\n"
+        "<!-- otto:plan:140:task:SM-3:holder:steerable-motion-140-SM-3-cpu-1 -->"
+    )
+    CANONICAL = (
+        "run: r18-steerable-motion\n"
+        "message_id: msg-sm3-canonical\n"
+        "from: orchestrator\n"
+        "from_session: steerable-motion-orchestrator\n"
+        "to: all\n"
+        "to_session: all\n"
+        "type: STATUS\n"
+        "reply_to: none\n\n"
+        "RESERVATION SM-3 holder: steerable-motion-140-SM-3-cpu-2\n"
+        "<!-- otto:plan:140:task:SM-3:holder:steerable-motion-140-SM-3-cpu-2 -->"
+    )
+
+    def test_canonical_reservation_keeps_its_message_id(self):
+        import otto_dev
+        from unittest import mock
+
+        ws = SimpleNamespace(config=SimpleNamespace(board_type_extensions={}))
+        ctx = SimpleNamespace(number=140)
+        comments = [{"id": 7809826999, "body": self.CANONICAL}]
+        with mock.patch.object(otto_dev, "_dev_comments", return_value=comments):
+            self.assertEqual(
+                otto_dev._dev_reservation_message_id(ws, ctx, {"number": 4873}, "SM-3",
+                                                     "steerable-motion-140-SM-3-cpu-2"),
+                "msg-sm3-canonical",
+            )
+
+    def test_legacy_reservation_without_message_id_falls_back_to_comment_id_and_answers_release(self):
+        import otto_dev
+        from unittest import mock
+
+        ws = SimpleNamespace(config=SimpleNamespace(board_type_extensions={}))
+        ctx = SimpleNamespace(number=140)
+        holder = "steerable-motion-140-SM-3-cpu-1"
+        reservation = {"id": 7809826938, "body": self.LEGACY}
+        with mock.patch.object(otto_dev, "_dev_comments", return_value=[reservation]):
+            self.assertEqual(
+                otto_dev._dev_reservation_message_id(ws, ctx, {"number": 4873}, "SM-3", holder),
+                "7809826938",
+            )
+            self.assertEqual(otto_dev._dev_open_reservation(ctx, {"number": 4873}, "SM-3"), holder)
+        release = {
+            "id": 7888999999,
+            "body": (
+                "run: r18-steerable-motion\n"
+                "message_id: rel-sm3-1\n"
+                "from: orchestrator\n"
+                "from_session: steerable-motion-orchestrator\n"
+                "to: all\n"
+                "to_session: all\n"
+                "type: RELEASE\n"
+                "reply_to: 7809826938\n\n"
+                f"RELEASE SM-3 holder: {holder}\n"
+                "reason: superseded legacy reservation\n"
+            ),
+        }
+        with mock.patch.object(otto_dev, "_dev_comments", return_value=[reservation, release]):
+            self.assertIsNone(otto_dev._dev_open_reservation(ctx, {"number": 4873}, "SM-3"))
+            self.assertEqual(
+                otto_dev._dev_holder_reservations(ctx, {"number": 4873}, "SM-3", holder)[0][1],
+                "7888999999",
+            )
+
+    def test_legacy_reservation_without_comment_id_still_raises(self):
+        import otto_dev
+        from unittest import mock
+
+        ws = SimpleNamespace(config=SimpleNamespace(board_type_extensions={}))
+        ctx = SimpleNamespace(number=140)
+        holder = "steerable-motion-140-SM-3-cpu-1"
+        with mock.patch.object(otto_dev, "_dev_comments", return_value=[{"body": self.LEGACY}]):
+            with self.assertRaisesRegex(ValueError, "missing board header field 'message_id'"):
+                otto_dev._dev_reservation_message_id(ws, ctx, {"number": 4873}, "SM-3", holder)
+
+
 class DevCarriedPlanBranchTests(unittest.TestCase):
     """A plan carried into a release may name its plan branch of an earlier release, and nothing else."""
 

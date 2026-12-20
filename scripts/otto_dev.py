@@ -4190,12 +4190,22 @@ def _dev_released_progress(progress, holder):
 
 
 def _dev_reservation_message_id(workspace, ctx, board, card, holder):
-    """The message ID of `holder`'s latest RESERVATION post for `card`: the RELEASE's reply."""
+    """The message ID of `holder`'s latest RESERVATION post for `card`: the RELEASE's reply.
+
+    Legacy RESERVATION posts without a canonical mailbox header (`message_id` / `to_session`)
+    still hold the card in `_dev_open_reservation`; fall back to the GitHub comment ID, which
+    `_dev_holder_reservations` already accepts as the RELEASE's `reply_to`.
+    """
     reservations = _dev_holder_reservations(ctx, board, card, holder)
     if not reservations:
         raise ValueError(f"{card}: expected a RESERVATION post for {holder} on the plan board")
-    return _dev_parse_message(workspace, reservations[-1][0].get("body") or "").message_id
-
+    comment = reservations[-1][0]
+    try:
+        return _dev_parse_message(workspace, comment.get("body") or "").message_id
+    except ValueError:
+        if comment.get("id"):
+            return str(comment["id"])
+        raise
 
 def _dev_task_release_role_guard(workspace, args):
     _dev_token(args.session, "session")
