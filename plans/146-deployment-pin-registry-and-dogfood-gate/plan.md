@@ -2,8 +2,8 @@
 
 **Project:** Deployment Pin Registry, Core Class Provenance & Cold-Start Dogfood Gate
 **Goal:** Creators and agents deploy, pin, and target multiple approved Modal ComfyUI overlays without editing Python source, never launder partner API or custom nodes into `CORE_COMFY_CLASSES`, and reach the priced human approval boundary solely by following machine-emitted `fixes[].then_argv`.
-**Status:** queued
-**Owner:** Unassigned
+**Status:** active
+**Owner:** generation-speed-orchestrator
 **Estimate:** 4
 **Waiting on:** Release 19 launch and Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830), and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241) landed on the Release 19 base.
 
