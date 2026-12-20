@@ -921,9 +921,9 @@ class EmberRunnerTests(unittest.TestCase):
             )
             with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=git_err):
                 result = ember_runner.run_card(
-                    root=tmp_path, plan="145", card="TH-1", holder="holder-1", spec=spec,
+                    root=ember_runner.ROOT, plan="145", card="TH-1", holder="holder-1", spec=spec,
                     base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
-                    no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
+                    no_post=True, provider="muse", model="muse-ember-1.1",
                 )
             self.assertEqual(result["status"], "BLOCKED")
             self.assertIn("fetch failed: git exited 128:", result["reason"])
@@ -937,9 +937,9 @@ class EmberRunnerTests(unittest.TestCase):
             )
             with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=worker_err):
                 worker_result = ember_runner.run_card(
-                    root=tmp_path, plan="145", card="TH-1", holder="holder-2", spec=spec,
+                    root=ember_runner.ROOT, plan="145", card="TH-1", holder="holder-2", spec=spec,
                     base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
-                    no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
+                    no_post=True, provider="muse", model="muse-ember-1.1",
                 )
             self.assertEqual(worker_result["reason"], "fetch failed")
             self.assertNotIn("secret-prompt", worker_result["reason"])
