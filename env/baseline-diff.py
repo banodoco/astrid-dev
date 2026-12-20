@@ -23,7 +23,11 @@ Without -rA that section lists only failures, so each run's statuses also come f
 ("<id> PASSED [ 2%]", xdist's "[gw0] [ 2%] PASSED <id>", or a bare "PASSED [ 2%]" after the id's line), read only
 before the FAILURES/ERRORS/summary sections; a failure anywhere wins.
 A log with such a section but no final result line is truncated: bad input. A log with no such section (bare
-PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored.
+PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored. Each of a log's own runs is also
+checked against its own result line: the ids read for the run must number what the line reports (passed, failed,
+errors, xfailed, xpassed; a skipped or deselected test prints no id and is not counted), so a step that reports
+tests but prints no id for them (a `-q` run without `-rA`, such as the installed-wheel step at lanes.yml:515) is bad
+input, never a silent zero-id pass.
 Stale base: a GitHub job log says which commit the job tested. A pull_request job checks out a merge of the PR head into
 its base as the base was when the run was triggered ("HEAD is now at <sha> Merge <head> into <base>"), so its tested
 commit is <base>; a push or dispatch job tested the sha that actions/checkout printed ("git log -1 --format=%H"). The
@@ -44,6 +48,19 @@ from pathlib import Path
 _LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (.+)$")
 _STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 _FINAL = re.compile(r"^=*\s*((?:\d+ (?:failed|passed|errors?|skipped|deselected|xfailed|xpassed)\b|no tests ran\b).*) in [\d.]+s\b")
+# Each number a run's own result line reports ("36 failed, 54 errors, 6693 passed, 8 skipped, ... in 12.3s").
+_RESULT_COUNT = re.compile(r"(\d+) (failed|errors?|passed|skipped|deselected|xfailed|xpassed)\b")
+# The statuses this tool records a row for: a skipped or deselected test prints no id line, so it is not counted
+# when a run's ids are checked against its result line (gap 2).
+_COUNTED_STATUSES = ("failed", "error", "errors", "passed", "xfailed", "xpassed")
+
+
+def _counted_tests(result_line):
+    """The number of tests a run's result line accounts for in the statuses this tool records."""
+    found = {m.group(2): int(m.group(1)) for m in _RESULT_COUNT.finditer(result_line)}
+    return sum(n for status, n in found.items() if status in _COUNTED_STATUSES)
+
+
 _SUMMARY = re.compile(r"^=+ short test summary info =+$")
 # Verbose (-v) progress lines: "tests/x.py::test_y PASSED  [ 2%]", xdist's "[gw0] [ 2%] PASSED tests/x.py::test_y",
 # and, when test output interrupts the line, a bare "PASSED  [ 2%]" with the id on the line before.
@@ -230,19 +247,30 @@ def _result_lines(path):
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
+        got = []
         # A summary without -rA lists only failures; passes come from the verbose progress lines.
-        yield from _progress_lines(lines[begin:end])
+        got += list(_progress_lines(lines[begin:end]))
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
                 if m and _is_test_id(m.group(2)):
-                    yield m.group(1), _node_id(m.group(2))
+                    got.append((m.group(1), _node_id(m.group(2))))
         seen = set()
         for line in lines[begin:end]:
             m = _SUBFAILED.match(line)
             if m and line not in seen:
                 seen.add(line)
-                yield "FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"
+                got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
+        ids = {node for _, node in got}
+        want = _counted_tests(lines[end])
+        if len(ids) != want:
+            # Gap 2: a run that reports tests on its result line but prints no id for them, or prints ids that
+            # do not add up to its result line, is bad input: an id could be failing or missing unseen (for
+            # example the installed-wheel step, lanes.yml:515, -q without -rA).
+            raise TruncatedLog(
+                f"{path}: the run ending at line {end + 1} reports {want} test(s) on its result line but "
+                f"{len(ids)} id(s) were read \u2014 run pytest with -rA")
+        yield from got
 
 
 _SYNC = re.compile(r"^Syncing repository: (\S+)")

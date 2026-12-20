@@ -118,3 +118,90 @@ def test_captured_id_cannot_mask_a_real_failure(tmp_path, capsys):
     rc = bd.main(["--baseline", f"base={base}", "--candidate", str(cand), "--strict"])
     assert rc == 0
     capsys.readouterr()
+
+# Gap 2: a run is checked against its own result line. -q with no -rA prints no id line; the result line still
+# reports the tests, so 0 ids against "3 passed" is bad input, not a silent pass.
+_SILENT = """\
+===== test session starts =====
+collected 3 items
+
+tests/test_a.py ...                                                  [100%]
+
+3 passed in 0.05s
+"""
+
+# The installed-wheel shape: a job log whose second step reports tests but prints no id line (lanes.yml:515).
+_SILENT_STEP = """\
+##[group]Run pytest -q -rA tests/test_a.py
+===== test session starts =====
+collected 1 item
+
+tests/test_a.py::test_one PASSED                                    [100%]
+
+1 passed in 0.01s
+##[group]Run pytest -q -m installed
+===== test session starts =====
+collected 3 items
+
+....                                                                 [100%]
+
+3 passed in 0.02s
+"""
+
+# A run whose id lines do not add up to its result line (1 row against "2 failed").
+_UNDER = """\
+===== test session starts =====
+collected 2 items
+
+tests/test_a.py .F                                                   [100%]
+
+=========================== short test summary info ============================
+FAILED tests/test_a.py::test_two
+2 failed, 0 passed in 0.10s
+"""
+
+# A skipped test prints no id line and must not be counted, or the check would refuse a good run.
+_WITH_SKIP = """\
+===== test session starts =====
+collected 3 items
+
+tests/test_a.py .s.                                                  [100%]
+
+=========================== short test summary info ============================
+PASSED tests/test_a.py::test_one
+PASSED tests/test_a.py::test_three
+2 passed, 1 skipped in 0.10s
+"""
+
+
+def test_a_silent_zero_id_run_is_refused(tmp_path, capsys):
+    silent = _write(tmp_path, "silent.log", _SILENT)
+    rc = bd.main(["--baseline", f"base={silent}", "--candidate", str(silent), "--strict"])
+    assert rc == 2
+    assert "3 test(s)" in capsys.readouterr().err
+
+
+def test_a_silent_step_inside_a_job_log_is_refused(tmp_path, capsys):
+    step = _write(tmp_path, "silent_step.log", _SILENT_STEP)
+    rc = bd.main(["--baseline", f"base={step}", "--candidate", str(step), "--strict"])
+    assert rc == 2
+    capsys.readouterr()
+
+
+def test_ids_under_the_result_line_are_refused(tmp_path, capsys):
+    under = _write(tmp_path, "under.log", _UNDER)
+    rc = bd.main(["--baseline", f"base={under}", "--candidate", str(under), "--strict"])
+    assert rc == 2
+    capsys.readouterr()
+
+
+def test_skipped_tests_are_not_counted(tmp_path, capsys):
+    skip = _write(tmp_path, "skip.log", _WITH_SKIP)
+    rc = bd.main(["--baseline", f"base={skip}", "--candidate", str(skip), "--strict"])
+    assert rc == 0
+    capsys.readouterr()
+
+
+def test_a_run_matching_its_result_line_is_read(tmp_path):
+    good = _write(tmp_path, "good.log", _OUTER)
+    assert bd.parse([str(good)]) == {"tests/test_a.py::test_one": bd.PASS, "tests/test_a.py::test_two": bd.FAIL}
