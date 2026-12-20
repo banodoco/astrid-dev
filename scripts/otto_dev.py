@@ -3529,7 +3529,7 @@ def _dev_release_released(ctx, number):
     """Whether this workspace's `releases/<number>.md` records `**State:** Released`. A missing page
     is not released, and a plan is never read through another checkout's releases."""
     try:
-        text = _dev_read(ctx.workspace, ctx.workspace.relative_path("releases") / f"{number}.md")
+        text = _dev_read(ctx.workspace, _dev_relative(ctx.workspace, "releases") / f"{number}.md")
     except (OSError, KeyError):
         return False
     state = re.search(r"(?m)^\*\*State:\*\*\s*(\S+)", text)
