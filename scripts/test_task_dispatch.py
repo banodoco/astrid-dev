@@ -962,6 +962,13 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.reason(raised.exception),
                          f"base clone of {self.spec.repo} not found: {clone} does not exist; "
                          "pass --base-dir <directory holding a clone of astrid-dev>")
+        # Retries and start_tip passes call remote_task_tip before remote_base; a missing base
+        # clone must produce the same path-and-flag refusal instead of raw FileNotFoundError.
+        with self.assertRaises(ValueError) as raised:
+            d.remote_task_tip(clone, self.spec)
+        self.assertEqual(d.reason(raised.exception),
+                         f"missing or incorrect base clone for {self.spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
 
     def test_moving_base_before_launch_push_or_proof_stops_publication(self):
         base = "a" * 40
@@ -3658,6 +3665,33 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.remote_base(self.args.base_dir, pack), self.PACK_PIN)
         self.assertIn("refs/heads/task/141/EX-2", seen[-1])
         self.assertNotIn(f"refs/heads/{self.PACK_PIN}", seen[-1])
+
+    def test_pack_pr_retry_fork_does_not_fetch_pin_as_branch(self):
+        """A pack-PR retry's destination is a recorded commit pin, not a branch under refs/heads/."""
+        pack = self.pack_spec()
+        tip = "b" * 40
+        seen = []
+
+        def fake_command(*argv, **kw):
+            seen.append(argv)
+            if argv[:2] == ("git", "rev-parse"):
+                return tip
+            if argv[:2] == ("git", "merge-base"):
+                return self.PACK_PIN
+            return ""
+
+        self.stub(d, "command", side_effect=fake_command)
+        self.stub(d.subprocess, "run", SimpleNamespace(returncode=0))
+        self.assertEqual(d.retry_fork(self.args.base_dir, pack, tip, self.PACK_PIN), self.PACK_PIN)
+        fetch_args = seen[0]
+        self.assertEqual(fetch_args[:5], ("git", "fetch", "--quiet", "--no-tags", "origin"))
+        self.assertIn("+refs/heads/task/141/EX-2:refs/remotes/origin/task/141/EX-2", fetch_args)
+        self.assertNotIn(f"+refs/heads/{self.PACK_PIN}:refs/remotes/origin/{self.PACK_PIN}", fetch_args)
+        # When the pin commit is not yet in the base clone, retry_fork falls back to a plain fetch.
+        seen.clear()
+        self.stub(d.subprocess, "run", SimpleNamespace(returncode=1))
+        self.assertEqual(d.retry_fork(self.args.base_dir, pack, tip, self.PACK_PIN), self.PACK_PIN)
+        self.assertEqual(seen[1], ("git", "fetch", "--quiet", "--no-tags", "origin"))
 
     def test_pack_pr_card_is_never_accepted(self):
         self.stub(d, "card_spec", self.pack_spec())
