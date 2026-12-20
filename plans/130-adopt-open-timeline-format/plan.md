@@ -4,9 +4,9 @@
 
 **Goal:** Astrid uses the independent open timeline semantic representation for existing and new projects, with lossless supported migration, interoperable text/visual/API views and compatible render adapters, preserving authoritative workspace identity, editable work, history and rendering behavior.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the open format spec and conformance oracle in Plan 129 and the Rust+WASM production core and authoritative edit cutover in Plan 102 (Release 20). See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
