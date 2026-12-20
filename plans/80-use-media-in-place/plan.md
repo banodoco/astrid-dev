@@ -4,9 +4,9 @@
 
 **Goal:** A creator names or drops a file or folder and each clip lands once, checked and ready to place; a later phase adds a Mac clone.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Estimate:** Must work about 4–5 engineering days; timeline folder drops add 0.5–1 day; phase 2 clone about 4–5 days plus a Mac session and pin move.
 
