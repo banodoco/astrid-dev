@@ -120,6 +120,7 @@ def local_status(folder):
     data = json.loads((folder / "snapshot.json").read_text())
     heads = data["development_heads"]
     branches = data.get("repository_branches", dict.fromkeys(REPOS, data["branch"]))
+    pinned = data.get("lock_pins", {})
     if not set(REPOS) <= heads.keys() or heads.keys() != branches.keys():
         raise SystemExit("Incomplete snapshot")
     print(folder)
@@ -133,8 +134,11 @@ def local_status(folder):
         tip = git("-C", path, "rev-parse", "HEAD")
         modified = git("-C", path, "status", "--porcelain")
         print(repo, branch or "detached", tip[:12], "modified" if modified else "clean")
+        # A pinned repository is detached at the Agent's runtime.lock.json commit;
+        # every other repository stays on its recorded branch.
+        expected_branch = "" if repo in pinned else branches[repo]
         if (
-            branch != branches[repo]
+            branch != expected_branch
             or tip != sha
             or git("-C", path, "remote", "get-url", "origin") != url(repo)
         ):
@@ -158,20 +162,75 @@ def agent_pins(sha, repo=None):
     }
 
 
-def checkout(repo, branch, expected, folder):
+def lock_pin_selection(overrides, branches, heads, pins):
+    """The checkout to use per repository, following the selected Agent's pins.
+
+    Coherent mode (the Runtime branch is the release baseline, not an explicit
+    selection): the Runtime checkout follows the selected Agent's
+    ``runtime.lock.json`` ``source_commit`` so the schema digest matches the pin
+    (astrid-dev release-18 F5). Ahead-of-Agent mode (an explicit
+    ``--branch astrid-runtime=...`` or a ``--plan`` entry): the explicit branch is
+    preserved exactly and never silently repinned; ``report_lock_pins`` says so.
+
+    Returns ``(heads, pinned)`` where ``pinned`` maps each repinned repository to
+    the commit it now follows. Inputs are not mutated.
+    """
+    if "astrid-runtime" in overrides:
+        return dict(heads), {}
+    pin = pins.get("astrid-runtime")
+    if not pin or pin == heads.get("astrid-runtime"):
+        return dict(heads), {}
+    return {**heads, "astrid-runtime": pin}, {"astrid-runtime": pin}
+
+
+def report_lock_pins(pins, resolved, branches, overrides, pinned):
+    """Say which commit each repository will use, and any mismatch, loudly.
+
+    A repinned repository follows the selected Agent's ``runtime.lock.json``. An
+    explicit Runtime selection that differs from the pin is ahead of the Agent: it
+    is preserved and reported, never silently repinned.
+    """
+    for repo in sorted(pins):
+        pin = pins[repo]
+        if repo in pinned:
+            print(
+                f"Lock pin {repo}: astrid-agent runtime.lock.json pins {pin[:12]}; "
+                f"{branches[repo]} is {resolved[repo][:12]} — checking out the pin.",
+                flush=True,
+            )
+        elif pin != resolved[repo]:
+            mode = "explicit selection" if repo in overrides else "release baseline"
+            print(
+                f"Warning: {repo} {branches[repo]} {resolved[repo][:12]} differs from the "
+                f"astrid-agent pin {pin[:12]} ({mode}); the schema digest may not match. "
+                "Preserved the checkout; never silently repinned.",
+                file=sys.stderr,
+            )
+
+
+def checkout(repo, branch, expected, folder, pin=None):
     path = folder / repo
     if not path.exists():
         # Interrupted downloads must not leave a half-built checkout at the final path.
         with tempfile.TemporaryDirectory(dir=folder) as temp:
             clone = Path(temp) / repo
-            git("clone", "--quiet", "--depth=1", "--no-tags", "--branch", branch, url(repo), clone)
+            if pin:
+                # Follow the Agent's pinned commit directly: fetch just it so the
+                # checkout matches the pin even when the release branch moved on.
+                git("init", "--quiet", clone)
+                git("-C", clone, "remote", "add", "origin", url(repo))
+                git("-C", clone, "fetch", "--quiet", "--depth=1", "--no-tags", "origin", pin)
+                git("-C", clone, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+            else:
+                git("clone", "--quiet", "--depth=1", "--no-tags", "--branch", branch, url(repo), clone)
             if git("-C", clone, "rev-parse", "HEAD") != expected:
                 raise SystemExit(f"{repo}: {branch} advanced during setup. Retry selection.")
             clone.rename(path)
+    current = git("-C", path, "branch", "--show-current")
     if (
         git("-C", path, "remote", "get-url", "origin") != url(repo)
         or git("-C", path, "rev-parse", "HEAD") != expected
-        or git("-C", path, "branch", "--show-current") != branch
+        or current != ("" if pin else branch)
     ):
         raise SystemExit(
             f"{path}: branch, remote or commit changed. Preserved local checkout. Check before reusing."
@@ -280,23 +339,26 @@ def select_release(parser, args, choice):
     if not args.json:
         print(f"{branch} ({states[number]}) — source selection only", flush=True)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        heads = dict(zip(branches, pool.map(lambda repo: resolve(repo, branches[repo]), branches)))
+        resolved = dict(zip(branches, pool.map(lambda repo: resolve(repo, branches[repo]), branches)))
         for repo, sha in expected.items():
-            if heads.get(repo) != sha:
+            if resolved.get(repo) != sha:
                 raise SystemExit(
-                    f"{repo}: expected {sha}, resolved {heads.get(repo)}. Selection unchanged."
+                    f"{repo}: expected {sha}, resolved {resolved.get(repo)}. Selection unchanged."
                 )
         if not args.json:
-            for repo, sha in heads.items():
+            for repo, sha in resolved.items():
                 print(repo, branches[repo], sha, flush=True)
         # Older release-only snapshots are keyed by heads. Distinguish same-SHA branches.
-        identity = [args.plan, branches, heads] if overrides else heads
+        identity = [args.plan, branches, resolved] if overrides else resolved
         key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
         folder = ROOT / f"r{number}-{key}"
         if args.check:
             agent = folder / "astrid-agent"
-            pins = agent_pins(heads["astrid-agent"], agent if (agent / ".git").exists() else None)
+            pins = agent_pins(resolved["astrid-agent"], agent if (agent / ".git").exists() else None)
+            heads, pinned = lock_pin_selection(overrides, branches, resolved, pins)
             differences = [name for name in pins if pins[name] != heads[name]]
+            if not args.json:
+                report_lock_pins(pins, resolved, branches, overrides, pinned)
             if args.json:
                 print(
                     json.dumps(
@@ -310,6 +372,8 @@ def select_release(parser, args, choice):
                             "astrid_dev_main": dev,
                             "development_heads": heads,
                             "agent_pins": pins,
+                            "runtime_lock_pin": pins.get("astrid-runtime"),
+                            "lock_pins": pinned,
                             "different_from_pin": differences,
                         },
                         indent=2,
@@ -317,20 +381,24 @@ def select_release(parser, args, choice):
                 )
             else:
                 for repo, pin in pins.items():
-                    print(
-                        f"Agent pins {repo} {pin}",
-                        "(differs)" if repo in differences else "(matches)",
-                    )
+                    state = "locked" if repo in pinned else ("differs" if repo in differences else "matches")
+                    print(f"Agent pins {repo} {pin} ({state})")
             return
         if current.exists() and not current.is_symlink():
             raise SystemExit(f"{current} is not a symlink. Refusing to replace it.")
         folder.mkdir(exist_ok=True)
-        list(pool.map(lambda repo: checkout(repo, branches[repo], heads[repo], folder), branches))
-    agent = folder / "astrid-agent"
-    pins = agent_pins(heads["astrid-agent"], agent)
-    for repo, pin in pins.items():
-        if pin != heads[repo]:
-            print(f"Development heads differ: Agent pins {repo} {pin[:12]}.")
+        # The selected Agent's runtime.lock.json decides the Runtime checkout, so
+        # materialise the Agent first and read its pins from the local checkout.
+        checkout("astrid-agent", branches["astrid-agent"], resolved["astrid-agent"], folder)
+        pins = agent_pins(resolved["astrid-agent"], folder / "astrid-agent")
+        heads, pinned = lock_pin_selection(overrides, branches, resolved, pins)
+        report_lock_pins(pins, resolved, branches, overrides, pinned)
+        list(
+            pool.map(
+                lambda repo: checkout(repo, branches[repo], heads[repo], folder, pinned.get(repo)),
+                [repo for repo in branches if repo != "astrid-agent"],
+            )
+        )
     data = {
         "branch": branch,
         "plan": args.plan,
@@ -339,6 +407,7 @@ def select_release(parser, args, choice):
         "astrid-dev_main": dev,
         "development_heads": heads,
         "agent_pins": pins,
+        "lock_pins": pinned,
     }
     if args.setup:
         subprocess.run(

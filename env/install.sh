@@ -128,7 +128,7 @@ stage=verification
 record running
 bash "$here/dev/doctor.sh" --installing "$profile" "$skills" "$workflow" "$dev"
 # Keep each installed profile usable across branch changes in the source checkout.
-install -m 644 "$here"/dev/{profiles.sh,doctor.sh,reap-children.py,releases.py,setup-source.sh} "$base/"
+install -m 644 "$here"/dev/{profiles.sh,doctor.sh,reap-children.py,releases.py,setup-source.sh,source-workspace.sh} "$base/"
 install -m 755 "$here/dev/astrid-env" "$base/astrid-env"
 printf '%s\n' "$workspace" > "$base/workspace"
 printf '%s\n' "$ASTRID_RELEASES" > "$base/releases"
