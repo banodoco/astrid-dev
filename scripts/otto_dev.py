@@ -3608,7 +3608,7 @@ def _dev_stale_wait(row, ctx):
         current = ctx.release if isinstance(ctx.release, int) else None
         if not released and (current is None or number >= current):
             return None
-        why = (f"releases/{number}.md records State: Released" if released
+        why = (f"Release {number} records State: Released" if released
                else f"this plan is on Release {current}")
         return (f"{row.task_id}: STALE_WAIT on Release {number} — {why}, so the recorded hold no "
                 "longer gates it; orchestrator or Lead: clear the hold or restate what still gates the card")
