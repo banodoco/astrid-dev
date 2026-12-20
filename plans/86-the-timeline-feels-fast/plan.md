@@ -4,9 +4,9 @@
 
 **Goal:** On a heavy timeline in the compiled editor, the things a person does every minute (open, scrub, play, drag, save) each meet a stated time, shown by a measurement anyone can repeat, and the costs that measurement ranks highest are fixed.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** About 6 engineering days for the measuring half, starting with moving the playhead. The fixing half is written and estimated only once the measurement has ranked the costs; no figure is set for it in advance.
 
