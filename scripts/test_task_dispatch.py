@@ -2052,7 +2052,9 @@ class TaskDispatchTests(unittest.TestCase):
                          [("task-claim", ["125", "R1.1", "--session", "deploy", "--holder", fresh.holder])])
         self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
         # One local clone to run the transition in, and nothing else: no push, no PR, no branch.
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]])
+        # Its `origin` names the records repository, so the transition can resolve what repository
+        # it is running in (a `--local` clone would otherwise carry ROOT's path).
+        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"], ["git", "remote"]])
         progress_pr.assert_not_called()
         # A pass of reserved starts alone claims nothing and writes nothing anywhere.
         calls.clear()
@@ -2644,8 +2646,9 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
         self.assertNotIn("error", report)
         self.assertEqual([argv for argv in calls if argv[0] == "gh"], [], "a claim asks GitHub for nothing")
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]],
-                         "one throwaway local clone to claim in, and no branch or push")
+        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"], ["git", "remote"]],
+                         "one throwaway local clone to claim in, with its records-repository origin, "
+                         "and no branch or push")
 
     def test_refused_claim_in_batch_writes_no_phantom_reconcile_for_unclaimed_jobs(self):
         """TOOL-FAULT dispatch-phantom-reconcile-on-abort: when a batch's task-claim refuses one

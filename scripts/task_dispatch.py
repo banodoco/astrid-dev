@@ -2511,10 +2511,18 @@ def fast_forward(permit_digest):
 @contextlib.contextmanager
 def records_checkout():
     """A throwaway local clone of ROOT to run one transition in, named by its path. Whatever the
-    transition writes stays in the temporary directory: nothing here is committed, pushed or opened."""
+    transition writes stays in the temporary directory: nothing here is committed, pushed or opened.
+
+    `git clone --local` leaves `origin` as ROOT's own path, which is not a repository identity a
+    transition can resolve: `workspace.repository_identity` accepts only a GitHub URL or scp form, so
+    every guard that reads it — `task-claim`'s recorded-role and dependencies-and-holder — refused
+    with `cannot determine repository identity from git origin`. Point `origin` at ROOT's own GitHub
+    remote before yielding, so the clone is the same repository under the same identity."""
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        command("git", "remote", "set-url", "origin",
+                f"https://github.com/{runner.RECORDS_PROOF_REPO}.git", cwd=path)
         yield path
 
 
@@ -2696,7 +2704,6 @@ def progress_pr(jobs, change, transition, state_dir):
             raise
         lookup = exc
     with records_checkout() as path:
-        command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
         if existing:
             branch = existing["ref"]
             command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
