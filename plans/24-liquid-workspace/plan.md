@@ -63,10 +63,10 @@ Reuse the App's real `TimelineEditor`, `PreviewPanel`, `PropertiesPanel`, galler
 3. Prove move, resize, Full Screen and saved/restore layouts with the real player, timeline and inspector, plus the conversational layout operations the agent drives.
 4. Qualify a distinct-domain view, mobile/compact sizing, permission boundaries, failures and restoration without corrupted creative work.
 
-## Completion
+## Handoff and completion
 
 **Produces:** versioned portable component and adaptive sizing contracts with tested reversible 2D layout operations, plus the conversational layout operations the agent drives. [Plan 45](../45-component-connections/plan.md) consumes instance identities to bind resources; Plan 24 keeps its own layout operations, and [Plan 46](../46-agent-workspace-operations/plan.md) keeps only the broader workspace-operation surface beyond these panels. Freeze actual accepted revisions at execution.
 
 On the existing editor, a user rearranges and resizes the real timeline/player/inspector and one other-domain component, preserving playback, edits, selection and project authority. Reopen the layout and recover from invalid sizes or failed mounts. Mock UIs alone are not acceptable proof.
 
-**Authorization:** Owner early-start go recorded 20 Dec 2026 in [PR #5144](https://github.com/banodoco/astrid-dev/pull/5144) and [Release 19](../../releases/19.md#rulings); Day-1 safe launch set authorizes `LW-1 → LW-2` on `astrid-app` `release/19/main` (`857acedc05305576a2d998579e697004e46068ee`). `LW-3`/`LW-4` remain held pending Plan 63 carry ownership.
+**Authorization:** Draft only. Owner approval, exact source identities, focused tests and dependencies are required before product implementation.
