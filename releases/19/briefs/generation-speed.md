@@ -2,8 +2,8 @@
 
 **Lane:** generation-speed
 **Releases:** 19
-**State:** running — opened 20 Dec 2026 (owner go); the latency breakdown leads, then measured interventions
-**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host. The Day-1 safe launch set runs now: the `54`/`132` latency breakdown and the `75`/`86` thresholds, plus the `146`/`37`/`80` pre-dispatch dependencies. Machine access, paid or rented runs, writes and spend still need the owner's separate go.
+**State:** running — opened 20 Dec 2026 (owner go); 2×2 breakdown (#5153) accepted, $0 CPU-only product writes authorized (Plans 54/132/55)
+**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host; expanded 20 Dec 2026 ([#5142#issuecomment-7891378297](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-7891378297)): owner accepts merged `#5153`'s 2×2 latency ranking (transfer 137s/49% → repeated checks 95s/34% → local scan/emit ~105s) and authorizes `$0` CPU-only product-write cards across **Plan 54**, **Plan 132** (R17→R19 rebase + CPU prep), and **Plan 55** (CPU cards) targeting `release/19/plan-54`, `release/19/plan-132`, and `release/19/plan-55`. Paid GPU / rented-machine live measurement runs (and Plan 80/37 writes) remain HELD pending explicit authorization.
 **Orchestrator:** `generation-speed-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026).
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#5142, `board: lane generation-speed`](https://github.com/banodoco/astrid-dev/issues/5142) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
@@ -75,7 +75,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Standing rulings
 
-- **One breakdown first (owner to record).** No intervention starts before one unified cold/warm × local/cloud latency breakdown exists and ranks the costs (Astra finding 3). 132/54/55 optimise overlapping initialization, residency and execution costs; sequence them against the measured bottleneck rather than assuming additive wins, and rebase Plan 132 R17→R19 before any measurement. Plan 146 is deployment pinning and class provenance, not a fourth speed patch: it rides as an explicit pre-dispatch dependency, runs offline and gates no latency claim.
+- **One breakdown first (owner, 20 Dec 2026, [#5142#issuecomment-7891378297](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-7891378297)).** Merged `#5153`'s 2×2 ranking is accepted and `$0` CPU-only product writes are authorized for Plans 54, 132 (R17→R19 rebase + CPU prep) and 55 on their `release/19/plan-*` branches; paid GPU/rented live measurements stay held. Plan 146 remains a pre-dispatch dependency running offline on CPU.
+- **Cross-lane seams ratified (release-19-lead, 20 Dec 2026).** `astrid/core/generation/placement.py` follows `37 → 146 DP-2` single-writer order with the F-008 engine-neutral guard; `generation-speed` holds sole R19 write ownership of VibeComfy `runtime/*` on `release/19/plan-54` (coordinating `node_packs` with `plan-146` in-lane and forward-merging `release/19/main` when R18 Plans 32/34/133 land).
 - **Custody is never traded for speed.** Every Plan 132 change keeps the manifest digest equality, per-file digest and size, `not_fetched` records and `terminal["machine"]`. Money safety is decided by the control plane, never recomputed on the job path.
 - **Machine and spend are owner decisions.** A rented or paid run needs the owner's go and a recorded bound; a busy machine is a wait, never evidence.
 
