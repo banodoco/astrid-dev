@@ -2041,6 +2041,54 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(github["open"][0]["ref"].startswith(f"progress/{self.spec.lane}-"))
         self.assertIn(["git", "switch", "-c", github["open"][0]["ref"]], github["calls"])
 
+    def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+        calls = []
+
+        def broker_command(*argv, cwd=None):
+            calls.append(list(argv))
+            if argv[:2] == ("gh", "api") and "--paginate" in argv:
+                return ""
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: To use GitHub CLI in automation")
+            if argv[:3] == ("gh", "pr", "create"):
+                return f"https://github.com/{repo}/pull/9123"
+            return ""
+
+        with patch.object(d, "command", side_effect=broker_command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+        self.assertEqual(url, f"https://github.com/{repo}/pull/9123")
+        pr_creates = [c for c in calls if c[:3] == ["gh", "pr", "create"]]
+        self.assertEqual(len(pr_creates), 1)
+        self.assertIn("--repo", pr_creates[0])
+        self.assertIn(repo, pr_creates[0])
+        self.assertIn("--base", pr_creates[0])
+        self.assertIn("main", pr_creates[0])
+
+    def test_progress_pr_rejects_unexpected_gh_pr_create_output(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+
+        def bad_broker(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and "--paginate" in argv:
+                return ""
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv))
+            if argv[:3] == ("gh", "pr", "create"):
+                return "not-a-pr-url"
+            return ""
+
+        with patch.object(d, "command", side_effect=bad_broker), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            with self.assertRaisesRegex(ValueError, "unexpected gh pr create output"):
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+
     def test_several_reserved_starts_run_in_one_pass(self):
         """Two claimed holders that never started both run in one pass. A third whose start is
         refused is skipped once, and the paths the first two reserve still hold for what follows."""
