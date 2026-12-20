@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** [Portable Generation](../../releases/18/briefs/portable-generation.md) takeover and Release 18 placement. Reserve shared changes with Timeline Fit and Steerable Motion before implementation.
+**Waiting on:** Nothing: Plan 145 is placed on the [portable-generation lane](../../releases/18/briefs/portable-generation.md) ([R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375), 16 Dec 2026) and TH-1/TH-2 are ready. Reserve shared changes with Timeline Fit and Steerable Motion before implementation.
 
 **Start:** [Agent guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Lane board](https://github.com/banodoco/astrid-dev/issues/4080)
 

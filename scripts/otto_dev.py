@@ -784,6 +784,16 @@ _DEV_RECORDED_HOLD = re.compile(r"(?:Release \d+ \([^()|]+\) — )?\[ \] (blocke
 # is in that release, so the row is carried: this release neither offers nor holds it, whatever a
 # stale board RESERVATION still says (#3192 7608398747).
 _DEV_WAITING_RELEASE = re.compile(r"\[ \] waiting on Release (\d+)\b")
+# A recorded hold names the cards it waits on. Cross-plan ones are written `Plan 129 OCD-12` (the
+# form a Depends cell uses) or `129/OCD-12` (the form a records PR's note uses, e.g. Plan 130's
+# `[ ] waiting on 129/OCD-12 and exact product baseline`); a bare id is looked up in this plan's
+# table (Plan 133 M9's `waiting on M7a and Lead/orchestrator scheduling`). A name whose first
+# character is not a capital or a digit is prose, not a card (`Plan 36 design`).
+_DEV_HOLD_PLAN_CARD = re.compile(r"\bPlan\s+(\d+)\s+([A-Z0-9][A-Za-z0-9.-]*)")
+_DEV_HOLD_SLASH_CARD = re.compile(r"(?<![\w.-])(\d+)/([A-Z0-9][A-Za-z0-9.-]*)")
+# A card id ends at whitespace, punctuation or line end: `AOT-2.` closes its sentence, while
+# `AOT-25` is another card and `P1.1` keeps its own dot. `AOT-2` in `AOT-2.5` is not named.
+_DEV_CARD_CONTINUES = re.compile(r"[\w-]|\.[\w-]")
 _DEV_OPEN_NOTE = re.compile(
     r"\[ \] (?!blocked:|waiting on\b)(?:— |(?!.*\bmerged\b)(?!.*READY-PROOF))(?!.*\bholder:)(?!.*\[[x~]\])[^|]+")
 
@@ -3118,6 +3128,11 @@ def _dev_task_ready_run(workspace, args):
                 return "CHECK", (f"{row.task_id}: {work['kind']} comment {work['id']} from "
                                  f"{work['sender'] or 'unknown'} has no RESERVATION; claim that worker "
                                  "before resuming or answering it; do not start a duplicate")
+            # A hold whose conditions already hold is the orchestrator's or the Lead's to clear or
+            # restate, so it is a CHECK and never a silent rewrite here (`_dev_stale_wait`).
+            stale = _dev_stale_wait(row, ctx)
+            if stale:
+                return "CHECK", stale
             # A row carried to a later release, on a recorded hold, or the owner's to run is no card
             # to offer yet (`_dev_recorded_wait`).
             waiting = _dev_recorded_wait(row, ctx)
@@ -3508,6 +3523,101 @@ def _dev_resolved_elsewhere(row, ctx=None):
             or row.progress.startswith(("[~]", "declined: "))
             or re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
             or row.progress == "Open")
+
+
+def _dev_release_released(ctx, number):
+    """Whether this workspace's `releases/<number>.md` records `**State:** Released`. A missing page
+    is not released, and a plan is never read through another checkout's releases."""
+    try:
+        text = _dev_read(ctx.workspace, _dev_relative(ctx.workspace, "releases") / f"{number}.md")
+    except (OSError, KeyError):
+        return False
+    state = re.search(r"(?m)^\*\*State:\*\*\s*(\S+)", text)
+    return bool(state) and state[1].casefold() == "released"
+
+
+def _dev_card_named(text, card):
+    """Where a hold names `card` as a whole card id, or None: `AOT-2.` closes its sentence while
+    `AOT-25` is another card and `AOT-2` inside `AOT-2.5` names nothing."""
+    pattern = re.compile(rf"(?<![\w.-]){re.escape(card)}")
+    match = pattern.search(text)
+    while match and _DEV_CARD_CONTINUES.match(text, match.end()):
+        match = pattern.search(text, match.end())
+    return match
+
+
+def _dev_hold_cards(ctx, row, text):
+    """The cards a recorded hold names, as `(position, label, closed)` in the order the hold writes
+    them. The row's own `Depends on` cell is read first: it is the card's authoritative dependency
+    list and the hold is its Progress note, so a bare id it places in another plan resolves there
+    (`Plan 116 CS-17`). A name that resolves to no row is prose ("Plan 36 design", "exact product
+    baseline"), not a card, and is left to the reader."""
+    def local(card):
+        return next((other for other in ctx.rows if other.task_id == card), None)
+
+    def cross(number, card):
+        """The other plan's row, or None when that plan or card is not readable here."""
+        try:
+            path = _dev_project(ctx.workspace, str(number))
+            rows = _dev_rows(_dev_read(ctx.workspace, path / "tasks.md"))
+        except (OSError, ValueError):
+            return None
+        found = [other for other in rows if other.task_id == card]
+        return found[0] if len(found) == 1 else None
+
+    abroad = {card: int(number) for number, card in _DEV_HOLD_PLAN_CARD.findall(row.depends_on)}
+    named = [(match.start(), int(match[1]), match[2]) for match in _DEV_HOLD_PLAN_CARD.finditer(text)]
+    named += [(match.start(), int(match[1]), match[2]) for match in _DEV_HOLD_SLASH_CARD.finditer(text)]
+    for card in sorted({other.task_id for other in ctx.rows} | set(abroad)):
+        match = _dev_card_named(text, card)
+        if match:
+            named.append((match.start(), abroad.get(card), card))
+    cards, seen = [], set()
+    for position, number, card in sorted(named):
+        if (number, card) in seen or _DEV_REVIEW.fullmatch(card):
+            continue
+        other = cross(number, card) if number is not None else local(card)
+        if other is None:
+            continue  # Prose, not a card this workspace records.
+        seen.add((number, card))
+        cards.append((position, f"Plan {number} {card}" if number is not None else card,
+                      _dev_closed(other)))
+    return cards
+
+
+def _dev_stale_wait(row, ctx):
+    """The STALE_WAIT flag of a recorded hold whose condition already holds, or None.
+
+    `task ready` reports it as a CHECK for the orchestrator or the Lead to clear or restate; nothing
+    here rewrites a records file. Two forms are stale:
+
+    - `[ ] waiting on Release N` whose release is behind this plan's: `N` before `ctx.release`, or
+      `releases/<N>.md` recording `State: Released`. Only `N < ctx.release` would keep a released
+      hold alive, since a number can repeat across lanes.
+    - `[ ] waiting on <cards>` where every card the hold names — local (`ctx.rows`) or cross-plan
+      (`Plan N <card>`, `<N>/<card>`) — is already closed (`_dev_hold_cards`).
+    """
+    hold = _DEV_RECORDED_HOLD.match(row.progress)
+    if not hold or hold[1] != "waiting on":
+        return None
+    text = hold[2].strip()
+    carried = re.match(r"Release (\d+)\b", text)
+    if carried:
+        number = int(carried[1])
+        released = _dev_release_released(ctx, number)
+        current = ctx.release if isinstance(ctx.release, int) else None
+        if not released and (current is None or number >= current):
+            return None
+        why = (f"Release {number} records State: Released" if released
+               else f"this plan is on Release {current}")
+        return (f"{row.task_id}: STALE_WAIT on Release {number} — {why}, so the recorded hold no "
+                "longer gates it; orchestrator or Lead: clear the hold or restate what still gates the card")
+    cards = _dev_hold_cards(ctx, row, text)
+    if not cards or not all(closed for _, _, closed in cards):
+        return None
+    return (f"{row.task_id}: STALE_WAIT on {', '.join(label for _, label, _ in cards)} — closed, "
+            "so the recorded hold no longer gates it; orchestrator or Lead: clear the hold or "
+            "restate what still gates the card")
 
 
 def _dev_recorded_wait(row, ctx):

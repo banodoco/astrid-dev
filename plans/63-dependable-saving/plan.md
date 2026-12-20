@@ -12,7 +12,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 23–29 engineering days, including undo speed, an estimate.
 

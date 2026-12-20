@@ -82,6 +82,7 @@
         "scripts/test_run_prepare.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_skill_builder.py",
+        "scripts/test_stale_wait.py",
         "scripts/test_task_dispatch.py",
         "scripts/test_task_dispatch_e2e.py",
         "scripts/test_transfer_replay.py",
