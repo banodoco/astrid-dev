@@ -58,6 +58,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only.
 
+- **Manager board, Plan 24:** https://github.com/banodoco/astrid-dev/issues/5168
+
 ## Standing rulings
 
 - **Plan 24 is not gated (owner, 19 Dec 2026).** The lane's original freeze gate is removed for Plan 24: its panel model, Full Screen and layout operations are App UI over the real `PreviewPanel` and ship no engine, no second state owner and no migration. Plan 41 is sequence-bound to Plan 24's component/slot definition, not to the engine. Different files across Plans 24/41/78 are still not independent contracts, so agree shared-file ownership before overlapping edits.

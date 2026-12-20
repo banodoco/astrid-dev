@@ -4,9 +4,9 @@
 
 **Goal:** Make the real timeline, player, inspector and other-domain components movable, resizable and replaceable without losing editing state; Plan 45 connects data, and Plan 24 owns the conversational layout operations directly (absorbing the minimal layout control previously pointed at Plan 46).
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** molten-workspace-orchestrator
 
 **Target milestone:** 0.3
 
@@ -63,7 +63,7 @@ Reuse the App's real `TimelineEditor`, `PreviewPanel`, `PropertiesPanel`, galler
 3. Prove move, resize, Full Screen and saved/restore layouts with the real player, timeline and inspector, plus the conversational layout operations the agent drives.
 4. Qualify a distinct-domain view, mobile/compact sizing, permission boundaries, failures and restoration without corrupted creative work.
 
-## Handoff and completion
+## Completion
 
 **Produces:** versioned portable component and adaptive sizing contracts with tested reversible 2D layout operations, plus the conversational layout operations the agent drives. [Plan 45](../45-component-connections/plan.md) consumes instance identities to bind resources; Plan 24 keeps its own layout operations, and [Plan 46](../46-agent-workspace-operations/plan.md) keeps only the broader workspace-operation surface beyond these panels. Freeze actual accepted revisions at execution.
 

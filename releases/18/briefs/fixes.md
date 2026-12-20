@@ -68,6 +68,12 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan board, Plan 30:** https://github.com/banodoco/astrid-dev/issues/4930
 - **Plan board, Plan 135:** https://github.com/banodoco/astrid-dev/issues/4931
 - **Plan board, Plan 35:** https://github.com/banodoco/astrid-dev/issues/4942
+- **Plan board, Plan 09:** https://github.com/banodoco/astrid-dev/issues/5176
+- **Plan board, Plan 38:** https://github.com/banodoco/astrid-dev/issues/5177
+- **Plan board, Plan 63:** https://github.com/banodoco/astrid-dev/issues/5178
+- **Plan board, Plan 31:** https://github.com/banodoco/astrid-dev/issues/5179
+- **Plan board, Plan 127:** https://github.com/banodoco/astrid-dev/issues/5180
+- **Plan board, Plan 87:** https://github.com/banodoco/astrid-dev/issues/5181
 - **Plan boards:** task claims, reservations, receipts and MERGED markers go on each plan's board above; lane status stays on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
 - **Dispatcher:** `fixes-orchestrator`. Plans: 30, 35, 135, 09, 38, 63, 31, 127 and 87. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
 - **Programmatic dispatch:** on

@@ -74,10 +74,11 @@ The written plan and tasks were then critiqued on 29 November 2026 by a second f
 
 **Proof and limits:** The completion cases in [plan.md](plan.md#completion). Not proven here: Windows, network drives and cloud placeholder files (iCloud, OneDrive). Linux cloning is deferred.
 
-**Review rounds:** Accepted as recommended: RS1 at most 1 round after the clone route and R at most 1 round at the end; total review budget 2 rounds (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). RS1 protects the security boundary used by IP-3 and Plan 101.
+**Review rounds:** Agreed — `RS1` at most 1 round after the clone route and `R` at most 1 round at the end; total budget 2 rounds (owner's agreed budget, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9); Release 19 Lead directive, 20 Dec 2026). `RS1` protects the security boundary used by IP-3 and Plan 101; planning sense checks are separate.
 
 **Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); import the creator's footage in place with no unnecessary copies, clone is phase 2. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:e694e12ef43567b13cb5a6a46a87227b65bb34c622a191d9f5da0e373f908e1d
 ## Owner decisions
 
 - **D1 — the release.** **Decided 21 November 2026:** in Release 15 only if Plan 79 lands with time to spare, otherwise the next release. Superseded: Release 17 includes this plan under D10.
