@@ -49,6 +49,7 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 - **Reviews.** Proposed limits are one 136/RS1 and one R per plan. The orchestrator records the range, independent verdict, findings and cap used. Route a correction to the owning plan, replay the failing control and affected joins. Return exhausted limits to the owner. Any new producer permission or cost contract needs a separate scope decision before work on that path.
 - **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) using the table below.
 - **Merges.** The orchestrator accepts one verified change at a time into its plan branch. Use a forward-merge card where behind. Check the actual merge tree, repin dependencies and repeat affected proof. The Lead lands 136 and 137 in readiness order, one at a time, into each `release/18/main`. Confirm both across all repositories before PG-5. Land 138 after its R. Obtain the Qualifier’s installed verdict before lane closure. Close plans with landing evidence and post a single lane summary.
+- **Record path.** Before any Otto board-writing transition (`review verdict`, `task accept`, `task release`, `plan claim`), export `OTTO_BOARD_SEND_STORE=$HOME/.local/state/otto/board-send.sqlite3` and `OTTO_BOARD_POSTER=astrid-worker-c954b8f9`; without them Otto refuses at effect preparation (`cannot prepare effects: configure OTTO_BOARD_SEND_STORE …`). `gh issue comment` is the transport on this host. Per-session provisioning, not a tool defect.
 
 ## Check-ins
 
@@ -81,6 +82,7 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 - **Early start and routes (owner, 13 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** the lane runs now under the Entry gate's early-start terms, on the Routes above.
 - **Placement:** one R18 lane for the three product projects. Keep the independent format and R19 adoption separate (owner, 13 Dec 2026, [scope request](https://github.com/banodoco/astrid-dev/pull/4428)).
 - **Dispatcher custody (Lead, 19 Dec 2026, [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737)):** host `i-034273ed68e01968a` holds the timeline-fit dispatcher custody, sharing the host with Steerable Motion and keeping a separate state directory per lane; that dispatcher starts the Plan 138 `R` S-route reviewer.
+- **Record path env (orchestrator, 20 Dec 2026, [#4341](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7883267411)):** the lane's Otto board-writing record commands run with `OTTO_BOARD_SEND_STORE` (one absolute SQLite path) and `OTTO_BOARD_POSTER=astrid-worker-c954b8f9` exported. The earlier `review verdict 138 R` refusal was this provisioning gap, not a broker defect.
 
 ## Context
 

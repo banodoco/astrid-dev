@@ -114,7 +114,9 @@ class BindProofTests(unittest.TestCase):
         self.row = json.loads(self.original)
         self.binding = d.binding_path(self.args.state_dir, self.holder)
         self.message = f"Update\n\nProof: {TRAILER}\n"
-        self.stub(d, "command", side_effect=lambda *a, **k: self.message if a[0] == "git" else "")
+        # An empty brief contents read (plain REST) whose hash is the permit's.
+        self.stub(d, "command", side_effect=lambda *a, **k: (
+            self.message if a[0] == "git" else json.dumps({"content": ""})))
         self.remote = self.stub(d, "remote_base", self.base)
         self.stub(d.runner, "load_card_spec", s)
         self.stub(d.runner, "_fetch_origin")
@@ -490,7 +492,7 @@ class BindProofTests(unittest.TestCase):
         self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session=self.holder),
                   (None, self.spec.repo, self.branch, self.head, f"{SELECTORS} ({self.run_url})", "none")))
         invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
-        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(None, "branch") or "pr")
         green = patch.object(d.runner, "focus_green", wraps=d.runner.focus_green)
         self.green = green.start()
         self.addCleanup(green.stop)
@@ -741,7 +743,7 @@ class BindProofTests(unittest.TestCase):
         green = self.stub(d.runner, "focus_green", True)
         self.stub(d.runner, "dispatch_focus")
         invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
-        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(None, "branch") or "pr")
         self.remote.return_value = "c" * 40
         d.tick(args)
         binding = self.record()

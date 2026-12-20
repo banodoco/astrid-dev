@@ -1814,7 +1814,7 @@ def _dev_dependency_merge(ctx, row, board, run):
                   and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
             raise ValueError("dependency merge is not on the recorded plan branch")
     # task close --pr accepted a run on the PR head as well as on the merge.
-    checked = (_dev_direct_main_run(repository, pull, merge, proof, []) if pull
+    checked = (_dev_direct_main_run(ctx, repository, pull, merge, proof, []) if pull
                else _dev_close_run(ctx, repository, merge, proof, []))
     if checked != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
@@ -4725,27 +4725,52 @@ def _dev_supersedes_receipt(ruling, receipt, retired, closure, pull):
     return bool(named and linked and earlier[:1] == later[:1] and int(earlier[2]) < int(later[2]))
 
 
+_DEV_PACK_ROUTE = re.compile(
+    r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?"
+    r"(?:\s*,\s*[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?|\s+and\s+[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)*)"
+    r"\s+by\s+pack\s+PR", re.I)
+
+
+def _dev_pack_pr_repositories(ctx):
+    """Casefolded `owner/repo` names the plan's branch record explicitly routes `by pack PR`,
+    within the workspace's own GitHub owner."""
+    owner = ctx.repository.split("/")[0].casefold()
+    repositories = set()
+    for match in _DEV_PACK_ROUTE.finditer(getattr(ctx, "branch_record", None) or ""):
+        for piece in re.split(r"\s*,\s*|\s+and\s+", match.group(1), flags=re.I):
+            token = piece.strip()
+            if not token:
+                continue
+            repo = token if "/" in token else f"{owner}/{token}"
+            if repo.split("/", 1)[0].casefold() == owner:
+                repositories.add(repo.casefold())
+    return repositories
+
+
 def _dev_direct_main_landing(ctx, row, merge, reference):
     """Verify a card that landed by its own PR straight onto release/<N>/main, not a plan branch.
 
     `reference` is that PR's URL. The PR must be merged, based on release/<N>/main of its
     repository, and have `merge` as its merge commit, and `merge` must be on that branch's tip.
-    The repository is one the card or the plan's branch record names (any of the workspace's
-    code repositories when neither names one). Returns (repository, pull, PR link).
+    The repository is one the card or the plan's branch record names (including a pack repository
+    the plan explicitly routes `by pack PR`, or any of the workspace's code repositories when
+    neither names one). Returns (repository, pull, PR link).
     """
     found = _DEV_PR_LINK.fullmatch(reference or "")
     if not found:
         raise ValueError("--pr must be https://github.com/<owner>/<repository>/pull/<number>")
     repository, number = found[1].casefold(), found[2]
     owner, name = repository.split("/", 1)
+    pack_repos = _dev_pack_pr_repositories(ctx)
     if (owner != ctx.repository.split("/")[0].casefold()
-            or not re.fullmatch(_DEV_REPOSITORIES.pattern, name, re.I)):
+            or (not re.fullmatch(_DEV_REPOSITORIES.pattern, name, re.I)
+                and repository not in pack_repos)):
         raise ValueError(f"--pr names {repository}, which is not one of the workspace's code repositories")
     try:
         recorded = set(_dev_branch_pairs(ctx))
     except ValueError:
         recorded = set()
-    named = {f"{owner}/{card.casefold()}" for card in _dev_card_repositories(row)} | recorded
+    named = {f"{owner}/{card.casefold()}" for card in _dev_card_repositories(row)} | recorded | pack_repos
     if named and repository not in named:
         raise ValueError(f"{row.task_id}: --pr names {repository}, but the card and its plan name "
                          f"{', '.join(sorted(named))}")
@@ -4781,10 +4806,20 @@ def _dev_direct_main_landing(ctx, row, merge, reference):
     return repository, pull, link
 
 
-def _dev_direct_main_run(repository, pull, merge, reference, warnings):
+def _dev_direct_main_run(ctx, repository, pull, merge, reference, warnings):
     """--run for a direct release-main landing: an Actions run of that PR's repository on the
-    PR head or on the merge. Its outcome only warns, as for a plan-branch close."""
+    PR head or on the merge, or — for a pack repository the plan routes `by pack PR` (no
+    dispatched Actions workflow) — an astrid-dev receipt comment URL naming the full merge SHA.
+    An Actions run's outcome only warns, as for a plan-branch close."""
     actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
+    if (not actions and repository in _dev_pack_pr_repositories(ctx)
+            and (_DEV_COMMENT_LINK.fullmatch(reference or "")
+                 or re.fullmatch(r"[1-9]\d*", reference or ""))):
+        item, link = _dev_issue_comment(ctx, reference)
+        if not re.search(rf"(?<![0-9a-fA-F]){merge}(?![0-9a-fA-F])", item.get("body") or ""):
+            raise ValueError(f"receipt {link} does not contain the exact merged SHA {merge}; "
+                             "post a receipt that names the full merge SHA and pass its URL")
+        return link
     if not actions:
         raise ValueError(f"--run for a direct release-main landing must be "
                          f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge")
@@ -5074,7 +5109,7 @@ def _dev_close_evidence(workspace, args, warnings=None):
         head = pull["head"]["sha"] if pull else None
         task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item,
                                                    landed_head=head)
-        proof = (_dev_direct_main_run(repository, pull, merge, args.run, warnings) if pull
+        proof = (_dev_direct_main_run(ctx, repository, pull, merge, args.run, warnings) if pull
                  else _dev_close_run(ctx, repository, merge, args.run, warnings))
         # An explicit task SHA may name a commit whose task branch still exists.
         kept = task if task_branch else tips[0][1] if tips else None
