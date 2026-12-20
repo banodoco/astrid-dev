@@ -18,6 +18,7 @@
 
 **Run start:** Lane [molten-workspace](../../releases/19/briefs/molten-workspace.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); Plan 24 is unblocked (App UI over `PreviewPanel`) and LW-1 → LW-2 start immediately. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:fa5f46e580496f01ec9e0028a8413ed5e30eaf6bab64660013bf425c4ab17c67
 ## Owner decisions
 
 Inherits every rung above ([brief ladder](../../agent/shared/workstreams/release.md#keep-the-releases-records)).
