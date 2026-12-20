@@ -3255,6 +3255,56 @@ class TaskDispatchTests(unittest.TestCase):
         claim.assert_not_called()
         prepare.assert_not_called()
 
+    def test_grant_ready_permit_may_omit_cards_and_non_grant_ready_refuses_cleanly(self):
+        """Fixes 20 Dec 2026: a `grant_ready: true` permit without a `cards` key raised opaque
+        `KeyError` instead of deriving every READY card cleanly (while keeping the permit file
+        unmutated for `check_permit`)."""
+        permit = {k: v for k, v in self.grant_ready().items() if k != "cards"}
+        self.assertNotIn("cards", permit)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["permit"], "checked")
+        self.assertEqual(sorted(report["auto_granted"]), ["125/RS1.18", "125/RS1.19"])
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # Execution keeps `check_permit` intact (no in-place mutation of `permit`).
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one", lambda job, *_args, **_kw: {"holder": job.holder, "status": "READY-PROOF"})
+        self.use_mode("execute").write_text(json.dumps(permit))
+        executed = d.tick(self.args)
+        self.assertEqual(len(executed["results"]), 2)
+        # Without `grant_ready: true`, a missing or non-mapping `cards` fails with ValueError, not KeyError.
+        for bad in ({k: v for k, v in permit.items() if k != "grant_ready"},
+                    dict(permit, cards=["125/RS1.18"])):
+            self.use_mode("preflight").write_text(json.dumps(bad))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "permit cards must be a mapping"):
+                d.tick(self.args)
+
+    def test_tick_prepare_reads_each_plan_board_once_across_candidates(self):
+        """Agent Green 20 Dec 2026: preparing many READY cards on one plan re-read the same board
+        and comments endpoint once per card because `tick` ran `prepare` outside `_dev_reads_once`."""
+        permit = self.grant_ready()
+        endpoints = []
+        board = {"number": 4932, "title": "board: lane dependable plan 125", "state": "open", "comments": 0, "body": ""}
+
+        def fake_api_send(method, endpoint, payload=None):
+            endpoints.append((method, endpoint))
+            if endpoint.endswith("/comments?per_page=100&page=1"):
+                return []
+            return board
+
+        self.stub(d.dev, "_dev_api_send", side_effect=fake_api_send)
+        self.stub(d.dev, "_dev_board", side_effect=lambda ctx, **kw: d.dev._dev_api("GET", "/repos/banodoco/astrid-dev/issues/4932"))
+        self.stub(d.dev, "_dev_holder_chain", side_effect=lambda ctx, b, card: (
+            d.dev._dev_api("GET", f"/repos/banodoco/astrid-dev/issues/{b['number']}/comments?per_page=100&page=1"), [])[1])
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        # All three candidates ran `prepare()` (RS1.22 was skipped after preparation on path overlap).
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        self.assertEqual(endpoints.count(("GET", "/repos/banodoco/astrid-dev/issues/4932")), 1)
+        self.assertEqual(endpoints.count(("GET", "/repos/banodoco/astrid-dev/issues/4932/comments?per_page=100&page=1")), 1)
+
     def test_pending_proof_of_an_auto_granted_card_resumes_and_its_holder_guard_stays(self):
         permit = self.grant_ready()
         job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
