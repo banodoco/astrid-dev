@@ -68,6 +68,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 - **Manager board, Plan 54:** https://github.com/banodoco/astrid-dev/issues/5185
 
+- **Manager board, Plan 80:** https://github.com/banodoco/astrid-dev/issues/5202
+
 - **Manager board, Plan 146:** https://github.com/banodoco/astrid-dev/issues/5205
 
 ## Standing rulings
