@@ -2,7 +2,7 @@
 
 [Lane brief](../briefs/generation-speed.md) · [Plan 132](../../../plans/132-faster-cloud-takes/plan.md) · [Plan 54](../../../plans/54-warm-latency/plan.md) · [Plan 55](../../../plans/55-local-speed/plan.md) · [Plan 146](../../../plans/146-deployment-pin-registry-and-dogfood-gate/plan.md) · [Plan 37](../../../plans/37-generate-time-destination/plan.md) · [Plan 80](../../../plans/80-use-media-in-place/plan.md)
 
-**What this is.** The second half of the lane's Day-1 read-only set (owner go recorded 20 Dec 2026, [PR #5144](https://github.com/banodoco/astrid-dev/pull/5144)): the `146`/`37`/`80` **pre-dispatch dependency checks** and the `75`/`86` thresholds this lane must not regress. Companion to the [2×2 latency breakdown](generation-speed-latency-breakdown.md). **$0 / CPU-only / read-only / no product writes / no new measurement.** Every cell below was read with `gh api` and `git ls-remote` at 2026-12-20 07:35 UTC; nothing here starts a worker or claims a card.
+**What this is.** The second half of the lane's Day-1 read-only set (owner go recorded 20 Dec 2026, [PR #5144](https://github.com/banodoco/astrid-dev/pull/5144)): the `146`/`37`/`80` **pre-dispatch dependency checks** and the `75`/`86` thresholds this lane must not regress. Companion to the 2×2 latency breakdown ([PR #5153](https://github.com/banodoco/astrid-dev/pull/5153)). **$0 / CPU-only / read-only / no product writes / no new measurement.** Every cell below was read with `gh api` and `git ls-remote` at 2026-12-20 07:35 UTC; nothing here starts a worker or claims a card.
 
 ## Product pins read (2026-12-20 07:35 UTC)
 
@@ -58,6 +58,6 @@ Critical path ([tasks.md](../../../plans/80-use-media-in-place/tasks.md)): **Pla
 
 ## Effect and next actor
 
-Every line above is read-only; no worker, timer, machine or spend was used. **READY = 0** is unchanged: Plan 132's card `M` waits on the owner's spend go and the plan's board reconcile; Plans 54/55/146/37/80 require an active authorized plan. Owner/Lead unblock list (unchanged from the 06:35Z STATUS): accept the [2×2 ranking](generation-speed-latency-breakdown.md) (PR #5153); record the spend/machine go for the four missing cells; merge [#5149](https://github.com/banodoco/astrid-dev/pull/5149); schedule Plan 133 `M9`; reconcile the Plan 132 owner/board.
+Every line above is read-only; no worker, timer, machine or spend was used. **READY = 0** is unchanged: Plan 132's card `M` waits on the owner's spend go and the plan's board reconcile; Plans 54/55/146/37/80 require an active authorized plan. Owner/Lead unblock list (unchanged from the 06:35Z STATUS): accept the 2×2 ranking ([PR #5153](https://github.com/banodoco/astrid-dev/pull/5153)); record the spend/machine go for the four missing cells; merge [#5149](https://github.com/banodoco/astrid-dev/pull/5149); schedule Plan 133 `M9`; reconcile the Plan 132 owner/board.
 
 Signed: `generation-speed-orchestrator` (release 19, lane `generation-speed`).
