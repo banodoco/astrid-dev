@@ -1580,17 +1580,26 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
                          "dependable-125-RS1.18-e2")
 
-    def test_retry_refuses_unless_the_named_holder_is_last_released_and_reconciled(self):
+    def test_a_retry_naming_an_earlier_released_holder_heals_to_the_next_holder(self):
+        """R18 steerable-motion 141/EX-3: the permit named `-6` while the board had already released `-7`."""
         self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
                          retry_after="dependable-125-RS1.18-e1")
         self.preserve()
-        with self.assertRaisesRegex(ValueError, "last holder"):
-            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
-        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e3")
+        # A later holder the board still holds is what must be released, not the stale name the permit carries.
         self.held.return_value = "dependable-125-RS1.18-e2"
         with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e2"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
-        self.held.return_value = None
+
+    def test_retry_refuses_a_name_the_board_never_recorded_and_an_active_receipt(self):
+        self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
+                         retry_after="dependable-125-RS1.18-e1")
+        self.preserve()
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e9"
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
         prior = replace(self.job, holder="dependable-125-RS1.18-e2")
         for status in ("CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "PROOF_PENDING"):
             d.record(self.args.state_dir, prior, status)
@@ -1600,7 +1609,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
                          "dependable-125-RS1.18-e3")
         self.chain.return_value = []
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
     def test_retry_refuses_a_retained_local_branch_or_a_stale_preserved_base(self):
@@ -1643,7 +1652,7 @@ class TaskDispatchTests(unittest.TestCase):
                          ("dependable-125-RS1.18-e1", main, tip, main))
         # Together they are a retry that pins the verified tip: the holder must still be released.
         self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         del self.permit["cards"]["125/RS1.18"]["retry_after"]
         self.chain.return_value = [("dependable-125-RS1.18-e1", 1)]
@@ -3481,7 +3490,7 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_retry_after_must_name_a_holder(self):
         self.retry_setup(retry_after=1)
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
     # Gap: a plan with no lane of its own, listed on one lane brief's Dispatcher line (Plan 124).
