@@ -42,6 +42,18 @@
       ],
       "score_samples_per_channel": 288000
     },
+    "copy": {
+      "checked_sources": [
+        "pg5-plate",
+        "pg5-transcript-main"
+      ],
+      "clip": "pg5-graphic-b",
+      "contract": "astrid.clip-copy.v1",
+      "renderer": "py-fixture-rgba",
+      "revision": "rev-B",
+      "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+      "timeline": "pg5-joined-timeline"
+    },
     "note": "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are release/18/plan-138, runtime is release/18/main (no Runtime plan-138 branch exists), dev is this plan branch's PG-4 tip.",
     "receipts": {
       "arc6": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
@@ -629,6 +641,186 @@
         }
       },
       "rule": "build_mismatch:rendering_pack"
+    },
+    {
+      "id": "null-identity",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": null,
+            "clip": null,
+            "contract": null,
+            "renderer": null,
+            "revision": null,
+            "snapshot": null,
+            "timeline": null
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "saved_identity": {
+          "checked_sources": null,
+          "clip": null,
+          "contract": null,
+          "renderer": null,
+          "revision": null,
+          "snapshot": null,
+          "timeline": null
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "identity_null:contract"
+    },
+    {
+      "id": "unpinned-identity",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-C",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-C",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "identity_not_pinned:revision"
     }
   ],
   "purpose": "Synthetic PG-5 joined receipt pinned by join.md. No product command ran; test_local.py re-derives the manifest, the good receipt and every negative control.",

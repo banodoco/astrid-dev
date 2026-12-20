@@ -55,6 +55,7 @@ SAMPLE_SCHEMA = "pg4.local-sample/v1"
 FIXTURE_SCHEMA = "pg4.local-fixture/v1"
 PROFILE_FORMAT = "rgba8"
 PROFILE_NAME = "lossless-rgba-v1"
+COPY_CONTRACT = "astrid.clip-copy.v1"
 
 IDENTITY_FIELDS = [
     "contract",
@@ -319,10 +320,12 @@ def check_fps(profile, sample: dict) -> list[str]:
 def check_status(saved_identity, copy_record):
     """Return problems for a copy record against the saved identity.
 
-    The copy is final-ready only when its status is current and every
-    identity field equals the saved revision. A late-finishing older
-    revision therefore reports stale_presented_as_current when it is
-    labelled current, and copy_stale when it is labelled stale.
+    The copy is final-ready only when its status is current, its contract is
+    the documented copy contract, and every identity field is present, non-null
+    and equal to the saved revision. A late-finishing older revision therefore
+    reports stale_presented_as_current when it is labelled current, and
+    copy_stale when it is labelled stale. A null or absent identity is never
+    current, so a receipt cannot report ready on (None == None).
     """
     problems: list[str] = []
     if not isinstance(copy_record, dict):
@@ -337,17 +340,25 @@ def check_status(saved_identity, copy_record):
         saved_identity = {}
     mismatched = []
     for field in IDENTITY_FIELDS:
-        if field not in identity or identity.get(field) != saved_identity.get(field):
+        if field not in identity:
             mismatched.append(field)
             problems.append(f"identity_mismatch:{field}")
+        elif identity.get(field) is None:
+            mismatched.append(field)
+            problems.append(f"identity_null:{field}")
+        elif identity.get(field) != saved_identity.get(field):
+            mismatched.append(field)
+            problems.append(f"identity_mismatch:{field}")
+    if identity.get("contract") != COPY_CONTRACT:
+        if "contract" not in mismatched:
+            mismatched.append("contract")
+        problems.append("contract_not_astrid_clip_copy_v1")
     if status == "current" and mismatched:
         problems.append("stale_presented_as_current")
     elif status == "stale":
         problems.append("copy_stale")
     elif status == "unavailable":
         problems.append("copy_unavailable")
-    elif status == "current" and not mismatched:
-        pass
     return problems
 
 
@@ -559,9 +570,49 @@ def check_comparisons(receipt, manifest) -> list[str]:
     return problems
 
 
+def check_pinned_identity(receipt, manifest) -> list[str]:
+    """The copy must be the revision the manifest pins, not merely one it saved.
+
+    Comparing a receipt only with its own saved_identity proves nothing about
+    the pinned build: with no pinned copy the oracle reports ready for bytes no
+    manifest approved. The manifest's pinned copy is the reference, and it must
+    sit on the manifest's target timeline and one of its target graphics.
+    """
+    problems: list[str] = []
+    pinned = manifest.get("copy") if isinstance(manifest, dict) else None
+    if not isinstance(pinned, dict) or not pinned:
+        return ["missing_pinned_copy"]
+    identity = None
+    if isinstance(receipt, dict):
+        copy_record = receipt.get("copy")
+        if isinstance(copy_record, dict):
+            identity = copy_record.get("identity")
+    if not isinstance(identity, dict):
+        identity = {}
+    for field in IDENTITY_FIELDS:
+        if identity.get(field) != pinned.get(field):
+            problems.append(f"identity_not_pinned:{field}")
+    target = manifest.get("target")
+    if not isinstance(target, dict):
+        target = {}
+    if pinned.get("timeline") != target.get("timeline"):
+        problems.append("pinned_copy_off_target:timeline")
+    graphic_ids = target.get("graphic_ids")
+    if isinstance(graphic_ids, list) and pinned.get("clip") not in graphic_ids:
+        problems.append("pinned_copy_off_target:clip")
+    return problems
+
+
 def compare_join(receipt, manifest) -> dict:
     """Compare one joined receipt against the pinned manifest."""
-    report = {"build": [], "target": [], "transcripts": [], "comparisons": [], "copy": []}
+    report = {
+        "build": [],
+        "target": [],
+        "transcripts": [],
+        "comparisons": [],
+        "copy": [],
+        "pinned": [],
+    }
     if not isinstance(receipt, dict):
         return {"ok": False, "problems": ["malformed_receipt"], **report}
     problems = []
@@ -575,7 +626,8 @@ def compare_join(receipt, manifest) -> dict:
     report["transcripts"] = check_transcripts(receipt, manifest)
     report["comparisons"] = check_comparisons(receipt, manifest)
     report["copy"] = check_status(receipt.get("saved_identity"), receipt.get("copy"))
-    for section in ("build", "target", "transcripts", "comparisons", "copy"):
+    report["pinned"] = check_pinned_identity(receipt, manifest)
+    for section in ("build", "target", "transcripts", "comparisons", "copy", "pinned"):
         problems.extend(report[section])
     return {"ok": not problems, "problems": problems, **report}
 
@@ -751,6 +803,7 @@ def _join_identity():
 def build_join_manifest() -> dict:
     """The pinned Plan 138 manifest the joined replay must run against."""
     return {
+        "copy": dict(_join_identity()),
         "schema": JOIN_MANIFEST_SCHEMA,
         "note": (
             "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are "
@@ -853,6 +906,19 @@ def _mismatched_build(receipt: dict) -> None:
     receipt["build"]["rendering_pack"] = "0.9.0"
 
 
+def _null_identity(receipt: dict) -> None:
+    nulls = {field: None for field in IDENTITY_FIELDS}
+    receipt["saved_identity"] = dict(nulls)
+    receipt["copy"] = {"status": "current", "identity": dict(nulls)}
+
+
+def _unpinned_identity(receipt: dict) -> None:
+    identity = dict(receipt["copy"]["identity"])
+    identity["revision"] = "rev-C"
+    receipt["saved_identity"] = dict(identity)
+    receipt["copy"] = {"status": "current", "identity": identity}
+
+
 JOIN_NEGATIVE_CONTROLS = [
     ("swapped-target", "target_swapped:project", _swapped_target),
     ("stale-copy", "stale_presented_as_current", _stale_copy),
@@ -860,6 +926,8 @@ JOIN_NEGATIVE_CONTROLS = [
     ("excluded-draft", "excluded_transcript_present:pg5-draft-transcript", _excluded_draft),
     ("opaque-lookalike", "opaque_lookalike_counted:pg5-opaque-lookalike", _opaque_lookalike),
     ("mismatched-build", "build_mismatch:rendering_pack", _mismatched_build),
+    ("null-identity", "identity_null:contract", _null_identity),
+    ("unpinned-identity", "identity_not_pinned:revision", _unpinned_identity),
 ]
 
 
