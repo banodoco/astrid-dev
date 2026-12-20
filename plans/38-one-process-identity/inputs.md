@@ -168,3 +168,7 @@ reconcile owner-requested role work with open D1 wording under D-SYN-4; retain D
 ## Release 17 overlap review
 
 - [#2324](https://github.com/banodoco/astrid-dev/issues/2324): when Plan 38's carried rows join at Release 17 open, perform a read-only overlap review of generation-job custody against admitted intent. If it shows real harm, make a separate plan; otherwise place it as a Release 18 phase of Plan 38. Owner, 2 Dec 2026; no implementation authorized by this note.
+
+## Referral — Minkhole R18 battle-test (20 Dec 2026)
+
+[astrid-dev#5289](https://github.com/banodoco/astrid-dev/issues/5289) (`F6`, from the [battle-test evidence](../../releases/18/evidence/minkhole-battle-test-2026-12-20.md)) refers a bounded rediscovery requirement to Plan 38: `astrid-runtime up` mints an ephemeral loopback port on each restart (observed `39541`→`40673`) with a 10–20 s cold pack-discovery delay. The requirement is **bounded rediscovery after restart plus a bounded first successful call** — **not** fixed or stable ports. It is a contract question, not a Plan 135 regression, and carries no implementation authority until the plan's normal review stops and owner decisions apply.

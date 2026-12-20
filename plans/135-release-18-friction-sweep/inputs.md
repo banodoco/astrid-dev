@@ -52,3 +52,9 @@ At R18-0 and again before SW-1, record each repository's release base SHA, the e
 ## References
 
 [Release 18 issue triage](../../releases/18/evidence/scoping/2026-12-12-issue-triage.md), [Release 18 page](../../releases/18.md) and [Plan 122](../122-release-17-friction-sweep/plan.md).
+
+## Referral — Minkhole R18 battle-test (20 Dec 2026)
+
+Conditional intake from the [battle-test evidence](../../releases/18/evidence/minkhole-battle-test-2026-12-20.md): [astrid-dev#5285](https://github.com/banodoco/astrid-dev/issues/5285) (`F4`), [#5286](https://github.com/banodoco/astrid-dev/issues/5286) (`F7`) and [#5287](https://github.com/banodoco/astrid-dev/issues/5287) (`F13/B10`) are bounded, self-contained defects with no contract change, no plan ownership and no paid proof. Each enters **only** after triage/manager acceptance and an independent **red-first → green** regression recorded on GitHub-hosted runners. Check Plan 32/133 generation ownership first and route owned work to its manager; a contract change is routed as a `Cause`.
+
+Separately, the three mergeable product fixes [astrid-dev#5282](https://github.com/banodoco/astrid-dev/issues/5282) (`F2`), [#5283](https://github.com/banodoco/astrid-dev/issues/5283) (`F11/B8`) and [#5284](https://github.com/banodoco/astrid-dev/issues/5284) (`F15a`) — together with the bootstrap [#5288](https://github.com/banodoco/astrid-dev/issues/5288) (`F1/F3/F5`) — were submitted through the [release-contribution workflow](../../agent/shared/workstreams/release-contribution.md) as **one** REQUEST on the Release 18 Lead board [#4341](https://github.com/banodoco/astrid-dev/issues/4341) for placement. `astrid-dev#768` is already landed here (`A768`) and is not reopened.
