@@ -5,6 +5,8 @@ import io
 import json
 from dataclasses import replace
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -15,6 +17,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
 import test_ember_runner
+
+PROGRESS_PR = d.progress_pr  # The real one, for the tests that run it inside an acceptance.
 
 STAMP = "2026-12-15T10:00:00.1234567Z "  # Each line of a GitHub Actions job log carries a timestamp.
 PASSED_CASE = '<testcase classname="tests.test_inputs" name="test_one" time="0.1"/>'
@@ -79,7 +83,54 @@ class DispatchAcceptTests(unittest.TestCase):
             self.lookup = self.stub(d.runner, "push_focus", 11)
             self.green = self.stub(d.runner, "focus_green", True)
         self.invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
-        self.pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+        self.pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(None, "branch") or "pr")
+
+    def closure_host(self, failure):
+        """The real `progress_pr` inside the acceptance, on a host whose progress PR listing fails as
+        `failure`."""
+        d.progress_pr.side_effect = PROGRESS_PR
+
+        def command(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{d.runner.RECORDS_PROOF_REPO}/pulls?"):
+                raise failure
+            return ""  # No real git: the clone, branch, commit and push are no-ops.
+
+        self.stub(d, "command", side_effect=command)
+        self.stub(d, "load_workspace")
+        self.stub(d, "context", SimpleNamespace(path=Path("plans/125")))
+        scratch = tempfile.mkdtemp(prefix="dispatch-")
+        self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+        self.stub(d.tempfile, "TemporaryDirectory", side_effect=lambda **kw: contextlib.nullcontext(scratch))
+
+    def test_a_closure_pr_refused_by_github_is_recorded_and_any_other_failed_call_stops_the_acceptance(self):
+        """The closure PR of an acceptance is a record too. A listing GitHub refused outright (exit 4)
+        leaves the acceptance ACCEPTED with `PR to open: …` as its closure PR and creates nothing, since
+        a PR may already be open; an HTTP 502 answer, which may have changed something, stops the
+        acceptance before `task accept` and names the call."""
+        key = f"{self.spec.plan}/{self.spec.card}"
+        listing = f"repos/{d.runner.RECORDS_PROOF_REPO}/pulls?state=open&base=main&per_page=100&page=1&sort=created&direction=asc"
+        refused = subprocess.CalledProcessError(4, ["gh", "api", listing], stderr="gh: unserved call")
+        failed = subprocess.CalledProcessError(1, ["gh", "api", listing], stderr="gh: HTTP 502: Bad Gateway (HTTP 502)")
+        for failure, status in ((refused, "ACCEPTED"), (failed, "RECONCILE")):
+            with self.subTest(exit=failure.returncode):
+                self.install("deploy", "worker", "a"*40, "b"*40, self.spec.board_url + "#issuecomment-7")
+                self.synthetic()
+                self.closure_host(failure)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    d.tick(self.args)  # The forward merge's push proof is polled first.
+                    report = d.tick(self.args)
+                row = self.status()
+                self.assertEqual(row["status"], status, row)
+                if status == "ACCEPTED":
+                    self.invoke.assert_called_once()
+                    self.assertEqual(row["closure_pr"], f"PR to open: {d.runner.RECORDS_PROOF_REPO} "
+                                    f"{row['closure_branch']} -> main ({d.reason(refused)})")
+                    self.assertEqual(report["integrations"], [f"{key}: accepted, confirm closure PR lands"])
+                else:
+                    self.invoke.assert_not_called()  # The acceptance never reached `task accept`.
+                    self.assertEqual(row["reason"], d.reason(failed))
+                    self.assertEqual(report["integrations"], [f"{key}: orchestrator: reconcile holder, remote heads, "
+                                                               f"proof and progress before retry ({d.reason(failed)})"])
 
     def status(self):
         return d.receipts(self.args.state_dir)[0]
@@ -176,9 +227,12 @@ class DispatchAcceptTests(unittest.TestCase):
         self.invoke.assert_not_called()
 
     def test_withdrawn_permit_and_changed_brief_disable_refresh(self):
-        self.stub(d, "command", "ZGlmZmVyZW50")
+        # A plain REST read whose JSON the dispatcher decodes: no `--jq` for a restricted gh shim to refuse.
+        contents = self.stub(d, "command", json.dumps({"content": "ZGlmZmVyZW50"}))
         with self.assertRaisesRegex(ValueError, "brief changed"):
             d.authorize_refresh(self.args, self.permit, self.spec)
+        self.assertEqual(contents.call_args.args, (
+            "gh", "api", f"repos/{d.runner.RECORDS_PROOF_REPO}/contents/{self.spec.brief_path}?ref=main"))
         self.args.execute.write_text("{}")
         with self.assertRaisesRegex(ValueError, "permission changed"):
             d.authorize_refresh(self.args, self.permit, self.spec)
@@ -212,7 +266,7 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d, "remote_base", f.base)
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
-        pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(f.workspace, "branch") or "pr")
+        pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(f.workspace, "branch") or "pr")
         d.tick(self.args)
         d.tick(self.args)
         self.assertEqual(self.status()["status"], "ACCEPTED", self.status())
@@ -306,7 +360,7 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.stub(d.runner, "_run", side_effect=lambda cmd, **kw: (
             run(cmd, **kw) if cmd[0] == "git" else self.post(cmd, **kw)))
         self.invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
-        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do: do(None, "branch") or "pr")
+        self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(None, "branch") or "pr")
 
     def stub(self, obj, name, value=None, **options):
         patch = mock.patch.object(obj, name, return_value=value, **options)
