@@ -2214,7 +2214,9 @@ def prepare(key, admission, permit, args):
     if retry is not None and reserved is not None:
         raise ValueError("a grant names either retry_after (a released holder) or holder (a first start "
                          "under an open reservation), not both")
-    tip, base = start_point(grant, clone, spec, ctx, retry)
+    recovering = reserved is not None and recoverable(receipts(args.state_dir), reserved)
+    continuing = retry if retry is not None else (reserved if recovering else None)
+    tip, base = start_point(grant, clone, spec, ctx, continuing)
     board = dev._dev_board(ctx)
     chain = dev._dev_holder_chain(ctx, board, card)
     number, recovery = 1, 0
@@ -2224,9 +2226,11 @@ def prepare(key, admission, permit, args):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
     elif reserved is not None:
         recovery = reserved_start(ctx, board, key, chain, reserved, args.state_dir)
+        if recovery and retained(clone, plan, card):
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
     elif chain:
         raise ValueError("previous attempt exists, parent must reconcile retry")
-    fork = fork_point(grant, clone, spec, tip, base, retry, integrate) if tip else ""
+    fork = fork_point(grant, clone, spec, tip, base, continuing, integrate) if tip else ""
     ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
     holder = reserved or f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
     children = []
@@ -2234,10 +2238,10 @@ def prepare(key, admission, permit, args):
         # Each other repository starts its own worker on its own task branch, under the same
         # retry or start tip rules; its clone must not retain a local task branch either.
         child_clone = args.base_dir / subject.repo.split("/")[1]
-        child_tip, child_base = start_point(part, child_clone, subject, ctx, retry)
-        if retry is not None and retained(child_clone, plan, card):
+        child_tip, child_base = start_point(part, child_clone, subject, ctx, continuing)
+        if continuing is not None and retained(child_clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
-        child_fork = (fork_point(part, child_clone, subject, child_tip, child_base, retry,
+        child_fork = (fork_point(part, child_clone, subject, child_tip, child_base, continuing,
                                  grant.get("integration") == "clean" and "base_sha" not in part)
                        if child_tip else "")
         children.append(Job(subject, holder, provider, model, effort, grant_paths(part), child_base, native,
