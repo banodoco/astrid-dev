@@ -111,4 +111,20 @@ jobs:
           set -euo pipefail
           source "$ws/activate.sh"
           python -m astrid status
-          python -m astrid timelines
+          # `timelines` needs a subcommand, and a fresh realm has no current
+          # project for `list`, so read the recent-timeline discovery route.
+          python -m astrid timelines list --recent
+      - name: Runtime service logs when a workspace step fails
+        if: failure()
+        run: |
+          set -u
+          while read -r log; do
+            echo "::group::$log"
+            cat "$log"
+            echo "::endgroup::"
+          done < <(find "$ws/data" "$HOME/.local/state" -xdev -type f -name '*.log' 2>/dev/null)
+          for record in "$ws/data/runtime/discovery.json" "$ws/data/runtime/source-profiles/astrid.json"; do
+            echo "::group::$record"
+            [ -f "$record" ] && cat "$record" || echo "missing"
+            echo "::endgroup::"
+          done

@@ -82,10 +82,12 @@ To run just this step after a switch:
 source "$snapshot/activate.sh"
 bash env/dev/source-workspace.sh "$snapshot"
 python -m astrid status
-python -m astrid timelines
+python -m astrid timelines list --recent
 ```
 
 `bash env/dev/setup-source.sh --workspace-only "$snapshot"` prepares the same Python environment and profile without the editor toolchain, npm dependencies or Remotion build.
+
+`activate.sh` binds VibeComfy only when the snapshot carries that checkout. The pack host refuses to start when `ASTRID_VIBECOMFY_CHECKOUT` names something that is not a VibeComfy checkout at the recipe's pin, so a snapshot with only Agent and Runtime still runs `status` and `timelines`. Every `timelines` command needs its subcommand, and a realm with no current project has no `list` scope, so the recent-timeline discovery read is the one that works on a fresh workspace.
 
 ## Work on Otto
 

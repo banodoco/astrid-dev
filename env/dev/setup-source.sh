@@ -96,8 +96,14 @@ export RUNTIME_CHECKOUT="$root/astrid-runtime"
 export ASTRID_RUNTIME_CHECKOUT="$RUNTIME_CHECKOUT"
 export ASTRID_RUNTIME_PYTHON="$VIRTUAL_ENV/bin/python"
 export ASTRID_REMOTION_BROWSER_EXECUTABLE="$(command -v chromium || true)"
-export ASTRID_VIBECOMFY_CHECKOUT="$root/VibeComfy"
-export PYTHONPATH="$ASTRID_CHECKOUT:$RUNTIME_CHECKOUT:$root/VibeComfy"
+export PYTHONPATH="$ASTRID_CHECKOUT:$RUNTIME_CHECKOUT"
+# VibeComfy is an optional generation dependency of the snapshot: the pack host
+# refuses to start when ASTRID_VIBECOMFY_CHECKOUT is not a checkout at the
+# recipe's pin, so bind it only when the snapshot carries one.
+if [[ -d "$root/VibeComfy/.git" ]]; then
+  export ASTRID_VIBECOMFY_CHECKOUT="$root/VibeComfy"
+  export PYTHONPATH="$PYTHONPATH:$root/VibeComfy"
+fi
 export DATA="$root/data"
 export ASTRID_RUNTIME_DATA_ROOT="$DATA"
 export XDG_STATE_HOME="$DATA/state"
