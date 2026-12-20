@@ -138,7 +138,7 @@ class StaleWaitTests(unittest.TestCase):
         self.plan("30-update-everywhere",
                   [("UR-15", "none", "[ ] waiting on Release 17: carried (records PR re-claim)")])
         ctx = self.context("30-update-everywhere", release=17)
-        self.assertIn("UR-15: STALE_WAIT on Release 17 — releases/17.md records State: Released",
+        self.assertIn("UR-15: STALE_WAIT on Release 17 — Release 17 records State: Released",
                       dev._dev_stale_wait(self.row(ctx, "UR-15"), ctx))
 
     def test_an_in_progress_release_keeps_the_hold_waiting(self):
