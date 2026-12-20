@@ -4,9 +4,9 @@
 
 **Goal:** A separately built client and worker can use Astrid's real workspace and task operations through documented contracts without depending on the core's private implementation.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Target milestone:** 0.3
 
