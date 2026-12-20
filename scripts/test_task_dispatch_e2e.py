@@ -42,11 +42,11 @@ class DispatchIntegrationTests(unittest.TestCase):
         prs = []
 
         def local_command(*args, cwd=fixture.root):
-            if args[:3] == ("gh", "api", "--paginate") and "/pulls?" in args[3]:
-                return ""  # offline: the lane has no open progress PR yet
+            if args[:2] == ("gh", "api") and "/pulls?" in args[2]:
+                return "[]"  # offline: the lane has no open progress PR yet
             if args[:2] == ("gh", "api") and args[2].endswith("/pulls") and "POST" in args:
                 prs.append(args)
-                return "https://example.invalid/pull/42"
+                return json.dumps({"html_url": "https://example.invalid/pull/42"})
             return command(*args, cwd=cwd)
 
         with mock.patch.dict(os.environ, env), mock.patch.object(dispatch, "ROOT", fixture.root), \
@@ -285,7 +285,7 @@ Proof: tests/test_inputs.py' -- inputs.md
                 comments.append(kwargs["input"])
                 reply = spec.board_url + "#issuecomment-99"
             elif cmd[:3] == ["gh", "api", api + "contents/" + workflow]:
-                reply = workflow
+                reply = json.dumps({"path": workflow})  # A plain REST read; the runner decodes it.
             elif (cmd[2].startswith(api + "actions/workflows/focused-proof.yml/runs?")
                   or cmd[2] == api + "actions/runs/45"):
                 head = git("rev-parse", branch)
@@ -474,7 +474,7 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
                 if pending == name and phase[0] == "run":
                     proof.update(status="in_progress", conclusion=None)
                 if "/contents/" in cmd[2]:
-                    reply = ".github/workflows/focused-proof.yml"
+                    reply = json.dumps({"path": ".github/workflows/focused-proof.yml"})
                 elif cmd[2].endswith("/dispatches"):
                     self.fail(f"unexpected duplicate proof dispatch for {repo}")
                 elif "/runs?" in cmd[2]:

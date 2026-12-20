@@ -14,6 +14,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -820,10 +821,19 @@ def refusal_lines(skipped):
             for entry in skipped]
 
 
+# Commands whose failure a reason names in full: their argv carries no worker output or provider
+# diagnostics, and the call that failed is what nobody could see (20 Dec 2026: "gh exited 4").
+NAMED_COMMANDS = {"gh", "git"}
+
+
 def reason(exc):
+    if isinstance(exc, (runner.ProofRefused, runner.PrRefused)):
+        return str(exc)  # Bounded and redacted by `runner.command_failure` already.
     if isinstance(exc, runner.ProofError):
         return str(exc)[:320]
     if isinstance(exc, subprocess.CalledProcessError):
+        if Path(exc.cmd[0]).name in NAMED_COMMANDS:
+            return runner.command_failure(exc.cmd, exc.returncode, exc.stderr)
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
     if isinstance(exc, subprocess.TimeoutExpired):
         return "external command timed out"
@@ -914,9 +924,8 @@ def permit_cards(permit):
 def authorize_refresh(args, permit, spec):
     # The reservation PR can advance main. Check the actual brief, not the controller SHA.
     check_permit(args, permit)
-    data = command("gh", "api", f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main",
-                   "--jq", ".content")
-    if hashlib.sha256(base64.b64decode(data)).hexdigest() != permit["brief_sha256"]:
+    contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
+    if hashlib.sha256(base64.b64decode(contents["content"])).hexdigest() != permit["brief_sha256"]:
         raise ValueError("lane brief changed, verify authority before integration")
 
 
@@ -1022,6 +1031,7 @@ def prove_current(job, clone, base, head, prove, *, authorize):
 
 
 PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
+PR_TO_OPEN = "pr-to-open"  # A pack-PR venue whose draft GitHub refused to create: it waits for the Lead's.
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
@@ -1088,7 +1098,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
 
     def check_deadline():
         if datetime.now(timezone.utc) >= datetime.fromisoformat(row["proof_deadline"]):
-            raise ValueError(f"hosted proof overdue, inspect {row.get('run_url') or row['workflow']}")
+            raise ValueError("hosted proof overdue, inspect "
+                             f"{row.get('run_url') or row.get('pr_to_open') or row['workflow']}")
 
     try:
         if row["status"] == "DISPATCHING":
@@ -1160,14 +1171,28 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                     return row
                 persist("PROOF_PENDING", proof_state="active", run_id=run_id,
                         run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
-            elif dispatch and venue:
+            elif venue and (dispatch or not row.get("pack_pr")):
                 # The dispatcher opens the draft PR once and reads it back, so an interrupted
-                # or repeated pass creates nothing twice. It never merges the PR.
+                # or repeated pass creates nothing twice. It never merges the PR. A receipt that
+                # waits for a PR GitHub refused to create (`pr_to_open`) looks again each pass: the
+                # Lead's PR is found, or the dispatcher's own is opened once the host can.
+                def waiting(exc):
+                    # Nothing was created and nothing was dispatched. The push waits for the PR the
+                    # Lead opens; the receipt stays proof pending and names it: a draft at the pushed
+                    # head, the only PR a later pass proves on.
+                    row.pop("worktree", None)
+                    return persist("PROOF_PENDING", proof_state=PR_TO_OPEN,
+                                   pr_to_open=pr_to_open(spec.repo, branch, exc.base or default_branch(clone), exc,
+                                                         draft_at=head))
+
                 try:
                     pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
+                except runner.PrRefused as exc:
+                    return waiting(exc)
                 except Exception as exc:
                     return reconcile("pack PR outcome unknown: " + reason(exc))
                 row.pop("worktree", None)
+                row.pop("pr_to_open", None)
                 persist("PROOF_PENDING", proof_state="active", pack_pr=pr["number"], run_url=pr["html_url"])
                 dispatch = False
             elif dispatch:
@@ -2033,11 +2058,16 @@ def prepare(key, admission, permit, args):
             if venue:
                 continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
-            if runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}":
+            try:
+                absent = runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}"
+                why = "missing focused proof workflow or repository access"
+            except runner.ProofError as exc:
+                # The lookup itself failed. Its reason names the gh call and its stderr.
+                absent, why = True, str(exc)
+            if absent:
                 if pack_pr(subject):
-                    raise Refused("missing focused proof workflow or repository access",
-                                  venue_fix(ctx, subject.repo))
-                raise ValueError("missing focused proof workflow or repository access")
+                    raise Refused(why, venue_fix(ctx, subject.repo))
+                raise ValueError(why)
     binding = route_binding(permit, spec.route)
     parent = bool(getattr(args, "native_parent", False))
     config = key_env = ""
@@ -2293,6 +2323,17 @@ def command(*argv, cwd=None):
                           timeout=120).stdout.strip()
 
 
+def rest(*argv, cwd=None):
+    """One plain REST `gh api` call with its JSON body decoded here: no `--jq` or `--paginate`, which
+    a restricted `gh` shim may refuse where it serves `gh api <endpoint>`. A body that is not JSON
+    fails, naming the call."""
+    body = command("gh", "api", *argv, cwd=cwd)
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise ValueError(f"gh api {shlex.join(argv)} returned a body that is not JSON") from None
+
+
 def current():
     # A dedicated checkout. Never update or reset an operator's working directory.
     if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
@@ -2404,7 +2445,7 @@ def claim(jobs, session, state_dir):
     if not fresh:
         reserve(None, None)
         return None
-    return progress_pr(fresh, "reservations", reserve)
+    return progress_pr(fresh, "reservations", reserve, state_dir)
 
 
 def open_progress_pr(repo, lane):
@@ -2413,38 +2454,140 @@ def open_progress_pr(repo, lane):
     Progress PRs are named `progress/<lane>-<hex>`, so the head branch itself names the lane and an
     older pass's PR is never mistaken for another lane's. Each pass clones local main and branches
     fresh, so once main advances an older progress PR is dirty and can never auto-merge; reusing the
-    lane's one open PR (rather than opening another) is what stops them piling up."""
-    listing = command("gh", "api", "--paginate",
-                      f"repos/{repo}/pulls?state=open&base=main&per_page=100",
-                      "--jq", ".[] | [.number, .head.ref, .html_url] | @tsv")
+    lane's one open PR (rather than opening another) is what stops them piling up.
+
+    Plain REST pages, decoded here: a restricted `gh` shim may refuse the `--paginate` and `--jq`
+    forms where it serves `gh api <endpoint>`. Oldest first, so a PR opened while the pages are read
+    lands on a later page instead of shifting the ones still to be read. A hundred full pages are not
+    read as a lane without a PR of its own."""
     prefix = f"progress/{lane}-"
-    rows = [line.split("\t") for line in listing.splitlines()]
-    rows = [row for row in rows if len(row) == 3 and row[0].isdigit() and row[1].startswith(prefix)]
+    rows = []
+    for page in range(1, 101):
+        pulls = rest(f"repos/{repo}/pulls?state=open&base=main&per_page=100&page={page}"
+                     "&sort=created&direction=asc")
+        rows += [pull for pull in pulls if str(pull["number"]).isdigit() and pull["head"]["ref"].startswith(prefix)]
+        if len(pulls) < 100:
+            break
+    else:
+        raise ValueError("open pull requests to main fill 100 pages of 100: the lane's progress PR cannot be "
+                         "found among them")
     if not rows:
         return None
-    number, ref, url = max(rows, key=lambda row: int(row[0]))
-    return {"number": int(number), "ref": ref, "url": url}
+    pr = max(rows, key=lambda pull: int(pull["number"]))
+    return {"number": int(pr["number"]), "ref": pr["head"]["ref"], "url": pr["html_url"]}
 
 
-def progress_pr(jobs, change, transition):
+def pr_to_open(repo, head, base, exc=None, *, draft_at=None):
+    """The record of a pull request a pass could not open — `PR to open: <repo> <head> -> <base>`, then
+    why `gh` was refused. The branch is pushed; the Lead opens the PR from this line. A pack PR is
+    found again only as a draft at the exact pushed head, so its line says so (`draft_at`)."""
+    return (f"PR to open: {repo} {head} -> {base}" + (f" (draft at {draft_at})" if draft_at else "")
+            + (f" ({reason(exc)})" if exc else ""))
+
+
+def patch_ids(clone, *argv):
+    """The stable patch IDs (`git patch-id --stable`) of the patch `git argv` prints: one per commit
+    for a log, one for a diff, none for no change."""
+    patch = command("git", *argv, cwd=clone)
+    done = subprocess.run(["git", "patch-id", "--stable"], cwd=clone, input=patch, check=True, capture_output=True,
+                          text=True, timeout=120)
+    return {line.split()[0] for line in done.stdout.splitlines()}
+
+
+def landed(clone, branch):
+    """Whether the records of the branch are already on main, read without ancestry: this repository
+    lands pull requests by squash commit, which leaves their branches on origin outside main's history.
+    A commit on origin's main since the merge-base with the same stable patch ID as the branch's whole
+    diff is that squash commit. So is a closed pull request GitHub lists for that head, merged or not,
+    which also covers a landing whose context lines main had changed first. A listing the host refuses
+    leaves the patch IDs as all this pass can read."""
+    # FETCH_HEAD stays the branch's tip: the pass switches to it once the branch is found reusable.
+    command("git", "fetch", "--quiet", "--no-write-fetch-head", "origin", "+refs/heads/main:refs/remotes/origin/main",
+            cwd=clone)
+    base = command("git", "merge-base", "origin/main", "FETCH_HEAD", cwd=clone)
+    files = [line for line in command("git", "diff", "--name-only", base, "FETCH_HEAD", cwd=clone).splitlines()
+             if line]
+    if files and patch_ids(clone, "diff", base, "FETCH_HEAD") & patch_ids(
+            clone, "log", "--no-merges", "--patch", f"{base}..origin/main", "--", *files):
+        return True
+    repo = runner.RECORDS_PROOF_REPO
+    try:
+        closed = rest(f"repos/{repo}/pulls?state=closed&head={repo.partition('/')[0]}:{branch}&per_page=100",
+                       cwd=clone)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        return False
+    return any(pull["head"]["ref"] == branch for pull in closed)
+
+
+def unopened_branch(clone, remembered, lane):
+    """The branch a pass pushed when GitHub refused the progress PR (`remembered`, kept in the lane's
+    state directory), when a pass that again cannot open one should record on it, so the Lead keeps one
+    PR to open: it is a progress branch of this lane, is still on origin, has not landed, still merges
+    cleanly into main and still holds records of its own. None otherwise. A record that names any other
+    branch, or one whose records have landed, is dropped and the pass cuts a fresh branch from main:
+    a release that restores a landed branch's row on main would otherwise have the trial merge read
+    its old claim as records still to land, and record a holder main has released again."""
+    try:
+        branch = json.loads(remembered.read_text())["branch"]
+    except FileNotFoundError:
+        return None
+    if not branch.startswith(f"progress/{lane}-"):
+        remembered.unlink(missing_ok=True)  # Another lane's, a task's or main's: never recorded on.
+        return None
+    if not command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone):
+        return None  # Gone: deleted once its PR merged.
+    command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=clone)
+    try:
+        tree = command("git", "merge-tree", "--write-tree", "HEAD", "FETCH_HEAD", cwd=clone).split()[0]
+    except subprocess.CalledProcessError:
+        return None  # It no longer merges cleanly into main.
+    if tree == command("git", "rev-parse", "HEAD^{tree}", cwd=clone) or landed(clone, branch):
+        remembered.unlink(missing_ok=True)  # Its records are on main already.
+        return None
+    return branch
+
+
+def progress_pr(jobs, change, transition, state_dir):
     """One open progress PR per lane. When the lane already has one, its branch is reused — the new
     pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
     and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
-    stays authoritative; the PR is only a durable record."""
+    stays authoritative; the PR is only a durable record.
+
+    So no pass depends on it. When the host's `gh` refuses outright to list the lane's PRs, or to
+    create one by its REST call and by `gh pr create` both — a call the shim does not serve (exit 4),
+    an App without pull-request write (HTTP 403) — the branch is still pushed and the pass returns
+    `pr_to_open` in place of the URL: the workers start, and the Lead opens the PR. A refused listing
+    ends the same way without creating anything, since a PR may already be open. The branch such a
+    pass pushed is remembered in the state directory and reused while it still has records to land,
+    so repeated refusals leave one branch and one PR to open. Every other failure — a 5xx answer or
+    a timeout, which may have created a PR, a refused claim or a failed push — still stops the pass."""
     lane = jobs[0].spec.lane
     repo = runner.RECORDS_PROOF_REPO
-    existing = open_progress_pr(repo, lane)
-    branch = existing["ref"] if existing else f"progress/{lane}-{uuid.uuid4().hex[:12]}"
+    remembered = state_dir / f"progress-{lane}.json"
+    existing = lookup = None  # The lane's open PR; the listing GitHub refused.
+    try:
+        existing = open_progress_pr(repo, lane)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        lookup = exc
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
         command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
         if existing:
-            # Base on the open PR's head, not local main: its rows are kept and the push is a
-            # fast-forward, so the lane's one PR just advances.
+            branch = existing["ref"]
             command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
+        else:
+            branch = unopened_branch(path, remembered, lane)
+        if branch:
+            # Base on the branch's own head, not local main: its rows are kept and the push is a
+            # fast-forward, so the lane's one PR just advances.
             command("git", "switch", "--quiet", "-c", branch, "FETCH_HEAD", cwd=path)
         else:
+            branch = f"progress/{lane}-{uuid.uuid4().hex[:12]}"
             command("git", "switch", "-c", branch, cwd=path)
         ws = load_workspace(path, validate_registrations=False)
         transition(ws, branch)
@@ -2453,24 +2596,61 @@ def progress_pr(jobs, change, transition):
         command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
         if existing:
+            remembered.unlink(missing_ok=True)
             return existing["url"]
         title = f"Record {lane} {change}"
         body = ("- [x] **Fix, docs or other** — task progress only.\n\n"
                 "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs))
-        # REST first (GraphQL is unavailable from Claude Code cloud sessions); fall back to
-        # `gh pr create` when a broker-auth host declines write `gh api` with exit 4.
-        try:
-            return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                           "-f", f"head={branch}", "-f", f"title={title}", "-f", f"body={body}",
-                           "--jq", ".html_url", cwd=path)
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode != 4:
-                raise
-            url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
-                          "--title", title, "--body", body, cwd=path).strip()
-            if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
-                raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from exc
-            return url
+        refused = pr_to_open(repo, branch, "main", lookup)
+        if lookup is None:
+            try:
+                created = create_progress_pr(repo, branch, title, body, path)
+            except runner.ProofRefused as exc:
+                refused = pr_to_open(repo, branch, "main", exc)
+            else:
+                remembered.unlink(missing_ok=True)
+                return created
+        # No listing or answer says a PR exists for this branch: remember it for the next refused pass.
+        save(remembered, dict(lane=lane, branch=branch))
+        print(f"progress PR refused: {refused}", file=sys.stderr, flush=True)
+        return refused
+
+
+def default_branch(clone):
+    """A repository's default branch, read from its clone's remote HEAD: where a PR the Lead opens
+    goes, when GitHub refused to say."""
+    refs = command("git", "ls-remote", "--symref", "origin", "HEAD", cwd=clone)
+    match = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", refs, re.M)
+    if not match:
+        raise ValueError("the repository's default branch is unknown: its remote HEAD names no branch")
+    return match[1]
+
+
+def create_progress_pr(repo, branch, title, body, path):
+    """The URL of the progress PR opened from a pushed branch. The REST call goes first (GraphQL is
+    unavailable from Claude Code cloud sessions); when the host's `gh` declined it outright (exit 4,
+    or an HTTP 4xx such as an App token without pull-request write), so nothing was created, `gh pr
+    create` follows, which a broker-auth host serves where it declines write `gh api`. Refused there
+    too, it raises `ProofRefused`, naming both calls. Any other outcome at either step — a 5xx answer,
+    a timeout or an answer that is no PR URL — may have opened a PR: it raises as it is, and no second
+    creation follows it."""
+    try:
+        return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main", "-f", f"head={branch}",
+                    "-f", f"title={title}", "-f", f"body={body}", cwd=path)["html_url"]
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        first = exc
+    try:
+        url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                      "--title", title, "--body", body, cwd=path).strip()
+    except subprocess.CalledProcessError as fallback:
+        if not runner.refused(fallback):
+            raise
+        raise runner.ProofRefused(f"{reason(fallback)} (after {reason(first)})") from fallback
+    if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
+        raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from first
+    return url
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
@@ -2584,7 +2764,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         outcome = invoke(ws, "task-accept", argv)
         if not outcome.ok:
             raise ValueError("task accept refused: " + outcome.render()[-240:])
-    pr = progress_pr([job], "acceptance", accept)
+    pr = progress_pr([job], "acceptance", accept, args.state_dir)
     persist(status="ACCEPTED", landing=tip, closure_pr=pr)
     return "accepted, confirm closure PR lands"
 
@@ -2876,7 +3056,11 @@ def proof_job(permit, holder, row, part, spec, grant=None):
             or part.get("base_sha", row.get("fork_base", row["worker_base"]))
             != row.get("fork_base", row["worker_base"])):
         raise ValueError("original authority, card or proof scope changed")
-    if venue:
+    if venue and row.get("proof_state") == PR_TO_OPEN and "pack_pr" not in row:
+        # Its draft was refused: the receipt waits, proof pending, for the PR the Lead opens.
+        if row["status"] != "PROOF_PENDING" or row.get("run_url") is not None or not row.get("pr_to_open"):
+            raise ValueError("inconsistent pack PR to open receipt")
+    elif venue:
         # A pack-PR venue dispatches no workflow: its receipt names the draft PR it proves on.
         # GitHub spells the repository as its name is cased (`Steerable-Motion`); a spec casefolds it.
         if (type(row.get("pack_pr")) is not int or row["pack_pr"] <= 0
@@ -3334,7 +3518,8 @@ def tick(args):
                     raise ValueError("independent review due")
                 result = resume_proof(args, permit, row["holder"])
                 if result:
-                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment")
+                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment",
+                                                          "pr_to_open")
                                    if k in result})
                     if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
                         holds.append(f"{key}: {result.get('reason', result['status'])}")
