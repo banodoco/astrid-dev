@@ -208,7 +208,7 @@ Three consequences worth naming:
 
 ## 5. Side-store removal / migration list
 
-Every row is a **browser-local shadow of a fact that has (or could have) a Runtime owner**. Removal order matters: nothing may be deleted while it is the only copy of an unacknowledged edit (§6, lane D's "never silently delete unsent edits").
+Every row is a **browser-local shadow of a fact that has (or could have) a Runtime owner**. Removal order matters: lane D's rule — *never silently delete unsent edits or state just because another copy exists* — binds every row, and R4/R5 are the rows where the browser copy is the **only** copy of an unacknowledged edit (see §6, and §7 on Plan 63/18).
 
 | # | Side store | Shadows | Disposition | Evidence the Runtime side exists |
 | --- | --- | --- | --- | --- |
