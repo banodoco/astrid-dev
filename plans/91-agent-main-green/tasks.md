@@ -258,6 +258,7 @@ One line each, by `agent-green-orchestrator`, from 13 Dec 2026.
 - **Verifier defects** found on 13 Dec (SUBFAILED ids, failures moved to a later cause, a collection error on base, kept logs) are being fixed; the anti-hiding scan is unchanged.
 - **AG-A10 re-routed `N` → `X`:** its second `N` proof, [50583980856](https://github.com/banodoco/astrid-agent/actions/runs/50583980856) at `db9ab24a1`, is 19 of 80 pass and 61 red with five first causes; rule 6's size stop applies. First group for `X`: the 9 `candidate.timing` ids in `test_native_sheet_current_runtime.py:198`/`:214`.
 - **AG-2 confirmed complete:** `ci/required-checks.json` ([#5127](https://github.com/banodoco/astrid-dev/pull/5127) `a7b39a4bc`) is final — no `incomplete`/`pending` marker, and every `job` equals a check-run name on `banodoco/astrid-agent` main `4b85af52` (R178 answered).
+- **R168 `missing` cause (20 Dec):** the 45 CI `missing` ids are tests renamed or removed by H3/AV work already on `release/18/main` (`f208fdcaa` REF-1, `6069d4dbd` PL-3, `5e6bed374` fix(h3)), not Plan 91 red — the comparison base `f7efe996` predates them. Re-baseline the by-ID comparison to a current `release/18/main` run (D7). [receipt](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7883059527)
 
 ## Issue evidence (owner, 2 Dec 2026)
 
