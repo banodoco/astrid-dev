@@ -225,6 +225,30 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
 
 
+def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 30) -> None:
+    """Close a draft PR this dispatcher itself opened for one proof run, leaving a one-line reason.
+
+    Ephemeral only: a proof run's throwaway `records proof` draft is closed once the run is over, so
+    a proof never leaves a zombie draft behind. A pre-existing PR (`find_records_pr` found one) and a
+    pack PR (the card's own landing vehicle) are never closed this way. Best-effort: any failed
+    comment or close is logged and swallowed, so cleanup can never mask the proof result or raise
+    past it."""
+    number = int(number)
+    requests = (
+        (["gh", "api", f"repos/{repo}/issues/{number}/comments", "--method", "POST", "--input", "-"],
+         json.dumps({"body": reason})),
+        (["gh", "api", f"repos/{repo}/pulls/{number}", "--method", "PATCH", "-f", "state=closed"], None),
+    )
+    for cmd, payload in requests:
+        try:
+            done = _run(cmd, check=False, timeout=timeout, input_text=payload)
+            if done.returncode:
+                print(f"warning: ephemeral PR #{number} cleanup {cmd[2]} exited {done.returncode}",
+                      file=sys.stderr)
+        except Exception as exc:  # A transient failure must never mask the proof result.
+            print(f"warning: ephemeral PR #{number} cleanup failed at {cmd[2]}: {exc}", file=sys.stderr)
+
+
 def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
     # Leave inputs.ref unset so checkout uses the dispatch event SHA.
     # The returned ID binds our selectors even when Actions omits inputs.
@@ -749,18 +773,27 @@ def prove_on_records_pr(
     base_sha: str,
     start_time: float,
     create_records_pr: bool = False,
+    close_created_pr: bool = True,
     refresh: RecordsRefresh | None = None,
     before_post: Callable[[dict], None] | None = None,
 ) -> dict:
-    """Verify one complete records PR run for the exact pushed head."""
+    """Verify one complete records PR run for the exact pushed head.
+
+    A throwaway draft this proof itself opens (`created_pr_number`) is ephemeral: once the proof is
+    over — green or blocked — it is closed (`close_created_pr`), so a proof run leaves no zombie
+    draft behind. A pre-existing PR is only ever verified, never touched."""
     pr = run = None
+    created_pr_number = None
     reason = ""
     try:
         pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
         if pr is None and create_records_pr and not refresh:
-            _proof_api(spec.repo, "pulls", deadline, payload={
+            opened = _proof_api(spec.repo, "pulls", deadline, payload={
                 "head": task_branch, "base": "main", "draft": True,
                 "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            created_pr_number = opened.get("number") if isinstance(opened, dict) else None
+            if type(created_pr_number) is not int:
+                raise ProofError("the records draft this proof opened reported no PR number")
             pr = find_records_pr(spec.repo, task_branch, head_sha, deadline)
         if pr is None:
             raise ProofError(f"no records PR for {task_branch} at {head_sha}; open a draft against main")
@@ -782,6 +815,12 @@ def prove_on_records_pr(
         reason = str(exc)
     except (KeyError, TypeError, AttributeError):
         reason = "incomplete GitHub records proof metadata"
+    finally:
+        # The ephemeral draft is closed whatever the proof concluded: a transient close failure is
+        # logged by the helper, never raised, so it cannot mask the result published below.
+        if created_pr_number is not None and close_created_pr:
+            close_ephemeral_pr(spec.repo, created_pr_number,
+                               "Closing ephemeral records-proof draft PR after proof completion.")
 
     if reason:
         kind = "BLOCKED"
@@ -835,7 +874,12 @@ def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict
 def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) -> dict:
     """The draft PR a pack-PR card proves on: the open draft PR of its task branch at `head_sha`, or one
     opened from that branch to the repository's default branch. Draft only: the dispatcher never
-    merges it or pushes the default branch."""
+    merges it or pushes the default branch.
+
+    Unlike an ephemeral `records proof` draft, this PR is the card's landing vehicle, not a throwaway
+    of the proof run: it stays open for the owner to land (`task_dispatch` persists its number and
+    reads its checks on later passes, closing it only through `task close --pr`). It is therefore
+    never closed by `close_ephemeral_pr`."""
     pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
     if pr is not None:
         return pr

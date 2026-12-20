@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -503,6 +504,12 @@ class EmberRunnerTests(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 404: Not Found")
                 if "/contents/" in cmd[2]:
                     return subprocess.CompletedProcess(cmd, 0, ".github/workflows/focused-proof.yml", "")
+                if "/issues/" in cmd[2] and cmd[2].endswith("/comments"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"id": 1}), "")
+                if "/pulls/" in cmd[2] and "PATCH" in cmd:
+                    # An ephemeral proof draft this run opened, closed on the way out.
+                    self.assertIn("state=closed", cmd)
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"state": "closed"}), "")
                 if "/pulls?" in cmd[2]:
                     payload = pulls
                 elif cmd[2].endswith("/pulls"):
@@ -882,6 +889,62 @@ class EmberRunnerTests(unittest.TestCase):
             result = self._run_card(self._spec(), root, fake, create_records_pr=True)
             self.assertEqual(result["status"], "READY-PROOF")
             self.assertEqual(sum(cmd[2].endswith("/pulls") for cmd, _ in seen["gh_calls"]), 1)
+
+    def test_ephemeral_records_draft_is_closed_after_the_proof(self):
+        """A `records proof` draft the proof itself opens is closed on the way out, pass or fail, so
+        a proof run never leaves a zombie draft. The comment names why, then the REST close lands."""
+        repo = "banodoco/astrid-dev"
+        for jobs, status in ((self._jobs(), "READY-PROOF"),
+                             ([{"name": "documentation-tests", "status": "completed",
+                                "conclusion": "failure"}], "BLOCKED")):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._seed_remote(root)
+                seen = {"gh_calls": []}
+                fake = self._gh_stub(seen, pulls=[], runs=[{}], jobs=jobs)
+                result = self._run_card(self._spec(), root, fake, create_records_pr=True)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["records_pr"], 3947)
+                calls = [cmd for cmd, _ in seen["gh_calls"] if cmd[:2] == ["gh", "api"]]
+                self.assertEqual([c for c in calls if c[2].endswith("/pulls")],
+                                 [["gh", "api", f"repos/{repo}/pulls", "--method", "POST", "--input", "-"]])
+                self.assertEqual([c for c in calls if c[2].endswith("/comments")],
+                                 [["gh", "api", f"repos/{repo}/issues/3947/comments",
+                                   "--method", "POST", "--input", "-"]])
+                self.assertEqual([c for c in calls if "PATCH" in c],
+                                 [["gh", "api", f"repos/{repo}/pulls/3947",
+                                   "--method", "PATCH", "-f", "state=closed"]])
+
+    def test_a_pre_existing_records_pr_is_never_closed(self):
+        """The proof only ever verifies a PR it found; it closes only a draft it opened itself."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            fake = self._gh_stub(seen, pulls=[{}], runs=[{}], jobs=self._jobs())
+            result = self._run_card(self._spec(), root, fake)
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(result["records_pr"], 3947)
+            calls = [cmd for cmd, _ in seen["gh_calls"] if cmd[:2] == ["gh", "api"]]
+            self.assertFalse(any(c[2].endswith("/pulls") or "PATCH" in c
+                                 or c[2].endswith("/comments") for c in calls))
+
+    def test_records_draft_cleanup_can_be_declined_without_touching_the_proof(self):
+        spec = self._spec()
+        branch, head, base = spec.task_branch, "b" * 40, "a" * 40
+        run, jobs = self._records_run(head), self._jobs()
+        opened = self._pr(head)
+        calls = [[], {"number": 77}, [opened], {"workflow_runs": [run]},
+                 {"total_count": len(jobs), "jobs": jobs}, [opened]]
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=calls), \
+                mock.patch.object(ember_runner, "close_ephemeral_pr") as close:
+            result = ember_runner.prove_on_records_pr(
+                spec, "dependable-125-RS1.18-e1", branch, head, "test_check_docs.py", no_post=True,
+                poll_interval=0, deadline=time.monotonic() + 30, steps=2, base_sha=base, start_time=0.0,
+                create_records_pr=True, close_created_pr=False)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertEqual(result["records_pr"], 3947)
+        close.assert_not_called()
 
     def test_run_ember_card_proves_on_the_records_pr_for_astrid_dev(self):
         """An astrid-dev card dispatches no workflow: its proof is its records PR's shards."""

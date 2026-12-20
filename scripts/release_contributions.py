@@ -7,9 +7,15 @@ and who owes it. Nothing is typed in: the REQUEST, the Lead's replies and the PR
 `release contribution-request <N>` posts a REQUEST with the fixed `contribution:` block that this reads.
 
 A contribution leaks when nobody owns its next step; each state names an owner, and `task pulse`
-raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead.
+raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead. Custody transfers to the Lead
+(and the release's `fixes` / `contributions` lane) as soon as a request is placed or its branches are
+pushed, so no state from `placed` onward names the contributor as owner; a moved `release/<N>/main` or
+red CI is run down by the Lead, never handed back ([release-contribution.md]).
 A contribution naming a repository outside `REPOSITORIES` is reported (`UNKNOWN REPOSITORY`), never
-silently dropped: its branches are listed with no PR looked for, and `task pulse` raises it for the Lead.
+silently dropped: its branches are listed with no PR looked for, `task pulse` raises it for the Lead,
+and it stays unresolved, so it blocks publication.
+`unresolved(<N>)` returns every request the release still owes a step (not landed, carried, declined
+or handed to a plan); the publish gate (`release_gate.py`) refuses while any remains.
 """
 from __future__ import annotations
 
@@ -209,6 +215,18 @@ def _pull_names_branch(pull: dict, repo: str, key: tuple[str, str]) -> bool:
     return key[0] == repo and f"`{key[1]}`" in (pull.get("body") or "")
 
 
+def _pull_carries_branch(pull: dict, key: tuple[str, str]) -> bool:
+    """The pull request's own `contribution:` block names this requested repository and branch.
+
+    A contributor may open the landing pull request directly, from a branch that is not one of the
+    recorded ones; the fixed block in its body is then the only link back to the REQUEST.
+    """
+    for repo, branch, _sha, _issues in BLOCK.findall(pull.get("body") or ""):
+        if (_repo(repo.split("/")[-1]), branch) == key:
+            return True
+    return False
+
+
 def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -> list[Request]:
     """Every contribution REQUEST in `posts` (oldest first) with its state, next action and owner."""
     requests = [read_request(post, release) for post in posts if is_contribution(post)]
@@ -238,7 +256,8 @@ def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -
                 head = (pull.get("head") or {}).get("ref")
                 body = pull.get("body") or ""
                 if ((repo, head) in request.branches or any(key in body for key in keys if len(key) > 6)
-                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)):
+                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)
+                        or any(_pull_carries_branch(pull, key) for key in request.branches)):
                     request.prs[(repo, pull["number"])] = pull
                     if head:
                         request.branches.setdefault((repo, head), None)
@@ -290,7 +309,7 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             ready = ", ".join(f"{repo}#{number}" for repo, number in request.ready)
             request.next_action, request.owner = f"by-id gate and merge ({ready}: CI finished)", "Lead"
         else:
-            request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", "contributor"
+            request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", CUSTODY
     elif merged and not pushed_unlanded:
         request.state, request.next_action, request.owner = "landed", "none", "-"
     elif merged and pushed_unlanded and any(_TOPIC_ONLY.search(post.body) for post in lead):
@@ -299,18 +318,46 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
         request.state, request.next_action, request.owner = "landed (remainder declined)", "none", "-"
     elif any(request.pushed.values()):
         request.state = "pushed"
-        request.next_action = ("open one PR per repository into release/%d/main, led by the base comparison" % release)
+        request.next_action = ("land one PR per repository into release/%d/main, led by the base comparison" % release)
         if merged:
             request.next_action += " (not yet landed: " + ", ".join(f"{repo} {branch}" for repo, branch in pushed_unlanded) + ")"
-        request.owner = "contributor"
+        request.owner = CUSTODY
     elif request.handed and not request.branches:
         plans = ", ".join(f"Plan {plan}" for plan in request.handed)
         request.state, request.next_action, request.owner = f"handed to {plans}", "the plan's rows", "orchestrator"
     else:
         request.state = "placed"
-        request.next_action, request.owner = "push the branches and add the Branches rows", "contributor"
+        request.next_action = ("land one PR per repository into release/%d/main, led by the base comparison" % release)
+        request.owner = CUSTODY
     if request.handed and not request.state.startswith("handed"):
         request.state += " (part handed to " + ", ".join(f"Plan {plan}" for plan in request.handed) + ")"
+
+
+# Custody transfers to the Lead (and the release's `fixes` / `contributions` lane) as soon as the
+# contributor posts the REQUEST or pushes the branches; from `placed` on, no state names the contributor.
+CUSTODY = "lead (fixes lane)"
+# A request the release owes no further step: it landed (wholly, or with its remainder declined as a
+# topic branch), was carried to another release, was declined with a reason, or was handed to a plan,
+# which then owns it exclusively (the plan's rows are the record from there; no double-counting).
+RESOLVED_PREFIXES = ("landed", "carried to Release ", "declined", "handed to ")
+
+
+def resolved(request: Request) -> bool:
+    """True when the release owes this request no further step."""
+    return request.state.startswith(RESOLVED_PREFIXES)
+
+
+def unresolved(release: int, *, root: Path | None = None, now: datetime | None = None,
+               days: float = 21) -> list[Request]:
+    """Every contribution the release still owes a step, read from the release's Lead board.
+
+    Refuse publication while any remains: every contribution must be landed, carried or declined
+    before the owner's go. A request naming a repository outside `REPOSITORIES` is never resolved,
+    because its pull requests were never looked for; add the repository, or fix the block.
+    """
+    requests = collect(release, Path(root) if root is not None else Path.cwd(),
+                       now if now is not None else datetime.now(timezone.utc), days)
+    return [request for request in requests if request.unknown or not resolved(request)]
 
 
 def flags(requests: list[Request], now: datetime) -> list[str]:
@@ -360,7 +407,9 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
             ready = ", CI finished" if (repo, number) in request.ready else ""
             lines.append(f"  {repo}#{number} -> {(pull.get('base') or {}).get('ref')}: {state}{ready}")
     open_ones = [r for r in requests if r.owner not in ("-",)]
-    lines.append(f"{len(requests)} contribution request(s); {len(open_ones)} with a next step")
+    unresolved_ones = [r for r in requests if r.unknown or not resolved(r)]
+    lines.append(f"{len(requests)} contribution request(s); {len(open_ones)} with a next step; "
+                 f"{len(unresolved_ones)} unresolved")
     return lines
 
 

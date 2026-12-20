@@ -16,7 +16,7 @@ Release 18, current state. The [agent-green lane brief](../../releases/18/briefs
 
 **RS1 is split** (Lead ruling 2): Wave C rows that touch neither the clip-data decision (D13, AG-A8) nor the frame-rate contract (D8, AG-A9) get their verdict first. Rows that touch them may be written now, but merge only after their own RS1 verdict. The split adds no review round.
 
-**Critical path:** R18-0 → the `ci.yml` split agreed with Release 17 core on [#2686](https://github.com/banodoco/astrid-dev/issues/2686) → AG-1 → the first batch merges → RS1 (the gate, then AG-A8 and AG-A9) → Wave C → Release 17's freeze → the held cards → AG-2, AG-10 → R.
+**Critical path:** R18-0 → the `ci.yml` split agreed with Release 17 core on [#2686](https://github.com/banodoco/astrid-dev/issues/2686) → AG-1 → the first batch merges → RS1 (the gate, then AG-A8 and AG-A9) → Wave C → the Phase 2 cards → AG-2, AG-10 → R.
 
 **Workers:** 4 at once, up to 6 when the board shows memory and disk headroom (Lead ruling 6). One card per worker and one writer per file. A held card waits for its exit; it is never split to dodge the hold.
 
@@ -187,40 +187,40 @@ Each row is one cause found by triage; rule 2 confirms the kind. AG-B3, AG-B6 an
 
 ## Free and held
 
-Release 17's open Plans 38, 121, 63, 09, 94 and 122, the H3 and dependable lanes' Agent work, and other Release 18 lanes' reservations hold files until Release 17's freeze or a function-level agreement on the holder's board. The orchestrator refreshes the list before each batch and moves cards between Phases 1 and 2 as it changes. Read-only diagnosis cards are always free.
+Release 17 released on 18 Dec 2026 ([releases/17.md](../../releases/17.md), State: Released) and closed its plans, so every hold whose exit was Release 17's freeze is lifted: the cards below that waited on it are free, and Phase 2 no longer waits on the freeze. Only a live Release 18 lane's reservation holds a file (Plan 32's machine-host files, under [portable generation](../../releases/18/briefs/portable-generation.md)), plus the two stale-only rows whose exit is a lane confirming an old branch rather than the freeze. The orchestrator refreshes the list before each batch. Read-only diagnosis cards are always free.
 
 | Card | Free or held | Holder | Exit |
 | --- | --- | --- | --- |
-| AG-1 | held | `ci.yml`: Plan 63 (fast-checks step), Plan 38 (E1) | the `ci.yml` split agreed on #2686, else Release 17's freeze |
+| AG-1 | free — hold lifted | merged 13 Dec 2026 at `92c6e5335` | #2686 split agreed for `release/18/*`; hold lifted by R167 (19 Dec 2026) |
 | AG-1d, AG-2, AG-A1d | free | — | — |
-| AG-P1 | split; installer part held | installer tests: Plan 09 | Release 17's freeze |
+| AG-P1 | free — hold lifted | the installer tests: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
 | AG-P1a to AG-P1f, AG-P2, AG-P2a, AG-P2b | free | — | — |
-| AG-A1 | held | `ci.yml`: Plans 63, 38; proof files: Plans 121, 63, H3 | as AG-1; the D40 custody ids stay on the ceiling under D3 |
-| AG-A2 | held | `ci.yml`, `lanes.yml`; `tests/core/pack/test_transaction.py`: H3; `tests/upgrade/*`: Plan 09 | as AG-1, then Release 17's freeze |
+| AG-A1 | free — hold lifted | `ci.yml`: Plans 63, 38; proof files: Plans 121, 63, H3 | lifted: the #2686 split is agreed for `release/18/*` (R167) and Release 17 released 18 Dec 2026; the D40 custody ids stay on the ceiling under D3 |
+| AG-A2 | free — hold lifted | `ci.yml`, `lanes.yml`; `tests/core/pack/test_transaction.py`: H3; `tests/upgrade/*`: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
 | AG-A2c, AG-A3a, AG-A3b | free | — | — |
-| AG-A3 | split; installer files held | Plan 09 | Release 17's freeze |
-| AG-A5 | held | the installer tests: Plan 09 | Release 17's freeze |
-| AG-A6 | held | `tests/sdk/test_timeline_commit_provider.py`: Plans 121, 63 | Release 17's freeze |
+| AG-A3 | free — hold lifted | the installer files: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
+| AG-A5 | free — hold lifted | the installer tests: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
+| AG-A6 | free — hold lifted | `tests/sdk/test_timeline_commit_provider.py`: Plans 121, 63 | lifted: Release 17 released 18 Dec 2026 |
 | AG-A7, AG-A7a, AG-A7b, AG-A7c, AG-A7e | free | — | — |
-| AG-A8 | held | `sync.py`: Plans 121, 63, fix branches; `astrid/packs/timeline/cli.py`: H3, dependable | Release 17's freeze, and the D13 verdict |
-| AG-A9 | fix held; the D8 search free | `timeline-config.schema.json`: H3 | Release 17's freeze, and D8 |
+| AG-A8 | free — hold lifted | `sync.py`: Plans 121, 63, fix branches; `astrid/packs/timeline/cli.py`: H3, dependable | lifted: Release 17 released 18 Dec 2026; the D13 verdict is recorded (24 Nov 2026) |
+| AG-A9 | free — hold lifted | `timeline-config.schema.json`: H3 | lifted: Release 17 released 18 Dec 2026; D8 is decided (24 Nov 2026) |
 | AG-A10, AG-B12, AG-B14, AG-B16, AG-B17 | free | — | — |
-| AG-B1 | held | `astrid/pack_validation.py`: H3 (Plan 116) | Release 17's freeze, or agreement with H3 on #3900 |
+| AG-B1 | free — hold lifted | `astrid/pack_validation.py`: H3 (Plan 116) | lifted: Release 17 released 18 Dec 2026 |
 | AG-B2 | held, stale only | `tests/scripts/test_pod_jobs.py`, `test_pod_session.py`: old Plan 67 task branches | H3 confirms them abandoned |
-| AG-B4 | split; installer double held | Plan 09 | Release 17's freeze |
+| AG-B4 | free — hold lifted | the installer double: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
 | AG-B4a | free | — | — |
-| AG-B5, AG-B13 | held | installer tests: Plan 09 | Release 17's freeze |
-| AG-B7 | held | `sync.py`, `test_timeline_open_commit_v2.py`: Plans 121, 63 | Release 17's freeze |
-| AG-B9 | held | rendering manifest: dependable (125, 128), fix branches; `h3_av`: H3 | Release 17's freeze, or dependable agreement on #2795 |
-| AG-B10 | held | `_commit_patch.py`: Plans 121, 63 | Release 17's freeze |
-| AG-B11 | held | `generic_host.py`: Plan 38, dependable, fix branches, and Plan 32's reservation | Release 17's freeze, and the function list on #4080 |
+| AG-B5, AG-B13 | free — hold lifted | the installer tests: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B7 | free — hold lifted | `sync.py`, `test_timeline_open_commit_v2.py`: Plans 121, 63 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B9 | free — hold lifted | the rendering manifest: dependable (125, 128), fix branches; `h3_av`: H3 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B10 | free — hold lifted | `_commit_patch.py`: Plans 121, 63 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B11 | held | `generic_host.py`: Plan 32's reservation (portable generation); also Plan 38, dependable and fix branches until Release 17 released | the function list on [#4080](https://github.com/banodoco/astrid-dev/issues/4080) — the only exit left |
 | AG-B15 | test-only fix free; a `generic_host.py` change held | as AG-B11 | as AG-B11 |
 | AG-B18 | held, stale only | `lanes.yml`, `test_worker_staging.py`: old Plan 38 triage branches | core confirms them abandoned |
-| AG-B19 | held | `managed_preparation.py`: dependable (132, 90) | Release 17's freeze, or dependable agreement |
-| AG-B20 | held | `tests/packs/test_renderer_parity.py`: Plan 125 | Release 17's freeze, or dependable agreement |
-| AG-B21 | held | `tests/sdk/test_timeline_commit_provider.py`: Plans 121, 63 | Release 17's freeze |
-| AG-B22 | held | `test_engine_custody.py`: H3, Plan 94; `test_render_export_task_adapter.py`: dependable | Release 17's freeze, and AG-1's `repeat` |
-| Wave C | about 120 files free, 105 held (90 live, 15 stale only) | per file, in the held-file refresh | per file |
+| AG-B19 | free — hold lifted | `managed_preparation.py`: dependable (132, 90) | lifted: Release 17 released 18 Dec 2026 |
+| AG-B20 | free — hold lifted | `tests/packs/test_renderer_parity.py`: Plan 125 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B21 | free — hold lifted | `tests/sdk/test_timeline_commit_provider.py`: Plans 121, 63 | lifted: Release 17 released 18 Dec 2026 |
+| AG-B22 | free — hold lifted | `test_engine_custody.py`: H3, Plan 94; `test_render_export_task_adapter.py`: dependable | lifted: Release 17 released 18 Dec 2026; AG-1's `repeat` input landed 13 Dec 2026 |
+| Wave C | 225 files free, none held | — | lifted: Release 17 released 18 Dec 2026 |
 | AG-WC-CA26, AG-WC-L20 | free | — | — |
 
 ## Dispatch order
@@ -236,8 +236,8 @@ The orchestrator fills a free worker slot with the first card that is free, read
 1. **The gate first.** Agree the `ci.yml` split on #2686, so AG-1, AG-A1 and AG-A2 can start. AG-1d alongside.
 2. **Free `N` cards, most ids per engineering day first:** the prune drafts (AG-P2a, AG-P1a to AG-P1f, AG-P2b), Wave A's free splits (AG-A7a, then AG-A7b and AG-A7c from a base with AG-A7a's fixture change, AG-A7e, AG-A10, AG-A2c, AG-A3a, AG-A3b), AG-B12, AG-B4a, and the diagnosis cards.
 3. **Wave C's free files,** in area batches of up to ten ids.
-4. **`S` work alongside:** AG-A9's D8 search, and AG-A8 once free.
-5. **Held cards** after Release 17's freeze (Phase 2), in the same order.
+4. **`S` work alongside:** AG-A9's D8 search and AG-A8, both free.
+5. **The former Phase 2 cards,** free since Release 17 released on 18 Dec 2026, in the same order.
 
 **Workflow edits merge in this order:** AG-1, AG-A1, AG-A2, AG-B13, AG-B18, AG-B20. Each edits a different step or `env:` block of `ci.yml` or `lanes.yml`, so they can be written at the same time.
 
@@ -261,7 +261,7 @@ One line each, by `agent-green-orchestrator`, from 13 Dec 2026.
 
 - [#1307](https://github.com/banodoco/astrid-dev/issues/1307): use the matching Runtime pin to clear Agent timeline setup errors, then classify the three reported failures separately. AG-A1.
 - [#637](https://github.com/banodoco/astrid-dev/issues/637): AG-A1/A2 verify all affected Agent timeline tests with the matching Runtime pin; coordinate the Runtime pin as needed.
-- [#785](https://github.com/banodoco/astrid-dev/issues/785): verify the landed Agent H3 fixture fix on the release base and default branch before closure. The H3 Wave C rows, after Release 17's freeze.
+- [#785](https://github.com/banodoco/astrid-dev/issues/785): verify the landed Agent H3 fixture fix on the release base and default branch before closure. The H3 Wave C rows, free since Release 17 released on 18 Dec 2026.
 - [#621](https://github.com/banodoco/astrid-dev/issues/621): AG-B13 repairs the Agent Pinokio readiness test; repeat on an IPv6-capable host.
 - [#2456](https://github.com/banodoco/astrid-dev/issues/2456): classify and repair Agent Darwin launch-validation test failures, including reported flaky candidates; retain the separate ETA warm-up guard follow-up and Linux observation. The `darwin native` rows (CA25, 13 ids), on `X` with hosted proof.
 
@@ -288,7 +288,7 @@ These Plan 39 rows and packets are this plan's from 23 November 2026 (D2). Their
 
 ## Estimate
 
-**About 55–72 engineering days.** Hosted CI and Release 17's freeze set the pace, not workers: a full run takes up to about 2.5 hours, and about half the ids sit in held files.
+**About 55–72 engineering days.** Hosted CI sets the pace, not workers: a full run takes up to about 2.5 hours, and about half the ids sat in files Release 17 held.
 
 | Phase | Work | Engineering days |
 | --- | --- | ---: |

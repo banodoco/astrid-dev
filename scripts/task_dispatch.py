@@ -2393,23 +2393,56 @@ def claim(jobs, session, state_dir):
     return progress_pr(fresh, "reservations", reserve)
 
 
+def open_progress_pr(repo, lane):
+    """The lane's open progress PR — number, head ref and URL — or None.
+
+    Progress PRs are named `progress/<lane>-<hex>`, so the head branch itself names the lane and an
+    older pass's PR is never mistaken for another lane's. Each pass clones local main and branches
+    fresh, so once main advances an older progress PR is dirty and can never auto-merge; reusing the
+    lane's one open PR (rather than opening another) is what stops them piling up."""
+    listing = command("gh", "api", "--paginate",
+                      f"repos/{repo}/pulls?state=open&base=main&per_page=100",
+                      "--jq", ".[] | [.number, .head.ref, .html_url] | @tsv")
+    prefix = f"progress/{lane}-"
+    rows = [line.split("\t") for line in listing.splitlines()]
+    rows = [row for row in rows if len(row) == 3 and row[0].isdigit() and row[1].startswith(prefix)]
+    if not rows:
+        return None
+    number, ref, url = max(rows, key=lambda row: int(row[0]))
+    return {"number": int(number), "ref": ref, "url": url}
+
+
 def progress_pr(jobs, change, transition):
-    branch = f"progress/{jobs[0].spec.lane}-{uuid.uuid4().hex[:12]}"
+    """One open progress PR per lane. When the lane already has one, its branch is reused — the new
+    pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
+    and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
+    stays authoritative; the PR is only a durable record."""
+    lane = jobs[0].spec.lane
     repo = runner.RECORDS_PROOF_REPO
+    existing = open_progress_pr(repo, lane)
+    branch = existing["ref"] if existing else f"progress/{lane}-{uuid.uuid4().hex[:12]}"
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
         command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
-        command("git", "switch", "-c", branch, cwd=path)
+        if existing:
+            # Base on the open PR's head, not local main: its rows are kept and the push is a
+            # fast-forward, so the lane's one PR just advances.
+            command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
+            command("git", "switch", "--quiet", "-c", branch, "FETCH_HEAD", cwd=path)
+        else:
+            command("git", "switch", "-c", branch, cwd=path)
         ws = load_workspace(path, validate_registrations=False)
         transition(ws, branch)
         files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
         command("git", "add", "--", *sorted(files), cwd=path)
-        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task {change}", cwd=path)
+        command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
+        if existing:
+            return existing["url"]
         # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
         return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                       "-f", f"head={branch}", "-f", f"title=Record {jobs[0].spec.lane} {change}", "-f",
+                       "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
                        "body=- [x] **Fix, docs or other** — task progress only.\n\n"
                        "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
                        "--jq", ".html_url", cwd=path)

@@ -90,7 +90,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Plan board, Plan 47:** https://github.com/banodoco/astrid-dev/issues/4091
 - **Plan board, Plan 25:** https://github.com/banodoco/astrid-dev/issues/4092
 - **Plan board, Plan 124:** https://github.com/banodoco/astrid-dev/issues/5123
-- **Plan board, Plan 145:** board: to be opened by the orchestrator
+- **Plan board, Plan 145:** https://github.com/banodoco/astrid-dev/issues/5118
 
 ## Standing rulings
 
