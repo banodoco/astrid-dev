@@ -8,6 +8,12 @@
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#5141, `board: lane molten-workspace`](https://github.com/banodoco/astrid-dev/issues/5141) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
+## Lane North Star
+
+- **North star:** A creator reshapes the editor around their work — player, timeline and inspector move, dock, resize and are replaced by an independently authored assembly without losing the project, the edit history or playback — over one versioned slot and lifecycle contract.
+- **Proof it moved:** The [Molten demo and acceptance](../../../docs/proposals/molten-03-witness.md) narrative on one pinned installed tuple and a bounded real project, with the agent's authored tool saved as a versioned pack and reopened or rolled back.
+- **Not this lane:** F3/M3, or a second slot and lifecycle representation: one versioned packing, restore and refusal contract, with the excellent defaults kept.
+
 ## Outcome
 
 A creator can reshape the editor around their work and let an agent invent a tool that survives: the live player, timeline and inspector move, dock, resize and are replaced by an independently authored assembly without losing the project, the edit history or playback; an agent authors or adapts a creative tool through the same public seam, previews it on real work, saves it as a versioned pack and reopens or rolls it back. This is the bounded, full-stack witness in the [Molten proposal](../../../docs/proposals/molten-03-witness.md), aimed at Molten F2/M2 (contractual foundation and meaningful reshaping), not F3/M3. Excellent defaults stay.

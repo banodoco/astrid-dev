@@ -8,6 +8,12 @@
 **Reviewer:** a fresh independent read-only Claude Opus subagent or session per review, never an author of the work reviewed, reading exact ranges under the [review workstream](../../../agent/roles/manager/review.md); it replaces native Astra from the execution move (owner, 13 Dec 2026). RS1 and R limits are unchanged.
 **Board:** [#4074, `board: lane timeline-format`](https://github.com/banodoco/astrid-dev/issues/4074) · [deployer #4075](https://github.com/banodoco/astrid-dev/issues/4075)
 
+## Lane North Star
+
+- **North star:** Anyone can write, validate, inspect, edit and render a timeline in a clean environment without installing Astrid, from one versioned specification.
+- **Proof it moved:** Text round trips, common operations, example clients, reference rendering, adapters and executable conformance evidence, released only through the reviewed OCD-12 package.
+- **Not this lane:** The working name .tymelyne settling the grammar or the package name, and the early six-second demo standing in for the reviewed package.
+
 ## Outcome
 
 A creator can write, validate, inspect, edit and render a timeline in a clean environment without installing Astrid. A second developer can implement a reader and contribute a producer. Deliver a versioned specification, one portable implementation, text round trips, common operations, example clients, reference rendering, adapters and executable conformance evidence. The working name .tymelyne does not settle the grammar or the package name.

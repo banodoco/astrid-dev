@@ -10,6 +10,12 @@
 
 This brief is the orchestrator's master document ([orchestrator](../../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the fixes lane runs. Its plans, order, rulings and limits live here; the [release page](../../18.md) and each plan's `tasks.md` link to it and never copy it.
 
+## Lane North Star
+
+- **North star:** Creators stop hitting the Release 18 friction: every triage row is fixed, verified and closed, or routed to a named owner with a reason.
+- **Proof it moved:** Each row fixed with its own red-then-green check on `release/18/main`; Update working on Ubuntu 22.04 and Debian 12 (systemd below 254); update wording truthful about direction.
+- **Not this lane:** Redoing a fix already sitting on an unmerged `release/17/*` branch instead of bringing it in with its own test, and closing a row without one.
+
 ## Outcome
 
 Creators stop hitting the friction triaged for Release 18. Each sweep row is fixed with its own red-then-green check on `release/18/main`, verified and closed, or routed to an owner with a reason. Fixes that already exist on unmerged `release/17/*` branches are brought in with their own tests rather than redone. Separately, Update now works on Ubuntu 22.04 and Debian 12 (systemd below 254). Update wording is truthful about direction: Astrid says "update" only when the installed release is behind, never offers a downgrade when ahead, offers diagnosis when unknown, and a fully local install reports "up to date" only when both halves are current.
