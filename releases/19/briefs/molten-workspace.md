@@ -2,11 +2,11 @@
 
 **Lane:** molten-workspace
 **Releases:** 19
-**State:** prepared — Plan 24 starts immediately (App UI over `PreviewPanel`); no launch
-**Go:** Pending for product work. The owner has approved scope agreement only. Plan 24 is **unblocked**: the panel model, Full Screen, side-by-side players and conversational layout operations are App UI over the real `PreviewPanel` and wait on no Release 20 engine and no contract freeze. Nothing is claimed, written, migrated or spent until the owner records the go.
-**Orchestrator:** Not appointed. The owner names the host and signs it `molten-workspace-orchestrator` before any launch. Owning planning only until then.
+**State:** running — opened 20 Dec 2026 (owner go); Plan 24 starts immediately (App UI over `PreviewPanel`)
+**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host. Plan 24 is **unblocked**: the panel model, Full Screen, side-by-side players and conversational layout operations are App UI over the real `PreviewPanel` and wait on no Release 20 engine and no contract freeze. Each product start still waits on the owner's per-lane launch; nothing beyond the Day-1 safe launch set is claimed, written, migrated or spent.
+**Orchestrator:** `molten-workspace-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026).
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
-**Board:** Not opened. The owner opens `board: lane molten-workspace` when the lane is authorized.
+**Board:** [#5141, `board: lane molten-workspace`](https://github.com/banodoco/astrid-dev/issues/5141) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
 ## Outcome
 
@@ -68,7 +68,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Owner amendments (19 Dec 2026)
 
-The founder's three amendments fix the human/writer and panel/tool semantics this lane witnesses; each plan carries its own copy at `## Owner amendments (19 Dec 2026)`. Where they differ they supersede the looser wording in the plan pages. This is recorded, not launched: the lane stays `prepared`, and Plan 24's own freeze gate is removed in the standing rulings above.
+The founder's three amendments fix the human/writer and panel/tool semantics this lane witnesses; each plan carries its own copy at `## Owner amendments (19 Dec 2026)`. Where they differ they supersede the looser wording in the plan pages. This is recorded; the lane runs on its dedicated Release 19 AWS host (owner go, 20 Dec 2026), and Plan 24's own freeze gate is removed in the standing rulings above.
 
 1. **Plan 24 — two-state panels and Full Screen.** A panel is `hidden` (live instance and state preserved) or `removed` (instance destroyed); Full Screen hides every sibling panel and, on exit, restores only the siblings it hid. Multiple side-by-side live video players plus conversational layout operations (*"show me that full screen"*, *"put takes A and B side by side"*) are the primary witness, absorbing the minimal conversational layout control from Plan 46. The shell today re-parents **one singleton portal player** (`useVideoEditorPreviewSurface.tsx:119-145`, `TimelineEditorShellCore.tsx:557-558,939-949`), `lib/timeline-view-store.ts:1-31` holds one snapshot per provider and `TimelineCanvas.tsx:478-488` disposes the viewport/playhead stores on unmount; Plan 24 replaces that with per-player surface ownership and hides by visibility, never by unmount. **Calm layout:** a hidden player auto-pauses (frame and state kept, no CPU/GPU burn against Plan 86); the `TimelineEditorShellToolbar` "Maximize timeline" toggle is **replaced by Full Screen** (`Esc` exits) rather than overlapping it; and the agent changes layout **only when asked, never mid-drag**.
 2. **Plan 41 — unwelded host, one-step loop.** A compatible tool hot-swaps with zero App bundle coupling, App re-render or App restart; the normal loop is `edit → verify → atomic swap` with automatic rollback on crash, inside existing grants. Heavy ceremony triggers only when a tool requests a brand-new capability or permission. Each activation carries a generation-scoped `AbortSignal`/token that disposes stale listeners and timers and rejects late callbacks. A swap happens only when the artist is not mid-drag or mid-tweak, and the artist's parameter values survive it. The R19 witness is one trusted-local Plan 78 witness; hosted delivery (Plans 101/47) and the Plan 15 execution-elevation paths defer to Release 20.
@@ -96,7 +96,7 @@ The founder's three amendments fix the human/writer and panel/tool semantics thi
 
 ## Launch
 
-No orchestrator is appointed and no run is authorized. This section is the recovery pointer only; confirm the current scope and freeze evidence before resuming.
+The lane runs on the dedicated Release 19 AWS host with `molten-workspace-orchestrator` (owner appointment, 20 Dec 2026). This section is the recovery pointer only; confirm the current scope and freeze evidence before resuming.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/molten-workspace.md on banodoco/astrid-dev main. Verify the owner ruling and the current activation record before starting, then sign as molten-workspace-orchestrator.

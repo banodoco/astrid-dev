@@ -76,7 +76,7 @@ The written plan and tasks were then critiqued on 29 November 2026 by a second f
 
 **Review rounds:** Accepted as recommended: RS1 at most 1 round after the clone route and R at most 1 round at the end; total review budget 2 rounds (owner, 2 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)). RS1 protects the security boundary used by IP-3 and Plan 101.
 
-**Run start:** Pending — deferred to provisional Release 18 (owner, 2 Dec 2026); no new dispatch. Next: scope that release, reconcile the exact prior proof and existing branches, record its lane and owner launch. Earlier scope/launch records are design history, not current Release 17 authority.
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); import the creator's footage in place with no unnecessary copies, clone is phase 2. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ## Owner decisions
 

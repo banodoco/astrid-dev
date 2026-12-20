@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [molten-workspace](../../releases/19/briefs/molten-workspace.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); Plan 24 is unblocked (App UI over `PreviewPanel`) and LW-1 → LW-2 start immediately. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+
 ## Product foundations (captured 2026-11-06; revalidate at execution start)
 
 - [Liquid Software principle](../../vision/pillars/liquid-software.md), [portable components gap](../../vision/gaps/LS-001-portable-components.md), [component reference](components.md), [pinned source map](inputs.md).
