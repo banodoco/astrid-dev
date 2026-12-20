@@ -50,6 +50,8 @@ Everything else Astrid does today answers a question whose answer only changes w
 - **Success keeps its meaning.** A reply still means a stored, recorded result. The saving comes from doing the forced disk writes once and together, not from replying early (D2).
 - **Cancel only what is ours.** A cancel names the job. Astrid never uses ComfyUI's global interrupt, which can stop someone else's work on a person's ComfyUI.
 
+**Move D — one shared execution and receipt contract (owner, 19 Dec 2026).** This plan (local machine: fenced pack sessions, job-specific cancellation) and [Plan 54](../54-warm-latency/plan.md) (rented GPU: custody, reset, settlement, watchdog) are **not two resident-executor designs**. They implement **one shared execution request, content-digest, receipt and lifecycle contract** behind one door — explicitly **not** a replayable Plan 100 document edit log — while each keeps its **own transport implementation and qualification gate**. The `One door.` and resident-session rules above are that shared door; the contract is what both plans consume and produce. Canonical statement in [Release 19's Rulings](../../releases/19.md#rulings).
+
 ### What stays
 
 - The Runtime is the record of every job and the authority on who may ask.

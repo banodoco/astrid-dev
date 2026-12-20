@@ -20,7 +20,7 @@
 
 **Review rounds:** 1 round in total. R (at most 1) runs after the code cards and before the measured round. It protects the custody chain, the stamp's void events (CT-5) and the deferred reset (CT-6).
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The owner asked for this project on 8 Dec 2026 from round 0's ranked changes and gave the go to include it; the Lead placed it in Release 17's dependable lane, non-gating. No paid GPU without the owner's go (card M).
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. The owner asked for this project on 8 Dec 2026 from round 0's ranked changes and gave the go to include it; the Lead placed it non-gating in Release 17's dependable lane, and Release 19 carries it in this [generation-speed](../../releases/19/briefs/generation-speed.md) lane. No paid GPU without the owner's go (card M).
 
 ## Moved from Plan 54
 
