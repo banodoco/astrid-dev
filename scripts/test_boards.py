@@ -223,19 +223,33 @@ class MailboxTest(unittest.TestCase):
                 self.assertEqual((code, err), (0, ""))
                 create.assert_not_called()
 
-    def test_post_reads_a_file_and_calls_rest(self):
+    def test_post_reads_a_file_and_calls_gh_issue_comment(self):
         boards.save_identity(IDENTITY)
         text = Path(self.dir.name) / "m.txt"
         text.write_text("from file\n", encoding="utf-8")
-        done = mock.Mock(stdout=json.dumps({"id": 777}))
+        done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
         with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
                 mock.patch.object(boards.subprocess, "run", return_value=done) as run:
             code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--file", str(text), "--board", "9")
         self.assertEqual((code, out.strip()), (0, "777"))
         argv, kwargs = run.call_args
-        self.assertEqual(argv[0][:4], ["gh", "api", "-X", "POST"])
-        self.assertEqual(argv[0][4:], ["repos/banodoco/astrid-dev/issues/9/comments", "--input", "-"])
-        self.assertIn("from file", json.loads(kwargs["input"])["body"])
+        self.assertEqual(argv[0], ["gh", "issue", "comment", "9", "--repo", "banodoco/astrid-dev", "--body-file", "-"])
+        self.assertIn("from file", kwargs["input"])
+        self.assertTrue(kwargs["check"])
+
+    def test_create_comment_rejects_unexpected_permalink_output(self):
+        bad_outputs = (
+            "",
+            "https://github.com/other/repo/issues/9#issuecomment-777\n",
+            "https://github.com/banodoco/astrid-dev/issues/10#issuecomment-777\n",
+            "https://github.com/banodoco/astrid-dev/issues/9\n",
+        )
+        with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}):
+            for stdout in bad_outputs:
+                with self.subTest(stdout=stdout), \
+                        mock.patch.object(boards.subprocess, "run", return_value=mock.Mock(stdout=stdout)):
+                    with self.assertRaisesRegex(ValueError, "unexpected `gh issue comment` output"):
+                        boards.create_comment(9, "body")
 
     def test_inbox_lists_mine_and_advances_unless_peek(self):
         boards.save_identity(IDENTITY)
