@@ -1087,7 +1087,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
 
     def check_deadline():
         if datetime.now(timezone.utc) >= datetime.fromisoformat(row["proof_deadline"]):
-            raise ValueError(f"hosted proof overdue, inspect {row.get('run_url') or row['workflow']}")
+            raise ValueError("hosted proof overdue, inspect "
+                             f"{row.get('run_url') or row.get('pr_to_open') or row['workflow']}")
 
     try:
         if row["status"] == "DISPATCHING":
@@ -1166,10 +1167,12 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                 # Lead's PR is found, or the dispatcher's own is opened once the host can.
                 def waiting(exc):
                     # Nothing was created and nothing was dispatched. The push waits for the PR the
-                    # Lead opens; the receipt stays proof pending and names it.
+                    # Lead opens; the receipt stays proof pending and names it: a draft at the pushed
+                    # head, the only PR a later pass proves on.
                     row.pop("worktree", None)
                     return persist("PROOF_PENDING", proof_state=PR_TO_OPEN,
-                                   pr_to_open=pr_to_open(spec.repo, branch, exc.base or default_branch(clone), exc))
+                                   pr_to_open=pr_to_open(spec.repo, branch, exc.base or default_branch(clone), exc,
+                                                         draft_at=head))
 
                 try:
                     pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
@@ -2428,7 +2431,7 @@ def claim(jobs, session, state_dir):
     if not fresh:
         reserve(None, None)
         return None
-    return progress_pr(fresh, "reservations", reserve)
+    return progress_pr(fresh, "reservations", reserve, state_dir)
 
 
 def open_progress_pr(repo, lane):
@@ -2440,24 +2443,124 @@ def open_progress_pr(repo, lane):
     lane's one open PR (rather than opening another) is what stops them piling up.
 
     Plain REST pages, decoded here: a restricted `gh` shim may refuse the `--paginate` and `--jq`
-    forms where it serves `gh api <endpoint>`."""
+    forms where it serves `gh api <endpoint>`. Oldest first, so a PR opened while the pages are read
+    lands on a later page instead of shifting the ones still to be read. A hundred full pages are not
+    read as a lane without a PR of its own."""
     prefix = f"progress/{lane}-"
     rows = []
     for page in range(1, 101):
-        pulls = rest(f"repos/{repo}/pulls?state=open&base=main&per_page=100&page={page}")
+        pulls = rest(f"repos/{repo}/pulls?state=open&base=main&per_page=100&page={page}"
+                     "&sort=created&direction=asc")
         rows += [pull for pull in pulls if str(pull["number"]).isdigit() and pull["head"]["ref"].startswith(prefix)]
         if len(pulls) < 100:
             break
+    else:
+        raise ValueError("open pull requests to main fill 100 pages of 100: the lane's progress PR cannot be "
+                         "found among them")
     if not rows:
         return None
     pr = max(rows, key=lambda pull: int(pull["number"]))
     return {"number": int(pr["number"]), "ref": pr["head"]["ref"], "url": pr["html_url"]}
 
 
-def pr_to_open(repo, head, base, exc=None):
-    """The record of a pull request a pass could not open — `PR to open: <repo> <head> -> <base>`,
-    then why `gh` was refused. The branch is pushed; the Lead opens the PR from this line."""
-    return f"PR to open: {repo} {head} -> {base}" + (f" ({reason(exc)})" if exc else "")
+def pr_to_open(repo, head, base, exc=None, *, draft_at=None):
+    """The record of a pull request a pass could not open — `PR to open: <repo> <head> -> <base>`, then
+    why `gh` was refused. The branch is pushed; the Lead opens the PR from this line. A pack PR is
+    found again only as a draft at the exact pushed head, so its line says so (`draft_at`)."""
+    return (f"PR to open: {repo} {head} -> {base}" + (f" (draft at {draft_at})" if draft_at else "")
+            + (f" ({reason(exc)})" if exc else ""))
+
+
+def unopened_branch(clone, remembered):
+    """The branch a pass pushed when GitHub refused the progress PR (`remembered`, kept in the lane's
+    state directory), when a pass that again cannot open one should record on it, so the Lead keeps one
+    PR to open: it is still on origin, still merges cleanly into main and still holds records of its
+    own. None otherwise. Whether its records landed is read as a merge, not as ancestry: this
+    repository lands pull requests by squash commit, which leaves their branches on origin outside
+    main's history."""
+    try:
+        branch = json.loads(remembered.read_text())["branch"]
+    except FileNotFoundError:
+        return None
+    if not command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone):
+        return None  # Gone: deleted once its PR merged.
+    command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=clone)
+    try:
+        tree = command("git", "merge-tree", "--write-tree", "HEAD", "FETCH_HEAD", cwd=clone).split()[0]
+    except subprocess.CalledProcessError:
+        return None  # It no longer merges cleanly into main.
+    return branch if tree != command("git", "rev-parse", "HEAD^{tree}", cwd=clone) else None
+
+
+def progress_pr(jobs, change, transition, state_dir):
+    """One open progress PR per lane. When the lane already has one, its branch is reused — the new
+    pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
+    and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
+    stays authoritative; the PR is only a durable record.
+
+    So no pass depends on it. When the host's `gh` refuses outright to list the lane's PRs or to create
+    one — a call the shim does not serve (exit 4), an App without pull-request write (HTTP 403) — the
+    branch is still pushed and the pass returns `pr_to_open` in place of the URL: the workers start,
+    and the Lead opens the PR. A refused listing ends the same way without creating anything, since a
+    PR may already be open. The branch such a pass pushed is remembered in the state directory and
+    reused while it still has records to land, so repeated refusals leave one branch and one PR to
+    open. Every other failure — a 5xx answer or a timeout, which may have created a PR, a refused
+    claim or a failed push — still stops the pass."""
+    lane = jobs[0].spec.lane
+    repo = runner.RECORDS_PROOF_REPO
+    remembered = state_dir / f"progress-{lane}.json"
+    existing = lookup = None  # The lane's open PR; the listing GitHub refused.
+    try:
+        existing = open_progress_pr(repo, lane)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        lookup = exc
+    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
+        path = Path(tmp) / "records"
+        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
+        if existing:
+            branch = existing["ref"]
+            command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
+        else:
+            branch = unopened_branch(path, remembered)
+        if branch:
+            # Base on the branch's own head, not local main: its rows are kept and the push is a
+            # fast-forward, so the lane's one PR just advances.
+            command("git", "switch", "--quiet", "-c", branch, "FETCH_HEAD", cwd=path)
+        else:
+            branch = f"progress/{lane}-{uuid.uuid4().hex[:12]}"
+            command("git", "switch", "-c", branch, cwd=path)
+        ws = load_workspace(path, validate_registrations=False)
+        transition(ws, branch)
+        files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
+        command("git", "add", "--", *sorted(files), cwd=path)
+        command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
+        command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
+        if existing:
+            remembered.unlink(missing_ok=True)
+            return existing["url"]
+        refused = pr_to_open(repo, branch, "main", lookup)
+        if lookup is None:
+            # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
+            try:
+                created = rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                               "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
+                               "body=- [x] **Fix, docs or other** — task progress only.\n\n"
+                               "Related plans and holders\n\n"
+                               + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs), cwd=path)["html_url"]
+            except subprocess.CalledProcessError as exc:
+                if not runner.refused(exc):
+                    raise
+                refused = pr_to_open(repo, branch, "main", exc)
+            else:
+                remembered.unlink(missing_ok=True)
+                return created
+        # No listing or answer says a PR exists for this branch: remember it for the next refused pass.
+        save(remembered, dict(lane=lane, branch=branch))
+        print(f"progress PR refused: {refused}", file=sys.stderr, flush=True)
+        return refused
 
 
 def default_branch(clone):
@@ -2468,59 +2571,6 @@ def default_branch(clone):
     if not match:
         raise ValueError("the repository's default branch is unknown: its remote HEAD names no branch")
     return match[1]
-
-
-def progress_pr(jobs, change, transition):
-    """One open progress PR per lane. When the lane already has one, its branch is reused — the new
-    pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
-    and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
-    stays authoritative; the PR is only a durable record.
-
-    So no pass depends on it. When the host's `gh` cannot list the lane's PRs or create one — a call
-    the shim does not serve (exit 4), an App without pull-request write (HTTP 403) or GraphQL — the
-    branch is still pushed and the pass returns `pr_to_open` in place of the URL: the workers start,
-    and the Lead opens the PR. Every other failure, a refused claim or a failed push included,
-    still stops the pass."""
-    lane = jobs[0].spec.lane
-    repo = runner.RECORDS_PROOF_REPO
-    try:
-        existing = open_progress_pr(repo, lane)
-    except (subprocess.SubprocessError, ValueError) as exc:
-        # Nothing is known of the lane's open PRs: cut a fresh branch. A later pass whose listing
-        # works reuses the lane's newest open PR again.
-        existing = None
-        print(f"progress PR lookup refused, recording on a fresh branch: {reason(exc)}", file=sys.stderr, flush=True)
-    branch = existing["ref"] if existing else f"progress/{lane}-{uuid.uuid4().hex[:12]}"
-    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
-        path = Path(tmp) / "records"
-        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
-        command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
-        if existing:
-            # Base on the open PR's head, not local main: its rows are kept and the push is a
-            # fast-forward, so the lane's one PR just advances.
-            command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
-            command("git", "switch", "--quiet", "-c", branch, "FETCH_HEAD", cwd=path)
-        else:
-            command("git", "switch", "-c", branch, cwd=path)
-        ws = load_workspace(path, validate_registrations=False)
-        transition(ws, branch)
-        files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
-        command("git", "add", "--", *sorted(files), cwd=path)
-        command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
-        command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
-        if existing:
-            return existing["url"]
-        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
-        try:
-            return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                        "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
-                        "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                        "Related plans and holders\n\n"
-                        + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs), cwd=path)["html_url"]
-        except subprocess.SubprocessError as exc:
-            refused = pr_to_open(repo, branch, "main", exc)
-            print(f"progress PR refused: {refused}", file=sys.stderr, flush=True)
-            return refused
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
@@ -2634,7 +2684,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         outcome = invoke(ws, "task-accept", argv)
         if not outcome.ok:
             raise ValueError("task accept refused: " + outcome.render()[-240:])
-    pr = progress_pr([job], "acceptance", accept)
+    pr = progress_pr([job], "acceptance", accept, args.state_dir)
     persist(status="ACCEPTED", landing=tip, closure_pr=pr)
     return "accepted, confirm closure PR lands"
 

@@ -267,7 +267,7 @@ class HostedProofTests(unittest.TestCase):
         refused = d.runner.ProofRefused(
             "GitHub request refused at pulls: gh exited 1: gh api repos/banodoco/steerable-motion/pulls"
             " --method POST --input - | stderr: gh: Resource not accessible by integration (HTTP 403)")
-        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> main ({refused})"
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> main (draft at {self.head}) ({refused})"
 
         def no_creation(repo, endpoint, deadline, *, payload=None):
             # A host whose gh reads the repository and lists its PRs, but cannot create one.
@@ -313,13 +313,15 @@ class HostedProofTests(unittest.TestCase):
             f"ref: refs/heads/develop\tHEAD\n{'a' * 40}\tHEAD" if "--symref" in argv
             else json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else "")
         result, = d.tick(self.args)["results"]
-        self.assertEqual(result["pr_to_open"], f"PR to open: banodoco/steerable-motion task/{self.key} -> develop ({refused})")
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> develop (draft at {self.head}) ({refused})"
+        self.assertEqual(result["pr_to_open"], line)
         self.command.assert_any_call("git", "ls-remote", "--symref", "origin", "HEAD", cwd=self.args.base_dir / "steerable-motion")
         self.post.assert_not_called()
         # The wait is still a proof: past its deadline the receipt stops for reconciliation.
         self.now += timedelta(minutes=4 * 60)
         report = d.tick(self.args)
-        self.assertEqual((self.receipt()["status"], self.receipt()["reason"]), ("RECONCILE", "hosted proof overdue, inspect "))
+        # The reason names the PR to open: there is no run or workflow to inspect.
+        self.assertEqual((self.receipt()["status"], self.receipt()["reason"]), ("RECONCILE", "hosted proof overdue, inspect " + line))
         self.assertEqual(report["proofs"][0]["status"], "RECONCILE")
         self.post.assert_not_called()
 

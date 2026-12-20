@@ -874,6 +874,17 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertNotRegex(text, r"ghp_|ghs_|eyJ|access_token=abc|token=zzzz|wwww|0123456789abcdef")
         self.assertIn("https://github.com/banodoco/astrid-dev.git -f title=Record lane x", text)
         self.assertEqual(text.count("***"), 8)
+        # A URL's userinfo goes; the `@` before its host stays.
+        self.assertIn("https://***@github.com/o/r.git?access_token=***", text)
+        # A signed URL's query credentials (with the rest of the URL after them), a legacy `v1.` token
+        # and a token flag at the very start are removed too; `sig` alone names no other field.
+        for field in ("sig", "signature", "X-Amz-Signature", "X-Amz-Credential", "credential", "jwt"):
+            with self.subTest(field=field):
+                self.assertEqual(ember_runner.redact(f"https://h.example/p?{field}=s3cr3t&x=1"),
+                                 f"https://h.example/p?{field}=***")
+        self.assertEqual(ember_runner.redact("v1." + "0123456789abcdef" * 2 + "01234567"), "***")
+        self.assertEqual(ember_runner.redact("--token wwww gh api x"), "--token *** gh api x")
+        self.assertEqual(ember_runner.redact("design=x assignment=y"), "design=x assignment=y")
         self.assertEqual(ember_runner.command_failure(
             ["git", "push", "origin", "HEAD:refs/heads/x"], 128, "remote: rejected\nfatal: failed to push\n"),
             "git exited 128: git push origin HEAD:refs/heads/x | stderr: remote: rejected | fatal: failed to push")
@@ -1027,6 +1038,33 @@ class EmberRunnerTests(unittest.TestCase):
                          f"repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {refused})")
         self.assertIn(f"BLOCKED {spec.card} {line}", result["post"])
         self.assertFalse(any("PATCH" in cmd for cmd, _ in seen["gh_calls"]), "nothing was created to close")
+
+    def test_a_records_draft_refused_by_github_reaches_the_board_as_one_blocked_post(self):
+        """The refusal is published: one comment goes to the card's board, the BLOCKED naming the PR to
+        open and the refused call, and nothing else is posted."""
+        refused = "gh: unserved call"
+        spec = self._spec()
+        line = (f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main (GitHub request refused at "
+                f"pulls: gh exited 4: gh api repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {refused})")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            inner = self._gh_stub(seen, pulls=[], runs=[{}], jobs=[])
+
+            def fake(cmd, **kwargs):
+                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd:
+                    return subprocess.CompletedProcess(cmd, 4, "", refused)
+                return inner(cmd, **kwargs)
+
+            result = self._run_card(spec, root, fake, create_records_pr=True)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], line)
+        posts = [(cmd, body) for cmd, body in seen["gh_calls"] if cmd[:3] == ["gh", "issue", "comment"]]
+        self.assertEqual(posts, [(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
+                                  "--body-file", "-"], result["post"])])
+        self.assertIn(f"BLOCKED {spec.card} {line}", posts[0][1])
+        self.assertNotIn("READY-PROOF", posts[0][1])
 
     def test_ephemeral_records_draft_is_closed_after_the_proof(self):
         """A `records proof` draft the proof itself opens is closed on the way out, pass or fail, so

@@ -150,19 +150,21 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
 
 
 _SECRET = re.compile(
-    r"(?<=://)[^/\s@\"']+@"  # A URL's userinfo
+    r"(?<=://)[^/\s@\"']+(?=@)"  # A URL's userinfo; the `@` before the host stays
     r"|\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"
-    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"  # Token formats
-    r"|(?P<name>\b[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key|authorization)[\w-]*[\"']?\s*[=:]\s*[\"']?"
-    r"(?:(?:Bearer|Basic|token)\s+)?)\S+"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
+    r"|v1\.[0-9a-f]{40}(?![0-9a-f]))"  # Token formats
+    r"|(?P<name>\b(?:[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key|authorization|signature|credential|jwt)[\w-]*"
+    r"|sig)[\"']?\s*[=:]\s*[\"']?(?:(?:Bearer|Basic|token)\s+)?)\S+"
     r"|(?P<scheme>\b(?:Bearer|Basic|token)\s+)[A-Za-z0-9._~+/=-]{8,}"
-    r"|(?P<flag>\s-{1,2}[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key)[\"']?\s+)\S+",
+    r"|(?P<flag>(?<!\S)-{1,2}[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key)[\"']?\s+)\S+",
     re.I)
 
 
 def redact(text: str) -> str:
-    """`text` with credentials removed: a URL's userinfo, GitHub and JWT token formats, and the value
-    of any token, secret, password or authorization field. What a recorded reason may hold of a command."""
+    """`text` with credentials removed: a URL's userinfo, GitHub, JWT and legacy `v1.` token formats, and
+    the value of any token, secret, password, authorization, signature, credential or JWT field, of a
+    signed URL's `sig` field and of a `--token`-like flag. What a recorded reason may hold of a command."""
     return _SECRET.sub(lambda m: (m["name"] or m["scheme"] or m["flag"] or "") + "***", text)
 
 
@@ -268,13 +270,21 @@ def _remaining(deadline: float) -> float:
     return remaining
 
 
+def refused(result: subprocess.CompletedProcess | subprocess.CalledProcessError) -> bool:
+    """Whether a failed `gh` call was refused outright, so nothing changed: the host's shim does not
+    serve it (exit 4), or GitHub answered an HTTP 4xx, such as an App token without pull-request write
+    ("Resource not accessible by integration", 403). Any other outcome — a 5xx answer, a lost response
+    or a timeout — may have changed something."""
+    return result.returncode == 4 or bool(re.search(r"\(HTTP 4\d\d\)", result.stderr or ""))
+
+
 def _request_error(result: subprocess.CompletedProcess, endpoint: str) -> ProofUnavailable:
-    """The error for a `gh api` call that exited non-zero. A refusal outright (exit 4, or an HTTP 4xx
-    answer) is `ProofRefused`: nothing changed. Any other failure may have changed something."""
+    """The error for a `gh api` call that exited non-zero: `ProofRefused` when it was refused outright
+    (`refused`: nothing changed), `ProofUnavailable` otherwise. Both name the call."""
     detail = command_failure(result.args, result.returncode, result.stderr)
     # The repository's own read has no endpoint to name; its path stands in.
     endpoint = endpoint or result.args[2]
-    if result.returncode == 4 or re.search(r"\(HTTP 4\d\d\)", result.stderr or ""):
+    if refused(result):
         return ProofRefused(f"GitHub request refused at {endpoint}: {detail}")
     return ProofUnavailable(f"GitHub request failed at {endpoint}: {detail}")
 
