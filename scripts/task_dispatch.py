@@ -2440,12 +2440,23 @@ def progress_pr(jobs, change, transition):
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
         if existing:
             return existing["url"]
-        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
-        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                       "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
-                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
-                       "--jq", ".html_url", cwd=path)
+        title = f"Record {lane} {change}"
+        body = ("- [x] **Fix, docs or other** — task progress only.\n\n"
+                "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs))
+        # REST first (GraphQL is unavailable from Claude Code cloud sessions); fall back to
+        # `gh pr create` when a broker-auth host declines write `gh api` with exit 4.
+        try:
+            return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                           "-f", f"head={branch}", "-f", f"title={title}", "-f", f"body={body}",
+                           "--jq", ".html_url", cwd=path)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 4:
+                raise
+            url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                          "--title", title, "--body", body, cwd=path).strip()
+            if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
+                raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from exc
+            return url
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
