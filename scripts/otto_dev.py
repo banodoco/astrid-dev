@@ -4300,12 +4300,22 @@ def _dev_released_progress(progress, holder):
 
 
 def _dev_reservation_message_id(workspace, ctx, board, card, holder):
-    """The message ID of `holder`'s latest RESERVATION post for `card`: the RELEASE's reply."""
+    """The message ID of `holder`'s latest RESERVATION post for `card`: the RELEASE's reply.
+
+    Legacy RESERVATION posts without a canonical mailbox header (`message_id` / `to_session`)
+    still hold the card in `_dev_open_reservation`; fall back to the GitHub comment ID, which
+    `_dev_holder_reservations` already accepts as the RELEASE's `reply_to`.
+    """
     reservations = _dev_holder_reservations(ctx, board, card, holder)
     if not reservations:
         raise ValueError(f"{card}: expected a RESERVATION post for {holder} on the plan board")
-    return _dev_parse_message(workspace, reservations[-1][0].get("body") or "").message_id
-
+    comment = reservations[-1][0]
+    try:
+        return _dev_parse_message(workspace, comment.get("body") or "").message_id
+    except ValueError:
+        if comment.get("id"):
+            return str(comment["id"])
+        raise
 
 def _dev_task_release_role_guard(workspace, args):
     _dev_token(args.session, "session")
@@ -5268,15 +5278,15 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
     """Close a carried card on its prior landing, or an astrid-dev card on its main records PR."""
     carried = _dev_carried_marker(row.progress)
     carried_releases = _dev_carried_card_releases(ctx, row)
-    records = not carried_releases and _dev_card_repositories(row) == {"astrid-dev"}
+    run = getattr(args, "run", None)
+    records = _dev_card_repositories(row) == {"astrid-dev"} and (not carried_releases or bool(run))
     if not carried_releases and not records:
         raise ValueError(f"{row.task_id}: --landed is only for a carried card; pass --merge")
     found = _DEV_LANDED.fullmatch(args.landed)
     if not found:
         raise ValueError("--landed must be <owner/repository>@<full 40-character commit SHA>")
     repository, sha = found.groups()
-    run = getattr(args, "run", None)
-    if carried_releases and run:
+    if carried_releases and not records and run:
         raise ValueError("--landed uses --receipt, not --run")
     if records and not run:
         raise ValueError(f"{row.task_id}: an astrid-dev records-PR landing requires --run "
