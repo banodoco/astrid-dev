@@ -82,45 +82,44 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Programmatic dispatch:** on
 - **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks. These repositories have no release branch and no focused-proof workflow to dispatch: a card that writes there runs its focused proof in the isolated checkout on the exact head, lands as a draft pack PR, and pins the approved PR's commit to that repository's main branch ([sources](#plans-and-order)). A pack repository without that workflow never holds the lane's other cards ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 - **Ember:** on, within the shared limits.
-- **Dispatch routes:** N on Muse Ember 1.1 Standard until the free window no longer fits a new start, then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); X on GLM 5.4 via Modal, S and independent reviews on GPT-6.3 Astra medium. See [worker routes](#worker-routes).
+- **Dispatch routes:** N on Muse Ember 1.1 Standard until the free window no longer fits a new start, then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); X on `aws/us.anthropic.claude-sonnet-5-5`, S on `gcp/google/gemini-4-neon` and reviews on `aws/us.openai.gpt-6.3-astra`, each `native` on the supervising parent through OMP ([owner roster](https://github.com/banodoco/astrid-dev/pull/5075)). No route uses `codex exec`. See [worker routes](#worker-routes).
 - **Reviewer:** one independent reviewer per agreed review.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
 
 ## Worker routes
 
-Owner selection, 14 December 2026. Record the [actual bindings](../../../agent/shared/run-contract.md#routing-and-bindings) and capacity on the run board. This configures the prepared lane only.
+Owner selection, 14 December 2026; rebased onto the canonical owner roster, 16 December 2026 ([#5075](https://github.com/banodoco/astrid-dev/pull/5075)). Record the [actual bindings](../../../agent/shared/run-contract.md#routing-and-bindings) and capacity on the run board.
 
 | Route | Work | How to run it |
 | --- | --- | --- |
 | N · 37 | Bounded implementation, inventories and checks | Muse Ember 1.1 Standard (`muse-ember-1.1`), Contributor off, clean HOME, until the free window no longer fits a new start; then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash`. |
-| X · 7 | EX-7, EX-4, PK-8, RT-3, SM-5, SM-8, SM-16 | Supervising parent runs GLM 5.4 via Modal with the [GLM runner](../../../scripts/glm_runner.py). |
-| S · 1 author | SM-2 reference contract | Use `codex exec` with `gpt-6.3-astra` at `medium`. Supervise the external pack checkout as described below. |
-| S · 5 reviews | 140 RS1 and one R per plan | Orchestrator starts fresh read-only `codex exec` reviews on `gpt-6.3-astra` at `medium` outside the author queue. Exclude authors and their helpers from reviewing their work. |
+| X · 7 | EX-7, EX-4, PK-8, RT-3, SM-5, SM-8, SM-16 | Supervising parent runs `aws/us.anthropic.claude-sonnet-5-5` at `default` through OMP. |
+| S · 1 author | SM-2 reference contract | Supervising parent runs `gcp/google/gemini-4-neon` at `high` through OMP. Supervise the external pack checkout as described below. |
+| review · 5 | 140 RS1 and one R per plan | The supervising parent starts a fresh, independent read-only `aws/us.openai.gpt-6.3-astra` at `high` outside the author queue. Exclude authors and their helpers from reviewing their work. |
 
-Give X and S authors and reviewers fresh Ember helpers for fact finding, mechanical work and checks. The parent can supply helpers to an isolated worker. Count helpers against available capacity. Keep design, final changes, acceptance and review judgments with the responsible lead. Record actual models, efforts and helper contributions with each result.
+Give X, S and review authors fresh Ember helpers for fact finding, mechanical work and checks. The parent can supply helpers to an isolated worker. Count helpers against available capacity. Keep design, final changes, acceptance and review judgments with the responsible lead. Record actual models, efforts and helper contributions with each result.
 
-**Permit at activation.** Use the [per-route bindings](../../../docs/task-dispatch.md#bind-x-and-s-per-route) below in an expiring local permit for the dispatcher. Substitute the verified private Modal ID for GLM 5.4 and the absolute path to the approved private Codex provider config (mode 0600) before preflight. Use the config’s environment variable name for `key_env`. `default` denotes the GLM runner's provider default. Keep the permit and provider details off GitHub.
+**Permit at activation.** Use the [per-route bindings](../../../docs/task-dispatch.md#bind-x-and-s-per-route) below in an expiring local permit for the dispatcher. Each route binds its canonical owner-roster model `native` on the supervising parent through OMP, so no private Codex provider config, `codex_config` or `codex exec` login is required. `default` denotes the parent provider's default effort. Keep the permit and provider details off GitHub.
 
 ```json
 {
   "session": "steerable-motion-deployer",
   "routes": {
-    "X": {"transport": "native", "model": "${GLM_MODEL}", "effort": "default"},
-    "S": {"transport": "cli", "model": "gpt-6.3-astra", "effort": "medium",
-          "codex_config": "${ASTRA_CODEX_CONFIG}", "key_env": "${ASTRA_KEY_ENV}"}
+    "X": {"transport": "native", "model": "aws/us.anthropic.claude-sonnet-5-5", "effort": "default"},
+    "S": {"transport": "native", "model": "gcp/google/gemini-4-neon", "effort": "high"}
   }
 }
 ```
 
-1. Check the current go, brief hash, expiry and card grants. Preflight the ordinary pass for N and eligible S authors and the supervised `--native-parent` pass for X with the same permit and state. Omit the shared Astra fallback and `--native-astra`. Keep reviews, landings and multi-repository changes out of automated author grants. For cross-repository cards, split into single-repository grants at reconciliation or supervise the same route directly with one recorded holder.
-2. Take each waiting handoff immediately. For X, pass its worktree, prompt file and holder label to `scripts/glm_runner.py run` with one shared ledger, approved ceiling and output file. Verify the returned model and settled charge. Relay the result to the original holder. Hold mismatches or uncertain charges for reconciliation.
-3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) ends new Muse starts from 16 December 2026 at 07:14 UTC, including helpers, once the entire granted duration no longer fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. From then, new N starts and Ember helpers use DeepSeek V4.1 Flash instead (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); verify the worker host enforces the longer of 45 minutes and the granted runtime before each Muse start. Modal requires a verified endpoint and model, approved spend ceiling and available reservation. This plan grants no spend.
+1. Check the current go, brief hash, expiry and card grants. Preflight the ordinary pass for N and the supervised `--native-parent` pass for X and S with the same permit and state. Omit the shared Astra fallback and `--native-astra`. Keep reviews, landings and multi-repository changes out of automated author grants. For cross-repository cards, split into single-repository grants at reconciliation or supervise the same route directly with one recorded holder.
+2. Take each waiting handoff immediately. For X, have the supervising parent run the author on `aws/us.anthropic.claude-sonnet-5-5` at `default` through OMP; for S, start a fresh `gcp/google/gemini-4-neon` author at `high`. Verify the returned model and identity before relaying the final reply, and relay the result to the original holder. Hold any mismatch.
+3. Recheck availability before each start. The current [Ember window](../../../scripts/task_dispatch.py) ends new Muse starts from 16 December 2026 at 07:14 UTC, including helpers, once the entire granted duration no longer fits before the 07:59 UTC end, both when preparing the permit and immediately before launch. From then, new N starts and Ember helpers use DeepSeek V4.1 Flash instead (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); verify the worker host enforces the longer of 45 minutes and the granted runtime before each Muse start. This plan grants no spend.
 
-**Astra execution.** Check the host model and effort before launch. The shared Astra route hardcodes xhigh for S. The explicit CLI binding above preserves medium for eligible authors. A normal interactive login alone does not configure this private provider route.
+**Parent-native execution.** X, S and reviews run on the supervising parent through OMP — never `codex exec` — so a fleet host needs no Codex login. Check the host model and effort before launch: X is `aws/us.anthropic.claude-sonnet-5-5` at `default`, S is `gcp/google/gemini-4-neon` at `high`, and reviews are `aws/us.openai.gpt-6.3-astra` at `high`.
 
-- **SM-2.** At reconciliation, verify the recorded target and hosted `focused-proof.yml` workflow. The external Steerable-Motion pack currently has neither a plan branch nor this workflow. Keep its change out of the automatic queue. After activation and reservation, the orchestrator runs `codex exec --ephemeral --model gpt-6.3-astra -c 'model_reasoning_effort="medium"' --sandbox workspace-write -` in the isolated pack checkout with the bounded author prompt on stdin. Verify the resulting diff, focused tests and pinned revision before handoff. Never redirect a pack change to Dev to make it eligible.
-- **Reviews.** Follow the [independent review procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). When due, the orchestrator checks the remaining budget, records `review start` with a fresh identity and exact ranges, then runs `codex exec --ephemeral --model gpt-6.3-astra -c 'model_reasoning_effort="medium"' --sandbox read-only -` with the review brief, fresh helper evidence and pinned diff. Check the returned evidence and record `review verdict` once. Never grant a review an author permit or auto-accept the result.
+- **SM-2.** At reconciliation, verify the recorded target and hosted `focused-proof.yml` workflow. The external Steerable-Motion pack currently has neither a plan branch nor this workflow. Keep its change out of the automatic queue. After activation and reservation, the supervising parent starts a fresh `gcp/google/gemini-4-neon` author at `high` through OMP in the isolated pack checkout with the bounded author prompt, and records its agent ID. Verify the resulting diff, focused tests and pinned revision before handoff. Never redirect a pack change to Dev to make it eligible.
+- **Reviews.** Follow the [independent review procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). When due, the orchestrator checks the remaining budget, records `review start` with a fresh identity and exact ranges, then starts a fresh, independent read-only `aws/us.openai.gpt-6.3-astra` at `high` on the supervising parent with the review brief, fresh helper evidence and pinned diff. Check the returned evidence and record `review verdict` once. Never grant a review an author permit or auto-accept the result.
 
 ## Standing rulings
 
