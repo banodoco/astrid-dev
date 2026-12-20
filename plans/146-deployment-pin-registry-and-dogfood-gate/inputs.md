@@ -16,7 +16,7 @@
 
 **Review rounds:** Two review stops: `RS1` (1 round, Route `S`) covering all three `X`-route spend/consent boundary cards (`DP-1`, `DP-2`, `DP-3`, including capture-script reproducibility), plus final `R` (1 round, Route `S`) after `DP-4`. Pending owner confirmation at Release 19 scoping.
 
-**Run start:** Pending — No run is authorized. Next: once the owner confirms Release 19 placement and authorizes dispatch, record the run-start contract here.
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); DP-1..3 wait on Plan 133's M9 on `release/19/main` and Plan 37's `placement.py` ownership. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ## Owner decisions
 

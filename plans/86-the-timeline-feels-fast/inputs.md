@@ -39,7 +39,7 @@ The [Plan 77 manager's account](evidence/what-the-harness-needs.md) of what the 
 
 **Review rounds:** Recommended: the stop at TF-3, where the owner sets the times and the fixes are written, and one round at the end. Pending — the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run, record the date, the tasks it covers, the accountable session, what it may do without asking and what still needs the owner's go.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); TF-0 waits on Plan 85's MS-2 and Plan 77's SL-7, and the measuring half runs in parallel. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ## Owner decisions
 

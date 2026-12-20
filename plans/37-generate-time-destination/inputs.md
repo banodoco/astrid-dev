@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); the optional `destination` block on the generate request, with `placement.py` ownership coordinated with Plan 146. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+
 ## Planning evidence
 
 **Scope decision:** Pending — The owner (Hannah) gave the direction on 9 Nov 2026, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.

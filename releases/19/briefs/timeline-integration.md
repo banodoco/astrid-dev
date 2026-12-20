@@ -2,11 +2,11 @@
 
 **Lane:** timeline-integration
 **Releases:** 19
-**State:** prepared — read-only compatibility preparation only
-**Go:** Pending for product work. Owner, 12 Dec 2026 approved read-only preparation and dependency checks only. No claims, writes or migration.
-**Orchestrator:** Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`, signing `timeline-integration-orchestrator`. Owns read-only preparation and cross-repository sequencing. Product work remains gated.
+**State:** running — opened 20 Dec 2026 (owner go); read-only compatibility preparation first
+**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host; the 12 Dec 2026 read-only preparation and dependency checks continue. The Day-1 safe launch set — `106` read-only trace, `100 NF-1..3`, `75`/`86` baselines, `130` inventory — runs now; every product start still waits on the owner's per-lane launch. No write or migration beyond the recorded Release 19 read-only gate.
+**Orchestrator:** `timeline-integration-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026); read-only preparation continues on Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`. Owns read-only preparation and cross-repository sequencing.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
-**Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · preparation only
+**Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
 ## Outcome
 
@@ -104,7 +104,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Launch
 
-Use the existing Claude session for preparation. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. No release Lead has been named. Route reserved decisions to the owner.
+Use the dedicated Release 19 AWS host for the Day-1 safe launch set and the existing Claude session for the read-only preparation. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. The Release 19 Lead is `release-19-lead` (owner appointment, 20 Dec 2026). Route reserved decisions to the owner.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/timeline-integration.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-integration-orchestrator.

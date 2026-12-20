@@ -41,7 +41,7 @@
 
 **Review rounds:** Pending — one round at the end (it changes the commit path and removes a class of checks), alongside Plan 63's R0 for the shared corpus. Next: the owner confirms.
 
-**Run start:** Pending — no run is authorized. Next: when the owner starts a run, record the date, the tasks it covers, the accountable session, what it may do without asking, what needs her go, and the advisor session.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); keep the executable performance baselines, corpus and regression thresholds that gate 102 TE-1. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ### Issue ledger
 

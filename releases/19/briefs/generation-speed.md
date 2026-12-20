@@ -2,11 +2,11 @@
 
 **Lane:** generation-speed
 **Releases:** 19
-**State:** prepared — awaiting the owner's go and the single latency breakdown; no launch
-**Go:** Pending for product work. No measurement, write, machine or spend is authorized. The owner records the go only after the first task produces the one unified latency breakdown below (Astra finding 3).
-**Orchestrator:** Not appointed. The owner names the host and signs it `generation-speed-orchestrator` before any launch. Owning planning only until then.
+**State:** running — opened 20 Dec 2026 (owner go); the latency breakdown leads, then measured interventions
+**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host. The Day-1 safe launch set runs now: the `54`/`132` latency breakdown and the `75`/`86` thresholds, plus the `146`/`37`/`80` pre-dispatch dependencies. Machine access, paid or rented runs, writes and spend still need the owner's separate go.
+**Orchestrator:** `generation-speed-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026).
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
-**Board:** Not opened. The owner opens `board: lane generation-speed` when the lane is authorized.
+**Board:** [#5142, `board: lane generation-speed`](https://github.com/banodoco/astrid-dev/issues/5142) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
 ## Outcome
 
@@ -95,7 +95,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Launch
 
-No orchestrator is appointed and no run is authorized. This section is the recovery pointer only; confirm the current scope and the latency breakdown before resuming.
+The lane runs on the dedicated Release 19 AWS host with `generation-speed-orchestrator` (owner appointment, 20 Dec 2026). This section is the recovery pointer only; confirm the current scope and the latency breakdown before resuming.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/generation-speed.md on banodoco/astrid-dev main. Verify the owner ruling, the single latency breakdown and the current activation record before starting, then sign as generation-speed-orchestrator.

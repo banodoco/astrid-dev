@@ -108,7 +108,7 @@ Checks that only prove something to ourselves on a warm job, most expensive firs
 
 **Review rounds:** Agreed by the owner on 15 November 2026 (D10): one review stop on the Phase 1 design (custody is built on it), one on the workflow-scoped check (every placement's readiness depends on it), and one final round before any release task.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run after Release 13 publishes, record the date, the phases it covers, the accountable session, what it may do without asking, and the advisor session.
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); the one latency breakdown leads, then the resident executor; machine access and paid or rented runs still need the owner's go. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ### Angles to explore
 

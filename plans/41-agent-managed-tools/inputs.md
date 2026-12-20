@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [molten-workspace](../../releases/19/briefs/molten-workspace.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); starts after Plan 24's component/slot definition (Move B), with no engine freeze. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+
 ## Planning evidence
 
 **Scope decision:** Pending — This draft records a proposed user-facing outcome, not a settled technical implementation. Next: choose the smallest independent scope and name an accountable owner.
