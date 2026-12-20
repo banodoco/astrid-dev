@@ -55,6 +55,7 @@ _SECTION_END = re.compile(r"^=+ (?:FAILURES|ERRORS|short test summary info|warni
 _SUBFAILED = re.compile(r"^(\S+::\S+) SUBFAILED(\(.*?\))\s+\[\s*\d+%\]$")
 _PROGRESS_LINE = re.compile(r"\[\s*\d+%\]\s*$")  # any pytest progress line, verbose or -q ("....  [ 42%]")
 _CAPTURE = re.compile(r"^-+\s*Captured \S+ \S+")  # pytest's captured-output banner: a nested run prints below it
+_SECTION_RULE = re.compile(r"^(?:[=\-]{3,}|[=\-]{3,} .+ [=\-]{3,})$")  # a pytest section rule, or the closing banner line
 PASS, FAIL = "passed", "failed"
 
 
@@ -96,6 +97,25 @@ _SELECTION = re.compile(r"^===== selection \d+ of \d+: ")
 _CANCELLED = re.compile(r"^##\[error\]The operation was cancell?ed\.")
 
 
+def _captured_lines(lines, a, b):
+    """Indices inside a test's "Captured ..." block, where the test's own inner pytest run prints.
+
+    A test that runs pytest inside itself (for example test_focused_proof.py) prints that inner run under the
+    "Captured stdout call" banner. Its lines are not this job's: an inner run's final result line must not close
+    the outer run, and its ids are not this job's ids. The block runs from the banner to the next section rule.
+    """
+    inside, out = False, set()
+    for i in range(a, b):
+        if _CAPTURE.match(lines[i]):
+            inside = True
+        elif inside:
+            if _SECTION_RULE.match(lines[i]):
+                inside = False
+            else:
+                out.add(i)
+    return out
+
+
 def _run_spans(lines, a, b):
     """The top-level pytest runs in lines[a:b] as [(start, summary_start or None, final)], and problems.
 
@@ -103,22 +123,21 @@ def _run_spans(lines, a, b):
     progress line and ends at its final result line. A run a test prints inside another run's captured output is
     nested (it starts while an outer run is open, under a "Captured ..." banner) and is not a run of its own.
     """
-    finals = [i for i in range(a, b) if _FINAL.match(lines[i])]
+    captured = _captured_lines(lines, a, b)
+    finals = [i for i in range(a, b) if _FINAL.match(lines[i]) and i not in captured]
     if not finals:
         if any(_HEADER.match(lines[i]) or _SUMMARY.match(lines[i]) for i in range(a, b)):
             return [], [f"a pytest run from line {a + 1} has no final result line"]
         return [], []
-    stack, runs, nested = [], [], False
+    stack, runs = [], []
     for i in range(a, b):
-        if _CAPTURE.match(lines[i]):
-            nested = True
+        if i in captured:  # a run a test printed inside its own captured output is not a run of this log
+            continue
         if _PROGRESS_LINE.search(lines[i]):
-            if not stack or nested:  # a new run, or a run printed inside an open one
-                stack.append(i)
+            stack.append(i)
         elif _FINAL.match(lines[i]) and stack:
             begin = stack.pop()
             if not stack:
-                nested = False
                 starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
                 runs.append((begin, starts[-1] if starts else None, i))
     if not runs:  # no run start (e.g. a log with no progress lines): one run, its own last summary
@@ -149,23 +168,26 @@ def _top_level_runs(lines):
             runs += piece
             problems += probs
         return runs, problems
+    captured = _captured_lines(lines, 0, len(lines))
     if not any(_HEADER.match(line) for line in lines):
         piece, probs = _run_spans(lines, 0, len(lines))
         runs += piece
         problems += probs
-        finals = [i for i, line in enumerate(lines) if _FINAL.match(line)]
-        starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line)]
+        finals = [i for i, line in enumerate(lines) if _FINAL.match(line) and i not in captured]
+        starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line) and i not in captured]
         if finals and starts and starts[-1] > finals[-1]:
             problems.append("a short test summary section has no final result line after it")
         return runs, problems
     stack = []
     for i, line in enumerate(lines):
+        if i in captured:  # a run a test printed inside its own captured output is not a run of this log
+            continue
         if _HEADER.match(line):
             stack.append(i)
         elif _FINAL.match(line) and stack:
             begin = stack.pop()
             if not stack:
-                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
+                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
                 runs.append((begin, starts[-1] if starts else None, i))
     if stack:
         problems.append(f"a pytest session from line {stack[0] + 1} has no final result line")
