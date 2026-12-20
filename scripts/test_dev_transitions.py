@@ -9823,12 +9823,14 @@ class DevReviewCompactFindingsTests(unittest.TestCase):
 
         # _dev_review_stop_spent expands compact ranges: open middle finding keeps stop open,
         # closing all 19 findings marks the stop spent.
-        ctx_open = SimpleNamespace(tasks=rendered, rows=_dev_rows(rendered))
+        ctx_open = SimpleNamespace(
+            repository="banodoco/astrid-dev", number=138, tasks=rendered, rows=_dev_rows(rendered))
         self.assertFalse(_dev_review_stop_spent(ctx_open, rows["R"]))
         all_closed = rendered.replace(" | [ ] |", " | [x] merged |")
         closed_rows = _dev_rows(all_closed)
         self.assertTrue(_dev_review_stop_spent(
-            SimpleNamespace(tasks=all_closed, rows=closed_rows),
+            SimpleNamespace(repository="banodoco/astrid-dev", number=138,
+                            tasks=all_closed, rows=closed_rows),
             next(item for item in closed_rows if item.task_id == "R"),
         ))
         reopened = all_closed.replace(
@@ -9838,7 +9840,8 @@ class DevReviewCompactFindingsTests(unittest.TestCase):
         )
         reopened_rows = _dev_rows(reopened)
         self.assertFalse(_dev_review_stop_spent(
-            SimpleNamespace(tasks=reopened, rows=reopened_rows),
+            SimpleNamespace(repository="banodoco/astrid-dev", number=138,
+                            tasks=reopened, rows=reopened_rows),
             next(item for item in reopened_rows if item.task_id == "R"),
         ))
 
