@@ -1624,6 +1624,12 @@ def queue(args, permit=None, *, snapshot=None):
         if native != "cli" and route not in ("X", "S"):
             return False
         if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
+            if native == "cli":
+                want = lane_of(permit, route, args)
+                note = (f"TRANSPORT [{number}] {card}: route {route} requires --native-{want} "
+                        "pass; skipped by cli pass")
+                if note not in result["attention"]:
+                    result["attention"].append(note)
             return False
         if managed and dev._DEV_REVIEW.fullmatch(card):
             return False
@@ -2503,7 +2509,7 @@ def records_checkout():
         yield path
 
 
-def claim(jobs, session, state_dir):
+def claim(jobs, session, state_dir, *, outcome=None):
     """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
     is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
     read it. A claim opened a `Record <lane> reservations` PR per lane per pass — its whole content
@@ -2512,15 +2518,25 @@ def claim(jobs, session, state_dir):
 
     A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
     verifies the reservation the board already holds, and writes nothing anywhere."""
+    if outcome is not None:
+        outcome["tracked"] = True
     reservations = []
 
     def reserve(ws):
         for job in jobs:
             s = job.spec
+            target = receipt_path(state_dir, job)
+            existed = target.exists()
             record(state_dir, job, "CLAIMING")
+            if outcome is not None:
+                outcome["touched"].append(job)
             if not job.reserved:
                 receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
                 if not receipt.ok:
+                    if not getattr(receipt, "posted", None) and not existed:
+                        target.unlink(missing_ok=True)
+                        if outcome is not None and job in outcome["touched"]:
+                            outcome["touched"].remove(job)
                     raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
                 reservations.extend(receipt.posted)
             check_holder(job)
@@ -3687,14 +3703,15 @@ def tick(args):
         else:
             current_or_refresh(raw)
         check_permit(args, permit)
+        outcome = {"tracked": False, "touched": []}
         try:
-            published = claim(jobs, report["session"], folder)
+            published = claim(jobs, report["session"], folder, outcome=outcome)
             if published:
                 report["progress"] = published
             for job in jobs:
                 record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
         except Exception as exc:
-            for job in jobs:
+            for job in (outcome["touched"] if outcome["tracked"] else jobs):
                 record(folder, job, "RECONCILE", reason=reason(exc))
             raise
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
