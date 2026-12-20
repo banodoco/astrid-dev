@@ -9755,5 +9755,93 @@ class DevTaskReadyHoldersTests(unittest.TestCase):
         self.assertEqual(len(self.admissions(6, None, per_tick=None)), 1)
 
 
+class DevReviewCompactFindingsTests(unittest.TestCase):
+    """Compact `findings: R1.1..R1.N` encoding keeps multi-repo review cells under 600 chars."""
+
+    def test_parse_and_format_finding_ids(self):
+        from otto_dev import _dev_format_finding_ids, _dev_parse_finding_ids
+
+        ids = [f"R1.{n}" for n in range(1, 20)]
+        self.assertEqual(_dev_format_finding_ids(ids), ",".join(ids))
+        self.assertEqual(_dev_format_finding_ids(ids, compact=True), "R1.1..R1.19")
+        self.assertEqual(_dev_parse_finding_ids("R1.1..R1.19"), ids)
+        self.assertEqual(_dev_parse_finding_ids("R1.1,R1.2,R1.3"), ["R1.1", "R1.2", "R1.3"])
+        self.assertEqual(_dev_parse_finding_ids("RS1.8..RS1.10"), ["RS1.8", "RS1.9", "RS1.10"])
+        # Non-consecutive lists stay explicit; reversed ranges never expand.
+        self.assertEqual(_dev_format_finding_ids(["R1.1", "R1.3"], compact=True), "R1.1,R1.3")
+        self.assertEqual(_dev_parse_finding_ids("R1.19..R1.1"), ["R1.19..R1.1"])
+
+    def test_verdict_record_compacts_three_repo_19_findings_within_600_chars(self):
+        from types import SimpleNamespace
+        from otto_dev import (
+            _DEV_REVIEW_RECORD,
+            _dev_parse_finding_ids,
+            _dev_review_stop_spent,
+            _dev_rows,
+            _dev_verdict_record,
+        )
+
+        started = (
+            "rounds used: 1 of 1; reviewer: timeline-fit-138-R-reviewer-1; "
+            f"repository: banodoco/astrid-dev; reviewed: {'a' * 40}...{'b' * 40}; "
+            f"repository: banodoco/astrid-agent; reviewed: {'c' * 40}...{'d' * 40}; "
+            f"repository: banodoco/astrid-app; reviewed: {'e' * 40}...{'f' * 40}"
+        )
+        tasks = (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            f"| R Review the integrated candidate (at most 1 round) | S | PG-5 | read-only | check | {started} |\n"
+        )
+        row = next(item for item in _dev_rows(tasks) if item.task_id == "R")
+        ids = [f"R1.{n}" for n in range(1, 20)]
+        findings = [
+            {
+                "outcome": f"Fix item {n}",
+                "route": "N",
+                "depends on": "PG-5",
+                "scope": f"src/item_{n}.py",
+                "focused proof": f"pytest tests/test_item_{n}.py",
+                "blocking": "yes" if n <= 9 else "no",
+            }
+            for n in range(1, 20)
+        ]
+        ctx = SimpleNamespace(tasks=tasks, rows=[row])
+        link = "https://github.com/banodoco/astrid-dev/issues/4452#issuecomment-7880293909"
+        rendered = _dev_verdict_record(None, (ctx, row, 1, 1, None, None, "HOLD", findings, ids, None), link)
+
+        rows = {item.task_id: item for item in _dev_rows(rendered)}
+        review_progress = rows["R"].progress
+        self.assertLessEqual(len(review_progress), 600, review_progress)
+        self.assertIn("; findings: R1.1..R1.19", review_progress)
+        self.assertNotIn("R1.1,R1.2", review_progress)
+        for n in range(1, 20):
+            self.assertIn(f"R1.{n}", rows)
+
+        matched = _DEV_REVIEW_RECORD.fullmatch("[x] " + review_progress)
+        self.assertIsNotNone(matched, review_progress)
+        self.assertEqual(_dev_parse_finding_ids(matched[5]), ids)
+
+        # _dev_review_stop_spent expands compact ranges: open middle finding keeps stop open,
+        # closing all 19 findings marks the stop spent.
+        ctx_open = SimpleNamespace(tasks=rendered, rows=_dev_rows(rendered))
+        self.assertFalse(_dev_review_stop_spent(ctx_open, rows["R"]))
+        all_closed = rendered.replace(" | [ ] |", " | [x] merged |")
+        closed_rows = _dev_rows(all_closed)
+        self.assertTrue(_dev_review_stop_spent(
+            SimpleNamespace(tasks=all_closed, rows=closed_rows),
+            next(item for item in closed_rows if item.task_id == "R"),
+        ))
+        reopened = all_closed.replace(
+            "| R1.10 Fix item 10 (nonblocking) | N | PG-5 | src/item_10.py | pytest tests/test_item_10.py | [x] merged |",
+            "| R1.10 Fix item 10 (nonblocking) | N | PG-5 | src/item_10.py | pytest tests/test_item_10.py | [ ] |",
+            1,
+        )
+        reopened_rows = _dev_rows(reopened)
+        self.assertFalse(_dev_review_stop_spent(
+            SimpleNamespace(tasks=reopened, rows=reopened_rows),
+            next(item for item in reopened_rows if item.task_id == "R"),
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
