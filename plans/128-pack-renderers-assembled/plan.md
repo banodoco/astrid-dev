@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** About 15–18 engineering days.
 

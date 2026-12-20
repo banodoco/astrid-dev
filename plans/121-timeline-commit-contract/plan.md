@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** `release-18-lead` (Release 18 Lead; carried row, Lead reassignment 20 Dec 2026)
 
 **Estimate:** About 13–20 engineering days, including 3–6 days for history-read cost, an estimate based on #2603's L.
 

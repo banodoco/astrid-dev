@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** h3-orchestrator
+**Owner:** `steerable-motion-orchestrator` (Release 18 [steerable-motion lane](../../releases/18/briefs/steerable-motion.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** About 11 to 14 engineering days across Runtime, Agent, App and the Retake docs: 6 to 8 for statuses, where TS-14 (editor preview) and TS-18 (placement) carry most of the uncertainty, and 5 to 6 for the plan view (TS-20 to TS-25), which does not wait on TS-1.
 

@@ -6,11 +6,11 @@
 
 **Status:** active
 
-**Owner:** `r17-qualifier`, an owner-hosted Codex manager on GLM-5.4 (owner, 15 Dec 2026; [HANDOVER](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7721034365)); the prior Claude Code Cloud session `session_011EzfW1CPAMT4n2h6uWt8xr` is stopped
+**Owner:** `portable-generation-orchestrator` (Release 18 [portable-generation lane](../../releases/18/briefs/portable-generation.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** TBD after the Release 16 verdict, reused harness inventory and approved machine matrix; freeze must allow full proof, a repair and a rerun.
 
-**Waiting on:** owner to paste the replacement launch from #2757's 10 Dec HANDOVER into a fresh Codex desktop thread; QP-1/QP-2 Phase 0 reconciliation, the exact served Release 16 baseline and the agreed supported matrix; QP-3/QP-4 also wait for stable landings and the frozen candidate. No paid or owner-machine authority is implied beyond the separately recorded grants.
+**Waiting on:** QP-1/QP-2 Phase 0 reconciliation, the exact served Release 16 baseline and the agreed supported matrix; QP-3/QP-4 also wait for stable landings and the frozen candidate. No paid or owner-machine authority is implied beyond the separately recorded grants.
 
 **Vision gaps:** [F-001 — Reliability isn't proven across supported setups](../../vision/gaps/F-001-platform-reliability.md) (primary); [F-003 — Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 

@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** session_011EzfW4exucHx4FeFWbexak
+**Owner:** `steerable-motion-orchestrator` (Release 18 [steerable-motion lane](../../releases/18/briefs/steerable-motion.md); Lead reassignment 20 Dec 2026)
 
 **Target milestone:** 0.2
 

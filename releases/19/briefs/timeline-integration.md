@@ -4,7 +4,7 @@
 **Releases:** 19
 **State:** running — opened 20 Dec 2026 (owner go); read-only compatibility preparation first
 **Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host; the 12 Dec 2026 read-only preparation and dependency checks continue. The Day-1 safe launch set — `106` read-only trace, `100 NF-1..3`, `75`/`86` baselines, `130` inventory — runs now; every product start still waits on the owner's per-lane launch. No write or migration beyond the recorded Release 19 read-only gate.
-**Orchestrator:** `timeline-integration-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026); read-only preparation continues on Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`. Owns read-only preparation and cross-repository sequencing.
+**Orchestrator:** `timeline-integration-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026). Owns read-only preparation and cross-repository sequencing. The retired Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb` is excluded and runs nothing.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
@@ -69,9 +69,9 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 ## Roles
 
 - **Orchestrator:** accountable for 106, 100, 75, 130, 102, 86 and 76, signs as above. One shared session handles the lane's plans using the separate plan identities. After activation it owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
-- **Deployer:** `timeline-integration-deployer-manager`. Plans: 106, 100, 75, 130, 102, 86, 76. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
+- **Deployer:** `timeline-integration-deployer-manager`. Plans: 106, 100, 75, 130, 102, 86, 76. At most 3 open writers and 3 new starts per tick. Count every route's workers together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
 - **Programmatic dispatch:** on
-- **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
+- **Routes:** canonical OMP-native bindings ([route table](../../../docs/task-dispatch.md#managed-projects)): `N` on `deepseek-ai/DeepSeek-V4.1-1216` on `modal-deepseek-nf`, `X` on `aws/us.anthropic.claude-sonnet-5-5` and `S` on `gcp/google/gemini-4-neon`, each `native` on the supervising parent through OMP; reviews on `aws/us.openai.gpt-6.3-astra` at `high`. No route uses `codex exec`, Muse Ember, GLM or a Claude Code cloud session. Routing declaration only: hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only. Owner approved at most one RS1 and two R rounds per plan on 12 Dec 2026. Only reviews within the current scope may start.
@@ -88,9 +88,9 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Standing rulings
 
-- **Owner, 13 Dec 2026.** The [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304) moves read-only coverage to the serving R18 session. Codex stopped its reminder at 01:59:57 UTC. Use the existing Claude check-in with a separate #4076 cursor. Acknowledge the handover and answer the [owner’s integration question](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7664051278) there. Verify the next scheduled pass before marking the transfer complete. This supersedes the earlier supervision assignment only. Keep both product queues closed. No new timer, worker, review, spend or product action is authorized. Do not restart Codex without owner direction.
+- **Owner, 13 Dec 2026.** The [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304) moved read-only coverage to the then-serving R18 session. Codex stopped its reminder at 01:59:57 UTC. Use the existing check-in with a separate #4076 cursor. Acknowledge the handover and answer the [owner’s integration question](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7664051278) there. Verify the next scheduled pass before marking the transfer complete. This supersedes the earlier supervision assignment only. Keep both product queues closed. No new timer, worker, review, spend or product action is authorized. Do not restart Codex without owner direction. **Superseded (20 Dec 2026):** the Claude Code session and the Codex reminder are both retired; the lane runs from `timeline-integration-orchestrator` on the dedicated Release 19 AWS host.
 
-- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original Codex supervision assignment ended on 13 December. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
+- **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original Codex supervision assignment ended on 13 December. Routes follow the canonical OMP-native bindings above (20 Dec 2026): `N` on `deepseek-ai/DeepSeek-V4.1-1216`, `X` on `aws/us.anthropic.claude-sonnet-5-5` and `S` on `gcp/google/gemini-4-neon`, not Muse Ember or native Astra. Keep reviewers independent. No paid use or publication.
 
 - **Placement only:** adopt the output of the [independent build](../../18/briefs/timeline-format.md) in a single product lane (owner, 11 Dec 2026).
 
@@ -115,7 +115,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Launch
 
-Use the dedicated Release 19 AWS host for the Day-1 safe launch set and the existing Claude session for the read-only preparation. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. The Release 19 Lead is `release-19-lead` (owner appointment, 20 Dec 2026). Route reserved decisions to the owner.
+Use the dedicated Release 19 AWS host for the Day-1 safe launch set and for the read-only preparation; the retired Claude session is not used. The following pointer is for recovery only. Confirm the current scope and existing holder before resuming. The Release 19 Lead is `release-19-lead` (owner appointment, 20 Dec 2026). Route reserved decisions to the owner.
 
 ```text
 Follow the astrid-dev-orchestrator skill from the banodoco/astrid-dev checkout. Your brief is releases/19/briefs/timeline-integration.md on banodoco/astrid-dev main. Verify the owner ruling and current activation record and sign as timeline-integration-orchestrator.

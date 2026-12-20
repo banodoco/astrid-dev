@@ -12,7 +12,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
