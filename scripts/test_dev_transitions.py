@@ -384,7 +384,8 @@ if (not target.netloc and target.path.startswith("/repos/banodoco/otto/")
     raise SystemExit(0)
 # What the session's token may do in a repository; state["no_push"] lists those it can't push to.
 no_push = json.loads(Path(os.environ["WF3_FAKE_GH_STATE"]).read_text()).get("no_push", [])
-if not target.netloc and method == "GET" and re.fullmatch(r"/repos/banodoco/astrid-(dev|agent|app)", target.path):
+if not target.netloc and method == "GET" and re.fullmatch(
+        r"/repos/banodoco/(?:astrid-(?:dev|agent|app)|steerable-motion|poms_packs)", target.path, re.I):
     name = target.path.removeprefix("/repos/")
     print(json.dumps({"full_name": name, "permissions": {"push": name not in no_push}}))
     raise SystemExit(0)
@@ -397,10 +398,10 @@ ref_repository = target.path.split("/git/ref/heads/")[0].removeprefix("/repos/")
 requested = re.match(r"/repos/([^/]+/[^/]+)/", target.path)
 requested_repository = requested[1] if requested else ""
 # A multi-repository plan: secondary refs, runs and comparisons come from the same scratch DAG.
-if not target.netloc and re.match(r"/repos/banodoco/astrid-(?:agent|app)/(git/refs?/heads/|actions/runs/|compare/|commits/)",
-                                  target.path):
-    target = target._replace(path=re.sub(r"/repos/banodoco/astrid-(?:agent|app)/",
-                                        "/repos/banodoco/astrid-dev/", target.path, count=1))
+if not target.netloc and re.match(r"/repos/banodoco/(?:astrid-(?:agent|app)|steerable-motion|poms_packs)/"
+                                  r"(git/refs?/heads/|actions/runs/|compare/|commits/)", target.path, re.I):
+    target = target._replace(path=re.sub(r"/repos/banodoco/(?:astrid-(?:agent|app)|steerable-motion|poms_packs)/",
+                                        "/repos/banodoco/astrid-dev/", target.path, count=1, flags=re.I))
 if target.netloc or not target.path.startswith("/repos/banodoco/astrid-dev/"):
     raise SystemExit("fake refuses every other repository or host")
 path = target.path.removeprefix("/repos/banodoco/astrid-dev")
@@ -2025,6 +2026,32 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         closed = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"closed: proof {proof} (READY-PROOF {ready}), review not recorded, "
                       "claims left: none stated, branch deleted", closed)
+        self.assertIn(f"from_session: {self.MANAGER}", closed)
+
+    def test_close_accepts_a_pack_venue_landing_proved_by_a_receipt(self):
+        """A Release 18 pack card has no Astrid plan branch: it lands by a PR into the pack
+        repository's release main and proves on a receipt comment naming the merge, not an Actions
+        run (releases/18/briefs/steerable-motion.md, "Pack-PR proof venue")."""
+        head, merge, ready = self.closable()
+        # The card writes in the pack venue, not in the plan's Astrid repositories.
+        self.tasks.write_text(self.tasks.read_text(encoding="utf-8").replace(
+            "| D-1 Build demo | N | — | demo.py |",
+            "| D-1 Clean the recipe | N | — | Steerable-Motion h3/ recipe |"), encoding="utf-8")
+        pack = "banodoco/Steerable-Motion"
+        self.git("update-ref", "refs/remotes/origin/release/17/main", merge)
+        state = self.state()
+        # The merge exists only in the pack venue, as it does on GitHub.
+        state.setdefault("commit_repositories", {})[merge] = [pack]
+        self.set_state(state)
+        receipt = self.append_receipt(f"PROOF {merge}: 37 passed (pack PR checks; no Actions workflow)")
+        result = self.accepted("task-close", self.plan, "D-1", "--merge", merge, "--run", receipt,
+                               "--ready-proof", ready, "--claims-left", "none")
+        self.assertEqual(len(result.posted), 1)
+        self.assertIn(f"[x] merged {merge}; READY-PROOF {ready}; proof {receipt}; claims left: none",
+                      self.tasks.read_text(encoding="utf-8"))
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"closed: proof {receipt} (READY-PROOF {ready}), review not recorded, "
+                      "claims left: none, branch deleted", closed)
         self.assertIn(f"from_session: {self.MANAGER}", closed)
 
     def test_submit_and_close_retained_scratch_proof(self):

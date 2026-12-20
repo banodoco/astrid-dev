@@ -1787,7 +1787,7 @@ def _dev_dependency_merge(ctx, row, board, run):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
     try:
-        repository, branch = _dev_merge_repository(ctx, merge, proof)
+        repository, branch = _dev_merge_repository(ctx, merge, proof, row)
     except ValueError:
         if not direct:
             raise
@@ -3198,6 +3198,20 @@ _DEV_OPEN_STATES = {"unstarted", "active", "stale", "nudged", "resume admitted"}
 _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
 
+# Release 18 pack proof venues: external pack repositories with no Astrid plan branch, proved on
+# their own PR checks and landed by a PR into that repository's release main
+# (releases/18/briefs/steerable-motion.md, "Pack-PR proof venue"). Their cards close on a receipt
+# comment that names the merge, not an Actions run.
+_DEV_PACK_VENUES = re.compile(r"(?i)\b(Steerable-Motion|poms_packs)\b")
+
+
+def _dev_pack_venue_pairs(ctx, row):
+    """{repository: release/<N>/main} for the pack proof venues this card writes in."""
+    text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    owner = ctx.repository.split("/", 1)[0].casefold()
+    return {f"{owner}/{venue.casefold()}": f"release/{ctx.release}/main"
+            for venue in _DEV_PACK_VENUES.findall(text)}
+
 
 def _dev_card_repositories(row):
     """The repositories a card's outcome and scope name. A link (a board comment, a run) or an
@@ -4535,13 +4549,16 @@ def _dev_remote_tip(repository, branch):
     return tip
 
 
-def _dev_merge_repository(ctx, merge, run=None):
+def _dev_merge_repository(ctx, merge, run=None, row=None):
     """The recorded plan repository holding `merge`, and its recorded plan branch.
 
     The repository comes from the plan's branch record, never a local checkout.
     An Actions run URL in --run names the repository when the plan has several.
+    A pack proof venue the card names (row) adds that repository's release main.
     """
     pairs = _dev_branch_pairs(ctx)
+    if row is not None:
+        pairs = {**_dev_pack_venue_pairs(ctx, row), **pairs}
     actions = _DEV_ACTIONS_RUN.fullmatch(run or "")
     candidates = ([actions[1].casefold()] if actions and actions[1].casefold() in pairs
                   else list(pairs))
@@ -5049,7 +5066,7 @@ def _dev_close_evidence(workspace, args, warnings=None):
         repository, pull, landing = _dev_direct_main_landing(ctx, row, merge, pull_reference)
         release_merge = f"landed by PR {landing} into release/{ctx.release}/main, "
     else:
-        repository, branch = _dev_merge_repository(ctx, merge, args.run)
+        repository, branch = _dev_merge_repository(ctx, merge, args.run, row)
         tip = _dev_remote_tip(repository, branch)
         if not tip:
             raise ValueError(f"cannot resolve the recorded plan branch {repository}:{branch}")
@@ -7566,7 +7583,7 @@ def _dev_complete_state(workspace, args):
             if not merged:
                 raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
                                  "(close-task step 4)")
-            repository, _ = _dev_merge_repository(ctx, merged[1])
+            repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
             require_source(repository, merged[1], f"{row.task_id}: closed task merge")
             continue
         for repository, head_sha in _dev_verified_review_record(workspace, ctx, board, row):
