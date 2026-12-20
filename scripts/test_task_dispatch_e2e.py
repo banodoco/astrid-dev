@@ -23,7 +23,10 @@ import test_ember_runner
 
 
 class DispatchIntegrationTests(unittest.TestCase):
-    def test_claim_pushes_progress_and_next_pass_sees_board_before_merge(self):
+    def test_claim_posts_the_board_reservation_and_next_pass_sees_it_before_merge(self):
+        """A claim publishes the plan board's own RESERVATION post and nothing else (TD-5b/HB-9): no
+        `progress/<lane>-<hex>` branch is pushed and no `gh pr create` runs, yet the next pass reads
+        that board post and holds the card before anything lands on main."""
         from test_dev_transitions import DevWorkflowTransitionsTests
 
         fixture = DevWorkflowTransitionsTests()
@@ -39,14 +42,10 @@ class DispatchIntegrationTests(unittest.TestCase):
             "GIT_AUTHOR_EMAIL": "test@example.invalid", "GIT_COMMITTER_EMAIL": "test@example.invalid",
         }
         command = dispatch.command
-        prs = []
+        calls = []
 
         def local_command(*args, cwd=fixture.root):
-            if args[:2] == ("gh", "api") and "/pulls?" in args[2]:
-                return "[]"  # offline: the lane has no open progress PR yet
-            if args[:2] == ("gh", "api") and args[2].endswith("/pulls") and "POST" in args:
-                prs.append(args)
-                return json.dumps({"html_url": "https://example.invalid/pull/42"})
+            calls.append(list(args))
             return command(*args, cwd=cwd)
 
         with mock.patch.dict(os.environ, env), mock.patch.object(dispatch, "ROOT", fixture.root), \
@@ -61,15 +60,20 @@ class DispatchIntegrationTests(unittest.TestCase):
             self.assertEqual(dispatch.queue(args)["candidates"], [(fixture.plan, "D-1", "EMBER")])
             spec = dispatch.runner.load_card_spec(fixture.root, fixture.plan, "D-1")
             job = dispatch.Job(spec, "dp-D-1-e1", "muse", dispatch.runner.DEFAULT_MODEL, None, ("demo.py",))
+            calls.clear()
             dispatch.claim([job], fixture.DISPATCHER, home / "state")
-            pr, = prs
-            fields = dict(a.split("=", 1) for a in pr if a.split("=", 1)[0] in {"base", "head", "title"})
-            branch = fields["head"]
-            self.assertEqual(fields["base"], "main")
-            path = fixture.tasks.relative_to(fixture.root).as_posix()
-            self.assertEqual(fixture.git("-C", str(remote), "diff", "--name-only", "main", branch), path)
-            self.assertIn(job.holder, fixture.git("-C", str(remote), "show", f"{branch}:{path}"))
+            # The claim runs `task-claim` in one throwaway local clone and stops there: no `gh` call,
+            # no branch and no push reaches the records remote, which still holds main alone.
+            self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]], calls)
+            self.assertEqual(
+                fixture.git("-C", str(remote), "for-each-ref", "--format=%(refname:short)"), "main")
+            # The claim's record is the plan board's own RESERVATION post, naming the holder the
+            # next pass reads (the post is a formatted board message, so match its body line).
+            posts = fixture.state()["comments"][str(spec.board_number)]
+            self.assertTrue(
+                any(f"RESERVATION D-1 holder: {job.holder}" in post["body"] for post in posts))
             self.assertNotIn(job.holder, fixture.tasks.read_text())
+            # The next pass reads that board post and holds the card: no double-admit.
             after = dispatch.queue(args)
             self.assertEqual(after["candidates"], [])
             self.assertIn(f"HELD [{fixture.plan}] D-1 by {job.holder}", "\n".join(after["lines"]))
