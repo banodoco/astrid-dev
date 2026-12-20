@@ -205,3 +205,58 @@ def test_skipped_tests_are_not_counted(tmp_path, capsys):
 def test_a_run_matching_its_result_line_is_read(tmp_path):
     good = _write(tmp_path, "good.log", _OUTER)
     assert bd.parse([str(good)]) == {"tests/test_a.py::test_one": bd.PASS, "tests/test_a.py::test_two": bd.FAIL}
+
+# Gap 3/4: --ceiling reads Phase 0's sealed known reds (job_family, id) as a failed side, so a candidate failure
+# not on the ceiling is a reintroduced red; --family keeps one platform's rows from excusing another's failure.
+_BASE_NONE = """\
+===== test session starts =====
+collected 1 item
+
+tests/test_a.py .                                                    [100%]
+
+=========================== short test summary info ============================
+PASSED tests/test_a.py::test_one
+1 passed in 0.10s
+"""
+
+_CEIL_ON = ("job_family\tid\tkind\tcluster\tcause\tcard\n"
+            "unit\ttests/test_a.py::test_two\tFAILED\tci:C1\tCA1\tAG-X\n")
+_CEIL_OTHER = ("job_family\tid\tkind\tcluster\tcause\tcard\n"
+               "darwin native\ttests/test_a.py::test_two\tFAILED\tci:C2\tCA25\tAG-C1\n")
+_CEIL_EMPTY = "job_family\tid\tkind\tcluster\tcause\tcard\n"
+
+
+def test_a_ceiling_id_that_fails_is_preexisting(tmp_path, capsys):
+    cand = _write(tmp_path, "cand.log", _OUTER)
+    ceil_on = _write(tmp_path, "ceil_on.tsv", _CEIL_ON)
+    rc = bd.main(["--baseline", f"base={cand}", "--candidate", str(cand),
+                  "--ceiling", str(ceil_on), "--family", "unit", "--strict"])
+    assert rc == 0
+    capsys.readouterr()
+
+
+def test_a_reintroduced_red_blocks(tmp_path, capsys):
+    # passed on the baseline, fails on the candidate, not on the ceiling -> regression (blocks).
+    base = _write(tmp_path, "base.log", _BASE_NONE)
+    cand = _write(tmp_path, "cand.log", _OUTER)
+    ceil_empty = _write(tmp_path, "ceil_empty.tsv", _CEIL_EMPTY)
+    rc = bd.main(["--baseline", f"base={base}", "--candidate", str(cand),
+                  "--ceiling", str(ceil_empty), "--family", "unit", "--strict"])
+    assert rc == 1
+    capsys.readouterr()
+
+
+def test_family_keeps_another_platforms_row_from_excusing(tmp_path, capsys):
+    base = _write(tmp_path, "base.log", _BASE_NONE)
+    cand = _write(tmp_path, "cand.log", _OUTER)
+    ceil_other = _write(tmp_path, "ceil_other.tsv", _CEIL_OTHER)
+    rc = bd.main(["--baseline", f"base={base}", "--candidate", str(cand),
+                  "--ceiling", str(ceil_other), "--family", "unit", "--strict"])
+    assert rc == 1
+    capsys.readouterr()
+
+
+def test_read_ceiling_filters_by_family_and_reads_the_id(tmp_path):
+    whole = _write(tmp_path, "ceil_other.tsv", _CEIL_OTHER)
+    assert bd.read_ceiling(str(whole), "unit") == {}
+    assert bd.read_ceiling(str(whole)) == {"tests/test_a.py::test_two": bd.FAIL}

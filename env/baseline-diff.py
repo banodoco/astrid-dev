@@ -36,6 +36,11 @@ matches no baseline's tested commit, a "STALE BASE: ..." line heads the output: 
 the candidate never had (or tests only the newer base has), not from the candidate. A log with no such checkout gives
 "base unknown" (said only when some log is a GitHub job log) and is compared as before. --allow-base-mismatch keeps a
 deliberate cross-base comparison going as if the bases matched; the STALE BASE line is still printed.
+Ceiling: --ceiling FILE reads a TSV whose first two columns are job_family and id (ci/agent-ceiling.tsv, Phase 0's
+sealed known reds) and adds it as a side where every row is failed. A candidate id that fails and is not on the
+ceiling is then a reintroduced red (no-baseline, or a regression against a passing baseline), so the ratchet only
+falls. --family limits it to one job family: the gate calls the comparison once per family, so a pass on one platform
+cannot mask a failure of the same id on another.
 Exit 0: nothing that blocks. Exit 1: regressions; also missing with --fail-on-missing, and no-baseline with
 --fail-on-no-baseline (--strict sets both, which is what a gate uses). Exit 2: bad input. Exit 3: stale base under
 --strict (without --allow-base-mismatch); the bucket table is printed but no REGRESSION/MISSING/NO-BASELINE lines.
@@ -388,6 +393,28 @@ def parse(paths):
     return out
 
 
+def read_ceiling(path, family=None):
+    """{id: FAIL} for a ceiling TSV's rows: column 1 job_family, column 2 id (see ci/agent-ceiling.tsv).
+
+    Every ceiling row is a known red, so it is read as a failed side: a candidate id that fails and is not on the
+    ceiling is a reintroduced red (no-baseline, or a regression against a passing baseline), so the ratchet only
+    falls. --family limits it to one job family; the gate calls the comparison once per family, so a pass on one
+    platform cannot mask a failure of the same id on another.
+    """
+    out = {}
+    for raw in Path(path).read_text(errors="replace").splitlines():
+        parts = raw.split("\t")
+        if len(parts) < 2:
+            continue
+        fam, node = parts[0].strip(), parts[1].strip()
+        if not node or fam == "job_family":
+            continue
+        if family and fam != family:
+            continue
+        out[node] = FAIL
+    return out
+
+
 def sort_results(baselines, candidate):
     """baselines: {label: {id: status}}; candidate: {id: status}. Returns {bucket: sorted ids}."""
     buckets = {k: [] for k in ("regression", "no-baseline", "preexisting", "fixed", "missing")}
@@ -429,6 +456,10 @@ def main(argv=None):
     ap.add_argument("--allow-base-mismatch", action="store_true",
                     help="compare even when the candidate's tested base differs from the baseline's (exit 3 otherwise "
                          "under --strict); the STALE BASE line is still printed")
+    ap.add_argument("--ceiling", metavar="FILE",
+                    help="a ceiling TSV (job_family, id): each row is read as a failure, so a candidate failure that "
+                         "is not on the ceiling blocks like a new failure (the ratchet only falls)")
+    ap.add_argument("--family", metavar="NAME", help="with --ceiling, read only this job family's rows")
     ap.add_argument("--out", help="directory for summary.md and one <bucket>.txt per bucket (one id per line)")
     a = ap.parse_args(argv)
     baselines, counts, logs_of = {}, {}, {}
@@ -440,6 +471,11 @@ def main(argv=None):
             logs_of[label] = logs.split(",")
             baselines[label] = parse(logs_of[label])
             counts[label] = len(baselines[label])
+        if a.ceiling:
+            ceiling = read_ceiling(a.ceiling, a.family)
+            if ceiling:
+                baselines["ceiling"] = ceiling
+                counts["ceiling"] = len(ceiling)
         candidate = parse(a.candidate.split(","))
         notes, stale = base_check(logs_of, a.candidate.split(","))
     except (OSError, TruncatedLog) as e:
