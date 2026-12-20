@@ -1,6 +1,6 @@
 # NF-3 — Design worker, lifecycle and timeline boundaries
 
-[Task index](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) · [Architecture proposal](../architecture.md) · [NF-1 contract draft](nf-1.md) · [NF-2 black-box/negative spec](nf-2.md) · [Lane brief](../../../releases/19/briefs/timeline-integration.md)
+[Task index](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) · [Architecture proposal](../architecture.md) · [NF-1 contract draft](nf-1.md) · [NF-2 (PR #5195)](https://github.com/banodoco/astrid-dev/pull/5195) · [Lane brief](../../../releases/19/briefs/timeline-integration.md)
 
 **Row:** `100 NF-3` (route `X`, depends on `NF-1`). **Deliverable:** freeze the `NF-1` §5–§7 material as **versioned schemas + an ownership table + a native-handle ABI + the batched edit seam + a backward-compatibility matrix**, so `RS1` and `102 TE-1` reference one written boundary instead of prose.
 
