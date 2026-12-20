@@ -14,10 +14,11 @@
 
 **Proof and limits:** Require both a clean build without the pack and installed removal and restoration. Record which assets stay in the restore source. No claim for arbitrary installed code or cloud execution.
 
-**Review rounds:** Pending — Recommend one review of the installed demo and failure cases. Next: agree the review boundary at intake.
+**Review rounds:** Agreed at intake — R runs at most 1 round; plan total budget 1 round (the lane brief's Reviews rule sets one final R per plan; recorded by portable-generation-orchestrator, 20 Dec 2026).
 
 **Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits. Pending for product work — The lane has an existing dispatch scope. Next: name the holder and record readiness, reservations and authorized commands before dispatch. Landed revisions are pinned in [Source identities](#source-identities) under [R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375).
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:dda08a3672538d3bd47c393bb275129f2255f739fb6fbbbd1054f239741ace64
 ## Owner decisions
 
 D1. The requested demonstration belongs with Portable Generation. The lane should escalate missed dependencies to the Release Lead before changing release scope. No new spend or retry authority is requested.
