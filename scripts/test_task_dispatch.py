@@ -24,6 +24,8 @@ import task_dispatch as d
 import test_ember_runner as fixtures
 
 DETACHED_PASS = "ASTRID_TEST_DETACHED_PASS"  # Names the config of the pass `detached_pass` runs.
+# The board post a claim publishes: what a pass's `progress` and its receipts name.
+RESERVATION = f"https://github.com/{d.runner.RECORDS_PROOF_REPO}/issues/2691#issuecomment-7750000001"
 
 
 class TaskDispatchTests(unittest.TestCase):
@@ -1992,32 +1994,62 @@ class TaskDispatchTests(unittest.TestCase):
         fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", paths=("docs/one",),
                         spec=replace(self.spec, card="R1.1"))
         # An earlier pass claimed the reserved holder and stopped before launching: its receipt is not a writer.
-        d.record(self.args.state_dir, reserved, "CLAIMED", progress="progress-url")
+        d.record(self.args.state_dir, reserved, "CLAIMED", progress=RESERVATION)
         self.report.update(candidates=[("125", "RS1.18", "EMBER"), ("125", "R1.1", "EMBER")])
         self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report))
         self.stub(d, "prepare", side_effect=lambda key, *a: reserved if key == "125/RS1.18" else fresh)
         check = self.stub(d, "check_holder")
-        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True))
-        progress_pr = self.stub(d, "progress_pr", side_effect=lambda jobs, change, transition, state_dir: (
-            transition(None, "progress-branch") or "progress-url"))
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
+        progress_pr = self.stub(d, "progress_pr")
+        checkout = self.stub(d, "records_checkout", side_effect=lambda: contextlib.nullcontext(d.ROOT))
         run = self.stub(d, "run_one")
         report = d.tick(self.args)
-        self.assertEqual((report["skipped"], report["progress"]), ([], "progress-url"))
-        # Only the fresh claim is claimed and opens a progress PR; the reserved start is only verified.
-        progress_pr.assert_called_once()
-        self.assertEqual([j.holder for j in progress_pr.call_args.args[0]], [fresh.holder])
+        self.assertEqual((report["skipped"], report["progress"]), ([], RESERVATION))
+        # Only the fresh claim is claimed, in one throwaway checkout, and no progress PR is opened.
+        checkout.assert_called_once()
+        progress_pr.assert_not_called()
         self.assertEqual([c.args[1:] for c in invoke.call_args_list], [("task-claim", [fresh.spec.plan, fresh.spec.card,
                                                                       "--session", "deploy", "--holder", fresh.holder])])
         self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
         self.assertEqual([c.args[0].holder for c in run.call_args_list], [reserved.holder, fresh.holder])
         rows = {r["holder"]: r["status"] for r in d.receipts(self.args.state_dir)}
         self.assertEqual(rows, {reserved.holder: "CLAIMED", fresh.holder: "CLAIMED"})
-        # A pass of reserved starts alone opens no progress PR.
+        # Each receipt names the board post the pass published, not a PR.
+        self.assertEqual({r["progress"] for r in d.receipts(self.args.state_dir)}, {RESERVATION})
+        # A pass of reserved starts alone claims nothing, opens nothing and writes nothing anywhere.
         self.report["candidates"] = [("125", "RS1.18", "EMBER")]
-        progress_pr.reset_mock()
+        checkout.reset_mock()
         report = d.tick(self.args)
         self.assertEqual((report["skipped"], "progress" in report), ([], False))
+        checkout.assert_not_called()
         progress_pr.assert_not_called()
+
+    def test_a_claim_posts_the_board_reservation_and_opens_no_records_pr(self):
+        """The claim is the board's own RESERVATION post. A pass per lane used to push a
+        `Record <lane> reservations` PR whose whole content was these transitory cells; a claim now
+        clones locally, posts the reservation and stops there — no branch, commit, push or PR — and
+        the pass reports the post it published (`progress`) for reconciliation."""
+        reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        calls = []
+        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or "")
+        self.stub(d, "load_workspace")
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
+        check = self.stub(d, "check_holder")
+        progress_pr = self.stub(d, "progress_pr")
+        self.assertEqual(d.claim([reserved, fresh], "deploy", self.args.state_dir), RESERVATION)
+        # Only the fresh holder is claimed; the reserved start is verified against the board.
+        self.assertEqual([c.args[1:] for c in invoke.call_args_list],
+                         [("task-claim", ["125", "R1.1", "--session", "deploy", "--holder", fresh.holder])])
+        self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
+        # One local clone to run the transition in, and nothing else: no push, no PR, no branch.
+        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]])
+        progress_pr.assert_not_called()
+        # A pass of reserved starts alone claims nothing and writes nothing anywhere.
+        calls.clear()
+        self.assertIsNone(d.claim([reserved], "deploy", self.args.state_dir))
+        self.assertEqual(calls, [])
+        self.assertEqual(invoke.call_count, 1)
 
     def progress_github(self):
         """A `command` stand-in for the real `progress_pr`: a tiny GitHub holding the lane's open
@@ -2572,36 +2604,39 @@ class TaskDispatchTests(unittest.TestCase):
                 d.progress_pr([self.job], "reservations", refused, self.args.state_dir)
         self.assertEqual(github["open"], [], "a refused claim opens no PR")
 
-    def test_a_refused_progress_pr_launches_the_worker_and_records_the_pr_to_open(self):
-        """The pass itself, 20 Dec 2026: card 141/EX-12 was admitted and then recorded RECONCILE
-        with "gh exited 4" and no head, and no worker started. A refused PR creation now launches
-        the worker; the receipt and the pass report record the PR to open in place of its URL."""
+    def test_a_claim_pass_reaches_no_github_pull_request_at_all(self):
+        """The pass itself, 20 Dec 2026: card 141/EX-12 was admitted and then recorded RECONCILE with
+        "gh exited 4" and no head, and no worker started — the claim could not open the PR that
+        carried its transitory cells. A claim opens no PR at all now: it posts the board's
+        RESERVATION — the holder `task ready --held` and admission already read — starts the worker
+        and calls no GitHub command, so no GitHub answer can stop a lane from starting."""
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         self.stub(d, "prepare", self.job)
         self.stub(d, "check_holder")
-        self.stub(d, "invoke", SimpleNamespace(ok=True))
+        self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
         run = self.stub(d, "run_one", dict(status="PROOF_PENDING"))
-        github, command = self.progress_github()
+        real = d.command
+        calls = []
 
-        def refusing(*argv, cwd=None):
-            # Refused on the REST call and on the `gh pr create` that follows it.
-            if argv[:2] == ("gh", "api") and argv[2].endswith("/pulls") or argv[:3] == ("gh", "pr", "create"):
+        def unserved(*argv, **kwargs):
+            calls.append(list(argv))
+            if argv[0] == "gh":
                 raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
-            return command(*argv, cwd=cwd)
+            return real(*argv, **kwargs)
 
-        with contextlib.ExitStack() as stack, contextlib.redirect_stderr(io.StringIO()):
-            for patched in self.progress_patches(refusing):
-                stack.enter_context(patched)
+        with patch.object(d, "command", side_effect=unserved), contextlib.redirect_stderr(io.StringIO()):
             report = d.tick(self.args)
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0], self.job)
         receipt, = d.receipts(self.args.state_dir)
-        self.assertEqual((receipt["status"], receipt["holder"]), ("CLAIMED", self.job.holder))
-        self.assertTrue(receipt["progress"].startswith(
-            f"PR to open: {d.runner.RECORDS_PROOF_REPO} progress/{self.spec.lane}-"), receipt["progress"])
-        self.assertEqual((report["progress"], report["results"]), (receipt["progress"], [dict(status="PROOF_PENDING")]))
+        self.assertEqual((receipt["status"], receipt["holder"], receipt["progress"]),
+                         ("CLAIMED", self.job.holder, RESERVATION))
+        self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
         self.assertNotIn("error", report)
+        self.assertEqual([argv for argv in calls if argv[0] == "gh"], [], "a claim asks GitHub for nothing")
+        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]],
+                         "one throwaway local clone to claim in, and no branch or push")
 
     def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
         repo = d.runner.RECORDS_PROOF_REPO
