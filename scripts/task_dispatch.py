@@ -2360,9 +2360,14 @@ def reserved_start(ctx, board, key, chain, holder, state_dir):
 def retry_fork(clone, spec, tip, base):
     """Where the preserved task branch joins the current destination."""
     branch = f"task/{spec.plan}/{spec.card}"
+    refspecs = [f"+refs/heads/{branch}:refs/remotes/origin/{branch}"]
     target = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
-    command("git", "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
-            f"+refs/heads/{target}:refs/remotes/origin/{target}", cwd=clone)
+    if not re.fullmatch(r"[0-9a-f]{40}", target):
+        # A pack-PR card's destination is its recorded pin, a commit rather than a branch
+        # ref (`remote_base`): there is no `refs/heads/<pin>` to fetch. The task branch's
+        # own history already carries the pin.
+        refspecs.append(f"+refs/heads/{target}:refs/remotes/origin/{target}")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", *refspecs, cwd=clone)
     if command("git", "rev-parse", f"refs/remotes/origin/{branch}", cwd=clone) != tip:
         raise ValueError("preserved task branch moved, verify it before a retry")
     return command("git", "merge-base", tip, base, cwd=clone)

@@ -1696,6 +1696,18 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "approved base_sha is stale"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
+    def test_retry_of_a_pack_pr_card_fetches_only_its_task_branch(self):
+        """A pack-PR card's destination is its recorded pin, a commit rather than a branch ref,
+        so a retry must fetch only its own task branch (Steerable-Motion 141/EX-8, 20 Dec 2026)."""
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1", proof_venue="pack-pr")
+        pin = self.git("rev-parse", "main")
+        self.stub(d.runner, "load_card_spec",
+                  replace(self.spec, plan_branch=pin, pinned_sha=pin, landing="pack-pr"))
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", pin, tip, pin))
+
     # Gap: a card whose scope spans two repositories runs as one holder with one worker per repository.
 
     TWO_PROOF = ("astrid-agent `python -m pytest -q tests/test_a.py::test_one`; "
