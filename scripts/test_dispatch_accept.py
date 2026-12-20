@@ -176,9 +176,12 @@ class DispatchAcceptTests(unittest.TestCase):
         self.invoke.assert_not_called()
 
     def test_withdrawn_permit_and_changed_brief_disable_refresh(self):
-        self.stub(d, "command", "ZGlmZmVyZW50")
+        # A plain REST read whose JSON the dispatcher decodes: no `--jq` for a restricted gh shim to refuse.
+        contents = self.stub(d, "command", json.dumps({"content": "ZGlmZmVyZW50"}))
         with self.assertRaisesRegex(ValueError, "brief changed"):
             d.authorize_refresh(self.args, self.permit, self.spec)
+        self.assertEqual(contents.call_args.args, (
+            "gh", "api", f"repos/{d.runner.RECORDS_PROOF_REPO}/contents/{self.spec.brief_path}?ref=main"))
         self.args.execute.write_text("{}")
         with self.assertRaisesRegex(ValueError, "permission changed"):
             d.authorize_refresh(self.args, self.permit, self.spec)

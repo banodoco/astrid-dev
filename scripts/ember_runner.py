@@ -149,13 +149,57 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     )
 
 
+_SECRET = re.compile(
+    r"(?<=://)[^/\s@\"']+@"  # A URL's userinfo
+    r"|\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"  # Token formats
+    r"|(?P<name>\b[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key|authorization)[\w-]*[\"']?\s*[=:]\s*[\"']?"
+    r"(?:(?:Bearer|Basic|token)\s+)?)\S+"
+    r"|(?P<scheme>\b(?:Bearer|Basic|token)\s+)[A-Za-z0-9._~+/=-]{8,}"
+    r"|(?P<flag>\s-{1,2}[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key)[\"']?\s+)\S+",
+    re.I)
+
+
+def redact(text: str) -> str:
+    """`text` with credentials removed: a URL's userinfo, GitHub and JWT token formats, and the value
+    of any token, secret, password or authorization field. What a recorded reason may hold of a command."""
+    return _SECRET.sub(lambda m: (m["name"] or m["scheme"] or m["flag"] or "") + "***", text)
+
+
+def command_failure(cmd, returncode, stderr) -> str:
+    """`<program> exited <code>: <argv> | stderr: <last lines>` for one failed gh or git command: its
+    argv with credentials redacted, then the last lines of its stderr. A recorded reason names the
+    call, so one refusal can be told from another."""
+    name = Path(shlex.split(cmd)[0] if isinstance(cmd, str) else cmd[0]).name
+    # One line: an argument's line breaks (a PR body) read as spaces.
+    argv = cmd.replace("\n", " ") if isinstance(cmd, str) else shlex.join(str(a).replace("\n", " ") for a in cmd)
+    tail = stderr.decode("utf-8", "replace") if isinstance(stderr, bytes) else stderr or ""
+    text = f"{name} exited {returncode}: {_cut(redact(argv), 600)}"
+    lines = [line.strip() for line in tail.splitlines() if line.strip()]
+    return text + (f" | stderr: {_cut(redact(' | '.join(lines[-3:])), 400)}" if lines else "")
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
 def proof_workflow_path(repo: str, workflow: str, *, timeout: float = 30) -> str | None:
-    """Return the proof workflow's path when the repository can dispatch it, else None."""
-    result = _run(
-        ["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}", "--jq", ".path"],
-        check=False, timeout=timeout,
-    )
-    return result.stdout.strip() if result.returncode == 0 else None
+    """Return the proof workflow's path when the repository has it and None when it does not; raise
+    `ProofUnavailable`, naming the call, when the lookup itself failed.
+
+    A plain REST read whose JSON is decoded here, not by `gh --jq`: a restricted `gh` shim serves
+    the plain form where it may refuse the flag (REST works on the fleet hosts)."""
+    result = _run(["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}"],
+                  check=False, timeout=timeout)
+    if not result.returncode:
+        try:
+            return json.loads(result.stdout)["path"]
+        except (ValueError, KeyError, TypeError):
+            raise ProofUnavailable(f"GitHub request returned no workflow path at "
+                                    f"repos/{repo}/contents/.github/workflows/{workflow}") from None
+    if re.search(r"\bHTTP 404\b", result.stderr or ""):
+        return None
+    raise _request_error(result, f"contents/.github/workflows/{workflow}")
 
 
 def records_proof_route(repo: str) -> bool:
@@ -202,11 +246,37 @@ class ProofFailed(ProofError):
     """The exact dispatched workflow completed with a failure."""
 
 
+class ProofRefused(ProofUnavailable):
+    """GitHub or the host's `gh` refused the request outright, so nothing changed: a call the host
+    does not serve or is not logged in for (exit 4), or an HTTP 4xx answer, such as an App token
+    without pull-request write ("Resource not accessible by integration")."""
+
+
+class PrRefused(ProofError):
+    """GitHub refused to look up or create the pack PR, so this side created none. `detail` names the
+    refused call; `base` is where the PR goes, or None when GitHub would not say."""
+
+    def __init__(self, detail: str, base: str | None = None):
+        super().__init__(detail)
+        self.detail, self.base = detail, base
+
+
 def _remaining(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise ProofUnavailable("hosted proof timed out")
     return remaining
+
+
+def _request_error(result: subprocess.CompletedProcess, endpoint: str) -> ProofUnavailable:
+    """The error for a `gh api` call that exited non-zero. A refusal outright (exit 4, or an HTTP 4xx
+    answer) is `ProofRefused`: nothing changed. Any other failure may have changed something."""
+    detail = command_failure(result.args, result.returncode, result.stderr)
+    # The repository's own read has no endpoint to name; its path stands in.
+    endpoint = endpoint or result.args[2]
+    if result.returncode == 4 or re.search(r"\(HTTP 4\d\d\)", result.stderr or ""):
+        return ProofRefused(f"GitHub request refused at {endpoint}: {detail}")
+    return ProofUnavailable(f"GitHub request failed at {endpoint}: {detail}")
 
 
 def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
@@ -217,7 +287,7 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         result = _run(cmd, check=False, timeout=_remaining(deadline),
                       input_text=json.dumps(payload) if payload is not None else None)
         if result.returncode:
-            raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+            raise _request_error(result, endpoint)
         return json.loads(result.stdout)
     except subprocess.TimeoutExpired as exc:
         raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
@@ -788,9 +858,13 @@ def prove_on_records_pr(
     try:
         pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
         if pr is None and create_records_pr and not refresh:
-            opened = _proof_api(spec.repo, "pulls", deadline, payload={
-                "head": task_branch, "base": "main", "draft": True,
-                "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            try:
+                opened = _proof_api(spec.repo, "pulls", deadline, payload={
+                    "head": task_branch, "base": "main", "draft": True,
+                    "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            except ProofRefused as exc:
+                # Nothing was created. The BLOCKED published below names the draft the Lead opens by hand.
+                raise PrRefused(f"PR to open: {spec.repo} {task_branch} -> main ({exc})", "main") from exc
             created_pr_number = opened.get("number") if isinstance(opened, dict) else None
             if type(created_pr_number) is not int:
                 raise ProofError("the records draft this proof opened reported no PR number")
@@ -879,14 +953,21 @@ def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) ->
     Unlike an ephemeral `records proof` draft, this PR is the card's landing vehicle, not a throwaway
     of the proof run: it stays open for the owner to land (`task_dispatch` persists its number and
     reads its checks on later passes, closing it only through `task close --pr`). It is therefore
-    never closed by `close_ephemeral_pr`."""
-    pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
-    if pr is not None:
-        return pr
-    base = _proof_api(spec.repo, "", deadline)["default_branch"]
-    _proof_api(spec.repo, "pulls", deadline, payload={
-        "head": branch, "base": base, "draft": True,
-        "title": f"{spec.card} pack proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+    never closed by `close_ephemeral_pr`. A lookup or creation GitHub refuses outright creates
+    nothing here (`PrRefused`): the receipt then names the PR the Lead opens by hand."""
+    base = None
+    try:
+        base = _proof_api(spec.repo, "", deadline)["default_branch"]
+        pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
+        if pr is not None:
+            return pr
+        _proof_api(spec.repo, "pulls", deadline, payload={
+            "head": branch, "base": base, "draft": True,
+            "title": f"{spec.card} pack proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+    except ProofRefused as exc:
+        # GitHub refused to say where the PR goes, to list it or to create it, so none was created
+        # here: the receipt records the PR the Lead opens, and a later pass finds it.
+        raise PrRefused(str(exc), base) from exc
     pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
     if pr is None:
         raise ProofError(f"pack PR for {branch} is not listed after it opened")

@@ -45,7 +45,9 @@ class HostedProofTests(unittest.TestCase):
         self.report = dict(lane=s.lane, mode="programmatic", session="deploy",
                            brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
         self.stub(d, "current")
-        self.command = self.stub(d, "command", "")
+        # An empty brief contents read (plain REST): its hash is the permit's.
+        self.command = self.stub(d, "command", side_effect=lambda *argv, **kw: (
+            json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else ""))
         self.claim = self.stub(d, "claim", "progress")
         self.ack = self.stub(d, "acknowledge")
         self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], candidates=(
@@ -214,7 +216,7 @@ class HostedProofTests(unittest.TestCase):
             self.assertEqual(endpoint, f"commits/{self.head}/check-runs?per_page=100")
             return {"total_count": len(self.checks), "check_runs": self.checks}
 
-        self.api.side_effect = hosted
+        self.pack_hosted, self.api.side_effect = hosted, hosted
 
     def test_pack_pr_venue_opens_one_draft_pr_polls_its_checks_and_never_dispatches(self):
         self.use_pack_venue()
@@ -254,6 +256,71 @@ class HostedProofTests(unittest.TestCase):
             "RECONCILE", "pack PR outcome unknown: pack PR does not match "
                          f"task/{self.key} at {self.head} as a draft"))
         self.assertEqual((self.receipt()["status"], self.pulls), ("RECONCILE", []))
+        self.post.assert_not_called()
+
+    def test_a_pack_pr_draft_github_refused_to_open_waits_for_the_lead_and_proves_on_theirs(self):
+        """Card 141/EX-12's route (20 Dec 2026): the worker pushed its task branch and the receipt
+        then stopped RECONCILE because the host could not open the draft PR it proves on. A draft
+        GitHub refuses to create now leaves the receipt proof pending with `PR to open: <repo> <head>
+        -> <base>`; the draft the Lead opens is found and proved on a later pass."""
+        self.use_pack_venue()
+        refused = d.runner.ProofRefused(
+            "GitHub request refused at pulls: gh exited 1: gh api repos/banodoco/steerable-motion/pulls"
+            " --method POST --input - | stderr: gh: Resource not accessible by integration (HTTP 403)")
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> main ({refused})"
+
+        def no_creation(repo, endpoint, deadline, *, payload=None):
+            # A host whose gh reads the repository and lists its PRs, but cannot create one.
+            if endpoint == "pulls":
+                self.pulls.append(payload)
+                raise refused
+            return self.pack_hosted(repo, endpoint, deadline, payload=payload)
+
+        self.api.side_effect = no_creation
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["proof_state"], result["pr_to_open"]), ("PROOF_PENDING", d.PR_TO_OPEN, line))
+        row = self.receipt()
+        self.assertEqual((row["status"], row["proof_state"], row["pr_to_open"]), ("PROOF_PENDING", d.PR_TO_OPEN, line))
+        self.assertEqual([k for k in ("pack_pr", "worktree", "reason") if k in row], [])
+        self.post.assert_not_called()
+        # Still refused on the next pass: still waiting, and the pass reports the PR to open.
+        report = d.tick(self.args)
+        self.assertEqual([(p["status"], p["proof_state"], p["pr_to_open"]) for p in report["proofs"]],
+                         [("PROOF_PENDING", d.PR_TO_OPEN, line)])
+        self.assertEqual((self.receipt()["status"], len(self.pulls)), ("PROOF_PENDING", 2))
+        self.post.assert_not_called()
+        # The Lead opens a draft at the pushed head: the next pass finds it and polls its checks.
+        self.api.side_effect, self.listed = self.pack_hosted, [self.pr]
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(holder=self.holder, status="PROOF_PENDING", proof_state="active",
+                                                 run_url=self.pr["html_url"])])
+        self.assertEqual((self.receipt()["status"], self.receipt()["pack_pr"], len(self.pulls)), ("PROOF_PENDING", 98, 2))
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], self.post.call_count), ("READY-PROOF", 1))
+
+    def test_a_pack_pr_host_refusing_every_gh_read_names_the_base_from_the_clone(self):
+        """A `gh` shim that exits 4 for each of these calls hides even the repository's default
+        branch. It is read from the base clone instead, so the PR to open still names its base; the
+        proof deadline still ends the wait."""
+        self.use_pack_venue()
+        refused = d.runner.ProofRefused("GitHub request refused at repos/banodoco/steerable-motion: gh exited 4: "
+                                         "gh api repos/banodoco/steerable-motion | stderr: gh: unserved")
+        self.api.side_effect = refused
+        self.command.side_effect = lambda *argv, **kw: (
+            f"ref: refs/heads/develop\tHEAD\n{'a' * 40}\tHEAD" if "--symref" in argv
+            else json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else "")
+        result, = d.tick(self.args)["results"]
+        self.assertEqual(result["pr_to_open"], f"PR to open: banodoco/steerable-motion task/{self.key} -> develop ({refused})")
+        self.command.assert_any_call("git", "ls-remote", "--symref", "origin", "HEAD", cwd=self.args.base_dir / "steerable-motion")
+        self.post.assert_not_called()
+        # The wait is still a proof: past its deadline the receipt stops for reconciliation.
+        self.now += timedelta(minutes=4 * 60)
+        report = d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], self.receipt()["reason"]), ("RECONCILE", "hosted proof overdue, inspect "))
+        self.assertEqual(report["proofs"][0]["status"], "RECONCILE")
         self.post.assert_not_called()
 
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
@@ -405,7 +472,8 @@ class HostedProofTests(unittest.TestCase):
 
     def test_changed_brief(self):
         self.start()
-        self.command.return_value = "bmV3"
+        self.command.side_effect = lambda *argv, **kw: (
+            json.dumps({"content": "bmV3"}) if argv[:2] == ("gh", "api") else "")
         d.tick(self.args)
         self.assertIn("brief changed", self.receipt()["reason"])
         self.post.assert_not_called()

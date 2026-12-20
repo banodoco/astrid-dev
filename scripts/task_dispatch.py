@@ -14,6 +14,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -820,10 +821,19 @@ def refusal_lines(skipped):
             for entry in skipped]
 
 
+# Commands whose failure a reason names in full: their argv carries no worker output or provider
+# diagnostics, and the call that failed is what nobody could see (20 Dec 2026: "gh exited 4").
+NAMED_COMMANDS = {"gh", "git"}
+
+
 def reason(exc):
+    if isinstance(exc, (runner.ProofRefused, runner.PrRefused)):
+        return str(exc)  # Bounded and redacted by `runner.command_failure` already.
     if isinstance(exc, runner.ProofError):
         return str(exc)[:320]
     if isinstance(exc, subprocess.CalledProcessError):
+        if Path(exc.cmd[0]).name in NAMED_COMMANDS:
+            return runner.command_failure(exc.cmd, exc.returncode, exc.stderr)
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
     if isinstance(exc, subprocess.TimeoutExpired):
         return "external command timed out"
@@ -903,9 +913,8 @@ def validate_permit(permit, report):
 def authorize_refresh(args, permit, spec):
     # The reservation PR can advance main. Check the actual brief, not the controller SHA.
     check_permit(args, permit)
-    data = command("gh", "api", f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main",
-                   "--jq", ".content")
-    if hashlib.sha256(base64.b64decode(data)).hexdigest() != permit["brief_sha256"]:
+    contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
+    if hashlib.sha256(base64.b64decode(contents["content"])).hexdigest() != permit["brief_sha256"]:
         raise ValueError("lane brief changed, verify authority before integration")
 
 
@@ -1011,6 +1020,7 @@ def prove_current(job, clone, base, head, prove, *, authorize):
 
 
 PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
+PR_TO_OPEN = "pr-to-open"  # A pack-PR venue whose draft GitHub refused to create: it waits for the Lead's.
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
@@ -1149,14 +1159,26 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                     return row
                 persist("PROOF_PENDING", proof_state="active", run_id=run_id,
                         run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
-            elif dispatch and venue:
+            elif venue and (dispatch or not row.get("pack_pr")):
                 # The dispatcher opens the draft PR once and reads it back, so an interrupted
-                # or repeated pass creates nothing twice. It never merges the PR.
+                # or repeated pass creates nothing twice. It never merges the PR. A receipt that
+                # waits for a PR GitHub refused to create (`pr_to_open`) looks again each pass: the
+                # Lead's PR is found, or the dispatcher's own is opened once the host can.
+                def waiting(exc):
+                    # Nothing was created and nothing was dispatched. The push waits for the PR the
+                    # Lead opens; the receipt stays proof pending and names it.
+                    row.pop("worktree", None)
+                    return persist("PROOF_PENDING", proof_state=PR_TO_OPEN,
+                                   pr_to_open=pr_to_open(spec.repo, branch, exc.base or default_branch(clone), exc))
+
                 try:
                     pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
+                except runner.PrRefused as exc:
+                    return waiting(exc)
                 except Exception as exc:
                     return reconcile("pack PR outcome unknown: " + reason(exc))
                 row.pop("worktree", None)
+                row.pop("pr_to_open", None)
                 persist("PROOF_PENDING", proof_state="active", pack_pr=pr["number"], run_url=pr["html_url"])
                 dispatch = False
             elif dispatch:
@@ -2019,11 +2041,16 @@ def prepare(key, admission, permit, args):
             if venue:
                 continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
-            if runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}":
+            try:
+                absent = runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}"
+                why = "missing focused proof workflow or repository access"
+            except runner.ProofError as exc:
+                # The lookup itself failed. Its reason names the gh call and its stderr.
+                absent, why = True, str(exc)
+            if absent:
                 if pack_pr(subject):
-                    raise Refused("missing focused proof workflow or repository access",
-                                  venue_fix(ctx, subject.repo))
-                raise ValueError("missing focused proof workflow or repository access")
+                    raise Refused(why, venue_fix(ctx, subject.repo))
+                raise ValueError(why)
     binding = route_binding(permit, spec.route)
     parent = bool(getattr(args, "native_parent", False))
     config = key_env = ""
@@ -2279,6 +2306,17 @@ def command(*argv, cwd=None):
                           timeout=120).stdout.strip()
 
 
+def rest(*argv, cwd=None):
+    """One plain REST `gh api` call with its JSON body decoded here: no `--jq` or `--paginate`, which
+    a restricted `gh` shim may refuse where it serves `gh api <endpoint>`. A body that is not JSON
+    fails, naming the call."""
+    body = command("gh", "api", *argv, cwd=cwd)
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise ValueError(f"gh api {shlex.join(argv)} returned a body that is not JSON") from None
+
+
 def current():
     # A dedicated checkout. Never update or reset an operator's working directory.
     if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
@@ -2399,27 +2437,59 @@ def open_progress_pr(repo, lane):
     Progress PRs are named `progress/<lane>-<hex>`, so the head branch itself names the lane and an
     older pass's PR is never mistaken for another lane's. Each pass clones local main and branches
     fresh, so once main advances an older progress PR is dirty and can never auto-merge; reusing the
-    lane's one open PR (rather than opening another) is what stops them piling up."""
-    listing = command("gh", "api", "--paginate",
-                      f"repos/{repo}/pulls?state=open&base=main&per_page=100",
-                      "--jq", ".[] | [.number, .head.ref, .html_url] | @tsv")
+    lane's one open PR (rather than opening another) is what stops them piling up.
+
+    Plain REST pages, decoded here: a restricted `gh` shim may refuse the `--paginate` and `--jq`
+    forms where it serves `gh api <endpoint>`."""
     prefix = f"progress/{lane}-"
-    rows = [line.split("\t") for line in listing.splitlines()]
-    rows = [row for row in rows if len(row) == 3 and row[0].isdigit() and row[1].startswith(prefix)]
+    rows = []
+    for page in range(1, 101):
+        pulls = rest(f"repos/{repo}/pulls?state=open&base=main&per_page=100&page={page}")
+        rows += [pull for pull in pulls if str(pull["number"]).isdigit() and pull["head"]["ref"].startswith(prefix)]
+        if len(pulls) < 100:
+            break
     if not rows:
         return None
-    number, ref, url = max(rows, key=lambda row: int(row[0]))
-    return {"number": int(number), "ref": ref, "url": url}
+    pr = max(rows, key=lambda pull: int(pull["number"]))
+    return {"number": int(pr["number"]), "ref": pr["head"]["ref"], "url": pr["html_url"]}
+
+
+def pr_to_open(repo, head, base, exc=None):
+    """The record of a pull request a pass could not open — `PR to open: <repo> <head> -> <base>`,
+    then why `gh` was refused. The branch is pushed; the Lead opens the PR from this line."""
+    return f"PR to open: {repo} {head} -> {base}" + (f" ({reason(exc)})" if exc else "")
+
+
+def default_branch(clone):
+    """A repository's default branch, read from its clone's remote HEAD: where a PR the Lead opens
+    goes, when GitHub refused to say."""
+    refs = command("git", "ls-remote", "--symref", "origin", "HEAD", cwd=clone)
+    match = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", refs, re.M)
+    if not match:
+        raise ValueError("the repository's default branch is unknown: its remote HEAD names no branch")
+    return match[1]
 
 
 def progress_pr(jobs, change, transition):
     """One open progress PR per lane. When the lane already has one, its branch is reused — the new
     pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
     and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
-    stays authoritative; the PR is only a durable record."""
+    stays authoritative; the PR is only a durable record.
+
+    So no pass depends on it. When the host's `gh` cannot list the lane's PRs or create one — a call
+    the shim does not serve (exit 4), an App without pull-request write (HTTP 403) or GraphQL — the
+    branch is still pushed and the pass returns `pr_to_open` in place of the URL: the workers start,
+    and the Lead opens the PR. Every other failure, a refused claim or a failed push included,
+    still stops the pass."""
     lane = jobs[0].spec.lane
     repo = runner.RECORDS_PROOF_REPO
-    existing = open_progress_pr(repo, lane)
+    try:
+        existing = open_progress_pr(repo, lane)
+    except (subprocess.SubprocessError, ValueError) as exc:
+        # Nothing is known of the lane's open PRs: cut a fresh branch. A later pass whose listing
+        # works reuses the lane's newest open PR again.
+        existing = None
+        print(f"progress PR lookup refused, recording on a fresh branch: {reason(exc)}", file=sys.stderr, flush=True)
     branch = existing["ref"] if existing else f"progress/{lane}-{uuid.uuid4().hex[:12]}"
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
@@ -2441,11 +2511,16 @@ def progress_pr(jobs, change, transition):
         if existing:
             return existing["url"]
         # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
-        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                       "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
-                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
-                       "--jq", ".html_url", cwd=path)
+        try:
+            return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                        "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
+                        "body=- [x] **Fix, docs or other** — task progress only.\n\n"
+                        "Related plans and holders\n\n"
+                        + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs), cwd=path)["html_url"]
+        except subprocess.SubprocessError as exc:
+            refused = pr_to_open(repo, branch, "main", exc)
+            print(f"progress PR refused: {refused}", file=sys.stderr, flush=True)
+            return refused
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
@@ -2851,7 +2926,11 @@ def proof_job(permit, holder, row, part, spec, grant=None):
             or part.get("base_sha", row.get("fork_base", row["worker_base"]))
             != row.get("fork_base", row["worker_base"])):
         raise ValueError("original authority, card or proof scope changed")
-    if venue:
+    if venue and row.get("proof_state") == PR_TO_OPEN and "pack_pr" not in row:
+        # Its draft was refused: the receipt waits, proof pending, for the PR the Lead opens.
+        if row["status"] != "PROOF_PENDING" or row.get("run_url") is not None or not row.get("pr_to_open"):
+            raise ValueError("inconsistent pack PR to open receipt")
+    elif venue:
         # A pack-PR venue dispatches no workflow: its receipt names the draft PR it proves on.
         # GitHub spells the repository as its name is cased (`Steerable-Motion`); a spec casefolds it.
         if (type(row.get("pack_pr")) is not int or row["pack_pr"] <= 0
@@ -3308,7 +3387,8 @@ def tick(args):
                     raise ValueError("independent review due")
                 result = resume_proof(args, permit, row["holder"])
                 if result:
-                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment")
+                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment",
+                                                          "pr_to_open")
                                    if k in result})
                     if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
                         holds.append(f"{key}: {result.get('reason', result['status'])}")

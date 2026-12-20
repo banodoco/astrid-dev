@@ -114,7 +114,9 @@ class BindProofTests(unittest.TestCase):
         self.row = json.loads(self.original)
         self.binding = d.binding_path(self.args.state_dir, self.holder)
         self.message = f"Update\n\nProof: {TRAILER}\n"
-        self.stub(d, "command", side_effect=lambda *a, **k: self.message if a[0] == "git" else "")
+        # An empty brief contents read (plain REST) whose hash is the permit's.
+        self.stub(d, "command", side_effect=lambda *a, **k: (
+            self.message if a[0] == "git" else json.dumps({"content": ""})))
         self.remote = self.stub(d, "remote_base", self.base)
         self.stub(d.runner, "load_card_spec", s)
         self.stub(d.runner, "_fetch_origin")

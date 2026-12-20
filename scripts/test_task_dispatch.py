@@ -8,6 +8,8 @@ import os
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -1994,17 +1996,31 @@ class TaskDispatchTests(unittest.TestCase):
             github["calls"].append(list(argv))
             if argv[:2] != ("gh", "api"):
                 return ""
-            if "--paginate" in argv:
-                return "\n".join(f"{pr['number']}\t{pr['ref']}\t{pr['url']}" for pr in github["open"])
+            if argv[2].startswith(f"repos/{repo}/pulls?"):
+                # One plain REST page of the lane's open PRs, short of 100 rows.
+                return json.dumps([dict(number=pr["number"], html_url=pr["url"], head={"ref": pr["ref"]})
+                                   for pr in github["open"]])
             if argv[2] == f"repos/{repo}/pulls":
                 github["next"] += 1
                 head = next(a.split("=", 1)[1] for a in argv if a.startswith("head="))
                 url = f"https://github.com/{repo}/pull/{github['next']}"
                 github["open"].append({"number": github["next"], "ref": head, "url": url})
-                return url
+                return json.dumps({"html_url": url})
             self.fail(f"unexpected request {argv}")
 
         return github, command
+
+    def progress_patches(self, command):
+        """The stand-ins the real `progress_pr` needs: no workspace load, plan context or clone."""
+        def clone_dir(**kw):
+            path = tempfile.mkdtemp(prefix="dispatch-")
+            self.addCleanup(shutil.rmtree, path, ignore_errors=True)
+            return contextlib.nullcontext(path)
+
+        return [
+            patch.object(d, "command", side_effect=command), patch.object(d, "load_workspace"),
+            patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))),
+            patch.object(d.tempfile, "TemporaryDirectory", clone_dir)]
 
     def test_repeated_progress_passes_keep_one_open_pr_per_lane(self):
         """Each claim pass used to open a fresh `progress/<lane>-<hex>` PR, so main advancing made the
@@ -2031,15 +2047,129 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_a_lane_with_no_open_progress_pr_opens_one_branch_named_for_the_lane(self):
         github, command = self.progress_github()
-        with patch.object(d, "command", side_effect=command), \
-                patch.object(d, "load_workspace"), \
-                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
-                patch.object(d.tempfile, "TemporaryDirectory",
-                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(command):
+                stack.enter_context(patched)
             url = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
         self.assertEqual(url, github["open"][0]["url"])
         self.assertTrue(github["open"][0]["ref"].startswith(f"progress/{self.spec.lane}-"))
         self.assertIn(["git", "switch", "-c", github["open"][0]["ref"]], github["calls"])
+        # Plain REST pages, decoded by the dispatcher: neither `--paginate` nor `--jq` is sent.
+        self.assertEqual([c for c in github["calls"] if c[:2] == ["gh", "api"]][0][:4],
+                         ["gh", "api", f"repos/{d.runner.RECORDS_PROOF_REPO}/pulls?state=open&base=main&per_page=100&page=1"])
+
+    def test_a_refused_progress_pr_is_recorded_for_the_lead_and_the_reservations_are_pushed(self):
+        """20 Dec 2026: on a host whose `gh` shim exits 4, or with an App that cannot open pull
+        requests (HTTP 403), the claim step stopped every lane with "gh exited 4". The PR is only a
+        record: the branch is pushed and the pass carries `PR to open: <repo> <head> -> <base>`,
+        with the refused call and its stderr, in place of the PR's URL."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        for code, stderr in ((4, "gh: unserved call"), (1, "gh: Resource not accessible by integration (HTTP 403)")):
+            github, command = self.progress_github()
+
+            def refusing(*argv, cwd=None):
+                if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                    raise subprocess.CalledProcessError(code, list(argv), stderr=stderr)
+                return command(*argv, cwd=cwd)
+
+            with self.subTest(exit=code), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    contextlib.ExitStack() as stack:
+                for patched in self.progress_patches(refusing):
+                    stack.enter_context(patched)
+                progress = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+            branch = next(c[3].removeprefix("HEAD:refs/heads/") for c in github["calls"]
+                          if c[:3] == ["git", "push", "origin"])
+            self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
+            self.assertTrue(progress.startswith(f"PR to open: {repo} {branch} -> main (gh exited {code}: gh api "
+                                                f"repos/{repo}/pulls --method POST -f base=main -f head={branch} "), progress)
+            self.assertTrue(progress.endswith(f"| stderr: {stderr})"), progress)
+            self.assertNotIn("\n", progress)
+            self.assertEqual(github["open"], [], "nothing claimed a PR exists")
+            self.assertEqual(err.getvalue().count("progress PR refused: " + progress), 1)
+
+    def test_a_refused_progress_pr_lookup_records_on_a_fresh_branch(self):
+        """A shim that refuses the listing (exit 4) hides the lane's open PRs. The pass cuts a fresh
+        branch: it opens the PR when it can, and otherwise records the PR to open as above."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        unserved = subprocess.CalledProcessError(4, ["gh", "api", f"repos/{repo}/pulls?state=open&base=main&per_page=100&page=1"],
+                                                 stderr="gh: unserved call")
+        github, command = self.progress_github()
+        progress_hidden = f"progress/{self.spec.lane}-existing"
+        github["open"].append({"number": 7, "ref": progress_hidden, "url": "https://github.com/x/pull/7"})
+
+        def refusing(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                raise unserved
+            return command(*argv, cwd=cwd)
+
+        with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(refusing):
+                stack.enter_context(patched)
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+        self.assertEqual(url, f"https://github.com/{repo}/pull/{github['next']}")  # The fresh branch's own PR.
+        self.assertIn("progress PR lookup refused, recording on a fresh branch: " + d.reason(unserved), err.getvalue())
+        # The hidden open PR is neither fetched nor based on: its rows are unknown to this pass.
+        self.assertNotIn(["git", "fetch", "--quiet", "origin", f"refs/heads/{progress_hidden}"], github["calls"])
+
+    def test_a_failed_push_or_refused_claim_still_stops_the_pass(self):
+        """Only a refused PR lookup or creation is tolerated. A progress branch that could not be
+        pushed, or a claim the board refused, stops the pass and names the call."""
+        github, command = self.progress_github()
+
+        def unpushable(*argv, cwd=None):
+            if argv[:3] == ("git", "push", "origin"):
+                raise subprocess.CalledProcessError(128, list(argv), stderr="fatal: remote error: denied")
+            return command(*argv, cwd=cwd)
+
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(unpushable):
+                stack.enter_context(patched)
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None)
+        # The reason names the push that failed and GitHub's last stderr line.
+        self.assertEqual(d.reason(raised.exception), "git exited 128: " + shlex.join(raised.exception.cmd)
+                         + " | stderr: fatal: remote error: denied")
+        self.assertEqual(d.reason(subprocess.CalledProcessError(2, ["codex", "exec", "--model", "x"], stderr="private")),
+                         "codex exited 2", "a worker command's arguments stay out of a recorded reason")
+        def refused(ws, branch):
+            raise ValueError("claim refused for 125/RS1.18: held")
+
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(command):
+                stack.enter_context(patched)
+            with self.assertRaisesRegex(ValueError, "claim refused"):
+                d.progress_pr([self.job], "reservations", refused)
+        self.assertEqual(github["open"], [], "a refused claim opens no PR")
+
+    def test_a_refused_progress_pr_launches_the_worker_and_records_the_pr_to_open(self):
+        """The pass itself, 20 Dec 2026: card 141/EX-12 was admitted and then recorded RECONCILE
+        with "gh exited 4" and no head, and no worker started. A refused PR creation now launches
+        the worker; the receipt and the pass report record the PR to open in place of its URL."""
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "check_holder")
+        self.stub(d, "invoke", SimpleNamespace(ok=True))
+        run = self.stub(d, "run_one", dict(status="PROOF_PENDING"))
+        github, command = self.progress_github()
+
+        def refusing(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and argv[2].endswith("/pulls"):
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+            return command(*argv, cwd=cwd)
+
+        with contextlib.ExitStack() as stack, contextlib.redirect_stderr(io.StringIO()):
+            for patched in self.progress_patches(refusing):
+                stack.enter_context(patched)
+            report = d.tick(self.args)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], self.job)
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual((receipt["status"], receipt["holder"]), ("CLAIMED", self.job.holder))
+        self.assertTrue(receipt["progress"].startswith(
+            f"PR to open: {d.runner.RECORDS_PROOF_REPO} progress/{self.spec.lane}-"), receipt["progress"])
+        self.assertEqual((report["progress"], report["results"]), (receipt["progress"], [dict(status="PROOF_PENDING")]))
+        self.assertNotIn("error", report)
 
     def test_several_reserved_starts_run_in_one_pass(self):
         """Two claimed holders that never started both run in one pass. A third whose start is
