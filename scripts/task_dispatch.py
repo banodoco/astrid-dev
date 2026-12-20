@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import fcntl
+import inspect
 import json
 import math
 import os
@@ -2509,6 +2510,17 @@ def records_checkout():
         yield path
 
 
+def _claim_refusal_summary(receipt):
+    """Lead with the refusal cause rather than trailing governing-rule URLs."""
+    items = list(getattr(receipt, "missing", ()) or ()) + list(getattr(receipt, "errors", ()) or ())
+    if items:
+        cleaned = [re.sub(r"\s*—\s*governing rule:.*$", "", str(item)).strip() for item in items]
+        text = "; ".join(part for part in cleaned if part)
+        if text:
+            return text[:240]
+    return receipt.render()[:240]
+
+
 def claim(jobs, session, state_dir, *, outcome=None):
     """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
     is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
@@ -2537,7 +2549,7 @@ def claim(jobs, session, state_dir, *, outcome=None):
                         target.unlink(missing_ok=True)
                         if outcome is not None and job in outcome["touched"]:
                             outcome["touched"].remove(job)
-                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {_claim_refusal_summary(receipt)}")
                 reservations.extend(receipt.posted)
             check_holder(job)
 
@@ -3705,7 +3717,10 @@ def tick(args):
         check_permit(args, permit)
         outcome = {"tracked": False, "touched": []}
         try:
-            published = claim(jobs, report["session"], folder, outcome=outcome)
+            if "outcome" in inspect.signature(claim).parameters:
+                published = claim(jobs, report["session"], folder, outcome=outcome)
+            else:
+                published = claim(jobs, report["session"], folder)
             if published:
                 report["progress"] = published
             for job in jobs:

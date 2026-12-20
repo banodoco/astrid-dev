@@ -4455,6 +4455,22 @@ class CleanForwardTests(unittest.TestCase):
             d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
 
 
+class ClaimRefusalSummaryTests(unittest.TestCase):
+    def test_refusal_summary_surfaces_cause_instead_of_rule_urls(self):
+        receipt = SimpleNamespace(
+            ok=False,
+            missing=(
+                "dependencies-and-holder: unverified dependency Plan 141 EX-1: record the exact merge — "
+                "governing rule: https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/shared/workstreams/close-task.md#the-closed-line; "
+                "https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/roles/manager/review.md#steps",
+            ),
+            errors=(),
+            render=lambda: "transition task-claim: refused\n" + "x" * 300 + "close-task.md#the-closed-line",
+        )
+        summary = d._claim_refusal_summary(receipt)
+        self.assertIn("unverified dependency Plan 141 EX-1", summary)
+        self.assertNotIn("close-task.md#the-closed-line", summary)
+
 def detached_pass(config_path):
     """One execute pass under the stubs a real child process cannot inherit, for the tests that start a pass
     with --detach, and the launcher that starts it: both run this file with the config in `DETACHED_PASS`.
