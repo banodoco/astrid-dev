@@ -921,7 +921,7 @@ class EmberRunnerTests(unittest.TestCase):
             )
             with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=git_err):
                 result = ember_runner.run_card(
-                    tmp_path, "145", "TH-1", "holder-1", spec=spec,
+                    root=tmp_path, plan="145", card="TH-1", holder="holder-1", spec=spec,
                     base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
                     no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
                 )
@@ -937,7 +937,7 @@ class EmberRunnerTests(unittest.TestCase):
             )
             with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=worker_err):
                 worker_result = ember_runner.run_card(
-                    tmp_path, "145", "TH-1", "holder-2", spec=spec,
+                    root=tmp_path, plan="145", card="TH-1", holder="holder-2", spec=spec,
                     base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
                     no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
                 )
